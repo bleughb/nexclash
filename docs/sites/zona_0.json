@@ -1,0 +1,253 @@
+{
+ "game": "Zona 0 (1991)(Topo Soft)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.entry",
+   "addr": "0x9446",
+   "bytes": "f5cbbf874f06",
+   "mask": "ffffffffffff",
+   "note": "the one figure drawer behind its test for picture 0xFF: PUSH AF / RES 7,A; A = picture (bit 7 mirrored), D = line, E = place. Patched: JP t_draw: the picture is noted, not drawn; its time and R given back"
+  },
+  {
+   "name": "local.copy.delay",
+   "addr": "0x9A82",
+   "bytes": "016001a72803",
+   "mask": "ffffffffffff",
+   "note": "the wait before the copy: LD BC,0x0160 for the LDIR of the ROM onto itself. Patched: CALL t_delay: less what the sprites take"
+  },
+  {
+   "name": "local.copy.port_a",
+   "addr": "0x9A8F",
+   "bytes": "d3ff2a1296",
+   "mask": "ffffffffff",
+   "note": "OUT (0xFF),A before the copy: on the Next that is the Timex screen mode. Patched: IN A,(0xFF), the same length and time; A is loaded again behind it"
+  },
+  {
+   "name": "local.copy.count",
+   "addr": "0x9A94",
+   "bytes": "3e90f3ed73ea",
+   "mask": "ffffffffffff",
+   "note": "LD A,0x90: the copy's 144 lines. Patched: 72, the loop runs twice"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0x9AE1",
+   "bytes": "ed7bea9a3e03",
+   "mask": "ffffffffffff",
+   "note": "LD SP,(0x9AEA) behind the copy loop. Patched: JP t_half: after the first half the sprites change (the beam has left the play area), then the second half runs"
+  },
+  {
+   "name": "local.copy.port_b",
+   "addr": "0x9AE7",
+   "bytes": "d3ffc9",
+   "mask": "ffffff",
+   "note": "OUT (0xFF),A behind the copy, as before it"
+  },
+  {
+   "name": "local.clear.attrs",
+   "addr": "0x9755",
+   "bytes": "21005801ff02",
+   "mask": "ffffffffffff",
+   "note": "the colour clear behind its HALT (menu, zone number, game over, map change): LD HL,0x5800. Patched: CALL t_off: sprites off"
+  },
+  {
+   "name": "local.box.ready",
+   "addr": "0x799B",
+   "bytes": "cd6397cd2c80",
+   "mask": "ffffffffffff",
+   "note": "the READY box printed over the first picture of a zone: CALL 0x9763. Patched: CALL t_box: the box as sprites in front of the figures too"
+  },
+  {
+   "name": "local.box.done",
+   "addr": "0x85F9",
+   "bytes": "cd6397cd2c80",
+   "mask": "ffffffffffff",
+   "note": "the OK box at a zone's end, the same"
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0x9A5F",
+   "bytes": "f33ac8844f21",
+   "mask": "ffffffffffff",
+   "note": "the copy of the back buffer to the screen, called by the interrupt routine alone; not patched"
+  },
+  {
+   "name": "local.copy.back",
+   "addr": "0x9425",
+   "bytes": "cd7b99cdc199",
+   "mask": "ffffffffffff",
+   "note": "where the copy returns to; not patched"
+  },
+  {
+   "name": "local.copy.rest",
+   "kind": "value",
+   "value": "0x9AE5",
+   "note": "behind the LD SP: LD A,3; not patched"
+  },
+  {
+   "name": "local.figures.start",
+   "addr": "0x87F2",
+   "bytes": "3af284a7c847",
+   "mask": "ffffffffffff",
+   "note": "the enemies' drawing: the buffer holds the bare field here; not patched"
+  },
+  {
+   "name": "local.isr.entry",
+   "addr": "0x93F0",
+   "bytes": "f3f5c5d5e5dd",
+   "mask": "ffffffffffff",
+   "note": "the interrupt routine; not patched"
+  },
+  {
+   "name": "local.pass.wait",
+   "addr": "0x93E1",
+   "bytes": "fb3e0132ef93",
+   "mask": "ffffffffffff",
+   "note": "the pass waits here for the copy; not patched"
+  },
+  {
+   "name": "local.map.change",
+   "kind": "value",
+   "value": "0x5DED",
+   "note": "the map change of the 128K game: packs swapped with a bank through 0x6D60-0x9857, the patched places in it; not patched"
+  },
+  {
+   "name": "local.map.back",
+   "kind": "value",
+   "value": "0x5E31",
+   "note": "its RET; not patched"
+  },
+  {
+   "name": "local.zone.next",
+   "addr": "0x8602",
+   "bytes": "21c984347efe",
+   "mask": "ffffffffffff",
+   "note": "the zone number counted up; not patched"
+  },
+  {
+   "name": "local.copy.loop",
+   "kind": "value",
+   "value": "0x9A9E",
+   "note": "the copy loop: EX AF,AF' / POP DE / 28 LDI; one line a turn"
+  },
+  {
+   "name": "local.copy.sp",
+   "kind": "value",
+   "value": "0x9AEA",
+   "note": "the game's stack while the copy uses SP"
+  },
+  {
+   "name": "local.copy.origin",
+   "kind": "value",
+   "value": "0x9612",
+   "note": "where in the buffer the view begins"
+  },
+  {
+   "name": "local.pictures.table",
+   "kind": "value",
+   "value": "0x9BB3",
+   "note": "four bytes a picture: lines, bytes wide, address of its mask and drawing bytes"
+  },
+  {
+   "name": "local.pictures.data",
+   "kind": "value",
+   "value": "0x6063",
+   "note": "the first picture"
+  },
+  {
+   "name": "local.attrs",
+   "kind": "value",
+   "value": "0x5800",
+   "note": "the colour file"
+  },
+  {
+   "name": "local.box.print",
+   "kind": "value",
+   "value": "0x9763",
+   "note": "prints a box: IX = its text"
+  },
+  {
+   "name": "local.text.ready",
+   "kind": "value",
+   "value": "0xA9BF",
+   "note": "the READY box: x, y, colour, seven signs; three lines"
+  },
+  {
+   "name": "local.text.done",
+   "kind": "value",
+   "value": "0xA9DE",
+   "note": "the OK box"
+  },
+  {
+   "name": "local.var.zone",
+   "kind": "value",
+   "value": "0x84C9",
+   "note": "the zone, 0-14"
+  },
+  {
+   "name": "local.var.state",
+   "kind": "value",
+   "value": "0x84C7",
+   "note": "the game's variables from here on: lives, zone, the player's place"
+  },
+  {
+   "name": "local.var.beeper",
+   "kind": "value",
+   "value": "0x99C0",
+   "note": "0: the tune plays; else beeper sounds"
+  },
+  {
+   "name": "local.buffer.first",
+   "kind": "value",
+   "value": "0xEA01",
+   "note": "the back buffer: 32 bytes a line, 28 shown"
+  },
+  {
+   "name": "local.lines.table",
+   "kind": "value",
+   "value": "0xFE01",
+   "note": "144 words: where each line goes on the screen (from column 2)"
+  },
+  {
+   "name": "local.font.letters",
+   "kind": "value",
+   "value": "0x95C3",
+   "note": "letters: 8 bytes a sign, from sign 0"
+  },
+  {
+   "name": "local.font.space",
+   "kind": "value",
+   "value": "0x9853",
+   "note": "the blank, counted the same way"
+  },
+  {
+   "name": "local.operands",
+   "kind": "value",
+   "value": "0x9440",
+   "note": "the drawers 0x9443-0x95D2 write their own line steps into their code"
+  },
+  {
+   "name": "local.boot.tail",
+   "kind": "value",
+   "value": "0x600F",
+   "note": "zeros between the key table and the interrupt stub: the start-up tail"
+  },
+  {
+   "name": "local.interrupt.stub",
+   "kind": "value",
+   "value": "0x6060",
+   "note": "JP 0x93F0: IM 2 ends here (the vector page 0xFD00 is full of 0x60)"
+  },
+  {
+   "name": "scratch.area",
+   "addr": "0xE97C",
+   "bytes": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "zeros between the map and the back buffer, bank 0: the hooks' variables",
+   "bank": 0
+  }
+ ]
+}
