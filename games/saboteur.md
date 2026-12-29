@@ -1,7 +1,7 @@
 # saboteur (48K, ninja infiltrates a warehouse, platform action)
 
 ## Next session
-Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
 
 1.1: the sprite pictures are made from the game at start-up. Start: the pictures take 2.9 s before the game appears. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
