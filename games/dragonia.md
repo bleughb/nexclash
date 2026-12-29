@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery
 
 ## Next session
-Stage: B1 work done, verification of the whole recording open. Next: whole recording, speed test, OverSpec and JNext looks, then a test on a board.
+Stage: built; the whole recording and the planted faults pass in the simulator. Next: emulator looks and speed, the counted stages, then a test on a board.
 
 ## Snapshot and start (0b)
 128K, IM 2 (I = 0xBC, handler 0xBDBD pages bank 7 and back to the value at 0x5B5C; the ROM tail at 0x0038 runs). The start file is the state at the end of
@@ -36,8 +36,9 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Player figure: frame 900, 136,64-159,103: slot 0xBF0E, column 17
 - Player colour: game ink 0, bright 0: the drawer writes dots only, so the hero shows in the ink of the room's cells, which is black
 - Figure colours: every kind black (the original's ink), ring and enclosed gaps dark white
-- Figure outline: shape: 1 dot up, down, left, right, dark white: the figures stand before sky, grass, sand and stone at once, so there is no single
-  main background colour; over the recording the cells behind the hero are yellow, green and cyan in like parts; NXC option `No figure outlines`
+- Figure outline: mask: the ring is the game's own mask round the figure, dark white, as it is (not trimmed to 1 dot): mostly 1 dot, 2 in places,
+  with corners. Dark white because the figures stand before sky, grass, sand and stone at once: over the recording the cells behind the hero are
+  yellow, green and cyan in like parts. NXC option `No figure outlines` (on or off)
 - Design asks: outlines
 - See-through effect: no: a figure stands in the scenery's paper only; where the room hides him, whole columns are shut (depth byte at map + 0x7E0)
 - Clean scenery: possible: no code reads the figures' dots on the screen (hits are compared by number), so only the store 0xBE79 is taken out
@@ -45,7 +46,7 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Default 1: met: every figure drawn is a sprite from a picture made at start-up
 - Default 2: met: scenery, panel and text stay on the game's screen
 - Default 3: met: the figure drawn last is in front; the game's shut columns cut the sprite
-- Default 4: met: black figures with a dark white ring, one fixed colour a kind, never read from the screen
+- Default 4: met: black figures with a dark white ring (the game's own mask rim), one fixed colour a kind, never read from the screen
 - Default 5: met: a figure shows as long as the game shows it; a figure not redrawn keeps its sprite
 - Pace: the hooks take about 4,300 T (3.5 MHz) a figure move; the game's own wait before a move (0xBDE4, 256 rounds) is cut to 91 rounds.
 - Chosen: patch.clean-scenery (one store taken out, everything else the game's own). Rejected: patch.xor-overlay-keep-ula (the figures are masked onto the screen, not XORed, and nothing reads them there).
@@ -54,7 +55,18 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Pace keys: 7,6
 - Pace pass: 0xBDE3
 
+## Load and save blocks
+- The game saves and loads a position through the ROM's tape routines: save at 0xBBCD (CALL 0x04C2), load at 0xBBA2 on (CALL 0x0556), flag 255.
+- Three blocks: 0xB94A, 0x012E bytes; 0xF508, 0x0AC3 bytes; then with bank 7 paged (OUT 0x7FFD, 23) 0xCF8B, 96 bytes.
+- None of them holds the build's code (0xBA78-0xBB45 starts after the first block), so the blocks are the original's. Saving to the SD card is
+  not added; the tape route is as the original's and was not tried.
+
 ## Results
+- 2026-12-30: the whole recording (275,894 frames): 27,191 draws and 26,729 restores, IDENTICAL; 26,743 figures against the original's own
+  dots; 90 unit cases; 8 of 8 planted faults caught. Builds: sprites 1646c38c9ac6b45e19ebdbe166d3d211, no outline
+  2889374b191d49411d72689d26aaabca, plain 70131310ffcb93f2473ebb3683c829e8.
+- The visible-colour count: method: the screen bytes under each draw; cells checked 407,865 (15 a draw); still holding a figure's dots 0; in the
+  original 27,191 draws have them.
 - Pictures 17, 18 and 19 (bank 0: 0xCFF0, 0xD0E0, 0xD1D0) are drawn: the companion slot shows them in the recording (frames 8761 on). They are also drawn from frame 2363 on.
 - Bank 0's pictures 17-19 stand at addresses inside the collapse's three of bank 7 (0xCFEB on): a picture's bank goes by
   the picture, not by an address range. The build had made these three from bank 7, and a wrong mummy showed.
@@ -66,13 +78,13 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 4. No sprites left after a death or a loaded game.
 
 ## Lessons
-- [local: at the build; cost 1 run] worked: keeping the drawer and taking out only its store leaves registers, buffers and timing with the game.
-- [kb lesson.nop-stores-keep-timing: the drawer's one store]
-- [local: at the whole verify; cost 1 run] failed: a check that reads the wanted picture through the build's own bank choice; it reads the paged memory of the draw now.
+- [local: Dragonia's one store at 0xBE79] worked: the drawer stays and only its store goes, so the save buffers, registers and restore are the game's.
+- [kb lesson.nop-stores-keep-timing: the drawer's one store] worked: the store is a NOP only for a picture the build holds; others draw as before.
+- [kb lesson.check-reads-the-paged-picture: three mummy pictures made from bank 7] failed: every check passed while the mummy was wrong.
 
 ## Friction
 - reuse: [local: the scaffolding came from other engines of the same shape]
-- retries: [local: at the checks; cost 1 run]
+- retries: [local: at the whole verify; cost 1 run; pictures 17-19 were made from bank 7]
 - environment: [none: the shared gate was often full]
 - hand-rolled: [none: the common tools were used]
 - scratch: [local: trace scripts stay outside the repository]
@@ -85,3 +97,4 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 
 ## Stage log
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults, painting, outline option, shorter wait.
+- 2026-12-30: pictures 17-19 from bank 0; the whole recording and all planted faults pass; notes completed.

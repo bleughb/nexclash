@@ -77,6 +77,7 @@ h_tile:                                         ; a room tile: six columns from 
         ld e,a
         jr h_over
 h_word: ld de,0x030D                            ; not-address: the word window's columns 3 to 13
+sprites_off:                                    ; the sprites under a redraw go off (a second name for h_over)
 h_over:                                         ; D..E = the columns written
         ld ix,v_fig
         call .one

@@ -58,6 +58,7 @@ def under(col, cols):
     return col + 2 >= cols[0] and col <= cols[1]
 DEPTH = 0x07E0                                  # not-address: the depth bytes in the scene map
 HOME = at_('local.scratch.area')
+CMP = hooklib.CMP_R             # all but T, MEMPTR; R too
 
 
 def _np():
@@ -447,7 +448,7 @@ class Checker:
             np = _np()
             d = np.flatnonzero(np.frombuffer(bytes(a), np.uint8) != np.frombuffer(bytes(b), np.uint8))
             self.fail(what + ': memory', (len(d), ['%04X' % (SCREEN + i) for i in d[:4]]))
-        for i in hooklib.CMP_R:
+        for i in CMP:
             if orr[i] != pr[i]:
                 self.fail(what + ': register %d' % i, (orr[i], pr[i]))
 
@@ -707,7 +708,8 @@ def auto(a, z80, name, out, say):
         text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
         if chk.seen.without or not chk.seen.figures:
             fails['figures without a sprite'] = chk.seen.without
-        looks = lookcheck.own(runchecks.RUN, chk.own, source='the original\'s screen after its draw, with the game\'s own picture')
+        # the dots wanted: lit on the ORIGINAL's screen after its draw, inside the picture's graphic as the drawer read it
+        looks = lookcheck.own(runchecks.RUN, chk.own, source='screen')
         if chk.own.wrong or not chk.own.figures:
             fails['a figure is not drawn as the original draws it'] = 1
         u = unit_tests(patch, states)
