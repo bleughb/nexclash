@@ -26,5 +26,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Hop 'n' Chop (48K) (hop_n_chop): `hop_n_chop.nex` fbae50b6b550af2d46828d16ea9ac2f1, `hop_n_chop_sprites.nex` f7a8c90b909717d1af2e60d0ffd0eeaf, `hop_n_chop_nooutline.nex` 6bf490d0dd1e0cd1c699264b5fa166b8, `hop_n_chop_joystick.nex` 959b20d27bd8ea0695d8541db205a442; verified never (machine-played)
 - Hudson Hawk (128K) (hudson_hawk): `hudson_hawk.nex` 9107db88da2c86f69805e1fa4ecd95aa, `hudson_hawk_sprites.nex` f1e025d4255a8f3281aaec25cebb9a40, `hudson_hawk_nooutline.nex` 8a21b09c4f14f8cff1ce081bc83cd6af, `hudson_hawk_joystick.nex` b1093d448d3875ec70e1f83776144913; verified never
 - Hydrofool (128K) (hydrofool): `hydrofool.nex` b3280595480d7a8ad4f1fc779c921158, `hydrofool_sprites.nex` e8331b8a0a01aeb72864920395cab37e; verified 2026-12-27
-- Hyper Sports (48K) (hyper_sports): `hyper_sports.nex` b644fa4612237272e19cfae1ecd7d1f3, `hyper_sports_sprites.nex` b003b7cecd38f69b0b6e46fda8576425; verified 2026-12-28
+- Hyper Sports (48K) (hyper_sports): `hyper_sports.nex` b644fa4612237272e19cfae1ecd7d1f3, `hyper_sports_sprites.nex` 52b90786ed38038622f23bffa845c3d7; verified 2026-12-28
 <!-- end generated -->
