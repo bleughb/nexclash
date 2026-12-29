@@ -83,9 +83,10 @@ def chains(mem, lo=LOW, hi=0x10000, code=None):
         if any(t['sure'] for t in mine):
             found += [{k: v for k, v in t.items() if k != 'sure'} for t in mine]
     forms = {}                                             # a game has one or two header forms: a far smaller third is noise
+    found = _apart(found)
     for t in found:
         forms[t['header']] = forms.get(t['header'], 0) + len(t['pictures'])
-    return _apart([t for t in found if forms[t['header']] * 4 >= max(forms.values())])
+    return [t for t in found if forms[t['header']] * 4 >= max(forms.values())]
 
 
 def _plausible(mem, kind, pics):
