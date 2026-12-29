@@ -86,7 +86,8 @@ class PlotTracker:
         self.rompix = 0                       # pixel bytes written by ROM code (PRINT, PLOT, DRAW)
         self.T = 0                            # own T-state count (the replay resets its counter per frame)
         self.ldsp = None                      # (pc, SP before) of an LD SP about to run
-        self.saved = {}                       # address -> the SP that LD (address),SP put there (often the operand of a later LD SP,nn)
+        self.saved = {}                       # address -> the last SPs that LD (address),SP put there (often the operand of a
+        # later LD SP,nn); several: an interrupt that draws too saves its own there and puts the first one back by LD (address),HL
         self.borrow = None                    # (frames kept, SP before, reach): SP is a data pointer; the frames are kept
         self.chain = ('top',)                 # the routines on the shadow stack, outermost first (back buffer writers' owner)
         self.moved = False                    # the shadow stack changed in this step
@@ -208,7 +209,7 @@ class PlotTracker:
         op, nn = m[pc], (pc + 1) & 0xFFFF
         if op == 0xED:                                     # LD SP,(nn)
             nn = m[(pc + 2) & 0xFFFF] | m[(pc + 3) & 0xFFFF] << 8
-        return op in (0x31, 0xED) and self.saved.get(nn) == sp
+        return op in (0x31, 0xED) and sp in self.saved.get(nn, ())
 
     def _pop(self, pc, sp, R):
         st = self.stack
@@ -283,7 +284,10 @@ class PlotTracker:
         elif op in LDSP_FIRST and _loads_sp(m, pc):
             self.ldsp = (pc, sp)
         elif op == 0xED and m[(pc + 1) & 0xFFFF] == 0x73:   # LD (nn),SP
-            self.saved[m[(pc + 2) & 0xFFFF] | m[(pc + 3) & 0xFFFF] << 8] = sp
+            nn = m[(pc + 2) & 0xFFFF] | m[(pc + 3) & 0xFFFF] << 8
+            old = self.saved.get(nn, ())
+            if sp not in old:
+                self.saved[nn] = (sp,) + old[:7]
         if len(self.stack) != depth or self.moved:      # a frame came or went (one pop and one push leave the depth)
             self.chain, self.moved = tuple(f[0] for f in self.stack[-CHAIN:]) or ('top',), False
 
