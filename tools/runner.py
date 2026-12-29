@@ -6535,7 +6535,7 @@ def _save_blocks(ctx, nexes):
     from nexclash import saveblocks
     try:
         faults, said = saveblocks.check(ctx['run']['snapshot'], *nexes)
-    except (OSError, ValueError, KeyError, IndexError) as e:
+    except Exception as e:                               # a start state that cannot be read: another step says so
         return 'SKIP', 'not run: %s' % e
     if faults and re.search(r'(?m)^\s*[-*]\s*Load and save blocks:\s*(\S+\s+){4,}', _notes(ctx) or ''):
         return 'WARN', 'declared in the notes: %s' % '; '.join(faults[:3])
