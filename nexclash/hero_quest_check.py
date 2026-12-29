@@ -32,6 +32,8 @@ ATTR, CLRS, CLRB, FILL, WHOLE, MENU, BOX, PANEL = (S('local.' + n) for n in (
     'attr.blank', 'screen.clear', 'buffer.clear', 'buffer.fill', 'picture.whole', 'menu.load', 'box.draw', 'panel.draw'))
 BACKS = S('local.attr.back1'), S('local.attr.back2'), S('local.floor.fill')
 LOOP = S('local.main.loop')
+POINTER_ROWS = H.POINTER_LINES
+D_REST = -29                    # not-address: the asm's R of the restore's hook
 MAXDEBT = -6000                 # not-address: the asm's
 SIZE = {S(n): size for n, (_l, size) in H.SITES.items()}
 
@@ -172,11 +174,12 @@ class Next(hooklib.NextModel):
 
 
 def lay(area, pic, x, y, k):
+    """The picture's dots that are not 0 into the area, + 16 x k"""
     h, w = pic.shape
     y0, y1, x0, x1 = max(0, y), min(area.shape[0], y + h), max(0, x), min(area.shape[1], x + w)
     if y0 < y1 and x0 < x1:
         p = pic[y0 - y:y1 - y, x0 - x:x1 - x]
-        area[y0:y1, x0:x1][p != 0] = p[p != 0] + 16 * k
+        area[y0:y1, x0:x1][p != 0] = p[p != 0] + 16 * k if k else p[p != 0]
 
 
 class Truth:
@@ -257,6 +260,8 @@ class Checker:
         self.truth, self.frame, self.passes, self.at = Truth(patch), 0, [], None
         self.costs, self.seen, self.own_dots, self.sink = collections.defaultdict(list), spritecheck.Passes(), lookcheck.Own(), None
         self.late, self.extra, self.time = False, 0.0, 0.0
+        self.want, self.crossed = False, False
+        self.drawn, self.left = [], set()
         self.why, self.err, self.bal, self.worst = [], collections.defaultdict(list), 0, []
         self.start()
 
@@ -303,6 +308,7 @@ class Checker:
         r[:27] = regs[:27]
         nx.t_last = r[TT]
         r[PC] = pc
+        self.took = False
         n, t_wait, low = 0, self.patch.syms['t_wait'], regs[SP]
         v = regs[I] << 8 | 255
         vector = mem[v] | mem[v + 1 & 0xFFFF] << 8
@@ -318,6 +324,7 @@ class Checker:
                     r[HH], r[L] = 0, 1
             if p == vector and nx.slots[0] == 0xFF:     # an interrupt that came in the hook is handed to the game: not run here
                 self.c['late interrupts'] += 1
+                self.took = True
                 r[PC], r[SP], r[IFF] = m[r[SP]] | m[r[SP] + 1] << 8, r[SP] + 2, 1
                 r[R] = r[R] & 128 | r[R] - 1 & 127      # its own acknowledge
                 continue
@@ -338,17 +345,21 @@ class Checker:
         stop, figure = pc + SIZE[pc], False
         back = mem[regs[SP]] | mem[regs[SP] + 1] << 8
         if pc == BEGIN:
-            t.items, t.boxes = [], []
+            t.items, t.boxes, self.drawn = [], [], []
         elif pc == REC:
             figure = t.record(mem, ix)
+            if (mem[ix + 10] | mem[ix + 11] << 8) in t.kind:
+                self.drawn.append(t.items[-1][0] if figure else (ix, 0, 0))         # not-address
             if figure:
                 stop, free, may = back, REC_FREE, [(BUF, BUF + 32 * VIEW), DRAWER]
         elif pc == CUR:
             if t.figures():
                 x = mem[S('local.pointer.record') + 2] - (mem[S('local.pointer.record') + 4] >> 1) & 255
                 y = (mem[S('local.pointer.record') + 3] - mem[S('local.pointer.record') + 5] & 255) + TOP
-                t.cur, figure = (x & ~3, y), True
-                stop, free, may = back, CUR_FREE, [(BUF, BUF + 32 * VIEW)]
+                x &= ~3
+                if any(x + 16 > f[1] - 1 and x < f[1] - 1 + H.WIDE and y + 8 > f[2] - 1 and y < f[2] - 1 + H.HIGH for f in t.figures()):
+                    t.cur, figure = (x, y), True
+                    stop, free, may = back, CUR_FREE, [(BUF, BUF + 32 * VIEW)]
         elif pc == REST:
             t.items = []
         elif pc == CURO:
@@ -360,6 +371,8 @@ class Checker:
             t.items.append((None, (np.ones((8 * h, 8 * w), bool), off % 32 * 8, TOP + off // 32)))
         elif pc == PANEL and t.figures():
             t.items.append((None, (np.ones((64, 128), bool), 64, TOP)))          # not-address: the panel's dots
+        if pc in (BOX, PANEL) and t.cur:
+            self.fail('a box is drawn over the pointer', name)
         if pc in (CLRS, WHOLE, MENU):
             t.shown = t.made = t.empty()
             if pc == WHOLE and mem[S('local.picture.length') + 1] == 0x1B:      # not-address: with its colours
@@ -379,9 +392,18 @@ class Checker:
         self.bal = now
         self.c['T original'] += o[TT]
         self.c['T build'] += round(spent)
+        if self.want and pc == BEGIN:           # a state for the unit cases
+            self.states.append((pc, list(regs), bytes(mem)))
+            self.want = False
+        if self.crossed and not self.took:
+            self.fail('an interrupt inside a hook is lost', name)
+        if self.err[name] and pc != SHOW and abs(self.err[name][-1]) > 700:             # not-address: T
+            self.fail('the hooks\' count of their own time is off', name, round(self.err[name][-1]))
         bad = [i for i in ALL if i not in free and o[i] != b[i]]
         if bad:
             self.fail('%s: registers' % (name + ' (sprite)' * figure), [(i, o[i], b[i]) for i in bad[:6]])
+        if figure and self.at is not None and self.c[name] % 40 == 0:
+            self.unread(name, back, o, om, free)
         om, bm = np.frombuffer(bytes(om), np.uint8), np.frombuffer(bm, np.uint8)
         d = om != bm
         for a, _old, new in self.patch.sites:
@@ -405,6 +427,20 @@ class Checker:
             t.shown = t.empty() if t.black or t.made is None else t.made
         if pc == SHOW or pc in (ATTR, CLRS, WHOLE, MENU) + BACKS:
             self.layer(pc, mem, was)
+        return bytes(om)
+
+    def unread(self, name, back, o, om, free):
+        """The registers a left-out drawing would have changed, filled with junk: the game's own code from there to the end of the copy
+        that shows the pass does the same with them"""
+        end, junk = S('local.copy.end'), list(o)
+        for i in free:
+            junk[i] = o[i] ^ 0x5A                # not-address: any other value
+        m1, r1 = self.original(back, o, om, end)
+        m2, r2 = self.original(back, junk, om, end)
+        self.c['left-out registers tried'] += 1
+        if bytes(m1) != bytes(m2) or r1[TT] != r2[TT] or r1[SP] != r2[SP]:
+            self.fail('%s: the game reads a register that is not kept' % name)
+        self.left |= {i for i in free if r1[i] != r2[i]}
 
     def layer(self, pc, mem, was):
         np, t, nx = _np(), self.truth, self.nx
@@ -431,12 +467,49 @@ class Checker:
             wrong = int((ink & (view == 0)).sum())
             if wrong:
                 self.fail('black dots the original has not', wrong)
+            self.looks(mem, figs)
             paper = nx.colour[16 * nx.sprites()[0][3] + H.OUTLINE] >> 1 if nx.sprites() else None
             want = self.papers[mem[ROOM] >> 3 & 15]
             if paper != want and nx.sprites():
                 self.fail('the outline is not the room\'s colour', paper, want)
         if self.sink:
             self.sink(self, mem)
+
+    def looks(self, mem, figs):
+        """Every figure's lines on the sprite layer against the game's own picture data, less what later pieces cover; and that each
+        record of a hero or monster has its sprites"""
+        np, t = _np(), self.truth
+        ons = {(x, y, k) for x, y, _n, k in self.nx.sprites(self.nx.coming())} if not t.black else {(f[1] - 1, f[2] - 1, t.kind[f[0]][0]) for f in figs}
+        self.seen.add(self.frame, self.drawn, [f for f in figs if (f[1] - 1, f[2] - 1, t.kind[f[0]][0]) in ons])
+        if t.black:
+            return
+        got = self.nx.layer()
+        front = np.zeros((192, 256), bool)
+        if t.cur:
+            lay(front, self.patch.art.boxes['pointer'] != 0, t.cur[0], t.cur[1], 0)
+        for f, (dots, x, y) in reversed(t.items):
+            if f:
+                h, k = t.kind[f[0]][1], t.kind[f[0]][0]
+                raw = np.zeros((192, 256), bool)
+                bits = np.unpackbits(np.frombuffer(bytes(mem[f[0]:f[0] + 3 * h]), np.uint8).reshape(h, 3), axis=1).astype(bool)
+                lay(raw, bits, f[1], f[2], 0)
+                near = np.zeros((192, 256), bool)
+                near[f[2] - 1:f[2] + h + 1, max(0, f[1] - 1):f[1] + 25] = True                     # not-address: the picture's 24 dots
+                others = front.copy()
+                for g in figs:                                  # another figure of the same kind in the same box
+                    if g != f and t.kind[g[0]][0] == k and abs(g[1] - f[1]) < 32 and abs(g[2] - f[2]) < 48:         # not-address: a box
+                        near[max(0, g[2] - 1):g[2] + 47, max(0, g[1] - 1):g[1] + 31] = False         # not-address: a box
+                mine = near & (got == 16 * k + H.INK)
+                where = lambda a: {(int(q[1]), int(q[0])) for q in np.argwhere(a)}         # noqa: E731
+                self.own_dots.add(self.frame, H.KINDS[k], where(mine), where(raw & near), covered=where(others & (raw | mine)))
+                lay(front, self.pics_of(f) != 0, f[1] - 1, f[2] - 1, 0)         # a figure is solid: nothing behind shows in its body
+            hh, w = dots.shape
+            y0, y1, x0, x1 = max(0, y), min(192, y + hh), max(0, x), min(256, x + w)
+            if y0 < y1 and x0 < x1:
+                front[y0:y1, x0:x1] |= dots[y0 - y:y1 - y, x0 - x:x1 - x]
+
+    def pics_of(self, f):
+        return self.truth.pics[f[0]]
 
     @property
     def papers(self):
@@ -450,10 +523,12 @@ class Checker:
             if self.extra > 3000 and now - self.at < 12 * FRAME_T:              # not-address: a pause is not a pass
                 self.worst = sorted(self.worst + [(round(self.extra), self.frame, round(now - self.at), self.why)], key=lambda q: -q[0])[:40]
         self.at, self.extra, self.why = now, 0.0, []
+        if self.passes and len(self.states) < self.collect and self.truth.shown.any():
+            self.want = True
 
     def result(self):
         for k, v in self.nx.c.items():
-            if k.endswith('!') and v:
+            if v and (k.endswith('!') or k.startswith('changes at')):
                 self.c[k] += v
         return self.c, self.ex
 
@@ -500,7 +575,212 @@ def pace(chk):
             'passes': len(ps), 'most T over the original in a pass': round(max(x for _o, x in ps))}
 
 
+def pace_line(c):
+    return 'pace %.3f, worst third %.3f; most T over the original in one of %d passes: %d; %d changes at once, %d at the picture\'s end' % (
+        c['pace per mille, all'] / 1000, c['pace per mille, worst third'] / 1000, c['passes'], c['most T over the original in a pass'],
+        c['changes at once'], c['changes at the next picture\'s end'])
+
+
 def hook_times(checker):
     """The patched places' total 3.5 MHz T: (the original's, the build's)"""
     c = getattr(checker, 'chk', checker).c
     return c['T original'], c['T build']
+
+
+UNIT_EX = {}
+
+
+def unit_tests(patch, states=(), enough=None):
+    """What one recording does not show, on a room of it: every picture in both ways of drawing, cut by every kind of furniture, by other
+    figures, by boxes and the panel; the edges; ten figures and more; every way a screen goes and comes back; the change of the figures with
+    the beam in every line; an interrupt inside each hook"""
+    if not states:
+        raise ValueError('the unit cases need a state of a recording')
+    np = _np()
+    _pc, R0, M0 = states[0]
+    chk = Checker(patch)
+    c, mem, pics, frames = chk.c, bytearray(M0), H.pictures(patch.prof), [0]
+    back = LOOP
+    rec = RECS
+    R0 = list(R0)
+
+    def full():
+        return enough and sum(v for k, v in c.items() if k.endswith('!')) >= enough
+
+    def at(pc, line=None, **kw):
+        """One place, the beam in that line; the original's memory is the next place's"""
+        reg = list(R0)
+        for k, v in kw.items():
+            reg[{'a': A, 'ixh': IXH, 'ixl': IXL, 'iff': IFF, 'd': D, 'e': E, 'h': HH, 'l': L}[k]] = v
+        if pc == BEGIN:                         # each case on an empty floor
+            mem[BUF:BUF + 32 * VIEW] = bytes(32 * VIEW)
+        mem[reg[SP]:reg[SP] + 2] = back.to_bytes(2, 'little')
+        frames[0] += 1
+        chk.frame = frames[0]
+        line = 100 + 37 * frames[0] % 90 if line is None else line               # not-address: lines, away from the interrupt's
+        chk.time = (frames[0] * 3 * 311 + line + 63) * LINE_T                    # not-address: lines of three frames
+        got = chk.step(pc, reg, bytes(mem))
+        if got is not None:
+            keep = {a: mem[a:a + len(new)] for a, _o, new in patch.sites}
+            mem[RAM:] = got[RAM:]
+            for a, v in keep.items():
+                mem[a:a + len(v)] = v
+
+    def record(a, x, feet, lines, how, line=None):
+        mem[rec:rec + RECLEN] = bytes((1, 0, x + 12 & 255, feet, 24, lines, how, 0, 0, 0, a & 255, a >> 8)).ljust(RECLEN, b'\0')
+        place = BUF + 32 * (feet - lines) + ((x & 255) >> 3) & 0xFFFF
+        mem[rec + 14:rec + 16] = place.to_bytes(2, 'little')
+        at(REC, line, ixh=rec >> 8, ixl=rec & 255)
+
+    def figure(n, x, feet, how=2):
+        record(pics[n % len(pics)][0], x, feet, pics[n % len(pics)][2], how)
+
+    def show(line=None):
+        c['unit cases'] += 1
+        at(SHOW, line)
+
+    def furniture(k, x, feet, lines=40, line=None):
+        record(S('local.pointer.picture') + 64 + 97 * (k % 40), x, feet, lines, (0, 2, 3, 4, 5)[k % 5], line)         # not-address: any bytes serve
+
+    def box(col, y, w, h):
+        a = 0x5B80                                                              # not-address: any free bytes: the box's own four
+        mem[a:a + 4] = (32 * 8 * (y // 8) + col).to_bytes(2, 'little') + bytes((w - 2, h - 2))
+        at(BOX, ixh=a >> 8, ixl=a & 255)
+
+    mem[S('local.list.frozen')] = 0
+    at(CLRS)
+    at(BACKS[0])
+    # every picture: alone, behind furniture of each kind, behind another figure, in front of it
+    for n in range(len(pics)):
+        if full():
+            break
+        how, x = 2 + n % 2, 4 * (7 + n % 9)
+        at(BEGIN)
+        figure(n, x, 100, how)
+        show()
+        at(BEGIN)
+        figure(n, x, 100, how)
+        furniture(n, x + 4 * (n % 11 - 6), 80 + n % 40, 20 + n % 30)
+        show()
+        at(BEGIN)
+        figure(n + 5, x + 4 * (n % 9 - 4), 90 + n % 20, 3)
+        figure(n, x, 100, how)
+        figure(n + 9, x + 4 * (n % 7 - 3), 104, 2 + n // 2 % 2)
+        furniture(n + 2, x + 16, 120, 60)
+        show()
+    # a piece moves, changes its drawing or goes: the cut goes with it
+    for k in range(10):
+        if full():
+            break
+        at(BEGIN)
+        figure(3, 100, 100)
+        furniture(k, 96 + 4 * (k % 3), 100)
+        show()
+        if k % 3 == 0:
+            at(BEGIN)
+            figure(3, 100, 100)
+            show()
+        elif k % 3 == 1:                        # other bytes at the same address, behind a cleared buffer, as a new room's
+            at(CLRB)
+            a = S('local.pointer.picture') + 64 + 97 * k                       # not-address: the piece's
+            was = bytes(mem[a:a + 240])
+            mem[a:a + 240] = bytes(255 - v for v in was)
+            at(BEGIN)
+            figure(3, 100, 100)
+            furniture(k, 96 + 4 * (k % 3), 100)
+            show()
+            mem[a:a + 240] = was
+            at(CLRB)
+    # edges: left, right, top, bottom; ten figures, an eleventh and a twelfth
+    for x, feet in ((4, 60), (8, 48), (0, 60), (228, 60), (224, 176), (229, 70), (232, 176), (100, 176), (100, 177), (100, 30), (100, 44)):
+        for how in (2, 3):
+            if not full():
+                at(BEGIN)
+                figure(x, x & ~3 if how == 3 else x, feet, how)
+                furniture(x, max(0, x - 8), feet, 24)
+                show()
+    at(BEGIN)
+    for k in range(12):
+        figure(5 * k, 4 + 16 * k, 60 + 9 * k, 2 + k % 2)
+    show()
+    # boxes, the panel, the pointer
+    for k in range(12):
+        if full():
+            break
+        at(BEGIN)
+        figure(k, 60 + 4 * k, 60, 2 + k % 2)
+        figure(k + 7, 120, 110)
+        p = S('local.pointer.record')
+        mem[p + 2], mem[p + 3], mem[p + 4], mem[p + 5] = 60 + 13 * k, 50 + 5 * k, 24, POINTER_ROWS
+        mem[p + 14:p + 16] = (BUF + 32 * (mem[p + 3] - POINTER_ROWS) + (mem[p + 2] - 12 >> 3)).to_bytes(2, 'little')        # not-address
+        if k % 2:                               # the game draws the pointer after them
+            box(6 + k, 16 + 8 * (k % 4), 4 + k, 5)
+        else:
+            at(PANEL, h=0xC0, l=0, d=BUF >> 8, e=(BUF & 255) + 8)         # not-address: any bytes serve
+        show()
+        at(CUR)
+        show()
+        at(REST)
+        at(CURO)
+        show()
+    # the screen goes and comes back
+    for pc in (ATTR, CLRS, WHOLE, MENU, CLRB, FILL):
+        for home in BACKS:
+            for line in (20, 70, 100, 150, 200, 290):                           # not-address: video lines
+                if full():
+                    break
+                at(BEGIN)
+                figure(line, 100, 100)
+                figure(line + 3, 60, 70)
+                show()
+                mem[S('local.picture.length') + 1] = 0x1B if line & 16 else 0x18                # not-address: with colours, without
+                at(pc, line, a=0)
+                at(home, (line * 7) % 300)                                      # not-address: video lines
+                at(BEGIN)
+                figure(line, 100, 104)
+                show(line)
+                at(BEGIN)                       # a list without its restore
+                show(line)
+    # the interrupt's line passes inside each short hook
+    for pc in (BEGIN, REST, CURO, CLRB, FILL, BACKS[0]):
+        if not full():
+            chk.crossed = True
+            at(pc, 246.6, iff=1)                # not-address: video line
+            chk.crossed = False
+            c['interrupts inside a hook'] += 1
+    UNIT_EX.clear()
+    UNIT_EX.update(chk.ex)
+    chk.result()
+    return c
+
+
+def negatives(y):
+    """{name: poke}: a planted fault for every hook and rule"""
+    ret, nop3 = b'\xc9', bytes(3)
+    return {'figure one line off': {('h_rec.p_y', 1): b'\x10'},
+            'the change waits for a line of the picture': {('list.p_line', 1): b'\x64'},
+            'the change does not wait': {('list.p_wait', 1): b'\x00'},
+            'a figure in front does not clear the one behind': {('floor8', 3): b'\x18'},
+            'furniture does not cut': {('wipe8', 3): b'\x18'},
+            'a box does not cut': {'h_box.p_box': b'\xaf'},
+            'the panel does not cut': {'h_panel.p_panel': b'\xaf'},
+            'a moved piece is not seen': {'same': ret},
+            'new bytes of a piece are not seen': {'newroom': ret},
+            'a pattern on show is written': {'newset.p_vis': b'\x00'},
+            'one colour keeps the sprites': {'sprites_off': ret},
+            'the colours come back without the sprites': {'back': ret},
+            'a cleared screen keeps the sprites': {'hide': ret},
+            'a new list keeps the old figures': {'h_begin.p_begin': nop3},
+            'a restored background keeps the figures': {'h_rest.p_rest': nop3},
+            'the outline keeps its colour': {'paper': ret},
+            'R one off': {('h_rest.p_r', 1): bytes((D_REST + 1 & 127,))},
+            'an interrupt is lost': {'exit2.p_late': b'\x18'}}
+
+
+def negative_patches(z80):
+    from . import z80tonex as zt
+    prof = H.load_profile()
+    for name, poke in negatives({k: int(v, 16) for k, v in prof['hooks']['syms'].items()}).items():
+        p = H.Patch(prof, poke=poke)
+        p.apply(zt.load_snapshot(z80))
+        yield name, p

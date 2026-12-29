@@ -113,10 +113,10 @@ t_curo: HOOK 6
         ld ix,SITE_LOCAL_POINTER_RECORD
         ret
 t_attr: HOOK 7
-        ld hl,0x5800
+        ld hl,HW_ATTR
         ret
 t_clrs: HOOK 8
-        ld hl,0x4000
+        ld hl,HW_SCREEN
         ret
 t_clrb: HOOK 9
         ld hl,SITE_LOCAL_VIEWBUF
@@ -201,6 +201,7 @@ exit:   call hlib_r_set
 exit2:  call hlib_late_due
         ld b,0                                  ; interrupts off
         ld a,(v_iff)
+.p_late:
         jr nc,.n
         or a
         jr z,.go
@@ -246,6 +247,7 @@ pay:    push hl
 ; ---------------------------------------------------------------- a pass's drawing
 h_begin:
         xor a
+.p_begin:
         ld (v_n),a
         ld (v_c),a
         ld a,D_BEGIN & 127
@@ -298,6 +300,7 @@ h_rec:  ld e,(ix+10)
         jp nc,.game
         sub (ix+5)
         jp c,.game
+.p_y:
         add a,15
         ld c,a
         ld a,(v_n)
@@ -456,11 +459,10 @@ goon:   ex de,hl
         ld (hl),d
         ret
 
-; the pointer is drawn: over a room with figures as a sprite, elsewhere by the game
+; the pointer is drawn: where it meets a figure as a sprite in front of it, elsewhere by the game, in the colours of the cells it is over
 h_cur:  ld a,(v_n)
         or a
-        ld a,D_CURG & 127
-        jp z,exit
+        jr z,.game
         ld ix,SITE_LOCAL_POINTER_RECORD
         ld a,(ix+4)
         srl a
@@ -474,7 +476,38 @@ h_cur:  ld a,(v_n)
         sub (ix+5)
         add a,16
         ld (v_cury),a
-        ld a,1
+        ld c,a
+        ld de,(v_curx)                          ; E
+        ld a,(v_n)
+        ld d,a
+        ld hl,figs + 1
+.f:     ld a,e                                  ; 16 x 8 dots against a figure's box
+        sub (hl)
+        inc hl
+        jr nc,.r
+        neg
+        cp 16
+        jr nc,.no
+        jr .v
+.r:     cp WIDEPIC
+        jr nc,.no
+.v:     ld a,c
+        sub (hl)
+        jr nc,.u
+        neg
+        cp 8
+        jr c,.meets
+        jr .no
+.u:     cp HIGHPIC
+        jr c,.meets
+.no:    inc hl
+        inc hl
+        inc hl
+        dec d
+        jr nz,.f
+.game:  ld a,D_CURG & 127
+        jp exit
+.meets: ld a,1
         ld (v_cur),a
 ; the picture's and mask's places as the game notes them in the record
         ld a,b
@@ -499,8 +532,10 @@ h_cur:  ld a,(v_n)
         jp exit
 
 h_rest: xor a                                   ; the background is back: no figure in the buffer
+.p_rest:
         ld (v_n),a
         ld (v_c),a
+.p_r:
         ld a,D_REST & 127
         jp exit
 h_curo: xor a
@@ -510,6 +545,7 @@ h_curo: xor a
 
 ; ---------------------------------------------------------------- screens
 h_box:  ld a,(v_n)                              ; a box over the room: IX = its place in the buffer, cells wide, cells high (less 2)
+.p_box:
         or a
         jr z,.no
         ld l,(ix+0)
@@ -524,6 +560,7 @@ h_box:  ld a,(v_n)                              ; a box over the room: IX = its 
 .no:    ld a,D_BOX & 127
         jp exit
 h_panel: ld a,(v_n)
+.p_panel:
         or a
         jr z,.no
         ld hl,8                                 ; not-address: the panel's place in the buffer
@@ -658,7 +695,13 @@ h_show: call getline
 .l:     ld d,LINET
         ld e,l
         mul d,e
-        ld hl,0
+        ld a,h                                  ; 256 lines and more: up to a frame
+        or a
+        jr z,.k
+        ld a,d
+        add a,LINET
+        ld d,a
+.k:     ld hl,0
         or a
         sbc hl,de
         ld de,-OWNSHOW
@@ -794,7 +837,7 @@ shown:  call listed
         ld d,a
         ret
 ; ZF: the last list has run. BC, A lost
-listed: ld bc,0x243B
+listed: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x7F                               ; not-address: NextReg for a program's own use
         out (c),a
         inc b
@@ -817,13 +860,13 @@ list:   push de
         push hl
         call listed
         pop hl
-        jr nz,.wait                             ; what is on show is not what ATT has
-        ld a,(v_top)
+        jr nz,.wait                             ; what is on show is not known
+        ld a,(v_seen)
         sub 3
         jr c,.past
         cp l
         jr nc,.now
-.past:  ld a,(v_low)
+.past:  ld a,(v_seen + 1)
         cp l
         jr c,.now
         jr .wait
@@ -832,17 +875,20 @@ list:   push de
         jr nc,.wait
 .now:   ld b,0
         jr .go
-.wait:  ld b,0x80
+.wait:
+.p_wait:
+        ld b,0x80
 .go:    ld a,b
         nextreg 0x62,0                          ; not-address: the Copper stops
         nextreg 0x61,0
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld e,0x60                               ; not-address: NextReg: the list's bytes
         out (c),e
         inc b
         out (c),a                               ; WAIT line 192, or no operation
         rlca
         jr nc,.n
+.p_line:
         ld a,192
 .n:     out (c),a
         ld a,0x34                               ; not-address: NextReg: from sprite 0
@@ -854,6 +900,10 @@ list:   push de
         pop de
         ld a,e
         ld (v_used),a
+        or a
+        ret z
+        ld hl,(v_top)
+        ld (v_seen),hl
         ret
 ; no sprite on show and none waiting
 hide:   ld de,-OWNHIDE
@@ -1017,6 +1067,7 @@ newset: ld a,(v_turn)
         add hl,a
         ld a,(hl)
         add hl,NSET
+.p_vis:
         or (hl)
         ld a,e
         jr nz,.t
@@ -1134,7 +1185,7 @@ make:   ld d,a                                  ; its first pattern's name: 3 a 
         ld e,3
         mul d,e
         ld a,e
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(v_key)
         ld b,PG_PAT
@@ -1309,6 +1360,8 @@ cut1:   ld (v_mark),a
 wipe8:  exx
         cp 0xFF
         jr z,wipe_no
+        or a
+        jr z,.all
         DUP 4
         rlca
         rlca
@@ -1323,6 +1376,12 @@ wipe8:  exx
         EDUP
         exx
         ret
+.all:   DUP 4
+        ld (hl),a
+        inc l
+        EDUP
+        exx
+        ret
 wipe_no: inc l
         inc l
         inc l
@@ -1333,6 +1392,8 @@ wipe_no: inc l
 floor8: exx
         cp 0xFF
         jr z,wipe_no
+        or a
+        jr z,.all
         DUP 4
         rlca
         rlca
@@ -1353,6 +1414,16 @@ floor8: exx
         inc l
         ld a,c
         EDUP
+        exx
+        ret
+.all:   dec d
+        DUP 4
+        ld e,(hl)
+        ld a,(de)
+        ld (hl),a
+        inc l
+        EDUP
+        inc d
         exx
         ret
 
@@ -1675,7 +1746,7 @@ paper:  ld (hl),a
 OUTLINE EQU 4                                   ; the outline's entry of a kind's sixteen
 
 ; HL = the video line
-getline: ld bc,0x243B
+getline: ld bc,HW_PORT_NEXT_REG_SELECT
 .l:     ld a,0x1E
         out (c),a
         inc b
@@ -1750,6 +1821,7 @@ v_most: db 0                                    ; the most that may be on show u
 v_serial: db 0                                  ; the last list's number
 v_top:  db 0                                    ; the first line of what the table shows, and the last
 v_low:  db 0
+v_seen: dw 0                                    ; the same of the last list
 v_turn: db 0
 v_i:    db 0
 v_set:  db 0
@@ -1777,7 +1849,7 @@ work_end:
 
         ORG SETUP_ORG
 setup:  nextreg 0x51,PG_PAT                     ; the pointer's pattern lies behind the first page's pictures
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         ld a,CURPAT
         out (c),a
         ld hl,SLOT1 + APAGE * SETLEN

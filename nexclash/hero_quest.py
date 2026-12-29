@@ -442,3 +442,57 @@ def build(z80, out, name, say=print):
             main = patch
             good = startpics.told(path, patch, say) and good
     return good, main
+
+
+def auto(a, z80, name, out, say):
+    """Build and prove (nexclash.py)"""
+    from . import figoutline, lookcheck, runchecks, spritecheck, visiblecheck
+    from . import hero_quest_check as ck
+    say('Game      : %s' % name)
+    say('Engine    : %s (the room and its furniture stay the game\'s; heroes, monsters and the pointer sprites, pictures made at start-up)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d pictures, %d patterns, made at start-up' % (len(patch.art.pics), 6 * len(patch.art.pics) + 1))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
+        chk = ck.verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figures shown'] or not c['view.copy']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own_dots, source='data')
+        if chk.own_dots.wrong or not chk.own_dots.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states) if states else {'no state for the unit cases!': 1}
+        bad = {k: v for k, v in u.items() if k.endswith('!')}
+        fails.update(bad)
+        say('Unit      : %d cases, %d pictures cut in every way, %d interrupts inside a hook -> %s' % (
+            u.get('unit cases', 0), len(patch.art.pics), u.get('interrupts inside a hook', 0), 'PASS' if not bad else 'FAIL %s' % bad))
+        say('Verify    : %s  %d frames; %s; %d figures, at most %d; %d sprite layers dot for dot; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[n], n) for n in sorted(ck.SITE.values()) if c[n]), c['figures shown'],
+            c['most figures'], c['layers compared'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            %s' % ck.pace_line(c))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i and states:
+            outcomes = {}
+            for n, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=1) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            ok = visiblecheck.report(runchecks.RUN, 'colour bytes at every patched place: the build writes none', c['layers compared'] * 768, 0, 0,        # not-address: colour cells
+                                     original_zero_reason='a room has one colour: the figure routines write no colour byte'
+                                     ).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
