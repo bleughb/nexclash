@@ -3,7 +3,7 @@
 Techniques: patch.preserve-r
 
 ## Next session
-Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the recording done 2026-12-30; the whole recording, the waiting loops' pace over it and a board are open. Inputs: ghouls_n_ghosts.z80, ghouls_n_ghosts.rzx (a person's play of the whole game, 80,802 frames).
+Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of the whole recording done 2026-12-30; the stamping run of the whole recording and a board are open. Inputs: ghouls_n_ghosts.z80, ghouls_n_ghosts.rzx (a person's play of the whole game, 80,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: the start file is the recording's own state (128K, at the title); its key table at 0xB400 holds 6, 7, 9, 8, 0 (left, right, up, down, fire; the player of the recording set others at the menu).
@@ -62,11 +62,12 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 - observed: a text that changes is cut out of the sprites one pass late.
 
 ## Results
-- Simulator, first 3,000 frames: 1,209 passes, every register, memory, R and the sprite layer the same; pace 1.000, worst third 0.999.
-- looppace cannot say: the game waits for the interrupt, not at a HALT. The verify counts the frames of every pass instead (a pass begins at an interrupt) and prints the pace over all and of the worst third.
-- Seven cuts of 300 to 650 frames (bosses, texts, platforms, the ending): the same, no difference. Each starts with an empty store, so its first passes make all pictures anew: 0.967 to 1.000, thirds down to 0.916.
-- Unit cases: 445, with interrupts inside the hook that has them on; 14 of 14 planted faults caught.
-- JNext, walking: 48 successive shown frames, 23 changes of the picture: the lit dots of figures and ground together are the plain build's in every frame but for up to 6 dots, where the outline covers tips of grass. Speed (tools/speedtest.py): 0.9992, worst third 0.9983, slowest stretch 0.971 (first pictures of a new enemy).
+- Simulator, first 3,000 frames of the build before the colours by level: 1,209 passes, the same in every register, memory, R and sprite dot.
+- Whole recording (a run of 2026-12-30 that stamps nothing): 80,802 frames, 33,700 passes, one fault, at frame 31,545: figures appeared under a text that stood, and the text was cut out of them one pass late (2 dots). Letters are now noted with no figure on show too; that cut is clean since, the whole recording has not been run again.
+- Pace of that run (model): 0.995 over all, 0.993 worst third. 313 of 33,695 passes end a frame later, 16 of those two; 329 frames of 69,259. About a third of the lost frames (113) stand by a new picture. The most lost together is 11 frames in 37 (frames 7,555, 16,527 and 29,720); the worst 100 passes run at 0.89. So pictures are not made ready at a level's start: no pass stops for more than two frames, and their sizes stand only in the records.
+- Cuts of all levels (300 to 700 frames): each starts with an empty picture store, so its first passes make every picture anew: worst third 0.90 to 1.00. This shows a first sight at its worst, not play.
+- Unit cases: 450, with interrupts inside the hook that has them on; 16 of 16 planted faults caught; quick run of 2,000 frames passed.
+- OverSpec: the sprite build plays beside the plain one. JNext, walking (before the colours by level): 48 successive shown frames, the lit dots of figures and ground together the plain build's but for up to 6, where the outline covers tips of grass; speed 0.9992, worst third 0.9983. JNext, level 3 and the last level from states of the recording: figures as in the original; READY GO flashes in both.
 
 ## Lessons
 - [local: at the JNext pictures of successive frames; cost 2 runs; a line of text over the figures flickered after a clean verify] failed: a hook of 340 T at each letter made a line of text lose its race with the beam: it flickered. The register and memory check cannot see that; look at successive frames wherever the game writes behind the figures.
@@ -76,6 +77,7 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 - [local: at the sheets of all kinds, seen by the coordinator; cost 1 engine change and 2 sheet runs; round creatures in three colours, a princess in the knight's] failed: one colour a type number: this game uses its numbers again in every level.
 - [local: at a sheet with one picture for every level and type; cost 1 run; the icicles stood in the demons' magenta] worked: a sheet by level and type, not by type alone, shows every reused number at once; a table by level with rows that undo each other costs a few dozen T a pass.
 - [local: at the last scene's records; cost 1 run; both of them are one picture] worked: a picture of two creatures takes two colours by giving its first column of sprites another sixteen.
+- [local: at the trial run of the whole recording; cost 1 whole run and 3 short ones; 3,000 frames and seven cuts had passed] failed: a shortcut that noted no letter while no figure was on show left a text uncut for a pass when figures appeared under it.
 
 ## Friction
 - reuse: [local: hook scheme and check of hero_quest] taken over; picture store, cutter and logic payback are new.
@@ -92,3 +94,4 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 
 ## Stage log
 - 2026-12-30 A1 and B1: design checked by another session, engine built, plain, sprite and no-outline builds start; unit cases, planted faults, 3,000 frames and seven cuts clean.
+- 2026-12-30 finishing: colours by level and type; a trial run of the whole recording found one late cut under a text, repaired.

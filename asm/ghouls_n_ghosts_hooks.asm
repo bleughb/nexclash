@@ -134,10 +134,8 @@ t_char: ld a,r
         jr c,.in
         bit 7,e
         jr nz,.r                                ; the panel
-.in:    ld a,(SITE_LOCAL_SHOWN)                 ; no figure on show: nothing to cut
-        or a
-        jr z,.r
-        HLIB_IFF_DI
+; noted with no figure on show too: one may appear under a text that stands
+.in:    HLIB_IFF_DI
         jp pe,.on
         nextreg 0x07,3               ; in a pass: it is only noted. The game's letter at 28 MHz pays for that:
         nextreg 0x50,PG_HOOK                    ; the line of text must stand before the beam comes, as in the original
