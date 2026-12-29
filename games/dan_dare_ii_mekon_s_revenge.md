@@ -104,15 +104,15 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 3. Menu key 2: the Mekon plays.
 
 ## Lessons
-- [local: the game finds figures by screen dots] worked: leaving its drawing on the screen and laying sprites over it keeps every reader exact at no cost.
+- [local: at A1, the design; cost not measured; the game finds figures by screen dots] worked: leaving its drawing on the screen and laying sprites over it keeps every reader exact at no cost.
 - [local: at the unit cases; cost 3 runs] worked: keeping the cell bytes found at the draw; re-reading the map at a later cut gave another picture.
-- [local: at the unit cases; cost 2 runs] failed: a made-up register set must leave SkoolKit's register 13 zero, or ADD HL,SP gives another address.
+- [local: at the unit cases; cost 2 runs; known already, lesson.skoolkit-sp2-register-slot] failed: a made-up register set must leave SkoolKit's register 13 zero, or ADD HL,SP gives another address.
 
 ## Friction
 - reuse: [local: the scaffolding came from another engine of the same shape; its check is written for its own game]
-- retries: [local: R offsets and a test register set took three runs]
+- retries: [local: at the unit cases; cost 3 runs; R offsets and a test register set]
 - environment: [none: the shared gate was often full; no step failed]
-- hand-rolled: [local: a free run with keys and interrupts written for the second player]
+- hand-rolled: [local: at the unit cases; cost not measured; a free run with keys and interrupts for the second player]
 - scratch: [local: sheet and interrupt scripts stay outside the repository]
 
 ## Technique use
