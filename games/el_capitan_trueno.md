@@ -238,4 +238,5 @@ The limiter and 28 MHz change timing, so the recording cannot drive them: build 
 ## Stage log
 - 2026-10-13 .. 2026-11-04 (contributor's stages A to 4, one prototype + releases 1.0 to 1.2): ~3 weeks of sessions, the contributor tested everything in MAME 0.289; the differential proof (stage 3) was never done. Knowledge refresh against nexclash main at 2026-11-04 (v0.1.5 release, main commits of 2026-11-03).
 - 2026-11-04 maintainer merge (first user contribution, made against package 0.1.3): files applied with LF endings, generated STATUS / VERIFICATION rebuilt by `records views` (the contributor's copies not taken), asm2profile reproduces the profile (unchanged), plain rebuilt with `auto` = ca49e0f4 boot OK (engine detected), canary PASSED, lesson tags checked against where the lines landed (NextReg race is in LEARNINGS 1.4), Windows sjasmplus note added to tools/sjasmplus/README.md; game files to the private reference copy/el_capitan_trueno/.
+- Register changed on purpose: 0x5FF9 HL: the operand at 0x5FFA names the build's own menu list (six items, texts of its own) in place of the game's list of five
 
