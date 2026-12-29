@@ -1,0 +1,119 @@
+{
+ "name": "lemmings",
+ "game": "Lemmings (128K)",
+ "doc": "lemmings.md",
+ "engine": "lemmings",
+ "reference": "lemmings",
+ "inputs": {
+  "snapshot": {
+   "name": "lemmings.z80",
+   "md5": "4f104173417f5feeec3b5455caa8c276",
+   "path": "lemmings/lemmings.z80",
+   "note": "the state at the end of the game's tape: the card of level 1, keyboard"
+  },
+  "recordings": [
+   {
+    "name": "lemmings.rzx",
+    "md5": "1e62a441380624869e9fb50b87dcf08b",
+    "path": "lemmings/lemmings.rzx",
+    "role": "verify: a person's play of level 2 with a mouse, 2,559 frames"
+   }
+  ]
+ },
+ "modules": [
+  "lemmings"
+ ],
+ "own_modules": [
+  "lemmings"
+ ],
+ "data": [
+  "asm/lemmings_hooks.asm",
+  "docs/profiles/lemmings.json",
+  "docs/sites/lemmings.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "lemmings.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 5,
+  "note": "at every draw, number and flip the original against the build from the same state (registers but R, all 128K but the drawers' scratch); the sprite layer against the original's own draws; the recording and six driven runs with every job; unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "lemmings.nex",
+   "md5": "eeab9d400aef782be3e4e4fea6761187"
+  },
+  "sprites": {
+   "file": "lemmings_sprites.nex",
+   "md5": "d211959c8ea7bb3ea4108a43c72b8306"
+  },
+  "nooutline": {
+   "file": "lemmings_nooutline.nex",
+   "md5": "0a5fbc4db3e2894d7495c26635d17fb7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Lemmings (128K)",
+  "engine_col": "lemmings (lemmings.md)",
+  "build": "lemmings_sprites.nex (lemmings, numbers and cursor as sprites; option: no outlines)",
+  "software": "Built 2026-12-30.",
+  "hardware": "Not tested.",
+  "next": "Emulators, then a test on a board."
+ },
+ "checks": [
+  "asm2profile:lemmings"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/lemmings.md#results"
+   ],
+   "coverage": "draws, numbers, flips",
+   "result": "each draw's own time is waited out; a flip takes about 480 T more"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/lemmings.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the drawers and every read of the hidden screen",
+   "result": "only the plotter reads it"
+  },
+  "decision": "two sprite sets that change with the game's own flip",
+  "next_experiment": "emulator pace with twenty lemmings"
+ },
+ "built_from": {
+  "sources": "678c4afb6ceff205",
+  "outputs": {
+   "sprites": "d211959c8ea7bb3ea4108a43c72b8306",
+   "nooutline": "0a5fbc4db3e2894d7495c26635d17fb7"
+  }
+ },
+ "results": [
+  {
+   "application": "lemmings.figures",
+   "check": "the sprite layer against the original's own draws at every flip",
+   "scope": "the recording and six driven runs",
+   "evidence": "games/lemmings.md#results",
+   "status": "pass",
+   "build": "d211959c"
+  }
+ ]
+}
