@@ -11,7 +11,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Six levels, six programs with one engine at other addresses. A level is 37,778 tape bytes at 0x5E00, started at 0x5E40. Level 1 is loaded before the
   game starts; a finished level copies a loader high and reads the next block from tape.
 - The window is 192 x 136 dots, one colour (black ink on dark white). No scrolling: the game flips screens. Interrupts are never on.
-- Figures are put together from parts: an ink part (plotter 0x9806) or a masked part (0x98EB) into a buffer at 0xEA20, 28 bytes a line. Scenery pieces
+- Figures are put together from parts: an ink part (plotter 0x9806) or a masked part (0x98E5) into a buffer at 0xEA20, 28 bytes a line. Scenery pieces
   (0x952C) drawn after a figure cut it. The copy 0x9333 takes the buffer to the screen. The main loop is 0x66CA (level 1).
 - The game reads R (0x78B5) to pick an enemy's move: every hook gives R back.
 - The 48K ROM is read by the game (font, and lists whose pointer is 0): the build brings both of the 128K's ROMs.
@@ -20,14 +20,14 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0x9806: figure plotter. Evidence: 0x9819 LD (BC),A
-- Routine 0x98EB: figure plotter. Evidence: 0x9902 LD (BC),A
+- Routine 0x98E5: figure plotter. Evidence: 0x9902 LD (BC),A
 - Routine 0x952C: other. Draws the scenery pieces that lie in front of the figures.
 - Routine 0x9333: screen copier. Evidence: 0x934B LD (HL),E
 - Routine 0x65EB: attribute writer. Evidence: 0x65F2 LD (HL),A
 - Routine 0x86E9: erase. Evidence: 0x86F7 PUSH DE
 - Chosen: patch.clean-scenery, patch.display-atomic-switch
 - Render model: each pass restores the ground in the buffer, draws the figure parts, then the pieces in front of them, and copies the window to the screen.
-- Figure plotters: 0x9806-0x98EA, 0x98EB-0x997F
+- Figure plotters: 0x9806-0x98E4, 0x98E5-0x997F
 - Drawn over figures: 0x952C-0x9805: front scenery pieces; the build takes their dots off the sprites
 - Design: 36 bytes in the two plotters (OR becomes CP, one bit each, same time, same R) keep the figures out of the buffer; the screen gets the bare
   scenery; CALLs at the plotters, the pieces, the text, the list's begin and clear note what is drawn; at the copy the figures are put together, one for
@@ -54,7 +54,13 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Blitter evaluation: not used: the parts are merged as 4-bit dots with masks and cuts, which a block move cannot do; a changed figure's patterns go by the CPU
   (median 213 picture bytes a pass, 708 at most); the pass's wait takes the added time (median pass 120 to 190 T longer than the original's).
 - New feature: Guards, bosses and creatures in their own colours
-- Pace start: 20-60:0
+- Register changed on purpose: 0x9806 A, A', B, C, D, E, IFF: only A is meant (CP for OR in the plot loop: A keeps the ground byte, which the game writes back); the check's measure of this site runs on through the changed bytes and compares at another turn of the loop. Measured with each changed run on its own (deadcheck with GAP 0, 6,000 frames of level 1) 0x9806 changes nothing and no register the game goes on to read differs.
+- Joystick: none: the game reads the port itself (0x82AF IN A,(31))
+- Look moment 1: the first screen of level 1, the ninja standing at the top left: black on both sides, in the build whole with a dark white rim; drum, stand, railing, trees and panel are the game's own.
+- Look moment 2: the same place five seconds on (timer 00:00:09): the ninja has not moved on either side; the screen is the same apart from the figure's rim.
+- Look moment 3: timer 00:00:13, the same: ninja whole at the top left, no dots left elsewhere, scenery and panel unchanged.
+- Look moment 4: timer 00:00:18, the same; the four moments show one figure standing still, so no overlap, turn or walk is judged here (the verify and the emulator looks cover those).
+- Pace start: 90-130:0
 - Pace keys: 6, 7, 8, 9, 0
 - Pace pass: 0x66CA
 - Pace: the hooks' time is taken from the game's own wait; what does not fit is owed to later passes (at most 512 lines). The wait and the copy are given
