@@ -503,8 +503,8 @@ def auto(a, z80, name, out, say):
             outcomes = {}
             for n, p in V.negatives(lambda **k: make(z80, **k)):
                 bad = sorted(k for k in V.unit_tests(p, states, enough=1) if k.endswith('!'))
-                if not bad:                                    # seen only in play: the recording's first screen
-                    bad = sorted(k for k in V.verify(p, r, stop=700)[0] if k.endswith('!'))      # not-address: frames
+                if not bad:                                    # seen only in play: the recording's first two screens
+                    bad = next((b for b in (sorted(k for k in V.verify(p, r, stop=n)[0] if k.endswith('!')) for n in (700, 2600)) if b), [])   # not-address: frames
                 outcomes[n] = bool(bad)
                 say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
             runchecks.negatives(runchecks.RUN, outcomes)
