@@ -1568,7 +1568,7 @@ def outline_problems(layer, shot=None, own=None):
                 maybe.append(s)
             if ink is not None or s.diagonal <= same:
                 corners.append((s, same, blanks))
-            elif ink is None and getattr(own, 'corners', (0, 0, 0))[1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
+            elif ink is None and getattr(own, 'corners', (0, 0, 0))[0 if getattr(own, 'none', False) else 1] >= INK_LEAST and own.corners[2] <= STRAY * own.corners[0]:
                 s.kind, s.diagonal = 'unsure', set()
                 s.why = 'corner dots on its line, the original shows no such figure here; at other moments the game\'s own drawing has them'
         is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
@@ -4626,6 +4626,10 @@ def _corner_cases(want):
     got = [['diagonal' in [k_ for k_, _, _ in outline_problems(lay_, x_, own_lines([x_], says_no_outline(n_)))]
             for n_ in ('', '- Figure outline: none\n', none_)] for x_ in (flat_s, added_s)]
     want(got == [[True, True, False], [True, True, True]], 'corner dots on a plain ground, the notes naming no outline: %r' % got)
+    gone_s = {**flat_s, 'before_scr': flat_s['after_scr'], 'before_pic': plain_}       # the original shows the figure at another moment only, or never
+    got = [['diagonal' in [k_ for k_, _, _ in outline_problems(lay_, gone_s, own_lines(o_, says_no_outline(n_)))] for n_ in ('', none_)]
+           for o_ in ([flat_s, gone_s], [added_s, gone_s])]
+    want(got == [[True, False], [True, True]], 'corner dots where the original shows no such figure, the notes naming no outline: %r' % got)
     # two drawings that touch, each known by its bytes (game_masks()): the corner dots of both masks are the game's; without the lines a fault
     pics_ = [('man', 18, 26, body_, body_ | ring_, True)]
     twin_ = Layer({**{(x_ + 17, y_): (205, 0, 0) if c_ != (0, 0, 0) else c_ for (x_, y_), c_ in lay_.items()}, **lay_})
