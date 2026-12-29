@@ -125,5 +125,14 @@
    "status": "pass",
    "build": "0febe688"
   }
- ]
+ ],
+ "speed": {
+  "build": "0febe688ff08df6d657e4c5732b857dc",
+  "pace": 1.0,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against dan_dare_ii_mekon_s_revenge.nex",
+  "frames": 1194,
+  "updates": 399,
+  "date": "2026-12-29"
+ }
 }

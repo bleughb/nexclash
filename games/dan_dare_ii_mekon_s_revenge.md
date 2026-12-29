@@ -72,6 +72,9 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Known: the original's erase takes 11 scenery dots off in one room (rest of a removed terminal); kept as the original does.
 - Known: pictures 27 and 30 were not drawn in the run with the Mekon; all 62 are in the unit cases.
 
+- Speed in JNext against the plain build: 1.0000, worst third 1.0000 (399 updates). OverSpec: the sprite build plays and answers the keys.
+- Start-up: the pictures are made in 1.88 s at 28 MHz (over the aim of 1 s, under the limit of 3 s); a key pressed meanwhile is lost.
+
 ## Hardware checklist
 1. Sprites lie exactly on the figures, no dots in cell colours at their edges while moving.
 2. Shot lines cross figures as in the original; shots hit.
@@ -83,13 +86,17 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - [local: at the unit cases; cost 2 runs] failed: a made-up register set must leave SkoolKit's register 13 zero, or ADD HL,SP gives another address.
 
 ## Friction
-- None beyond the above.
+- reuse: [local: the scaffolding came from another engine of the same shape; its check is written for its own game]
+- retries: [local: R offsets and a test register set took three runs]
+- environment: [none: the shared gate was often full; no step failed]
+- hand-rolled: [local: a free run with keys and interrupts written for the second player]
+- scratch: [local: sheet and interrupt scripts stay outside the repository]
 
 ## Technique use
-- [patch.xor-overlay-keep-ula] worked: the ULA keeps the original's figures, the sprites lie over them.
+- patch.xor-overlay-keep-ula: used: the ULA keeps the original's figures, the sprites lie over them
 
 ## Lesson use
-- [none]
+- [none: no approach taken from another game failed in this stage]
 
 ## Stage log
 - 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults.

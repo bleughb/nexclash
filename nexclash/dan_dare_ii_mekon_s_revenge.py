@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, scenerypaint, sitetable, startpics, tailplace
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, startpics, tailplace
 
 GAME = 'dan_dare_ii_mekon_s_revenge'
 T = sitetable.load(GAME)
@@ -51,6 +51,7 @@ HOOKS = {SHOW: ('local.draw.scraddr_call', 't_show', 3, 'draws'), OFF: ('local.d
          FLASH: ('local.flash.call', 't_flash', 3, 'flashes'), SHOTS: ('local.shots.call', 't_shot', 3, 'shot calls')}
 NAMES = {a: v[3] for a, v in HOOKS.items()}
 PICTURES = S('local.pictures')
+CMP = hooklib.CMP_R             # all registers but T, MEMPTR; R too
 
 
 def load_profile():
@@ -186,7 +187,7 @@ class Patch:
         self.page = bytes(page)
         self.sites = []
         for a, (site, sym, n, _name) in HOOKS.items():
-            old = T.expected(site)[:n]
+            old = T.expected(site)[:n]      # not-address: the instruction replaced; the site compares more
             self.sites.append((a, old, b'\xcd' + y[sym].to_bytes(2, 'little')))
         self.extra_banks, self.pages, self.art, self.start_pictures = {}, {}, None, None
 
@@ -336,4 +337,55 @@ def hook_times(checker):
 
 def auto(a, z80, name, out, say):
     from . import dan_dare_ii_check as ck
-    return ck.auto(a, z80, name, out, say)
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
+    say('Game      : %s' % name)
+    say('Engine    : %s (the game\'s own dots stay; every figure a sprite over them, pictures made at start-up)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d pictures, %d patterns, made at start-up' % (PICS, 6 * PICS))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+    quick = getattr(a, 'quick', None)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
+        chk = ck.verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['draws'] or not c['figures']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own, source='data')
+        if chk.own.wrong or not chk.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d cases, %d pictures at the edges, %d interrupts inside a hook -> %s' % (
+            u['unit cases'], u['pictures'], u['interrupts inside a hook'],
+            'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict((k, v) for k, v in u.items() if k.endswith('!'))))
+        say('Verify    : %s  %d frames; %s; %d figures (%s), %d cut; %d sprite dots; most sprites %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[v], v) for v in NAMES.values()), c['figures'],
+            ', '.join('%s %d' % (k[9:], c[k]) for k in sorted(c) if k.startswith('figures: ')), c['figures cut'],
+            c['sprite dots compared'], c['most sprites'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            T added by the hooks (28 MHz, as 3.5 MHz T), most: %s; stack %d bytes' % (
+            ', '.join('%s %d' % (v, c['T most ' + v]) for v in NAMES.values() if c[v]), c['stack, most bytes']))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i:
+            outcomes = {}
+            for n, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=3) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            n = sum(c[v] for v in NAMES.values()) * 768          # not-address: colour cells
+            ok = visiblecheck.report(runchecks.RUN, 'colour bytes at every patched place: the build writes none', n, 0, 0,
+                                     original_zero_reason='the figure routine writes no colour byte: the game paints no cells for a figure'
+                                     ).get('status') != 'fail' and ok
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

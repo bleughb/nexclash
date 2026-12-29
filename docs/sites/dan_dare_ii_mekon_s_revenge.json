@@ -7,8 +7,8 @@
   {
    "name": "local.draw.scraddr_call",
    "addr": "0xD694",
-   "bytes": "cda8ca",
-   "mask": "ffffff",
+   "bytes": "cda8cae50618",
+   "mask": "ffffffffffff",
    "note": "the figure draw, after the slot's HALT: CALL of the screen address routine. Patched: CALL t_show"
   },
   {
@@ -21,79 +21,93 @@
   {
    "name": "local.clear",
    "addr": "0xD4AC",
-   "bytes": "210058",
-   "mask": "ffffff",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
    "note": "screen clear: LD HL,0x5800. Patched: CALL t_clear"
   },
   {
    "name": "local.room",
    "addr": "0xCA50",
-   "bytes": "210040",
-   "mask": "ffffff",
+   "bytes": "21004011005b",
+   "mask": "ffffffffffff",
    "note": "full room redraw: LD HL,0x4000. Patched: CALL t_room"
   },
   {
    "name": "local.slide",
    "addr": "0xE9BB",
-   "bytes": "210150",
-   "mask": "ffffff",
+   "bytes": "210150228be9",
+   "mask": "ffffffffffff",
    "note": "screen slide, behind its HALT and DI: LD HL,0x5001. Patched: CALL t_slide"
   },
   {
    "name": "local.white.call",
    "addr": "0xED5D",
-   "bytes": "cd77ef",
-   "mask": "ffffff",
+   "bytes": "cd77efcd14e3",
+   "mask": "ffffffffffff",
    "note": "CALL of the time-up white-out. Patched: CALL t_white"
   },
   {
    "name": "local.flash.call",
    "addr": "0xED7C",
-   "bytes": "cd14ee",
-   "mask": "ffffff",
+   "bytes": "cd14ee3e4576",
+   "mask": "ffffffffffff",
    "note": "CALL of the flashing that follows. Patched: CALL t_flash"
   },
   {
    "name": "local.shots.call",
    "addr": "0xCD9E",
-   "bytes": "cd21dd",
-   "mask": "ffffff",
+   "bytes": "cd21ddcdb4ec",
+   "mask": "ffffffffffff",
    "note": "CALL of the shot lines. Patched: CALL t_shot"
   },
   {
    "name": "local.scraddr",
    "addr": "0xCAA8",
-   "note": "screen address of B x byte, C y -> HL"
+   "note": "screen address of B x byte, C y -> HL",
+   "bytes": "79cb3f371fcb",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.white.main",
    "addr": "0xEF77",
-   "note": "the white-out"
+   "note": "the white-out",
+   "bytes": "3e01327ffc32",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.flash.main",
    "addr": "0xEE14",
-   "note": "the flashing"
+   "note": "the flashing",
+   "bytes": "0664cd5bcce6",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.shots.main",
    "addr": "0xDD21",
-   "note": "the shot lines"
+   "note": "the shot lines",
+   "bytes": "06032117617e",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.isr.main",
    "addr": "0xCADC",
-   "note": "the IM 2 handler: EI / RET"
+   "note": "the IM 2 handler: EI / RET",
+   "bytes": "fbc9c5d5e56f",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.pictures",
    "addr": "0xB300",
-   "note": "62 pictures of 96 bytes, 4 bytes by 24 lines"
+   "note": "62 pictures of 96 bytes, 4 bytes by 24 lines",
+   "bytes": "0000f0000003",
+   "mask": "ffffffffffff"
   },
   {
    "name": "local.isr.jump",
    "addr": "0xFDFE",
-   "note": "operand of the JP at the IM 2 vector: the hooks point it at hlib_r_isr while they run and put it back"
+   "note": "operand of the JP at the IM 2 vector: the hooks point it at hlib_r_isr while they run and put it back",
+   "bytes": "dccafdfdfdfd",
+   "mask": "ffffffffffff"
   }
  ]
 }
