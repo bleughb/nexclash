@@ -19,11 +19,11 @@ CALL, WIDE, NARR, NEW, CARD, LETTER = (S(n) for n in ('local.list.call', 'local.
                                                     'local.card.call', 'local.text.put'))
 LIST, PASS, FX, FY, TALL = (S(n) for n in ('local.figure.list', 'local.pass', 'local.figure.x', 'local.figure.y', 'local.tall'))
 FIRST, AGAIN, LAST = LIST + 0x0C, LIST + 0x1D, LIST + 0x22        # not-address: behind the first figure, behind each other one, the list's RET
+LOGIC, AFTER = S('local.logic'), S('local.after.logic')           # the routine behind the list, and where the pass goes on
 OVER = S('local.list.call') + 3 + 0x1C          # not-address: the pass's own RET
 # what a left-out blit leaves in the registers and nothing reads: the list loads A, BC, DE and HL afresh, and the interrupt routine
 # takes IX and the alternate set back from the stack (tried with other values at every 40th figure: unread())
 FIG_FREE = (A, F, B, C, D, E, HH, L, IXH, IXL, IYH, IYL, XB, XC, XD, XE, XH, XL, XA, XF)
-LETTER_FREE = (A, F, B, C)      # the letter's routine loads A and the flags at once, B and C on both of its ways (LD C,D with LD B,8 or LD B,4)
 SITE = {S(n): n.replace('local.', '') for n in G.SITES}
 SIZE = {S(n): size for n, (_l, size) in G.SITES.items()}
 PASS_IN = 200                   # not-address: T from the interrupt to the pass's routine
@@ -210,7 +210,8 @@ class Checker:
         self.extra, self.time, self.t0, self.pending, self.began = 0.0, 0.0, None, None, None
         self.left, self.kinds, self.took, self.stack, self.letters = set(), collections.Counter(), False, 0, 0
         self.drawn, self.crossed = [], False
-        self.text, self.before, self.ahead = [], [], False
+        self.text, self.before, self.ahead, self.trial = [], [], False, None
+        self.fast, self.logic, self.paid = None, 0, False
         self.start()
 
     def start(self):
@@ -287,14 +288,14 @@ class Checker:
             self.fail('a page is left in its slot', dict(nx.slots))
         return bytes(m[:]), list(r), nx.now() - before
 
-    def both(self, pc, regs, mem, stop, free=(), may=(), start=None, name=None, box=None):
+    def both(self, pc, regs, mem, stop, free=(), may=(), start=None, name=None, box=None, clock=None):
         """-> (the build's T, the original's memory) or None"""
         np, name = _np(), name or SITE[pc]
         self.c[name] += 1
-        self.nx.real, self.nx.t_last = max(self.nx.now(), self.time - 63 * LINE_T), self.nx.R[TT]      # not-address: lines from the interrupt to the picture
-        om, o = self.original(pc, regs, mem, stop)
+        self.nx.real, self.nx.t_last = clock or max(self.nx.now(), self.time - 63 * LINE_T), self.nx.R[TT]      # not-address: lines from the interrupt to the picture
+        om, o = (mem, list(regs)) if pc == stop else self.original(pc, regs, mem, stop)
         bregs = list(regs)
-        if start is not None:                   # the build stands in its own code here, the RET done
+        if start is not None and pc != stop:                   # the build stands in its own code here, the RET done
             bregs[SP] = regs[SP] + 2
             bregs[R] = regs[R] & 128 | regs[R] + 1 & 127
         bm, b, spent = self.patched(pc if start is None else start, bregs, mem, stop)
@@ -304,6 +305,11 @@ class Checker:
                 raise RuntimeError('the build does not come back: %s' % self.ex)
             self.nx.slots, self.sim.memory[:RAM] = {0: 0xFF, 1: 0xFF, 4: 4, 5: 5}, self.rom
             return None
+        if self.nx.nr[7] & 3 != (3 if pc == LAST and self.var('v_fast') else self.speed):
+            self.fail('%s: the processor\'s speed' % name, self.nx.nr[7])
+            self.nx.set_speed(self.speed)
+        if self.crossed and not self.took:
+            self.fail('an interrupt inside a hook is lost', self.crossed)
         bad = [i for i in ALL if i not in free and o[i] != b[i]]
         if bad:
             self.fail('%s: registers' % name, [(i, o[i], b[i]) for i in bad[:6]])
@@ -336,7 +342,7 @@ class Checker:
         if pc == PASS:
             self.began = self.time
         elif pc == CALL:
-            t.items, self.extra, self.letters, self.drawn = [], 0.0, 0, []
+            t.items, self.extra, self.letters, self.drawn, self.trial, self.fast, self.paid = [], 0.0, 0, [], None, None, False
             if len(self.states) < self.collect and self.c['list.call'] % 37 == 5:
                 self.states.append((list(regs), bytes(mem)))
             got = self.both(pc, regs, mem, LIST, may=((regs[SP] - 2, regs[SP]),))
@@ -354,7 +360,7 @@ class Checker:
                 if got:
                     self.pending = self.time, 'figure %dx%d' % (8 * it[3], it[4]), got[0]
                     if self.c[SITE[pc]] % 40 == 0:
-                        self.unread(back, got[2], got[1])
+                        self.trial = back, got[2], got[1]       # tried when the pass has come to its end: not every one does
             else:
                 got = self.both(pc, regs, mem, pc + (3 if pc == WIDE else 4), name=SITE[pc] + ' (platform)')
                 if got:
@@ -365,10 +371,12 @@ class Checker:
                 self.charge(name, spent, self.time - t0)
                 self.pending = None
         elif pc == LAST:
-            stop = mem[regs[SP]] | mem[regs[SP] + 1] << 8
-            got = self.both(pc, regs, mem, stop, start=self.patch.syms['t_back'], name='list.end')
+            # to the first instruction of the next routine, whoever calls it: the game or the hook, at 28 MHz
+            got = self.both(pc, regs, mem, LOGIC, start=self.patch.syms['t_back'], name='list.end', may=((regs[SP], regs[SP] + 2),))
+            self.fast = self.nx.now() if self.var('v_fast') else None
             if got:
-                self.charge('end', got[0], 0)
+                self.charge('end', got[0], 27)              # not-address: T: RET, CALL
+                self.logic = self.time + 27                 # not-address: T
             t.shown = t.draw()
             self.text = []
             self.ahead = self.var('v_owe', 2) > 0           # letters of the last pass are cut out already: compared when they are written
@@ -376,6 +384,15 @@ class Checker:
                 self.c['passes with letters cut out ahead'] += 1
                 self.drawn = None
             self.layer('list.end', mem, only=self.ahead)
+        elif pc == AFTER:
+            if self.fast is not None:           # the logic ran at 28 MHz: its time, then the hook's
+                span = self.time - self.logic
+                self.c['passes with fast logic'] += 1
+                self.paid = True
+                got = self.both(pc, regs, mem, pc, start=self.patch.syms['t_logic'], name='logic.end', clock=self.fast + span / FAST)
+                if got:
+                    self.charge('logic', span / FAST + got[0], span)
+                self.fast = None
         elif pc in (NEW, CARD):
             t.items, t.shown = [], t.empty()
             got = self.both(pc, regs, mem, S('local.screen.clear') if pc == NEW else pc + 3, may=((regs[SP] - 2, regs[SP]),))
@@ -389,9 +406,9 @@ class Checker:
                 self.extra += 100               # not-address: T the short way takes
                 if self.c['letters below'] % 50:
                     return
-            got = self.both(pc, regs, mem, S('local.letter'), LETTER_FREE, may=((regs[SP] - 2, regs[SP]),))
+            got = self.both(pc, regs, mem, pc + 3)
             if row < 20 and got:
-                self.charge('letter' if not regs[IFF] else 'letter, outside of a pass', got[0], 17)          # not-address: T: CALL
+                self.charge('letter' if not regs[IFF] else 'letter, outside of a pass', got[0], got[2][TT])
                 np, tall = _np(), mem[TALL] != 0
                 t.cut(t.shown, np.ones((16 if tall else 8, 8), bool), 8 * (de & 31), 8 * row)
                 if regs[IFF]:
@@ -399,6 +416,9 @@ class Checker:
                 else:
                     self.text.append((de, tall))
         elif pc == OVER and self.began is not None:
+            if self.trial:
+                self.unread(*self.trial)
+                self.trial = None
             if self.text or self.ahead:
                 same = (nx := self.nx).layer()
                 if (same != clipped(t.shown)).any():
@@ -406,6 +426,8 @@ class Checker:
                         self.c['passes a new text waits for'] += 1
                     else:
                         self.fail('dots of the sprite layer behind the letters', int((same != clipped(t.shown)).sum()), len(nx.sprites()))
+            if self.extra < (-4000 if self.paid else -1500) - 150 * self.letters:       # not-address: T: the time of the left-out blits is waited; a letter earns a little
+                self.fail('a pass is shorter than the original\'s', round(self.extra))
             self.before = self.text
             self.passes.append((self.frame, self.began, self.time, self.extra, self.letters))
             self.began = None
@@ -528,7 +550,7 @@ def hook_times(checker):
     return c['T original'], c['T build']
 
 
-STOPS = set(SITE) | {PASS, FIRST, AGAIN, LAST, OVER}
+STOPS = set(SITE) | {PASS, FIRST, AGAIN, LAST, AFTER, OVER}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
@@ -547,7 +569,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
             return False
         chk.time = designsim.T(m)
         regs = [int(v) for v in m.R[:27]]
-        chk.step(pc, regs, None if pc in (PASS, FIRST, AGAIN, OVER) else m.view().tobytes())
+        chk.step(pc, regs, None if pc in (PASS, FIRST, AGAIN, OVER) or pc == AFTER and chk.fast is None else m.view().tobytes())
         return False
     _m, n, err = designsim.walk(rzx_path, STOPS, hit, last=stop)
     chk.frame = n
@@ -558,3 +580,219 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
     c['frames'] = n
     c.update(pace(chk.passes))
     return (c, ex, chk.states) if collect else (c, ex)
+
+
+def pace_line(c):
+    if 'passes' not in c:
+        return 'Pace: too few passes'
+    return 'Pace (model): %.3f over all, %.3f in the worst third; %d of %d passes end a frame or more later, %d earlier' % (
+        c['pace per mille, all'] / 1000, c['pace per mille, worst third'] / 1000, c['passes that end a frame or more later'], c['passes'],
+        c['passes that end earlier'])
+
+
+UNIT_EX = {}
+# every size the game draws, with its first and last line: (bytes wide, lines, top, bottom); its blitters loop for ever at some others
+SIZES = ((1, 8, -8, 176), (1, 16, -16, 173), (1, 24, 0, 162), (1, 32, -22, 174), (2, 8, -8, 176), (2, 16, -16, 173), (2, 24, -24,
+         176), (2, 32, -22, 176), (3, 8, 6, 176), (3, 16, -16, 176), (3, 24, -23, 176), (3, 32, -30, 164), (3, 40, 59, 171), (4, 8, 128,
+         138), (4, 16, -3, 175), (4, 24, -24, 175), (4, 32, -32, 176), (4, 40, 59, 175), (5, 24, 12, 145), (5, 32, 72, 72), (6, 24, 104,
+         104), (6, 32, 72, 72), (7, 56, -2, 47), (8, 24, 54, 104), (8, 56, 3, 47), (9, 24, 54, 104))
+
+
+def unit_tests(patch, states=(), enough=None):
+    """What one recording does not show, on states of it: every size and edge, changed bytes at one address, platforms before and after a
+    figure, more pictures than places, a full store, letters in and outside of a pass, clears, an interrupt inside a hook. The game's own
+    list routine runs over made-up records; every place on its way is compared as in the recording"""
+    if not states:
+        raise ValueError('the unit cases need a state of a recording')
+    from .sk import _rw_simulator
+    np = _np()
+    R0, M0 = states[len(states) // 2]
+    chk = Checker(patch)
+    c, sim = chk.c, _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})      # not-address: 64K
+    mem, reg, ops = sim.memory, sim.registers, sim.opcodes
+    mem[:] = M0
+    recs, order, fx0, fy0 = S('local.records'), 0x80D6, 0x802C, 0x802E          # not-address: the list's bytes and the window's place
+    for a, v in ((0x801E, 0), (0x8024, 0), (0x8700, 0)):                        # not-address: the list's switches: on, no blinking
+        mem[a] = v
+    wx, wy = mem[fx0] | mem[fx0 + 1] << 8, mem[fy0] | mem[fy0 + 1] << 8
+    rnd = np.random.RandomState(7)
+    heap = 0xC000                               # not-address: pictures of the cases
+    clock = [10 * FRAME_T]
+
+    def full():
+        return enough and sum(v for k, v in c.items() if k.endswith('!')) >= enough
+
+    def picture(a, n, h, dense=0.5):
+        """Figure-like bytes: blobs, rows of (mask, ink)"""
+        yy, xx = np.mgrid[0:h, 0:8 * n]
+        blob = ((xx - 4 * n) / (4.0 * n)) ** 2 + ((yy - h / 2) / (h / 2.0)) ** 2 < 0.9
+        ink = blob & (rnd.rand(h, 8 * n) < dense) if dense < 1 else blob
+        ib, mb = np.packbits(ink, 1), np.packbits(~blob, 1)
+        for y in range(h):
+            cells = range(n) if not y & 1 else range(n - 1, -1, -1)
+            for i, col in enumerate(cells):
+                mem[a + 2 * (y * n + i)], mem[a + 2 * (y * n + i) + 1] = int(mb[y, col]), int(ib[y, col])
+
+    def run(figs, letters=(), line=None):
+        """One pass: figs = (type, x, y, bytes wide, lines, picture address); letters = (DE, tall) written behind the list"""
+        c['unit cases'] += 1
+        chk.frame = c['unit cases']
+        mem[recs:recs + 256] = bytes(256)           # not-address: records
+        mem[order:order + 24] = bytes(24)                   # not-address: entries
+        for i, (t, x, y, n, h, a) in enumerate(figs):
+            r = recs + 16 * (i + 1)
+            gx, gy = wx + x & 0xFFFF, wy + y & 0xFFFF
+            mem[r:r + 12] = bytes((t, 0x80, 0, 0, 8 * n, h, gx & 255, gx >> 8, gy & 255, gy >> 8, a & 255, a >> 8))        # not-address
+            mem[order + i] = 16 * (i + 1)
+        reg[:27] = R0[:27]
+        clock[0] += 3 * FRAME_T
+        base = reg[TT] = 0
+        start = clock[0] - clock[0] % FRAME_T + (line * LINE_T if line is not None else PASS_IN)
+        chk.time = start
+        chk.step(PASS, list(reg), None)
+        reg[PC] = CALL
+        first, end = True, CALL + 3
+        while first or reg[PC] != end:
+            p = reg[PC]
+            if p in STOPS and p != OVER and (first or p != CALL):
+                chk.time = start + reg[TT] - base
+                if p not in (FIRST, AGAIN) or chk.pending:
+                    chk.step(p, [int(v) for v in reg[:27]], bytes(mem))
+            first = False
+            ops[mem[p]]()
+        chk.trial = None                        # the pass's rest is not run here
+        chk.time = start + reg[TT] - base + 18000           # not-address: T the logic takes
+        if chk.fast is not None:
+            q = [int(v) for v in reg[:27]]
+            q[PC] = AFTER
+            chk.step(AFTER, q, bytes(mem))
+        for de, tall in letters:
+            letter(de, tall, 0)
+        chk.step(OVER, list(reg), None)
+
+    def letter(de, tall, iff, line=None):
+        q = list(R0)
+        mem[TALL] = 255 if tall else 0
+        q[D], q[E], q[IFF] = de >> 8, de & 255, iff
+        if line is not None:
+            clock[0] += 3 * FRAME_T
+            chk.time = clock[0] - clock[0] % FRAME_T + (line + 63) * LINE_T        # not-address: lines
+        chk.step(LETTER, q, bytes(mem))
+
+    def other(pc, iff=0, line=None):
+        q = list(R0)
+        q[IFF] = iff
+        if line is not None:
+            clock[0] += 3 * FRAME_T
+            chk.time = clock[0] - clock[0] % FRAME_T + (line + 63) * LINE_T        # not-address: lines
+        chk.step(pc, q, bytes(mem))
+    at = lambda col, row: RAM + (row & 0x18) * 256 + 32 * (row & 7) + col       # noqa: E731
+    kinds = [t for k, (_c, ts) in G.KINDS.items() for t in ts]
+    # every size: whole, over each edge, odd and even lines, two moments
+    for i, (n, h, y0, y1) in enumerate(SIZES):
+        if full():
+            break
+        picture(heap, n, h, (0.5, 0.9, 1)[i % 3])
+        t = kinds[i % len(kinds)]
+        for x, y in ((40, (y0 + y1) // 2), (48, min(y1, (y0 + y1) // 2 + 1)), (8, y0), (248 - 8 * n, y1), (96, min(y0 + 1, y1)), (96, max(y0, y1 - 3))):
+            run([(t, x, y, n, h, heap)])
+        run([(t, 56, min(64, y1), n, h, heap), (kinds[-i % len(kinds)], 64, 72, 2, 16, heap)])
+    # other bytes at one address; the first and the last byte alone
+    for k in (0, 1, 95, 40, 63):
+        if not full():
+            picture(heap, 2, 24)
+            run([(148, 80, 80, 2, 24, heap)])
+            mem[heap + (k & ~1) + 1] ^= 0xFF                # not-address: other dots
+            run([(148, 80, 80, 2, 24, heap)])
+    # platforms behind, between and in front; types that look alike
+    for i, p in enumerate(G.PLATFORMS * 3):
+        if full():
+            break
+        picture(heap, 3, 32, 0.7)
+        picture(heap + 0x400, 2 + i % 3, 16, 1)             # not-address: beside it
+        a, b = (1, 80, 60 + i, 3, 32, heap), (p, 80 + 8 * (i % 4 - 1), 60 + 3 * i, 2 + i % 3, 16, heap + 0x400)             # not-address
+        run([a, b])
+        run([b, a])
+        run([a, b, (45, 88, 70, 3, 32, heap)])
+        run([a])
+    # more pictures than the pattern memory holds, twice; then many at once
+    for turn in range(2):
+        for i in range(60):
+            if not full():
+                run([(1, 40 + 8 * (i % 9), 50 + i, 3, 32, heap + 64 * i), (147, 120, 90, 2, 24, heap + 0x1000 + 48 * i)])               # not-address
+    for m in (8, 12, 15):
+        if not full():
+            run([(kinds[i % len(kinds)], 8 * (i % 6) * 5, 24 * (i // 6) + 4, 2, 24, heap + 96 * i) for i in range(m)])
+    # the store runs full with figures on show
+    for i in range(6):
+        if not full():
+            if i % 2:
+                q = bytearray(chk.nx.pages[G.HOOK_PAGE])
+                q[patch.syms['v_spage']] = patch.syms.get('PG_FULL', 85)               # not-address: a page
+                chk.nx.pages[G.HOOK_PAGE] = q
+                c['store flushed'] += 1
+            run([(1, 40, 50 + i, 3, 32, heap + 64 * i), (147, 120, 90, 2, 24, heap + 0x1000)])                  # not-address
+    # letters: in a pass (cut out from the next list on), changed, gone; outside of one at once
+    picture(heap, 8, 56, 0.9)
+    big = [(31, 64, 40, 8, 56, heap), (1, 40, 60, 3, 32, heap + 0x800)]         # not-address
+    for i, text in enumerate(([], [(at(10 + k, 8), 0) for k in range(5)], [(at(10 + k, 8), 0) for k in range(5)], [(at(9 + k, 7), 1) for k in range(9)],
+                              [(at(9 + k, 7), 1) for k in range(9)], [], [], [(at(4 + 3 * k, 5 + k % 5), 0) for k in range(9)],
+                              [(at(4 + 3 * k, 5 + k % 5), 0) for k in range(9)])):
+        if not full():
+            run(big, text)
+    run(big)
+    for k in range(8):
+        if not full():
+            run(big)
+            letter(at(8 + k, 5 + k % 5), k & 1, 1)
+            letter(at(9 + k, 5 + k % 5), k & 1, 1)
+    # everything goes: a new screen, the card; an empty list
+    for pc in (NEW, CARD):
+        if not full():
+            run(big)
+            other(pc)
+            run([])
+            run(big)
+    # an interrupt inside a hook that runs with interrupts on
+    for line in (243, 244, 245, 246):          # not-address: video lines
+        if not full():
+            run(big)
+            chk.crossed = line
+            letter(at(9, 7), 1, 1, line)
+            chk.crossed = False
+    c['interrupts inside a hook'] = c['late interrupts']
+    if not enough and not c['late interrupts']:
+        chk.fail('no interrupt came inside a hook')
+    if not enough and c['figures shown'] < c['unit cases']:
+        chk.fail('the unit cases show too few figures', c['figures shown'])
+    UNIT_EX.clear()
+    UNIT_EX.update(chk.ex)
+    chk.result()
+    return c
+
+
+def negatives(y):
+    """{name: poke}: a planted fault for every hook and rule"""
+    ret, nop3 = b'\xc9', bytes(3)
+    return {'figure one line off': {'figure.p_y': b'\x23'},
+            'a platform does not cut': {'figure.p_plat': nop3},
+            'a letter does not cut': {'h_char.p_char': nop3},
+            'letters of the last pass do not cut': {'text': ret},
+            'new bytes of a picture are not seen': {'find.p_same': b'\xb7\xc9'},
+            'an open gap is filled as an inside': {'flood.p_up': b'\xaf\x00\x00'},
+            'the outline is missing': {'parts.p_line': b'\xaf\x00\x00'},
+            'a new list keeps the old figures': {'h_begin.p_begin': nop3},
+            'a cleared screen keeps the sprites': {'hide': ret},
+            'the change does not wait': {'towait.p_wait': b'\x01\x01\x00'},
+            'the fast logic\'s speed stays': {'slow.p_own': b'\x3e\x03\x00'},
+            'R one off': {('h_begin.p_r', 1): b'\x00'},
+            'an interrupt is lost': {'exit.p_late': b'\x18'}}
+
+
+def negative_patches(z80):
+    from . import z80tonex as zt
+    prof = G.load_profile()
+    for name, poke in negatives({k: int(v, 16) for k, v in prof['hooks']['syms'].items()}).items():
+        p = G.Patch(prof, poke=poke)
+        p.apply(zt.load_snapshot(z80))
+        yield name, p

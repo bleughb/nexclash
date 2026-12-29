@@ -54,15 +54,18 @@ LINES   EQU 311                                 ; video lines a frame
 ; the hooks' own time beyond what they measure, in units of 4 T
 OWNFIG  EQU 122                                 ; a figure's hook
 OWNPASS EQU 480                                 ; the list's: both hooks and the wait's ends
-OWNCHAR EQU 85                                  ; a letter's
+OWNLOG  EQU 350                                 ; the logic's end, and what a line's size may hide
+OWES    EQU 50                                  ; so little is not worth the fast logic
+OWNCHAR EQU 1                                   ; a letter's: nothing, it pays for itself (0 letters = nothing cut ahead)
 ; what the original's R gets from a site to where the game goes on, less the hook's own fetches (the verify measures it)
 D_BEGIN EQU -29                                   ; not-address: R
 D_FIG   EQU -30                                   ; not-address: R
 D_WIDE  EQU -28                                   ; not-address: R
 D_NARR  EQU -28                                   ; not-address: R
-D_END   EQU -32                                   ; not-address: R
+D_END   EQU -33                                   ; not-address: R
 D_HIDE  EQU -27                                   ; not-address: R
 D_CARD  EQU -28                                 ; not-address: R
+D_LOG   EQU -34                                 ; not-address: R: the logic's end
 D_CHAR  EQU -29                                   ; not-address: R
 D_LATE  EQU -13                                 ; not-address: R: hlib_late_take's fetches, less the interrupt's own
 
@@ -81,9 +84,10 @@ t_list: HOOK 0
         inc sp
         inc sp
         call SITE_LOCAL_FIGURE_LIST
-t_back: push hl                                 ; its place: the rounds to wait
+t_back: push hl                                 ; its place: where to go on
+        push hl                                 ; its place: the rounds to wait
         HOOK 1
-        ex (sp),hl
+t_go:   ex (sp),hl
         push af
 t_wait: dec hl                                  ; 32 T a round, 6 fetches
         ld a,h
@@ -93,7 +97,13 @@ t_wait: dec hl                                  ; 32 T a round, 6 fetches
         jp nz,t_wait
         pop af
         pop hl
-        jp SITE_LOCAL_LIST_CALL + 3
+        ret                                     ; to the game, or
+t_fast: call SITE_LOCAL_LOGIC                   ; the game's next routine at 28 MHz: it gives back the time the hooks owe
+t_logic:
+        push hl
+        push hl
+        HOOK 7
+        jr t_go
 t_wide: HOOK 2
         rr c                                    ; the site's own
         rla
@@ -125,9 +135,25 @@ t_char: ld a,r
         jr z,.r
         HLIB_IFF_DI
         jp pe,.on
-        nextreg 0x50,PG_HOOK                    ; in a pass: it is only noted
+        nextreg 0x07,3               ; in a pass: it is only noted. The game's letter at 28 MHz pays for that:
+        nextreg 0x50,PG_HOOK                    ; the line of text must stand before the beam comes, as in the original
         call note
         nextreg 0x50,0xFF
+        ld a,c                                  ; R as if this way had not been
+        sub 13                                  ; not-address: fetches
+
+        xor c
+        and 0x7F
+        xor c
+        ld r,a
+        call SITE_LOCAL_LETTER
+        push af
+        nextreg 0x50,PG_HOOK
+        ld a,(v_speed)                          ; the list's hook of this pass has read it
+        nextreg 0x07,a
+        nextreg 0x50,0xFF
+        pop af
+        ret
 .r:     ld a,c                                  ; R as if this way had not been
         sub 3
         xor c
@@ -167,7 +193,12 @@ code:
 slow:   push af                                 ; P/V: the caller's interrupts
         HLIB_R_IN
         HLIB_SPEED_IN v_speed
-        call hlib_late_mark                     ; what comes from here on is taken at the exit
+        ld a,(v_fast)                           ; the game's logic ran fast: that speed is the hooks' own
+        or a
+        jr z,.own
+.p_own: ld a,(v_true)
+        ld (v_speed),a
+.own:   call hlib_late_mark                     ; what comes from here on is taken at the exit
         ld (v_sp),sp
         ld sp,HSTACK
         push bc
@@ -194,7 +225,7 @@ slow:   push af                                 ; P/V: the caller's interrupts
         ld h,(hl)
         ld l,a
         jp (hl)
-jumps:  dw h_begin,h_end,h_wide,h_narr,h_hide,h_card,h_char
+jumps:  dw h_begin,h_end,h_wide,h_narr,h_hide,h_card,h_char,h_logic
 
 ; A = R's delta
 exit:   call hlib_r_set
@@ -287,6 +318,8 @@ took:   call getline
 
 ; ---------------------------------------------------------------- the pass's list
 h_begin:
+        xor a                                   ; the logic of the last pass may have left another way
+        ld (v_fast),a
         ld hl,v_pass
         inc (hl)
         xor a
@@ -309,7 +342,7 @@ h_begin:
         ld a,(v_spage)
         cp PG_FULL
         call nc,flush
-        ld a,D_BEGIN & 127
+.p_r:   ld a,D_BEGIN & 127
         jp exit
 
 ; the store is full: every picture is made anew. The patterns that are on show stay
@@ -459,7 +492,28 @@ h_end:  ld a,GAME_P4
         sbc hl,de
         ex de,hl
         call pay
+        ld hl,SITE_LOCAL_LIST_CALL + 3
+        ld (v_to),hl
         ld hl,(v_bal)
+        ld de,OWES
+.p_fast:
+        add hl,de
+        jr c,.even                              ; -OWES to -1, or something to wait
+        bit 7,h
+        jr z,.even
+        ld a,(v_speed)
+        ld (v_true),a
+        ld a,3
+        ld (v_speed),a
+        ld (v_fast),a
+        ld hl,t_fast
+        ld (v_to),hl
+        call getline
+        ld (v_from),hl
+.even:  ld a,D_END & 127
+        ld (v_dr),a
+; the rounds and the place to go on into the stack; R; out
+towait: ld hl,(v_bal)
         ld bc,1                                 ; rounds
         bit 7,h
         jr nz,.wait
@@ -484,15 +538,45 @@ h_end:  ld a,GAME_P4
         ld (hl),c
         inc hl
         ld (hl),b
+        inc hl
+        ld de,(v_to)
+        ld (hl),e
+        inc hl
+        ld (hl),d
         ld a,c                                  ; the wait's own fetches: 6 a round
         neg
         ld d,a
         ld e,6
         mul d,e
-        ld a,e
-        add a,D_END & 127
+        ld a,(v_dr)
+        add a,e
         and 127
         jp exit
+
+; the logic has run at 28 MHz: what that saved is paid in, what is left over is waited, less a margin for the lines' size
+h_logic:
+        ld hl,(v_from)
+        ld (v_line),hl
+        call took                               ; HL = its time now, units of 4 T
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        srl d
+        rr e
+        add hl,de                               ; five and a half times as much is gone
+        ld de,-OWNLOG
+        add hl,de
+        ex de,hl
+        call pay
+        xor a
+        ld (v_fast),a
+        ld hl,SITE_LOCAL_AFTER_LOGIC
+        ld (v_to),hl
+        ld a,D_LOG & 127
+        ld (v_dr),a
+        jr towait
 
 ; every sprite of the list at once, the old ones beyond it off
 commit: ld bc,HW_PORT_SPRITE_SLOT
@@ -529,6 +613,7 @@ h_card: ld a,D_CARD & 127
 h_hide: ld a,D_HIDE & 127
 hide:   push af
         xor a
+        ld (v_fast),a
         ld (v_n),a
         call commit
         pop af
@@ -902,7 +987,17 @@ figure: ld (v_dgame),a
         inc hl
         ld d,(hl)                               ; a row
         inc hl
+        ld a,(k_n)
+        cp 5
         ld a,(f_yo)
+        jr c,.kept
+        and 0xFE                                ; not-address: even
+        ld (SITE_LOCAL_FIGURE_Y),a              ; the broad blitters leave it so
+        ld a,(k_n)
+        cp 6
+        jr c,.kept
+        res 0,(iy+8)                            ; and the record's too
+.kept:  ld a,(f_yo)
         rrca
         ld a,d
         jr nc,.even
@@ -1770,6 +1865,7 @@ parts:  ld hl,BM
         or a
         sbc hl,bc                               ; the line above
         exx
+.p_line:
         ld a,(k_ring)
         ld (.p_ring + 1),a
         ld a,(k_h)
@@ -2340,6 +2436,11 @@ v_dgame: db 0
 v_spage: db PG_STORE
 v_sptr: dw ST
 v_page: db 0
+v_fast: db 0
+v_true: db 0
+v_dr:   db 0
+v_to:   dw 0
+v_from: dw 0
 v_ent:  dw 0
 v_free: db 128
 v_need: db 0

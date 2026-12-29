@@ -117,6 +117,18 @@
    "kind": "value",
    "value": "0x5C11",
    "note": "the build's own byte: how many sprites are on show. Old system variables of BASIC: no code of the game reads or writes 0x5C11-0x5C50"
+  },
+  {
+   "name": "local.logic",
+   "kind": "value",
+   "value": "0x9173",
+   "note": "the pass's next routine behind the figure list: moves everything; no port but the key rows and the bank switch"
+  },
+  {
+   "name": "local.after.logic",
+   "kind": "value",
+   "value": "0x8AAE",
+   "note": "where the pass goes on behind it"
   }
  ]
 }
