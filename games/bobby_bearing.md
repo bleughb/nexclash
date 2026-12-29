@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a check on a board; B3 is optional. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507.
+Stage: B1 and B2 passed, beta (earned on 1.0, 2026-12-27); the build is 1.1. Next: a check on a board; B3 is optional. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507.
 
 ## Snapshot and start (0b)
 - Snapshot code: keep, no patch found. The differing bytes are live variables (zero in this start state), a routine at 0xD6D0-0xDA2F that the tape loads (found in a simulated tape load) and the file to process holds as FF, and 0xF6B1-0xF6C4, where this start state equals the tape load and the file to process does not (the file looks damaged there).
@@ -46,7 +46,7 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Trial of the route: the whole recording with the ink and mask of 99,216 balls and marks emptied at 0x80CC: every frame replays, the screen equals the design's clean room at all 11,213 moments compared (0 differ); memory equal at 136 moments but for the buffer and the shift room 0xFF00-0xFF7F.
 - Beam 0x91FB: a pass copies for 7,959 to 207,497 T, 17,627 in the middle. Sprites changed half way through their own rectangles: of 47,306 changes 1,405 have lines one frame early, 3,491 one frame late, none more. (All at the end: 9,757 one late.) Counted without memory waits.
 - Beam 0x93BD: cell by cell with the original's own writes: no difference.
-- Interrupts: IM 2, 0xFB08: saves AF, BC, DE, HL; counts nothing for the main loop; sounds only (port 254, up to a frame long: one can be interrupted by the next). No paging by the game: 0x7FFD stays 0x30. In the build a hook that runs over a frame's edge loses that interrupt (longest gap 40.5 ms, original 20.3): a sound can last one frame longer; the game's speed does not hang on it.
+- Interrupts: IM 2, 0xFB08: saves AF, BC, DE, HL; counts nothing for the main loop; sounds only (port 254, up to a frame long: one can be interrupted by the next). No paging by the game: 0x7FFD stays 0x30. A hook holds interrupts off; one that comes then is taken at the hook's exit, at the game's speed (1.1, hlib_late.asm).
 - R: not read by code that ran.
 - Sprite memory: at most five figures of 16 x 16 (crushed: 24 x 16), any pixel place.
 - Time: the hook leaves out the plot of a ball (48 bytes at 85 T: 4,100 T of 3.5 MHz) and needs 48 x 600 T at 28 MHz = 3,600 T of 3.5 MHz, the second screen and the sprites 1,000 more; the rectangles copied at 28 MHz give back 15,000 T a pass. Busiest pass: 288 bytes. Paper count.
@@ -141,6 +141,7 @@ The loop has no clock, so the hooks keep an account (v_owe) of the time they too
 The trial of the route (Patch plan) emptied every ball at the plotter over the whole recording: the screen equals the clean room, memory differs only in the game's buffer and shift room. The verifier repeats it at every hooked place.
 
 ## Lessons
+- [kb lesson.di-in-a-hook-loses-interrupts] worked: the line noted at the entry and checked at the exit (hlib_late) took back three lost ticks in four. failed first: some paths leave with the state page already unmapped, so the check read the screen; the exit maps it again. A note taken at 3.5 MHz made the game 7 % slower: take it at 28 MHz.
 - [local: loading the tape in the simulator] worked: comparing told apart a menu the file lacks, a damaged run at 0xF6B1 and live variables from a patch; none was a patch.
 - [local: guessing the movement keys] failed: 6 to 9 did nothing in the default keyboard mode. Warning: the recording had paged the menu to another control first. Cost: one dry run.
 - [local: a picture number is not a figure] failed: a stunned Bobby wears his brothers' pictures and would have changed colour for a moment. Warning: force every state of the player and look at his colour. Cost: 15 minutes.
@@ -152,6 +153,12 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 - [local: a unit case that calls the plotter itself] failed: the crushed ball was plotted from the usual caller, so nobody saw that the game uses another, a wider picture and a shifted line. The cases now run the game's own list walk, and the verifier asks at every plot whether the hook took the figure. Warning: enter a case where the game does, not at the hook. Cost: one whole replay.
 - [local: LD A,I in a test without interrupts] failed: SkoolKit reads "off" in the first 32 T of a frame, both times, as the test never takes the interrupt; hooks that ran over a frame's edge seemed to leave interrupts off. On a machine the second read is right. The test's interrupt line is now up, and a unit case takes an interrupt at the first read of every hook. Cost: 3 false faults.
 - [local: emptying a figure in the shift room] worked: the trial of the route needs no spare memory; it also showed that crushed balls are wider than the others.
+
+## 1.1 (2026-12-29): sound ticks no longer dropped
+
+The hooks hold interrupts off for their whole length, so the handler's sound tick that came inside one was lost (about 5 % of them) and the loop ran that much faster. A hook now notes the beam's line when it starts (`ENTER`) and, when the interrupt's line passed, takes it at its exit at the game's speed (`LEAVE`, asm/lib/hlib_late.asm). `LEAVE` maps the state page first: some paths reach it with the game's page back. The verifier's line stands still, as no interrupt falls into an event.
+
+JNext, one scene, 771 frames: 1.0 lost 39 interrupts the original takes, 1.1 loses 10 (the few dozen clocks before the hook's note and after its look). Passes a second 36.12 against the original's 36.73 and 1.0's 36.31: the ticks now run. Longest gap between accepted interrupts 61 ms (a held-off one is entered, not accepted).
 
 ## Friction
 - reuse: [local: the replay core of the inside_outing design]

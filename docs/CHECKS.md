@@ -44,8 +44,8 @@ on 20 lines a frame), the longest gap between interrupts taken (a held-off music
 addresses: lockstep checked at every update, more seeds if they part early. Counting opens at the last
 start key (`align`: at the first change of those bytes). No probe: the detector plays the original with JNext's
 profiler and picks the commonest once-per-update count (slower, ~1 min). Warns beyond +-`--limit` (2%: a
-build faster than the original misses the ORIGINAL target too) and on interrupts held off over 5 ms longer
-than in the original. ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
+build faster than the original misses the ORIGINAL target too), on a gap 5 ms over the original's, and on
+lost interrupts (BULK.md). ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
 Three Weeks, plain .nex control: slow hooks **+11.38%**, the approved build **+0.05%**.
 

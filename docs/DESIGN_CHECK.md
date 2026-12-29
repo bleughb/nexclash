@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list, loops, readers, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, hooks, list, loops, readers, ready, slowdown and start: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -55,6 +55,10 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
 | `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |
 | `readers` `{"0xDB3B": "what it is for and how it stays right"}` (or a range): every instruction that reads screen or buffer bytes holding figure dots and uses the value; `{"kept": "why"}`: the figures' dots stay in the screen and buffer, not concerned | readers |
+| `other_ways` `{"0x86F1": "what the build does there"}`: code that enters a hooked routine past its hook, by the address it comes from | hooks |
+| `no_hook` `{"0x9675": "why nothing is needed there"}` (the key as in `hidden`): a named place no hook reaches; a `changes` or `readers` entry is asked only as `{"work": ".."}` | hooks |
+| `pace` `{"0x9275": {"3x16": 4690}}` (T-states the hook leaves out; the step measures and prints it) or `"why no wait is needed"`: for hooked draws, unless `timing` or `drawers` | hooks |
+| `snapshot` (the file a player starts from, beside the design; also `--snapshot`, the runner's own), `rom_start` `"how the build starts"`: it stands in the ROM | start |
 | `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
@@ -81,22 +85,23 @@ No step proves these. Answer each in the notes before building (yes with the add
 | names | no site name begins another one | yes |
 | sheet | every picture decodes to something: identity.png. Every picture a draw gives is listed: a listed address never drawn inside a drawn one is a wrong address. With a `model` (`check` or `shape`): an unlisted value beside listed ones of the same draw is CANNOT SAY; a draw that gives no picture address at all is the model's | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
-| free | free memory is never read, written or run | yes |
+| free | free memory is never read, written or run (ROM bytes of a 48K game on a 128K recording: in a 48K run too); none of it, and no hook, in a block the game loads or saves itself (`"save_blocks": "why"` when looked at) | yes |
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
 | neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
-| faults | six faults in the list; the proof sees each | |
+| faults | six faults in the list; the proof sees each. A swapped order (d) that shows in no picture: every overlapping pair of the whole recording is drawn both ways; a pair that differs is planted, none: no order to prove | |
 | edges, exits, rcount | figures at the sides; registers behind the hooks: the recordings can prove a read, the code (nexclash/liveness.py) that every path writes the register first. OK needs that for all of `unused_behind` (`{}`: the hooks keep every register). Without the field the step prints it filled in: copy what the hooks change. CANNOT SAY names the address that reads it or stops the search (`python -m nexclash.liveness RECORDING ADDRESS`); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
 | changes | pictures of each large screen change, to be looked at | |
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. Without `list` the draws are the list: each figure standing at `proof.shown` (or `loop`) was drawn in that pass, else CANNOT SAY. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
+| hooks | no code enters a hooked routine past its hook unanswered (the flow of what ran; a RET passed with no hook before it: CANNOT SAY); every place of `hidden` (and `{"work":}` of `changes`, `readers`) has a hook in it, before it in its routine, on the CALL of it or named in its text, or a `no_hook`; hooked draws have their times. Code never run is not seen | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
 | readers | every hit test, way test, saved background or spark that reads figure dots is answered: with the dots gone the game would play differently. A value counts unless it only goes back into the screen or buffer, or is written over, on every way the code can take (nexclash/designflow.py; in doubt it counts). Figures that are in no `draws` and what the recording never reaches are not covered. readers.txt lists them | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |
-| start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them | |
+| start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them. FAULT: `in_play` true with no key pressed or on a menu screen of the recording; a snapshot in the ROM without `rom_start` | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
