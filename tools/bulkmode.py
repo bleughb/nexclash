@@ -3764,7 +3764,7 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     return prof
 
 
-EMU_VERSION = 7             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq)
+EMU_VERSION = 8             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys; 7: irq; 8: irq by scene)
 THIRD_KEY = 'Pace third'
 
 
@@ -3785,7 +3785,8 @@ def emu_thirds(result):
 
 
 IRQ_KEY = 'Interrupts not counted'
-IRQ_FIX = ('no DI in the hooks, long or short: send an interrupt that comes inside a hook to the game\'s routine instead (hlib_r_isr, asm/lib/hlib_r.asm; '
+IRQ_FIX = ('no DI in the hooks, long or short: send an interrupt that comes inside a hook to the game\'s routine instead (hlib_r_isr, asm/lib/hlib_r.asm), or '
+           'take the held-off one at the hook\'s exit (asm/lib/hlib_late.asm; '
            'docs/kb/lessons/di-in-a-hook-loses-interrupts.json)')
 
 
@@ -3797,8 +3798,8 @@ def irq_answered(notes):
 
 
 def emu_irq(rundir, notes=''):
-    """The frame interrupts of the emulator meter's runs -> (None: not measured | 'PASS' | 'LOSES' | 'ANSWERED' | 'CANNOT SAY', words).
-    Of this build's figures only; random keys and the recording's: the worse."""
+    """The frame interrupts of the emulator meter's runs -> (None: not measured | 'PASS' | 'WARNS' | 'LOSES' | 'ANSWERED' | 'CANNOT SAY',
+    words). Of this build's figures only; random keys and the recording's: a loss in either counts, else the one that can say."""
     try:
         d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
         now = [_md5(f) for f in sorted(glob.glob(os.path.join(rundir, 'out', '*_sprites.nex')))[:1]]
@@ -3809,7 +3810,7 @@ def emu_irq(rundir, notes=''):
         return None, 'the emulator pace step has not run'
     from nexclash import pace as P
     got = [P.irq_judge(x) for x in runs]
-    verdict, words = sorted(got, key=lambda g: ('LOSES', 'CANNOT SAY', 'PASS').index(g[0]))[0]
+    verdict, words = sorted(got, key=lambda g: ('LOSES', 'WARNS', 'PASS', 'CANNOT SAY').index(g[0]))[0]
     if verdict != 'LOSES':
         return verdict, words
     if irq_answered(notes):
@@ -4687,7 +4688,7 @@ def _pace_original_cases(want, folder):
 
 
 def _irq_cases(want, t):
-    """emu_irq(): a planted build that loses 13 of 2,900 is a fault, the notes' evidence answers it, figures of another build are none."""
+    """emu_irq(): a planted build that loses 30 of 2,900 is a fault, one that loses 9 a warning, the notes' evidence answers it, figures of another build are none."""
     rd = os.path.join(t, 'irqrun')
     os.makedirs(os.path.join(rd, 'out'))
     os.makedirs(os.path.join(rd, 'pace'))
@@ -4699,10 +4700,10 @@ def _irq_cases(want, t):
         json.dump({'irq': [run(n) for n in (lost,) + more], 'irq_build': md5 or _md5(nex)}, open(os.path.join(rd, EMU_JSON), 'w'))
         return emu_irq(rd, notes)
     line = '- %s: 0xA000 is EI and RET only: no clock, music or wait hangs on it\n' % IRQ_KEY
-    want([got(0)[0], got(13)[0], got(13, line)[0], got(13, '- %s: it does not mind at all, I am quite sure of it\n' % IRQ_KEY)[0],
-          got(13, md5='0' * 32)[0], got(0, more=(13,))[0]] == ['PASS', 'LOSES', 'ANSWERED', 'LOSES', None, 'LOSES'],
+    want([got(0)[0], got(30)[0], got(30, line)[0], got(30, '- %s: it does not mind at all, I am quite sure of it\n' % IRQ_KEY)[0],
+          got(30, md5='0' * 32)[0], got(0, more=(30,))[0], got(9)[0]] == ['PASS', 'LOSES', 'ANSWERED', 'LOSES', None, 'LOSES', 'WARNS'],
          'interrupts: a planted loss judged wrong')
-    want('hlib_r_isr' in got(13)[1] and '13 lost' in got(13)[1], 'interrupts: the fault does not say what to do: %r' % got(13)[1])
+    want('hlib_r_isr' in got(30)[1] and '30 lost' in got(30)[1], 'interrupts: the fault does not say what to do: %r' % got(30)[1])
 
 
 def selfcheck():

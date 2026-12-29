@@ -81,13 +81,16 @@ stays the better judge of the final picture.
 ## Lost interrupts
 
 A hook with interrupts off loses the frame interrupt that comes inside it, and the game's clock and music run behind, at a pace of 1.00 and past
-the verify (IK+: 13 to 31 of 2,900). The emulator meter counts the interrupts taken and the frames of both its runs (FOLDER/pace/emulator.json
-`irq`, a line of RESULT.txt). A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and
-in `precheck`; a released build: a warning. A game that keeps interrupts off itself is judged against itself. Fix: no DI in a hook; an interrupt
-inside one goes to the game's routine (`hlib_r_isr`, asm/lib/hlib_r.asm). Only a game that does not count them may answer:
-`- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an emulator
-nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own (more taken
-than frames) cannot be judged: WARN.
+the verify (IK+: 13 to 31 of 2,900). The emulator meter counts both its runs (FOLDER/pace/emulator.json `irq`, a line of RESULT.txt): the
+interrupts the CPU accepted and, where a hook takes a held-off one itself, the entries of the game's interrupt routine (its address as the
+original's run takes it: 0x0038 or the IM 2 vector); a loss is what neither shows. Only stretches of 50 frames in which both runs show the
+same scene count (screen bytes at the same game update; with `- Pace state:` bytes the first difference ends it); under 500 frames: CANNOT SAY.
+A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and in `precheck` when that is
+0.5 % of the frames or more, below it a warning; a released build: a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's
+routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them
+may answer: `- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an
+emulator nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own
+(more taken than frames) cannot be judged: WARN.
 
 ## The pace in the divergence check
 

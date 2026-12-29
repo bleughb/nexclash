@@ -3161,6 +3161,8 @@ def _b2_irq(ctx):
         return None
     verdict, words = bulkmode.emu_irq(ctx['rundir'], _notes(ctx) or '')
     ctx.setdefault('report', []).append('  interrupts: %s: %s' % (verdict or 'not measured', words[:300]))
+    if verdict == 'WARNS':
+        print('WARNING: interrupts: %s' % words)
     if verdict != 'LOSES':
         return None
     sprites, _ = _out_nexes(ctx['rundir'])
