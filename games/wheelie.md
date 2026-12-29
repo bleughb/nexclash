@@ -47,6 +47,8 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Pictures: 126, cut at build time from the game's own cell lists (table 0xBE00) into 358 patterns: 1 body, 2 closed gaps, 3 outline, 4-15 free (12 entries). One dot of room round each. Creatures, ghost rider and flag: 52 patterns that stay in sprite memory; the rider's 78 pictures (1 to 6 patterns) go to the one of two places not on show, only when his picture changes. Picture bit 5 = four lines higher, no picture of its own.
 - Figures (kind: pictures): rider 02-1F, 42-5F, 80-8E, C0-CE; ghost 00, 01; flag 40, 41; hedgehog 97-9A, D7-DA; wallaby 8F-92, CF-D2; ball 93-96, D3-D6; bee 9B-9E, DB-DE. Everything that moves by itself is one of these. Cars, buses, petrol and signs are part of the landscape and scroll with it.
 - Player colour: game ink 7, bright 0: his own white (colour byte 7), the same white in the build; he reads on black and on the green dots.
+- New feature: Figures keep their own colours over the scenery
+- New feature: Black outline round each figure, can be switched off
 - Colours: every figure the game's own, one a kind, never read from the screen: ghost bright green (0x44), flag bright white (0x47), hedgehog bright red (0x42), wallaby bright magenta (0x43), ball bright cyan (0x45), bee bright yellow (0x46). Outline black, one dot: it parts them from the green dots; on the road it cannot be seen. Option: no outlines.
 - Depth: the game draws bike, creatures, ghost rider, flag, each over the last: sprites in the same order. Nothing of the landscape is drawn over a figure. Sprites are cut to the play area (256 x 128), as the walker cuts its cells.
 - Effects: the yellow signs above a fallen rider (0x6E89, one row of four cells two rows above him) stay the game's; they touch two of his last pictures (86, C2) by 3 and 12 dots at most.
@@ -85,6 +87,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - [local: count the callers over the whole recording] failed (A0/A1): "second caller never ran" came from the first 15,101 of 242,642 frames; the whole recording showed ghost rider, flag and all creatures there
 - [local: a byte used as a pass stamp turns over] failed (B2): the table of stamps was cleared to 1 in place of 0 after 256 passes, so old cells counted as brought in; found by the replay at frame 910; a unit case of 260 passes keeps it
 - [local: half pictures share the table only where the game uses them] failed (B2): picture + 0x20 has other cells for creatures, ghost and flag; the builder compares the table's two words
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 ## Friction
 - reuse: [none: nothing to reuse yet]

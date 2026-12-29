@@ -65,7 +65,8 @@ static inline uint8_t zm_read(uint16_t a){
 def run(recording, nex, patch, stop=None):
     """Original RZX scheduling on the retail ROM. Game RAM is seeded once."""
     recording, nex = Path(recording), Path(nex)
-    with TemporaryDirectory(prefix='comando_stream_') as tmp:
+    # (Windows cannot delete the compiled core while it is loaded: that is no failed check)
+    with TemporaryDirectory(prefix='comando_stream_', ignore_cleanup_errors=True) as tmp:
         folder=Path(tmp)
         extract_core(folder,recording)
         original,candidate=machines(folder,max(addr+len(new) for addr,_,new in patch.sites if addr>=0xe500))

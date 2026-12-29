@@ -118,11 +118,17 @@ On a physical Next, check the intro, both facings, enemies crossing the player, 
 
 ## Lessons
 
+- [none: the 2026-12-29 interrupt repair applies a card, no new finding]
 - [local: Trantor ending] Scenery dissolves outside the player rectangle at 0xD604. A clean background captured in the normal actor loop becomes stale.
 - [local: Trantor particles] Distinct death particle positions peak at 172. A grouped pattern needs an overlap and clipping test before slot usage alone can justify it.
 
+## Lesson use
+
+- [none: card patch.iff-safe-read only, 2026-12-29]
+
 ## Technique use
 
+- patch.iff-safe-read: used 2026-12-29 where a turbo window closes and where the pace wait changes the interrupt mode (one read each before).
 - patch.pace-limiter: used: the composer and scrolling windows repay work at the caller's speed. Interrupt service time is excluded.
 
 - detect.buffer-layout-producer: helped: identified the separate pixel and attribute writers behind the repeated LDI.
