@@ -329,7 +329,7 @@ colour_is:    or a
         sbc hl,de
         ret
 
-; the room stands drawn: the second screen gets it, and is shown
+; the room stands drawn: the second screen gets its dots. Its colours come with the pass (sync), and only then h_loop shows it
 room_stands:
         nextreg 0x51,PG_B7
         ld hl,HW_SCREEN
@@ -339,7 +339,8 @@ room_stands:
         call survey
         ld a,2
         ld (state),a
-        nextreg 0x69,0x40                       ; not-address: the second screen
+neg_early EQU $ + 3
+        nextreg 0x69,0                          ; not-address: still the game's own screen
         ret
 
 ; HL = a key (address, shift, picture, width, lines) -> carry and IY = its entry

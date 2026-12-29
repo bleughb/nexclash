@@ -609,6 +609,8 @@ class Checker:
         if pc in (BLACK, OVER):
             self.ride, self.stands = None, False
         elif pc == FIG:
+            if state == 1 and nx.nr.get(0x69, 0):       # its colours are the last room's until the pass copies them
+                self.fail('the second screen is shown before the room\'s colours are on it', (name,))
             self.stands = True
         elif pc == RECT and self.stands and mem[R[12]] | mem[R[12] + 1] << 8 == S('local.back.rect'):
             self.ride = R[6] << 8 | R[7], R[3]
@@ -1134,6 +1136,7 @@ def _negatives():
             ('a cart does not change its sprite', dict(poke={'neg_cart': nop3})),
             ('sprites stay in a new room', dict(poke={'neg_clear': nop3})),
             ('nothing follows at a pass', dict(poke={'neg_loop': nop3})),
+            ('a new room is shown in the last one\'s colours', dict(poke={'neg_early': b'\x40'})),
             ('the panel is not copied', dict(poke={'neg_panel': b'\0\0'})),
             ('sprites a line too high', dict(poke={'neg_y': b'\xc6\x17'})),
             ('a figure is left in front of the waterfall', dict(poke={'neg_front': b'\x18'})),

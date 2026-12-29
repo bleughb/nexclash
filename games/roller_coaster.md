@@ -73,6 +73,7 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - [local: at the pace step; cost 3 runs; all hooks at 3.5 MHz with a full sprite list per figure call] failed: pace 0.82; showing the sprites once a pass and running the game's plotter faster gave 1.00.
 
 - [local: the checker's colour model named the same two painters as the build and passed; a check against the game's own store of covered colours (0x8D36) sees an unknown painter] worked: judge held colours by what the game itself saves, too.
+- [local: found by eye in emulator pictures 3 frames apart at a room change, after a whole verify] failed: the second screen was shown when its dots were copied; its colours came at the next pass, so a new room stood for some frames in the last one's colours. Now the pass shows it, and the verify fails when it is shown sooner.
 
 ## Friction
 - reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
