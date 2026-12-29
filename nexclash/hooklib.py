@@ -46,7 +46,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, 'asm', 'lib')
 FILES = ['asm/lib/hlib_speed.asm', 'asm/lib/hlib_r.asm', 'asm/lib/hlib_pace.asm', 'asm/lib/hlib_pcache.asm',
          'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm',
-         'asm/lib/hlib_draw.asm']
+         'asm/lib/hlib_draw.asm', 'asm/lib/hlib_late.asm']
 HARNESS = os.path.join(LIB, 'hlib_selftest.asm')
 
 A, F, B, C, D, E, H, L, SP, I, R, PC, T, IFF = 0, 1, 2, 3, 4, 5, 6, 7, 12, 14, 15, 24, 25, 26
@@ -404,6 +404,60 @@ R_BROKEN = (                    # (what, a byte sequence of hlib_r_isr, its repl
     ('the count one off', b'\xd6\x09', b'\xd6\x08'), ('an LD R,A not sent back', b'\xfe\x4f', b'\xfe\x4e'),
     ('an LD A,R\'s store not sent back', b'\xfe\x5f', b'\xfe\x5e'), ('hlib_r_set not sent back', 'hlib_r_set.l', 0),
     ('hlib_r_add not sent back', 'hlib_r_add.l', 0), ('the count not put into HLIB_V_R', b'\x21\x00\x90\xcd', b'\x21\x00\x90\x21'))
+
+
+LATE_HARNESS = os.path.join(LIB, 'hlib_late_selftest.asm')
+
+
+def _t_late(code, syms, im=2):
+    """The hook of LATE_HARNESS (interrupts off for B turns of a loop) started at lines all round the frame, at 3.5 and 28 MHz, with a
+    32 T /INT pulse at line 248: a pulse that began while they were off is taken once, at the exit; none is taken twice; every
+    register and the stack reach the caller as without it."""
+    c = collections.Counter()
+    isr = [0xF5, 0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0xF1, 0xFB, 0xC9]                  # count at 0x9100, EI, RET
+    for speed in (0, 3):
+        for turns in (1, 6, 14) if not speed else (2, 40, 120):
+            for line in list(range(200, 312, 3)) + [0, 40, 120, 247]:
+                m = [0] * 65536
+                m[0x8000:0x8000 + len(code)] = code
+                m[0x7000:0x7000 + len(isr)] = isr
+                m[0x38:0x3B] = [0xC3, 0x00, 0x70]
+                m[0x60FF], m[0x6100] = 0x00, 0x70
+                from skoolkit.simulator import Simulator
+                sim = Simulator(m, {'SP': 0xFF00})
+                nm = NextModel(sim, speed, line=line)
+                rg, mem, ops = sim.registers, sim.memory, sim.opcodes
+                before = [0x5A, 0x41, turns, 2, 3, 4, 5, 6]
+                rg[:8] = before
+                rg[I], rg[IFF] = 0x60, 1
+                rg[SP] = 0xFEFE
+                mem[0xFEFE], mem[0xFEFF] = STOP & 255, STOP >> 8
+                rg[PC] = syms['hook']
+                frame, pulse = nm.t_line * nm.lines, nm.t_line * 248
+                off, on, done = None, None, set()
+                while rg[PC] != STOP:
+                    if rg[PC] == syms['hlib_late_due']:
+                        on = nm.now()
+                    ops[mem[rg[PC]]]()
+                    now = nm.now()
+                    if off is None and not rg[IFF]:
+                        off = now
+                    n, rel = int(now // frame), now % frame - pulse
+                    if 0 <= rel < 32 and rg[IFF] and n not in done:
+                        done.add(n)
+                        sp = rg[SP] = rg[SP] - 2
+                        mem[sp], mem[sp + 1] = rg[PC] & 255, rg[PC] >> 8
+                        rg[PC], rg[IFF] = 0x7000, 0
+                held = any(off < k * frame + pulse <= on for k in range(3))
+                c['cases'] += 1
+                c['held'] += held
+                if held and mem[0x9100] != 1:
+                    c['a held interrupt not taken once (IM %d)!' % im] += 1
+                if not held and mem[0x9100] > 1 or mem[0x9100] > 1 and speed == 3:
+                    c['taken twice (IM %d)!' % im] += 1
+                if list(rg[:8]) != before or rg[SP] != 0xFF00 or not rg[IFF]:
+                    c['registers, stack or IFF changed (IM %d)!' % im] += 1
+    return c
 
 
 def _t_r_isr(code, syms, wrapped=True, quick=False):
@@ -1952,6 +2006,14 @@ def selfcheck():
         out.append(('hooklib drawing through the %s table: %d images = the pixel-by-pixel reference, %.1f T a pattern byte (limit '
                     '%.0f); %d free-slot searches' % (form, dc['cases'], dc['T a byte x10'] / 10.0, DRAW_T[form], dc['searches']),
                     [k for k in dc if k.endswith('!')]))
+    lt = _t_late(*assemble(LATE_HARNESS))
+    lt1 = _t_late(*assemble(LATE_HARNESS, ('IM1',)), im=1)
+    out.append(('hooklib interrupt held off (hlib_late_take): %d cases, %d with the pulse inside the window, IM 1 and IM 2: taken once at the '
+                'exit, registers and stack kept' % (lt['cases'] + lt1['cases'], lt['held'] + lt1['held']),
+                [k for x in (lt, lt1) for k in x if k.endswith('!')] + ([] if lt['held'] > 20 else ['too few held cases!'])))
+    lost = _t_late(*assemble(LATE_HARNESS, ('NO_TAKE',)))
+    out.append(('hooklib interrupt held off negative: a hook that does not take it is caught',
+                [] if lost['a held interrupt not taken once (IM 2)!'] else ['a lost interrupt not seen!']))
     out.append(('hooklib SpeedPorts: the speed latch in an engine\'s own model answered as NextModel does (3 forms x 4 clocks)',
                 _t_speed_ports(code, syms)))
     ic = _t_iff(code, syms)
