@@ -492,8 +492,8 @@
    "doc": "amaurote.md",
    "nex": {
     "plain": "36a23796d8e81655064b36b3bf9dcb82",
-    "sprites": "6d73d6feb40de4b53f295e063da81931",
-    "nooutline": "274fb26726a2106bc58b028df8546866"
+    "sprites": "30eb241cd5433db335128a808dfd5321",
+    "nooutline": "d87ef7aaba856f04fcca4bf91949abe4"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -512,8 +512,8 @@
      "proof": "differential",
      "nex": {
       "plain": "36a23796d8e81655064b36b3bf9dcb82",
-      "sprites": "6d73d6feb40de4b53f295e063da81931",
-      "nooutline": "274fb26726a2106bc58b028df8546866"
+      "sprites": "30eb241cd5433db335128a808dfd5321",
+      "nooutline": "d87ef7aaba856f04fcca4bf91949abe4"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -530,7 +530,7 @@
    "doc": "anarchy.md",
    "nex": {
     "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
-    "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+    "sprites": "c4468195e391a3cf2f964a3eb221701c"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -549,7 +549,7 @@
      "proof": "differential",
      "nex": {
       "plain": "3d0d2eb7d60a5e8c805dba5a1c74101a",
-      "sprites": "780a9824ceb9b16d0bf87ac37b6edcb6"
+      "sprites": "c4468195e391a3cf2f964a3eb221701c"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -1169,8 +1169,8 @@
    "doc": "avalon.md",
    "nex": {
     "plain": "93ef514a35ea97a967a9c99fcabcd53e",
-    "sprites": "059866b26da39b0d8866d2bbb479791a",
-    "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+    "sprites": "2949e025da7c296b60bd77e48a9b1f6e",
+    "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1189,8 +1189,8 @@
      "proof": "differential",
      "nex": {
       "plain": "93ef514a35ea97a967a9c99fcabcd53e",
-      "sprites": "059866b26da39b0d8866d2bbb479791a",
-      "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+      "sprites": "2949e025da7c296b60bd77e48a9b1f6e",
+      "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -1499,8 +1499,8 @@
    "doc": "batty.md",
    "nex": {
     "plain": "5abc726e263fae780395ad975d796e98",
-    "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
-    "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+    "sprites": "30dc88bf6072f9df76f1f90a13284894",
+    "nooutline": "657de2fc318ecd275564f5f0b19c8200"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1519,8 +1519,8 @@
      "proof": "differential",
      "nex": {
       "plain": "5abc726e263fae780395ad975d796e98",
-      "sprites": "ff3b66ed118fdd12eb2f66e07e854cb2",
-      "nooutline": "00ed2b4b6e10837adbec4e9b409cc94b"
+      "sprites": "30dc88bf6072f9df76f1f90a13284894",
+      "nooutline": "657de2fc318ecd275564f5f0b19c8200"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2213,7 +2213,7 @@
    "doc": "bounty_bob_strikes_back.md",
    "nex": {
     "plain": "f09e49318044cd4f9ebf6297a4f32190",
-    "sprites": "988a88e30b123944140002fe639d5033"
+    "sprites": "7c374d4c110bf49cbe527a04b34f7ee5"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2232,7 +2232,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f09e49318044cd4f9ebf6297a4f32190",
-      "sprites": "988a88e30b123944140002fe639d5033"
+      "sprites": "7c374d4c110bf49cbe527a04b34f7ee5"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2477,8 +2477,8 @@
    "doc": "bugaboo_the_flea.md",
    "nex": {
     "plain": "7952881560899b4e4779fee564c95954",
-    "sprites": "88c519c6ebdedcdb171912a432dfdecf",
-    "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+    "sprites": "18b21f574de9f75f30943e67a9e038ad",
+    "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2497,8 +2497,8 @@
      "proof": "differential",
      "nex": {
       "plain": "7952881560899b4e4779fee564c95954",
-      "sprites": "88c519c6ebdedcdb171912a432dfdecf",
-      "nooutline": "830e64b9324ce5b37ac060cefcdd62f6"
+      "sprites": "18b21f574de9f75f30943e67a9e038ad",
+      "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -6153,8 +6153,8 @@
    "doc": "halls_of_the_things.md",
    "nex": {
     "plain": "253b72a1e64aec86698c70c9066958c9",
-    "sprites": "1c176b11aa5474ade7baeec787bb2dea",
-    "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+    "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+    "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6173,8 +6173,8 @@
      "proof": "differential",
      "nex": {
       "plain": "253b72a1e64aec86698c70c9066958c9",
-      "sprites": "1c176b11aa5474ade7baeec787bb2dea",
-      "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+      "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+      "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -6851,7 +6851,7 @@
    "doc": "hyper_sports.md",
    "nex": {
     "plain": "b644fa4612237272e19cfae1ecd7d1f3",
-    "sprites": "b003b7cecd38f69b0b6e46fda8576425"
+    "sprites": "52b90786ed38038622f23bffa845c3d7"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6870,7 +6870,7 @@
      "proof": "differential",
      "nex": {
       "plain": "b644fa4612237272e19cfae1ecd7d1f3",
-      "sprites": "b003b7cecd38f69b0b6e46fda8576425"
+      "sprites": "52b90786ed38038622f23bffa845c3d7"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -7371,9 +7371,9 @@
    "doc": "jasons_gem.md",
    "nex": {
     "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
-    "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
-    "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
-    "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+    "sprites": "6e6f8447f7f94a2c18cbd5bd65f03bc5",
+    "nooutline": "db9323fc310a9aec0045c5a36261a69c",
+    "seethrough": "66bc7a7ad6309a2bdf175171d761a07e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7392,9 +7392,9 @@
      "proof": "differential",
      "nex": {
       "plain": "ca7b36aa5c32e498f340b6fc77034aa6",
-      "sprites": "b23128d8bd3458cf75a1fa4b3662bd74",
-      "nooutline": "e49a78179c97c34ac4fef37c55fc6fa0",
-      "seethrough": "b99a4671816a921d8f2114fb9d9fe6f4"
+      "sprites": "6e6f8447f7f94a2c18cbd5bd65f03bc5",
+      "nooutline": "db9323fc310a9aec0045c5a36261a69c",
+      "seethrough": "66bc7a7ad6309a2bdf175171d761a07e"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -11203,7 +11203,7 @@
    "doc": "saboteur.md",
    "nex": {
     "plain": "be0b62dda550078acc2964c89dc4838f",
-    "sprites": "046408a85fab6fee416ac3954009067a"
+    "sprites": "629cdd75e63e47efca4f12fefd1bc1cb"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -11222,7 +11222,7 @@
      "proof": "differential",
      "nex": {
       "plain": "be0b62dda550078acc2964c89dc4838f",
-      "sprites": "046408a85fab6fee416ac3954009067a"
+      "sprites": "629cdd75e63e47efca4f12fefd1bc1cb"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -11467,7 +11467,7 @@
    "doc": "scuba_dive.md",
    "nex": {
     "plain": "f642ff39e972725819c6547e39bda965",
-    "sprites": "bcce324dec3a98a06d4f846b82580962"
+    "sprites": "f6270a0d2c107f2091f63e6ad8622990"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -11486,7 +11486,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f642ff39e972725819c6547e39bda965",
-      "sprites": "bcce324dec3a98a06d4f846b82580962"
+      "sprites": "f6270a0d2c107f2091f63e6ad8622990"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -12623,8 +12623,8 @@
    "doc": "technician_ted.md",
    "nex": {
     "plain": "5a8b34814ed43a835a652a877800e815",
-    "sprites": "6581023a6d46386fd0fb2f16695a41fc",
-    "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+    "sprites": "f1abd282676f3dc0e801f45b5cd68de7",
+    "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12643,8 +12643,8 @@
      "proof": "differential",
      "nex": {
       "plain": "5a8b34814ed43a835a652a877800e815",
-      "sprites": "6581023a6d46386fd0fb2f16695a41fc",
-      "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+      "sprites": "f1abd282676f3dc0e801f45b5cd68de7",
+      "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -12869,8 +12869,8 @@
    "doc": "the_curse_of_sherwood.md",
    "nex": {
     "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
-    "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
-    "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+    "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+    "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12889,8 +12889,8 @@
      "proof": "differential",
      "nex": {
       "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
-      "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
-      "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+      "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+      "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -14139,7 +14139,7 @@
    "doc": "wheelie.md",
    "nex": {
     "plain": "ce7f5c34d897936b0700ab11c456b58e",
-    "sprites": "d14c09813be00e72872d4f71219a3e26"
+    "sprites": "303da78b04cdd74319b1bbf0ceeafe3c"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -14158,7 +14158,7 @@
      "proof": "differential",
      "nex": {
       "plain": "ce7f5c34d897936b0700ab11c456b58e",
-      "sprites": "d14c09813be00e72872d4f71219a3e26"
+      "sprites": "303da78b04cdd74319b1bbf0ceeafe3c"
      },
      "grade": "human-played",
      "mark": "beta",

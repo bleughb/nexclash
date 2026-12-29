@@ -3,7 +3,9 @@
 Techniques: none (no card applied as a recipe: the plots are returned from, the copy to the screen brings ready-made sprites)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording verified; pictures looked at on JNext and OverSpec.
+
+1.1: the sprite pictures are made from the game at start-up. Start: the pictures take 2.5 s before the game appears. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 - Snapshot code: 0xF80A, 0xF891, 0xF994, 0xFAB2 are opcodes the game switches itself in play: not a patch, keep.
@@ -58,7 +60,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - New feature: Figures keep their own colours over the scenery
 - New feature: Outline round each figure, can be switched off
 - Joystick: the game's own Kempston choice in its menu (key 2)
-- Pace start: 97-117:0
+- Pace start: 297-317:0
 - Pace keys: O, P
 - Look moment 1: the monk stands in front of the fence: white and solid in the build, half yellow in the original; no hole, no square.
 - Look moment 2: the same place: fence, bushes and gravestone as in the original.
@@ -72,6 +74,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. A1, B1 and B2 passed; whole
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 161 of 162 pictures worked out, 13 dots of our own, 2.5 s at start-up: the slowest, its body rule looks left, right and down. Not solved: the doorway.
 - [local: this game calls the ROM interrupt routine from its compose loop] failed: a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.
 - [local: a self-switched plot store] worked: the RET replaces the LD (nn),A that switches the plot's opcode; the byte it wrote is read by the skipped loop alone.
 - [local: a plot place inside its own loop] failed: a verifier counted the whole loop at each turn; count a returned-from loop once.

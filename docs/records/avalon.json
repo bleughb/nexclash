@@ -59,19 +59,19 @@
   },
   "sprites": {
    "file": "avalon_sprites.nex",
-   "md5": "059866b26da39b0d8866d2bbb479791a"
+   "md5": "2949e025da7c296b60bd77e48a9b1f6e"
   },
   "nooutline": {
    "file": "avalon_nooutline.nex",
-   "md5": "eb31a76414276860b7fae3fce88f4acf"
+   "md5": "621cfb888b6befccf1cfdcdb173ecf4e"
   }
  },
  "repro": [],
  "status": {
   "title": "The Legend of Avalon (48K)",
   "engine_col": "avalon (avalon.md)",
-  "build": "avalon_sprites.nex (the figures as solid sprites with a black outline, ready-made and paintable pictures; the screen under them as the original draws it)",
-  "software": "Verified against the recording",
+  "build": "1.1: avalon_sprites.nex (the figures as solid sprites, their pictures made at start-up from the game, with a black outline, ready-made and paintable pictures; the screen under them as the original draws it)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
@@ -122,8 +122,8 @@
  "built_from": {
   "sources": "b8b8fe131f0a66cd",
   "outputs": {
-   "sprites": "059866b26da39b0d8866d2bbb479791a",
-   "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+   "sprites": "2949e025da7c296b60bd77e48a9b1f6e",
+   "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
   }
  },
  "results": [
@@ -206,60 +206,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "059866b26da39b0d8866d2bbb479791a",
+  "build": "2949e025da7c296b60bd77e48a9b1f6e",
   "pace": 1.0034,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-29",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "059866b26da39b0d8866d2bbb479791a",
-   "date": "2026-12-29",
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "player-colour": "no figure shown has it (dark white, the default), and which one is the player is not known: look",
-    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
-    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it",
-    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
-   },
-   "pace": 1.0034,
-   "b2": "2026-12-29"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "059866b26da39b0d8866d2bbb479791a",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "eb31a76414276860b7fae3fce88f4acf"
-    },
-    "mark": "beta",
-    "earned": "2026-12-29",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -335,5 +285,70 @@
    "figure": 0,
    "original": 20860713
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-29",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "2949e025da7c296b60bd77e48a9b1f6e",
+   "date": "2026-12-29",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "no figure shown has it (dark white, the default), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0034,
+   "b2": "2026-12-29"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "059866b26da39b0d8866d2bbb479791a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "eb31a76414276860b7fae3fce88f4acf"
+    },
+    "mark": "beta",
+    "earned": "2026-12-29",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "2949e025da7c296b60bd77e48a9b1f6e",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "621cfb888b6befccf1cfdcdb173ecf4e"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "2949e025da7c296b60bd77e48a9b1f6e",
+  "pictures": 0,
+  "copies": 0,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

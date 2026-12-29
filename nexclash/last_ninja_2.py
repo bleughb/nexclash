@@ -190,6 +190,7 @@ def recipe(art, outline=True, cmap=None):
     r = startpics.Recipe()
     for lv, (a, w, h, planes, kind), (page, off) in art.made:
         turned = bool(lv.get(a - 2)[0] & 0x80)
+        r.mark()                                # a page of the recipe may end here
         r.size(8 * w + 4, h + 2)                # what a cut reaches behind it is empty
         at, wide = TAPE_PAGE // 2 * RAM + (lv.n - 1) * 5 * PAGE + a - START, w * planes
 
@@ -433,5 +434,5 @@ def build(z80, out, name, tape, say=print):
         good = good and not bad
         if tail == '_sprites':
             main = patch
-            say(startpics.line(path))
+            good = startpics.told(path, patch, say) and good
     return good, main

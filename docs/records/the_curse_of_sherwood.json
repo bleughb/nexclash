@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "the_curse_of_sherwood_sprites.nex",
-   "md5": "5f21ce3a9e133679d825bc76ee6a255b"
+   "md5": "0a95028e86611ec0b0da4fda427d3fea"
   },
   "nooutline": {
    "file": "the_curse_of_sherwood_nooutline.nex",
-   "md5": "7b547dff9dd11e0cfb5e2614dafd17cc"
+   "md5": "d10e37b07e37b6a37c070c24a422f6a7"
   }
  },
  "repro": [],
  "status": {
   "title": "Curse of Sherwood, The (48K)",
   "engine_col": "the_curse_of_sherwood (the_curse_of_sherwood.md)",
-  "build": "the_curse_of_sherwood_sprites.nex (the figures as ready-made sprites over the bare scenery; option: no outlines)",
-  "software": "Built 2026-12-28; checks in the simulator.",
+  "build": "1.1: the_curse_of_sherwood_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game, over the bare scenery; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, the emulator runs, then a hardware round."
  },
@@ -101,8 +101,8 @@
  "built_from": {
   "sources": "9264db0a19d45dee",
   "outputs": {
-   "sprites": "5f21ce3a9e133679d825bc76ee6a255b",
-   "nooutline": "7b547dff9dd11e0cfb5e2614dafd17cc"
+   "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+   "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
   }
  },
  "verified": {
@@ -250,7 +250,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "5f21ce3a9e133679d825bc76ee6a255b",
+  "build": "0a95028e86611ec0b0da4fda427d3fea",
   "pace": 0.9955,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
@@ -271,7 +271,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "5f21ce3a9e133679d825bc76ee6a255b",
+   "build": "0a95028e86611ec0b0da4fda427d3fea",
    "date": "2026-12-29",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -305,7 +305,22 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "0a95028e86611ec0b0da4fda427d3fea",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
+    }
    }
   ]
+ },
+ "carried": {
+  "build": "0a95028e86611ec0b0da4fda427d3fea",
+  "pictures": 896,
+  "copies": 1167,
+  "notice": "Pictures: made from your own copy of the game when it starts. Carries 2063 bytes made from the game."
  }
 }

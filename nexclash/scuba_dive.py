@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib, hwaddr, runchecks, scenerypaint, sitetable
+from . import hooklib, hwaddr, runchecks, scenerypaint, sitetable, startauto, startpics
 from .hooklib import CMP_R as CMP        # noqa: E402  every register, R included (the game reads R), not T / MEMPTR
 
 GAME = 'scuba_dive'
@@ -337,6 +337,14 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(LIB_PAGE, max(self.pages), 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages[p + 1]
+        self.start_pictures = None if self.fault else startauto.auto(
+            self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(mem)))
+
+    def unpainted(self, mem):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(cmap={})
+        p.set_art(mem.__getitem__)
+        return {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
 
 
 def entries(y):
@@ -424,7 +432,8 @@ def build(z80, out, name, say=print):
     say(tailplace.line(patch.tail_info))
     bad2 = tailplace.boot_check(spr, z80, patch) + tailplace.boot_check(spr, z80, patch, nexload=True)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    return not bad and not bad2, patch
+    same = startpics.told(spr, patch, say)
+    return not bad and not bad2 and same, patch
 
 
 # ---------------------------------------------------------------------------------------------

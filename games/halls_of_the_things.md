@@ -3,7 +3,9 @@
 Techniques: none (no card applied as a recipe: one plotter, one sprite a cell; R kept as patch.preserve-r says)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. Inputs: halls_of_the_things.z80 and its recording.
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K; PC 25081 (0x61F9, a key wait); IM 1, DI (the game runs with interrupts off); SP 0xFFF4; border 0. Plain .nex: tail at 0x5B01; simulated boot OK. Keys in the recording: SPACE (frame 84) from the start state, then Z, N, K, M, O, X, P, F, CAPS SHIFT, 1, H in play (read from replayed port reads).
@@ -79,6 +81,7 @@ GATE: CHECK - CALL sites never reached (see the lines below).
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: 1.1 uses the start-up picture maker with a recipe by hand; nothing new beyond Batty's lesson and the shared card] worked: none
 - [none: the recording held and the survey needed no retry] failed: none this stage.
 - [local: sprites owned by cells, at the one plotter] worked: the whole screen is the build's screen plus the sprites' body dots at every frame end, which makes the verify exact.
 - [local: nop padding in one branch to even out R] worked: where the original's longer branch is one fetch longer, pad the hook's branch so that one constant a path keeps R.

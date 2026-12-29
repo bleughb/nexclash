@@ -8,7 +8,7 @@ import hashlib
 import importlib
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'avalon'
 T = sitetable.load(GAME)
@@ -321,12 +321,21 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + self.state0}    # page 25: the state, its code and tables
         for i in range(0, len(self.pictures), n):
             self.extra_banks[ART_PAGE // 2 + i // n] = self.pictures[i:i + n].ljust(n, b'\0')
+        game = bytes(n) + bytes(ram)
+        self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(game)))
+
+    def unpainted(self, game):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        n = hwaddr.BANK_SIZE
+        data = b''.join(bytes(p).ljust(0x2000, b'\0') for p in Art(game.__getitem__, self.graphics, self.outline).pages)
+        return {ART_PAGE // 2 + i // n: data[i:i + n].ljust(n, b'\0') for i in range(0, len(data), n)}
 
 
 def build(z80, out, name, say=print):
     import hashlib
     import json
     from . import z80tonex as zt
+    from .recolour import banks as recolour_banks
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
     pp = tailplace.PlainAltrom(keep_printer_buffer=True)
@@ -343,18 +352,21 @@ def build(z80, out, name, say=print):
     bad2 = boots(spr, patch)
     say(tailplace.line(patch.info))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    same = startpics.told(spr, patch, say)
     offp = Patch(outline=False, cmap=cmap)
     offf = os.path.join(out, name + '_nooutline.nex')
     zt.convert(z80, offf, None, True, quiet=True, patch=offp, keep_printer_buffer=True)
     bad3 = boots(offf, offp)
+    same = startpics.told(offf, offp, say) and same
     b0, b1 = open(spr, 'rb').read(), open(offf, 'rb').read()
-    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    b0, b1 = (b''.join(d for _b, d in sorted(recolour_banks(q).items())) for q in (b0, b1))
+    ndiff = sum(1 for x, y in zip(b0, b1) if x != y)
     say('Toggle    : "%s" %s  %s  %s, boot %s' % (figoutline.MENU, os.path.basename(offf), md5(offf),
                                                 'the base with %d bytes of the pictures changed' % ndiff, 'OK' if not bad3 else 'MISMATCH'))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
                        toggles=figoutline.toggle(os.path.basename(offf)), other=[]), f, indent=1)
-    return not bad and not bad2 and not bad3 and ndiff > 0, patch
+    return not bad and not bad2 and not bad3 and same and ndiff > 0, patch
 
 
 def colour_identity(peek):

@@ -57,19 +57,19 @@
   },
   "sprites": {
    "file": "halls_of_the_things_sprites.nex",
-   "md5": "1c176b11aa5474ade7baeec787bb2dea"
+   "md5": "03c284f60edb8d338fdc8fdafa0cea7b"
   },
   "nooutline": {
    "file": "halls_of_the_things_nooutline.nex",
-   "md5": "cd384aa5b9b8d48207b98f21f2ce2336"
+   "md5": "ff4d4aeeb07fdc036c8d0b3079e9038b"
   }
  },
  "repro": [],
  "status": {
   "title": "Halls of the Things (48K)",
   "engine_col": "halls_of_the_things (halls_of_the_things.md)",
-  "build": "halls_of_the_things_sprites.nex (the figures as ready-made sprites; option: no outlines)",
-  "software": "Verified against the recording in the simulator.",
+  "build": "1.1: halls_of_the_things_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
@@ -99,8 +99,8 @@
  "built_from": {
   "sources": "0d83c42d9c2a0f6d",
   "outputs": {
-   "sprites": "1c176b11aa5474ade7baeec787bb2dea",
-   "nooutline": "cd384aa5b9b8d48207b98f21f2ce2336"
+   "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
+   "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
   }
  },
  "checked": {
@@ -169,7 +169,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "1c176b11aa5474ade7baeec787bb2dea",
+  "build": "03c284f60edb8d338fdc8fdafa0cea7b",
   "pace": 0.9969,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
@@ -192,7 +192,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "1c176b11aa5474ade7baeec787bb2dea",
+   "build": "03c284f60edb8d338fdc8fdafa0cea7b",
    "date": "2026-12-28",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -221,6 +221,15 @@
     "by": "stage B2",
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
     }
    }
   ]
@@ -295,5 +304,11 @@
    "figure": 0,
    "original": 714497
   }
+ },
+ "carried": {
+  "build": "03c284f60edb8d338fdc8fdafa0cea7b",
+  "pictures": 0,
+  "copies": 412,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

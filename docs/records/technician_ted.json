@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "technician_ted_sprites.nex",
-   "md5": "6581023a6d46386fd0fb2f16695a41fc"
+   "md5": "f1abd282676f3dc0e801f45b5cd68de7"
   },
   "nooutline": {
    "file": "technician_ted_nooutline.nex",
-   "md5": "64ad7085b99904b015cf38e9c37f8252"
+   "md5": "7c26ce87c13ad4191c7c5c416baa308b"
   }
  },
  "repro": [],
  "status": {
   "title": "Technician Ted (48K)",
   "engine_col": "technician_ted (technician_ted.md)",
-  "build": "technician_ted_sprites.nex (the figures as ready-made sprites over the bare scenery; option: no outlines)",
-  "software": "Rebuilt 2026-12-28; the whole verify of this build is owed.",
+  "build": "1.1: technician_ted_sprites.nex (the figures as ready-made sprites, their pictures made at start-up from the game, over the bare scenery; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, the emulator runs, then a hardware round."
  },
@@ -101,8 +101,8 @@
  "built_from": {
   "sources": "02987a04469c9c25",
   "outputs": {
-   "sprites": "6581023a6d46386fd0fb2f16695a41fc",
-   "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+   "sprites": "f1abd282676f3dc0e801f45b5cd68de7",
+   "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
   }
  },
  "checked": {
@@ -175,61 +175,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "6581023a6d46386fd0fb2f16695a41fc",
+  "build": "f1abd282676f3dc0e801f45b5cd68de7",
   "pace": 1.0001,
   "how": "the pace step of its B2 check (simulator; emulator 1.0006)",
   "date": "2026-12-28"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-28",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required"
-   ],
-   "build": "6581023a6d46386fd0fb2f16695a41fc",
-   "date": "2026-12-28",
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
-    "player-colour": "4 of 12 figures shown have it (dark white, the game's own), not confirmed as the player: look",
-    "items-no-attr-squares": "look item g: whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build frame 820) (first cell 25, 1)",
-    "figure-holes-see-through": "look item h: the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))",
-    "outline-default-on": "the notes have no `- Figure outline:` line",
-    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
-    "g": "whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build fra",
-    "h": "the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))"
-   },
-   "pace": 1.0001,
-   "b2": "2026-12-28"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "6581023a6d46386fd0fb2f16695a41fc",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "64ad7085b99904b015cf38e9c37f8252"
-    },
-    "mark": "beta",
-    "earned": "2026-12-28",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -305,5 +254,71 @@
    "figure": 0,
    "original": 3781000
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "f1abd282676f3dc0e801f45b5cd68de7",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
+    "player-colour": "4 of 12 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build frame 820) (first cell 25, 1)",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 420, (29, 103): look there)",
+    "g": "whether the build or the original changed the colour of cells a figure has left: 4 in frame 518 (build frame 519) (first cell 25, 3); 10 in frame 818 (build fra",
+    "h": "the gaps of 3 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 820) at (98, 101))"
+   },
+   "pace": 1.0001,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6581023a6d46386fd0fb2f16695a41fc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "64ad7085b99904b015cf38e9c37f8252"
+    },
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "f1abd282676f3dc0e801f45b5cd68de7",
+    "note": "the sprite pictures are made at start-up from the game",
+    "builds": {
+     "nooutline": "7c26ce87c13ad4191c7c5c416baa308b"
+    }
+   }
+  ]
+ },
+ "carried": {
+  "build": "f1abd282676f3dc0e801f45b5cd68de7",
+  "pictures": 0,
+  "copies": 100,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

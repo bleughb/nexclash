@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "anarchy_sprites.nex",
-   "md5": "780a9824ceb9b16d0bf87ac37b6edcb6"
+   "md5": "c4468195e391a3cf2f964a3eb221701c"
   }
  },
  "repro": [],
  "status": {
   "title": "Anarchy (128K machine)",
   "engine_col": "anarchy (anarchy.md)",
-  "build": "anarchy_sprites.nex (tank, machines, boxes and shots as sprites over the bare floor)",
-  "software": "B1: identical over the first 3,600 frames of the recording; whole recording and B2 not run",
+  "build": "1.1: anarchy_sprites.nex (tank, machines, boxes and shots as sprites, their pictures made at start-up from the game, over the bare floor)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "B1's whole replay, then B2."
  },
@@ -179,58 +179,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "780a9824ceb9b16d0bf87ac37b6edcb6",
+  "build": "c4468195e391a3cf2f964a3eb221701c",
   "pace": 1.0,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-28",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "780a9824ceb9b16d0bf87ac37b6edcb6",
-   "date": "2026-12-28",
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "player-colour": "4 of 36 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "outline-1px-4way": "look item c: the outline of 1 of 4 figure(s), never read at any moment (first frame 1113 at (192, 31): the edge's colour also goes on inside at 52 % of the places)",
-    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1113, cell (24, 3)): the figure's own square, or scenery? Look",
-    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
-   },
-   "look_open": {
-    "c": "the outline of 1 of 4 figure(s), never read at any moment (first frame 1113 at (192, 31): the edge's colour also goes on inside at 52 % of the places)",
-    "d": "which figure is in front: no overlap at any moment tells it",
-    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1113, cell (24, 3)): the figure's own square, or "
-   },
-   "pace": 1.0,
-   "b2": "2026-12-28"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "780a9824ceb9b16d0bf87ac37b6edcb6",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-28",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -305,5 +257,65 @@
    "figure": 0,
    "original": 823565
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "c4468195e391a3cf2f964a3eb221701c",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 36 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 4 figure(s), never read at any moment (first frame 1113 at (192, 31): the edge's colour also goes on inside at 52 % of the places)",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1113, cell (24, 3)): the figure's own square, or scenery? Look",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 4 figure(s), never read at any moment (first frame 1113 at (192, 31): the edge's colour also goes on inside at 52 % of the places)",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 1113, cell (24, 3)): the figure's own square, or "
+   },
+   "pace": 1.0,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "780a9824ceb9b16d0bf87ac37b6edcb6",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "c4468195e391a3cf2f964a3eb221701c",
+    "note": "the sprite pictures are made at start-up from the game"
+   }
+  ]
+ },
+ "carried": {
+  "build": "c4468195e391a3cf2f964a3eb221701c",
+  "pictures": 0,
+  "copies": 103,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }
