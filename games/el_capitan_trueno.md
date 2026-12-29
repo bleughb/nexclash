@@ -35,6 +35,15 @@ Open: see ## Toolkit build, last lines
 
 ## Pacing measurement
 - Pace start: 1300-1311:1
+- Pace keys: O, P, Q, M
+- Pace pass: 0x89FA
+- Pace state: 0xE60B, 0xE645, 0xE646
+- Pace constant: 0x932A: LD A,R: whether one or two enemies appear (0x9332)
+- Pace evidence (recording person_d07fcc91, 53,542 frames): 0x89FA is the end of the game loop (SET 0,(0xE608) = picture ready), run
+  10,755 times. 0xE60B is the screen number (137 changes, 0, 1, 2, 3, ...; 34 = dragon, 0x8A0C tests it). 0xE644 is the hero's object:
+  +1 (0xE645) x, +2 (0xE646) y, +3 flags; they follow O and P. R feeds chance only, at 0x932A (above; 90 times in the first 12,000
+  frames), 0x7C8F (LD A,R / CP B: a branch of a movement script, 59 times) and 0x7C2C (a sign; not run there). The meter takes one
+  constant; `Pace state` holds the hero's screen and place.
 - Original, frames from one render to the next over the whole recording (10,755 renders, gaps under 25): 3 frames 25 %, 4 frames 38 %,
   5 or more 37 %; mean 4.61. The build renders every 4 (limiter e_lim): 3-frame screens are slowed to 4, slow screens run faster, so on
   average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
