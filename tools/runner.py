@@ -4403,6 +4403,7 @@ def _b2_defaults(ctx):
     labels, text = [], ''
     try:
         prof = json.load(open(os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), encoding='utf-8'))
+        rows = rows + trialchecks.later_sites(prof)             # programs the game loads later
         src = (prof.get('hooks') or {}).get('source')
         text = open(os.path.join(ROOT, src), encoding='utf-8', errors='replace').read() if src else ''
         labels = re.findall(r'(?m)^([A-Za-z_][\w.]*):?(?=\s)', text)
