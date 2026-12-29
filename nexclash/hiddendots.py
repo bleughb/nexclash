@@ -28,7 +28,7 @@ EVERY = 8             # every so many frames of the build is a moment
 NEAR_PASS = 3         # passes of the game either side of the build's moment the original's screen may be from
 NEAR_FRAMES = 150     # ... without a pass address: frames either side
 BUSY = 16             # set dots of a cell's 64 from which its scenery is busy (the second class)
-MUDDLED = 0.25        # ... and this share of the figure's dots there lies on the scenery's ink: else its shape still stands clear
+MUDDLED = 0.4         # ... and this share of the figure's dots there lies on the scenery's ink: with less its shape still stands clear
 KEEPS = 0.4           # share of the part not hidden that the original must show: less = another pose or figure
 PAINTS = 0.5          # share of the original's figure dots over empty cells in another ink than the bare cell's: the game paints its figures
 WHOLE_MOST = 0.03     # most of the screen's bytes away from sprites that may differ for two moments to be the same scene
@@ -148,7 +148,7 @@ def own_picture(body, binks):
     ys, xs = np.array([p[1] for p in body]), np.array([p[0] for p in body])
     on[ys, xs] = True
     rim = spread(on, 2) & ~spread(on, 1)
-    return binks[on].mean() >= 0.5 and binks[rim].mean() <= 0.2 * binks[on].mean()
+    return binks[on].mean() >= 0.5 and binks[rim].mean() <= 0.35 * binks[on].mean()
 
 
 def elsewhere(changed, body, rest, others):
@@ -159,8 +159,8 @@ def elsewhere(changed, body, rest, others):
     on[ys, xs] = True
     near = spread(on, 8) & ~others
     beside = int((changed & near & ~spread(on, 1)).sum())
-    ry, rx = np.array([p[1] for p in rest]), np.array([p[0] for p in rest])
-    return beside > STRAY * max(int((changed & on).sum()), 1) or len(rest) and changed[ry, rx].mean() < KEEPS
+    ry, rx = np.array([p[1] for p in rest], int), np.array([p[0] for p in rest], int)
+    return beside > STRAY * max(int((changed & on).sum()), 1) or not len(rest) or changed[ry, rx].mean() < KEEPS
 
 
 def spread(mask, by):
@@ -264,8 +264,8 @@ def judge(bscr, layer, originals):
                 worst = c
                 break
         if worst:
-            gone = set(worst)
-            if own_picture(body, binks) or elsewhere(~alike, body, [p for p in body if p not in gone], spread(others & ~mine_, 2)):
+            gone, tone = set(worst), {layer[p] for p in worst}        # of figures that touch, the one in this colour
+            if own_picture(body, binks) or elsewhere(~alike, body, [p for p in body if p not in gone and layer[p] in tone], spread(others & ~mine_, 2)):
                 worst = []
         kept, paint = colour_kept(body, layer, bscr, originals[k], cache[k], binks)
         out.append(dict(dots=len(body), bare=worst, n=len(worst), at=k, body=body, kept=kept, paint=paint))
