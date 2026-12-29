@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the draws are left out, the game's own rectangle copy brings the ready-made sprites)
 
 ## Next session
-Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, its whole verify owed. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. A1, B1 and B2 passed; whole recording and the ROM paths verified; pictures looked at on JNext and OverSpec.
 
 1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 

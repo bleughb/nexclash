@@ -1054,8 +1054,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, keep=None):
 
 
 def hook_times(checker):
-    """(the build's time, the original's) in all patched places so far (nexclash.looppace)."""
-    return tuple(checker.times)
+    """(the original's time, the build's) in all patched places so far (nexclash.looppace)."""
+    return checker.times[1], checker.times[0]                 # times: [the build's, the original's]
 
 
 # ---- unit cases ------------------------------------------------------------------------------------------------------------------------

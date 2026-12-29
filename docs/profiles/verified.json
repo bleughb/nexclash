@@ -1500,7 +1500,7 @@
    "nex": {
     "plain": "5abc726e263fae780395ad975d796e98",
     "sprites": "30dc88bf6072f9df76f1f90a13284894",
-    "nooutline": "657de2fc318ecd275564f5f0b19c8200"
+    "nooutline": "1b361a78b0224e3acd5962e2c455010c"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1520,7 +1520,7 @@
      "nex": {
       "plain": "5abc726e263fae780395ad975d796e98",
       "sprites": "30dc88bf6072f9df76f1f90a13284894",
-      "nooutline": "657de2fc318ecd275564f5f0b19c8200"
+      "nooutline": "1b361a78b0224e3acd5962e2c455010c"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2478,7 +2478,7 @@
    "nex": {
     "plain": "7952881560899b4e4779fee564c95954",
     "sprites": "18b21f574de9f75f30943e67a9e038ad",
-    "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+    "nooutline": "47b6b98decaebf1d4d4fd32a863d6292"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2498,7 +2498,7 @@
      "nex": {
       "plain": "7952881560899b4e4779fee564c95954",
       "sprites": "18b21f574de9f75f30943e67a9e038ad",
-      "nooutline": "e70e32e43cb66c21d0b12bd8b7a23e1d"
+      "nooutline": "47b6b98decaebf1d4d4fd32a863d6292"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -6154,7 +6154,7 @@
    "nex": {
     "plain": "253b72a1e64aec86698c70c9066958c9",
     "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
-    "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
+    "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6174,7 +6174,7 @@
      "nex": {
       "plain": "253b72a1e64aec86698c70c9066958c9",
       "sprites": "03c284f60edb8d338fdc8fdafa0cea7b",
-      "nooutline": "ff4d4aeeb07fdc036c8d0b3079e9038b"
+      "nooutline": "bfb9277a2ad884cf5da2e3fc9562cc2d"
      },
      "grade": "human-played",
      "mark": "beta",
