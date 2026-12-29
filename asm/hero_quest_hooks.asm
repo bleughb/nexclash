@@ -34,9 +34,10 @@ LINES   EQU 311                                 ; video lines a frame
 ROUND   EQU 8                                   ; a round of the wait in units of 4 T
 MAXDEBT EQU -6000                               ; units of 4 T that later passes make good for at most
 ; the hooks' own time beyond what they measure, in units of 4 T
-OWN     EQU 121                                  ; any hook
-OWNREC  EQU 65                                  ; a record's
+OWN     EQU 163                                  ; any hook
+OWNREC  EQU 98                                  ; a record's
 OWNSHOW EQU 230                                 ; the copy's: both halves
+OWNHIDE EQU 250                                 ; hiding all
 OWNFULL EQU 0                                   ; kept in hand a pass
 T_CUR   EQU 520                                 ; the pointer's drawing left out, in units of 4 T
 ; what the original's R gets from a site to where the game goes on, less the hook's own fetches (the verify measures it)
@@ -55,7 +56,7 @@ D_CLRB  EQU -28                                   ; not-address: R
 D_FILL  EQU -29                                   ; not-address: R
 D_WHOLE EQU -27                                   ; not-address: R
 D_MENU  EQU -27                                   ; not-address: R
-D_BOX   EQU -57                                   ; not-address: R
+D_BOX   EQU -28                                   ; not-address: R
 D_PANEL EQU -27                                   ; not-address: R
 D_BACK  EQU -28                                 ; not-address: R
 D_FLOOR EQU -29                                   ; not-address: R
@@ -313,6 +314,9 @@ h_rec:  ld e,(ix+10)
         ld (hl),b
         inc hl
         ld (hl),c
+        ld b,3                                  ; the game's mask of it covers the figures behind it
+        ld a,FIGURE
+        call note
 ; the time and the fetches left out
         ld a,(ix+6)
         cp 2
@@ -361,8 +365,17 @@ h_rec:  ld e,(ix+10)
         or a
         jr z,.no
         ld b,a
+        xor a
+        call note
+        ld a,(v_n)
+        ld (iy+7),a
+.no:    ld a,D_GAME & 127
+        jp exit
+
+; record IX, B bytes a line, as a piece; A = FIGURE or 0. IY = its place
+note:   ld (v_mark),a
         call room
-        jr c,.no
+        jr c,.full
         ld (iy+0),b
         call left
         ld c,a
@@ -382,15 +395,21 @@ h_rec:  ld e,(ix+10)
         ld (iy+5),a
         ld a,(ix+6)
         cp 3
-        ld a,0
+        ld a,(v_mark)
         jr nz,.s
         ld a,c
         and 7
+        ld c,a
+        ld a,(v_mark)
+        or c
 .s:     ld (iy+6),a
-        ld a,(v_n)
+        ld a,(v_n)                              ; a figure is counted already: its own number
+        dec a
         ld (iy+7),a
-.no:    ld a,D_GAME & 127
-        jp exit
+        ret
+.full:  ld iy,covs_old + MOSTCOV * 8            ; no place: into a spare one
+        ret
+FIGURE  EQU 0x40                                ; not-address: a piece's mark: a figure
 
 ; A = the record's left dot, CF: outside. Whole columns but for the shifted kind. E lost
 left:   ld a,(ix+4)
@@ -618,8 +637,16 @@ h_show: call getline
         ld hl,v_paper
         cp (hl)
         call nz,paper
-        call same                               ; the furniture of the last pass?
+        exx                                     ; the game's other registers
+        push bc
+        push de
+        push hl
+        call same                               ; the pieces of the last pass?
         call figures
+        pop hl
+        pop de
+        pop bc
+        exx
 .none:  call attributes
         call getline
         ld de,(v_line)
@@ -693,59 +720,145 @@ h_comm: ld a,(v_black)
         and 127
         jp exit
 
-; the sprites as the table says; the ones on show beyond it go. ATT holds v_make sprites
+; The sprites change by the Copper, all in one go: in a video line below the picture, so no figure is ever shown in two halves. The list:
+; WAIT line 192 (or nothing, when it may be now), the first sprite, five registers a sprite, a number in NR 0x7F: done, HALT.
+; A list that has not run yet is replaced: the next one writes every sprite either of them has.
+; The sprites as the table says; the ones on show beyond it go. ATT holds v_make sprites
 sprites_on:
+        call shown
         ld a,(v_make)
         ld e,a
-        ld a,(v_used)
-        ld d,a
-        cp e
+        cp d
         jr nc,.m
-        ld a,e
+        ld a,d
 .m:     or a
         ret z
-        ld b,a                                  ; how many to write
-        ld a,e
-        ld (v_used),a
-        ld hl,ATT                               ; empty behind its end
-        push bc
-        ld bc,0x303B
-        xor a
+        ld d,a                                  ; how many to write: the table is empty behind its end
+        call list                               ; D sprites, E of them shown
+        ld hl,ATT
+.s:     ld a,0x35                               ; not-address: NextRegs of a sprite's five bytes
         out (c),a
-        pop de                                  ; D = the count
-        ld bc,0x0057
-        ld a,d
-.s:     outinb
         outinb
+        inc a
+        out (c),a
         outinb
+        inc a
+        out (c),a
         outinb
+        inc a
+        out (c),a
         outinb
-        dec a
+        ld a,0x79                               ; not-address: the fifth, and on to the next sprite
+        out (c),a
+        outinb
+        dec d
         jr nz,.s
-        ret
+        jr list_end
 ; no sprite on show; what was made stays ready
 sprites_off:
-        ld a,(v_used)
+        call shown
+        ld a,d
         or a
         ret z
-        ld d,a
+        ld e,0
+        call list
         xor a
-        ld (v_used),a
-        ld bc,0x303B
+        ld h,0x38                               ; not-address: NextRegs: a sprite's fourth byte
+        ld l,0x79                               ; not-address: its fifth, and on to the next sprite
+.s:     out (c),h
         out (c),a
-        ld bc,0x0057
-        ld a,d
-        ld de,0
-.s:     out (c),e
-        out (c),e
-        out (c),e
-        out (c),e
-        out (c),e
-        dec a
+        out (c),l
+        out (c),a
+        dec d
         jr nz,.s
+list_end:
+        ld a,0x7F                               ; not-address: NextReg for a program's own use
+        out (c),a
+        ld a,(v_serial)
+        out (c),a
+        ld a,0xFF
+        out (c),a
+        out (c),a
+        nextreg 0x62,0x40                       ; not-address: from the list's start, once
+        ret
+; D = the sprites that may be on show. BC, A lost
+shown:  call listed
+        ld a,(v_used)
+        jr z,.x                                 ; the last list has run: its own
+        ld d,a
+        ld a,(v_most)
+        cp d
+        jr nc,.x
+        ld a,d
+.x:     ld (v_most),a
+        ld d,a
+        ret
+; ZF: the last list has run. BC, A lost
+listed: ld bc,0x243B
+        ld a,0x7F                               ; not-address: NextReg for a program's own use
+        out (c),a
+        inc b
+        in a,(c)
+        ld bc,(v_serial)
+        cp c
+        ret
+; a list begins: E sprites on show afterwards. BC = the port for its bytes; D, E kept
+list:   push de
+        call getline
+        ld a,h
+        or a
+        jr nz,.big
+        ld a,l
+        cp 193                                  ; not-address: a line below the picture
+        jr nc,.now
+        ld a,e                                  ; nothing to come: also where the beam has not reached a figure yet, or is past them all
+        or a
+        jr nz,.wait
+        push hl
+        call listed
+        pop hl
+        jr nz,.wait                             ; what is on show is not what ATT has
+        ld a,(v_top)
+        sub 3
+        jr c,.past
+        cp l
+        jr nc,.now
+.past:  ld a,(v_low)
+        cp l
+        jr c,.now
+        jr .wait
+.big:   ld a,l
+        cp 300 - 256                            ; not-address: lines: enough left before the picture
+        jr nc,.wait
+.now:   ld b,0
+        jr .go
+.wait:  ld b,0x80
+.go:    ld a,b
+        nextreg 0x62,0                          ; not-address: the Copper stops
+        nextreg 0x61,0
+        ld bc,0x243B
+        ld e,0x60                               ; not-address: NextReg: the list's bytes
+        out (c),e
+        inc b
+        out (c),a                               ; WAIT line 192, or no operation
+        rlca
+        jr nc,.n
+        ld a,192
+.n:     out (c),a
+        ld a,0x34                               ; not-address: NextReg: from sprite 0
+        out (c),a
+        xor a
+        out (c),a
+        ld hl,v_serial
+        inc (hl)
+        pop de
+        ld a,e
+        ld (v_used),a
         ret
 ; no sprite on show and none waiting
-hide:   call sprites_off
+hide:   ld de,-OWNHIDE
+        call pay
+        call sprites_off
         xor a
         ld (v_make),a
         ld hl,ATT
@@ -755,35 +868,90 @@ hide:   call sprites_off
         ldir
         ret
 
-; the covers against the last pass's: another list, another generation
+; the pieces against the last pass's: where one is another now, or gone, the sets it had a part in are made afresh
 same:   ld a,(v_c)
         ld hl,v_cold
-        cp (hl)
-        jr nz,.new
+        ld b,(hl)                               ; the pieces then
+        ld (hl),a
+        ld c,a                                  ; and now
+        ld a,b
         or a
-        ret z
-        ld c,a
+        ret z                                   ; there were none: no set has any
         ld hl,covs
         ld de,covs_old
-.c:     ld b,7                                  ; the eighth byte is the figures before it: not the piece's own
+        exx
+        ld de,0x8000                            ; not-address: the piece's bit, as in a key
+        ld bc,0                                 ; the bits of the changed ones
+        exx
+.c:     push bc
+        ld a,c
+        or a
+        jr z,.new                               ; gone
+        push hl
+        push de
+        ld b,7                                  ; the eighth byte, the figures before it, shows in the keys' own bits
 .b:     ld a,(de)
         cp (hl)
-        jr nz,.new
+        jr nz,.d
         inc hl
         inc de
         djnz .b
-        inc hl
-        inc de
+        pop de
+        pop hl
+        jr .next
+.d:     pop de
+        pop hl
+.new:   exx
+        ld a,b
+        or d
+        ld b,a
+        ld a,c
+        or e
+        ld c,a
+        exx
+.next:  pop bc
+        add hl,8
+        add de,8
+        exx
+        srl d
+        rr e
+        exx
+        ld a,c
+        or a
+        jr z,.l
         dec c
-        jr nz,.c
-        ret
-.new:   ld a,(v_c)
-        ld (v_cold),a
+.l:     djnz .c
         ld hl,covs
         ld de,covs_old
-        ld bc,MOSTCOV * 8
+        ld a,(v_c)
+        add a,a
+        add a,a
+        add a,a
+        jr z,.k
+        ld c,a
+        ld b,0
         ldir
-        jp newroom
+.k:     exx
+        ld a,b
+        or c
+        ret z
+        ld hl,keys + 3                          ; the pieces of each key
+        ld e,NSET
+.s:     ld a,(hl)
+        and c
+        ld d,a
+        inc hl
+        ld a,(hl)
+        and b
+        or d
+        jr z,.n
+        add hl,-4
+        ld (hl),0xFF                            ; no picture has this number
+        add hl,4
+.n:     add hl,KEYLEN - 1
+        dec e
+        jr nz,.s
+        ret
 
 ; every figure of the list gets its set
 figures:
@@ -878,42 +1046,55 @@ covered:
         inc hl
         ld c,(hl)
         ld (v_px),bc                            ; C = y, B = x
-        ld de,0                                 ; the pieces that cover it, the last one in bit 0
+        ld de,0                                 ; the pieces that cover it, the first one in bit 15
         ld a,(v_c)
         or a
-        jr z,.none
+        jp z,.none
         push af
         ld iy,covs
+        ld a,(v_key)
+        or 0xC0
+        ld l,a
+        ld h,pic_lo >> 8
+        ld a,(hl)
+        add a,2
+        ld (v_high),a
+        ld a,b
+        add a,25                                ; not-address: its 26 dots
+        srl a
+        srl a
+        srl a
+        inc a
+        ld (v_end),a
         srl b
         srl b
-        srl b                                   ; its first column of five
+        srl b                                   ; its first column
+        ld a,(v_c)
 .c:     push af
         ld a,(v_i)
         cp (iy+7)
         jr nc,.no                               ; drawn before the figure
+        ld a,(v_end)
+        dec a
+        cp (iy+1)
+        jr c,.no                                ; right of it
         ld a,(iy+1)
-        sub 5
-        jr c,.l
-        cp b
-        jr nc,.no                               ; right of it
-.l:     ld a,(iy+1)
         add a,(iy+0)
         ld l,a
         ld a,(iy+6)
-        or a
+        and 7
         jr z,.w
-        jp m,.w
         inc l                                   ; shifted: a column more
 .w:     ld a,l
         dec a
         cp b
         jr c,.no                                ; left of it
+        ld a,(v_high)
+        add a,c
+        dec a
+        cp (iy+2)
+        jr c,.no                                ; below it
         ld a,(iy+2)
-        sub HIGHPIC
-        jr c,.y
-        cp c
-        jr nc,.no                               ; below it
-.y:     ld a,(iy+2)
         add a,(iy+3)
         jr c,.yes
         dec a
@@ -932,6 +1113,10 @@ covered:
         dec a
         jr nz,.c
         pop af
+        neg
+        add a,MOSTCOV
+        ld b,a
+        bsla de,b
 .none:  ld (v_mask),de
         ld a,d
         or e
@@ -991,113 +1176,187 @@ make:   ld d,a                                  ; its first pattern's name: 3 a 
         nextreg 0x51,0xFF
         ret
 
-; the dots of WORK that the pieces of v_mask cover are emptied
-cut:    ld hl,COVER
-        ld de,COVER + 1
-        ld bc,HIGHPIC * 5 - 1
-        ld (hl),0
-        ldir
-        ld a,(v_c)
+; the dots of WORK that the pieces of v_mask cover: a figure's leave the room's floor colour, as the game's mask does; the others' are emptied
+cut:    ld a,FIGURE
+        ld hl,floor8
+        call cut1
+        xor a
+        ld hl,wipe8
+; the pieces of the kind A by the routine HL. COVER: 16 bytes a line, the box's columns from the sixth on, so a piece may stand out on both
+; sides; bits of the dots that stay; every column all ones between two cuts
+cut1:   ld (v_mark),a
+        ld (.do1 + 1),hl
+        ld (.do2 + 1),hl
+        ld (.do3 + 1),hl
+        ld (.do4 + 1),hl
+        ld hl,0x00FF                            ; not-address: no line yet: first, behind the last
+        ld (v_lo),hl
         ld de,(v_mask)
-        ld iy,covs + 8 * (MOSTCOV - 1)
-; the last piece is in bit 0
-        neg
-        add a,MOSTCOV
-        jr z,.go
-        ld b,a
-        push de
-        ld de,-8
-.b:     add iy,de
-        djnz .b
-        pop de
+        ld iy,covs + 8 * (MOSTCOV - 1)          ; the last piece is in bit 0
 .go:    srl d
         rr e
         jr nc,.n
+        ld a,(v_mark)
+        xor (iy+6)
+        and FIGURE
+        jr nz,.n
         push de
-        push iy
         call lay
-        pop iy
         pop de
 .n:     ld bc,-8
         add iy,bc
         ld a,d
         or e
         jr nz,.go
-; COVER is laid on columns, WORK on the picture's own left dot
+        ld a,(v_lo)
+        ld c,a
+        ld a,(v_hi)
+        sub c
+        ret c
+        ret z
+        ld ixl,a                                ; lines
+        ld a,c                                  ; the first one in WORK: two patterns side by side
+        swapnib
+        and 15
+        add a,WORK >> 8
+        ld h,a
+        ld a,c
+        and 15
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        push hl
+        exx
+        pop hl
+        ld d,pairs >> 8
+        exx
+        ld d,16
+        ld e,c
+        mul d,e
+        ld hl,COVER + 5
+        add hl,de
         ld a,(v_px + 1)
         and 7
-        ld b,a                                  ; dots to the left
-        ld ix,COVER
-        ld hl,WORK
-        ld c,HIGHPIC
-.line:  ld a,(ix+0)
-        or (ix+1)
-        or (ix+2)
-        or (ix+3)
-        or (ix+4)
+        ld b,a                                  ; the box's left dot in its column
+        ld c,0xFF
+.line:  ld a,(hl)
+        inc l
+        and (hl)
+        inc l
+        and (hl)
+        inc l
+        and (hl)
+        inc l
+        and (hl)
+        inc a
         jr z,.next
-        push hl
-        ld d,(ix+0)
-        ld e,(ix+1)
+        add hl,-4
+        ld d,(hl)
+        ld (hl),c
+        inc l
+        ld e,(hl)
         bsla de,b
         ld a,d
-        call wipe
-        ld d,(ix+1)
-        ld e,(ix+2)
+.do1:   call wipe8
+        ld d,(hl)
+        ld (hl),c
+        inc l
+        ld e,(hl)
         bsla de,b
         ld a,d
-        call wipe
+.do2:   call wipe8
+        exx
         ld a,l
         add a,128 - 8                           ; not-address: the pattern beside it
         ld l,a
-        ld d,(ix+2)
-        ld e,(ix+3)
+        exx
+        ld d,(hl)
+        ld (hl),c
+        inc l
+        ld e,(hl)
         bsla de,b
         ld a,d
-        call wipe
-        ld d,(ix+3)
-        ld e,(ix+4)
+.do3:   call wipe8
+        ld d,(hl)
+        ld (hl),c
+        inc l
+        ld e,(hl)
+        ld (hl),c
         bsla de,b
         ld a,d
-        call wipe
-        pop hl
-.next:  ld de,5
-        add ix,de
+.do4:   call wipe8
+        exx
+        ld a,l
+        sub 128                                 ; not-address: back to the left pattern
+        jr .step
+.next:  exx
         ld a,l
         add a,8
-        ld l,a
+.step:  ld l,a
         cp 128                                  ; not-address: a pattern's bytes
         jr nz,.r
         ld l,0
         inc h
-.r:     dec c
+.r:     exx
+        ld de,12
+        add hl,de
+        dec ixl
         jp nz,.line
         ret
 
-; eight dots at HL (four bytes): those set in A go. HL behind them; DE lost
-wipe:   or a
-        jr nz,.w
-        add hl,4
-        ret
-.w:     push bc
-        ld b,4
-        ld d,pairs >> 8
-.p:     rlca
+; eight dots at HL' (four bytes): those clear in A go. HL' behind them
+wipe8:  exx
+        cp 0xFF
+        jr z,wipe_no
+        DUP 4
+        rlca
         rlca
         ld c,a
         and 3
-        add a,pairs & 255
         ld e,a
         ld a,(de)
         and (hl)
         ld (hl),a
-        inc hl
+        inc l
         ld a,c
-        djnz .p
-        pop bc
+        EDUP
+        exx
+        ret
+wipe_no: inc l
+        inc l
+        inc l
+        inc l
+        exx
+        ret
+; the same, but a dot of the figure gets the outline's entry
+floor8: exx
+        cp 0xFF
+        jr z,wipe_no
+        DUP 4
+        rlca
+        rlca
+        ld c,a
+        and 3
+        add a,4
+        ld e,a
+        ld a,(de)
+        ld b,a                                  ; the two dots that go
+        ld e,(hl)
+        dec d
+        ld a,(de)                               ; what they become
+        inc d
+        xor e
+        and b
+        xor e
+        ld (hl),a
+        inc l
+        ld a,c
+        EDUP
+        exx
         ret
 
-; piece IY's covering dots into COVER: a byte a column, five columns from the figure's first, HIGHPIC lines from its first
+; piece IY's mask into COVER
 lay:    ld a,(v_px)                             ; the first line of both
         ld c,a
         ld a,(iy+2)
@@ -1113,164 +1372,149 @@ lay:    ld a,(v_px)                             ; the first line of both
         ret c
         ret z
         ld b,a                                  ; lines left of the piece
-        ld a,HIGHPIC
+        ld a,(v_high)
         sub e
         ret c
         ret z
         cp b
         jr nc,.b
         ld b,a
-.b:     ld a,b
-        ld (v_rows),a
-        ld a,(iy+0)
-        ld (v_wide),a
-        ld a,d
-        ld (v_skip),a
-; the place in COVER of the box's first column on that line
-        ld d,5
+.b:     ld a,(v_lo)
+        cp e
+        jr c,.c
+        ld a,e
+        ld (v_lo),a
+.c:     ld a,e
+        add a,b
+        ld c,a
+        ld a,(v_hi)
+        cp c
+        jr nc,.d
+        ld a,c
+        ld (v_hi),a
+.d:     ld ixl,b                                ; lines
+        ld b,d
+        ld d,16
         mul d,e
-        ld hl,COVER
+        ld hl,COVER + 5
         add hl,de
-        ld (v_to),hl
         ld a,(v_px + 1)
         srl a
         srl a
         srl a
         ld c,a
         ld a,(iy+1)
-        sub c
-        ld (v_col),a                            ; the piece's first column, seen from the box's (may be negative)
+        sub c                                   ; the piece's first column, seen from the box's (may be negative)
         bit 7,(iy+6)
-        jp nz,.all
-        ld a,(v_skip)                           ; the piece's bytes on that line
-        ld d,a
+        jr nz,.all
+        add a,l
+        ld l,a
+        push hl
+        exx
+        pop de
+        ld h,SITE_LOCAL_MASK_TABLE >> 8
+        ld c,12
+        exx
+        ld d,b                                  ; the piece's bytes on that line
         ld e,(iy+0)
         mul d,e
         ld l,(iy+4)
         ld h,(iy+5)
         add hl,de
-.line:  push hl
-        ld a,(iy+6)
-        or a
-        jr z,.whole
-; shifted: four bytes made of three
-        ld b,a
-        ld a,(hl)
-        inc hl
-        ld d,0
-        ld e,a
-        push af
-        ld a,8
-        sub b
-        ld b,a                                  ; to the left by 8 - s: high bytes
-        bsla de,b
-        ld a,d
-        ld (lbuf),a
-        pop de
-        ld e,(hl)
-        inc hl
-        bsla de,b
-        ld a,d
-        ld (lbuf + 1),a
-        dec hl
-        ld d,(hl)
-        inc hl
-        ld e,(hl)
-        bsla de,b
-        ld a,d
-        ld (lbuf + 2),a
-        ld d,(hl)
-        ld e,0
-        bsla de,b
-        ld a,d
-        ld (lbuf + 3),a
-        ld hl,lbuf
-        ld b,4
-        jr .cols
-.whole: ld b,(iy+0)
-.cols:  ld a,(v_col)
-        ld c,a
-        ld de,(v_to)
-        ld a,c
-        or a
-        jp p,.right
-.left:  inc hl                                  ; columns left of the box
-        dec b
-        jr z,.done
-        inc c
-        jr nz,.left
-        jr .put
-.right: add de,a
-.put:   ld a,5                                  ; columns left in the box
-        sub c
-        jr z,.done
-        jr c,.done
-        cp b
-        jr nc,.m
-        ld b,a
-.m:     push hl
-        ld l,(hl)
-        ld h,SITE_LOCAL_MASK_TABLE >> 8
-        ld a,(hl)
-        cpl
+        MACRO COVERED                           ; byte A of the piece
+        exx
         ld l,a
         ld a,(de)
-        or l
+        and (hl)
         ld (de),a
-        pop hl
+        inc e
+        exx
+        ENDM
+        ld a,(iy+6)
+        and 7
+        jr z,.whole
+        ld b,a
+.s:     ld d,(hl)                               ; shifted: four bytes made of three
         inc hl
-        inc de
-        djnz .m
-.done:  ld hl,(v_to)
-        add hl,5
-        ld (v_to),hl
-        pop hl
-        ld a,(iy+0)
-        add hl,a
-        ld a,(v_rows)
-        dec a
-        ld (v_rows),a
-        jp nz,.line
+        ld e,(hl)
+        bsrl de,b
+        ld a,d
+        COVERED
+        ld a,e
+        COVERED
+        ld d,(hl)
+        inc hl
+        ld e,(hl)
+        bsrl de,b
+        ld a,e
+        COVERED
+        ld d,(hl)
+        inc hl
+        ld e,0
+        bsrl de,b
+        ld a,e
+        COVERED
+        exx
+        ld a,c
+        add de,a
+        exx
+        dec ixl
+        jr nz,.s
+        ret
+.whole: ld a,16
+        sub (iy+0)
+        exx
+        ld c,a
+        exx
+.w:     ld b,(iy+0)
+.w1:    ld a,(hl)
+        inc hl
+        COVERED
+        djnz .w1
+        exx
+        ld a,c
+        add de,a
+        exx
+        dec ixl
+        jr nz,.w
         ret
 ; a box: whole bytes
 .all:   ld b,(iy+0)
-        ld a,(v_col)
-        ld c,a
-        ld de,(v_to)
         or a
         jp p,.r2
 .l2:    dec b
         ret z
-        inc c
+        inc a
         jr nz,.l2
-        jr .p2
-.r2:    add de,a
-.p2:    ld a,5
+.r2:    ld c,a
+        add a,l
+        ld l,a
+        ld a,5
         sub c
-        ret z
         ret c
+        ret z
         cp b
         jr nc,.m2
         ld b,a
-.m2:    ld a,(v_rows)
-        ld c,a
-        ex de,hl
-.o2:    push bc
+.m2:    ld c,b
+        xor a
+.o2:    ld b,c
         push hl
-        ld a,0xFF
 .i2:    ld (hl),a
-        inc hl
+        inc l
         djnz .i2
         pop hl
-        add hl,5
-        pop bc
-        dec c
+        ld de,16
+        add hl,de
+        dec ixl
         jr nz,.o2
         ret
 
 ; the list as sprites, the pointer behind them all: ATT, v_make
 attributes:
         ld de,ATT
+        ld hl,0x00FF                            ; not-address: L = the first line, H = the last
+        ld (v_top),hl
         ld a,(v_n)
         or a
         jp z,.cur
@@ -1283,7 +1527,17 @@ attributes:
         set 7,l
         ld a,(hl)
         ld (v_kind),a
-        ld a,(iy+0)
+        ld a,(ix+2)
+        ld hl,v_top
+        cp (hl)
+        jr nc,.a
+        ld (hl),a
+.a:     add a,HIGHPIC
+        inc hl
+        cp (hl)
+        jr c,.b
+        ld (hl),a
+.b:     ld a,(iy+0)
         ld h,a
         ld l,3
         push de
@@ -1347,6 +1601,18 @@ attributes:
         adc a,0
         ld b,a
         ld a,(v_cury)
+        push hl
+        ld hl,v_top
+        cp (hl)
+        jr nc,.c
+        ld (hl),a
+.c:     add a,16
+        inc hl
+        cp (hl)
+        jr c,.d
+        ld (hl),a
+.d:     pop hl
+        sub 16
         add a,32
         ld (de),a
         inc de
@@ -1438,8 +1704,14 @@ widths: db 2,0,3,3,5,6                          ; bytes a line by the record's k
 spots:  db 32,32,0x80, 48,32,0xC0, 32,48,0x80, 48,48,0xC0, 32,64,0x80, 48,64,0xC0      ; not-address: x, y, fifth byte
 ; the ULA's eight paper colours, dark and bright, as the Next shows them
 papers: db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6, 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF     ; not-address: RRRGGGBB
-        ALIGN 8
-pairs:  db 0xFF,0xF0,0x0F,0x00                  ; not-address: what two dots leave of a byte
+        ALIGN 256
+floors: ; what two dots of a figure become under the mask of one in front of it: the outline's entry
+.v = 0
+        DUP 256
+        db (OUTLINE << 4) * (.v >= 16) * -1 | OUTLINE * ((.v & 15) != 0) * -1
+.v = .v + 1
+        EDUP
+pairs:  db 0x00,0x0F,0xF0,0xFF, 0xFF,0xF0,0x0F,0x00     ; not-address: what stays of two dots, and what goes
 v_out:  db 1                                    ; data: the outline takes the room's colour
         ALIGN 256
 pic_lo: ds 64                                   ; the pictures' addresses, low bytes; high bytes; 16 x kind; lines (stored by the build)
@@ -1460,7 +1732,12 @@ v_line: dw 0
 v_wait: dw 0
 v_n:    db 0                                    ; figures in the buffer
 v_c:    db 0                                    ; pieces in the buffer
-v_cold: db 0
+v_mark: db 0
+v_cold: db 0                                    ; pieces of the last list
+v_high: db 0                                    ; lines of the figure's box, the column behind its last
+v_end:  db 0
+v_lo:   db 0                                    ; the lines of it that are covered
+v_hi:   db 0
 v_cur:  db 0                                    ; the pointer is in the buffer
 v_curx: db 0
 v_cury: db 0
@@ -1468,7 +1745,11 @@ v_black: db 0                                   ; 1: the screen's ink is its pap
 v_paper: db 0
 v_gen:  db 0
 v_make: db 0                                    ; sprites in ATT
-v_used: db 0                                    ; sprites on show
+v_used: db 0                                    ; sprites on show after the last list
+v_most: db 0                                    ; the most that may be on show until it has run
+v_serial: db 0                                  ; the last list's number
+v_top:  db 0                                    ; the first line of what the table shows, and the last
+v_low:  db 0
 v_turn: db 0
 v_i:    db 0
 v_set:  db 0
@@ -1477,28 +1758,22 @@ v_kind: db 0
 v_px:   dw 0                                    ; y, x of the figure's box
 v_mask: dw 0
 v_key:  ds KEYLEN
-v_rows: db 0
-v_wide: db 0
-v_skip: db 0
-v_col:  db 0
-v_to:   dw 0
-lbuf:   ds 4
 figs:   ds MOSTFIG * 4                          ; picture, x, y of the box, free
 figset: ds MOSTFIG
 covs:   ds MOSTCOV * 8                          ; bytes wide, column, line, lines, picture (2), shift (0x80: a box), figures before it
-covs_old: ds MOSTCOV * 8
+covs_old: ds MOSTCOV * 8 + 8                    ; and a spare place
 keys:   ds NSET * KEYLEN,0xFF                   ; not-address: no set holds anything
 sets_new: ds NSET                               ; 1: a set of the list made last
 sets_vis: ds NSET                               ; 1: a set on show
 ATT:    ds (MOSTFIG * 6 + 1) * 5
 ATTLEN  EQU $ - ATT
-COVER:  ds HIGHPIC * 5
         ALIGN 256
+COVER:  ds HIGHPIC * 16,0xFF                    ; not-address: nothing covered
 WORK:   ds SETLEN
 work_end:
         ASSERT work_end <= HSTACK - 64
         ASSERT NSET * 3 <= CURPAT
-        ASSERT high pairs == high (pairs + 3)
+        ASSERT low pairs == 0
 
         ORG SETUP_ORG
 setup:  nextreg 0x51,PG_PAT                     ; the pointer's pattern lies behind the first page's pictures
@@ -1532,6 +1807,8 @@ setup:  nextreg 0x51,PG_PAT                     ; the pointer's pattern lies beh
         nextreg 0x38,0
         inc a
         djnz .h
+        nextreg 0x62,0                          ; not-address: the Copper stopped; no list has run
+        nextreg 0x7F,0                          ; not-address: a program's own NextReg
         nextreg 0x1C,2
         nextreg 0x19,0                          ; sprites in the screen area alone
         nextreg 0x19,255

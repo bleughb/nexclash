@@ -32,6 +32,7 @@ ATTR, CLRS, CLRB, FILL, WHOLE, MENU, BOX, PANEL = (S('local.' + n) for n in (
     'attr.blank', 'screen.clear', 'buffer.clear', 'buffer.fill', 'picture.whole', 'menu.load', 'box.draw', 'panel.draw'))
 BACKS = S('local.attr.back1'), S('local.attr.back2'), S('local.floor.fill')
 LOOP = S('local.main.loop')
+MAXDEBT = -6000                 # not-address: the asm's
 SIZE = {S(n): size for n, (_l, size) in H.SITES.items()}
 
 
@@ -42,6 +43,7 @@ class Next(hooklib.NextModel):
         lib = {2 * b + i: bytes(d[PAGE * i:PAGE * (i + 1)]) for b, d in patch.extra_banks.items() for i in (0, 1)}
         self.lib, self.rom, self.hook = lib, rom, bytearray(lib[H.HOOK_PAGE])
         self.slots, self.colour, self.at, self.half, self.loads = {0: 0xFF, 1: 0xFF}, [0] * 256, 0, None, 0
+        self.cop, self.cadr, self.due, self.playing = bytearray(2048), 0, None, False           # not-address: the Copper's memory
         hooklib.NextModel.__init__(self, sim, **k)
 
     def slot_to(self, s, v):
@@ -56,8 +58,71 @@ class Next(hooklib.NextModel):
         mem[at:at + PAGE] = self.rom[at:at + PAGE] if v == 0xFF else self.hook if v == H.HOOK_PAGE else self.lib[v]
         self.slots[s] = v
 
+    # ---- the Copper: one list, run once, from line 192 on or at once
+    def clock(self, t):
+        """The machine's time at a patched place: T since the recording's start, 0 = the picture's first line"""
+        self.real, self.t_last = max(self.now(), t), self.R[TT]
+        if self.due is not None and self.now() >= self.due:
+            self.run_list()
+
+    def start_list(self):
+        now = self.now()
+        line = now % FRAME_T / LINE_T
+        if self.cop[0] & 0x80:                  # not-address: WAIT
+            if bytes(self.cop[:2]) != b'\x80\xc0':
+                self.c['the Copper waits for another line!'] += 1
+            to = (192 - line) * LINE_T          # not-address: the first line below the picture
+            self.due = now + (to if to >= 0 else to + FRAME_T)
+            self.c['changes at the next picture\'s end'] += 1
+            return
+        old = self.sprites()
+        self.run_list()
+        if line < 192 and any(y - 1 <= line <= y + 16 for x, y, n, k in set(old) ^ set(self.sprites())):         # not-address: lines
+            self.c['a figure changes while the beam is in it!'] += 1
+        self.c['changes at once'] += 1
+
+    def moves(self):
+        for i in range(2, 2048, 2):             # not-address: the Copper's memory
+            r, v = self.cop[i], self.cop[i + 1]
+            if r == v == 0xFF:
+                return
+            yield r, v
+        self.c['a Copper list without an end!'] += 1
+
+    def run_list(self, attrs=None):
+        """The list as it leaves the sprites; attrs: a copy to work on (what will be), else the machine's own"""
+        a, n = self.attrs if attrs is None else attrs, 0
+        for r, v in self.moves():
+            if r == 0x34:                       # not-address: NextReg number
+                n = v
+            elif 0x35 <= r <= 0x38 or r == 0x79:        # not-address: NextReg numbers
+                a[n][4 if r == 0x79 else r - 0x35] = v          # not-address: NextReg numbers
+                n = n + (r == 0x79) & 127       # not-address: NextReg number
+            elif r == 0x7F and attrs is None:   # not-address: NextReg number
+                self.nr[r] = v
+            elif r != 0x7F:                     # not-address: NextReg number
+                self.c['the Copper writes another register!'] += 1
+        if attrs is None:
+            self.due = None
+        return a
+
+    def _attr(self, *a):
+        if self.playing:
+            self.c['a sprite written by the program itself!'] += 1
+        hooklib.NextModel._attr(self, *a)
+
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
+        if reg == 0x60:                         # not-address: NextReg number
+            self.cop[self.cadr] = v
+            self.cadr = self.cadr + 1 & 2047    # not-address: the Copper's memory
+        elif reg == 0x61:                       # not-address: NextReg number
+            self.cadr = self.cadr & 0x700 | v
+        elif reg == 0x62:                       # not-address: NextReg number
+            self.cadr = self.cadr & 255 | (v & 7) << 8
+            self.due = None
+            if v >> 6 == 1:
+                self.start_list()
         if reg in (0x50, 0x51):                 # not-address: slots 0 and 1
             self.slot_to(reg - 0x50, v)         # not-address: NextReg number
         elif reg == 0x40:                       # not-address: NextReg number
@@ -82,10 +147,14 @@ class Next(hooklib.NextModel):
         else:
             hooklib.NextModel.write_port(self, regs, port, value, *x)
 
-    def sprites(self):
+    def coming(self):
+        """The sprites when the list has run"""
+        return self.attrs if self.due is None else self.run_list([list(a) for a in self.attrs])
+
+    def sprites(self, attrs=None):
         """[(x, y, pattern, sixteen)] of those on show, later in front"""
         out = []
-        for a in self.attrs:
+        for a in self.attrs if attrs is None else attrs:
             if a[3] & 0x80:
                 if a[3] & 0x40 == 0 or a[4] & 0xBE != 0x80 or a[2] & 0x0E:
                     raise ValueError('a sprite of another kind: %s' % a)
@@ -96,7 +165,7 @@ class Next(hooklib.NextModel):
         """The sprite layer: 192 x 256 dots, sixteen * 16 + entry; 0 where nothing is"""
         np = _np()
         area = np.zeros((192, 256), np.uint8)
-        for x, y, n, k in self.sprites():
+        for x, y, n, k in self.sprites(self.coming()):
             b = np.frombuffer(bytes(self.pattern[128 * n:128 * n + 128]), np.uint8).reshape(16, 8)          # not-address
             lay(area, np.stack((b >> 4, b & 15), 2).reshape(16, 16), x, y, k)
         return area
@@ -135,12 +204,7 @@ class Truth:
         return a, x, y + TOP
 
     def record(self, m, ix):
-        f = self.figure(m, ix)
-        if f:
-            self.items.append(f + (True,))
-            self.items[-1] = (f, None)
-            return True
-        t = m[ix + 6]
+        f, t = self.figure(m, ix), m[ix + 6]
         if t in WIDTHS:
             a, h, w = m[ix + 10] | m[ix + 11] << 8, m[ix + 5], WIDTHS[t]
             x, y = m[ix + 2] - (m[ix + 4] >> 1), m[ix + 3] - h + TOP
@@ -152,22 +216,23 @@ class Truth:
                 bits[:, s:s + 8 * w] = np.unpackbits(raw, axis=1)
                 raw = np.packbits(bits, axis=1)
             table = np.frombuffer(bytes(m[MASKS:MASKS + 256]), np.uint8)
-            self.items.append((None, (np.unpackbits(table[raw], axis=1) == 0, x & ~7, y)))
-        return False
+            self.items.append((f, (np.unpackbits(table[raw], axis=1) == 0, x & ~7, y)))
+        return bool(f)
 
     def draw(self):
         if not any(f for f, _c in self.items):
             return self.empty()
         area = self.empty()
-        for f, cover in self.items:
+        # a piece's mask covers what was drawn before it: scenery is seen there, or, in front of a figure behind, the floor's colour
+        for f, (dots, x, y) in self.items:
+            h, w = dots.shape
+            y0, y1, x0, x1 = max(0, y), min(192, y + h), max(0, x), min(256, x + w)
+            if y0 < y1 and x0 < x1:
+                sub = area[y0:y1, x0:x1]
+                hit = dots[y0 - y:y1 - y, x0 - x:x1 - x] & (sub != 0)
+                sub[hit] = sub[hit] & 0xF0 | H.OUTLINE if f else 0
             if f:
                 lay(area, self.pics[f[0]], f[1] - 1, f[2] - 1, self.kind[f[0]][0])
-            else:
-                dots, x, y = cover
-                h, w = dots.shape
-                y0, y1, x0, x1 = max(0, y), min(192, y + h), max(0, x), min(256, x + w)
-                if y0 < y1 and x0 < x1:
-                    area[y0:y1, x0:x1][dots[y0 - y:y1 - y, x0 - x:x1 - x]] = 0
         if self.cur:
             lay(area, self.patch.art.boxes['pointer'], self.cur[0], self.cur[1], H.KINDS.index('pointer'))
         return area
@@ -191,7 +256,8 @@ class Checker:
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.truth, self.frame, self.passes, self.at = Truth(patch), 0, [], None
         self.costs, self.seen, self.own_dots, self.sink = collections.defaultdict(list), spritecheck.Passes(), lookcheck.Own(), None
-        self.late, self.extra = False, 0.0
+        self.late, self.extra, self.time = False, 0.0, 0.0
+        self.why, self.err, self.bal, self.worst = [], collections.defaultdict(list), 0, []
         self.start()
 
     def start(self):
@@ -204,6 +270,13 @@ class Checker:
         while r[PC] != back:
             self.sim.opcodes[m[r[PC]]]()
         self.nx.set_speed(self.speed)
+        self.nx.playing = True
+
+    def balance(self):
+        """The hooks' own count of time in hand, units of 4 T"""
+        at = self.patch.syms['v_bal']
+        b = self.nx.hook if self.nx.slots[0] != H.HOOK_PAGE else self.sim.memory
+        return int.from_bytes(bytes(b[at:at + 2]), 'little', signed=True)
 
     def fail(self, k, *info):
         self.c[k + '!'] += 1
@@ -260,6 +333,7 @@ class Checker:
     def step(self, pc, regs, mem):
         np, name = _np(), SITE[pc]
         self.c[name] += 1
+        self.nx.clock(self.time - 63 * LINE_T)  # not-address: lines from the interrupt to the picture
         t, ix, free, may = self.truth, regs[IXH] << 8 | regs[IXL], (), []
         stop, figure = pc + SIZE[pc], False
         back = mem[regs[SP]] | mem[regs[SP] + 1] << 8
@@ -298,6 +372,11 @@ class Checker:
             return
         self.costs[name if not figure else name + ' (sprite)'].append((o[TT], spent))
         self.extra += spent - o[TT]
+        self.why.append((name, round(spent - o[TT])))
+        now = self.balance()
+        if now != 32767 and now != MAXDEBT:             # not-address: the ends of the hooks' own count
+            self.err[name + ' (sprite)' * figure].append(spent - o[TT] + 4 * (now - self.bal))
+        self.bal = now
         self.c['T original'] += o[TT]
         self.c['T build'] += round(spent)
         bad = [i for i in ALL if i not in free and o[i] != b[i]]
@@ -368,7 +447,9 @@ class Checker:
         """The main loop begins again: the pass's time, original and build"""
         if self.at is not None:
             self.passes.append((now - self.at, self.extra))
-        self.at, self.extra = now, 0.0
+            if self.extra > 3000 and now - self.at < 12 * FRAME_T:              # not-address: a pause is not a pass
+                self.worst = sorted(self.worst + [(round(self.extra), self.frame, round(now - self.at), self.why)], key=lambda q: -q[0])[:40]
+        self.at, self.extra, self.why = now, 0.0, []
 
     def result(self):
         for k, v in self.nx.c.items():
@@ -394,6 +475,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, sink=None):
             return False
         regs = [int(v) for v in m.R[:27]]
         mem = m.view().tobytes()
+        chk.time = designsim.T(m)
         chk.step(pc, regs, mem)
         return False
     _m, n, err = designsim.walk(rzx_path, set(SITE) | {LOOP}, hit, last=stop)
