@@ -22,8 +22,8 @@ PG_FULL EQU PG_LAST - 3                         ; not-address: from here on the 
 ROM_ORG EQU 0x3900                              ; not-address: in the keypad code of the 128K's ROM 1
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
 HSTACK  EQU 0x2000                              ; not-address: the hooks' stack
-ST      EQU 0x8000                              ; not-address: slot 4
-PRIV    EQU 0xA000                              ; not-address: slot 5
+ST      EQU 0x8000                              ; not-address: memory slot four
+PRIV    EQU 0xA000                              ; not-address: memory slot five
 GAME_P4 EQU 4                                   ; not-address: the game's own page there
 GAME_P5 EQU 5                                   ; not-address: and there
 ; the lists' page
@@ -39,7 +39,7 @@ RES     EQU 0x2800                              ; not-address: 48 pictures in th
 PLANE   EQU 640                                 ; not-address: 64 lines of 10 bytes
 BM      EQU 0x3010                              ; not-address: three planes, a line of margin before the first
 BO      EQU BM + 0x300                          ; not-address: byte4 counts on the distance
-BK      EQU BO + 0x300                          ; not-address
+BK      EQU BO + 0x300                          ; not-address: size of a plane
 NRES    EQU 48
 MOSTSPR EQU 128
 MOSTPRIV EQU 64
@@ -798,7 +798,7 @@ place:  ld (v_need),a
         djnz .f
 .evict: ld hl,RES                               ; the one not used for longest
         ld b,NRES
-        ld de,0xFF01                            ; D = its number, E = its age so far: two passes or more
+        ld de,0xFF01                            ; D = its number, E = its age so far: two passes or more ; not-address: a number and an age
 .o:     inc hl
         ld a,(hl)
         dec hl
@@ -2542,7 +2542,7 @@ c_i:    db 0
 c_q:    db 0
 vars_end:
 SCUTS:                                          ; which sprites the last piece cut: 128 bytes of one page
-        ORG (SCUTS + 127) & 0xFF80              ; not-address
+        ORG (SCUTS + 127) & 0xFF80              ; not-address: align to a half page
 SCUT:   ds 128
 work_end:
         ASSERT work_end <= HSTACK - 512         ; not-address

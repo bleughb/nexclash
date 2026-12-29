@@ -17,13 +17,17 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 ## Patch plan (STANDARD 4-5)
 - Routine 0xA240: figure plotter. Evidence: 0xA2D7 LD (HL),A
 - Routine 0xB595: character printer. Evidence: 0xB59F LD (DE),A
-- Routine 0x8204: screen copier. Evidence: 0x84B2 PUSH DE
+- Routine 0x8204: screen copier. Evidence: 0x83DB LDIR
+- Chosen: patch.preserve-r
+- Open call 35608 -> 46572 (0x8B18 -> 0xB5EC): machine-played. A cell printer of the panel and cards (role not named by the survey). Disposition: fallback: not patched, the game draws it as ever.
+- Open call 47609 -> 46571 (0xB9F9 -> 0xB5EB): the same printer's other entry. Disposition: fallback: not patched, the game draws it as ever.
 - Render model: straight on the screen, no buffer. Each pass first redraws the scenery as strips, then the list 0xA17D draws the figures (records at 0xE500, order bytes at 0x80D6) with mask and ink; then texts.
 - Design: the two blits (0xA240, 0xA266) are left out for figures; the scenery, platforms and texts stay the game's, dot for dot. A figure's picture becomes patterns at its first draw and is kept for the rest of the game; all sprites change at once at the end of the list.
 - Figure plotters: 0xA240-0xAB5F: blits of mask and ink, one for each width
 - Drawn over figures: 0xB595-0xB5D6: letters, their cells are cut out of the sprites under them, 0xA240-0xAB5F: platforms drawn later than a figure, cut out dot for dot
 - Depth: the game's own list order; the later record in front.
 - Pictures: the game makes the shifted and mirrored pictures of a level itself while it plays, in bank 0, and their sizes stand only in the records that draw them. So they cannot be made ready in the file or at the level's start; each is turned into patterns at its first draw (588 in the whole recording), with all its source bytes compared at every later draw.
+- Look pictures: none named: the pictures are made in play and are not in the start state the look reads, so no `Game mask` line can name them
 - Default 1: met: every record but the platforms is a sprite
 - Default 2: met: scenery, platforms, texts and panel stay on the ULA
 - Default 3: met: the list's order, and what is drawn later over a figure is cut out of it
@@ -33,10 +37,10 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 - See-through effect: no: 0xA2CB masks the ground out and draws ink; the open gaps inside a figure show the ground, its closed dark parts get a dark shade of its colour
 - Clean scenery: not: the strips are drawn from the level's map in play
 - Player figure: frame 737, 120,88-136,112: record 0xE500, type 1
-- Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background); option "No figure outlines"
-- Player colour: pale blue; the game has none of his own (he takes the cells' colours)
-- Figure colours: by type of the record that is drawn: sixteen kinds, one colour each. A figure that is hit is drawn once more as type 14 with its own picture: it keeps its colour, the smoke after it is tan. The dog and the fly, the statue and the winged man are made of two records each, which share one kind.
-- Platforms: types 47, 55, 57, 58, 60, and 61 and 183, which are 60 and 55 in another state with the same pictures.
+- Figure outline: shape: 1 pixel up, down, left, right, black (the play area's background)
+- NXC option: `No figure outlines`: pattern data only, the same code and speed
+- Player colour: chosen ink 5, bright 1: the brief of this build (not the owner), 2026-12-30, "the knight keeps his": shown pale blue; the game gives him no colour of his own (he takes the cells' ink, which changes by level)
+- Figure colours: by level (0x8001) and type of the record that is drawn, one colour a kind: knight pale blue, zombie green, dog, statue and red red, giant and magenta magenta, cyan cyan, pale pale blue, spark ice, tan and weapon tan, lime green, coral coral, princess pink, other grey. The game uses a type's number again in each level: level 3's round creatures (types 59, 167, 190) are coral, its icicles (166) ice, and the last scene's type 59 is the princess; her picture with the knight (3 bytes wide) has its first column of sprites in his colour. A figure that is hit is drawn once more as type 14 with its own picture and keeps its colour; the smoke after it is tan. The dog and the fly, the statue and the winged man are two records each, one kind. The table by level is LEVELS in the engine; a paint file paints by kind, the outline goes by kind too.
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
 - Speed: hooks at 28 MHz. The left-out blits' time is waited at the end of the list, behind the sprites' change. Where the hooks took longer than that, the game's logic 0x9173 runs at 28 MHz in that pass and what it saves is paid in; letters over the picture are drawn at 28 MHz, so that a line of text still stands before the beam comes.
 - Blitter evaluation: not used: a cached figure needs no upload; a cut one 128 bytes a pattern, 800 T of 3.5 MHz for the most seen in a pass
@@ -46,6 +50,8 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 - Pace start: 200-208:0
 - Pace keys: 7,9
 - Pace pass: 0x8A9C
+- Pace loop: none: a pass runs inside the interrupt routine and no loop waits at a HALT, so looppace hears nothing; the verify counts each pass's frames (see Results)
+- Load and save blocks: none: the recording loads and saves nothing, every level is in the 128K's RAM
 - Build's own bytes: 0x5C11 (how many sprites are on show: the letters' hook asks it at 3.5 MHz). No code reads or writes 0x5C11-0x5C50. The start-up's tail and registers stand in zeros of the 128K's ROM 1, so 0x5C51-0x5CD0 is not touched.
 
 ## Observations (basis; scope: this recording)
@@ -67,6 +73,9 @@ Stage: engine, unit cases, planted faults, 3,000 frames and seven cuts of the re
 - [local: at the pace step; cost 3 runs; figure lists with platforms or letters ended up to 30,000 T late] worked: when hooks owe time, run a routine of the game's own logic at 28 MHz for that pass and pay in what it saves. Conditions: no sound, no wait, no other way out, measured over the whole recording.
 - [local: at the sheets of all kinds; cost 2 runs; a hit enemy, half a dog and two platforms changed colour] worked: a table of which types draw the same picture, over the whole recording, shows at once where a colour by type would flip (hit figures, platforms in another state).
 - [local: at the unit cases; cost 3 runs; broad figures on odd lines left the record's line as it was] worked: sizes on odd lines, which no cut showed, brought up that the game corrects its own record.
+- [local: at the sheets of all kinds, seen by the coordinator; cost 1 engine change and 2 sheet runs; round creatures in three colours, a princess in the knight's] failed: one colour a type number: this game uses its numbers again in every level.
+- [local: at a sheet with one picture for every level and type; cost 1 run; the icicles stood in the demons' magenta] worked: a sheet by level and type, not by type alone, shows every reused number at once; a table by level with rows that undo each other costs a few dozen T a pass.
+- [local: at the last scene's records; cost 1 run; both of them are one picture] worked: a picture of two creatures takes two colours by giving its first column of sprites another sixteen.
 
 ## Friction
 - reuse: [local: hook scheme and check of hero_quest] taken over; picture store, cutter and logic payback are new.
