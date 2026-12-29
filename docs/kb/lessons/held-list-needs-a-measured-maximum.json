@@ -1,0 +1,29 @@
+{
+ "id": "lesson.held-list-needs-a-measured-maximum",
+ "kind": "pitfall",
+ "claim": "A fixed-size list in an engine needs its maximum measured over the whole recording and an overflow that fails by name: quick runs can stay far below the peak (held paint cells: 192 fitted, 250 were needed).",
+ "limit": "The recording's maximum is not the game's: size for the screen where it fits (576 play cells).",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Roller Coaster: a list cut from 256 to 192 cells to make code room; 250 cells held at once at frame 19684, found only by the whole verify.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "fixed list",
+  "overflow",
+  "maximum",
+  "quick run",
+  "table size"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "next_check": "Every list in hook asm has a full test that the verifier counts as a failure, and the most held is reported."
+}

@@ -122,7 +122,7 @@ BRIEFING - with its reason.
   (Timex). An original game's OUT to ANY address ending in one of these reaches Next hardware (a
   stray OUT to xx57 moves sprites, xx0B/xx6B programs the DMA). The ULA answers any even port.
   When a hardware run shows sprite or memory corruption the emulator does not, list the game's
-  OUT targets first. NextRegs $82-$85 can switch internal port decoding off (core spec) - not used.
+  OUT targets first. NextRegs $82-$85 switch a port's decoding off: NEXT_REGISTERS.md, not used.
 - Memory size: an unexpanded Next has 1024K = 8K pages 0-95 (16K banks 0-47); 2048K = pages 0-223.
   Keep every page a build uses below 96 (Rainbow: highest 63). Bank 7 (pages 14/15) is the ULA
   shadow screen and NextZXOS workspace; the default Layer 2 sits at 16K banks 8-10 (NextZXOS moves

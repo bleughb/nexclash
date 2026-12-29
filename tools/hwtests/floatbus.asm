@@ -293,8 +293,9 @@ report: ld b,0 : ld hl,0 : call find0 : jr nc,.y
         ; line: the next byte after 150 T
         ld hl,t_l : call puts
         ld a,(fk) : ld b,a : ld hl,(fi) : ld de,3 : ld c,21 : call plus : call find0 : call diff
+        ; frame: the next byte after 58,050 T: past the picture's end, before a 60 Hz frame's (59,136 T)
         ld hl,t_f : call puts
-        ld a,(fk) : ld b,a : ld hl,(fi) : ld de,1395 : ld c,15 : call plus : call find0 : call diff
+        ld a,(fk) : ld b,a : ld hl,(fi) : ld de,1350 : ld c,0 : call plus : call find0 : call diff
         call nl
         ; 8 bytes from the first on
         ld a,(fk) : ld b,a : ld hl,(fi) : ld a,' ' : call putc

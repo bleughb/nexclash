@@ -48,6 +48,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Bubbler (1987)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29/Bubbler%20%281987%29%28Ultimate%20Play%20The%20Game%29.nxc) | Bronze | Nov 2026 |
 | Bugaboo the Flea (48K) | not yet | Beta | Dec 2026 |
 | Cabal (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cabal%20%281988%29%28Ocean%29%5B128K%5D/Cabal%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Camelot Warriors (48K) | not yet | Beta | Dec 2026 |
 | Carlos Sainz - Campeonato del Mundo de Rallies (1990)(Zigurat)(48K-128K)(ES) | not yet | Beta | Dec 2026 |
 | Cauldron (1985)(Palace) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20%281985%29%28Palace%29/Cauldron%20%281985%29%28Palace%29.nxc) | Silver | Oct 2026 |
 | Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29/Cauldron%20II%20-%20The%20Pumpkin%20Strikes%20Back%20%281986%29%28Palace%20Software%29.nxc) | Bronze | Nov 2026 |
@@ -112,6 +113,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Game Over 2 (1988)(Dinamic)(ES)(Part 2 of 2) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Game%20Over%202%20%281988%29%28Dinamic%29%28ES%29%28en%29%5Bre-release%5D/Game%20Over%202%20%281988%29%28Dinamic%29%28ES%29%28en%29%28Part%202%20of%202%29%5Baka%20Phantis%5D%5Bre-release%5D.nxc) | Bronze | Nov 2026 |
 | Gauntlet (1986)(US Gold) | not yet | Bronze | Nov 2026 |
 | Gauntlet (1986)(US Gold) (from the tape) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Gauntlet%20%281986%29%28US%20Gold%29/Gauntlet%20%281986%29%28US%20Gold%29.nxc) | Bronze | Nov 2026 |
+| Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K) | not yet | Beta | Dec 2026 |
 | Ghosts 'n Goblins (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ghosts%20%27n%20Goblins%20%281986%29%28Elite%20Systems%29/Ghosts%20%27n%20Goblins%20%281986%29%28Elite%20Systems%29%5Baka%20Ghost%20%27n%20Goblins%5D.nxc) | Bronze | Nov 2026 |
 | Great Escape, The (1986)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Great%20Escape%2C%20The%20%281986%29%28Ocean%29/Great%20Escape%2C%20The%20%281986%29%28Ocean%29.nxc) | Beta | Nov 2026 |
 | Green Beret (1986)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Green%20Beret%20%281986%29%28Imagine%29/Green%20Beret%20%281986%29%28Imagine%29%5Ba2%5D%5Ba2%5D.nxc) | Bronze | Nov 2026 |
@@ -139,6 +141,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Ikari Warriors (1988)(Elite Systems)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29/Ikari%20Warriors%20%281988%29%28Elite%20Systems%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
+| Impossible Mission (48K) | not yet | Beta | Dec 2026 |
 | Incredible Shrinking Fireman, The (1986)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29.nxc) | Bronze | Oct 2026 |
 | Inferno (1993)(Proxima Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Inferno%20%281993%29%28Proxima%20Software%29/Inferno%20%281993%29%28Proxima%20Software%29.nxc) | Bronze | Nov 2026 |
 | Inside Outing (48K) | not yet | Beta | Dec 2026 |

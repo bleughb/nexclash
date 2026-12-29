@@ -10,11 +10,19 @@ Sheet - the picture to look at: the original's screen from the simulator beside 
 written_outside() - outside a drawing window, what the hook WROTE, not only what was there: a "none" entry equal to the
        empty dot once copied a figure's dots there.
 
-`python -m nexclash.lookcheck` lists the engines with figure parts that do not call own().
+WHERE THE WANTED PICTURE COMES FROM. A check is proof only if what it wants comes from the original: 'screen' (the original's
+screen or work buffer after its own drawer ran) or 'data' (its picture data and masks, laid out by the CHECKER's own code).
+'build' is the build's own picture maker: a wrong look made by that maker passes (a glider's wing, a fighter's outline).
+MODELS says it per engine, as (the dots given to own(), the verify's main picture compare), read from the code; a new engine
+may say it in the call instead: own(..., source='screen'). The report names it; a new game whose own() wants 'build' dots, or
+does not say, fails asks().
+
+`python -m nexclash.lookcheck` lists the engines with figure parts that do not call own(), and every engine's model.
 """
 import glob
 import os
 import re
+import sys
 
 from . import pngpic, runchecks
 
@@ -23,6 +31,63 @@ GREY, WHITE, RED, GREEN = (96, 96, 96), (255, 255, 255), (255, 64, 64), (64, 255
 OWN = "figures against the original's own dots"
 WAYS = 'one figure, one look'
 NEAR4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+MODELS = {
+    **dict.fromkeys((
+        'chuckie_egg_2').split(), ('build', 'build')),
+    **dict.fromkeys((
+        'technician_ted').split(), ('build', 'mixed')),
+    **dict.fromkeys((
+        'batty denizen the_curse_of_sherwood').split(), ('build', 'screen')),
+    **dict.fromkeys((
+        'amaurote avalon').split(), ('screen', 'build')),
+    **dict.fromkeys((
+        'bugaboo_the_flea teenage_mutant_hero_turtles').split(), ('screen', 'mixed')),
+    **dict.fromkeys((
+        'halls_of_the_things').split(), ('screen', 'screen')),
+    **dict.fromkeys((
+        'bounty_bob_strikes_back harrier_attack hudson_hawk jasons_gem marauder scuba_dive thrust '
+        'tir_na_nog wizard_s_lair').split(), (None, 'build')),
+    **dict.fromkeys((
+        'ant_attack bobby_bearing complete_bastard enigma_force hydrofool hyper_sports oddi_the_viking '
+        'operation_wolf').split(), (None, 'data')),
+    **dict.fromkeys((
+        'alter_ego anarchy barbarian_ii_the_dungeon_of_drax batman_the_caped_crusader '
+        'escape_from_the_planet_of_the_robot_monsters fist_ii_the_legend_continues '
+        'h_a_t_e_1989_gremlin_graphics inside_outing international_match_day la_corona_encantada '
+        'mad_mix_game magnetron robocop_2 saboteur saboteur_ii thanatos the_rocky_horror_show turmoil '
+        'wheelie').split(), (None, 'mixed')),
+    **dict.fromkeys((
+        'fairlight_ii pang rod_land sai_combat spindizzy trashman way_of_the_exploding_fist '
+        'where_time_stood_still').split(), (None, 'screen')),
+}
+SOURCES = {'screen': "the original's screen", 'data': "the original's picture data, laid out by the checker",
+           'build': "the build's own picture maker (a wrong picture passes this: no proof of the look)",
+           'mixed': "partly the build's own picture maker, partly the original's screen", None: 'not said'}
+
+
+def model(engine, source=''):
+    """-> (where own()'s dots come from, where the verify's main compare comes from): MODELS, else the call's source="""
+    got = MODELS.get(engine)
+    said = re.search(r"""lookcheck\.own\([^\n]*\bsource=['"](screen|data|build)['"]""", source or '')
+    ink = said.group(1) if said else got[0] if got else None
+    return ink, got[1] if got else None
+
+
+def source_line(engine, source=None):
+    ink, main = model(engine, '' if source is None else "lookcheck.own(x, source='%s')" % source)
+    return 'wanted dots from %s%s' % (SOURCES[ink], '; the main picture compare wants %s' % SOURCES[main] if main and main != ink else '')
+
+
+def weak(engine, source):
+    """An engine with figure parts whose own() proves nothing of the look -> why, or None"""
+    if not re.search(r"""['"]roles['"]\s*:""", source) or 'lookcheck.own(' not in source:
+        return None
+    ink = model(engine, source)[0]
+    if ink in ('screen', 'data'):
+        return None
+    return ('nexclash/%s.py: the dots it gives lookcheck.own() come from %s: take them from the original\'s screen or picture data and '
+            'say source=\'screen\' or \'data\' in the call (docs/ENGINE_CONTRACT.md)' % (engine, SOURCES[ink]))
 
 
 def lit(screen, x0, y0, x1, y1):
@@ -131,11 +196,13 @@ class Own:
         return lost, added
 
 
-def own(checks, seen, declared=None, sheet=None):
+def own(checks, seen, declared=None, sheet=None, source=None):
     """-> the line of the verify's output. declared: {kind: why its look differs from the original's}; sheet: a .png path for
-    the side-by-side picture of the figures given with their screen."""
+    the side-by-side picture of the figures given with their screen; source: 'screen', 'data' or 'build', where the dots wanted
+    came from (else MODELS, by the calling engine). The line names it."""
+    engine = sys._getframe(1).f_globals.get('__name__', '').rsplit('.', 1)[-1]
     declared = {k: str(v).strip() for k, v in (declared or {}).items() if str(v or '').strip()}
-    text = '%s: %d figures compared' % (OWN, seen.figures)
+    text = '%s: %d figures compared, %s' % (OWN, seen.figures, source_line(engine, source))
     if seen.wrong:
         text += '; differ: %s (first: frame %s, %s, %d dots lost, %d added)' % (
             (', '.join('%s %d' % (k, n) for k, n in sorted(seen.wrong.items(), key=str)),) + seen.first)
@@ -193,8 +260,10 @@ def unasked(source):
 
 def asks(rec, engine, source, released=False):
     """precheck: a new game (not released, no check mark, not verified) with figure parts and no own() -> the line, or None"""
-    if released or rec.get('mark') or rec.get('verified') or not unasked(source):
+    if released or rec.get('mark') or rec.get('verified'):
         return None
+    if not unasked(source):
+        return weak(engine, source)
     return ('nexclash/%s.py has figure parts and never calls lookcheck.own(): a verify that asks only the build\'s own picture maker '
             'passes a wrong look (docs/ENGINE_CONTRACT.md)' % engine)
 
@@ -214,6 +283,15 @@ def missing(root=None):
 def selfcheck():
     """-> failures"""
     bad = []
+    parts = "RECOLOUR = {'roles': dict(body=1)}; lookcheck.own(checks, seen%s)"
+    for what, engine, call, fails in (('an engine whose dots are the build maker\'s', 'chuckie_egg_2', '', True), ('said to be the build\'s', 'new', ", source='build'", True),
+                                      ('not said', 'new', '', True), ('said', 'new', ", source='data'", False), ('the screen', 'halls_of_the_things', '', False)):
+        if bool(asks({}, engine, parts % call)) != fails or asks({}, engine, parts % call, True):
+            bad.append('lookcheck: the model of own(), %s' % what)
+    seen, checks = Own(), []
+    seen.add(1, 'glider', [(1, 1)], [(1, 1)])
+    if "build's own picture maker" not in own(checks, seen, source='build') or "original's screen" not in own([], seen, source='screen'):
+        bad.append('lookcheck: the report does not name where its dots come from')
     screen = bytearray(6144)
     ring = [(x, y) for x in range(8, 16) for y in range(8, 16) if x in (8, 15) or y in (8, 15)]
     for x, y in ring:
@@ -271,7 +349,7 @@ def selfcheck():
         bad.append('lookcheck: a dot put or taken outside the window not seen')
     parts = "RECOLOUR = {'roles': dict(body=1)}"
     if not asks({'name': 'g'}, 'g', parts) or any(asks(r, 'g', s, rel) for r, s, rel in (
-            ({}, parts + '; lookcheck.own(checks, seen)', False), ({}, "RECOLOUR = {'colours': 1}", False), ({}, parts, True),
+            ({}, parts + "; lookcheck.own(checks, seen, source='screen')", False), ({}, "RECOLOUR = {'colours': 1}", False), ({}, parts, True),
             ({'mark': 'beta'}, parts, False), ({'verified': {'date': 'x'}}, parts, False))):
         bad.append('lookcheck: which engines the precheck asks for own()')
     return bad
@@ -281,4 +359,8 @@ if __name__ == '__main__':
     b = selfcheck()
     print('lookcheck selfcheck: %s' % ('PASS' if not b else 'FAIL ' + '; '.join(b)))
     print('engines with figure parts and no own() comparison: %s' % ', '.join(missing()))
+    for v, what in SOURCES.items():
+        if v:
+            print('main picture compare from %s: %s' % (what, ', '.join(sorted(n for n, m in MODELS.items() if m[1] == v))))
+    print('own() dots from the build\'s maker: %s' % ', '.join(sorted(n for n, m in MODELS.items() if m[0] == 'build')))
     raise SystemExit(1 if b else 0)

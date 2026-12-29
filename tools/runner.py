@@ -1675,9 +1675,11 @@ def _b1_files(ctx):
     try:
         with open(os.path.join(ROOT, 'docs/sites/%s.json' % s), encoding='utf-8') as f:
             table = json.load(f)
-            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
+            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])],
+                                    os.path.exists(os.path.join(ROOT, 'docs', 'records', s + '.json')))
             if clash:
-                return 'site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one' % clash
+                return ('site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one: '
+                        '`python -m nexclash.sites unclash %s`' % (clash + (s,)))
             banks = _bank_problems(ctx, table)
             if banks:
                 return banks
@@ -1811,11 +1813,11 @@ def _b1_own(ctx):
 NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
 
 
-def site_name_clash(names):
+def site_name_clash(names, finished=False):
     """nexclash/sitetable.name_clash: one rule, also run by `python -m nexclash.sites check`."""
     sys.path.insert(0, ROOT)
     from nexclash import sitetable
-    return sitetable.name_clash(names)
+    return sitetable.name_clash(names, finished)
 
 
 def own_rule_lines(text, slug):
@@ -2869,6 +2871,9 @@ def _figure_run(argv):
 
 
 def _b1_window(ctx):
+    half = None if ctx.get('preview') else _half_read(ctx)[0]
+    if half:
+        return NotCounted(half + ' (a line of the notes: no attempt counted)')
     got = _figure_check(ctx, 'windowcheck', '--gate', '--stop', str(WINDOW_FRAMES))
     if got is None:
         return None
@@ -3263,8 +3268,9 @@ def _b2_pace(ctx, report=None):
                                    int(at, 0) if at else None, pacerun.FRAMES, keys,
                                    os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
         used = res.get('pass') if isinstance(res, dict) else None
+        kind = bool(res.get('free28')) if isinstance(res, dict) else False
     except Exception as e:      # noqa: BLE001 - a report, never a stop
-        lines, worst, used = ['Pace: not measured: %s' % str(e)[:200]], None, None
+        lines, worst, used, kind = ['Pace: not measured: %s' % str(e)[:200]], None, None, False
     if any(l.startswith('Pace: not measured') for l in lines):
         lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
         lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
@@ -3273,7 +3279,7 @@ def _b2_pace(ctx, report=None):
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
     with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
-        json.dump({'head': head, 'worst': worst, 'pass': used}, f)  # the bulk look: the ratio, and the pass its moments align on
+        json.dump({'head': head, 'worst': worst, 'pass': used, 'free28': kind}, f)  # the bulk look: the ratio, and the pass its moments align on
     ctx['pace_worst'] = worst
     print('\n'.join(lines))
     _speed_flag(ctx, worst, 'simulator')
@@ -3298,11 +3304,55 @@ def checks_tag(look=False):
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+        for f in (['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
+                  + ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py'] * look):
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
     return _TAG[look]
+
+
+LOOK_STAMP = 'checks.txt'       # FOLDER/look: the checks_tag(True) its pictures were made with
+LOOK_FILES = ('bulk_m*.png', 'bulk_m*.gif', '*_flip.gif', '*_before.png', '*_after.png')
+
+
+def _look_files(out):
+    return sorted({p for x in LOOK_FILES for p in glob.glob(os.path.join(glob.escape(out), x))})
+
+
+def look_outdated(out):
+    """True when FOLDER/look holds pictures that an earlier version of the checks made (or that carry none)."""
+    try:
+        with open(os.path.join(out, LOOK_STAMP), encoding='utf-8') as f:
+            was = f.read().strip()
+    except OSError:
+        was = None
+    return bool(_look_files(out)) and was != checks_tag(True)
+
+
+def drop_old_look(out):
+    """Pictures of an earlier version of the checks are taken away, to be made again -> how many."""
+    old = _look_files(out) if look_outdated(out) else []
+    for p in old:
+        os.remove(p)
+    return len(old)
+
+
+def stamp_look(out):
+    if os.path.isdir(out):
+        with open(os.path.join(out, LOOK_STAMP), 'w', encoding='utf-8') as f:
+            f.write(checks_tag(True) + '\n')
+
+
+def void_lines(folder, run):
+    """What a toolkit update has made void in this run folder, for `next` and `status` -> [line]."""
+    out, stage, pre = [], run.get('stage'), run.get('precheck')
+    if pre and stage in ('B1', 'B2') and pre.get('checks') != checks_tag(True):
+        out.append('PRECHECK VOID: the checks changed since it ran (a toolkit update): run `precheck` again before `check`')
+    if stage != 'DONE' and look_outdated(os.path.join(folder, 'look')):
+        out.append('LOOK PICTURES are from an earlier version of the checks: %s makes them again' % (
+            '`precheck` (or `check`)' if stage in ('B1', 'B2') else 'the next `check` of a look step'))
+    return out
 
 
 def _b2_divergence(ctx, check=None):
@@ -3451,6 +3501,7 @@ def _b2_look(ctx, make=None):
                     'verify makes the new build) and `check` asks them to look again. Leave their line as it is until then' % said)
         old = (' Their failing answer was about an earlier build: when they have looked at this one, replace the line `- Look: %s` with '
                'their new words' % said)
+    drop_old_look(out)                               # made by an earlier version of the checks
     pics = glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png'))
     if pics and nexes and min(os.path.getmtime(p) for p in pics) < os.path.getmtime(nexes[0]):
         for p in glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png')) + \
@@ -3466,6 +3517,7 @@ def _b2_look(ctx, make=None):
             res = make(build_snapshot(ctx), [run['rzx']], out, build=nexes[0] if nexes else None, moments=1, say=lambda *a: None)
         except Exception as e:      # noqa: BLE001 - the pictures are help for the user's look, not a test
             res = {'emulator': 'not used: %s' % str(e)[:100], 'pairs': []}
+        stamp_look(out)
         pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
         why = res.get('emulator') or ''
     else:
@@ -3600,9 +3652,36 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
                                                    *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]), **more)
         if not more and problems and problems[0].startswith('original:'):
             problems = [problems[0] + bulkmode.pace_original_hint(snap, start or '', at)] + problems[1:]
+        if problems:
+            problems = [problems[0] + _own_keys(ctx, snap, nex, at, start, keys, dry)] + problems[1:]
         return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
+
+
+def _own_keys(ctx, snap, nex, at, start, keys, dry=None):
+    """A dry run that missed play, and a person's recording: the keys the recording itself pressed, tried the same way ->
+    words for the fault line ('' when there is nothing else to propose)."""
+    if at is None or not ctx.get('run'):
+        return ''
+    got = _from_recording(ctx, '0x%04X' % at)
+    if not got.get('start'):
+        return '. The recording gives no start keys: %s' % got['start_why'] if got.get('start_why') else ''
+    from nexclash import pacerun
+    held = ', '.join(got.get('keys') or []) or keys
+    tried = []
+    for what, own in (('own start keys', got['start']), ('opening presses, moved to frame 30,', got.get('opening'))):
+        if not own or pacerun.start_keys(own) == pacerun.start_keys(start or '') and _held(held) == _held(keys):
+            continue
+        try:
+            bad, _ = (dry or pacerun.dry_run)(snap, nex, own, _held(held), at, (), pacerun.DRY_FRAMES)
+        except (pacerun.Refused, ValueError):
+            continue
+        line = '`- Pace start: %s`%s' % (own, ' and `- Pace keys: %s`' % held if held else '')
+        if not bad:
+            return '. The recording\'s %s reach play: %s' % (what, line)
+        tried.append(line)
+    return '. The recording\'s own keys were tried and miss it too: %s' % '; '.join(tried) if tried else ''
 
 
 def _b2_dry(ctx, build=False, dry=None):
@@ -3740,7 +3819,7 @@ def _b2_pace_fix(ctx):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        need = bulkmode.emu_needed(pace, source)
+        need = bulkmode.emu_needed(pace, source, bulkmode.sim_kind(ctx['rundir']))
         if need and _bulk(ctx) is not None:
             return NotCounted(need)
         if need:
@@ -3794,10 +3873,14 @@ def _b2_look_bulk(ctx, capture=None):
         if hint:
             return 'look: not judged: there is no plain build and no usable original%s' % hint
     played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
+    if ctx['run'].get('rzx'):
+        played['colours_from'] = ctx['run']['rzx']      # item f: the original's colours, whoever recorded it
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), before[0] if before else None, sprites[0], start,
                                               _held(keys), at=at, mask_lines=masks, **played)
+        drop_old_look(out)
         bulkmode.write_pictures(shots, out)
+        stamp_look(out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
     ctx['look_shots'] = shots
@@ -5150,6 +5233,8 @@ def cmd_next(a, stages):
         print('Start key: %s (RUN.json `start_key`: the machine player presses it first; pace and the look use it when the notes '
               'have no `Pace start`)' % (run.get('start_key') or 'none (cleared)'))
     stoplog.write(a.dir, run['game'], ROOT)
+    for line in void_lines(a.dir, run):
+        print(line)
     if run.pop('await_next', None) is not None and not run['parked']:
         print('Starting stage %s (the stage before it passed).' % run['stage'])
     save(a.dir, run)
@@ -5945,6 +6030,47 @@ def _window_lines(ctx):
     return None
 
 
+def _site_names(ctx):
+    """One site name the start of another, said as soon as there is a table (final or .planned)."""
+    if os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json')):
+        return None                                     # a finished game keeps its names
+    for tail in ('.json', '.json.planned'):
+        try:
+            with open(os.path.join(ROOT, 'docs', 'sites', ctx['slug'] + tail), encoding='utf-8') as f:
+                clash = site_name_clash([x.get('name', '') for x in json.load(f).get('sites', [])])
+        except (OSError, ValueError, AttributeError):
+            continue
+        return clash and 'site names %s and %s: one is the start of the other: `python -m nexclash.sites unclash %s`' % (
+            clash + (ctx['slug'],))
+    return None
+
+
+def _half_read(ctx):
+    """Notes lines of which only the first entry is read (nexclash/windowcheck.py half_read) -> (a new game's, a finished one's)."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import windowcheck as w
+    said = '; '.join(w.half_read(_notes(ctx) or '')[:3]) or None
+    done = os.path.exists(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json'))
+    return (None, said) if done else (said, None)
+
+
+def cmd_spans(a, stages):
+    """B1's hook span step alone, on FOLDER/out's build (seconds; nothing written or counted)."""
+    run = load(a.dir)
+    if not run:
+        print('spans: a run folder is needed. Nothing was run')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    try:
+        why = _hook_spans(ctx)
+    except (Need, Park) as e:
+        why = str(e)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, never a traceback
+        why = 'could not run: %s: %s' % (type(e).__name__, str(e)[:200])
+    print('SPANS %s (nothing counted or written)' % ('FAIL: %s' % why if why else 'PASS'))
+    return 1 if why else 0
+
+
 def _buffer_hint(notes):
     """A named buffer beside named plotters: a plotter that writes only the buffer needs `Figure plotters: none` with why."""
     plot = re.search(r'(?m)^- Figure plotters: (?!none)', notes)
@@ -5981,6 +6107,12 @@ def cmd_notes(a, stages):
             left.append(s.show)
     if stage == 'B1':
         todo.append(('_window_lines', _window_lines))
+    if stage in ('A1', 'B1'):
+        todo.append(('_site_names', _site_names))
+    new, old = _half_read(ctx)
+    if old:
+        print('NOTES HINT half read (a finished game: advisory): %s' % old)
+    todo.append(('_half_read', lambda c: new))
     bad = 0
     for name, fn in todo:
         try:
@@ -6404,6 +6536,9 @@ def cmd_precheck(a, stages):
             put(step, verdict, '%s (%s)' % (why, who))
     def stopped():
         return stopped_(rows, a)
+    gone = drop_old_look(os.path.join(ctx['rundir'], 'look'))
+    if gone:
+        print('PRECHECK: %d look picture(s) of an earlier version of the checks removed: the look makes them again' % gone)
     _static_rows(ctx, put)
     if stage == 'B2' and not a.nex and not stopped_(rows, a):       # minutes at most, and before every long step
         got, why = full_build(ctx)
@@ -6528,7 +6663,7 @@ def cmd_precheck(a, stages):
         elif third and (pace is None or pace >= bulkmode.PACE_MIN):
             late.append('pace, thirds')
             put('pace, thirds', 'STOP', '%s (check stops on it, not counted)' % third)
-        need = bulkmode.emu_needed(pace, src) if bulk else None
+        need = bulkmode.emu_needed(pace, src, bulkmode.sim_kind(ctx['rundir'])) if bulk else None
         if need:
             late.append('pace, emulator needed')
             put('pace, emulator needed', 'STOP', '%s (check stops on it, not counted)' % need)
@@ -6694,6 +6829,8 @@ def cmd_status(a, stages):
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
             print('  ' + where_line(run, 'STATUS'))
+            for line in void_lines(d, run):
+                print('  ' + line)
             sr, rf = run.get('speed_revisit'), run.get('runs_fast')
             if sr:
                 print('  speed revisit: pace %.2f (%s, %s) below 1.00 of the original: make the hooks faster' % (
@@ -7502,6 +7639,15 @@ def selfcheck_bulk():
              'bulk B2 dry run: keys that never reach play did not FAIL with the reason: %r %r' % (got, seen))
         want(need(lambda c: _b2_dry(c, dry=fake_dry), dict(bd, run=dict(run, mode='single'))) is None,
              'single mode: the dry run is a report, never a fail')
+        keep_rec = globals()['_from_recording']
+        globals()['_from_recording'] = lambda ctx, at: {'start': '1196:SPACE', 'opening': '30:SPACE; 125:SPACE', 'keys': ['Q']}
+        try:        # only the opening reaches play: it is proposed; nothing reaches it: said so
+            opened = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda z80, nex, start, *a: ([] if start.startswith('30') else ['no'], []))
+            none = _own_keys(bd, 'z', None, 0x8123, 'ENTER', None, lambda *a: (['no'], []))
+        finally:
+            globals()['_from_recording'] = keep_rec
+        want('reach play: `- Pace start: 30:SPACE; 125:SPACE` and `- Pace keys: Q`' in opened and 'miss it too' in none,
+             'dry run: the recording\'s own keys were not proposed: %r / %r' % (opened, none))
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER then SPACE\n- Pace pass: 0x8123\n')
         want(need(lambda c: _b2_dry(c, build=True, dry=fake_dry), bd) is None and seen[-1][0].endswith('zed_sprites.nex'),
              'bulk B2 dry run on the build: %r' % (seen[-1:],))
@@ -8160,6 +8306,25 @@ def selfcheck_precheck():
         want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
         open(nex_, 'wb').write(b'sprites')
         want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
+        # a toolkit update: next and status say the precheck and the look pictures are void, precheck takes the old pictures away
+        lookd = os.path.join(rd, 'look')
+        old_ = os.path.join(lookd, 'bulk_m9_flip.gif')
+        want('VOID' not in go('status')[1] and not look_outdated(lookd), 'a current precheck and look read as void')
+        open(old_, 'wb').write(b'old')
+        stamp_look(lookd)
+        open(os.path.join(lookd, LOOK_STAMP), 'w').write('checks 00000000')
+        save(rd, dict(load(rd), precheck=dict(load(rd)['precheck'], checks='checks 00000000')))
+        out = go('status')[1]                                # `next` prints the same lines (it needs the stage pages, not made here)
+        want('PRECHECK VOID' in out and 'LOOK PICTURES' in out and len(void_lines(rd, load(rd))) == 2,
+             'status is silent after a toolkit update: %s' % out[-600:])
+        code, out = go('precheck')
+        want(code == 0 and 'earlier version of the checks removed' in out and not os.path.exists(old_) and not look_outdated(lookd)
+             and 'VOID' not in go('status')[1], 'precheck kept an old look picture: %s %s' % (code, out[-600:]))
+        code, out = go('spans')                              # the fake snapshot cannot be read: said, exit 1
+        want(code == 1 and 'SPANS FAIL' in out, 'spans on an unreadable snapshot: %s %s' % (code, out[-400:]))
+        keep['_hook_spans'], globals()['_hook_spans'] = globals()['_hook_spans'], lambda c: None
+        code, out = go('spans')
+        want(code == 0 and 'SPANS PASS' in out, 'spans with nothing displaced: %s %s' % (code, out[-400:]))
         code, out = go('static')
         want(code == 0 and 'STATIC PASS' in out, 'static on notes and files with nothing open: %s %s' % (code, out[-900:]))
         open(notes, 'w', encoding='utf-8').write(text0.replace('- Blitter evaluation: CPU: 100 bytes a frame\n', ''))
@@ -9901,6 +10066,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('notes', parents=[common], help='A1 / B1 / B2: every notes problem of the stage at once (free; nothing written '
                        'or counted)')
     p.add_argument('stage', nargs='?', help='A1, B1 or B2 (default: the run\'s stage)')
+    sub.add_parser('spans', parents=[common], help='B1\'s hook span step alone, on FOLDER/out\'s build (free)')
     p = sub.add_parser('md5s', parents=[common], help='rebuild by the full build command and compare the record\'s .nex MD5s (seconds to '
                        'minutes); --write puts the right ones in')
     p.add_argument('--write', action='store_true')
@@ -9942,7 +10108,8 @@ def main(argv=None, stages=None):
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck,
-            'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s}[a.cmd](a, stages)
+            'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s,
+            'spans': cmd_spans}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

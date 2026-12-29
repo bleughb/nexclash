@@ -1,0 +1,28 @@
+{
+ "id": "lesson.game-out-to-a-low-byte-port-reaches-next",
+ "kind": "pitfall",
+ "claim": "A game's OUT to xxFF, 0B, 1F, 37, 57, 5B, 6B or DF is nothing on a 48K or 128K but reaches Next hardware (0xFF: Timex screen mode, a garbled picture). Note the low byte of every OUT in the replay and patch those, plain build too.",
+ "limit": "The simulator does not show the effect; only an emulator or a board does.",
+ "evidence": [
+  {
+   "game": "games/denizen.md",
+   "text": "The key read did OUT (0xFF),A before IN A,(0xFE): black and white garbage on JNext; patched to JR $+2.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "OUT",
+  "port low byte",
+  "Timex",
+  "port 0xFF",
+  "garbled screen"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}
