@@ -1,0 +1,173 @@
+{
+ "name": "wwf_wrestlemania",
+ "game": "WWF WrestleMania (128K)",
+ "doc": "wwf_wrestlemania.md",
+ "engine": "wwf_wrestlemania",
+ "reference": "wwf_wrestlemania",
+ "inputs": {
+  "snapshot": {
+   "name": "wwf_wrestlemania.z80",
+   "md5": "5408496100cbc5b7031984838d630090",
+   "path": "wwf_wrestlemania/wwf_wrestlemania.z80",
+   "note": "the state the tape leaves when it has loaded: the front end waits for a key"
+  },
+  "recordings": [
+   {
+    "name": "match1.rzx",
+    "md5": "c7feac31b8f13f7ba7d7196ead55e1b3",
+    "path": "wwf_wrestlemania/match1.rzx",
+    "role": "verify: match 1 of a person's game"
+   },
+   {
+    "name": "match2.rzx",
+    "md5": "c46732972c7333f48b9dc3c59fbcabc4",
+    "path": "wwf_wrestlemania/match2.rzx",
+    "role": "verify: match 2 of a person's game"
+   },
+   {
+    "name": "match3.rzx",
+    "md5": "bbcb6fd918f3eb4fcd2d59f8ada9b5dc",
+    "path": "wwf_wrestlemania/match3.rzx",
+    "role": "verify: match 3 of a person's game"
+   },
+   {
+    "name": "match4.rzx",
+    "md5": "01b3892f03ab3f02cff97e6e80c712e4",
+    "path": "wwf_wrestlemania/match4.rzx",
+    "role": "verify: match 4 of a person's game"
+   },
+   {
+    "name": "match5.rzx",
+    "md5": "4f1c797e14b8a6912f239ee0a8f1d6fe",
+    "path": "wwf_wrestlemania/match5.rzx",
+    "role": "verify: match 5 of a person's game"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "the tape (TZX)",
+    "files": [
+     {
+      "name": "wwf_wrestlemania.tzx",
+      "md5": "8d366de540d0d61412fd3de9908f795a",
+      "path": "wwf_wrestlemania/wwf_wrestlemania.tzx"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "wwf_wrestlemania"
+ ],
+ "own_modules": [
+  "wwf_wrestlemania"
+ ],
+ "data": [
+  "asm/wwf_wrestlemania_hooks.asm",
+  "docs/profiles/wwf_wrestlemania.json",
+  "docs/sites/wwf_wrestlemania.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "match1.rzx",
+   "match2.rzx",
+   "match3.rzx",
+   "match4.rzx",
+   "match5.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: delivery from the tape; original and build side by side over five matches (registers, memory, every dot and colour cell, sprites against a model from the original); wrestlers set under every covering; unit cases; 22 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "wwf_wrestlemania.nex",
+   "md5": "981889c9e71e11a2573a5c7f4711da4e"
+  },
+  "sprites": {
+   "file": "wwf_wrestlemania_sprites.nex",
+   "md5": "7a71e846ef92343f6ef8d36c63686b69"
+  },
+  "nooutline": {
+   "file": "wwf_wrestlemania_nooutline.nex",
+   "md5": "c0346240ba451e22de2cdcbc725a4734"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "WWF WrestleMania (128K)",
+  "engine_col": "wwf_wrestlemania (wwf_wrestlemania.md)",
+  "build": "wwf_wrestlemania_sprites.nex (the two wrestlers as solid sprites, opponents from memory; option: no outlines)",
+  "software": "Checked by the engine's own run; see the notes.",
+  "hardware": "Not tested.",
+  "next": "A board round and the owner's look."
+ },
+ "checks": [
+  "asm2profile:wwf_wrestlemania"
+ ],
+ "techniques": [
+  {
+   "application": "wwf_wrestlemania.clean-ring",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the part drawer draws nothing: the ring is bare",
+   "phases": []
+  },
+  {
+   "application": "wwf_wrestlemania.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites change at the game's own flip",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/wwf_wrestlemania.md#verify"
+   ],
+   "coverage": "five whole matches",
+   "result": "three interrupts a pass in both"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/wwf_wrestlemania.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "part drawer, ropes, digits, panel, bars, boxes, wipe, clear, loader",
+   "result": "nothing reads the wrestlers back from the screen"
+  },
+  "decision": "solid sprites cut by what the game draws over them; the tape from memory",
+  "next_experiment": "hardware: a match, its wipe, the next opponent loads"
+ },
+ "built_from": {
+  "sources": "3d75d182d789cfbf",
+  "outputs": {
+   "sprites": "7a71e846ef92343f6ef8d36c63686b69",
+   "nooutline": "c0346240ba451e22de2cdcbc725a4734"
+  }
+ },
+ "results": [
+  {
+   "application": "wwf_wrestlemania.clean-ring",
+   "check": "state.rzx-differential",
+   "scope": "five whole matches of a person's play, unit cases, 22 planted faults, delivery from the tape; no hardware",
+   "evidence": "games/wwf_wrestlemania.md#verify",
+   "status": "pass",
+   "build": "7a71e846"
+  }
+ ]
+}

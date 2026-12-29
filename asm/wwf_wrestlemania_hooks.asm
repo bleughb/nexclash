@@ -72,9 +72,10 @@ D_WIPE  EQU 0x5A ; not-address: R
 D_WSTART EQU 0x71 ; not-address: R
 D_CLEAR EQU 0x72 ; not-address: R
 D_MAKE  EQU 0x00 ; not-address: R
-; the part drawer's time given back, in turns of 24 T: its 10,558 / 10,568 T less the hook's own and a share of the flip's work
-WAIT0   EQU 270                                 ; not-address: even x
-WAIT1   EQU 270                                 ; not-address: odd x
+; a pass takes three frames in the original. The hooks' work differs by more than a frame from pass to pass, so no fixed wait gives that time back:
+; the interrupt lines gone by are counted (tick), and the flip waits for the third
+PASSED  EQU 2                                   ; not-address: interrupts let go by before the flip's own HALT
+BEHIND  EQU 303                                 ; not-address: lines left at most: 8 lines behind the interrupt's, so that HALT cannot catch it
 
         ORG ROM_ORG
 t_part: nextreg 0x50,PG_HOOK
@@ -174,7 +175,10 @@ rom_end:
 HLIB_V_R EQU v_r
 code:   db 0xF3,0xAF,0x11,0xFF                  ; the ROM's first bytes
 ; R: the game has interrupts on only at the HALT before a flip, which runs in the ROM part; none comes inside a hook.
-        INCLUDE "lib/hlib_r.asm"
+HLIB_V_LATE EQU v_late
+        DEFINE HLIB_LATE_LINES 311              ; not-address: the 128K lines a frame
+        INCLUDE "lib/hlib_late.asm"
+        INCLUDE "lib/hlib_r.asm"                ; R: interrupts off: the match runs with DI (0x8303); its two EI (0x8301, 0x9B58) go straight into HALT, DI
 
         MACRO ENTER
         ld (v_sp),sp
@@ -212,7 +216,8 @@ r_hl    EQU HSTACK - 8                          ; not-address
 
 ; ---------------------------------------------------------------- the notes
 ; IY = a new note of kind A, NC; carry: the list is full, or nothing it could cut was drawn yet
-note:   ld c,a
+note:   call tick
+        ld c,a
         ld hl,(v_list)
         ld a,(hl)
         cp MOSTEV
@@ -270,19 +275,10 @@ h_part: ENTER
         and 7
         ld (iy+4),a
 .no:    ld hl,0x0042                            ; not-address: A 0 and the flags behind the drawer's last DEC A
-        ld de,WAIT0
         bit 0,(ix+1)
         jr z,.even
         inc l
-        ld de,WAIT1
 .even:  ld (r_af),hl
-        ld a,(v_speed)
-        nextreg 0x07,a                          ; the wait runs at the game's speed, as the drawer did
-.w:     dec de                                  ; 24 T a turn
-        ld a,d
-        or e
-        jp nz,.w
-        nextreg 0x07,3
         bit 0,(ix+1)
         ld a,D_PART0
         jr z,.r
@@ -365,10 +361,14 @@ h_letter: ENTER
 
 ; ---------------------------------------------------------------- the flip
 h_flip: ENTER
+        call tick
         ld a,(v_ready)
         or a
-        call z,convert
-        ld a,(G_WHICH)                          ; 0: the screen just drawn is bank 7's
+        jr nz,.made
+        call convert
+        ld a,PASSED + 1
+        ld (v_passed),a                         ; far more than a pass has gone
+.made:  ld a,(G_WHICH)                          ; 0: the screen just drawn is bank 7's
         ld c,a
         ld a,(v_half)
         ld e,a
@@ -382,13 +382,53 @@ h_flip: ENTER
         ld hl,(v_list)
         ld a,e
         call render
+        call third
         LEAVE D_FLIP, x_flip
 h_show: ENTER
         ld a,(v_half)
         call show
         xor 1
         call newlist
+        xor a                                   ; the interrupt has just come: counting begins
+        ld (v_passed),a
+        ld hl,HLIB_LATE_LINES
+        ld (v_last),hl
         LEAVE D_SHOW, x_show
+
+; an interrupt line gone by since the last look is counted: called more than once a frame. All registers kept
+tick:   push af
+        push hl
+        push de
+        call hlib_late_left
+        ld de,(v_last)
+        ld (v_last),hl
+        ex de,hl
+        or a
+        sbc hl,de                               ; the lines left went up: the interrupt's line passed
+        jr nc,.n
+        ld hl,v_passed
+        inc (hl)
+.n:     pop de
+        pop hl
+        pop af
+        ret
+; the flip's HALT must take the third interrupt: wait until two have gone by
+third:  ld bc,0                                 ; an emulator with no line counter: give up
+.w:     call tick
+        ld a,(v_passed)
+        cp PASSED
+        jr c,.m
+        jr nz,.d
+        ld hl,(v_last)
+        ld de,BEHIND
+        or a
+        sbc hl,de
+        jr c,.d
+.m:     dec bc
+        ld a,b
+        or c
+        jr nz,.w
+.d:     ret
 
 ; A = half: its list is the one the next pass fills, empty
 newlist: ld (v_half),a
@@ -469,6 +509,7 @@ render: ld (v_rhalf),a
         or a
         jr z,.end
 .l:     ld (v_left),a
+        call tick
         ld a,(iy+0)
         cp K_PART
         call z,part
@@ -1736,6 +1777,9 @@ v_speed2: db 0
 v_list: dw list0
 v_end:  dw list0 + 1
 v_half: db 0
+v_passed: db 0
+v_last: dw 0
+v_late: dw 0
 v_old:  db 0                                    ; notes the list held before it was emptied
 v_screens: db 0xFF,0xFF
 v_n0:   db 0

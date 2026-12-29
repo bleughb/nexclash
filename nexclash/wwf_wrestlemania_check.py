@@ -29,6 +29,10 @@ class Next(hooklib.NextModel):
         self.slots = [0xFF, 0xFF, 10, 11, 4, 5, b, b + 1]       # not-address: Next pages
         hooklib.NextModel.__init__(self, machine, **k)
 
+    def line(self):
+        """The interrupt comes at line 248 of the video counter (the model's frame begins with it)"""
+        return self.frozen if self.frozen is not None else (int(self.now() // self.t_line) + 248) % self.lines           # not-address: a line
+
     def page(self, v, s):
         return self.pages['rom%d' % s] if v == 0xFF else self.pages.setdefault(v, bytearray(PAGE))
 
@@ -50,7 +54,7 @@ class Next(hooklib.NextModel):
             self.swap(reg - 0x50, v)            # not-address: NextReg number
 
     def write_port(self, regs, port, value, *x):
-        if port & 0x8002 == 0 and port not in (0x243B, 0x253B, 0x303B) and port & 1:             # not-address: ports
+        if port & 0x8002 == 0 and port not in (0x243B, 0x253B, 0x303B) and port & 1:             # not-address: port numbers
             if self.slots[0] != 0xFF or self.slots[1] != 0xFF:
                 self.c['paging while the hooks\' page is in!'] += 1
             self.out7ffd = value
@@ -167,7 +171,7 @@ class Build:
 
 def bits(d):
     d = np.frombuffer(bytes(d[:6912]), np.uint8)
-    return np.unpackbits(d[ROWS[:, None] + np.arange(32)], axis=1), d[6144:].reshape(24, 32)
+    return np.unpackbits(d[ROWS[:, None] + np.arange(32)], axis=1), d[hwaddr.SCREEN_SIZE:].reshape(24, 32)
 
 
 def registers(m):
@@ -355,7 +359,7 @@ class Checker:
             if len(self.ex['picture']) < 1:
                 self.ex['picture'].append((self.frame, name, dots.copy(), odots.copy(), e.copy(), k.copy(), attr.copy()))
         self.c['sprite dots compared'] += int((e > 0).sum())
-        self.c['colour cells'] += 768           # not-address: cells
+        self.c['colour cells'] += 768           # not-address: colour cells
         if (attr != oattr).any():
             self.fail('colours at the ' + name, int((attr != oattr).sum()))
         n = sum(1 for a in b.nx.attrs if a[3] & 0x80)
@@ -783,6 +787,7 @@ def negatives(tape):
     change('quarter', 'C608', 'C609', 'four dots to the right', 'unit')
     change('onepic', 'CB3F', '0000', 'the shape one dot off its ink', 'unit')
     change('h_letter', 'E61F', 'E60F', 'a digit cut in the wrong column', 'play')
+    out.append(('the flip does not wait for the third interrupt', P(poke={'third': b'\xc9'}), 'pace'))
     return [q for q in out if q[0]]
 
 
@@ -812,6 +817,11 @@ def planted(tape, path, start, say=print, only=None):
                     c = collections.Counter()
                     delivery(patch, sim.openstart(start), tape, c, matches=1, ending=False, second=False)
                     ex = ''
+                elif how == 'pace':
+                    c, ex = verify(patch, path, stop=1500)              # not-address: frames
+                    pace = w.thirds(verify.last.times)
+                    if not pace or max(pace) > 1.02:                    # not-address: a ratio
+                        c, ex = {'faster than the original!': 1}, pace
                 elif how == 'moved':
                     c, ex = moved(patch, play, enough=1)
                 elif how == 'wipe later':       # one pass more before the wipe: the other half is on show

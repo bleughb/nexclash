@@ -48,11 +48,11 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Default 3: met: draw order kept; ropes, posts, clock, count, boxes, bars and portraits cover them as in the original
 - Default 4: met: one fixed colour a wrestler
 - Default 5: met: a wrestler is on show as long as the game draws him
-- Blitter evaluation: not used: a part is cut by up to a dozen rectangles and masks a pass; the work fits (at most 209,000 of 212,724 T a pass, waits included).
-- New feature: The opponents come from memory: no tape to start, stop or rewind
+- Blitter evaluation: not used: a part is cut by up to a dozen rectangles and masks a pass; the CPU's work fits: without waits 84,000 to 165,000 of 212,724 T a pass.
+- New feature: Opponents load from memory, no tape prompts
 - New feature: The wrestlers in colours of their own
-- Pace start: 800:enter 1100:1 2000:space 2500:space 3000:enter
-- Pace keys: o, p, q, a, space
+- Pace start: 800-810:ENTER; 1100-1110:1; 2000-2010:SPACE; 2500-2510:SPACE; 3000-3010:ENTER
+- Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0x8301
 - Registers left out of the comparison, with the instruction that overwrites each before it is read. Behind the part drawer: A and F by 0x8A98 and 0x8A9B
   (next part) or 0x81BC and 0x81BF (end); B and C by 0x81BA and 0x81C0; H and L by 0x8AB3 and 0x8AB6, 0x9023 or 0x830D; D and E by 0x8AB8, 0x9026 or 0x91EB;
@@ -68,11 +68,13 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 ## Verify
 - Original and build play each match side by side, each on its own: registers and memory at every patched place, every dot and colour cell at every flip and
   every step of the wipe, and the sprites against a model made from the original's own part calls.
-- Unit cases: every picture of all four banks at places over every edge, under every covering, and in the wipe. Planted faults: 22, one for every hook and for
+- Unit cases: every picture of all four banks at places over every edge, under every covering, and in the wipe. Planted faults: 23, one for every hook and for
   the drawing steps. Delivery: from the tape through all five matches, the ending, a lost game and the next one, with each of the three wrestlers.
 - Places no recording holds: the wrestlers set under ropes, posts, clock, bars, boxes and portraits.
 - Sprites: at most 35 at once (128 allowed), at most 16 on a line.
-- Pace is counted in interrupts: three a pass in both. The simulated T of the original must not be used: it lacks the 128K's contention and gives 0.96.
+- Pace is counted in interrupts: three a pass in both. The flip counts the interrupt lines gone by and waits for the third (no fixed waits: the work differs by
+  more than a frame from pass to pass). JNext: 1,030 of 1,030 passes three frames, speed 0.999 of the plain build.
+  The simulated T of the original must not be used: it lacks the 128K's contention and gives 0.96.
 
 ## Emulators
 - JNext: from the start through menu, talk, match: original beside ours, holds and boxes included.
@@ -86,6 +88,8 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
   first match, because the replay keeps a recording by its path. Cure: a file name of its own for every piece.
 - [local: at the look sheet; cost 1 look; a picture taken at the flip] failed: the sheet drew the screen on show before the flip, not the one that was compared.
 - [local: at the pace figure; cost not measured; a 128K game that waits for the interrupt] failed: the original's simulated T gave 0.96. Cure: count interrupts.
+- [local: at the emulator's speed test; cost 1 repair; a fixed wait for each part that gives the drawer's time back] failed: heavy passes took a fourth frame,
+  light ones only two; the mean pace (0.9987) hid it, the slowest stretch (0.945) showed it. Cure: count the interrupt lines and wait for the third at the flip.
 - [kb lesson.negative-control-must-reach-path] worked: hooks the recording does not reach (ropes, boxes, clear) were only caught with the wrestlers set there.
 
 ## Technique use
