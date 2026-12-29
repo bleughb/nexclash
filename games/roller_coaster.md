@@ -49,7 +49,7 @@ Stage: whole recording verified 2026-12-29 (161,557 frames), JNext and OverSpec 
 - New feature: Solid figures over the scenery, no colour clash
 - New feature: Figure outlines (option: none)
 - Joystick: none: the game reads its joystick port itself (0xE617 IN D,(C), port 31)
-- Pace start: 300-310:ENTER, 400-410:ENTER, 500-510:ENTER
+- Pace start: 300-310:ENTER
 - Pace keys: O, P
 - Pace pass: 0x84D3
 - Look moment 1: the log flume room: palm, barrels, planks, ride and stall as the original's; the player yellow at the left, whole; the red cart a few steps further down the slope; of the white figure in the barrel only the tip, where the original has it half out (another moment of its bounce).
