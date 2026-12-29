@@ -58,15 +58,15 @@
  "outputs": {
   "plain": {
    "file": "dragonia.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "70131310ffcb93f2473ebb3683c829e8"
   },
   "sprites": {
    "file": "dragonia_sprites.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "40da4922a9d9ed73708b158f397d3a22"
   },
   "nooutline": {
    "file": "dragonia_nooutline.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "95b309e3a059d3ac467d58f24d19a769"
   }
  },
  "repro": [],
@@ -109,10 +109,10 @@
   "next_experiment": "hardware: walk, enter rooms, open a word window"
  },
  "built_from": {
-  "sources": "bba01f0880dcb91d",
+  "sources": "c4971b0774e70994",
   "outputs": {
-   "sprites": "c727d9d0b306b2a14cdbb33e9a51d99d",
-   "nooutline": "b6e2940499e068cfac5a9b7a113788bb"
+   "sprites": "40da4922a9d9ed73708b158f397d3a22",
+   "nooutline": "95b309e3a059d3ac467d58f24d19a769"
   }
  },
  "results": [
@@ -122,7 +122,7 @@
    "scope": "the recording",
    "evidence": "games/dragonia.md#results",
    "status": "pass",
-   "build": "c727d9d0"
+   "build": "40da4922"
   }
  ]
 }
