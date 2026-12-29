@@ -40,8 +40,7 @@ irq_call EQU irq_thunk+5
         jr z,3f
         push hl
         ld hl,(irq_call)
-        ld a,i
-        di
+        HLIB_IFF_DI             ; read twice (card patch.iff-safe-read); was LD A,I / DI
         jp po,1f
         ld ($feff),hl
         ld a,d
