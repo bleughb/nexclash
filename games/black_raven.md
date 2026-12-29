@@ -46,7 +46,7 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Drawn over figures: 0x5747-0x577E: frames round chosen units: they lie behind the figures here (about 0.02 % of the figures' dots)
 - New feature: Soldiers of each side in their own colours
 - New feature: Saved games go to the SD card (BRAVSAVE.TRD)
-- New feature: No disk prompts: disk 2 is read from the SD card (BRAVEN2.TRD)
+- New feature: No disk prompts: disk 2 on the SD card (BRAVEN2.TRD)
 - New feature: Scrolling without tearing
 - Options: "No figure outlines"; "Faster big battles" (off by default): the draws into the spare page are left out.
 

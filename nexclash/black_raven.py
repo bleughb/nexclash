@@ -377,7 +377,7 @@ VIS_ZERO = 'every dot of every picture, a figure\'s too, is compared with the or
 
 
 def auto(a, z80, name, out, say):
-    from . import runchecks, spritecheck, visiblecheck
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
     say('Game      : %s' % name)
     say('Engine    : %s (figures as sprites in the colours of their side; disk 2 and the saved games on the card)' % GAME)
     ok, _p = build(z80, out, name, say)
@@ -400,6 +400,8 @@ def auto(a, z80, name, out, say):
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         ok = ok and not fails
         reached += c['figure dots']
+        say('Look      : ' + lookcheck.own(runchecks.RUN, verify.last.own, source='screen'))
+        ok = ok and not verify.last.own.wrong
         ends = [k for k in c if k.startswith('ends:')]
         say('Verify    : %s  %d frames, %d pictures, %d scroll steps, %d whole interrupts, %d figures, %d figure dots -> %s%s' % (os.path.basename(str(r)), c['frames'],
             c['pictures'], c['scrolls'], c['interrupts compared'], c['figures'], c['figure dots'], 'IDENTICAL' if not fails else 'FAILED %s' % fails, ' (%s)' % ends[0] if ends else ''))

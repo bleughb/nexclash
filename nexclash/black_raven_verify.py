@@ -10,7 +10,7 @@ import random
 
 import numpy as np
 
-from . import bankednext, designsim, hooklib, hwaddr
+from . import bankednext, designsim, hooklib, hwaddr, lookcheck
 from . import black_raven as B
 
 S, PAGE = B.S, B.PAGE
@@ -121,6 +121,7 @@ class Check:
         self.c, self.bad, self.examples, self.states = collections.Counter(), collections.Counter(), {}, collections.defaultdict(list)
         self.per, self.on, self.t = collections.defaultdict(lambda: [0, 0.0, 0.0]), False, [0.0, 0.0]
         self.places = {S('pass'): ('picture', S('ret.pass')), S('go.step'): ('scroll', S('ret.step'))}
+        self.own = lookcheck.Own()                                                                  # each kind's dots against the original's screen
         self.rows = []                                                                              # what each picture took
         self.arrow, self.notes = False, {S('arrow.draw'): True, S('arrow.away'): False, S('ret.pass'): True}             # whether it stands on the screen
         self.hidden = np.zeros((8, 0x4000), bool)                                                   # not-address: banks; what may differ
@@ -219,6 +220,11 @@ class Check:
         self.c['most sprites'] = max(self.c['most sprites'], shown)
         self.c['figures'] += n.var('v_units') + n.var('v_effects')
 
+        if name == 'picture':
+            want, own, other = self.view                                                            # other: a frame, marker, bar or turned dot in the original
+            for i in np.unique(own[own > 0] >> 4):
+                area = (own >> 4 == i) & (own > 0)
+                self.own.add(frame, B.KINDS[i], dots(area & (own & 15 == B.LINE)), dots(area & (want == 1)), covered=dots(area & other))
         if self.seen is not None and name == 'picture':                                             # what the original drew as a figure, by its place in the order
             self.seen.add(frame, range(drawn), range(n.var('v_units') + n.var('v_effects')))
 
@@ -242,6 +248,7 @@ class Check:
         want = np.unpackbits(q.mem[7 * 0x4000 + ROW[:, None] + np.arange(32)], axis=1)               # not-address: the screen's bank
         turned = own == 16 * B.KINDS.index('effect') + B.LINE                                       # dots an effect turns over are drawn as lines
         wrong = (got != want) & ~(turned & (want == 0))
+        first = got != want
         if q.peek(S('band')):                                                                       # the box drawn with the arrow goes over the figures; here under them
             wrong &= own == 0
         if q.peek(S('chosen')) or q.peek(S('orders')):                                              # the frames round chosen units: drawn over the figures; here under them
@@ -266,6 +273,7 @@ class Check:
         if not self.patch.outline:                                                                  # the option: the ring's dots show the scenery
             near = np.lib.stride_tricks.sliding_window_view(np.pad(own > 0, 3), (7, 7)).any((2, 3))         # not-address: three dots round
             wrong &= ~(near & (want == 0))
+        self.view = want, own, first & ~wrong
         if clear is not None:
             figure = (own > 0) & (own < 16 * B.KINDS.index('arrow'))                                # not-address: colours of a kind
             if figure[clear].any():
@@ -286,6 +294,10 @@ class Check:
     def result(self):
         self.c.update(self.bad)
         return self.c
+
+
+def dots(a):
+    return list(zip(*(v.tolist() for v in np.nonzero(a))))
 
 
 def original(q, end):
