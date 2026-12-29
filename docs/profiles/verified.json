@@ -12663,8 +12663,8 @@
    "doc": "thanatos.md",
    "nex": {
     "plain": "153e0390436d71c41d1ac8b96fb68222",
-    "sprites": "4530c5733f701523f6201bf75ec55f64",
-    "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+    "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+    "nooutline": "791162821f2772fb38f48b5db7a17694"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12683,8 +12683,8 @@
      "proof": "differential",
      "nex": {
       "plain": "153e0390436d71c41d1ac8b96fb68222",
-      "sprites": "4530c5733f701523f6201bf75ec55f64",
-      "nooutline": "19eeffc9136cc6166d91059b6ac3ff3d"
+      "sprites": "1388ceca3e1ea28e1e2ed149a76c37ce",
+      "nooutline": "791162821f2772fb38f48b5db7a17694"
      },
      "grade": "human-played",
      "mark": "beta",

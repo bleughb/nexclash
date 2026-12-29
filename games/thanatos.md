@@ -3,7 +3,7 @@
 Techniques: none
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. 
+Stage: B2 passed, beta; the build is 1.1. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 128K file, bank 0 at 0xC000, 7FFD never written in play. IM 2: the vector's JR reads 0x0000 (0xF3 in the ROM and in every page the hooks map there). 
@@ -60,6 +60,7 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 - Pictures the recording never shows (they would be drawn by the game as before) and colours it never gives a known picture.
 
 ## Lessons
+- [kb lesson.di-in-a-hook-loses-interrupts] worked: a trace of where the interrupt's line found interrupts off put the losses in the hidden screen's emptying, not in the wait for the beam that looked like the cause; EI there.
 - [local: a directory of the game's own pictures, read with its own drawer] worked: ink and mask of all 167 pictures came from running the drawer on an empty and on a full buffer; turned and shifted forms follow by two formulas checked on every picture.
 - [local: a line round every part of a figure made of parts] failed: the dragon's neck and tail got black seams at the joints. worked: a line only where the game's own mask has its rim.
 - [local: time of a skipped routine] failed: call times from a replay with interrupts were 4 to 8 % too long. worked: the same calls timed without interrupts.
@@ -87,6 +88,12 @@ Recording: 105,771 frames of a person's play, from its own snapshot.
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: helped
+
+## 1.1 (2026-12-29): lost interrupts
+
+1.0 held interrupts off through `h_commit`'s whole work after the copy; the frame interrupts that came while the hidden screen was being emptied (the LDIR) were lost, so the game's interrupt counter and tune ran slow. A trace of where the interrupt's line found them off put every hook-page loss in that loop, none in the beam wait. `h_commit` now turns them on after `enter_d`, as the other hooks do (`h_irq` serves them and keeps R's account).
+
+JNext, 2,125 frames of one scene: 1.0 lost 77 interrupts the original takes, 1.1 none; longest gap 101 to 81 ms (the original's own); passes a second 14.54 and 14.56 against 14.00. Whole recording (selftest --verify --stamp): passed.
 
 ## Stage log
 - 2026-12-20 stage 0, A1, B1 (figures as sprites cut from the drawer's result at run time; given up).
