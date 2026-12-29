@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import diskset, hwaddr, sdsave, sitetable, startpics, tailplace, z80tonex as zt
+from . import diskset, hooklib, hwaddr, sdsave, sitetable, startpics, tailplace, z80tonex as zt
 
 GAME = 'ufo_enemy_unknown'
 T = sitetable.load(GAME)
@@ -25,6 +25,7 @@ SECTOR = 256                                    # not-address: bytes of a sector
 PG_DISK, FIRST = 50, 630                        # not-address: Next page and disk sector of the first byte kept (asm: the same)
 KEPT = 1008                                     # not-address: sectors kept: blocks 2-26, up to a whole number of pages
 TAIL = hwaddr.SCREEN                            # the start-up's tail: black on black at the start, wiped by both answers to the question
+CMP = hooklib.CMP_R                             # every register, R too: all but T, MEMPTR
 JP, CALL = 0xC3, 0xCD                           # not-address: instructions
 RECORD = 0x700                                  # not-address: bytes of a saved game
 

@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
 
 ## Next session
-Stage: the engine is built and passes its short checks. Open: the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
+Stage: the engine is built and passes its short checks. Open: the look check against the original's dots (lookcheck.own) and the kb entry are not made; the ROM path check says that the start-up's tail (0x4000-0x4034, in the screen) is read at frame 15,107 of the recording by the tile drawing (0x673A): the recording starts in a battle, so it does not see that both answers to the question wipe those bytes, but this is not proven for the build's own way there; the whole recordings beside the original, a battle played from the build's own menus on two emulators, the world map after a battle, saving on an emulator or a board, the board test. Nothing below that is not dated in the Stage log has been run.
 
 ## Snapshot and start (0b)
 The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.

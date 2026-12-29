@@ -247,6 +247,7 @@ HLIB_V_R EQU v_r
 HLIB_V_PACE EQU v_pace
 HLIB_PACE_NL EQU 311            ; not-address: lines of a 128K's frame
         DEFINE HLIB_PACE_LEAN
+; R: interrupts off: they are off at all 13 places (8 recordings, 2,500 frames each); the verify compares R at every hook
         INCLUDE "lib/hlib_r.asm"
         INCLUDE "lib/hlib_speed.asm"
         INCLUDE "lib/hlib_iff.asm"
