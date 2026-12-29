@@ -3919,6 +3919,7 @@ def _b2_look_bulk(ctx, capture=None):
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
+    bulkmode.engine_pictures(shots, _engine_module(ctx['slug']), build_snapshot(ctx))      # figures put together at build time: their bodies (item h)
     bulkmode.name_figures(shots, _figure_roles(ctx['slug']))     # Layer 2 figures by their kinds' palette entries, where the engine names them
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
     _, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
@@ -5877,12 +5878,16 @@ def _engine_of(slug):
         return ''
 
 
+def _engine_module(slug):
+    try:
+        return importlib.import_module('nexclash.' + _engine_of(slug)) if _engine_of(slug) else None
+    except (ImportError, ValueError):
+        return None
+
+
 def _figure_roles(slug):
     """The engine's RECOLOUR['roles'], {} without one."""
-    try:
-        return (getattr(importlib.import_module('nexclash.' + _engine_of(slug)), 'RECOLOUR', None) or {}).get('roles') or {}
-    except (ImportError, ValueError):
-        return {}
+    return (getattr(_engine_module(slug), 'RECOLOUR', None) or {}).get('roles') or {}
 
 
 def _early_static(ctx):
