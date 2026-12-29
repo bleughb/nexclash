@@ -53,24 +53,17 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Pace start: 20-60:0
 - Pace keys: 6, 7, 8, 9, 0
 - Pace pass: 0x66CA
-- Pace: the hooks' time is taken from the game's own wait; what does not fit is owed to later passes (at most 512 lines). Every third of every recording
-  is at 0.983 or more, most at 0.999.
-
-## Build and pictures
-- Start-up: the pictures are made from the level blocks in 1.42 s at 28 MHz (the aim is 1 s; what is left is the outline, reading and cutting).
-- Palette: body 3, inside 2, outline 4 of each sort's sixteen; the others are free for painting. Painting: a colour map over the pictures' bytes, keys
-  `level.picture:line,byte` (`recolour()`, `paint_figures()`).
-- Option: No figure outlines (the pictures without the ring).
-- The start-up tail and its registers stand in zeros of the 128K's ROM 1 (0x3C98): the game has no spare byte in RAM. The shared plain conversion of
-  a 128K snapshot (no patch) finds no place for its tail; the engine's own plain build does.
+- Pace: the hooks' time is taken from the game's own wait; what does not fit is owed to later passes (at most 512 lines). The wait and the copy are given
+  back with the ULA's waits of the original: 5,165 T a turn (4,107 without), 62,080 T a copy (58,600 without). The check asks 0.96 to 1.02 of every third
+  of every recording; it adds those waits to the original's time by running its two calls again with them.
 
 ## Verify
 - The original and the build play each recording side by side, each on its own: registers (R too) at every patched place, memory at every copy, every
   dot of the window with the sprites on it, and the ring, inside, order and colour against a model read from the original.
 - Whole recordings (19,810, 12,781, 10,626, 13,894, 10,365 and 15,767 frames for levels 1 to 6): identical, most sprites 23. Run before the
-  loader change, which does not touch a recording's start state; the run through the engine's `auto` over the whole recordings is owed.
+  loader change and before the wait's and the copy's new times; the run through the engine's `auto` over the whole recordings is owed.
 - Quick run (2,000 frames a level): identical; no figure without its sprite; the sprites' dots equal the original's figure dots; unit cases for every
-  picture both ways round at the window's edges; 20 of 20 planted faults caught; the delivery from the tape (level 1 to 6, a swapped block fails).
+  picture both ways round at the window's edges; 22 of 22 planted faults caught; the delivery from the tape (level 1 to 6, a swapped block fails).
 - Known allowance: where a figure stuck out of the ground the game had saved, the original leaves its dots in the buffer and saves them as ground.
   No figure is in the build's buffer, so those bytes differ; the check predicts each of them from the two buffers.
 
@@ -79,7 +72,8 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   (dark magenta), level 4's cart (dark yellow, cut by the scenery), level 5's helicopter (dark blue), level 6's boss (dark magenta); ninja black throughout.
   Level 1 ended from the start file's snapshot: level 2 loads from the build's pages and plays. Panther and crocodile were not looked at.
 - OverSpec: level 1 plays with its keys.
-- JNext speed test on level 1: 1.070 against the plain build (worst third 1.070): the build is faster there, where the simulator says 0.999. Not explained.
+- JNext speed test on level 1: 0.996 of the plain build's speed (worst third 0.995). JNext's pass of the original's loop: wait 87,970 T for 17 turns,
+  copy 62,080 T, as the simulator with the ULA's waits.
 
 ## Not proven
 - No board test. Moves no recording shows (water effects of level 1, keys Q and a few others) have not been drawn.
@@ -92,6 +86,10 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   as data. The check "ROM image" holds this, with a planted fault (the 48K bytes at 0x004B).
 
 ## Lessons
+- [local: at the emulator's speed test; cost 1 repair pass; a build that waits in place of the game's own loops] failed: the wait and the copy were given back
+  as the T-states a clock without the ULA's waits counts (4,107 a turn, 58,600 a copy). The original runs both in slow memory or into the screen: about
+  5,200 and 62,600, and the emulator showed the build 7 to 8 percent fast while the check, without those waits on either side, read 1.00. Cure: the two
+  times are data of the game, and the check runs the original's two calls again with the ULA's waits (planted fault: the old times).
 - [local: at the delivery test; cost 1 repair after the engine was called finished; the start file's loader is the release's own] failed: the level change from the start file's snapshot never began; every recording started from the other
   release, so no whole verify could see it. Cure: a delivery test that starts from the file built from.
 - [local: at the engine's design; cost not measured; a plot loop that only ORs] worked: turning OR (HL) into CP (HL) keeps time, R and registers and leaves the buffer clean, so

@@ -99,7 +99,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: the level changes from the tape; original and build side by side over the six recordings (registers with R, memory, every dot of the window with the sprites, against a model read from the original); unit cases for every picture both ways round over the edges; 20 planted faults"
+  "note": "auto: the level changes from the tape; original and build side by side over the six recordings (registers with R, memory, every dot of the window with the sprites, against a model read from the original); unit cases for every picture both ways round over the edges; 22 planted faults"
  },
  "outputs": {
   "plain": {
@@ -108,33 +108,19 @@
   },
   "sprites": {
    "file": "last_ninja_2_sprites.nex",
-   "md5": "8a2374459c995f33ef90cd46c4106b58"
+   "md5": "edb398dd275a52f50ed5d690018fd616"
   },
   "nooutline": {
    "file": "last_ninja_2_nooutline.nex",
-   "md5": "fed824176053e95345d0ffd126b04402"
+   "md5": "e2074c1f8a606e2c61bd060eec237962"
   }
  },
  "repro": [],
- "rom_paths_known": [
-  {
-   "image": 1,
-   "from": "0x0556",
-   "to": "0x0559",
-   "why": "the ROM's tape routine entry: the build puts its own way in there, which gives the game the next level from the level blocks in memory instead of reading the tape; it is run only for that, and no recording reads these four bytes as data"
-  },
-  {
-   "image": 1,
-   "from": "0x004B",
-   "to": "0x004C",
-   "why": "the build holds the 128K ROM 1's own bytes here (6E 38, its interrupt's call of the keypad code), which is what the original 128K gives the game when it copies ROM bytes into a picture; the check compares these two with the 48K ROM's bytes only because the hooks stand in the tail of the keypad code, which no recording reads. The check 'ROM image' holds every byte of image 1 outside the tape entry and the hooks against the 128K ROM 1, and a planted fault with the 48K bytes there is caught"
-  }
- ],
  "status": {
   "title": "Last Ninja 2 (128K)",
   "engine_col": "last_ninja_2 (last_ninja_2.md)",
   "build": "last_ninja_2_sprites.nex (the figures as solid sprites in their own colours, all six levels served from memory; option: no outlines); built from the level tape as well as the snapshot",
-  "software": "Quick run of the engine's own checks passed (2,000 frames a level, planted faults, delivery from the tape); whole recordings identical with the same hooks; the whole run through auto is owed.",
+  "software": "Quick run of the engine's own checks passed (2,000 frames a level, planted faults, delivery from the tape); whole recordings were identical before the loader change and the new wait and copy times; the whole run through auto is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, the owner's look, a board round."
  },
@@ -175,21 +161,44 @@
   "decision": "solid sprites, one composed figure a record, clean buffer, levels from the build's pages",
   "next_experiment": "hardware: play level 1 to its end, level 2 starts, figures at their places"
  },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0556",
+   "to": "0x0559",
+   "why": "the ROM's tape routine entry: the build puts its own way in there, which gives the game the next level from the level blocks in memory instead of reading the tape; it is run only for that, and no recording reads these four bytes as data"
+  },
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the build holds the 128K ROM 1's own bytes here (6E 38, its interrupt's call of the keypad code), which is what the original 128K gives the game when it copies ROM bytes into a picture; the check compares these two with the 48K ROM's bytes only because the hooks stand in the tail of the keypad code, which no recording reads. The check 'ROM image' holds every byte of image 1 outside the tape entry and the hooks against the 128K ROM 1, and a planted fault with the 48K bytes there is caught"
+  }
+ ],
  "built_from": {
-  "sources": "029ef67e6c05c75a",
+  "sources": "9f44bb3976999069",
   "outputs": {
-   "sprites": "8a2374459c995f33ef90cd46c4106b58",
-   "nooutline": "fed824176053e95345d0ffd126b04402"
+   "sprites": "edb398dd275a52f50ed5d690018fd616",
+   "nooutline": "e2074c1f8a606e2c61bd060eec237962"
   }
  },
  "results": [
   {
    "application": "last_ninja_2.clean-buffer",
    "check": "state.rzx-differential",
-   "scope": "2,000 frames of each of the six level recordings, unit cases, 20 planted faults, the level changes from the tape; no hardware",
+   "scope": "2,000 frames of each of the six level recordings, unit cases, 22 planted faults, the level changes from the tape; no hardware",
    "evidence": "games/last_ninja_2.md#verify",
    "status": "pass",
-   "build": "8a237445"
+   "build": "edb398dd"
   }
- ]
+ ],
+ "speed": {
+  "build": "edb398dd275a52f50ed5d690018fd616",
+  "pace": 0.9957,
+  "worst": 0.9952,
+  "how": "emulator (JNext), start + speed test against last_ninja_2.nex",
+  "frames": 1053,
+  "updates": 237,
+  "date": "2026-12-30"
+ }
 }
