@@ -3816,6 +3816,48 @@
     }
    ]
   },
+  "052e0ef428372f160f980b933030e1b6": {
+   "game": "Dan Dare II: Mekon's Revenge (48K)",
+   "doc": "dan_dare_ii_mekon_s_revenge.md",
+   "nex": {
+    "plain": "96195aa2c04bee1fe3c693ac9538f7a1",
+    "sprites": "0b0e48d860dd049bd78d37015ac20746",
+    "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+    "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 1.0,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "dan_dare_ii_mekon_s_revenge",
+     "game": "Dan Dare II: Mekon's Revenge (48K)",
+     "doc": "dan_dare_ii_mekon_s_revenge.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "96195aa2c04bee1fe3c693ac9538f7a1",
+      "sprites": "0b0e48d860dd049bd78d37015ac20746",
+      "nooutline": "f4d22c89901e9e10fd7c7ecd8065e0b1",
+      "shotcut": "0febe688ff08df6d657e4c5732b857dc"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 1.0,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "6c9c1deb4c4d6bf80105c0cd905a1250": {
    "game": "Deathchase (48K)",
    "doc": "deathchase_1983_micromega_16k.md",

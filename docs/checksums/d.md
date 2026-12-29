@@ -15,6 +15,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Dragontorc (dragontorc): `dragontorc.nex` c2bd4e51e4671a7fec43dd6061c6f950, `dragontorc_sprites.nex` cd6df4b07d20003a1325a6983ab7a71d; verified 2026-12-11
 - Druid (druid): `druid.nex` c7da92ac6454bf60a85c674877eec1fc, `druid_sprites.nex` c30dbe391fad5f3e0372738839a9f0ba; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
+- Dan Dare II: Mekon's Revenge (48K) (dan_dare_ii_mekon_s_revenge): `dan_dare_ii_mekon_s_revenge.nex` 96195aa2c04bee1fe3c693ac9538f7a1, `dan_dare_ii_mekon_s_revenge_sprites.nex` 0b0e48d860dd049bd78d37015ac20746, `dan_dare_ii_mekon_s_revenge_nooutline.nex` f4d22c89901e9e10fd7c7ecd8065e0b1, `dan_dare_ii_mekon_s_revenge_shotcut.nex` 0febe688ff08df6d657e4c5732b857dc; verified 2026-12-29
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Denizen (128K) (denizen): `denizen.nex` 2411469ff37ba0f5cfa8a4f1f6ae18fd, `denizen_sprites.nex` 321c64277c35300e80fb285c9d100d17, `denizen_nooutline.nex` fcb2141ab0b39b7cc42f056843d58796; verified 2026-12-29 (machine-played)
 - Draconus (48K) (draconus): `draconus.nex` 577854bec52bddcaeb543cca8e95e3ac, `draconus_sprites.nex` ce1a51e402fb25c6f0572b2ba5e26dcb, `draconus_nooutline.nex` 8e66bb2b4bdf11401cea8c439a9f648e; verified 2026-12-29
