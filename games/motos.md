@@ -63,6 +63,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Carried bytes of the game (nexclash.derived): pictures 0; 962 bytes of 56,642 flagged as runs that also stand in the game (hook page).
 - OverSpec: plain and sprite build start from the menu and play, figures move with the keys.
 - Hardware: not tested. The option builds (outlines, no slowdown) were built and boot-checked; neither was looked at running in an emulator.
+- KNOWN FAULT, option "Busy-screen slowdown fix" only: an interrupt while `turbo` writes the word for `t_slow` on the game's stack (before `ld (v_sp),hl`) pushes over it, and the drawer returns astray. Found by the unit cases (drawer d4m, interrupt after 267 instructions); not repaired yet; `--verify` FAILS until it is.
 
 ## Pacing measurement
 - JNext, the sprite build beside the plain one: 1.0000, worst third 1.0000 (374 updates, 1,409 frames of play, keys from these notes).
@@ -76,6 +77,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - [local: at the sheet; cost 1 round; lines of a figure on black space] failed: a figure's black dots take the cell's ink, white over space; one choice for a whole figure (by its middle) loses half of a ring across the floor's edge: choose cell by cell. Seen by eye on the sheet; no check found it, the checker held the same rule.
 - [local: at the start-up pictures; cost 2 builds; enclosed gaps by a list of dots] failed: many dithered gaps made the recipe 16 KB; startpics flood() from the edge costs nothing a picture.
 - [local: at the drawers; cost 0 runs; a drawer that saves what it covers] worked: its stores made NOP, registers, restores and timing stay the game's.
+- [local: at the verifier; cost hours; a fast simulator run with no limit] failed: a build that returns astray never comes back and the check hangs; every run of game code has an instruction limit, and one simulator is kept for all runs (building one costs far more than a run).
 
 ## Friction
 - reuse: [local: the draconus entry, interrupt and recipe scheme] taken over.

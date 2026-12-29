@@ -461,13 +461,27 @@ def build(z80, out, name, say=print):
 
 # ---- the verifier -----------------------------------------------------------------------------------------------------------
 
+RUN_MOST = 2000000            # not-address: instructions of one run of the game's code; a broken return address never comes back
+_SIM = []
+
+
+class _Deaf:
+    border = 7
+
+
 def quick_run(mem, R, start, stop):
-    from skoolkit import CSimulator
-    s = CSimulator(bytearray(mem))
+    """The game's code on the fast simulator, one for the whole run (building one costs far more than most runs). PC (registers[24])
+    is not `stop` when the code ran away."""
+    if not _SIM:
+        from skoolkit import CSimulator
+        _SIM.append(CSimulator(bytearray(65536)))       # not-address: 64K
+        _SIM[0].set_tracer(_Deaf())                     # trace() wants one; with no port methods it hears none
+    s = _SIM[0]
+    s.memory[:] = mem
     for i in range(len(R)):
         s.registers[i] = R[i]
-    s.run(start, stop)
-    return s.memory, list(s.registers)
+    s.trace(start, stop, RUN_MOST, 0, False, None, None, [0] * 8, None, None)
+    return bytearray(s.memory), list(s.registers)
 
 
 class Next(hooklib.NextModel):
@@ -703,6 +717,8 @@ class Checker:
                 back = word(m, r[12])
                 if back != p:
                     m2, r2 = quick_run(m, list(r), p, back)
+                    if r2[24] != back:
+                        break
                     m[RAM:] = m2[RAM:]
                     r[:] = r2
                     n += 1
