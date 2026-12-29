@@ -2079,7 +2079,7 @@ tape:   HLIB_SPEED_IN v_speed
         jp leave
 .nextb: ld a,(t_next)
         inc a
-        cp 7
+.p_last: cp 7                                   ; the build puts the number of levels + 1 here
         jr c,.k
         ld a,1
 .k:     ld (t_next),a

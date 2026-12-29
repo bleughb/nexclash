@@ -39,6 +39,7 @@
    "t_text": "0x3C6E",
    "t_wait": "0x3C74",
    "tape": "0x0FDD",
+   "tape.p_last": "0x1095",
    "tile.p_y": "0x0FC2",
    "v_debt": "0x1139",
    "v_half": "0x1165",

@@ -1,4 +1,4 @@
-"""Last Ninja 2: the proof of the build. Original (the replay's machine) and build (a model of the Next) play the recording side by side,
+"""Last Ninja 2 and Last Ninja Remix: the proof of the build. Original (the replay's machine) and build (a model of the Next) play the recording side by side,
 each on its own from the first frame to the last: the build gets nothing from the original but the recording's port readings. The game
 never has interrupts on, so its course hangs on nothing else. Compared: every register, R included, and the order of events at each
 patched place; the game's memory at every copy; every dot of the window with the sprites on it."""
@@ -12,7 +12,7 @@ from . import last_ninja_2 as ln
 
 PAGE, RAM = ln.PAGE, ln.RAM
 GAME_PAGES = (10, 11, 4, 5, 0, 1)               # not-address: Next pages of slots 2 to 7
-W, H, LINES = 192, 136, 311                     # not-address: the window; the 128K's video lines
+W, H = 192, 136                                 # not-address: the window
 REGS = ('a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'ixh', 'ixl', 'iyh', 'iyl', 'sp', None, 'i', 'r', None, None, '^b', '^c', '^d', '^e', '^h', '^l', 'pc')
 CELLS = np.array([RAM + 6144 + 32 * y + x for y in range(H // 8) for x in range(W // 8)])      # not-address: the window's colour cells
 ROWS = np.array([[RAM + ((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) + x for x in range(W // 8)] for y in range(H)])
@@ -93,7 +93,7 @@ class Build:
         pages = {'rom0': rom[:PAGE], 'rom1': rom[PAGE:]}
         for b, data in patch.extra_banks.items():
             pages[2 * b], pages[2 * b + 1] = bytearray(data[:PAGE]), bytearray(data[PAGE:])
-        self.nx = Next(q, pages, ports, t_line=228, lines=LINES, fast=fast)             # not-address: the 128K's line
+        self.nx = Next(q, pages, ports, t_line=patch.game.t_line, lines=patch.game.lines, fast=fast)
         at, r = patch.syms['SETUP_ORG'], q.registers
         self.nx.loops = [(patch.syms[lo], patch.syms[hi]) for lo, hi in (('waitl', 'ready'), ('h_copy', 'h_dis'))]
         keep = bytes(q.memory[at:at + len(patch.stub_extra)])
@@ -589,21 +589,21 @@ def level_step(patch, b, n, blocks, passes=40, after='0', c=None):
     """The build's machine in level n is sent to the level's end: it must fetch the next block from its pages, patch it and play it.
     blocks: the tapes' six level blocks (what must arrive); after: the key that begins the next level, pressed a second after its start. -> Counter"""
     c = collections.Counter() if c is None else c
-    q, nxt = b.machine, patch.levels[n % ln.LEVELS]
+    q, nxt = b.machine, patch.levels[n % patch.game.levels]
     press(b, 'SPACE')                               # the loader asks for this key before it reads the tape
     q.registers[24] = patch.levels[n - 1].at['end']
-    entry = ln.S('local.start')
+    entry = patch.game.entry
     if b.to({entry}) != entry:
         c['the next level never starts!'] += 1
         return c
-    want = bytearray(blocks[n % ln.LEVELS])
+    want = bytearray(blocks[n % patch.game.levels])
     for a, _old, new in nxt.sites(patch.syms):
         want[a - ln.START:a - ln.START + len(new)] = new
     got = bytes(q.memory[ln.START:ln.START + ln.LENGTH])
     c['bytes loaded'] += ln.LENGTH
     c['bytes of the next level wrong!'] += sum(x != y for x, y in zip(got, want))
     c['sprites left on show!'] += sum(1 for s in b.nx.attrs if s[3] & 0x80)
-    return play(patch, b, n % ln.LEVELS + 1, passes, c, after)
+    return play(patch, b, n % patch.game.levels + 1, passes, c, after)
 
 
 def level_change(patch, path, passes=40, after='0'):
@@ -776,28 +776,29 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
 
 
 def rom_own(patch):
-    """The alternate ROM image 1 is the 128K's own ROM 1 but for the tape routine's entry and the hooks. The game copies ROM bytes to the
-    screen (0x004B, 0x004C among them: the ROM interrupt's call of the keypad code), so every other byte has to be the original's."""
-    from skoolkit import ROM128, read_bin_file
-    own = bytes(read_bin_file(ROM128[1], 16384))                                  # not-address: bytes of a ROM
+    """The alternate ROM image 1 is the machine's own ROM (the 128K's ROM 1, the 48K's ROM) but for the tape routine's entry and the hooks.
+    The game copies ROM bytes to the screen (0x004B, 0x004C among them: the ROM interrupt's call, not alike in the two), so every other byte
+    has to be the original's."""
+    from skoolkit import ROM48, ROM128, read_bin_file
+    own = bytes(read_bin_file(ROM128[1] if patch.game.is128 else ROM48, 16384))   # not-address: bytes of a ROM
     img = patch.altrom_low[1] + patch.page
     ours = set(range(ln.ROM_LOAD, ln.ROM_LOAD + 4))
     at = patch.syms['ROM_ORG']
     ours |= set(range(at, at + len(patch.rom_code)))
-    c = collections.Counter({'ROM bytes held against the 128K\'s ROM 1': len(own) - len(ours)})
+    c = collections.Counter({'ROM bytes held against the %s' % ('128K\'s ROM 1' if patch.game.is128 else '48K\'s ROM'): len(own) - len(ours)})
     wrong = ['%04X' % a for a in range(len(own)) if img[a] != own[a] and a not in ours]
     if wrong:
         c['ROM bytes not the ROM\'s own!'] = len(wrong)
     return c, {'ROM bytes not the ROM\'s own': wrong}
 
 
-def negatives(tape):
+def negatives(tape, game=ln.LN2):
     """[(name, a broken build, how it must be found: 'unit' or the recording)]: one for each hook, for each step of the drawing, and for the ground the game saves"""
     def P(**k):
-        return ln.Patch(tape, **k)
+        return ln.Patch(tape, game=game, **k)
     y = ln.load_profile()['hooks']['syms']
     at = lambda name, n=0: (name, n)                                                      # noqa: E731
-    first = ln.Patch(tape).levels[0]
+    first = ln.Patch(tape, game=game).levels[0]
     out = [('%s: the game\'s own code there' % n, P(drop=(n,)), how) for n, how in (
         ('note_or', 'unit'), ('note_mask', 'unit'), ('piece', 'play'), ('begin', 'play'), ('clear', 'unit'), ('text', 'unit'),
         ('copies', 'play'), ('dissolve', 'death'), ('lives', 'death'))]
@@ -813,16 +814,16 @@ def negatives(tape):
             ('R is one off behind a part', P(poke={at([k for k in y if k.endswith('.p_r')][0], 1): b'\x6c'}), 'unit')]
     low = P()
     page, held = low.altrom_low
-    low.altrom_low = page, held[:0x4B] + b'\xbf\x02' + held[0x4D:]                           # not-address: the 48K ROM's operand
+    low.altrom_low = page, held[:0x4B] + (b'\xbf\x02' if game.is128 else b'\x6e\x38') + held[0x4D:]      # not-address: the other machine's operand
     out.append(('the ROM\'s two bytes at 0x004B put back wrong', low, 'rom'))
     return out
 
 
-def planted(tape, path, level1, say=print, only=None):
+def planted(tape, path, level1, say=print, only=None, game=ln.LN2):
     """Every build of negatives() must be found. path: a recording of level 1; level1: a function that puts the start state into a patch.
     -> {name: found}"""
     outcomes = {}
-    for name, patch, how in negatives(tape):
+    for name, patch, how in negatives(tape, game):
         if only and only not in name:
             continue
         level1(patch)
