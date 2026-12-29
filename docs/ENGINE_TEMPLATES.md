@@ -35,6 +35,8 @@ One Copper list holds the sprites and every frame of the glide, so it runs with 
   `- Smooth scrolling facts: axis across; step 4; frames 5; bands 1; edge hidden; figures sprites; ways own; walkers 8; sprites 30; room yes`
   (words: `FACTS` there; `?` = not known).
 
+The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__` (docs/SDSAVE.md "A game with an engine of its own"); else selftest fails.
+
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
 1. New-engine source rules (doccheck, `hooklib.new_engine_problems`): IFF by `HLIB_IFF_DI`, never one `LD A,I`; no
    fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
@@ -83,7 +85,7 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   nexclash.diskset FILE FIRST-COUNT` prints the entry). In `auto`: `diskset.load(a.disk, T.data['disks'])`. A record names the file in a set
   of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
 - What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
-  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+  `betadisk.run` on a `betadisk.Drive`. What it saves: `sdengine.install(..., tape=False)`.
 - More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
   player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.

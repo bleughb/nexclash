@@ -843,11 +843,25 @@ def run_one(rec, action, src, work, human):
         return rec, action, 1, lines, None
 
 
+def saves_owed(rec, d, lines):
+    """The game's saves go to the SD card, or its notes say why not (nexclash/sdengine.py owed()). -> failures"""
+    from nexclash import sdengine
+    snap, engine = os.path.join(d, rec['inputs']['snapshot']['name']), rec.get('engine')
+    if not engine or not os.path.isfile(snap):
+        return 0
+    text = lambda *p: open(os.path.join(HERE, *p), encoding='utf-8', errors='replace').read() if os.path.isfile(os.path.join(HERE, *p)) else ''  # noqa: E731
+    source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
+    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), json.loads(text('docs', 'audit_open.json'))['sd'])
+    if fault or line:
+        lines.append('%s %s: %s' % ('FAIL' if fault else 'OPEN', rec['name'], fault or line))
+    return 1 if fault else 0
+
+
 def _run_one(rec, action, src, work, human, lines):
     d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
-    bad = rebuild(rec, d, lines)
+    bad = rebuild(rec, d, lines) + saves_owed(rec, d, lines)
     if any(x.startswith('FAIL') and ' rebuild' in x and '(got ' in x for x in lines):
         # records.py rule 2a: other bytes than the verified ones - the verified stamp does not cover this build
         lines.append('DUE  %s: the rebuilt outputs differ from the verified MD5s, so the verified stamp does not cover '
@@ -2063,8 +2077,8 @@ def tools_check(src, ci=False):
     bad += [b for r in R.all_records() for b in R.blocked_problems(r)] + blocked_check()
     print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults, the blocked flag), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
-    from nexclash import betadisk, diskcard, diskset, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
-    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + diskcard.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
+    from nexclash import betadisk, diskcard, diskset, sdengine, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
+    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + diskcard.selfcheck() + sdengine.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
         '%s: %s' % (n, b) for n, t in diskset.tables().items() for b in diskset.table_problems(t)]
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file); TR-DOS '
           'disks known by the sectors used, the disk answered from memory as the disk answers; '
