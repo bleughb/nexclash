@@ -366,10 +366,10 @@ class Doors(Machine):
         elif pc == 0x3D21:                              # sets its variables up and returns
             self.last_door = self.frames
             self.sim.registers[PC] = self.pop()
-        elif pc in (0x3D2F, 0x3D30) and self.word(self.sim.registers[SP]) >= 0x4000:
+        elif pc in betadisk.DOOR and self.word(self.sim.registers[SP]) >= 0x4000:
             self.last_door = self.frames                # a bare return through the disk ROM, to the game's own code: it only pages the ROM
             self.sim.registers[PC] = self.pop()
-        elif pc in (0x3D2F, 0x3D30):                    # the loader's own sector code: one routine of the disk ROM at a time
+        elif pc in betadisk.DOOR:                    # the loader's own sector code: one routine of the disk ROM at a time
             n = len(self.drive.log)
             try:
                 self.drive.rom(self.sim)

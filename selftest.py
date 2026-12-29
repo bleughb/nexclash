@@ -2063,8 +2063,8 @@ def tools_check(src, ci=False):
     bad += [b for r in R.all_records() for b in R.blocked_problems(r)] + blocked_check()
     print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults, the blocked flag), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
-    from nexclash import betadisk, diskset, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
-    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
+    from nexclash import betadisk, diskcard, diskset, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
+    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + diskcard.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
         '%s: %s' % (n, b) for n, t in diskset.tables().items() for b in diskset.table_problems(t)]
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file); TR-DOS '
           'disks known by the sectors used, the disk answered from memory as the disk answers; '
