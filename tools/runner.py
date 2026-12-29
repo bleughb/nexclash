@@ -527,7 +527,7 @@ def _a0_fill(ctx):
         if re.match(r'- Machine-played calls: <', line):
             out += machine
             continue
-        if md and line.strip() == '<machine, PC, IM, SP, border; plain-.nex boot line from the survey>':
+        if md and line.strip().startswith('<machine, PC, IM, SP, border; plain-.nex boot line from the survey'):
             f = dict(re.findall(r'(?m)^(Machine|PC|Interrupts|Stack|Border)\s*:\s*(.+)$', md))
             plain = re.search(r'(?ms)^## Plain conversion\n- (.+?)$', md)
             if f:
