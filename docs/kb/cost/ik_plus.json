@@ -3,14 +3,14 @@
  "stages": [],
  "stops": [
   {
+   "n": 4,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
    "n": 3,
    "stage": "A0",
    "stop": "original: N never ran in N frames after the start keys"
-  },
-  {
-   "n": 2,
-   "stage": "B1",
-   "stop": "look: look fault, item c"
   },
   {
    "n": 1,
