@@ -24,16 +24,16 @@ KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K
 BODY, INSIDE, OUTLINE = 1, 2, 3         # entries of a kind's sixteen
 PLATFORM = 0x80                 # not-address: a type the game's own blitter goes on drawing
 MOST_WIDE, MOST_LINES = 9, 56   # bytes and lines of a figure
-# one calm colour a kind, for good: (body, inside); the types of the game's records that are the kind
+# one calm colour a kind, for good: (body, inside); the types of the game's records that are the kind (LEVELS: where a level
+# uses a type's number for another creature)
 SHADE = 0.45
 KINDS = {'knight': ((182, 219, 255), (1,)),
          'zombie': ((109, 182, 109), (147, 148, 150, 151, 71)),
          'dog': ((219, 73, 73), (45, 46, 174)),
          'statue': ((219, 73, 73), (164, 39, 51)),
-         'winged_man': ((182, 36, 182), (178, 179)),
          'giant': ((182, 36, 182), (31, 96, 97, 224, 225)),
          'red': ((219, 73, 73), (158, 168, 176, 182, 161)),
-         'magenta': ((182, 36, 182), (149, 159, 166, 170, 173, 180, 181, 63)),
+         'magenta': ((182, 36, 182), (149, 159, 166, 170, 173, 178, 179, 180, 181, 63)),
          'cyan': ((73, 182, 182), (157, 167, 171, 24, 25)),
          'pale': ((182, 219, 255), (56, 59)),
          'spark': ((146, 219, 219), (226,)),
@@ -41,11 +41,18 @@ KINDS = {'knight': ((182, 219, 255), (1,)),
          'weapon': ((219, 182, 109), (13, 72, 146)),
          'lime': ((146, 219, 109), (154,)),
          'coral': ((255, 109, 73), (190,)),
+         'princess': ((255, 146, 182), ()),
          'other': ((182, 182, 182), ())}
 NAMES = tuple(KINDS)
 PLATFORMS = (47, 55, 57, 58, 60, 61, 183)      # 61 and 183 are 60 and 55 in another state, with the same pictures
 HIT = 14                        # not-address: a type: any figure for the one pass after its last hit, then the smoke
 KIND_OF = {t: k for k, (_c, ts) in KINDS.items() for t in ts}
+# the game uses its type numbers again in each level: level (its own number, 0x8001) -> {type: the kind it is there}
+LEVELS = {3: {59: 'coral', 167: 'coral',        # the round creatures, one kind (with 190)
+              166: 'spark'},                    # icicles
+          6: {59: 'princess'}}                  # the last scene
+LEVTYPES = tuple(sorted({t for row in LEVELS.values() for t in row}))
+LEVROWS, LEVSLOTS = 8, 8        # the asm's table: a row a level, so many (type, sixteen) pairs
 FREE = ((255, 255, 255), (219, 219, 219), (255, 219, 146), (219, 146, 73), (146, 73, 36), (255, 255, 73), (255, 146, 36), (255, 109, 219),
         (73, 219, 219), (36, 73, 146), (109, 109, 109), (219, 73, 73))          # entries 4 to 15, for paint files
 
@@ -57,6 +64,28 @@ SITES = {'local.list.call': ('t_list', 3), 'local.blit.wide': ('t_wide', 3), 'lo
 def _np():
     import numpy
     return numpy
+
+
+def kind_at(t, level):
+    """The kind of a record's type in a level"""
+    return LEVELS.get(level, {}).get(t) or KIND_OF.get(t, 'other')
+
+
+# the last scene's picture of the two of them (3 bytes wide): its first column of sprites holds the knight and keeps his colour
+COUPLE_WIDE = 3
+
+
+def parts(kind, wide):
+    """(first dot, end, sixteen) of a picture's sprites, its margin counted"""
+    if kind == NAMES.index('princess') and wide == COUPLE_WIDE:
+        return (0, 16, NAMES.index('knight')), (16, None, kind)          # not-address: a pattern's width
+    return (0, None, kind),
+
+
+def level_table():
+    """The asm's table levels: every level's row holds every type that changes anywhere, so a row undoes the last one's"""
+    types = LEVTYPES + (0,) * (LEVSLOTS - len(LEVTYPES))
+    return bytes(b for level in range(LEVROWS) for t in types for b in (t, NAMES.index(kind_at(t, level))))
 
 
 def load_profile():
@@ -166,6 +195,9 @@ class Patch:
                 page[y['nibs'] + 256 * i + v] = (two >> 1) << 4 | two & 1       # not-address
         for t in range(256):                                    # not-address: types
             page[y['kinds'] + t] = PLATFORM if t in PLATFORMS else NAMES.index(KIND_OF.get(t, 'other'))
+        page[y['levels']:y['levels'] + 2 * LEVROWS * LEVSLOTS] = level_table()
+        if NAMES.index('princess') != 14 or NAMES.index('knight') != 0:        # not-address: the asm's PRINCESS and its 0
+            raise ValueError('the kinds\' order is not the hooks\'')
         for n, k in enumerate(NAMES):
             page[y['rings'] + n] = 255 if outline and _rule(rules, k, 'outline') != 0 else 0           # not-address
         for k, v in dict(poke or {}).items():
@@ -244,7 +276,7 @@ def colour_identity(peek):
     for k in sorted(T.sites):
         if getattr(T, 'expected', None) and T.expected(k) and S(k) not in hooked:
             d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
-    d.update(json.dumps({k: list(v[1]) for k, v in KINDS.items()}, sort_keys=True).encode())
+    d.update(json.dumps([{k: list(v[1]) for k, v in KINDS.items()}, LEVELS], sort_keys=True).encode())
     return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(), 'geometry': None}
 
 

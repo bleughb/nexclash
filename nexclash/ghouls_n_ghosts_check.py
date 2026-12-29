@@ -17,6 +17,7 @@ A, F, B, C, D, E, HH, L, IXH, IXL, IYH, IYL, SP, _, I, R, XA, XF, XB, XC, XD, XE
 ALL = tuple(i for i in range(24) if i != 13) + (IFF,)
 CALL, WIDE, NARR, NEW, CARD, LETTER = (S(n) for n in ('local.list.call', 'local.blit.wide', 'local.blit.narrow', 'local.screen.new',
                                                     'local.card.call', 'local.text.put'))
+LEVEL = S('local.level')
 LIST, PASS, FX, FY, TALL = (S(n) for n in ('local.figure.list', 'local.pass', 'local.figure.x', 'local.figure.y', 'local.tall'))
 FIRST, AGAIN, LAST = LIST + 0x0C, LIST + 0x1D, LIST + 0x22        # not-address: behind the first figure, behind each other one, the list's RET
 LOGIC, AFTER = S('local.logic'), S('local.after.logic')           # the routine behind the list, and where the pass goes on
@@ -166,7 +167,7 @@ class Truth:
         y = y & 0xFE if n >= 5 else y
         y = y - 256 if y > 200 else y            # not-address: above the screen
         data = bytes(m[a:a + 2 * n * h])
-        kind = -1 if t in G.PLATFORMS else G.NAMES.index(G.KIND_OF.get(t, 'other'))
+        kind = -1 if t in G.PLATFORMS else G.NAMES.index(G.kind_at(t, m[LEVEL]))
         if kind >= 0:                           # a picture keeps the kind it was first drawn for when its figure is hit
             first = self.maker.setdefault((a, n, h, data), kind)
             kind = first if t == G.HIT else kind
@@ -183,7 +184,8 @@ class Truth:
                 self.veil[y0:y1, x0:x1] |= solid[y0 - y:y1 - y, x0 - x:x1 - x]
             if kind >= 0:
                 self.veil[pasted(pic, x - 1, y - 1)] = False
-                lay(area, pic, x - 1, y - 1, kind)
+                for x0, x1, k in G.parts(kind, n):
+                    lay(area, pic[:, x0:x1], x - 1 + x0, y - 1, k)
             else:
                 self.cut(area, solid, x, y)
         return area
@@ -517,7 +519,10 @@ class Checker:
                 continue
             ink = np.zeros((192, 256), np.uint8)
             lay(ink, G.planes(data, n, h)[0].astype(np.uint8), x, y, 0)
-            raws.setdefault(kind, []).append((ink != 0) & ~front)
+            for x0, x1, k in G.parts(kind, n):                  # a picture of two: each half's own colour
+                half = np.zeros_like(front)
+                half[:, max(0, x - 1 + x0):256 if x1 is None else max(0, x - 1 + x1)] = True
+                raws.setdefault(k, []).append((ink != 0) & ~front & half)
             a = np.zeros((192, 256), np.uint8)
             lay(a, pic, x - 1, y - 1, 0)
             front |= a != 0
@@ -770,6 +775,14 @@ def unit_tests(patch, states=(), enough=None):
             run(big)
             letter(at(8 + k, 5 + k % 5), k & 1, 1)
             letter(at(9 + k, 5 + k % 5), k & 1, 1)
+    # a type that is another creature in some level: every such level, and back
+    was = mem[LEVEL]
+    for level in (0, 3, 6, 1, 3):
+        if not full():
+            mem[LEVEL] = level
+            picture(heap + 0x800, 3, 16)
+            run([(t, 32 + 40 * i, 80, 3, 16, heap + 0x800) for i, t in enumerate(G.LEVTYPES + (1,))])
+    mem[LEVEL] = was
     # everything goes: a new screen, the card; an empty list
     for pc in (NEW, CARD):
         if not full():
@@ -806,6 +819,8 @@ def negatives(y):
             'new bytes of a picture are not seen': {'find.p_same': b'\xb7\xc9'},
             'an open gap is filled as an inside': {'flood.p_up': b'\xaf\x00\x00'},
             'the outline is missing': {'parts.p_line': b'\xaf\x00\x00'},
+            'a level\'s own colours are not taken': {'relevel.p_level': b'\xc9'},
+            'the knight takes the princess\'s colour': {('sprites.p_left', 1): b'\xe0'},
             'a new list keeps the old figures': {'h_begin.p_begin': nop3},
             'a cleared screen keeps the sprites': {'hide': ret},
             'the change does not wait': {'towait.p_wait': b'\x01\x01\x00'},

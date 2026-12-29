@@ -50,6 +50,8 @@ MOSTRUN EQU 7
 E_RES   EQU 8
 E_KIND  EQU 11                                  ; whose picture it was first
 E_SRC   EQU 16
+PRINCESS EQU 14                                 ; her sixteen colours (the engine's kinds)
+LEVTYPES EQU 8                                  ; so many types of a level's row
 HITTYPE EQU 14                                  ; the game's type of a figure that goes up in smoke
 LINET   EQU 57                                  ; a video line in units of 4 T
 LINES   EQU 311                                 ; video lines a frame
@@ -320,6 +322,7 @@ took:   call getline
 
 ; ---------------------------------------------------------------- the pass's list
 h_begin:
+        call relevel
         xor a                                   ; the logic of the last pass may have left another way
         ld (v_fast),a
         ld hl,v_pass
@@ -346,6 +349,24 @@ h_begin:
         call nc,flush
 .p_r:   ld a,D_BEGIN & 127
         jp exit
+
+; the game uses a type's number again in each level for another creature: the level's row of colours goes into the types' table
+relevel:
+        ld a,(SITE_LOCAL_LEVEL)                 ; the game's own level number
+        and 7
+        swapnib                                 ; 16 bytes a level
+        ld hl,levels
+        add hl,a
+        ld d,high kinds
+        ld b,LEVTYPES
+.p_level:
+.l:     ld e,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld (de),a
+        djnz .l
+        ret
 
 ; the store is full: every picture is made anew. The patterns that are on show stay
 flush:  ld hl,HPG
@@ -1253,6 +1274,17 @@ sprites:
         and 15                                  ; not-address: sixteens
         swapnib
         ld (s_pal),a
+        ld c,a                                  ; the first column's sixteen: the same, but for the picture of the two of them
+        ld a,(k_n)
+        cp 3
+        jr nz,.one
+        ld a,(f_kind)
+        cp PRINCESS
+        jr nz,.one
+.p_left:
+        ld c,0                                  ; not-address: the knight's sixteen
+.one:   ld a,c
+        ld (s_left),a
         ld a,(v_res)
         call resat
         ld a,8
@@ -1307,8 +1339,12 @@ sprites:
         ld a,(s_y)
         ld (hl),a
         inc hl
+        ld a,(s_cols)                           ; the first column of a row?
+        cp b
         ld a,(s_pal)
-        or d
+        jr nz,.pal
+        ld a,(s_left)
+.pal:   or d
         ld (hl),a
         inc hl
         ex de,hl
@@ -2426,6 +2462,7 @@ code_end:
 nibs:   ds 1024                                 ; a byte's dots as four bytes of 0x01 and 0x10
 kinds:  ds 256                                  ; a figure's type -> its sixteen colours; 0x80: a platform
 rings:  ds 16                                   ; sixteen colours -> 255, or 0: no outline
+levels: ds 128                                  ; a row a level: LEVTYPES times (type, its sixteen colours); stored by the build
 k_src:  dw 0                                    ; these five bytes are an entry's key
 k_n:    db 0
 k_h:    db 0
@@ -2471,6 +2508,7 @@ f_kind: db 0
 s_cols: db 0
 s_rows: db 0
 s_pal:  db 0
+s_left: db 0
 s_place: dw 0
 s_src:  dw 0
 s_x:    dw 0
