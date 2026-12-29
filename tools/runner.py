@@ -3163,8 +3163,8 @@ def _b2_irq(ctx):
     if ctx.get('preview'):
         return None
     verdict, words = bulkmode.emu_irq(ctx['rundir'], _notes(ctx) or '')
-    ctx.setdefault('report', []).append('  interrupts: %s: %s' % (verdict or 'not measured', words[:300]))
-    if verdict == 'WARNS':
+    ctx.setdefault('report', []).append('  interrupts: %s: %s' % (verdict or 'not measured', words[:600]))
+    if verdict in ('WARNS', 'CANNOT SAY'):
         print('WARNING: interrupts: %s' % words)
     if verdict != 'LOSES':
         return None
@@ -6762,7 +6762,7 @@ def cmd_precheck(a, stages):
                               constant=_note_line(_notes(ctx) or '', 'Pace constant') or '',
                               original=_note_line(_notes(ctx) or '', bulkmode.PACE_ORIGINAL) or '')
         verdict, said = bulkmode.emu_irq(a.dir, _notes(ctx) or '')
-        put('interrupts', {None: 'SKIP', 'PASS': 'PASS', 'LOSES': 'FAIL'}.get(verdict, 'WARN'), said if verdict == 'LOSES' else said[:300])
+        put('interrupts', {None: 'SKIP', 'PASS': 'PASS', 'LOSES': 'FAIL'}.get(verdict, 'WARN'), said if verdict == 'LOSES' else said[:600])
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
