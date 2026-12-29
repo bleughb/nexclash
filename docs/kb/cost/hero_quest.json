@@ -1,0 +1,11 @@
+{
+ "game": "hero_quest",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  }
+ ]
+}
