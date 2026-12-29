@@ -202,7 +202,9 @@ def recipe(art, outline=True, cmap=None):
                         read(bits, first, y, b, 1, 1)
         if outline and kind not in BARE:
             r.near(BODY & INSIDE, BODY | INSIDE, OUTLINE)
-        rows = [(2 + 8 * b, 1 + y, v) for (n, q, y, b), v in (cmap or {}).items() if n == lv.n and q == a and any(v)]
+        body = dots(lv, (a, w, h, planes, kind))[1]     # the ring's dots are no dots of the picture: a map never paints them
+        rows = [(2 + 8 * b, 1 + y, [v[i] if (8 * b + i, y) in body else 0 for i in range(8)])
+                for (n, q, y, b), v in (cmap or {}).items() if n == lv.n and q == a and any(v)]
         if rows:
             r.paint(rows)
         r.dest(page // 2, PAGE * (page & 1) + off)
