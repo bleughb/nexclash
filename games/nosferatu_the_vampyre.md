@@ -41,10 +41,10 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - As built, e_irq (0x7ED8): the new sprites are switched together above the picture (or in e_box's wait, lines 193-239). An interrupt inside a hook runs the game's handler at the game's speed; its lines do not count for the hook.
 - As built, e_black (0x8213): all figures forgotten, their sprites still on show; each of the 32 strips of the next room makes one figure. e_colour (0x8167) writes the colours row by row as the game does, e_row (0x8176) looks on in the rows below: the sprites are switched when the writing passes the beam, so a figure comes and goes with its cells; not passed in this picture: when the beam has left it. Off in a dark room. e_wipe (0x7F8A): a text page's clear in the game's order, the clip window cuts the sprites below each wiped row of cells. e_icon (0x9ED2, 0x9F2E): the thing in a hand gets its picture back for the panel.
 - As built, no variables in the alt ROM: the state page is at slot 0 inside a hook only; data pages at slot 6. R is handed back as the original leaves it, with an interrupt inside the hook too: e_box adds the handler's count to the value it writes (the game reads R); only one that comes in its last 30 bytes is missed, R then off by a few, nothing else.
-- Proof of the model (A1): 644 moments of both recordings against the original's screen: 2,438 figures, 37 pixels differ, all at the line x 128 where the lists behind the walls end. Settled at B1: the strips of a new room draw list 0x5C1E only left of x 128 and 0x5C22 only right of it, a box that crosses x 128 draws both as far as it reaches; the hook cuts the same way.
-- Sprite memory: at most 10 people and beasts or 6 and 10 things on show; 40 patterns of 16 x 16 at 4 bits at most in the moments looked at; two sets each while they change: 80 of 128.
+- Proof of the model (A1): 644 moments of both recordings: 2,438 figures, 37 pixels differ, all at x 128 where the lists behind the walls end; settled at B1 (cut as the original draws).
+- Sprite memory: at most 10 people and beasts and 10 things on show; 80 of 128 patterns.
 - Time (measured, B1): the copier takes 173 to 588 T a line by width (8 to 40 pixels), 14,000-24,000 T for a figure's usual box, twice what the design thought; the hook's work fits in it. JNext, turns in 900 frames, original and build: five people 76 and 74, three people 216 and 218, spider room 223 and 230.
-- Interrupts: IM 2, 0xFDFD to 0x7ED8: counts frames (0x5B19) and plays the tune (0x99E3, port 0xFE at 0x9AAB) at 3.5 MHz always. The plotter turns interrupts off for each picture (0xA558 DI).
+- Interrupts: IM 2, 0xFDFD to 0x7ED8: counts frames (0x5B19) and plays the tune (port 0xFE) at 3.5 MHz always. The plotter turns interrupts off for each picture (0xA558 DI).
 - Room build: 0x8205: colours to black (0x8213), 32 strips of 32 x 48 (0x9DE1, through 0xA03C), colours on (0x8226). Hook 1 notes the figures; the sprites are made after the last strip and shown at 0x8226.
 - Hook memory: alt ROM image 1 at 0x2800, state page 21, data pages 40-55. 0xFA00-0xFBFF is the game's buffer.
 - Reads its own picture: no: both recordings run whole a second time with every figure picture zeroed: memory from 0x5B00 up equal but the pictures, the buffer (0xF8FC-0xFB9D) and dead stack bytes.
@@ -77,7 +77,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Rooms: not forced: two whole recordings, 83 entries. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
 - Clean scenery: possible: rooms from node lists: the ULA holds the room without figures all the time
 - Smooth redesign: no scrolling. Figures step 2 pixels every 3 frames or more; they could glide where nothing stands in front.
-- Blitter evaluation: CPU: 200 (part 1) to 390 (part 2) pattern bytes a frame on average in blocks of 128, below the crossover: 0.40 to 0.59 boxes a frame, 3.9 to 5.1 patterns a box, 22 at most; two thirds go out through a mask, byte by byte, which a transfer cannot do; the attributes are at most 220 bytes a switch, once a frame. The original's own copy to the screen (14,000 to 24,000 T a box) joins two half bytes into one, no plain copy either.
+- Blitter evaluation: CPU: 200 to 390 pattern bytes a frame on average in blocks of 128, below the crossover (at most 22 patterns a box); two thirds go out through a mask, byte by byte, which a transfer cannot do.
 - Draws 0xAA47, 0xAA5D, 0xAA73, 0xAAA6, 0xAABC, 0xAAD2, 0xAAE8, 0xA9FF, 0xAA15, 0xAB1C, 0xAB32, 0xAB48, 0xAB5E, 0xAB74, 0xA9CE: buffer to screen, by width, stays, with the clean room.
 - Draws 0xA561, 0xA585-0xA58B, 0xA5AF-0xA5BC, 0xA5E0-0xA5F3, 0xA617-0xA631, 0xA655-0xA675, 0xA699-0xA6C0, 0xA6E1-0xA70E, 0xA72E-0xA762, 0xA781-0xA7BB: nodes into the buffer, by width: figures: sprite; furniture and icons: stays.
 - Draws 0xA7FA-0xA803: buffer cleared, erases.
@@ -106,6 +106,8 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Pace start: 20-22:1; 110-206:X; 210-300:N
 - Pace keys: N, M, Z, X
 - Pace pass: 0x7E21
+- Pace third: quiet 0.8983: drift: screenshots of both, updates 20 to 580: one room, Jonathan at the same places, but the spiders elsewhere at each, and from update 100 the coffin fills in the original only (13eda9b7).
+- Pace same state: no keys keep the random movers alike (one dog room: dog elsewhere; quiet 0.982, whole run 2.3 % faster). State for state (both recordings, simulator) a box takes 165 T more of 46,584 (+0.35 %). Longest interrupt gap 101 against 81 ms: not explained, the runs differ.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-23, pace 0.9982 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 
