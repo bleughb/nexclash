@@ -86,6 +86,11 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Level changes 1 to 6 are proven in the simulator from a level sent to its end, not by playing a level through.
 - Level 6's end asks for a seventh block: it is dead code (no jump reaches it).
 
+## ROM bytes
+- The game reads ROM 1 as picture data: 933 addresses in the six recordings, within 0x0000-0x0368 and 0x3D00-0x3ECF. It reads no byte of ROM 0.
+- Image 1 differs from the 128K ROM 1 only at the tape entry (0x0556-0x0559), the hooks (from 0x3C5F) and the start-up's tail and registers; none is read
+  as data. The check "ROM image" holds this, with a planted fault (the 48K bytes at 0x004B).
+
 ## Lessons
 - [local: at the delivery test; cost 1 repair after the engine was called finished; the start file's loader is the release's own] failed: the level change from the start file's snapshot never began; every recording started from the other
   release, so no whole verify could see it. Cure: a delivery test that starts from the file built from.
@@ -97,6 +102,9 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   into the build's memory, as no hook writes there.
 - [local: at the unit cases; cost 1 repair; pictures that lie inside other pictures of this game] failed: a figure clipped at the top is drawn from the middle of its picture; the look-up took the wrong one
   until the entry had to fit the planes and begin a line. Only the unit cases showed it, no recording.
+- [local: at the ROM path check over the whole recordings; cost 1 repair pass; the game copies ROM bytes into its pictures] failed: the check took 0x004B and
+  0x004C for bytes the build had changed; they are the 128K ROM 1's own (6E 38), held against the 48K ROM only because the hooks stand in the keypad code's
+  tail. Cure: the record says so, and a check holds all of image 1 against the 128K ROM 1.
 
 ## Technique use
 - patch.clean-scenery: used
@@ -106,6 +114,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - 2026-12-29 design: parts, pieces and copy proven on level 1; levels 2 to 6 read by pattern.
 - 2026-12-30 engine built; six levels verified in whole in the simulator; level 1 and the level changes looked at on JNext; level 1 on OverSpec.
 - 2026-12-30 the engine's `auto` (verify, unit cases, planted faults, delivery from tape), notes, record; the loader of the start file's release served.
+- 2026-12-30 the ROM bytes the game reads held against the 128K ROM 1; the two known differences written into the record.
 
 ## Friction
 - reuse: [local: the model that reads parts from the original's registers was the base of the dot, order and colour checks] nothing to add

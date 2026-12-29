@@ -775,6 +775,22 @@ def unit_tests(patch, path, sample=1, enough=None, fast=8.0, rounds=1, moved=Fal
     return +c
 
 
+def rom_own(patch):
+    """The alternate ROM image 1 is the 128K's own ROM 1 but for the tape routine's entry and the hooks. The game copies ROM bytes to the
+    screen (0x004B, 0x004C among them: the ROM interrupt's call of the keypad code), so every other byte has to be the original's."""
+    from skoolkit import ROM128, read_bin_file
+    own = bytes(read_bin_file(ROM128[1], 16384))                                  # not-address: bytes of a ROM
+    img = patch.altrom_low[1] + patch.page
+    ours = set(range(ln.ROM_LOAD, ln.ROM_LOAD + 4))
+    at = patch.syms['ROM_ORG']
+    ours |= set(range(at, at + len(patch.rom_code)))
+    c = collections.Counter({'ROM bytes held against the 128K\'s ROM 1': len(own) - len(ours)})
+    wrong = ['%04X' % a for a in range(len(own)) if img[a] != own[a] and a not in ours]
+    if wrong:
+        c['ROM bytes not the ROM\'s own!'] = len(wrong)
+    return c, {'ROM bytes not the ROM\'s own': wrong}
+
+
 def negatives(tape):
     """[(name, a broken build, how it must be found: 'unit' or the recording)]: one for each hook, for each step of the drawing, and for the ground the game saves"""
     def P(**k):
@@ -795,6 +811,10 @@ def negatives(tape):
             ('a turned picture drawn as it was', P(poke={at('part.p_turn'): bytes(3)}), 'unit'),
             ('sprites a line too low', P(poke={at('tile.p_y', 1): bytes([(ln_y(y) + 1) & 255])}), 'unit'),
             ('R is one off behind a part', P(poke={at([k for k in y if k.endswith('.p_r')][0], 1): b'\x6c'}), 'unit')]
+    low = P()
+    page, held = low.altrom_low
+    low.altrom_low = page, held[:0x4B] + b'\xbf\x02' + held[0x4D:]                           # not-address: the 48K ROM's operand
+    out.append(('the ROM\'s two bytes at 0x004B put back wrong', low, 'rom'))
     return out
 
 
@@ -806,7 +826,9 @@ def planted(tape, path, level1, say=print, only=None):
         if only and only not in name:
             continue
         level1(patch)
-        if how == 'unit':
+        if how == 'rom':
+            c, ex = rom_own(patch)
+        elif how == 'unit':
             c, ex = unit_tests(patch, path, sample=7, enough=1), UNIT_EX
         elif how == 'again':
             c, ex = unit_tests(patch, path, sample=40, enough=1, rounds=3), UNIT_EX

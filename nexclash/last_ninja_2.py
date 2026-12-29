@@ -582,6 +582,11 @@ def auto(a, z80, name, out, say):
     ok = ok and not bad
     say('Delivery  : %s -> %s (%.0f s)' % (', '.join('%s %d' % kv for kv in sorted(c.items())), 'FAILED' if bad else 'PASSED', time.time() - t))
 
+    c, ex = ck.rom_own(patch)
+    bad = [k for k in c if k.endswith('!')]
+    ok = ok and not bad
+    say('ROM image : %s -> %s' % (', '.join('%s %d' % kv for kv in sorted(c.items())), 'FAILED %s' % str(ex)[:200] if bad else 'PASSED'))
+
     levels = [level_of(r) for r in rzxs]
     tally = lookcheck.Own(), spritecheck.Passes()
     cells, drawn = [0, 0], collections.Counter()

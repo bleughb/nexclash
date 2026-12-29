@@ -116,6 +116,20 @@
   }
  },
  "repro": [],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0556",
+   "to": "0x0559",
+   "why": "the ROM's tape routine entry: the build puts its own way in there, which gives the game the next level from the level blocks in memory instead of reading the tape; it is run only for that, and no recording reads these four bytes as data"
+  },
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the build holds the 128K ROM 1's own bytes here (6E 38, its interrupt's call of the keypad code), which is what the original 128K gives the game when it copies ROM bytes into a picture; the check compares these two with the 48K ROM's bytes only because the hooks stand in the tail of the keypad code, which no recording reads. The check 'ROM image' holds every byte of image 1 outside the tape entry and the hooks against the 128K ROM 1, and a planted fault with the 48K bytes there is caught"
+  }
+ ],
  "status": {
   "title": "Last Ninja 2 (128K)",
   "engine_col": "last_ninja_2 (last_ninja_2.md)",
