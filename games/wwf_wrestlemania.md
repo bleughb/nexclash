@@ -41,7 +41,8 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Player figure: not told: the player's record is 0x8BFE; the keys move it in every match of the recording.
 - Figure outline: mask: the game's own ring, one dot up, down, left, right, black; option `No figure outlines`.
 - Masks: the game's own; gaps between arms and legs stay open as in the original.
-- Player colour: chosen ink 6, bright 0: the brief of this build (not the owner), 2026-12-30, "tan player, blue opponent"; the build uses Next tan (6,4,3 of 7), ink 6 is only the nearest Spectrum name. The original draws every wrestler alike, white (0x47) with black lines, so no wrestler has a colour of his own.
+- Player colour: chosen ink 6, bright 0: owner, 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"; tan is Next (6,4,3 of 7), ink 6 only the nearest Spectrum name. The original draws every wrestler alike, white (0x47) with black lines: none has a colour of his own.
+- Colours kept: #DB926D, #6D4924, #92B6DB, #494992: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
 - Figure colours: player tan with a brown shade, opponent pale blue with a dark blue shade; the black drawn inside a wrestler takes the shade, so trunks and
   boots that are black in the original are dark blue. One colour a wrestler, taken from the bank he is drawn from, never from the screen.
 - One picture with two bodies: a rare hold is drawn by the game as one picture of the player's set. Both bodies are tan there (14 passes in match 3).
