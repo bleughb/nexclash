@@ -13,6 +13,11 @@
    "stop": "original: N never ran in N frames after the start keys"
   },
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item h"
+  },
+  {
    "n": 1,
    "stage": "A1",
    "stop": "`- Figure outline:` line needed in the Patch plan"
@@ -26,11 +31,6 @@
    "n": 1,
    "stage": "B1",
    "stop": "look: look fault, item g"
-  },
-  {
-   "n": 1,
-   "stage": "B1",
-   "stop": "look: look fault, item h"
   }
  ]
 }
