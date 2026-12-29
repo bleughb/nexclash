@@ -3,7 +3,9 @@
 Techniques: none (no card applied as a recipe: the copy to the screen takes its rows from the game's own clean copy; ready-made sprites)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: technician_ted.z80, technician_ted.rzx (130,755 frames).
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Inputs: technician_ted.z80, technician_ted.rzx (130,755 frames).
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K, PC 0xC062 (RAM), IM 1, DI, SP 0x5BFB (printer buffer), border 1; BASIC line RANDOMIZE USR 24114. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default); SP in the printer buffer so the 0x5B00 strategy is unavailable.
@@ -61,6 +63,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Inputs: technician_ted.z80,
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0006); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 193 of 194 pictures worked out with no dot of our own, 1.0 s at start-up. Not solved: the prize, which the game joins from two tables by XOR; its picture is carried.
 - [local: a start key pressed before the title looks] failed: a build that "never starts" in the emulator was only slower to boot than the key was held;
   cost: one lost attempt. Sign: the plain build plays, interrupts stay 0, the game's title waits with interrupts off: measure the boot in frames first.
 - [local: a clean copy beside the work buffer] worked: a game that composes in a work buffer beside a clean copy needs no hook on its copy to
