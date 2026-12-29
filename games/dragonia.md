@@ -55,7 +55,9 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 - Pace pass: 0xBDE3
 
 ## Results
-- Pictures 17, 18 and 19 (bank 0: 0xCFF0, 0xD0E0, 0xD1D0) are drawn: the companion slot shows them in the recording (frames 8761 on).
+- Pictures 17, 18 and 19 (bank 0: 0xCFF0, 0xD0E0, 0xD1D0) are drawn: the companion slot shows them in the recording (frames 8761 on). They are also drawn from frame 2363 on.
+- Bank 0's pictures 17-19 stand at addresses inside the collapse's three of bank 7 (0xCFEB on): a picture's bank goes by
+  the picture, not by an address range. The build had made these three from bank 7, and a wrong mummy showed.
 
 ## Hardware checklist
 1. Hero and companion walk with whole black outlines in dark white rings, no dots left behind them.
@@ -66,6 +68,7 @@ falls to NextZXOS). The build copies the hero's save buffer back to the screen a
 ## Lessons
 - [local: at the build; cost 1 run] worked: keeping the drawer and taking out only its store leaves registers, buffers and timing with the game.
 - [kb lesson.nop-stores-keep-timing: the drawer's one store]
+- [local: at the whole verify; cost 1 run] failed: a check that reads the wanted picture through the build's own bank choice; it reads the paged memory of the draw now.
 
 ## Friction
 - reuse: [local: the scaffolding came from other engines of the same shape]

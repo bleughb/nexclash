@@ -75,8 +75,9 @@ def is_dragonia(snap):
 
 
 def place(a):
-    """A picture's (bank, offset)"""
-    return (7 if FALL <= a < FALL + 3 * STEP else 0, a - FIRST)
+    """A picture's (bank, offset). By the picture, not by a range of addresses: bank 0's pictures 17-19 stand at addresses
+    inside the collapse's three of bank 7."""
+    return (7 if a in PICTURES[45:] else 0, a - FIRST)
 
 
 def dots(data, outline=True, paint=None):
@@ -216,6 +217,16 @@ class Patch:
             pats.setdefault(b, bytearray(BANK))[o:o + PICLEN] = patterns(box)
         self.extra_banks = {PG_HOOK // 2: self.code.ljust(BANK, b'\0'), ROM_PAGE // 2: self.page + self.altrom_low[1]}
         self.extra_banks.update({b: bytes(v) for b, v in pats.items()})
+
+    def plant_wrong_bank(self):
+        """Negative control: pictures 17-19 made from bank 7 at their addresses, patterns and wanted boxes alike"""
+        for n in (17, 18, 19):
+            off = PICTURES[n] - FIRST
+            self.boxes[n] = dots(self.ram[7][off:off + STEP], self.outline)
+            b, o = dest(n)
+            have = bytearray(self.extra_banks[b])
+            have[o:o + PICLEN] = patterns(self.boxes[n])
+            self.extra_banks[b] = bytes(have)
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
@@ -495,16 +506,19 @@ class Checker:
         scr = after[SCREEN:SCREEN + 6912]               # not-address: the screen
         bits = np.unpackbits(np.frombuffer(bytes(scr[screen_at(LINE_PIC + y, col + k)] for y in range(LINES) for k in range(3)),
                                            np.uint8).reshape(LINES, 3), axis=1).astype(bool)
-        bank0, off = place(a)
-        data = self.patch.ram[bank0][off:off + STEP]
-        ink = np.unpackbits(np.frombuffer(data[:120], np.uint8).reshape(LINES, 3), axis=1).astype(bool)
+        # the picture is read where the original's drawer reads it (the paged memory of this draw), never through place()
+        data = bytes(mem[a:a + STEP // 2])
+        ink = np.unpackbits(np.frombuffer(data, np.uint8).reshape(LINES, 3), axis=1).astype(bool)
         for k in range(3):
             if shut[k]:
                 ink[:, 8 * k:8 * k + 8] = False
         ink = ink & bits
         body = have[1:41, 2:26] == first + BODY
         spot = lambda d: {(int(xx) + col * 8, int(yy) + LINE_PIC) for yy, xx in np.argwhere(d)}      # noqa: E731
-        self.own.add(self.frame, KINDS[KIND_OF[n]], spot(body), spot(ink), screen=bytes(scr) if self.c['draws'] % 200 == 1 else None)
+        lost, added = self.own.add(self.frame, KINDS[KIND_OF[n]], spot(body), spot(ink),
+                                   screen=bytes(scr) if self.c['draws'] % 200 == 1 else None)
+        if lost or added:
+            self.fail('the figure is not the original\'s dots', (hex(a), col, len(lost), len(added)))
         self.shown[slot] = (col, np.argwhere(ink))
         self.seen.add(self.frame, {slot}, {slot} if body.any() or not ink.any() else set())
 
@@ -653,7 +667,7 @@ def negative_patches():
     return [('no column cut', Patch(poke={'h_cut': b'\xc9'})), ('a leaving figure stays', Patch(poke={'h_restore': b'\xc9'})),
             ('no sprites off at a clear', Patch(poke={'h_over': b'\xc9'})), ('a far redraw takes a figure off', Patch(poke={'neg_far': b'\x00'})), ('no sprite', Patch(poke={'h_draw': b'\xc9'})),
             ('the figure also goes to the screen', Patch(poke={'neg_store': b'\x3e\x12'})),
-            ('IX lost', Patch(poke={'neg_ix': b'\x33\x33'}))]
+            ('IX lost', Patch(poke={'neg_ix': b'\x33\x33'})), ('pictures from the wrong bank', Patch())]
 
 
 def build(z80, out, name, say=print):
@@ -715,6 +729,8 @@ def auto(a, z80, name, out, say):
                 copy_of = __import__('copy').deepcopy(chk.patch.__dict__)
                 p.ram, p.boxes, p.extra_banks = copy_of['ram'], copy_of['boxes'], dict(copy_of['extra_banks'], **{})
                 p.extra_banks[PG_HOOK // 2] = p.code.ljust(BANK, b'\0')
+                if n == 'pictures from the wrong bank':
+                    p.plant_wrong_bank()
                 bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
                 outcomes[n] = bool(bad)
                 say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
