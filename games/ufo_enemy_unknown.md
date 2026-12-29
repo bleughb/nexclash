@@ -54,6 +54,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 
 ## Stage log
 - 2026-12-29: plain build (disk from memory, card), figures on Layer 2, the checks in the engine, the disk as an input of `auto`.
+- 2026-12-30: on two emulators, from the build's own menus, plain beside build and outline build: a weapon bought, a battle begun, the world map after leaving it. On one of them: saved ("exit/save"), then loaded at the start question: the money came back.
 - 2026-12-30: main merged (disk input), blasts a smoke grey, notes in the runner's forms.
 - 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
 
@@ -64,6 +65,9 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 - [local: at the unit cases; cost 5 runs; forced cases on the compiled simulator] failed: a bank changed from Python was not seen by the compiled core; a copy of the machine after the change sees it.
 - [local: at the unit cases; cost 3 runs; a planted fault must be where it shows] failed: two faults were missed because the first tiles collected were empty and the cursor stood outside the view.
 - [local: at the ROM path check; cost 1 rebuild; a start-up tail in the screen] failed: hidden bytes of the screen are still read by the game; worked: the tail run from the alt ROM (patch.tail_addr = patch.tail_in_rom).
+
+- [local: at the emulator looks; cost 3 runs; a game driven by a pointer] worked: the pointer set by a memory write (map and battle keep their own) and fire by its key reach a battle from the menus on two emulators, at the same frames.
+- [local: at the save test; cost 3 runs] failed: the game's "remember game" only keeps a slot in memory; worked: "exit/save" writes the file to the card.
 
 ## Friction
 - reuse: [local: the frame of the gauntlet_iii_the_final_quest engine]
