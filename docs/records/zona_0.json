@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 5,
-  "note": "auto: original and build from the same state at every patched place (registers with R, memory, T); at every copy the sprites over the screen against the original's screen; 1,502 unit cases; 15 planted faults; the map change by the game's own keys through all 15 zones"
+  "note": "auto: original and build from the same state at every patched place (registers with R, memory, T); at every copy the sprites and the light trails over the screen against the original's screen, each trail's hue against the vehicle whose own write laid the piece; 1,774 unit cases, the option's build too; 22 planted faults; the map change by the game's own keys through all 15 zones"
  },
  "outputs": {
   "plain": {
@@ -60,18 +60,22 @@
   },
   "sprites": {
    "file": "zona_0_sprites.nex",
-   "md5": "fc7ca66ac3b756e21fc6b7ebd8e45366"
+   "md5": "87c4a4aad3b3798695bfadf31dd60b54"
   },
   "nooutline": {
    "file": "zona_0_nooutline.nex",
-   "md5": "e890a5135780ca0a26bee71aa2444833"
+   "md5": "8dd56d9b0d3b1a2e6ded4a670193cab6"
+  },
+  "plaintrails": {
+   "file": "zona_0_plain_trails.nex",
+   "md5": "f4b95dd40a6f5e45671524a2eceef850"
   }
  },
  "repro": [],
  "status": {
   "title": "Zona 0 (128K)",
   "engine_col": "zona_0 (zona_0.md)",
-  "build": "zona_0_sprites.nex (car, enemies, blasts and orb as coloured sprites with a black outline; option: no figure outlines)",
+  "build": "zona_0_sprites.nex (car, enemies, blasts and orb as coloured sprites with a black outline, light trails in a faint hue of their vehicle; options: no figure outlines, plain light trails)",
   "software": "Built 2026-12-30; checks in the simulator.",
   "hardware": "Not tested.",
   "next": "Emulator runs, then a hardware round."
@@ -86,7 +90,7 @@
     "games/zona_0.md#patch-plan-standard-4-5"
    ],
    "coverage": "the whole recording, 775 passes",
-   "result": "a pass takes what the original's takes: 0.9999 in the simulator"
+   "result": "a pass takes what the original's takes: 0.9998 in the simulator"
   },
   "dependencies": {
    "evidence": [
@@ -99,10 +103,11 @@
   "next_experiment": "hardware: play, zone end, map change"
  },
  "built_from": {
-  "sources": "7ff21f7b2c2e8dc1",
+  "sources": "6a2381a9d8dc80fa",
   "outputs": {
-   "sprites": "fc7ca66ac3b756e21fc6b7ebd8e45366",
-   "nooutline": "e890a5135780ca0a26bee71aa2444833"
+   "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
+   "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
+   "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
   }
  }
 }

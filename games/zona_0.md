@@ -77,6 +77,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Trails: dots: the wall's dots only; the floor's line in the same cell stays white. The small map stays the game's own.
 - Trails: memory: bank 7's first page, the one the Next can show a tilemap from. The map pack that stood there goes to bank 6, which the game never uses: one byte of its table of banks (0xCDC2, copied to 0x5E3E). The pictures are made at start-up from the game's own tiles and a mask.
 - Trails: time: about 4,500 T a pass, taken off the game's wait; what the wait cannot give (the beeper's mode, screens full of trails) the second half of the copy gives back at 28 MHz.
+- Trails: checks: at every copy each trail dot lies on a dot of the original's field, and its hue is that of the vehicle whose own write laid the piece (noted at the eleven writes, not read from the number the hook uses). Whole recording: 1,304,304 dots in 784 pictures, no difference; vehicles 0-3 seen, 4 and 5 in the unit cases only.
 - Trails: colours: player #DAB6DA, rivals #B6DAB6 beside the field's white; a stronger pair (#DA91DA, #91DA91) was drawn beside it and left out. Entry 1 of each vehicle's sixteen; 2-15 free for painting.
 - Default 1: met: every figure the drawer gets is a sprite
 - Default 2: met: field, walls, panel, small map and texts stay the game's own screen; the trails' dots get their hue over it
