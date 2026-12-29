@@ -57,15 +57,15 @@
   },
   "sprites": {
    "file": "wheelie_sprites.nex",
-   "md5": "d14c09813be00e72872d4f71219a3e26"
+   "md5": "303da78b04cdd74319b1bbf0ceeafe3c"
   }
  },
  "repro": [],
  "status": {
   "title": "Wheelie (48K)",
   "engine_col": "wheelie (wheelie.md)",
-  "build": "wheelie_sprites.nex (the figures as sprites over the bare landscape; option: no outlines)",
-  "software": "Rebuilt 2026-12-28; the whole verify of this build is owed.",
+  "build": "1.1: wheelie_sprites.nex (the figures as sprites, their pictures made at start-up from the game, over the bare landscape; option: no outlines)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, then a hardware round."
  },
@@ -109,7 +109,7 @@
  "built_from": {
   "sources": "ca0d3703682d59ea",
   "outputs": {
-   "sprites": "d14c09813be00e72872d4f71219a3e26"
+   "sprites": "303da78b04cdd74319b1bbf0ceeafe3c"
   }
  },
  "checked": {
@@ -178,56 +178,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "d14c09813be00e72872d4f71219a3e26",
+  "build": "303da78b04cdd74319b1bbf0ceeafe3c",
   "pace": 0.9999,
   "how": "the pace step of its B2 check (simulator; emulator 1.0000)",
   "date": "2026-12-28"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-28",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required"
-   ],
-   "build": "d14c09813be00e72872d4f71219a3e26",
-   "date": "2026-12-28",
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "player-colour": "4 of 4 figures shown have it (dark white, the game's own), not confirmed as the player: look",
-    "outline-default-on": "the notes have no `- Figure outline:` line",
-    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it"
-   },
-   "pace": 0.9999,
-   "b2": "2026-12-28"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "d14c09813be00e72872d4f71219a3e26",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-28",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -299,5 +253,63 @@
    "figure": 0,
    "original": 1196155
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required"
+   ],
+   "build": "303da78b04cdd74319b1bbf0ceeafe3c",
+   "date": "2026-12-28",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (dark white, the game's own), not confirmed as the player: look",
+    "outline-default-on": "the notes have no `- Figure outline:` line",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d14c09813be00e72872d4f71219a3e26",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "303da78b04cdd74319b1bbf0ceeafe3c",
+    "note": "the sprite pictures are made at start-up from the game"
+   }
+  ]
+ },
+ "carried": {
+  "build": "303da78b04cdd74319b1bbf0ceeafe3c",
+  "pictures": 0,
+  "copies": 96,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

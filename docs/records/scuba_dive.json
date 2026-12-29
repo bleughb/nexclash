@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "scuba_dive_sprites.nex",
-   "md5": "bcce324dec3a98a06d4f846b82580962"
+   "md5": "f6270a0d2c107f2091f63e6ad8622990"
   }
  },
  "repro": [],
  "status": {
   "title": "Scuba Dive (48K)",
   "engine_col": "scuba_dive (scuba_dive.md)",
-  "build": "scuba_dive_sprites.nex (diver, creatures, boat and octopus as ready-made solid sprites in front of the unchanged screen, the plot and diver routines at 28 MHz in paced windows)",
-  "software": "In progress: rebuilt 2026-12-28, the whole verify is still to run",
+  "build": "1.1: scuba_dive_sprites.nex (diver, creatures, boat and octopus as ready-made solid sprites, their pictures made at start-up from the game, in front of the unchanged screen, the plot and diver routines at 28 MHz in paced windows)",
+  "software": "1.1, pictures made at start-up from the game: rebuilt and a short verify (first 2000 frames) in the simulator, JNext and OverSpec pictures of this build taken beside the 1.0 one; the whole verify is owed.",
   "hardware": "Not tested.",
   "next": "The whole verify, emulator pictures, the check, then a hardware round."
  },
@@ -130,7 +130,7 @@
  "built_from": {
   "sources": "91ec0b5449e2a78c",
   "outputs": {
-   "sprites": "bcce324dec3a98a06d4f846b82580962"
+   "sprites": "f6270a0d2c107f2091f63e6ad8622990"
   }
  },
  "checked": {
@@ -202,61 +202,10 @@
   "via": "registered"
  },
  "speed": {
-  "build": "bcce324dec3a98a06d4f846b82580962",
+  "build": "f6270a0d2c107f2091f63e6ad8622990",
   "pace": 1.0068,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-28",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "bcce324dec3a98a06d4f846b82580962",
-   "date": "2026-12-28",
-   "not_met": {
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
-    "player-colour": "4 of 14 figures shown have it (ink 6, bright 0, the game's own), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
-    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
-   },
-   "pace": 1.0068,
-   "b2": "2026-12-28"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "bcce324dec3a98a06d4f846b82580962",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-28",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -326,5 +275,68 @@
    "figure": 0,
    "original": 51078
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-28",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f6270a0d2c107f2091f63e6ad8622990",
+   "date": "2026-12-28",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
+    "player-colour": "4 of 14 figures shown have it (ink 6, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 61, (67, 48): look there)",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 310) at (67, 59))"
+   },
+   "pace": 1.0068,
+   "b2": "2026-12-28"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "bcce324dec3a98a06d4f846b82580962",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-28",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": "2026-12-29",
+    "build": "f6270a0d2c107f2091f63e6ad8622990",
+    "note": "the sprite pictures are made at start-up from the game"
+   }
+  ]
+ },
+ "carried": {
+  "build": "f6270a0d2c107f2091f63e6ad8622990",
+  "pictures": 2048,
+  "copies": 238,
+  "notice": "Pictures: made from your own copy of the game when it starts. Carries 2286 bytes made from the game."
  }
 }
