@@ -2509,6 +2509,10 @@ def tools_check(src, ci=False):
     vbad = side.call(saveblocks.selfcheck)
     print('%-4s tools: the game\'s own load and save blocks%s' % ('OK' if not vbad else 'FAIL', '' if not vbad else ' (%s)' % str(vbad)[:200]))
     cbad += len(vbad)
+    from nexclash import rom48                  # nothing of a build on a ROM byte a 48K reads
+    mbad = rom48.selfcheck()
+    print('%-4s tools: ROM reads of a 48K run%s' % ('OK' if not mbad else 'FAIL', '' if not mbad else ' (%s)' % str(mbad)[:200]))
+    cbad += len(mbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

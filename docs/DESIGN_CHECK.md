@@ -85,7 +85,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 | names | no site name begins another one | yes |
 | sheet | every picture decodes to something: identity.png. Every picture a draw gives is listed: a listed address never drawn inside a drawn one is a wrong address. With a `model` (`check` or `shape`): an unlisted value beside listed ones of the same draw is CANNOT SAY; a draw that gives no picture address at all is the model's | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
-| free | free memory is never read, written or run; none of it, and no hook, in a block the game loads or saves itself (`"save_blocks": "why"` when looked at) | yes |
+| free | free memory is never read, written or run (ROM bytes of a 48K game on a 128K recording: in a 48K run too); none of it, and no hook, in a block the game loads or saves itself (`"save_blocks": "why"` when looked at) | yes |
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
 | neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |

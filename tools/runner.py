@@ -6544,6 +6544,19 @@ def _save_blocks(ctx, nexes):
     return 'PASS', 'nothing of the build in: %s' % '; '.join(said[:4]) if said else 'the code shows no load or save'
 
 
+def _rom48_reads(ctx, nexes):
+    """precheck's step: (verdict, text) - a 48K run reads none of the ROM bytes the build holds (nexclash/rom48.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import rom48
+    try:
+        faults = rom48.check(ctx['run']['snapshot'], *nexes)
+    except Exception as e:                               # a .nex the simulator cannot start
+        return 'SKIP', 'not run: %s' % str(e)[:200]
+    if faults:
+        return 'FAIL', '%s. See it: the build on a 48K, or the game\'s own machine test' % '; '.join(faults[:3])
+    return 'PASS', 'none read (a 128K that does not stand as a 48K is not asked)'
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6614,6 +6627,7 @@ def cmd_precheck(a, stages):
             nexes, sprites = [], []
     if sprites and run.get('snapshot'):
         put('load and save blocks', *_save_blocks(ctx, nexes))
+        put('ROM read by a 48K', *_rom48_reads(ctx, sprites))
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         if ctx.get('verify_folder'):                         # B2's tests of the verify run's own reports

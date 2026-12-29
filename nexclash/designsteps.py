@@ -10,7 +10,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, liveness, saveblocks
+from . import designsim as sim, liveness, rom48, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -286,6 +286,11 @@ def step_free(d, plant):
     for line in saved(c_, runs[0][2]):
         bad = True
         out.append(line)
+    low = [a for g in claim for lo, hi, _ in (spans(g),) if hi < 0x4000 for a in range(lo, hi + 1)]
+    if low and rom48.paged_as_48k(runs[0][2]):          # a 128K recording of a 48K game: ask a 48K run too
+        for line in rom48.hits(rom48.reads(runs[0][2]), low, 'free ROM byte'):
+            bad = True
+            out.append(line)
     return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
 
