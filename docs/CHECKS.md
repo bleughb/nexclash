@@ -47,7 +47,6 @@ profiler and picks the commonest once-per-update count (slower, ~1 min). Warns b
 build faster than the original misses the ORIGINAL target too), on a gap 5 ms over the original's, and on
 lost interrupts (BULK.md). ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
-Three Weeks, plain .nex control: slow hooks **+11.38%**, the approved build **+0.05%**.
 
 ## flicker: every video frame (plan 11)
 `python -m nexclash.flicker BUILD.nex --original PLAIN.nex --profile P.json --from F --frames 300`
@@ -59,15 +58,20 @@ changes per game update above the original's, attribute cells that change for on
 Atac's red doors), one-frame picture transients. strip.png: flagged frames + neighbours. Frames missing / JNext failed:
 NOT MEASURED / INCOMPLETE. Figures on Layer 2 (since 1.5.0; such a game's earlier pass proves nothing): out of step, and gone for up to
 10 frames and back; give `--original` and the probe: what the original does at the same game progress is left out.
-"0 figures seen: this check proves nothing" (looksheet too): move the window. Page and the Curse of the Pharaoh
-(6763c47a, frames 230-349): 4 figures, clean; the overlay off for one frame, or ten alternate ones: each named.
-Nightshade walk (plain .nex at 1.12 changes an update): the blink build **6 out of step, 2 vanished, 2.62**; the fix **0, 0, 1.00**.
+"0 figures seen: this check proves nothing" (looksheet too): move the window.
 
 ## windowcheck: figures at windows, both ways (simulator)
 `python -m nexclash.windowcheck GAME.z80 BUILD.nex --rzx REC.rzx --notes games/<game>.md --out DIR`: at a window over a figure,
 what the original overwrote must not show, what it left must. The notes line `- Figure plotters:` and the limits: the
 module's head. NOT REACHED is no pass: record each window opened. `--gate` (B1; `--released`: warns) also fails on code
 that draws over a standing figure until `- Drawn over figures:` names it.
+
+## standcheck: sprites left on, or wrongly off (simulator)
+`python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: needs no notes line; judges by the original's screen alone, at EVERY
+frame of up to 8 windows round the recording's biggest, unlike picture changes (clear, box, death, level). `left over`: the sprite stands and what
+the original had under it is gone. `hidden`: the original shows the figure, the build does not. The precheck runs it (`look/stand`: original | build).
+**A warning for now.** @@NUMBERS@@
+A released game never fails: those at risk are in docs/stand_open.json.
 
 ## beamcheck: what the television shows (advisory)
 `python -m nexclash.beamcheck` (arguments as windowcheck's): figures shown half moved, halves apart, late, or left on a new
@@ -81,8 +85,7 @@ figures, or `--scenery`), beside a copy with the flags drawn. CUT: two colours m
 column for 3+ pixels with a flat area on each side (parts should follow the drawn lines: plan 19). VANISH:
 a non-black colour with a contrast ratio to black under 1.6. RIM: a white outline round an inside that is
 not white (plan 21). looksheet.json lists each figure's colours and flags.
-Nightshade Enhanced: the earlier part maps (8983d5d7) flag every back view, the hood cut straight into the tunic; the
-drawn-region maps (b8c3754c) do not. Small cuts: judge them on the sheet. The painter (docs/COLOURS.md PAINTER) runs it on
+Small cuts: judge them on the sheet. The painter (docs/COLOURS.md PAINTER) runs it on
 every painted sheet and merges away any colour boundary that would be a CUT.
 
 ## Coverage: recordings and soak profiles that visit everything (plan 9)
@@ -98,5 +101,3 @@ A menu the profile never answers shows as a wait in both runs: answer it in the 
 - Pace and flicker are verify cards: list them in the record's `techniques` (phases []) with a `results`
   entry each (status pass, or partial with the explained warnings; scope = frames / updates, profile).
 - A warning is not a failure: explain it (a menu wait, an intentional pace wait) or fix the build.
-
-The sample results above: JNext 1.1.104, 2026-11-04, Jon's local builds (pilot run folders), not hardware.

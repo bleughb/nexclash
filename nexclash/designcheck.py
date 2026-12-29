@@ -22,7 +22,7 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_ready, designsteps
+from . import designfile, designsim as sim, designstep_ready, designstep_wipes, designsteps
 
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -200,6 +200,14 @@ def informs(step, path):
         return field is not None and field in json.load(f)
 
 
+def warns(step, today=None):
+    """A step that is still a warning (its file's STRICT_FROM is empty or a day to come): said, and it stops nothing."""
+    if step not in own_files():
+        return False
+    day = getattr(importlib.import_module('nexclash.designstep_' + step), 'STRICT_FROM', None)
+    return day is not None and (not day or (today or time.strftime('%Y-%m-%d')) < day)
+
+
 def answered(notes, step):
     """The notes' own words on a step that cannot say, or ''"""
     m = re.search(r'^- %s %s:[ \t]*(\S.*)$' % (NOTE, re.escape(step)), notes, re.M)
@@ -244,17 +252,17 @@ def stage(folder, notes, recordings, tell, snapshot=None):
         with open(kept, 'w', encoding='utf-8') as f:
             json.dump(was, f, indent=1)
     for s, ok, text in was['rows']:
-        tell('%s %s: %s' % (WORDS[ok], s, text[:300]))
+        tell('%s%s %s: %s' % ('' if ok or not warns(s) else 'a warning, no stop: ', WORDS[ok], s, text[:300]))
     with open(path, encoding='utf-8') as f:
         start = json.load(f).get('start')
     if start and not re.search(r'^- Pace start:', notes, re.M):       # the build's look, speed test and emulator runs begin with the same keys
         tell('for the notes: `- Pace start: %s`' % (start if isinstance(start, str) else start['keys']))
     if was['missing']:
         return 'the design is not ready, it lacks: ' + '; '.join(was['missing'])
-    bad = [s for s, ok, _ in was['rows'] if ok is False]
+    bad = [s for s, ok, _ in was['rows'] if ok is False and not warns(s)]
     if bad:
         return 'FAULT in %s (design/check/STEP.txt): change the design, not the check' % ', '.join(bad)
-    silent = [s for s, ok, _ in was['rows'] if ok is None and not answered(notes, s) and not informs(s, path)]
+    silent = [s for s, ok, _ in was['rows'] if ok is None and not answered(notes, s) and not informs(s, path) and not warns(s)]
     if silent:
         return 'the check cannot say %s: look yourself and write `- %s %s: <what you found and where>` in the notes, a line for each' % (
             ', '.join(silent), NOTE, silent[0])
@@ -639,7 +647,7 @@ def _figures_check(folder, design):
 
     def ask(step, value, plant=False):
         with open(path, 'w', encoding='utf-8') as f:
-            json.dump(dict(q, **({} if value is None else {step: value})), f)
+            json.dump(dict(q, **({} if value is None else {'hidden' if step == 'wipes' else step: value})), f)
         d = Run(designfile.read(path, [rec]), os.path.join(folder, 'figures'), lambda s: None)
         d.step(step, plant)
         return d.results[-1][1], d.results[-1][2]
@@ -652,11 +660,17 @@ def _figures_check(folder, design):
             ('hidden', 'the wipe declared', {hex(wipe): 'wiped'}, False, True, 'declared'),
             ('hidden', 'the wipe not declared', {}, False, False, '0x%04X' % wipe),
             ('hidden', 'its plant', {hex(wipe): 'wiped'}, True, True, 'CAUGHT'),
-            ('hidden', 'no "hidden"', None, False, None, 'no "hidden"')):
+            ('hidden', 'no "hidden"', None, False, None, 'no "hidden"'),
+            ('wipes', 'the wipe answered', {hex(wipe): 'the sprite goes off'}, False, True, 'each answered'),
+            ('wipes', 'the wipe not answered', {}, False, False, '0x%04X (seen: off at once x1' % wipe),
+            ('wipes', 'an answer that is no answer', {hex(wipe): 'looked at'}, False, False, 'neither off, cut nor stays'),
+            ('wipes', 'the figure goes, the text says it stays', {hex(wipe): 'the sprite stays'}, False, False, 'the text says stays'),
+            ('wipes', 'its plant', {hex(wipe): 'off'}, True, True, 'CAUGHT'),
+            ('wipes', 'no "hidden"', None, False, None, 'no "hidden"')):
         got = ask(step, value, plant)
         if got[0] is not ok or word not in got[1]:
             bad.append('designcheck: %s, %s: %s' % (step, what, got))
-    return bad
+    return bad + designstep_wipes.selfcheck()
 
 
 def _strips_check(folder, design):

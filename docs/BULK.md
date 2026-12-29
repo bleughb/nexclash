@@ -277,7 +277,8 @@ is needed; no sprite or room fault is reported then); no sprite was ever shown (
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
 Between the moments the look reads its two runs frame by frame, second screen and Layer 2 as shown. Item b also fails on a room change shown
 wrong for two frames or more (one room's dots in the other's colours, a figure of the old room left in the new: `nexclash/roomshown.py`,
-look/room_change.png; `- Room change: kept: <reason>`). Item d is not judged while the original hides part of a figure behind scenery and our
+look/room_change.png; `- Room change: kept: <reason>`). The precheck's row `sprites left on or off` (nexclash/standcheck.py, docs/CHECKS.md) plays the
+recording round every kind of clear, box, death and level change in both builds at every frame; a warning for now: look at look/stand. Item d is not judged while the original hides part of a figure behind scenery and our
 sprite shows it (`nexclash/hiddendots.py`, look/front_scenery.png): cut it, or `- Front scenery: <figure, place: why it is right>`. Neither sees
 a room the two runs do not both reach, or a screen that scrolls; a `LOOK NOTE` says so.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without

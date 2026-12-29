@@ -2213,6 +2213,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
           'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
               'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    from nexclash import standcheck as _stc
+    stb = side.call(_stc.selfcheck)
+    print('%-4s tools: standcheck (sprites left on, or wrongly off) on the same made-up box: quiet on the build that clips, each fault of the '
+          'other two found from the original\'s screen alone; a warning until its day, never a stop for a released game%s' % (
+              'OK' if not stb else 'FAIL', '' if not stb else ' (%s)' % stb[:3]))
+    wcb = wcb + stb
     from nexclash import beamcheck as _bc
     bcb = _bc.selfcheck()
     print('%-4s tools: beamcheck on a made-up figure of two parts: set together it passes; its second part set after or in the beam, or '

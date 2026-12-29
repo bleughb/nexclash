@@ -6448,6 +6448,24 @@ def _paging_row(ctx, nexes):
     return ('WARN', 'not judged: the start test stopped early for ' + ', '.join(unrun)) if unrun else None
 
 
+def _stand_row(ctx, sprites):
+    """-> (PASS | WARN | FAIL, line): sprites left on, or wrongly off, at every frame of some windows (nexclash/standcheck.py). A FAIL only
+    for a new game from the day its STRICT_FROM names."""
+    sys.path.insert(0, ROOT)
+    from nexclash import standcheck
+    rzx = ctx['run'].get('rzx')
+    if not rzx or not os.path.exists(rzx):
+        return 'WARN', 'not judged: no recording; look at each window, wipe, death and level change yourself'
+    out = os.path.join(ctx['rundir'], 'look', 'stand')
+    r = _figure_run([sys.executable, '-m', 'nexclash.standcheck', build_snapshot(ctx), sprites[0], '--rzx', rzx, '--out', out, '--json', out + '.json'])
+    if r.returncode not in (0, 1, 2) or not os.path.exists(out + '.json'):
+        return 'WARN', 'not judged: %s' % (r.stderr.splitlines() or ['no output'])[-1][:200]
+    with open(out + '.json', encoding='utf-8') as f:
+        res = json.load(f)
+    released = _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0])
+    return standcheck.step(res, ctx['slug'], released, time.strftime('%Y-%m-%d'))
+
+
 EARLY_STEP = ('early look: the FINISHED .nex files are started from their title in the emulator with the notes\' `- Pace start:` keys, '
               'plain beside sprites, 4 pictures (FOLDER/early/sheet.png): play reached, the picture neither blank nor frozen, sprites on '
               '(no emulator set up: said, not run)')
@@ -6884,6 +6902,12 @@ def cmd_precheck(a, stages):
             got = ('WARN', 'could not be measured: %s' % str(e)[:200])
         if got:
             put('128K paging', *got)
+        if not stopped():
+            try:
+                got = _stand_row(ctx, sprites)
+            except (Exception, SystemExit) as e:        # noqa: BLE001
+                got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+            put('sprites left on or off', *got)
     if stopped():
         print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
               '(--anyway runs the rest now)')
