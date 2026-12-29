@@ -56,6 +56,7 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Pace keys: Q, A, O, P
 - Pace pass: 0xA71D
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
 - 1,500 and 30,000 frames: every patched place identical (registers with R, memory, speed); unit cases 1,494 with 1,958 interrupts inside hooks; 21 of 21 planted faults caught.
