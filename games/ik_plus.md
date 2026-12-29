@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's own compose and copy run, two stores left out)
 
 ## Next session
-Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Whole recording verified; JNext and OverSpec looked at.
 
 ## Snapshot and start (0b)
 48K; PC 31763 (0x7C13) in the file to process; IM 1, DI, I = 0x3F. The game sets IM 2 with I = 0xFE; the vector word is 0xFFFF: the CPU reads a JR whose offset is the byte at address 0 (the ROM's 0xF3), so byte 0 of whatever stands at slot 0 while an interrupt can come decides where the CPU goes. The hooks' page holds 0 there and a JP to its interrupt entry at 1.
@@ -120,3 +120,4 @@ Stage: B2 passed 2026-12-29 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-23 stage A0 and A1 (survey and first design).
 - 2026-12-29 design remade and checked by an independent reader (build after repairs).
 - 2026-12-29 engine built: sprites from ready-made pictures; verified against the original in the simulator.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
