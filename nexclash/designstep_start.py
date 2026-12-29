@@ -8,11 +8,18 @@ The program runs free with these keys and none after them. In the last quarter o
 game shows a demo that draws the same way needs "in_play" for this to tell the two apart.
 
 Without the field: CANNOT SAY, with the recording's own keys up to its first moment of play, tried the same way.
+
+Two more questions, a FAULT whatever the keys do:
+- "in_play" true when no game is played: in a free run from the snapshot with no key (the menu), or in a frame of the recording that
+  shows one of that run's menu screens again (after a game). Asked only when the start needs a key.
+- a snapshot that stands in the ROM (a PAUSE, a key wait): ROM code runs before the game does. The design says how the build starts:
+  "rom_start": "..".
 """
 from . import designsim as sim
 from .designfile import num
 
 AFTER, EVERY = 900, 50
+MENU, SAME, DOTS = 1500, 0.9, 200                        # frames run with no key; share of set bytes alike: a menu screen again; bytes set
 
 
 def schedule(text):
@@ -89,6 +96,82 @@ def own_keys(path, stop):
     return rzx.key_schedule(sorted(per.items()))
 
 
+def menu_run(d):
+    """MENU frames of the original with no key -> (frames "in_play" held, the first, screens seen)"""
+    in_play = d.conf.in_play
+    true, screens = [], []
+    m = sim.openstart(d.recs[0]).copy()
+
+    def each(n, q):
+        if in_play(q):
+            true.append(n)
+        if n >= 100 and n % 50 == 0:
+            screens.append(q.scr()[:6144].copy())
+    sim.play(m, MENU, (), None, each=each)
+    return len(true), true[0] if true else None, [s for s in screens if (s != 0).sum() >= DOTS]
+
+
+def again(d, screens):
+    """-> [frames of the recordings that show a menu screen and have "in_play"] (d.shots: screens kept by a replay already made)"""
+    out = []
+    for r in d.recs:
+        for n, now in d.shots(r):
+            if any(((now[lit] == s[lit]).mean() >= SAME) for s in screens for lit in [(s != 0) | (now != 0)]):
+                out.append(n)
+    return out
+
+
+def menu_play(d, rows):
+    """-> words why "in_play" is wrong, or None"""
+    if getattr(d.conf, 'in_play', None) is None or not rows:
+        return None
+    n, first, screens = menu_run(d)
+    if n >= 3:
+        return '"in_play" is true with no game played: %d of %d frames from the snapshot with no key (first: frame %d)' % (n, MENU, first)
+    later = again(d, screens) if screens else []
+    if len(later) >= 3:
+        return '"in_play" is true with no game played: the menu screen is back in the recording (frames %s)' % ', '.join(map(str, later[:4]))
+    return None
+
+
+def in_rom(d, rows):
+    """-> (PC of the snapshot, ROM addresses run before the game, where it begins or None), or None for a snapshot in the game"""
+    m = sim.openstart(d.recs[0]).copy()
+    pc0 = m.reg('pc')
+    if pc0 >= 0x4000:
+        return None
+    seen, begins = set(), []
+
+    def hit(f, q):
+        pc = q.reg('pc')
+        if pc < 0x4000:
+            seen.add(pc)
+            return False
+        begins.append(int(pc))
+        return True
+
+    def keys(f):
+        return sorted(k for a, b, ks in rows if a <= f <= b for k in ks)
+
+    sim.play(m, max([b for _, b, _ in rows] or [0]) + AFTER, range(0x10000), hit, keys=keys)
+    return pc0, len(seen), begins[0] if begins else None
+
+
+def before(d, rows):
+    """-> (FAULT words, words for an answered one)"""
+    bad, said = [], []
+    got = in_rom(d, rows)
+    if got:
+        words = 'the snapshot stands in the ROM (PC 0x%04X): %d ROM addresses run before the game begins%s' % (
+            got[0], got[1], ' at 0x%04X' % got[2] if got[2] is not None else ' (it never did)')
+        answer = str(d.conf.data.get('rom_start', '')).strip()
+        (said if answer and got[2] is not None else bad).append(words + ('; "rom_start": ' + answer if answer else '; the design says in "rom_start" how the build starts'))
+    why = menu_play(d, rows)
+    if why:
+        bad.append(why)
+    return bad, said
+
+
 def run(d, plant):
     if not d.recs:
         return d.say(None, 'start', 'no recording: its snapshot is where the keys begin')
@@ -99,8 +182,10 @@ def run(d, plant):
             return d.say(None, 'start', 'the design has no "start", and the recording never draws a figure in play')
         text = own_keys(d.recs[0], n + 1) if n > 1 else ''
         ok, seen, _ = tried(d, text, AFTER + max(0, n - max([b for _, b, _ in schedule(text)] or [0])))         # play may begin long after the last key
-        return d.say(None, 'start', 'the design has no "start" (the start keys). The recording is in play at frame %d; its own keys up to there %s: "%s" (%s)' % (
-            n, 'lead into play' if ok else 'do NOT lead into play in a free run', text, seen))
+        bad, said = before(d, schedule(text))
+        return d.say(False if bad else None, 'start', ''.join(x + ' | ' for x in bad + said) +
+                     'the design has no "start" (the start keys). The recording is in play at frame %d; its own keys up to there %s: "%s" (%s)' % (
+                         n, 'lead into play' if ok else 'do NOT lead into play in a free run', text, seen))
     text, after = (q, AFTER) if isinstance(q, str) else (q['keys'], int(q.get('frames', AFTER)))
     if plant:
         rows = schedule(text)
@@ -110,4 +195,5 @@ def run(d, plant):
         return d.say(not ok, 'start', 'planted fault %s: the same run without the start keys: %s' % ('MISSED' if ok else 'CAUGHT', seen))
     ok, seen, m = tried(d, text, after)
     d.sheet([d.img(m.scr())], 1, 'start.png', ['after the start keys'])
-    return d.say(ok, 'start', '"%s": %s -> start.png' % (text, seen))
+    bad, said = before(d, schedule(text))
+    return d.say(ok and not bad, 'start', ''.join(x + ' | ' for x in bad + said) + '"%s": %s -> start.png' % (text, seen))

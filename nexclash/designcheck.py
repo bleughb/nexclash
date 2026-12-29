@@ -30,6 +30,7 @@ STAGE = QUICK + ('proof', 'faults', 'edges', 'kinds')      # what stage A1 runs,
 MORE = ('find',)                                         # not a check: only when named
 WORDS = {True: 'OK', False: 'FAULT', None: 'CANNOT SAY'}
 NOTE = 'Design check'                                    # `- Design check STEP: ...` in the notes answers a CANNOT SAY
+PLAYED = 25                                              # frames between the screens kept while "in_play" is true
 
 
 def own_files():
@@ -51,7 +52,7 @@ class Run:
 
     def __init__(self, design, out, tell=told):
         self.conf, self.game, self.OUT, self.tell = design, design.GAME, os.path.join(out, ''), tell
-        self.recs, self.results, self._cover, self._kinds = list(design.RECS), [], {}, None
+        self.recs, self.results, self._cover, self._kinds, self.played = list(design.RECS), [], {}, None, {}
         self._values = None
         os.makedirs(out, exist_ok=True)
 
@@ -70,9 +71,28 @@ class Run:
             c, data = sim.Cov(), self.conf.data
             c.watch = frozenset(self.conf.HOOKS) | set(self.conf.draw_at) | ({designfile.num(data['loop'])} if 'loop' in data else set())
             c.hot = designfile.holding(self.conf, sim.openstart(rec))
-            m, _, n, e = sim.replay(rec, c)
+            shots, each = self.keeper()
+            m, _, n, e = sim.replay(rec, c, each=each)
+            self.played[rec] = shots
             self._cover[rec] = c, m, n, e
         return self._cover[rec]
+
+    def keeper(self):
+        """-> (list, each of a replay): every PLAYED-th frame with "in_play" true puts (frame, screen) in the list"""
+        in_play, shots = getattr(self.conf, 'in_play', None), []
+
+        def each(n, m):
+            if in_play and not n % PLAYED and in_play(m):
+                shots.append((n, m.scr()[:6144].copy()))
+        return shots, each
+
+    def shots(self, rec):
+        """The screens of one recording with "in_play" true: kept by the marked replay, else by a plain one"""
+        if rec not in self.played:
+            shots, each = self.keeper()
+            sim.walk(rec, (), None, each=each)
+            self.played[rec] = shots
+        return self.played[rec]
 
     def gathered(self):
         """The colours of the kinds (made once): (per kind, the scenery's, {kind: beside it})"""
@@ -324,9 +344,9 @@ def selfcheck():
     with tempfile.TemporaryDirectory() as folder:
         rec, at = made_up(folder)
         quiet.update(folder=folder, rec=rec, design=design_of(at))
-        for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find'):
+        for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find', 'hooks'):
             want('%s, right design' % s, ask(s), 'OK')
-        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour'):
+        for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour', 'hooks'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
                 bad.append('designcheck: %s: planted fault not caught: %s' % (s, got[1]))
@@ -386,6 +406,9 @@ def selfcheck():
         bad += _repairs_check(folder, quiet['design'])
         bad += _waits_check(folder, quiet['design'])
         bad += _frame_end_check(folder)
+        bad += _hooks_check(folder, quiet['design'], rec)
+        bad += _menu_check(folder, quiet['design'])
+        bad += _order_check(folder, quiet['design'], rec)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -1038,6 +1061,94 @@ def _core_check(rec):
     a, b = sim.Cov(), sim.replay(rec)
     if sim.replay(rec, a)[0].mem.tobytes() != b[0].mem.tobytes() or b[3]:
         bad.append('designsim: the marked replay ends in another state than the plain one')
+    return bad
+
+
+def _made(folder, name, parts, frames, held=None, registers=('pc=32768', 'sp=65000'), poke=()):
+    """A program {address: [instructions]} -> its recording"""
+    from skoolkit.z80 import Assembler
+    ram = bytearray(49152)
+    for a, lines in parts.items():
+        for op in lines:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            a += len(b)
+    for a, b in poke:
+        ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+    return _play(folder, name, ram, frames, list(registers), held)
+
+
+def _ask(folder, design, rec, step, plant=False):
+    path = os.path.join(folder, 'asked.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(design, f)
+    return check(path, [rec], step, plant, os.path.join(folder, 'asked'), lambda s: None)[1][-1][1:]
+
+
+def _wanted(bad, what, got, ok, *words):
+    if got[0] is not ok or any(w not in got[1] for w in words):
+        bad.append('designcheck: %s: %s, wanted %s %s' % (what, got, ok, words))
+
+
+def _hooks_check(folder, design, rec):
+    """The step hooks: a second way into a hooked routine, a named place no hook reaches, a drawing left out with no times."""
+    bad = []
+    base = {k: v for k, v in design.items() if k not in ('changes', 'timing', 'drawers')}
+    # 0x8100: LD A,1 / 0x8102: LD (9000),A / RET; called at the top (past nothing), past its first instruction, and by JP (HL)
+    routine = {0x8100: ['LD A,1', 'LD (36864),A', 'RET'], 0x8120: ['LD (36865),A', 'RET'], 0x8140: ['JP (HL)']}
+    two = _made(folder, 'ways', {**routine, 0x8000: ['EI', 'HALT', 'CALL 33024', 'CALL 33026', 'CALL 33056', 'JR 32769']}, 6)
+    q = dict(base, hooks=['0x8100'])
+    _wanted(bad, 'hooks, a call past the hook', _ask(folder, q, two, 'hooks'), False, '0x8005 enters at 0x8102, past the hook 0x8100')
+    _wanted(bad, 'hooks, that call answered', _ask(folder, dict(q, other_ways={'0x8005': 'patched too'}), two, 'hooks'), True)
+    _wanted(bad, 'hooks, that call hooked', _ask(folder, dict(q, hooks=['0x8100', '0x8005']), two, 'hooks'), True)
+    jumped = _made(folder, 'jumped', {**routine, 0x8000: ['EI', 'HALT', 'CALL 33024', 'LD HL,33026', 'CALL 33088', 'JR 32769']}, 6)
+    _wanted(bad, 'hooks, a computed jump past the hook', _ask(folder, q, jumped, 'hooks'), None, 'RET at 0x8105', 'no hook before it')
+    named = dict(q, hidden={'0x8120': 'sprites off here'}, other_ways={'0x8005': 'patched too'})
+    _wanted(bad, 'hooks, a named place no hook reaches', _ask(folder, named, two, 'hooks'), False, 'hidden 0x8120')
+    _wanted(bad, 'hooks, that place said to need none', _ask(folder, dict(named, no_hook={'0x8120': 'scenery only'}), two, 'hooks'), True)
+    _wanted(bad, 'hooks, a hook in the routine', _ask(folder, dict(named, hidden={'0x8102': 'sprites off'}), two, 'hooks'), True)
+    _wanted(bad, 'hooks, its text names a hook', _ask(folder, dict(named, hidden={'0x8120': 'off at 0x8100'}), two, 'hooks'), True)
+    left = dict(base, hooks=design['hooks'] + [0x8200])
+    _wanted(bad, 'hooks, a draw left out with no times', _ask(folder, left, rec, 'hooks'), None, '"pace": {"0x8200": {"2x16": ')
+    _wanted(bad, 'hooks, the times given', _ask(folder, dict(left, pace={'0x8200': {'2x16': 1}}), rec, 'hooks'), True)
+    return bad
+
+
+def _menu_check(folder, design):
+    """The step start: "in_play" true in the menu, before a game and after one; a snapshot that stands in the ROM."""
+    bad = []
+
+    def program(clear):
+        menu = ['EI', 'LD HL,16384', 'LD DE,16385', 'LD BC,511', 'LD (HL),85', 'LDIR', 'HALT', 'LD A,223', 'IN A,(254)', 'BIT 0,A', 'JR NZ,32782']
+        game = ['LD A,1', 'LD (36864),A', 'LD HL,16384', 'LD DE,16385', 'LD BC,511', 'LD (HL),15', 'LDIR', 'LD B,40', 'HALT', 'CALL 33024', 'DJNZ 32811']
+        return {0x8000: menu + game + (['XOR A', 'LD (36864),A'] if clear else ['XOR A', 'NOP', 'NOP', 'NOP']) + ['JP 32768'], 0x8100: ['RET']}
+    keys = lambda n: {'P'} if 10 <= n < 14 else ()
+    stays, cleared = (_made(folder, name, program(c), 200, keys) for name, c in (('stays', False), ('cleared', True)))
+    q = dict(design, draws=[{'at': '0x8100', 'x': 0, 'y': 0, 'picture': '0x9400'}], start={'keys': '10-13:P', 'frames': 20}, in_play='peek(36864) == 1')
+    q.pop('loop', None)
+    _wanted(bad, 'start, "in_play" false in the menus', _ask(folder, q, cleared, 'start'), True)
+    _wanted(bad, 'start, "in_play" true in the first menu', _ask(folder, dict(q, in_play='1'), cleared, 'start'), False, 'no game played', 'no key')
+    _wanted(bad, 'start, "in_play" true in the menu after a game', _ask(folder, q, stays, 'start'), False, 'menu screen is back')
+    rom = _made(folder, 'rom', program(True), 200, keys, ('pc=82', 'sp=60000', 'iy=23610'), [(60000, [0, 0x80])])           # 0x0052: RET
+    _wanted(bad, 'start, a snapshot in the ROM', _ask(folder, q, rom, 'start'), False, 'PC 0x0052', '1 ROM addresses', '0x8000', 'rom_start')
+    _wanted(bad, 'start, the ROM answered', _ask(folder, dict(q, rom_start='the build starts at 0x8000'), rom, 'start'), True, 'PC 0x0052')
+    return bad
+
+
+def _order_check(folder, design, rec):
+    """The planted swap: found further on when the first frames show none; "no order" for figures drawn with OR, and only for them."""
+    bad = []
+    _wanted(bad, 'faults, the order matters only further on', _ask(folder, dict(design, fault_frames=8), rec, 'faults'), True, 'where the order matters')
+    lines = PROGRAM[0x8200]
+    PROGRAM[0x8200] = [y for x in lines for y in (['NOP', 'NOP', 'NOP'] if x == 'AND (IX+32)' else [x])]     # 3 bytes: the same places
+    try:
+        ored = made_up(folder, 40, 'ored')[0]
+    finally:
+        PROGRAM[0x8200] = lines
+    q = dict(design, proof=dict(design['proof'], draw='or'))
+    _wanted(bad, 'faults, figures drawn with OR', _ask(folder, q, ored, 'faults'), True, 'no order to prove', 'draw: or')
+    wrong = [dict(design['draws'][0], x='b * 8 + (1 if b == 13 else 0)')]
+    _wanted(bad, 'faults, OR and a list wrong further on', _ask(folder, dict(q, fault_frames=8, draws=wrong), ored, 'faults'), False, 'NOT NOTICED: d')
     return bad
 
 
