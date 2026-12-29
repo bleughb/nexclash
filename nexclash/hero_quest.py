@@ -411,8 +411,10 @@ def recolour(nex, cmap):
 
 
 def paint_figures(nex):
-    """The pictures of a build as their patterns (figpaint), by the picture's place in the game."""
-    return _build_of(nex).art.at
+    """The pictures of a build as their patterns (figpaint): 'kind:picture', the picture by its place in the game."""
+    art = _build_of(nex).art
+    kinds = {'%04X' % q: k for q, k, _h in art.pics}
+    return {'%s:%s' % (kinds[n], n) if n in kinds else n: v for n, v in art.at.items()}
 
 
 class Plain(tailplace.Plain128):
