@@ -49,6 +49,7 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Default 3: met: the game's draw order, later in front; the referee and balloon in front of all.
 - Default 4: met: fixed colours, none read from the screen; a margin of one dot round every picture.
 - Default 5: met: a figure is shown as long as the game keeps it in the buffer.
+- Figure mask: fighter frame all 40,4-56,13 body: the upper arm's sleeve: the grey suit's dot pattern (table page 0x63) under the game's own mask (page 0x66, 0x6B29 AND B), no floor shows there
 - Suit areas: black-table dots not in the white table; kept when they hold a 3 x 3 checker of the grey table or 12 dots and more, else skin (smaller ones are stray dots in faces).
 - Texts: the suit names printed by the referee at 0x9D26 are WHITE, RED, BLUE (lengths and offsets changed with them); the belt word at the top right is not touched. Option `Original suits` keeps the game's bytes.
 - Referee: a changed referee picture clears buffer lines 0-23, fighters' heads with them, for one picture (0xA31B). The sprites keep the heads; option `Heads blink as before`.
