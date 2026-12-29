@@ -53,14 +53,22 @@ class Game:
     titles: the five letters behind the entry of each level block, in playing order; sets: the accepted tapes; profile: a file of
     docs/profiles whose `levels` are the game's, with the hooks and the 36 changes of this engine's own"""
 
-    def __init__(self, name, title, titles, sets, machine='128K'):
+    def __init__(self, name, title, titles, sets, machine='128K', turn_t=5165, copy_t=62080):          # not-address: T-states of the game
+        """turn_t, copy_t: T of a turn of the game's wait and of its copy to the screen on the machine it was made for, the ULA's waits
+        counted (both loops run at 0x4000-0x7FFF or write the screen): what the build gives back in their place"""
         self.name, self.title, self.titles, self.sets, self.machine = name, title, titles, sets, machine
+        self.turn_t, self.copy_t = turn_t, copy_t
         self.table = sitetable.load(name)
         self.entry, self.levels = self.table.site('local.start'), len(titles)
         self.tape_banks = (5 * self.levels + 1) // 2
         self.colours = 'docs/profiles/%s_colours.json' % name
         self.is128 = machine == '128K'
         self.t_line, self.lines = (228, 311) if self.is128 else (224, 312)              # not-address: T of a video line, lines a frame
+
+    def budget(self, turn_t=None, copy_t=None):
+        """The hooks' `budget`: for 228 and 224 T a line, lines a turn in 256ths and minus the lines of a copy"""
+        return b''.join(round((turn_t or self.turn_t) * 256 / t).to_bytes(2, 'little') +
+                        (-round((copy_t or self.copy_t) / t) & 0xFFFF).to_bytes(2, 'little') for t in (228, 224))           # not-address: T of a line
 
     def profile(self):
         own = enginekit.load_profile(self.name)
@@ -338,7 +346,8 @@ class Patch:
         n = len(self.prof['changes']['ink'])
         tables = dict(merge_tables(), off_ink=steps(first.changes[:n], first.at['note_or']), off_msk=steps(first.changes[n:], first.at['note_mask']),
                       headers=b''.join(self.heads), v_level=bytes([self.level.n]),
-                      t_next=bytes([self.level.n % self.game.levels + 1]))
+                      t_next=bytes([self.level.n % self.game.levels + 1]),
+                      budget=self.game.budget())
         put(('tape.p_last', 1), bytes([self.game.levels + 1]))
         for name, data in list(tables.items()) + list(self.poke.items()):
             put(name, data)
@@ -504,6 +513,11 @@ def build(z80, out, name, tape, say=print, game=LN2):
 # ---- proof --------------------------------------------------------------------------------------------------------------------
 
 PACE_FLOOR = 0.96               # every third of every recording
+PACE_CEIL = 1.02                # and no faster: the build waits, too short a budget shows as speed
+
+
+def pace_ok(pace):
+    return bool(pace) and PACE_FLOOR <= min(pace) and max(pace) <= PACE_CEIL
 VIS_METHOD = 'colour cells of the window at every copy: the build\'s screen memory against the original\'s, the two side by side'
 VIS_REASON = 'the window has one colour (black ink on white paper): the game never colours a cell for a figure'
 
@@ -653,8 +667,8 @@ def played(a, z80, name, out, say, game):
         pace = thirds(k.times)
         if not c['copies held against the model'] or not c['copies with figures']:
             fails['nothing checked'] = 1
-        if not pace or min(pace) < PACE_FLOOR:
-            fails['pace below %.2f' % PACE_FLOOR] = 1
+        if not pace_ok(pace):
+            fails['pace outside %.2f-%.2f' % (PACE_FLOOR, PACE_CEIL)] = 1
         cells = [cells[0] + k.cells[0], cells[1] + k.cells[1]]
         drawn.update(k.figures)
         say('Verify    : %s (level %d) %d frames; %d copies, %d with figures; %d sprite dots; most sprites %d; pace by thirds %s -> %s (%.0f s)' % (

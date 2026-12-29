@@ -74,6 +74,59 @@ class Next(hooklib.NextModel):
         return v
 
 
+class Ula:
+    """The ULA's waits the original has in its wait and in its copy, which a replay of a recording does not count (its clock is the
+    recording's instruction count): both are run again from the original's state, on SkoolKit's simulator with the delays and on the plain
+    one (the model of nexclash/contended.py), and the difference is added to the original's time. Every 16th is measured; between
+    them the mean, for a wait by its turns. The rest of a pass is the game's own code, which waits alike in both and is counted in neither"""
+    EVERY = 16
+
+    def __init__(self, game):
+        self.is128, self.t, self.seen = game.is128, 0.0, {'waits': [0, 0, 0], 'copies': [0, 0, 0]}          # met, T measured, turns measured
+
+    def _run(self, cls, view, regs, stop):
+        from skoolkit.pagingtracer import Memory
+        if self.is128:                          # in play: bank 0 at 0xC000, which the ULA leaves alone
+            banks = [bytearray(PAGE * 2) for _ in range(8)]
+            for b, at in ((5, RAM), (2, 2 * RAM), (0, 3 * RAM)):
+                banks[b][:] = view[at:at + RAM]
+            memory = Memory(tuple(banks), 0x10)                                            # not-address: ROM 1 paged
+        else:
+            memory = bytearray(view)
+        q = cls(memory, config={'frame_duration': 70908 if self.is128 else 69888, 'int_active': 0})         # not-address: T a frame
+        for i, v in enumerate(regs):
+            q.registers[i] = v
+
+        class Quiet:
+            def read_port(self, *a):
+                return 0xFF
+
+            def write_port(self, *a):
+                pass
+        q.set_tracer(Quiet())
+        r, mem, op, t = q.registers, q.memory, q.opcodes, q.registers[25]
+        op[mem[r[24]]]()
+        while r[24] != stop:
+            op[mem[r[24]]]()
+            if r[25] - t > 4000000:                                                         # not-address: T-states of the game
+                raise ValueError('the original does not come to %04X' % stop)
+        return r[25] - t
+
+    def note(self, m, name):
+        from skoolkit.cmiosimulator import CMIOSimulator
+        from skoolkit.simulator import Simulator
+        s = self.seen[name]
+        turns = (m.reg('bc') & 255 or 256) if name == 'waits' else 1
+        if not s[0] % self.EVERY:
+            view = bytes(m.view()[0:0x10000])                                               # not-address: 64K
+            regs = [int(v) for v in (m.machine.registers if isinstance(m, Build) else m.R)]
+            stop = (m.reg('pc') + 3) & 0xFFFF                                               # not-address: behind the CALL
+            s[1] += self._run(CMIOSimulator, view, regs, stop) - self._run(Simulator, view, regs, stop)
+            s[2] += turns
+        s[0] += 1
+        self.t += s[1] / s[2] * turns
+
+
 class Build:
     """The build's machine, from the state a recording starts in"""
 
@@ -115,7 +168,7 @@ class Build:
     def to(self, stops):
         """Run to one of the addresses; the instruction there has not run"""
         q = self.machine
-        r, mem, op, last = q.registers, q.memory, q.opcodes, q.registers[25] + 40000000              # not-address: T
+        r, mem, op, last = q.registers, q.memory, q.opcodes, q.registers[25] + 40000000              # not-address: T-states of the game
         op[mem[r[24]]]()
         while r[24] not in stops:
             op[mem[r[24]]]()
@@ -328,6 +381,7 @@ class Checker:
         self.resume[at['dissolve'] - 13] = 'dissolved'          # behind the CALL of one step, the same distance in every level
         self.deeper = 0                         # the page with the lives: its men are drawn with one return address more on the stack
         self.stops = set(self.resume)
+        self.timed = {a: k for k in ('waits', 'copies') for a in (at[k] if isinstance(at[k], list) else [at[k]])}          # the original alone
         self.model, self.alone = Model(patch), {at['piece']: 'piece', at['text']: 'text'}          # stops of the original alone: before the CALL
         self.skip = [(a, a + len(new)) for a, _o, new in patch.sites]
         self.before = None
@@ -343,6 +397,7 @@ class Checker:
             self.stops.add(self.saves)
         self.own, self.seen = lookcheck.Own(), spritecheck.Passes()
         self.times, self.figures, self.spoil = [], collections.Counter(), False
+        self.ula = Ula(patch.game)
         self.cells = [0, 0]                     # colour cells of the window looked at; those the build colours unlike the original
 
     def fail(self, k, *info):
@@ -352,6 +407,10 @@ class Checker:
 
     def hit(self, n, m):
         self.frame, pc = n, m.reg('pc')
+        if pc in self.timed:                    # the original's CALL of its wait or copy: what the ULA holds it up there
+            self.ula.note(m, self.timed[pc])
+            if pc not in self.stops:
+                return
         if pc in self.alone:
             getattr(self.model, self.alone[pc])(m)
             return
@@ -469,7 +528,7 @@ class Checker:
         a, q = (np.frombuffer(bytes(v), np.uint8)[CELLS] for v in (m.view(), b.machine.memory[0:0x10000]))          # not-address: 64K
         self.cells[0] += a.size
         self.cells[1] += int((a != q).sum())
-        self.times.append((n, m.nx.now() if isinstance(m, Build) else sim.T(m), b.nx.now()))
+        self.times.append((n, (m.nx.now() if isinstance(m, Build) else sim.T(m)) + self.ula.t, b.nx.now()))
 
     def compare(self, m):
         """The window with its sprites against the original's"""
@@ -549,7 +608,7 @@ def verify(patch, path, stop=None, collect=0, progress=None, fast=8.0, keep=None
     verify.last = chk
     chk.frame = 0
     each = (lambda n, m: progress(n, chk.c) if not n % 2000 else None) if progress else None            # not-address: frames
-    _m, n, err = sim.walk(path, chk.stops | set(chk.alone), chk.hit, each=each, last=stop)
+    _m, n, err = sim.walk(path, chk.stops | set(chk.alone) | set(chk.timed), chk.hit, each=each, last=stop)
     chk.c['frames'] = n
     if err:
         chk.fail('replay stopped', err)
@@ -620,7 +679,7 @@ def forced(patch, path, copies, values, more=60, keep=None):
     b = chk.build = Build(patch, sim.openstart(path), chk.ports)
     end = copies + more
     while chk.c['copies'] < end and not chk.c['stopped!']:
-        if a.to(chk.stops | set(chk.alone)) is None:
+        if a.to(chk.stops | set(chk.alone) | set(chk.timed)) is None:
             chk.c['the original stands still (it waits for a key)'] += 1
             break
         chk.hit(chk.c['copies'], a)
@@ -793,7 +852,7 @@ def rom_own(patch):
 
 
 def negatives(tape, game=ln.LN2):
-    """[(name, a broken build, how it must be found: 'unit' or the recording)]: one for each hook, for each step of the drawing, and for the ground the game saves"""
+    """[(name, a broken build, how it must be found: 'unit' or the recording)]: one for each hook, for each step of the drawing, and for the ground the game saves, and one for the time it gives back"""
     def P(**k):
         return ln.Patch(tape, game=game, **k)
     y = ln.load_profile()['hooks']['syms']
@@ -816,6 +875,7 @@ def negatives(tape, game=ln.LN2):
     page, held = low.altrom_low
     low.altrom_low = page, held[:0x4B] + (b'\xbf\x02' if game.is128 else b'\x6e\x38') + held[0x4D:]      # not-address: the other machine's operand
     out.append(('the ROM\'s two bytes at 0x004B put back wrong', low, 'rom'))
+    out.append(('the wait\'s and the copy\'s time without the ULA\'s waits', P(poke={'budget': game.budget(4107, 58596)}), 'pace'))        # not-address: T-states of the game
     return out
 
 
@@ -837,6 +897,12 @@ def planted(tape, path, level1, say=print, only=None, game=ln.LN2):
             c, ex = unit_tests(patch, path, sample=2, enough=1), UNIT_EX
         elif how in ('play', 'ground'):
             c, ex = verify(patch, path, stop=900, spoil=how == 'ground')        # not-address: frames
+        elif how == 'pace':                     # the build gives back less time than the original takes: it must show as too fast
+            c, ex = verify(patch, path, stop=900)                                           # not-address: frames
+            pace = ln.thirds(verify.last.times)
+            if not ln.pace_ok(pace):
+                c['pace outside the range!'] += 1
+                ex['pace outside the range'].append(', '.join('%.4f' % v for v in pace))
         else:                                   # no lives left: death, the dissolve, the page with the lives
             c, ex = forced(patch, path, 60, [(patch.level.at['energy'], 0x80)], 40)
         found = [k for k, v in c.items() if k.endswith('!') and v]

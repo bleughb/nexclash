@@ -698,23 +698,27 @@ h_live2: call toggle
         DS 0x055A - $                           ; not-address
         jp tape
 ; ---------------------------------------------------------------- the wait, the copy, the dissolve
-; C = turns of the game's wait: 4107 T each
-h_wait: ld a,(r_bc)
-        ld e,a
-        ld d,18                                 ; not-address: lines a turn (228 T a line)
-        mul d,e
-        ld a,(v_lines)
+; C = turns of the game's wait: 4107 T each, about 5200 with the ULA's waits
+h_wait: ld a,(v_lines)
         rrca
-        jr c,.ok
-        ld a,(r_bc)                             ; 224 T a line: a third more
-        ld hl,0
-.t:     sub 3
-        jr c,.e
+        ld hl,budget                            ; 228 T a line
+        jr c,.l
+        ld hl,budget + 4                        ; 224 T a line
+.l:     ld a,(r_bc)
+        ld c,a
+        ld e,a
+        ld b,(hl)
         inc hl
-        jr .t
-.e:     add hl,de
-        ex de,hl
-.ok:    push de
+        ld d,(hl)
+        mul d,e                                 ; turns * whole lines a turn
+        push de
+        ld d,b
+        ld e,c
+        mul d,e                                 ; and turns * the fraction
+        ld a,d
+        pop hl
+        add hl,a
+        push hl
         call mark
         pop hl
         ld de,(v_debt)
@@ -799,13 +803,13 @@ h_copy: call again
         or a
         call nz,commit
         call mark
-        ld hl,(v_debt)
-        ld de,0 - 261                           ; not-address: lines of the game's copy at 224 T a line
         ld a,(v_lines)
         rrca
-        jr nc,.w
-        ld de,0 - 257                           ; not-address: at 228
-.w:     add hl,de
+        ld de,(budget + 2)                      ; minus the lines of the game's copy, at 228 T a line
+        jr c,.w
+        ld de,(budget + 6)                      ; at 224
+.w:     ld hl,(v_debt)
+        add hl,de
         bit 7,h
         jr z,.st
         ex de,hl
@@ -2119,6 +2123,9 @@ v_speed: db 0
 v_line: dw 0
 v_lines: dw 0                                   ; lines a frame, measured by the set-up
 v_debt: dw 0
+; the game's own time, which the hooks give back, for 228 and for 224 T a line: lines a turn of its wait (in 256ths), minus the lines of a copy.
+; Both with the ULA's waits, which the original has there; the values are the game's own (the engine's Game), put in by the build
+budget: ds 8
 v_took: db 0                                    ; half the T this hook takes outside its marks
 v_part: dw 0                                    ; T of less than a line
 v_ret:  dw 0
