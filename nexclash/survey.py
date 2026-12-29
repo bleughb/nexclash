@@ -1656,7 +1656,7 @@ def selfcheck_sources(t):
         bad.append('best_part: left a first part that holds play')
     text, js = survey(os.path.join(t, 'piece0.z80'), [rec], os.path.join(t, 'levels'), log=lambda m: None, full=True, plain=False, preview=False)
     if (js.get('parts') or [{}])[0].get('surveyed') != 1 or js['frames'] < 150 or 'Surveyed: the one at segment 1, 160 frames' not in text \
-            or 'HOLDS ONLY' in text and 'Another program' in text:
+            or 'HOLDS ONLY' in text or 'was not compared' not in text:
         bad.append('the part with play was not surveyed: %r, %d frames' % (js.get('parts'), js['frames']))
     text, js = survey(os.path.join(t, 'piece0.z80'), [rec], os.path.join(t, 'levels0'), log=lambda m: None, full=True, plain=False, preview=False, part=0)
     recproof.LEAST = keep
@@ -2447,7 +2447,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz), lead_copier(routines)))
     known = kb.match(routines, z80=inputs['z80'])
     if rz:
-        md.extend(code_of_file(given, mem, sc, is128, js))
+        if z80 != given:
+            say('- The file given was not compared with this code: a later part of the recording loaded its own.')
+        else:
+            md.extend(code_of_file(given, mem, sc, is128, js))
     say('## Recording and coverage')
     say('- %d frames analysed%s.' % (n, ' (free run, keys: %s)' % (keys or 'none') if not rz else ''))
     if start:

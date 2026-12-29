@@ -294,7 +294,12 @@ class Moving:
         if self.last is not None:
             self.looks += 1
             if now != self.last:
-                diff = [i for i, x, y in zip(range(6144), now, self.last) if x != y]
+                diff, was = [], self.last
+                for r in range(0, 6144, 32):              # row by row: most rows are alike, and this runs thousands of times
+                    if now[r:r + 32] != was[r:r + 32]:
+                        diff += [i for i in range(r, r + 32) if now[i] != was[i]]
+                        if len(diff) > self.LARGE:
+                            break
                 if self.SMALL <= len(diff) <= self.LARGE:
                     self.score += 1
                     self.cells.update(i & 0x18FF for i in diff)
