@@ -99,9 +99,9 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Event ending: "Congratulations you have killed Nosferatu" (forced on an emulator: the same page, no sprite left): page, figures none.
 - Not understood: none. Not reached in the recordings: the end pages, a dark room (all forced on an emulator, equal), the tape load of part 2.
 - Parts: two (the menu of the game knows PART#1 and PART#2), no third. Part 2 is one tape block, 0x5B00-0x75EF: it writes no picture, no hook site and no start-up tail, so the build of part 1 plays part 2 when it is loaded from tape by the game itself; the converter also takes a snapshot of part 2 (its whole recording is verified). A saved game is the same block.
-- Look moment 1: yellow bathroom, Jonathan dark white in the original's place and pose, cut by the fireplace as there; one magenta spider free, one seen through the fireplace, cut by its posts
-- Look moment 2: the same place; a spider stands behind Jonathan and shows between his arm and leg, one through the fireplace; room and panel as the original
-- Look moment 3: two spiders free, whole, black outline; nothing left where they were
+- Look moment 1: yellow bathroom, Jonathan dark white in the original's place and pose, cut by the fireplace as there; two teal spiders free on the floor, whole
+- Look moment 2: the same place; one spider near the fireplace's step, one at the back; nothing left where they were; room and panel as the original
+- Look moment 3: two spiders free, whole, all legs; Jonathan stands behind the fireplace as in the original
 - Look moment 4: two spiders free on the floor; they walk by chance, so they stand elsewhere than in the original
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-22:1; 110-206:X; 210-300:N
