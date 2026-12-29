@@ -6,6 +6,9 @@ tape still holds after this point (later levels, a second side) is not in it, an
 
 - load      SkoolKit 10.2's tap2sna simulated LOAD: no emulator window, no typed LOAD (48K: LOAD "" or LOAD ""CODE when the
             first header is Bytes; 128K: ENTER on the menu, whose first item is the Tape Loader), its loader accelerators.
+- key probe a still screen with no key read by the program's own code, or a PC in the ROM, may still be a wait: many
+            programs let the ROM read the keyboard and watch the system variables. A copy of the state gets one key press
+            (answers_key()); a screen that changes proves the wait, and the snapshot written is the one before the press.
 - machine   by content and outcome, never by file name: the TZX hardware-information block (0x33) sets the order, else
             48K then 128K; the best outcome of the tried machines wins. --machine 48|128 tries only that one.
 - watch     a per-frame watcher inside the same simulation decides when loading is over, from evidence only: tape position,
@@ -27,7 +30,9 @@ variables or the screen still changing, or the program's own key poll). Key poll
 reads port 0xFE with keyboard half-rows selected; with a screen drawn and no tape left that is RUNNING, detail "waits for a
 key" (on either machine, DI or EI). A tight loop reading 0xFE for EAR edges (over 500 reads a frame, no half-row selected)
 is tape-edge polling: WAITING_FOR_TAPE.
-Outcome states: RUNNING, RUNNING_ROM (PC mostly in ROM: a BASIC program or a ROM routine; 30-80% ROM is never RUNNING),
+Outcome states: RUNNING, RUNNING_BASIC (a game in BASIC that runs: PC partly or mostly in ROM, but the ROM's own variables
+say a line of the program is being run with no error (basic_line()), and the screen holds no report, listing or menu; as good
+as RUNNING), RUNNING_ROM (PC mostly in ROM and no such proof: a ROM routine; 30-80% ROM is never RUNNING),
 RUNNING_BLANK (RAM code with signs of life, nothing drawn), IDLE_STILL (a screen is drawn, no key is read and nothing moves: a
 hung program, or a title waiting without a key read), STUCK_BLANK (nothing drawn, no life), KEY_WAIT_TAPE_LEFT (partial load: tape
 remains, a key is waited for), LOADER_STOP (the ROM's report / menu / BASIC listing: loading ended without a game),
@@ -44,7 +49,7 @@ remaining and cut, keys pressed; proven_running is the measured state, complete 
 snapshot is always labelled; a refusal writes it too, with snapshot null. Side files an earlier run left for the same output
 name are removed first; an output that is the tape, has a tape extension or is a folder is refused. One line on stdout; the
 machine run is deterministic. --time-cap SECONDS (default 300) starts no new attempt after it (one attempt takes up to 150 s).
-Exit status: 0 RUNNING with no tape left; 1 refused: nothing written (one line: not a tape, empty, an unsupported block first,
+Exit status: 0 RUNNING or RUNNING_BASIC with no tape left; 1 refused: nothing written (one line: not a tape, empty, an unsupported block first,
 no state, a bad output name); 3 WARNING: OUT.z80 written but NOT a game start to use unseen: any other state, or RUNNING with
 tape left (or cut), unless --accept-tape-left (a NOTE, exit 0).
 SkoolKit: the load drives SkoolKit 10.2's tap2sna internals (check_skoolkit: one-line refusal for another version). The patching
@@ -547,6 +552,43 @@ def _loader_residue(lines, scr):
     return bool(lines) and all(LOADERISH.search(x) for x in lines) and sum(1 for b in scr[:6144] if b) < 600
 
 
+def basic_line(mem):
+    """The line a BASIC program is running (mem: the bytes from 0x5B00), by the ROM's own variables: no error (ERR_NR), and PPC
+    names a line that is in the program area. -> line number, or None."""
+    def word(a):
+        return mem[a - 0x5B00] | mem[a - 0x5AFF] << 8
+    ppc, a, end = word(0x5C45), word(0x5C53), word(0x5C4B)      # PPC, PROG, VARS
+    if mem[0x5C3A - 0x5B00] != 0xFF or not 0x5C00 < a < end:
+        return None
+    while a + 4 <= end:
+        if mem[a - 0x5B00] * 256 + mem[a - 0x5AFF] == ppc:
+            return ppc
+        a += 4 + word(a + 2)
+    return None
+
+
+PROBE_KEYS = ('ENTER', 'SPACE', '1', '0', 'K', 'S', 'Y')
+
+
+def answers_key(m, tmp):
+    """Does the program in machine `m` (left as it is) answer a key press? Each key on its own copy, held 10 frames, then 150
+    frames; compared with a copy that gets no key. -> the key that changed the screen, or None."""
+    from .machine import Machine
+    with open(tmp, 'wb') as f:
+        f.write(m.z80_bytes())
+
+    def screen(keys):
+        c = Machine(tmp)
+        for f in range(160):
+            c.frame(keys if f < 10 else frozenset())
+        return bytes(c.display_view(0x4000, 0x5B00))
+    try:
+        still = screen(frozenset())
+        return next((k for k in PROBE_KEYS if screen(frozenset([k])) != still), None)
+    finally:
+        os.remove(tmp)
+
+
 def classify(p1, p2, lines, scr):
     """-> (state, detail). p1: phase-1 facts; p2: run-on facts or None. RUNNING needs evidence: RAM code (at most 30% of
     the last 100 frames in the ROM), a screen the program has drawn, and signs of life (_alive)."""
@@ -582,10 +624,14 @@ def classify(p1, p2, lines, scr):
         if (any(REPORT.match(x) for x in lines) or 'SINCLAIR RESEARCH' in up or 'AMSTRAD' in up
                 or any(LISTING.match(x) for x in lines) or blank):
             return 'LOADER_STOP', 'PC in ROM %.0f%%; text: %s' % (in_rom * 100, text[:80] or '(none)')
+        if p2.get('basic') is not None:
+            return 'RUNNING_BASIC', 'a BASIC program at line %d, PC in ROM %.0f%%' % (p2['basic'], in_rom * 100)
         return 'RUNNING_ROM', 'PC in ROM %.0f%% (BASIC program?); text: %s' % (in_rom * 100, text[:80] or '(none; picture on screen)')
     if in_rom > 0.3:                # mixed ROM / RAM: a BASIC program or a ROM menu, not a machine-code game
         if any(REPORT.match(x) for x in lines) or blank or (lines and all(LOADERISH.search(x) for x in lines)):
             return 'LOADER_STOP', 'PC in ROM %.0f%%, loader text only: %s' % (in_rom * 100, text[:80] or '(none)')
+        if p2.get('basic') is not None and not any(LISTING.match(x) for x in lines):
+            return 'RUNNING_BASIC', 'a BASIC program at line %d, PC in ROM %.0f%%' % (p2['basic'], in_rom * 100)
         return 'RUNNING_ROM', 'PC in ROM %.0f%% (BASIC program with machine code?); text: %s' % (in_rom * 100, text[:80] or '(none)')
     if di > 0.95 and settle == 'settled' and p2['ins_per_frame'] >= LOADER_INS and not _keypoll(p2):
         return 'WAITING_FOR_TAPE', ('PC in RAM, DI, still screen, %d port reads per frame: a custom loader waiting for '
@@ -603,11 +649,11 @@ def classify(p1, p2, lines, scr):
                                                           if _keypoll(p2) else '')
 
 
-GOOD = ('RUNNING',)
+GOOD = ('RUNNING', 'RUNNING_BASIC')
 # states in which the first machine did not get a game going: only then may the other machine's result replace it
 FIRST_MACHINE_FAILED = ('LOAD_ERROR', 'LOADER_STOP', 'WAITING_FOR_TAPE', 'STILL_LOADING', 'STUCK_BLANK', 'UNSUPPORTED_BLOCK',
                         'RUNNING_ROM')
-RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'IDLE_STILL': 5, 'LOADER_STOP': 4,
+RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_BASIC': 8, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'IDLE_STILL': 5, 'LOADER_STOP': 4,
         'WAITING_FOR_TAPE': 3, 'STILL_LOADING': 3, 'STUCK_BLANK': 2, 'LOAD_ERROR': 1, 'UNSUPPORTED_BLOCK': 0}
 ADVICE = {
     'KEY_WAIT_TAPE_LEFT': 'partial load: the program waits for a key with tape left (a menu, a level or side prompt)',
@@ -617,7 +663,7 @@ ADVICE = {
     'STUCK_BLANK': 'nothing drawn by the program and nothing moves',
     'IDLE_STILL': 'a screen is drawn and the program is idle: it reads no keys, its PC sits in one or two places and the screen is still (a title waiting without a key read looks like this, so does a hung program): look at it',
     'RUNNING_BLANK': 'RAM code runs but the program has drawn nothing',
-    'RUNNING_ROM': 'PC is in the ROM (a BASIC program or a ROM routine), not a machine-code game',
+    'RUNNING_ROM': 'PC is in the ROM and no BASIC program line is being run: a ROM routine that no program waits in',
     'STILL_LOADING': 'a time cap ended the load before it finished',
     'UNSUPPORTED_BLOCK': 'the tape starts with a block SkoolKit cannot play'}
 
@@ -674,6 +720,12 @@ def replaces(best, att):
 
 # ------------------------------------------------------------------------------------------- one tape
 
+def _done(att):
+    """A result that needs no further try: a running program; a BASIC one only with the tape read to its end (with tape left it
+    may be the loader's own BASIC, so the longer and the other-machine tries are still made)."""
+    return att['class'] == 'RUNNING' or att['class'] == 'RUNNING_BASIC' and bool(att.get('tape_ended'))
+
+
 def beam_start(att, z1, tape_ended):
     """A one-time beam measurement was seen in the run-on (att['beam']): the state at the program's true start goes into att['entry'],
     and att['start'] says which state was taken and why."""
@@ -722,7 +774,12 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
         beam_start(att, z1, p1.get('tape_ended'))
     lines = read_text(m)
     scr = m.display_view(0x4000, 0x5B00)
+    p2['basic'] = basic_line(m.view(0x5B00, 0x10000))
     cls, det = classify(p1, p2, lines, scr)
+    if cls in ('IDLE_STILL', 'RUNNING_BLANK', 'RUNNING_ROM'):
+        key = answers_key(m, os.path.join(tmpdir, '%s.probe_%s.z80' % (tag, machine)))
+        if key:
+            cls, det = 'RUNNING', '%s; it waits for a key that the ROM reads for it (the screen changes when %s is pressed)' % (det, key)
     if p1.get('press_block') and not any(REPORT.search(x) for x in lines):
         cls, det = 'KEY_WAIT_TAPE_LEFT', 'program waits for a key before block %s of the tape; %s' % (p1['press_block'], det)
     att.update({'class': cls, 'detail': det, 'runon_frames': p2['frames'], 'runon_reason': p2['reason'],
@@ -794,11 +851,11 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S, entry=True)
                 presses = dict(presses)
                 presses[n] = KEY
                 continue
-            if att.get('gave_up') and att['class'] not in GOOD and idle == IDLE_FRAMES:
+            if att.get('gave_up') and not _done(att) and idle == IDLE_FRAMES:
                 idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
-        if capped or best[0]['class'] in GOOD and not hollow(best[0]) and not title_128(best[0]):
+        if capped or _done(best[0]) and not hollow(best[0]) and not title_128(best[0]):
             break
     for mch in order:
         p = os.path.join(tmpdir, '%s.p1_%s.z80' % (tag, mch))
@@ -1113,6 +1170,14 @@ def selfcheck():
                 or (not wrote and rc != 1):
             bad.append('wrong checksum: rc %s %s %s' % (rc, err[:200], sc))
         never_running('BASIC only', 'basic.tap', basic)
+        # a game in BASIC that draws and waits for a key is a start (exit 0); one that ends with STOP is not
+        for name, last, want in (('basgame.tap', b'\xfa\xa6=""\xcb\xec20' + _num(20), True), ('basstop.tap', b'\xe2', False)):
+            text = b''.join((n).to_bytes(2, 'big') + (len(t) + 1).to_bytes(2, 'little') + t + b'\r'
+                            for n, t in ((10, b'\xf5"A GAME IN BASIC ABCDEFGHIJKLMNOP"'), (20, last)))
+            raw = _tap([(0, _header(0, 'game', len(text), 10, len(text))), (0xFF, text)])
+            rc, err, wrote, sc, _ = run(name, raw)
+            if (rc == 0) is not want or sc is None or (sc['outcome'] == 'RUNNING_BASIC') is not want or sc['proven_running'] is not want:
+                bad.append('%s: rc %s %s' % (name, rc, sc and (sc['outcome'], sc['detail'], sc['tried'])))
         rc, err, wrote, sc, _ = run('junk.tap', b'\x05\x00abc')
         if rc != 1 or wrote or (sc is not None and sc['snapshot']):
             bad.append('junk: rc %s %s' % (rc, sc))
@@ -1158,6 +1223,16 @@ def selfcheck():
             if (rc != 0 or sc is None or sc['outcome'] != 'RUNNING' or not sc['proven_running']
                     or 'waits for a key' not in sc['detail'] or not sc['machine_reason']):
                 bad.append('%s: rc %s %s' % (k, rc, sc and (sc['outcome'], sc['detail'])))
+        # the ROM's interrupt routine reads the keyboard and the program watches FLAGS: still until a key comes
+        rom_poll = FILL + bytes.fromhex('FDCB01AE FB 76 FDCB016E 28F9 210050 36FF 18FE'.replace(' ', ''))
+        rc, err, wrote, sc, _ = run('r.tap', _tape(rom_poll))
+        if rc != 0 or sc is None or sc['outcome'] != 'RUNNING' or 'waits for a key' not in sc['detail']:
+            bad.append('key read by the ROM: rc %s %s' % (rc, sc and (sc['outcome'], sc['detail'])))
+        # machine code that waits in a ROM routine, with no BASIC line to show for it
+        rom_scan = FILL + bytes.fromhex('21FEFF 22455C FB CD8E02 1C 28FA 210050 36FF 18FE'.replace(' ', ''))
+        rc, err, wrote, sc, _ = run('s.tap', _tape(rom_scan))
+        if rc != 0 or sc is None or sc['outcome'] != 'RUNNING' or 'waits for a key' not in sc['detail']:
+            bad.append('key scan in the ROM: rc %s %s' % (rc, sc and (sc['outcome'], sc['detail'])))
         rc, err, wrote, sc, _ = run('t.tap', _tape(FILL + bytes([0xF3, 0x3E, 0x7F, 0xDB, 0xFE, 0x18, 0xFA])))   # EAR-edge style poll
         if rc != WARN_EXIT or sc is None or sc['outcome'] != 'WAITING_FOR_TAPE':
             bad.append('DI tape-edge poll: rc %s %s' % (rc, sc and sc['outcome']))
