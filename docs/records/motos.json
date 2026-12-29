@@ -1,0 +1,125 @@
+{
+ "name": "motos",
+ "game": "Motos (128K)",
+ "doc": "motos.md",
+ "engine": "motos",
+ "reference": "motos",
+ "inputs": {
+  "snapshot": {
+   "name": "motos.z80",
+   "md5": "8663478921f900c93ed0ea762d5525ec",
+   "path": "motos/motos.z80",
+   "note": "the program's snapshot: stands in the ROM's PAUSE, the game begins behind it"
+  },
+  "recordings": [
+   {
+    "name": "motos.rzx",
+    "md5": "bb2589cffeb8385178360caab70ecabd",
+    "path": "motos/motos.rzx",
+    "role": "verify: 177,401 frames of play"
+   }
+  ]
+ },
+ "modules": [
+  "motos"
+ ],
+ "own_modules": [
+  "motos"
+ ],
+ "data": [
+  "asm/motos_hooks.asm",
+  "docs/profiles/motos.json",
+  "docs/sites/motos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "motos.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, RAM, CPU speed); the drawers leave the buffer as it was; the sprites against the figures the buffer would hold, the drawers on an empty buffer against the pictures; unit cases with interrupts inside the hooks; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "motos.nex",
+   "md5": "cc8f41a097040891701bc823abf24d82"
+  },
+  "sprites": {
+   "file": "motos_sprites.nex",
+   "md5": "dfd2a903c2262e0254efa4a6844aacf9"
+  },
+  "outlines": {
+   "file": "motos_outlines.nex",
+   "md5": "a238b7d29ac216d853102a4a41a5eca0"
+  },
+  "steady": {
+   "file": "motos_steady.nex",
+   "md5": "c5483a53b4521fc95b8f0402e5bdffdb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Motos (128K)",
+  "engine_col": "motos (motos.md)",
+  "build": "motos_sprites.nex (every figure a solid sprite in one colour; pictures made at start-up; options: figure outlines, busy-screen slowdown fix)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:motos"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/motos.md#pacing-measurement"
+   ],
+   "coverage": "play in the emulator",
+   "result": "measured, see the notes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/motos.md#dependency-investigation"
+   ],
+   "coverage": "every draw of the recording",
+   "result": "the save areas hold scenery alone and are written back unchanged"
+  },
+  "decision": "sprites over the game's own screen, its drawers less their stores",
+  "next_experiment": "a test on a board"
+ },
+ "built_from": {
+  "sources": "e965f9dd2eec90d9",
+  "outputs": {
+   "sprites": "dfd2a903c2262e0254efa4a6844aacf9",
+   "outlines": "a238b7d29ac216d853102a4a41a5eca0",
+   "steady": "c5483a53b4521fc95b8f0402e5bdffdb"
+  }
+ },
+ "results": [
+  {
+   "application": "motos.figures",
+   "check": "the sprite layer against the figures the buffer would hold at every copy",
+   "scope": "the recording",
+   "evidence": "games/motos.md#results",
+   "status": "pass",
+   "build": "dfd2a903"
+  }
+ ]
+}

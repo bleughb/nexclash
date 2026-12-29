@@ -65,3 +65,6 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 
 ## Technique use
 - [none: no card applied]
+
+## Lesson use
+- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
