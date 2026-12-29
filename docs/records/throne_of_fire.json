@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "throne_of_fire_sprites.nex",
-   "md5": "ec2bda18a1a8044c677cd2f6cee32646"
+   "md5": "6096ee4afce841c9c0ecd069fa4c70fc"
   },
   "nooutline": {
    "file": "throne_of_fire_nooutline.nex",
-   "md5": "3760fe12a5c0f69592a01ec3e9363466"
+   "md5": "c0b8e886cb1724ee70f0b7feefab2363"
   },
   "bright": {
    "file": "throne_of_fire_bright.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "efba311f0d97e6a4c6edb60ee9550728"
   }
  },
  "repro": [],
@@ -133,8 +133,8 @@
  "built_from": {
   "sources": "d1064b885eb5ae4d",
   "outputs": {
-   "sprites": "ec2bda18a1a8044c677cd2f6cee32646",
-   "nooutline": "3760fe12a5c0f69592a01ec3e9363466"
+   "sprites": "6096ee4afce841c9c0ecd069fa4c70fc",
+   "nooutline": "c0b8e886cb1724ee70f0b7feefab2363"
   }
  },
  "results": [
