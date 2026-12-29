@@ -378,6 +378,7 @@ h_flip: ENTER
         ld (hl),c
         xor a
         ld (v_cells),a
+        ld (v_mixed),a
         ld hl,(v_list)
         ld a,e
         call render
@@ -582,6 +583,10 @@ quarter: ld a,(v_xu)
         dec a
         cp 207                                  ; not-address: lines and 16, less one
         ret nc
+        ld a,(v_cells)
+        or a
+        call nz,scan
+        ret c                                   ; the wipe has blacked out all of it
         ld a,(v_n)
         cp NSPR
         jr nc,.full
@@ -590,7 +595,7 @@ quarter: ld a,(v_xu)
         ld a,(v_page)
         nextreg 0x51,a
         ld hl,(v_src)
-        ld a,(v_cells)
+        ld a,(v_mixed)
         or a
         jr nz,.cut
         ld a,(v_py)                             ; between the clock's lines and the ropes nothing is drawn over a figure
@@ -663,10 +668,19 @@ cuts:   ld de,WORK
         jr .n
 .ropes: call ropes
         jr .n
-.rect:  ld b,(iy+1)
-        ld c,(iy+2)
-        ld d,(iy+3)
+.rect:  ld c,(iy+2)
         ld e,(iy+4)
+        ld a,(v_py)
+        cp c                                    ; most lie on other lines
+        jr z,.n
+        jr c,.n
+        sub c
+        sub 16                                  ; not-address: v_py is the line and 16
+        jr c,.do
+        cp e
+        jr nc,.n
+.do:    ld b,(iy+1)
+        ld d,(iy+3)
         call cutrect
 .n:     ld a,(v_cl)
         jr .l
@@ -881,6 +895,69 @@ cutcol: ld a,(v_pxu)
         inc l
         ret
 
+; the wipe: carry: every cell this pattern lies in is black; v_mixed = 0: none is
+scan:   ld a,(v_py)
+        ld b,2                                  ; rows of cells
+        ld c,a
+        and 7
+        jr z,.r
+        inc b
+.r:     ld a,(v_pxu)
+        ld e,a
+        and 1
+        add a,2
+        ld (v_wide),a                           ; columns
+        sra e
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 31
+        sub 2                                   ; the row, from -2
+        ld d,a
+        ld c,0                                  ; bit 0: a clear cell, bit 1: a black one
+.row:   push bc
+        push de
+        ld a,(v_wide)
+        ld b,a
+        ld a,d
+        cp 24                                   ; not-address: rows
+        jr nc,.off
+        push de
+        ld e,48                                 ; not-address: bytes a row of the table
+        mul
+        ld hl,G_MASKS
+        add hl,de
+        pop de
+.c:     ld a,e
+        cp 32                                   ; not-address: columns
+        jr nc,.n                                ; beside the screen
+        push hl
+        add hl,a
+        ld a,(hl)
+        pop hl
+        or a
+        ld a,1
+        jr nz,.w
+        inc a
+.w:     or c
+        ld c,a
+.n:     inc e
+        djnz .c
+.off:   ld a,c
+        pop de
+        pop bc
+        ld c,a
+        inc d
+        djnz .row
+        ld a,c
+        and 2
+        ld (v_mixed),a
+        ld a,c
+        rrca
+        ccf                                     ; no clear cell
+        ret
+
 ; the wipe: the dots of WORK in colour cells whose byte of the mask table is 0 go
 cells:  xor a
         ld (v_row),a
@@ -1004,9 +1081,8 @@ h_wipe: ENTER
         ld (v_speed),a
         ld a,(v_cells)
         or a
-        call z,wrender                          ; the first step
         ld a,(v_whalf)
-        call show
+        call nz,show                            ; not at the first step: only column 31 can be black in it
         ld hl,G_MASKS + 1
         ld de,G_MASKS
         ld bc,0x0480                            ; not-address: length
@@ -1397,7 +1473,14 @@ onepic: ld a,(v_pdst)
         ret
 
 ; eight dots at IX (ink; +4 shape) -> DE, four bytes; the shape's dots with all four neighbours are the inside
-byte:   ld a,(ix+4 - 1)                         ; the dot to the left of each
+byte:   ld a,(ix+4)
+        or a
+        jr nz,.some
+        ld a,e                                  ; no dot of the figure: the pattern is empty there
+        add a,4
+        ld e,a
+        ret
+.some:  ld a,(ix+4 - 1)                         ; the dot to the left of each
         rrca
         ld a,(ix+4)
         rra
@@ -1664,6 +1747,8 @@ v_u:    db 0
 v_row:  db 0
 v_cellrow: dw 0
 v_cells: db 0
+v_mixed: db 0
+v_wide: db 0
 v_wlist: dw list0
 v_whalf: db 0
 v_to:   dw 0

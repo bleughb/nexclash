@@ -16,7 +16,7 @@ FRAME, LINE = 70908, 228                        # not-address: the 128K's T a fr
 REGS = ('a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'ixh', 'ixl', 'iyh', 'iyl', 'sp', None, 'i', 'r', '^a', '^f', '^b', '^c', '^d', '^e', '^h', '^l', 'pc')
 ROWS = np.array([((y & 0xC0) << 5) + ((y & 7) << 8) + ((y & 0x38) << 2) for y in range(192)])          # not-address: the screen's lines
 DEAD = {'part': ('^a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', '^f'),          # registers a replaced routine leaves that nothing reads: games/wwf_wrestlemania.md
-        'letter': (), 'wipe': ('f',)}
+        'letter': ('f',), 'wipe': ('f',)}
 
 
 class Next(hooklib.NextModel):
