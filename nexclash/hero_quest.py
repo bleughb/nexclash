@@ -496,3 +496,9 @@ def auto(a, z80, name, out, say):
         say('Verify    : no recording: build only')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+def hook_times(checker):
+    """What looppace asks for (nexclash/looppace.py)"""
+    from . import hero_quest_check
+    return hero_quest_check.hook_times(checker)
