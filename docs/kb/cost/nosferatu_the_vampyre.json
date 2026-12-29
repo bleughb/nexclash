@@ -17,6 +17,11 @@
  ],
  "stops": [
   {
+   "n": 2,
+   "stage": "B2",
+   "stop": "look: look fault, item f"
+  },
+  {
    "n": 1,
    "stage": "B1",
    "stop": "site names LOCAL_BOX and LOCAL_BOX_COPY"
@@ -30,11 +35,6 @@
    "n": 1,
    "stage": "B2",
    "stop": "build: part1_start.nex f66b9f28, part1_start_nooutline.nex 6a94ed57, p"
-  },
-  {
-   "n": 1,
-   "stage": "B2",
-   "stop": "look: look fault, item f"
   },
   {
    "n": 1,
