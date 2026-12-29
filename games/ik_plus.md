@@ -44,6 +44,21 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - Figure outline: none: the original draws its own black lines round each figure on a light floor, so an added outline would only thicken them; where a white suit's edge has a gap nothing is invented. Option `Figure outlines` paints the ring in black.
 - Figure colours: by the table page that draws the fighter (the record drawn): white suit bright white, grey suit dark red, black suit dark blue; skin dark white and lines black as the original draws; balls and shield black.
 - Masks: fighters: the game's own mask (page 0x66), its rim kept as floor colour; faces, hands and bellies that lines and suit close in are solid.
+- Figure mask: fighter in black frame all 6,5-15,14 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in black frame all 17,4-22,12 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in black frame all 1,7-7,13 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in black frame all 8,8-17,14 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in black frame all 2,0-7,2 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 12,24-21,28 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 23,7-34,25 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 4,4-12,11 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 8,29-15,30 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 20,27-25,30 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 5,0-19,13 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 19,0-26,11 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 3,1-7,11 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 11,12-17,17 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
+- Figure mask: fighter in white frame all 24,9-27,16 body: dots of his suit inside its drawn lines; the game masks the floor away there (0x6B29 AND B)
 - Default 1: not covered: 0xAC7F has no hook of its own: it is the store loop of the ball routine, whose figures are noted before it, at 0xAC1B and 0xAC50 (balls) and 0xABE7 (shield): each of them is a sprite, as are the three fighters; poses 50-52, 63 and 64 (drawn whole by the original) stay its own.
 - Default 2: met: floor, reflections, texts, referee, balloon, panel and water stay the game's own on the screen.
 - Default 3: met: the game's draw order, later in front; the referee and balloon in front of all.
@@ -81,6 +96,10 @@ Stage: B1 (engine built, checked in the simulator and in windows of the recordin
 - The referee's balloon removed: the game clears lines 104-127 after it has drawn the figures and the shield, so the original shows a shield or heads cut for that one picture (held about 100 frames at the end of a bout); the sprites keep them whole, and `Heads blink as before` restores the cut.
 - Pace model: the simulator reads the same builds 3-5 % slow (original/build 0.945-0.973 over windows of the recording) and the emulator 1.00. What the simulator does not count, measured on the copy call 0x6A00 of a started game: the original's takes 53,980 T in the simulator, 62,223 T with 48K memory contention (SkoolKit CMIOSimulator: the copy writes the screen at 3.5 MHz), 74,488 T in the emulator, where the interrupt handler (11,291 T of each 70,908 T frame) takes its share of the longer time (62,223 / (1 - 0.159) = 74,000). The build copies at 28 MHz, without contention, so the time it must wait out is that much larger than the simulator's: the copy time constant is the emulator's (2440 units; the simulator's alone, 1911, ran the build about 4 % fast in the emulator). The board test settles it.
 - Joystick: the game's own choice at the start (keys, Kempston, one or two players).
+- Look moment 1: three fighters in the same poses and places: white, dark red and dark blue suits, black lines, faces and hands as in the original; gate, sun and water the same.
+- Look moment 2: the blue fighter kicks over the one lying down, the white one stands before them: same poses, the later figure in front as in the original; the 800 stands clear.
+- Look moment 3: the blue fighter in the air, the red one flat with the stars above him, the white one bent forward: same places, reflections and panel the same.
+- Look moment 4: the white one down, the blue one in his stance over his feet, the red one getting up: same poses; the 400, the stars and the reflections stay the game's own.
 
 ## Lessons
 - [local: a suit drawn by three table pages] worked: the bytes where two of the game's own pages differ mark the suit exactly.
