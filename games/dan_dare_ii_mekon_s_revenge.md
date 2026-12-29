@@ -64,6 +64,7 @@ key 2 the Mekon. Start-up tail: the converter has no place in RAM (SP in the top
 - Pace pass: 0xCD57
 - Look moment 1: Dan on his sled in a red room: solid bright white with a black line round him, the room unchanged.
 - Look moment 2: a Treen shoots: the line passes behind Dan's figure, which stays whole.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
 - Simulator, 1,500 frames of the recording: registers (R included), memory and sprites as the model at every patched place; no dot of a figure
