@@ -1,0 +1,181 @@
+{
+ "name": "last_ninja_2",
+ "plain_rom": "128",
+ "game": "Last Ninja 2 (128K)",
+ "doc": "last_ninja_2.md",
+ "engine": "last_ninja_2",
+ "reference": "last_ninja_2",
+ "inputs": {
+  "snapshot": {
+   "name": "last_ninja_2.z80",
+   "md5": "d4f9426ba659ff7619cc8ca327305e29",
+   "path": "last_ninja_2/last_ninja_2.z80",
+   "note": "level 1 loaded and waiting for a key, made from the tape most files share (that tape has its own fast loader)"
+  },
+  "recordings": [
+   {
+    "name": "level1.rzx",
+    "md5": "5d2e43526f778f12754bbe421478b1d3",
+    "path": "last_ninja_2/level1.rzx",
+    "role": "verify: level 1"
+   },
+   {
+    "name": "level2.rzx",
+    "md5": "d43cf61a6a3644cbc29d101192df3166",
+    "path": "last_ninja_2/level2.rzx",
+    "role": "verify: level 2"
+   },
+   {
+    "name": "level3.rzx",
+    "md5": "2d06f3b40c46afb34e397eb0ca2f3c39",
+    "path": "last_ninja_2/level3.rzx",
+    "role": "verify: level 3"
+   },
+   {
+    "name": "level4.rzx",
+    "md5": "50aea2acc3c0adc6fea0a187960b882f",
+    "path": "last_ninja_2/level4.rzx",
+    "role": "verify: level 4"
+   },
+   {
+    "name": "level5.rzx",
+    "md5": "57dc650baab41f60ba626290be046898",
+    "path": "last_ninja_2/level5.rzx",
+    "role": "verify: level 5"
+   },
+   {
+    "name": "level6.rzx",
+    "md5": "74e139ee83d9014ddfea03c233ac1f83",
+    "path": "last_ninja_2/level6.rzx",
+    "role": "verify: level 6"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "all six level blocks (TAP)",
+    "files": [
+     {
+      "name": "last_ninja_2_levels.tap",
+      "md5": "505bf33336a3ddf237be23898fa70698",
+      "path": "last_ninja_2/last_ninja_2_levels.tap"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "last_ninja_2"
+ ],
+ "own_modules": [
+  "last_ninja_2"
+ ],
+ "data": [
+  "asm/last_ninja_2_hooks.asm",
+  "docs/profiles/last_ninja_2.json",
+  "docs/sites/last_ninja_2.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "level1.rzx",
+   "level2.rzx",
+   "level3.rzx",
+   "level4.rzx",
+   "level5.rzx",
+   "level6.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the level changes from the tape; original and build side by side over the six recordings (registers with R, memory, every dot of the window with the sprites, against a model read from the original); unit cases for every picture both ways round over the edges; 20 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "last_ninja_2.nex",
+   "md5": "aebe549fde7696f0f9904cca5aad9247"
+  },
+  "sprites": {
+   "file": "last_ninja_2_sprites.nex",
+   "md5": "8a2374459c995f33ef90cd46c4106b58"
+  },
+  "nooutline": {
+   "file": "last_ninja_2_nooutline.nex",
+   "md5": "fed824176053e95345d0ffd126b04402"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Last Ninja 2 (128K)",
+  "engine_col": "last_ninja_2 (last_ninja_2.md)",
+  "build": "last_ninja_2_sprites.nex (the figures as solid sprites in their own colours, all six levels served from memory; option: no outlines); built from the level tape as well as the snapshot",
+  "software": "Quick run of the engine's own checks passed (2,000 frames a level, planted faults, delivery from the tape); whole recordings identical with the same hooks; the whole run through auto is owed.",
+  "hardware": "Not tested.",
+  "next": "The whole verify, the owner's look, a board round."
+ },
+ "checks": [
+  "asm2profile:last_ninja_2"
+ ],
+ "techniques": [
+  {
+   "application": "last_ninja_2.clean-buffer",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the two part plotters leave the buffer clean (36 bytes), the screen gets the bare scenery",
+   "phases": []
+  },
+  {
+   "application": "last_ninja_2.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites change before the beam reaches the window or behind the copy",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/last_ninja_2.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the six level recordings",
+   "result": "every third of every recording at 0.983 or more; the added time comes from the game's own wait"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/last_ninja_2.md#the-game"
+   ],
+   "coverage": "the two plotters, scenery pieces, text, copy, dissolve, lives page, level loader; R read by the game",
+   "result": "the buffer without figures is what the game restores anyway; no code reads figure dots back"
+  },
+  "decision": "solid sprites, one composed figure a record, clean buffer, levels from the build's pages",
+  "next_experiment": "hardware: play level 1 to its end, level 2 starts, figures at their places"
+ },
+ "built_from": {
+  "sources": "9a147237e42bc613",
+  "outputs": {
+   "sprites": "8a2374459c995f33ef90cd46c4106b58",
+   "nooutline": "fed824176053e95345d0ffd126b04402"
+  }
+ },
+ "results": [
+  {
+   "application": "last_ninja_2.clean-buffer",
+   "check": "state.rzx-differential",
+   "scope": "2,000 frames of each of the six level recordings, unit cases, 20 planted faults, the level changes from the tape; no hardware",
+   "evidence": "games/last_ninja_2.md#verify",
+   "status": "pass",
+   "build": "8a237445"
+  }
+ ]
+}

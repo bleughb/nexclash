@@ -1,0 +1,112 @@
+# last_ninja_2 (128K, System 3, 1988): flip-screen fighting game in six levels
+
+Techniques: patch.clean-scenery (the plotters leave the buffer clean), patch.display-atomic-switch (sprites change outside the beam's window)
+
+## Next session
+Stage: B2 work built and checked on a quick run; the whole verify over the six recordings with this module is owed, then a board test and the owner's look.
+Inputs: the level 1 snapshot (made from the tape most files share), the six level recordings (one a level), the tape with all six level blocks.
+Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexclash/last_ninja_2_check.py.
+
+## The game
+- Six levels, six programs with one engine at other addresses. A level is 37,778 tape bytes at 0x5E00, started at 0x5E40. Level 1 is loaded before the
+  game starts; a finished level copies a loader high and reads the next block from tape.
+- The window is 192 x 136 dots, one colour (black ink on dark white). No scrolling: the game flips screens. Interrupts are never on.
+- Figures are put together from parts: an ink part (plotter 0x9806) or a masked part (0x98EB) into a buffer at 0xEA20, 28 bytes a line. Scenery pieces
+  (0x952C) drawn after a figure cut it. The copy 0x9333 takes the buffer to the screen. The main loop is 0x66CA (level 1).
+- The game reads R (0x78B5) to pick an enemy's move: every hook gives R back.
+- The 48K ROM is read by the game (font, and lists whose pointer is 0): the build brings both of the 128K's ROMs.
+- A tape of most files loads its later levels with its own fast loader and waits for a key first; the tape the levels are taken from reads them through the
+  ROM's routine. The two differ in the loader alone: two bytes of its head and 105 bytes of its source. The build takes the tapes' bytes there.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0x9806: figure plotter. Evidence: 0x9819 LD (BC),A
+- Routine 0x98EB: figure plotter. Evidence: 0x9902 LD (BC),A
+- Routine 0x952C: other. Draws the scenery pieces that lie in front of the figures.
+- Routine 0x9333: screen copier. Evidence: 0x934B LD (HL),E
+- Routine 0x65EB: attribute writer. Evidence: 0x65F2 LD (HL),A
+- Routine 0x86E9: erase. Evidence: 0x86F7 PUSH DE
+- Render model: each pass restores the ground in the buffer, draws the figure parts, then the pieces in front of them, and copies the window to the screen.
+- Figure plotters: 0x9806-0x98EA, 0x98EB-0x997F
+- Drawn over figures: 0x952C-0x9805: front scenery pieces; the build takes their dots off the sprites
+- Design: 36 bytes in the two plotters (OR becomes CP, one bit each, same time, same R) keep the figures out of the buffer; the screen gets the bare
+  scenery; CALLs at the plotters, the pieces, the text, the list's begin and clear note what is drawn; at the copy the figures are put together, one for
+  each record, cut, ringed and shown as sprites. Level changes: the ROM's tape routine is answered from the build's own pages.
+- Design asks: outlines, colour none, items
+- Clean scenery: done: the 36 changed bytes leave the buffer as the ground alone.
+- Smooth redesign: not: the window does not scroll, and figures move at the game's own pass rate.
+- See-through effect: no: every part goes through its own mask or OR; the dissolve at a death (0x7B53) is followed by the sprites.
+- Figure outline: mask: 1 dot up, down, left, right round the whole figure (never round a single part), dark white; none on the swarm (loose dots).
+- Masks: the game's own: a masked part's mask clears what lies under it; an ink part has no mask.
+- Player colour: black: the game's own ink. The ninja keeps it; the ring makes him stand out on dark ground.
+- Figure colours: by the record's kind, not by the picture (guards and the ninja share pictures): ninja, weapons, swarm, panther black; guard dark red; boss,
+  juggler, bat dark magenta; boat, cart dark yellow; crocodile dark green; item (level 2's rider), helicopter dark blue; spray dark cyan. The original
+  draws them all in black: the colours are chosen, and `SORTS` in the engine is the one place to change them.
+- Depth: draw order; a later figure lies in front, and pieces drawn after a figure's first part cut it.
+- Default 1: met: every figure part of the six levels is in a sprite (1,258 pictures, 408 different), cut and ordered as the original
+- Default 2: met: the screen is the game's own window without the figures; no colour cell differs from the original's
+- Default 3: met: draw order and the pieces' cut are kept
+- Default 4: met: one fixed colour a sort; the ninja black as in the original
+- Default 5: met: a figure is on show as long as the game draws it, and gone at the next pass that does not
+- Blitter evaluation: not used: the parts are merged as 4-bit dots with masks and cuts, which a block move cannot do; a changed figure's patterns go by the CPU
+  (median 213 picture bytes a pass, 708 at most); the pass's wait takes the added time (median pass 120 to 190 T longer than the original's).
+- New feature: Guards, bosses and creatures in their own colours
+- Pace start: 20-60:0
+- Pace keys: 6, 7, 8, 9, 0
+- Pace pass: 0x66CA
+- Pace: the hooks' time is taken from the game's own wait; what does not fit is owed to later passes (at most 512 lines). Every third of every recording
+  is at 0.983 or more, most at 0.999.
+
+## Build and pictures
+- Start-up: the pictures are made from the level blocks in 1.42 s at 28 MHz (the aim is 1 s; what is left is the outline, reading and cutting).
+- Palette: body 3, inside 2, outline 4 of each sort's sixteen; the others are free for painting. Painting: a colour map over the pictures' bytes, keys
+  `level.picture:line,byte` (`recolour()`, `paint_figures()`).
+- Option: No figure outlines (the pictures without the ring).
+- The start-up tail and its registers stand in zeros of the 128K's ROM 1 (0x3C98): the game has no spare byte in RAM. The shared plain conversion of
+  a 128K snapshot (no patch) finds no place for its tail; the engine's own plain build does.
+
+## Verify
+- The original and the build play each recording side by side, each on its own: registers (R too) at every patched place, memory at every copy, every
+  dot of the window with the sprites on it, and the ring, inside, order and colour against a model read from the original.
+- Whole recordings (19,810, 12,781, 10,626, 13,894, 10,365 and 15,767 frames for levels 1 to 6): identical, most sprites 23. Run before the
+  loader change, which does not touch a recording's start state; the run through the engine's `auto` over the whole recordings is owed.
+- Quick run (2,000 frames a level): identical; no figure without its sprite; the sprites' dots equal the original's figure dots; unit cases for every
+  picture both ways round at the window's edges; 20 of 20 planted faults caught; the delivery from the tape (level 1 to 6, a swapped block fails).
+- Known allowance: where a figure stuck out of the ground the game had saved, the original leaves its dots in the buffer and saves them as ground.
+  No figure is in the build's buffer, so those bytes differ; the check predicts each of them from the two buffers.
+
+## Not proven
+- No board test. Moves no recording shows (water effects of level 1, keys Q and a few others) have not been drawn.
+- Level changes 1 to 6 are proven in the simulator from a level sent to its end, not by playing a level through.
+- Level 6's end asks for a seventh block: it is dead code (no jump reaches it).
+
+## Lessons
+- [local: the start file's tape has its own fast loader] failed: the level change from the start file's snapshot never began; every recording started from the other
+  release, so no whole verify could see it. Cost: one repair after the engine was called finished. Cure: a delivery test that starts from the file built from.
+- [local: two bytes of the 36 changes per plot loop] worked: turning OR (HL) into CP (HL) keeps time, R and registers and leaves the buffer clean, so
+  no drawing routine has to be replaced.
+- [kb lesson.mask-ink-composition] worked: a part's mask clears what lies under it and its ink sets; one composed sprite figure per record gives the ring
+  round the figure and no lines across the body.
+- [kb lesson.negative-control-must-reach-path] worked: each planted fault was run until its own path showed it; the ground's fault had to be put
+  into the build's memory, as no hook writes there.
+- [local: a picture inside another picture] failed: a figure clipped at the top is drawn from the middle of its picture; the look-up took the wrong one
+  until the entry had to fit the planes and begin a line. Only the unit cases showed it, no recording.
+
+## Technique use
+- patch.clean-scenery: applied as written
+- patch.display-atomic-switch: applied: sprites change before the beam reaches the window or behind the copy
+
+## Stage log
+- 2026-12-29 design: parts, pieces and copy proven on level 1; levels 2 to 6 read by pattern.
+- 2026-12-30 engine built; six levels verified in whole in the simulator; level 1 and the level changes looked at on JNext; level 1 on OverSpec.
+- 2026-12-30 the engine's `auto` (verify, unit cases, planted faults, delivery from tape), notes, record; the loader of the start file's release served.
+
+## Friction
+- reuse: [local: the model that reads parts from the original's registers was the base of the dot, order and colour checks] nothing to add
+- retries: [local: the lock scene of level 6 draws its list twice without clean ground; the level change from the start file failed] both found by checks
+- environment: [none: nothing of the machine or the tools' set-up stood in the way]
+- hand-rolled: [none: the planted faults and unit cases are in the engine's check module]
+- scratch: [none: no script is needed again]
+
+## Lesson use
+- lesson.mask-ink-composition: applied
+- lesson.negative-control-must-reach-path: applied
