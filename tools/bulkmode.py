@@ -1564,7 +1564,7 @@ def outline_problems(layer, shot=None, own=None):
             edge = _game_edges(part, (shot.get('game_masks') or {}).get('pics', ()))     # corners the game's artwork has: its mask's own dots
             s.diagonal = s.diagonal - edge
             same, blanks = _blanked(shot, part, s)
-            if getattr(own, 'none', False) and len(s.diagonal - same) <= STRAY * len(same):
+            if getattr(own, 'none', False) and ink is not None and len(s.diagonal - same) <= STRAY * len(same):
                 maybe.append(s)
             if ink is not None or s.diagonal <= same:
                 corners.append((s, same, blanks))
