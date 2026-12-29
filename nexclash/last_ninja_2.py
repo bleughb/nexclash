@@ -34,7 +34,7 @@ BODY, INSIDE, OUTLINE = 3, 2, 4         # entries of a kind's sixteen; body hold
 SETS = [['505bf33336a3ddf237be23898fa70698']]           # the accepted tapes (MD5)
 BLACK, WHITE, RED, MAGENTA, YELLOW, BLUE, GREEN, CYAN = 0x00, 0xB6, 0xA0, 0xA2, 0xB4, 0x02, 0x14, 0x16        # not-address: RGB332
 # the sprites' sixteen blocks of colours, one a sort of figure: its body. What the mask clears and the outline are the paper's white.
-# boss, item, bat, crocodile, panther and effect were read in the code, never seen drawn: change a colour here, nothing else hangs on it
+# "item" is the motorcyclist of level 2, "crate" the helicopter, "effect" the spray of level 6; every sort was seen drawn: change a colour here, nothing else hangs on it
 SORTS = {'ninja': BLACK, 'guard': RED, 'boss': MAGENTA, 'juggler': MAGENTA, 'boat': YELLOW, 'swarm': BLACK, 'weapon': BLACK, 'item': BLUE,
          'bat': MAGENTA, 'crocodile': GREEN, 'cart': YELLOW, 'panther': BLACK, 'crate': BLUE, 'effect': CYAN}
 # the record's kind (its low four bits) -> the sort, and where a level gives a number its own meaning
