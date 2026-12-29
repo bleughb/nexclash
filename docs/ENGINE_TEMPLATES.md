@@ -84,6 +84,8 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   of `inputs.tapes`. With `"start"` (machine, keys, pc) `auto GAME.trd` makes the start state from the disk by itself.
 - What the game reads while it is played: `diskset.reader` in the place of its sector routine; the proof beside the game's own routine is
   `betadisk.run` on a `betadisk.Drive`. What it saves: `sdsave.EngineTape`, with `add_to_engine(..., tape=False)`.
+- More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
+  player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
   An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
 

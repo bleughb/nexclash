@@ -1028,6 +1028,13 @@ engine's (its own file); nothing shared knows a game.
   then comes back with carry clear instead of waiting for a tape. Its saves are entries as above, put where the game has the
   whole record ready; the sectors it reads while it is played come from Next pages (`nexclash/diskset.py` `reader`), in
   the place of its own sector routine, whether that called 0x3D13 or went through 0x3D2F (`scan` names both).
+- **Raw sectors, or a disk that does not fit** (`nexclash/diskcard.py`, `asm/diskcard.asm`): the module page with one entry more, 435
+  bytes behind the module. The game's sector routines become a stub of 42 bytes; levels are read from the player's disk image on the card,
+  saves are written to a second file laid out as a disk is (made at the first save). No alternate ROM entry is needed, so the ROM image
+  stays the game's own. `python -m nexclash.diskcard` holds every card call against the same model; not yet on a board.
+  Lesson from a run under NextZXOS: a first save cut off while a big file of zeros was being made left a file too short, and a seek behind the end of
+  a file gives no error: the next save landed at the start. So a write measures the file (F_FSTAT) and lengthens it itself, only as far as it needs,
+  and saves that are not there yet read as zeros. The model answers such a seek with an error; the system does not.
 - **Refused:** an engine with no alt ROM image or with its own low half, a bank of the engine's at page 26 or 90, an
   entry longer than its `orig`, a block over an entry or buffer, entries over each other or over the engine's own
   sites, a load no save answers (another length or name), other bytes at a site, a 128K snapshot with ROM 0 paged.
