@@ -1,0 +1,23 @@
+{
+ "id": "lesson.node-composer-figures-cut-by-later-nodes",
+ "kind": "method",
+ "claim": "A composer that draws a box back to front from a node list: cut each figure sprite by masks of the nodes drawn after it.",
+ "evidence": [
+  {
+   "game": "games/nosferatu_the_vampyre.md",
+   "text": "Nosferatu the Vampyre: masks of the nodes drawn after a figure cut its patterns; 24,723 boxes equal to the original screen.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.scenery-edge-masks",
+ "words": [
+  "node list",
+  "back to front",
+  "mask",
+  "cut"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
