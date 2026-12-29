@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "lemmings_sprites.nex",
-   "md5": "d211959c8ea7bb3ea4108a43c72b8306"
+   "md5": "e24928d70e06fb0644cd1cf9b797829c"
   },
   "nooutline": {
    "file": "lemmings_nooutline.nex",
-   "md5": "0a5fbc4db3e2894d7495c26635d17fb7"
+   "md5": "ca94004bb40688a42b60c06512eebcac"
   }
  },
  "repro": [],
@@ -80,7 +80,15 @@
  "checks": [
   "asm2profile:lemmings"
  ],
- "techniques": [],
+ "techniques": [
+  {
+   "application": "lemmings.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the sprite sets change at the game's own screen flip",
+   "phases": []
+  }
+ ],
  "feasibility": {
   "pacing": {
    "evidence": [
@@ -100,10 +108,10 @@
   "next_experiment": "emulator pace with twenty lemmings"
  },
  "built_from": {
-  "sources": "678c4afb6ceff205",
+  "sources": "7fc5b2e3912960bd",
   "outputs": {
-   "sprites": "d211959c8ea7bb3ea4108a43c72b8306",
-   "nooutline": "0a5fbc4db3e2894d7495c26635d17fb7"
+   "sprites": "e24928d70e06fb0644cd1cf9b797829c",
+   "nooutline": "ca94004bb40688a42b60c06512eebcac"
   }
  },
  "results": [
@@ -113,7 +121,7 @@
    "scope": "the recording and six driven runs",
    "evidence": "games/lemmings.md#results",
    "status": "pass",
-   "build": "d211959c"
+   "build": "e24928d7"
   }
  ]
 }

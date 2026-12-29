@@ -50,9 +50,10 @@ INKBYTE, CX, CY, CKIND = (at_('local.' + n) for n in ('var.ink', 'cursor.x', 'cu
 NUMBERS, CURSORS = at_('local.numbers'), at_('local.cursors')
 HOME = at_('local.scratch.area')
 # what the draw of a record takes in the original: 680 + 97.5 T a byte (measured, every shift alike), 8 T more on average where it
-# crosses a third of the screen; the hook's own way with one sprite, with two (measured in the verifier); 13 T a turn of its wait
+# crosses a third of the screen; the hook's own way with one sprite, with two (980 and 1,460 T measured in the verifier) and 300 T for
+# what the build adds elsewhere in a pass (the flip, the look at every door's draw); 13 T a turn of its wait
 T_DRAW = lambda size: 688 + 97.5 * size                                 # noqa: E731
-T_HOOK = {1: 1040, 2: 1520}
+T_HOOK = {1: 1280, 2: 1760}
 TURN = 13                                       # not-address: T
 CMP = [i for i in hooklib.CMP_R if i != 15]     # R: the game has no LD A,R (counted over every run)
 # not compared at the return of a draw or a number, and what overwrites each before anything reads it (tools/deadcheck.py):
@@ -256,8 +257,8 @@ class Patch:
             setup[c + 2 * e:c + 2 * e + 2] = bytes((r << 5 | g << 2 | b >> 1, b & 1))
         self.area, self.code, self.setup = area, code, setup
         call = lambda a: b'\xcd' + a.to_bytes(2, 'little')       # noqa: E731
-        self.sites = [(DRAW, T.expected('local.draw.call'), call(y['r_draw'])), (NUMB, T.expected('local.number.call'), call(y['r_num'])),
-                      (FLIP, T.expected('local.flip.call'), call(y['r_flip'])), (HOME, bytes(len(area)), bytes(area))]
+        self.sites = [(DRAW, T.expected('local.draw.call')[:3], call(y['r_draw'])), (NUMB, T.expected('local.number.call')[:3], call(y['r_num'])),
+                      (FLIP, T.expected('local.flip.call')[:3], call(y['r_flip'])), (HOME, bytes(len(area)), bytes(area))]
         self.extra_banks, self.boxes, self.where, self.ram, self.stub_extra = {}, [], [], None, bytes(setup)
         # the game calls PIXEL-ADD of the 48K ROM (0x22B0), which NextZXOS's ROM does not hold: the build brings the 128K's own
         tailplace.bring_rom128(self, ROM_PAGE)
@@ -616,7 +617,7 @@ class Checker:
             keep = []
             for i in bad.tolist():
                 bank, off = i >> 14, i & 0x3FFF
-                at = off + {5: SCREEN, 2: 0x8000}.get(bank, TAB_ORG)      # not-address: slots
+                at = off + {5: SCREEN, 2: 0x8000}.get(bank, TAB_ORG)      # not-address: the game's slots
                 if bank in (2, 5) and any(lo <= at < hi for lo, hi in self.areas + (list(SCRATCH) if free else [])):
                     continue
                 if bank == 0 and FLIP <= at < FLIP_END or bank == 5 and sp - 40 <= at < sp:      # not-address: dead stack
@@ -641,7 +642,7 @@ class Checker:
 
     @staticmethod
     def game(mem, a):
-        return mem[(5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)]       # not-address: slots
+        return mem[(5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)]       # not-address: the game's slots
 
     def word(self, mem, a):
         return self.game(mem, a) | self.game(mem, a + 1) << 8
@@ -825,7 +826,7 @@ def drive(patch, z80, level, jobs, frames, sample=1, seed=1, each_job=17, into=N
     m = sim.openstart(z80)
 
     def poke(a, v):
-        m.mem[(5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)] = v       # not-address: slots
+        m.mem[(5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)] = v       # not-address: the game's slots
     poke(LEVEL, level)
     poke(0xF58C, 0)                             # not-address: the keyboard, as the game's options leave it (drive only)
     poke(0xF58D, 0)                             # not-address: as above
@@ -872,7 +873,7 @@ def _case(chk, base, n, x, y, screen_x=None):
     R, mem, port = base
     R, mem = list(R), bytearray(mem)
     iy = R[10] << 8 | R[11]
-    at = lambda a: (5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)     # noqa: E731  # not-address: slots
+    at = lambda a: (5 * BANK if a < 0x8000 else 2 * BANK if a < TAB_ORG else 0) + (a & 0x3FFF)     # noqa: E731  # not-address: the game's slots
     a, size = PICTURES[n][2:]
     mem[at(iy + 10)], mem[at(iy + 11)], mem[at(iy + 15)] = a & 255, a >> 8, size
     v = x - 16 + (mem[at(SCROLL)] | mem[at(SCROLL + 1)] << 8) & 0xFFFF

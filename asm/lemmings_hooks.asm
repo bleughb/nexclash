@@ -10,8 +10,8 @@
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 40                                  ; not-address: 8K page of h_flip, at slot 6 (slot 7 holds the game's variables)
 PG_TAB  EQU 41                                  ; not-address: page of the pictures' table, at slot 6
-CODE_ORG EQU 0xC000                             ; not-address: slot 6
-TAB_ORG EQU 0xC000                              ; not-address: slot 6
+CODE_ORG EQU 0xC000                             ; not-address: the place of slot 6
+TAB_ORG EQU 0xC000                              ; not-address: the place of slot 6
 MARK_AT EQU 0xDFFF                              ; not-address: the last byte of slot 6
 MARK    EQU 0xA7                                ; not-address: in the table's page; the game's bank 0 has another byte there
 PICLEN  EQU 0x1B18                              ; not-address: bytes of all pictures, 0xCE9A to 0xE9B1
@@ -128,7 +128,7 @@ d_spr:   push bc
         inc a
         ld (v_k),a
         ld a,d
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a                               ; the pattern of the same number
         ld bc,0x805B                            ; not-address: 128 bytes to port 0x5B
         otir
@@ -154,7 +154,7 @@ neg_wait: djnz neg_wait                         ; 13 T a turn: the rest of the g
 
 ; A = sprite, BC = X, E = Y, D = pattern: a sprite that is not yet on show. -> D = the pattern as port 0x303B takes it. AF, BC lost
 put:    push bc
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         pop bc
         ld a,c
@@ -387,7 +387,7 @@ s_col:   ld a,(hl)
         nextreg 0x19,247                        ; not-address: to 247
         nextreg 0x19,0
         nextreg 0x19,127                        ; not-address: lines 0 to 127
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld b,128                                ; not-address: every sprite off
@@ -401,7 +401,7 @@ s_off:   xor a
         nextreg 0x57,a                          ; the patterns that stay
         ld hl,(statics+1)
         ld a,PNUM/2
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,STATIC
 s_pat:   ld bc,0x805B                            ; not-address: 128 bytes to port 0x5B

@@ -1,6 +1,6 @@
 # Lemmings (128K, sixty levels in memory, up to twenty lemmings at once)
 
-Techniques: none (no card applied as a recipe: the draws are left out, ready-made pictures go to a second sprite set and change with the game's own screen flip)
+Techniques: patch.display-atomic-switch
 
 ## Next session
 Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and pictures on the emulators, B2.
@@ -28,7 +28,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Left to the game: doors, water, flames, traps, bricks, holes, craters and the blast of a bomber (0xA2CB on): ground or a short burst in the level's ink. While a level fades (0xF575 is not 0xFF) the game draws its lemmings again, so they fade as before; the sprites go off in the same flip. On a card, a menu or a result page no draw loop runs: no sprite.
 - Pause: no flip comes, so sprites and screen both stand still.
 - Drawn over figures: 0x8525-0x8531: the cursor and the numbers; both are sprites in front of the lemmings
-- Player figure: none: the player is the cursor; he has no figure of his own
+- Player figure: frame 900, 171,47-178,54: the cursor's cross: x 0xF56A + 8 = 171, line 0xF56B = 47, 8 x 8 dots
 - Player colour: game ink 6, bright 1: the level's one ink (0x5B77) for lemmings and ground alike; the build gives them clothes instead
 - Figure colours: hair green, face, hands and feet skin, clothes pale blue (one blue for all levels), umbrella tan, handle, pick and chips grey, number and cursor light grey. The game has none of its own: lemmings are in the ground's ink.
 - Clothes: four blues were laid side by side on every ground; RGB333 4,6,7 is the one that reads on the two bright blue levels and is still blue on black.
@@ -47,13 +47,13 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Default 3: met: a later record in front, numbers before lemmings, the cursor before all
 - Default 4: met: one fixed colour a part, outline in the ground's paper, never read from cells
 - Default 5: met: a lemming shows in the passes the game draws him in, no longer
-- Chosen: draws left out, two sprite sets. Rejected: patch.xor-overlay-keep-ula (the screen is copied whole each pass, nothing is XORed)
+- Chosen: patch.display-atomic-switch (two sprite sets, changed at the game's own flip). Rejected: patch.xor-overlay-keep-ula (the screen is copied whole each pass, nothing is XORed)
 - R: not kept: the game holds no LD A,R (searched in the banks its code runs from; the verify stops if one appears).
 - Register left changed at 0xA240 (A, F, BC, DE, HL, AF'): the original's drawer leaves its own work values; BC is popped at 0xA240, DE loaded at 0xA241, A at 0xA21D, HL at 0xA22A. At 0xA98F: A is loaded at 0x9929. tools/deadcheck.py: PASS.
 - Joystick: none
 - Controls: Q up, A down, O left, P right, M gives the job, X and Z next and previous job, 1 to 0 pick a job, SPACE pause. On the options page ENTER changes between keyboard and mouse; the game reads a Kempston mouse, and the Next's own mouse answers as one.
-- Pace: a draw takes 680 + 97.5 T a byte in the original (2,630 T for 20 bytes, 3,784 T for 32); each picture's table entry holds the wait that is left after the hook. The flip takes about 480 T more; the draws are given 3 percent less back for it.
-- Pace start: 60-66:SPACE
+- Pace: a draw takes 680 + 97.5 T a byte in the original (2,630 T for 20 bytes, 3,784 T for 32); each picture's table entry holds the wait that is left after the hook. A pass takes about 1,600 T more elsewhere (flip 480, the look at each door's and flame's draw 180); each lemming gives 300 T of it back, so the build is a little slower than the original with one to four lemmings (under 1 percent of a pass) and up to 3 percent faster with twenty, before the HALT rounds it to frames.
+- Pace start: 600-606:SPACE
 - Pace keys: O,P
 - Pace pass: 0x9644
 
@@ -65,7 +65,7 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - The parts of a picture are rectangles in docs/profiles/lemmings.json; the dots come from the player's copy.
 
 ## Results
-- 2026-12-30, simulator: the recording's 2,559 frames and six driven runs (levels 1, 3, 4, 7, 9, 20, every job given through the game's own code): identical; at most 20 lemmings at once.
+- 2026-12-30, simulator: the recording's 2,559 frames and six driven runs (levels 1, 3, 4, 7, 9, 20, every job given through the game's own code): 14,900 draws, 574 numbers, 4,469 flips, identical; at most 20 lemmings at once. Levels 1 to 20, 1,500 frames each, every third pass looked at: 15,040 draws, identical.
 - 1,903 unit cases: all 298 pictures at the edges, twenty lemmings of two sprites with twenty numbers, an interrupt after each of 670 steps of a draw, every paper, the fade, every speed. 9 of 9 planted faults caught.
 - The visible-colour count: method: the screen bytes under each draw; still holding a figure's dots 0.
 - Not proven here: emulators, a board, the pace of a whole pass.
@@ -77,19 +77,21 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 4. The Next's mouse moves the cursor after ENTER on the options page.
 
 ## Lessons
-- [local: slots an interrupt puts back] worked: a hook with interrupts on may use slots 6 and 7 when a mark in its page tells it to start again; only hidden sprites are written meanwhile.
-- [local: worker in slot 7 at the flip] failed: the page hid the game's own variables at 0xF5xx; the worker moved to slot 6.
-- [local: patterns sent inside each draw's own time] worked: no upload is left for the flip.
+- [kb lesson.paged-slots-under-7ffd-interrupt: r_draw] worked: a hook with interrupts on may use slots 6 and 7 when a mark in its page tells it to start again; only hidden sprites are written meanwhile.
+- [local: at the first verify; cost 1 run; the flip's worker in slot 7] failed: the page hid the game's own variables at 0xF5xx, so no sprite showed; found by the first verify, cured by slot 6. Before a page is chosen, list the game variables the hook reads.
+- [local: at the first build; cost 1 run; the picture recipe's canvas was too wide] failed: the start-up maker ran past its step limit; the canvas is now each picture's own size.
+- [local: at the picture sheets; cost 2 rounds of sheets; the design's colours by rows] failed: they coloured arms, picks and fists as hair and filled gaps; each picture was looked at enlarged and 13 were corrected by hand.
+- [local: at the hook design; cost not measured; patterns sent inside each draw's own time] worked: no upload is left for the flip.
 
 ## Friction
 - reuse: [local: the scaffolding came from another 128K engine]
 - retries: [local: at the first verify; cost 1 run; the worker's page hid the game's variables]
 - environment: [none: the shared gate was short]
-- hand-rolled: [local: driven runs that give jobs through the game's own code]
+- hand-rolled: [local: at the verify; cost not measured; the recording gives few jobs, so runs that give every job were written]
 - scratch: [local: picture sheets stay outside the repository]
 
 ## Technique use
-- [none: no card was applied as a recipe]
+- patch.display-atomic-switch: used: a second sprite set is filled hidden and shown at the game's own screen flip
 
 ## Lesson use
 - [none: no approach taken from another game failed in this stage]

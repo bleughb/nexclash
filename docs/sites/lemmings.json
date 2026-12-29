@@ -7,44 +7,44 @@
   {
    "name": "local.draw.call",
    "addr": "0xA23D",
-   "bytes": "cd0a81",
-   "mask": "ffffff",
+   "bytes": "cd0a81c1",
+   "mask": "ffffffff",
    "note": "CALL 0x810A in the draw loop: a record's picture into the hidden screen. Patched: CALL r_draw"
   },
   {
    "name": "local.number.call",
    "addr": "0xA98C",
-   "bytes": "cd0d81",
-   "mask": "ffffff",
+   "bytes": "cd0d81c3",
+   "mask": "ffffffff",
    "note": "CALL 0x810D: the bomber's number over his head. Patched: CALL r_num"
   },
   {
    "name": "local.flip.call",
    "addr": "0xCAB1",
-   "bytes": "cd0481",
-   "mask": "ffffff",
+   "bytes": "cd0481cd",
+   "mask": "ffffffff",
    "note": "CALL 0x8104 in the interrupt: the screens change places. Patched: CALL r_flip",
    "bank": 0
   },
   {
    "name": "local.draw.figure",
    "addr": "0x810A",
-   "bytes": "c38783",
-   "mask": "ffffff",
+   "bytes": "c38783c32585",
+   "mask": "ffffffffffff",
    "note": "JP to the figure drawer"
   },
   {
    "name": "local.draw.mark",
    "addr": "0x810D",
-   "bytes": "c32585",
-   "mask": "ffffff",
+   "bytes": "c32585c33285",
+   "mask": "ffffffffffff",
    "note": "JP to the drawer of an 8 x 8 mark (cursor, number)"
   },
   {
    "name": "local.show.screen",
    "addr": "0x8104",
-   "bytes": "c3f682",
-   "mask": "ffffff",
+   "bytes": "c3f682c32683",
+   "mask": "ffffffffffff",
    "note": "JP to the flip"
   },
   {
