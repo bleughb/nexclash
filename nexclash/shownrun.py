@@ -175,3 +175,38 @@ def both(snapshot, build, start='', held=None, at=None, recording=None, frames=F
     made = _side(sim, st, tap, last * 2 if at is not None else last, first, at, sched, way, opens, snap.tstates,
                  lambda f, n: f >= last and (n >= most or f >= last + last // 2))
     return orig, made, "the recording's keys by passes" if way else 'fixed keys (%s)' % why
+
+
+def selfcheck():
+    """-> failures: a screen painted on Layer 2, over the paper, scrolled, clipped or see-through, looks as it should; planted: Layer 2 off"""
+    bad, rng = [], np.random.RandomState(9)
+    a, b = np.zeros(6912, np.uint8), np.zeros(6912, np.uint8)
+    for s, cols in ((a, (0x46, 0x05, 0x38)), (b, (0x02, 0x44))):
+        s[:6144] = rng.randint(1, 255, 6144)
+        s[6144:] = rng.choice(cols, 768)
+    a, b = a.tobytes(), b.tobytes()
+    index = np.array([(c & 2 and 1) * (7 if c & 8 else 5) << 5 | (c & 4 and 1) * (7 if c & 8 else 5) << 2 | (c & 1) * (3 if c & 8 else 2) for c in range(16)], np.uint8)
+    pic = index[classes(a)].reshape(24, 32, 8, 8).swapaxes(1, 2).reshape(192, 256).copy()
+
+    def go(pic, nr=(), **tap):
+        flat = pic.tobytes()
+        st = dict(nr={0x69: 0x80, 0x12: 9, 0x14: 0xE3, **dict(nr)}, nrlog=[], ports={}, pages={18 + k: flat[k * 8192:k * 8192 + 8192] for k in range(6)})
+        t = tools().Layer2Tap(st)
+        for k, v in tap.items():
+            setattr(t, k, v)
+        scr, why = Over(st, t).look(b)
+        return why or classes(scr)
+    same = lambda x, y: not isinstance(x, str) and bool((x == y).all())
+    half = pic.copy()
+    half[:, 128:] = 0xE3
+    want = classes(a).copy()
+    right = np.arange(768) % 32 >= 16
+    want[right] = classes(b)[right]
+    for what, got, ok in (('shown', go(pic), classes(a)), ('off', go(pic, {0x69: 0}), classes(b)), ('see-through on the right', go(half), want),
+                          ('scrolled', go(np.roll(pic, (24, 40), (0, 1)), {0x16: 40, 0x17: 24}), classes(a)),
+                          ('clipped on the right', go(pic, clip=[0, 127, 0, 191]), want)):
+        if not same(got, ok):
+            bad.append('shownrun: Layer 2 %s: not as the player sees it (%s)' % (what, got if isinstance(got, str) else 'colours'))
+    if same(go(pic, {0x69: 0}), classes(a)) or not isinstance(go(pic, {0x70: 0x10}), str) or not isinstance(go(pic, {0x6B: 0x80}), str):
+        bad.append('shownrun: Layer 2 off, another resolution or the tilemap is read as the picture')
+    return bad
