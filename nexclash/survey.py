@@ -1661,6 +1661,24 @@ def selfcheck_sources(t):
     if js['frames'] > 40 or js['parts'][0]['surveyed']:
         bad.append('--part 0: %d frames' % js['frames'])
 
+    # a picture list: only what the run read counts; the search itself goes past the trackers (it once marked every byte as read)
+    from . import pictables
+    from .memscan import READ
+    data, at = [0] * 0x10000, 0x8000
+    for i in range(40):
+        data[at:at + 34 + 16 * (i % 3)] = [2, 16 + 8 * (i % 3)] + [(i * 37 + j * j * 11 + (j * at >> 3)) & 0xFF for j in range(32 + 16 * (i % 3))]
+        at += 34 + 16 * (i % 3)
+
+    class Hooked:
+        def __getitem__(self, a):
+            raise AssertionError('the search read through the trackers')
+    for lo, hi, want in ((0x8000, 0x8020, 1), (0x6000, 0x7000, 0), (0x8000, at, 40)):
+        flags = bytearray(0x10000)
+        flags[lo:hi] = bytes([READ]) * (hi - lo)
+        found = picture_tables(Hooked(), data.__getitem__, bytes(flags), False, 0, pictables)[0]
+        if [t['read'] for t in found][:1] != ([want] if want else []) and not (want == 40 and found and found[0]['read'] >= 40):
+            bad.append('picture lists read by the run: %r, wanted %d' % ([(hex(t['lo']), len(t['pictures']), t['read']) for t in found], want))
+
     # the file holds the code a recording ran, or not: 600 bytes of code
     class Sc:
         flags = bytearray(0x10000)
@@ -2048,17 +2066,17 @@ def choose_parts(z80, rzx, out, stop, part, js, log):
     return keep, files, parted, lines
 
 
-def picture_tables(mem, sc, is128, out7ffd, pictables):
+def picture_tables(mem, raw, flags, is128, out7ffd, pictables):
     """(survey.json rows, lines): the game's lists of pictures (nexclash.pictables) of which this run read some."""
     from .memscan import EXEC, READ
     top = getattr(mem, 'o7ffd', out7ffd) & 7 if is128 else 0
     banks = getattr(mem, 'banks', None) if is128 else None
-    low = [mem[a] for a in range(0xC000)]
+    low = [raw(a) for a in range(0xC000)]                  # past the trackers: a search is not a read by the game
     found = []
     for b in ([top] + [b for b in range(8) if b not in (top, 2, 5)] if banks else [None]):
-        view = low + (list(banks[b]) if b is not None else [mem[a] for a in range(0xC000, 0x10000)])
+        view = low + (list(banks[b]) if b is not None else [raw(a) for a in range(0xC000, 0x10000)])
         off = (b or 0) * 0x4000
-        flag = lambda a, bit: a < 0x10000 and sc.flags[a if a < 0xC000 else a + off] & bit
+        flag = lambda a, bit: a < 0x10000 and flags[a if a < 0xC000 else a + off] & bit
         for t in pictables.find(view, lambda a: flag(a, READ), lambda a: flag(a, EXEC), ((pictables.LOW if b in (None, top) else 0xC000, 0x10000),)):
             found.append(dict(t, bank=b) if b is not None and t['lo'] >= 0xC000 else t)
     found.sort(key=lambda t: (-t['read'], -len(t['pictures'])))
@@ -2264,6 +2282,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         n = run(z80, rz or None, hooks, frames=frames, keys=keys, stop=stop)
     mt.finish()
     pt.finish()
+    ran_flags = bytes(sc.flags)                             # what the RUN read: the searches below read memory through the same tracker
     js['frames'] = n
     lost = total - n - idled
     if rz and lost > max(100, total // 10):                # said, or an intro passes for the game
@@ -2419,7 +2438,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         f_lines.append('- Bank 7 is not a screen here: %s store(s) into its first 6,912 bytes were never on show (%s): the game\'s own data '
                        '(a sound driver, a buffer), not counted as drawing.' % (
                            sum(pt.unshown_writers.values()), ', '.join(_h(r) if isinstance(r, int) else r for r, _ in pt.unshown_writers.most_common(4))))
-    js['picture_tables'], t_lines = picture_tables(mem, sc, is128, s.out7ffd or 0, pictables)
+    js['picture_tables'], t_lines = picture_tables(mem, mt.raw, ran_flags, is128, s.out7ffd or 0, pictables)
     f_lines += t_lines
     f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz), lead_copier(routines)))
     known = kb.match(routines, z80=inputs['z80'])
