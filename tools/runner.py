@@ -6557,6 +6557,25 @@ def _rom48_reads(ctx, nexes):
     return 'PASS', 'none read (a 128K that does not stand as a 48K is not asked)'
 
 
+def _hook_times_tried(ctx):
+    """precheck's step: (verdict, text) or None - the engine's hook_times() is called once (nexclash/looppace.py)."""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import looppace, z80tonex
+    engine, run = _engine_of(ctx['slug']), ctx['run']
+    try:
+        module = importlib.import_module('nexclash.' + engine) if engine else None
+        if not hasattr(module, 'hook_times') or not run.get('rzx') or not run.get('snapshot'):
+            return None
+        patch = module.Patch()
+        patch.apply(z80tonex.Z80Snapshot(run['snapshot']))
+        said = looppace.tried(module, patch, run['rzx'])
+    except Exception as e:
+        said = 'cannot say: %s: %s' % (type(e).__name__, str(e)[:200])
+    if said is None:
+        return 'PASS', 'called over the recording\'s start'
+    return 'SKIP' if said.startswith('cannot say') else 'FAIL', '%s (nexclash/%s.py)' % (said, engine)
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
@@ -6625,6 +6644,8 @@ def cmd_precheck(a, stages):
         if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: judge nothing else
             print('  the other build steps were not run: their lines would read as this build\'s')
             nexes, sprites = [], []
+    if sprites and (said := _hook_times_tried(ctx)):
+        put('hook_times', *said)
     if sprites and run.get('snapshot'):
         put('load and save blocks', *_save_blocks(ctx, nexes))
         put('ROM read by a 48K', *_rom48_reads(ctx, sprites))

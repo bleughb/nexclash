@@ -215,6 +215,35 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None,
     return meter, got[0], missed
 
 
+class _Broken(Exception):
+    pass
+
+
+def tried(module, patch, rzx_path, stop=1500):
+    """module.hook_times called as looppace calls it, over the recording's start -> None, or what is wrong with it. An engine that
+    cannot replay for another reason: 'cannot say: ...'."""
+    called, wrong = [0], []
+
+    def times(checker):
+        try:
+            original, build = module.hook_times(checker)
+            float(original), float(build)
+        except Exception as e:
+            wrong.append('%s: %s' % (type(e).__name__, str(e)[:120]))
+            raise _Broken from e
+        called[0] += 1
+        return original, build
+    try:
+        measure(module, patch, rzx_path, (), FRAME[False], stop, times)
+    except _Broken:
+        return 'hook_times fails: ' + wrong[0]
+    except ValueError as e:
+        return str(e)[:200] if 'hook_times' in str(e) else 'cannot say: %s' % str(e)[:200]
+    except Exception as e:
+        return 'cannot say: %s: %s' % (type(e).__name__, str(e)[:200])
+    return None if called[0] else 'cannot say: no hook ran in the first %d frames' % stop
+
+
 def report(meter, missed=(), minimum=MINIMUM):
     """-> (lines, exit code)"""
     rows, out, code = meter.table(), [], 0
@@ -336,6 +365,13 @@ def selfcheck():
         except AttributeError as e:
             if 'uses c' not in str(e):
                 bad.append('the names hook_times can use are not said: %s' % e)
+        for what, times, want in (('a good one', lambda c: (c.o, c.b), None), ('one that reads the wrong object', lambda c: c.counts, 'hook_times fails'),
+                                  ('one that gives no pair', lambda c: c.o, 'hook_times fails'), ('totals that go down', lambda c: (-c.o, 0), 'went down')):
+            e = engine(0)
+            e.hook_times = times
+            said = tried(e, None, None)
+            if (said is None) != (want is None) or want and want not in said:
+                bad.append('hook_times tried, %s: %s' % (what, said))
         r = measure(engine(0), None, None, {7}, F, named={5})[0].table()
         if [x['address'] for x in r] != [5]:
             bad.append('a wait named by hand: %r' % r)
