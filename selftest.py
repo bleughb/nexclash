@@ -2533,6 +2533,10 @@ def tools_check(src, ci=False):
     vbad = side.call(saveblocks.selfcheck)
     print('%-4s tools: the game\'s own load and save blocks%s' % ('OK' if not vbad else 'FAIL', '' if not vbad else ' (%s)' % str(vbad)[:200]))
     cbad += len(vbad)
+    from nexclash import laterparts             # a start state that lacks parts the game loads later
+    pbad = side.call(laterparts.selfcheck)
+    print('%-4s tools: parts of a game loaded later%s' % ('OK' if not pbad else 'FAIL', '' if not pbad else ' (%s)' % str(pbad)[:300]))
+    cbad += len(pbad)
     from nexclash import rom48                  # nothing of a build on a ROM byte a 48K reads
     mbad = side.call(rom48.selfcheck)
     print('%-4s tools: ROM reads of a 48K run%s' % ('OK' if not mbad else 'FAIL', '' if not mbad else ' (%s)' % str(mbad)[:200]))

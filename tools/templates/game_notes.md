@@ -12,6 +12,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 <moving figures yes / unclear / no; GATE line; copy the `- Open call` and `- Machine-played calls` lines the A0 check prints; the A0 check fills them>
 - Open call <site> -> <target>: <level from the A0 check output>. <what it draws>. Disposition: <not yet (stage B1) | entry | own-site | fallback: evidence>
 - Machine-played calls: <count and recording, as the A0 check prints it>
+- Later parts: <held | served: how | none: evidence; the A0 check fills it where it can (python -m nexclash.laterparts)>
 - Decision: <suitable | not suitable: why | needs a recording: what>
 
 ## Observations (basis; scope: this recording)

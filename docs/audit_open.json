@@ -24,5 +24,14 @@
   "space_harrier_renderer.asm": 1
  },
  "own_note": "Engines under way before the rule that a verify compares the figures with the original's own dots (nexclash/lookcheck.py own; 2026-12-28): a warning, own() comes with their next version. Shrink-only: no engine may be added; one that calls own() leaves the list.",
- "own": ["anarchy", "ant_attack", "complete_bastard", "escape_from_the_planet_of_the_robot_monsters", "fairlight_ii", "gauntlet_iii_the_final_quest", "harrier_attack", "inside_outing", "international_match_day", "magnetron", "saboteur", "saboteur_ii", "thanatos", "way_of_the_exploding_fist", "wheelie"]
+ "own": ["anarchy", "ant_attack", "complete_bastard", "escape_from_the_planet_of_the_robot_monsters", "fairlight_ii", "gauntlet_iii_the_final_quest", "harrier_attack", "inside_outing", "international_match_day", "magnetron", "saboteur", "saboteur_ii", "thanatos", "way_of_the_exploding_fist", "wheelie"],
+ "later_parts_note": "Released games whose start file stops at a later part the original loads from tape (nexclash/laterparts.py; 2026-12-30). Cured by a new version that serves the parts or starts from a state that holds them; its notes then say `- Later parts: held | served: how`. Shrink-only.",
+ "later_parts": {
+  "altered_beast": "levels 2 to 5 are loaded from tape",
+  "gryzor": "section 2 on is loaded from tape (this is the 48K form; the 128K tape has more banks)",
+  "karnov": "later levels are loaded from tape",
+  "la_espada_sagrada": "phase 2 on is loaded from tape",
+  "laser_squad": "only the scenario of its start file is in it, the others are loaded from tape",
+  "pang": "the last three blocks of the tape are not in it (found by the check, not yet seen in play)"
+ }
 }
