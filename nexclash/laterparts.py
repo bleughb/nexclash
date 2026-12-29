@@ -17,7 +17,7 @@ bytes | UNKNOWN cannot tell: why. Each comes with its evidence (addresses, block
 - machine   (docs/kb/lessons/tape-banks-need-128k-start.json is the other side of it: the start a tape patch makes) a 48K state with blocks missing: the tape is loaded as a 128K machine; blocks that lie in its banks give the cure.
 - text      a prompt that asks for the tape to be started, turned or rewound, in a program that saves nothing.
 - recording its own snapshot's machine and contents, and tape loads that happen in it (hundreds of port reads a frame with the tape's edges).
-Not seen: packed blocks after the state's place on a tape are named missing also when the game never asks for them; a load through a routine
+Not seen: a game in BASIC that loads its scenarios by name while the state stands in its code; packed blocks after the state's place on a tape are named missing also when the game never asks for them; a load through a routine
 reached by a computed jump only is "code only"; disks other than TR-DOS; protected loaders that no longer stand in memory."""
 import collections
 import hashlib
@@ -676,7 +676,7 @@ def _tape_verdict(st, r, later, loader, simulate, folder):
         from . import tapeclass
         kind = tapeclass.classify_file(path, st.machine[:-1])
         ev.append('tape class %s: %s' % (kind['class'], kind['reasons'][0] if kind['reasons'] else ''))
-    if not disk and not got and sum(len(x['data']) for x in prog) >= PART:
+    if not disk and not got and prog and (sum(len(x['data']) for x in prog) >= PART or kind['class'] in ('level-overlay', 'independent-parts')):
         r['verdict'] = UNKNOWN
         r['why'] = 'the %s goes on with another program (%s): a later part that starts on its own, or another version. Look at it' % (_kind(disk), _names(prog))
         return
@@ -718,9 +718,11 @@ def _as_128(st, tape, got, folder):
         return None
     best = 0, None
     for read, s, path, _ in stages(tape, '128', folder):
-        mem = Memory(s.ram)
+        if not s.is128:
+            continue
+        mem = Memory(b''.join(s.banks[b] for b in (1, 3, 4, 6, 7)))        # only there: a block in the 48K part is just an earlier moment
         n = sum((mem.share(x['data']) or 0) >= 0.8 for x in got)
-        if s.is128 and n > best[0]:
+        if n > best[0]:
             best = n, path
     return best
 

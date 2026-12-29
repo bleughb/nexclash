@@ -70,7 +70,7 @@ Exit: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 -
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
   Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
-- Multiload (`nexclash.laterparts`): start state + tapes (`auto --tape`) or disk (`--disk`).
+- Multiload (`nexclash.laterparts`): state + tapes (`--tape`) or disk (`--disk`).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
   area (and screens without play: end of a part, codes). They are drawn in the ULA, so Layer 2
   and the sprites cover them (step 4). Else offer to find them in the code:
