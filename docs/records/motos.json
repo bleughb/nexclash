@@ -121,5 +121,11 @@
    "status": "pass",
    "build": "dfd2a903"
   }
- ]
+ ],
+ "carried": {
+  "build": "dfd2a903c2262e0254efa4a6844aacf9",
+  "pictures": 0,
+  "copies": 962,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ }
 }

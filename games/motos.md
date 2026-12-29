@@ -53,15 +53,31 @@ Stage: B1 built; whole recording verify and checks next. Every figure a solid sp
 - Known limit: under a spike block a figure can show on a few dots the block clears outside its middle cells.
 
 ## Results
+- 1,500 and 30,000 frames: every patched place identical (registers with R, memory, speed); unit cases 1,494 with 1,958 interrupts inside hooks; 21 of 21 planted faults caught.
+- Sheet (the recording to frame 112,271, original beside build, looked at): every kind, the parts screen with its line of text over the figures, a falling figure, the score marks, the view behind the last copy before GAME OVER.
+- Carried bytes of the game (nexclash.derived): pictures 0; 962 bytes of 56,642 flagged as runs that also stand in the game (hook page).
+- OverSpec: plain and sprite build start from the menu and play, figures move with the keys.
+- Hardware: not tested. The option builds (outlines, no slowdown) were built and boot-checked; neither was looked at running in an emulator.
 
 ## Pacing measurement
+- JNext, the sprite build beside the plain one: 1.0000, worst third 1.0000 (374 updates, 1,409 frames of play, keys from these notes).
+- Start-up pictures: 1.47 s at 28 MHz (1.95 s with outlines), over the aim of 1 s, under the limit of 3 s.
 
 ## Dependency investigation
 - The buffer is read by the save areas (scenery alone in the build) and by 0x86FA's star pattern (copied after a clear: stars alone).
 
 ## Lessons
+- [local: at the sheet; cost 1 round; text lines over figures] failed: hiding sprites at the printer alone is not enough where a partial copy (parts screen) leaves printed cells standing: sprite copies of the screen's own cells go in front until a copy brings those cells again.
+- [local: at the sheet; cost 1 round; lines of a figure on black space] failed: a figure's black dots take the cell's ink, white over space; effects (lines alone) need a white palette block there.
+- [local: at the start-up pictures; cost 2 builds; enclosed gaps by a list of dots] failed: many dithered gaps made the recipe 16 KB; startpics flood() from the edge costs nothing a picture.
+- [local: at the drawers; cost 0 runs; a drawer that saves what it covers] worked: its stores made NOP, registers, restores and timing stay the game's.
 
 ## Friction
+- reuse: [local: the draconus entry, interrupt and recipe scheme] taken over.
+- retries: [local: at the hooks; cost 3 rounds; a routine set between a branch and its target]
+- environment: [local: waiting for a place in heavy.py]
+- hand-rolled: [local: at the verify; the buffer ring and the printed cells in the checker]
+- scratch: [none: scratch scripts stay out of the repo]
 
 ## Technique use
 - [none: no card applied]
