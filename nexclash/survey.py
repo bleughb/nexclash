@@ -543,7 +543,7 @@ def masked_draws(see):
     """A copy of the `see` counts in which the second half of a masked draw is no see-through figure: a drawer that clears ink with a mask
     and XORs or ORs the picture in with the next store shows a solid figure, though that store alone 'inverts' what lies there."""
     out = {k: dict(v) for k, v in (see or {}).items()}
-    masks = [(int(k), v['draws']) for k, v in out.items() if v.get('kind') == 'orand' and v.get('clears', 0) * 10 >= v.get('draws', 0) > 0]
+    masks = [(int(k), v['draws']) for k, v in out.items() if v.get('kind') == 'orand' and v.get('clears', 0) * 100 >= 15 * v.get('draws', 0) > 0]
     for k, v in out.items():
         if any(0 < int(k) - a <= 32 and abs(n - v.get('draws', 0)) * 10 <= n or          # ... or a rare special case beside it
                abs(int(k) - a) <= 96 and v.get('draws', 0) * 20 <= n for a, n in masks):
