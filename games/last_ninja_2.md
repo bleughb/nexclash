@@ -44,6 +44,8 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   juggler, bat dark magenta; boat, cart dark yellow; crocodile dark green; item (level 2's rider), helicopter dark blue; spray dark cyan. The original
   draws them all in black: the colours are chosen, and `SORTS` in the engine is the one place to change them.
 - Depth: draw order; a later figure lies in front, and pieces drawn after a figure's first part cut it.
+- Design check hooks: the two draws are the part plotters; speed is kept by the game's own wait, not by the hook's timing: pace thirds 0.987 to 1.001 in the whole verify (model), 0.996 of the plain build on JNext (level 1).
+- Design check list: the four marked places of list.png (level 1, frames 545, 5332, 8299, 17563) show no figure the screen keeps without a draw: black or chequered ground, or a figure's own black body, still holds the older picture's dots. The verify compares every window dot with the original's screen at every copy over the six whole recordings; the one allowance is the dots left behind (see Verify).
 - Default 1: met: every figure part of the six levels is in a sprite (1,258 pictures, 408 different), cut and ordered as the original
 - Default 2: met: the screen is the game's own window without the figures; no colour cell differs from the original's
 - Default 3: met: draw order and the pieces' cut are kept
