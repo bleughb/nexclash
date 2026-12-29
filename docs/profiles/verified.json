@@ -1569,7 +1569,7 @@
    "doc": "bobby_bearing.md",
    "nex": {
     "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-    "sprites": "5e17fdc526fbb32f44f8762f11468198"
+    "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1588,7 +1588,7 @@
      "proof": "differential",
      "nex": {
       "plain": "28c1bce1b0acec50e7b23d25be10a50e",
-      "sprites": "5e17fdc526fbb32f44f8762f11468198"
+      "sprites": "a3d75fbb2eb289c0aa3f5192478e95dc"
      },
      "grade": "human-played",
      "mark": "beta",

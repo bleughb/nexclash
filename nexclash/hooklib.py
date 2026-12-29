@@ -649,7 +649,7 @@ def _t_rom():
 
 # What an engine's model may store under a name NextModel sets: it means the same there (the event's own state, clock and simulator put in).
 # Any other name NextModel.__init__ sets belongs to it alone.
-SAME_MEANING = frozenset(('R', '_shown', 'abyte', 'aidx', 'attrs', 'nr', 'pattern', 'pidx', 'real', 'sim', 't_last'))
+SAME_MEANING = frozenset(('R', '_shown', 'abyte', 'aidx', 'attrs', 'frozen', 'nr', 'pattern', 'pidx', 'real', 'sim', 't_last'))
 
 
 def shared_names(sources=None, own=None):
@@ -722,7 +722,7 @@ def _t_names():
     base = 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    '
     init = 'def __init__(self, sim):\n        hooklib.NextModel.__init__(self, sim)\n        self.%s = 1\n'
     for name, src, want in (('__init__', {'g': base + init % 'fast'}, 1), ('a method', {'g': base + 'def nextreg(self, r, v):\n        self.x, self.sel = r, v\n'}, 1),
-                            ('a class variable', {'g': base + 'frozen = 3\n'}, 1), ('a method so named', {'g': base + 'def dma(self):\n        pass\n'}, 1),
+                            ('a class variable', {'g': base + 'events = 3\n'}, 1), ('a method so named', {'g': base + 'def dma(self):\n        pass\n'}, 1),
                             ('an imported class', {'g': 'from .hooklib import NextModel as N\n\n\nclass M(N):\n    lines = 3\n'}, 1),
                             ('a model of a model', {'g': base + 'pass\n', 'h': 'from . import g as base\n\n\nclass More(base.Model):\n    events = ()\n',
                                                     'i': 'from .h import More\n\n\nclass Most(More):\n    lines = 1\n'}, 2),
