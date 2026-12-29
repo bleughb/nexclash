@@ -1,0 +1,116 @@
+{
+ "name": "draconus",
+ "game": "Draconus (48K)",
+ "doc": "draconus.md",
+ "engine": "draconus",
+ "reference": "draconus",
+ "inputs": {
+  "snapshot": {
+   "name": "draconus.z80",
+   "md5": "c74d0d965e71a90153bec32509d4da6c",
+   "path": "draconus/draconus.z80",
+   "note": "the state at the end of the program's own tape"
+  },
+  "recordings": [
+   {
+    "name": "draconus.rzx",
+    "md5": "867638ba71e60ff3c24fb7ace0d60d9f",
+    "path": "draconus/draconus.rzx",
+    "role": "verify: a whole game, 40,660 frames"
+   }
+  ]
+ },
+ "modules": [
+  "draconus"
+ ],
+ "own_modules": [
+  "draconus"
+ ],
+ "data": [
+  "asm/draconus_hooks.asm",
+  "docs/profiles/draconus.json",
+  "docs/sites/draconus.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "draconus.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, RAM, CPU speed); the drawer leaves the buffer as it was; the sprites against the figures the original drawer is given; unit cases with interrupts inside the hooks; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "draconus.nex",
+   "md5": "577854bec52bddcaeb543cca8e95e3ac"
+  },
+  "sprites": {
+   "file": "draconus_sprites.nex",
+   "md5": "fdb13fb678b60a8ba781cb43a7f8f527"
+  },
+  "nooutline": {
+   "file": "draconus_nooutline.nex",
+   "md5": "56890178a74fec2591371e8718efbfe3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Draconus (48K)",
+  "engine_col": "draconus (draconus.md)",
+  "build": "draconus_sprites.nex (every figure a solid sprite in one colour; pictures made at start-up; option: no figure outlines)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:draconus"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/draconus.md#pacing-measurement"
+   ],
+   "coverage": "1,341 frames of play in the emulator",
+   "result": "0.977 of the original, worst third 0.970"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/draconus.md#dependency-investigation"
+   ],
+   "coverage": "every draw of the recording",
+   "result": "the put-back reads what the drawer saved: it writes the same bytes back"
+  },
+  "decision": "sprites over the game's own screen, its drawer less one store",
+  "next_experiment": "a test on a board"
+ },
+ "built_from": {
+  "sources": "06109c3b4d7b8a88",
+  "outputs": {
+   "sprites": "fdb13fb678b60a8ba781cb43a7f8f527",
+   "nooutline": "56890178a74fec2591371e8718efbfe3"
+  }
+ },
+ "speed": {
+  "build": "fdb13fb678b60a8ba781cb43a7f8f527",
+  "pace": 0.9757,
+  "how": "tools/speedtest.py (emulator, 1,341 frames of play), worst third 0.9651",
+  "date": "2026-12-29"
+ }
+}
