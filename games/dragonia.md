@@ -1,0 +1,82 @@
+# dragonia (128K, Astros Productions adventure, 1988)
+
+Techniques: patch.clean-scenery
+
+## Next session
+Stage: B1 work done, verification of the whole recording open. Next: whole recording, speed test, OverSpec and JNext looks, then a test on a board.
+
+## Snapshot and start (0b)
+128K, IM 2 (I = 0xBC, handler 0xBDBD pages bank 7 and back to the value at 0x5B5C; the ROM tail at 0x0038 runs). The start file is the state at the end of
+the game's tape (PC in the handler, the hero already drawn on the screen). The bytes at every patched place are the same as in the recording's start state.
+The build copies the hero's save buffer back to the screen and shows him as a sprite from the first picture.
+
+## Suitability and coverage (stage 0)
+- Moving figures: likely (screen redrawn through 95% of the first 300 seconds).
+- Machine-played calls: 0 (the recording is a person's play, 275,893 frames).
+- Decision: suitable
+
+## Patch plan (STANDARD 4-5)
+- Routine 0xBE05: figure plotter. Evidence: 0xBE79 LD (DE),A
+- Routine 0xBE7C: erase. Evidence: 0xBE93 LD (DE),A
+- Routine 0xBB4A: other. Evidence: 0xBB5D LDI
+- Render model: one drawer (0xBE36 on) saves the background of a 3 x 40 byte box and writes mask and graphic combined; one restore puts it back.
+  A turn moves one figure at a time: restore, draw, called from 0xBDE3 behind a HALT and a wait of 256 rounds. Two slots: the hero (save buffer
+  0xBF0E) and a companion (0xBF86). Pictures: 45 of 24 x 40 in bank 0 (0xC000 + 240 n) and 3 of the hero collapsing in bank 7 (0xCFEB).
+- Room: tiles copied by 0xBB4A (the column is written into its own operand). A column of the figure box is shut where the room's depth byte is 1.
+- Figure plotters: 0xBE05-0xBE7B: the one routine that draws every figure
+- Design: hardware sprites over the bare scenery. The drawer keeps running; only its one store is a NOP for a picture the build holds, so the save
+  buffers, registers and the restore stay the original's. A show sends six patterns and six sprites; a restore with the figure leaving takes them off.
+- Clears without the drawer (found by code): 0xBB4A (every room drawn: new room, new game, loaded game, and after a death or the end of a game,
+  which all draw the room again with these tiles), the word window 0xB2EA and the choice marker 0x8E8F take all figures off; the next draw puts
+  them up. The program has no CLS; its printed messages stay below the figures' lines, and the item pictures printed at row 12 are prints by the ROM.
+- Drawn over figures: 0x8977-0x89AE: item pictures printed at screen row 12 by the ROM; the sprite would stay in front of them
+- New feature: Figures keep their own shape with no colour clash
+- New feature: Thin outline round figures (option to switch off)
+- Player figure: frame 900, 136,64-159,103: slot 0xBF0E, column 17
+- Player colour: game ink 0, bright 0: the drawer writes dots only, so the hero shows in the ink of the room's cells, which is black
+- Figure colours: every kind black (the original's ink), ring and enclosed gaps dark white
+- Figure outline: shape: 1 dot up, down, left, right, dark white: the figures stand before sky, grass, sand and stone at once, so there is no single
+  main background colour; over the recording the cells behind the hero are yellow, green and cyan in like parts; NXC option `No figure outlines`
+- Design asks: outlines
+- See-through effect: no: a figure stands in the scenery's paper only; where the room hides him, whole columns are shut (depth byte at map + 0x7E0)
+- Clean scenery: possible: no code reads the figures' dots on the screen (hits are compared by number), so only the store 0xBE79 is taken out
+- Blitter evaluation: not used: a show sends 768 bytes to the pattern port by OTIR at 28 MHz, about 16,000 T once a figure move
+- Default 1: met: every figure drawn is a sprite from a picture made at start-up
+- Default 2: met: scenery, panel and text stay on the game's screen
+- Default 3: met: the figure drawn last is in front; the game's shut columns cut the sprite
+- Default 4: met: black figures with a dark white ring, one fixed colour a kind, never read from the screen
+- Default 5: met: a figure shows as long as the game shows it; a figure not redrawn keeps its sprite
+- Chosen: patch.clean-scenery (one store taken out, everything else the game's own). Rejected: patch.xor-overlay-keep-ula (the figures are masked onto the screen, not XORed, and nothing reads them there).
+- Joystick: none
+- Pace start: 17-600:7
+- Pace keys: 7,6
+- Pace pass: 0xBDE3
+
+## Results
+- Pictures 17, 18 and 19 (bank 0: 0xCFF0, 0xD0E0, 0xD1D0) are drawn: the companion slot shows them in the recording (frames 8761 on).
+
+## Hardware checklist
+1. Hero and companion walk with whole black outlines in dark white rings, no dots left behind them.
+2. Entering a room, opening a word window: no figure left over from before.
+3. Walk behind a tree: the hidden columns of the figure disappear as in the original.
+4. No sprites left after a death or a loaded game.
+
+## Lessons
+- [local: at the build; cost 1 run] worked: keeping the drawer and taking out only its store leaves registers, buffers and timing with the game.
+- [kb lesson.nop-stores-keep-timing: the drawer's one store]
+
+## Friction
+- reuse: [local: the scaffolding came from other engines of the same shape]
+- retries: [local: at the checks; cost 1 run]
+- environment: [none: the shared gate was often full]
+- hand-rolled: [none: the common tools were used]
+- scratch: [local: trace scripts stay outside the repository]
+
+## Technique use
+- patch.clean-scenery: used: the screen keeps the bare scenery under every sprite
+
+## Lesson use
+- [none: no approach taken from another game failed in this stage]
+
+## Stage log
+- 2026-12-29 B1: hooks, start-up pictures, verify, unit cases, planted faults, painting, outline option, shorter wait.

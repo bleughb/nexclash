@@ -1,0 +1,128 @@
+{
+ "name": "dragonia",
+ "game": "Dragonia (Astros Productions, 128K)",
+ "doc": "dragonia.md",
+ "engine": "dragonia",
+ "reference": "dragonia",
+ "inputs": {
+  "snapshot": {
+   "name": "dragonia.z80",
+   "md5": "04d7f6562ad7cf090ad8a3484e419c35",
+   "path": "dragonia/dragonia.z80",
+   "note": "the state at the end of the game's tape"
+  },
+  "recordings": [
+   {
+    "name": "dragonia.rzx",
+    "md5": "62dd5811859f0e7bd22f660f5db83981",
+    "path": "dragonia/dragonia.rzx",
+    "role": "verify: a person's play, 275,893 frames"
+   }
+  ]
+ },
+ "modules": [
+  "dragonia"
+ ],
+ "own_modules": [
+  "dragonia"
+ ],
+ "data": [
+  "asm/dragonia_hooks.asm",
+  "docs/profiles/dragonia.json",
+  "docs/sites/dragonia.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dragonia.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "at every draw, restore and hide the original against the build from the same state (registers with R, all RAM but the figure's own screen bytes, CPU speed); the sprites against the picture and the original's screen; unit cases for all 48 pictures, every cut and edge, every place that clears the view; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dragonia.nex",
+   "md5": "05c939f459ca44cb405c9f4918fa68d5"
+  },
+  "sprites": {
+   "file": "dragonia_sprites.nex",
+   "md5": "c727d9d0b306b2a14cdbb33e9a51d99d"
+  },
+  "nooutline": {
+   "file": "dragonia_nooutline.nex",
+   "md5": "b6e2940499e068cfac5a9b7a113788bb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dragonia (128K)",
+  "engine_col": "dragonia (dragonia.md)",
+  "build": "dragonia_sprites.nex (hero and companion as solid sprites; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:dragonia"
+ ],
+ "techniques": [
+  {
+   "application": "dragonia.figures",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the drawer's one store taken out, a sprite shown for each figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dragonia.md#results"
+   ],
+   "coverage": "draws, restores, hides",
+   "result": "the hooks take about 4,300 T a move; the game's own wait is shortened by as much"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dragonia.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the drawer, the restore, the reads of the screen",
+   "result": "no code reads the figures' screen dots"
+  },
+  "decision": "hardware sprites over the bare scenery",
+  "next_experiment": "hardware: walk, enter rooms, open a word window"
+ },
+ "built_from": {
+  "sources": "bba01f0880dcb91d",
+  "outputs": {
+   "sprites": "c727d9d0b306b2a14cdbb33e9a51d99d",
+   "nooutline": "b6e2940499e068cfac5a9b7a113788bb"
+  }
+ },
+ "results": [
+  {
+   "application": "dragonia.figures",
+   "check": "the sprite layer against the picture and the original's screen at every draw",
+   "scope": "the recording",
+   "evidence": "games/dragonia.md#results",
+   "status": "pass",
+   "build": "c727d9d0"
+  }
+ ]
+}

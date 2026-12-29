@@ -174,7 +174,7 @@ neg_store: ld a,0
 h_load:                                         ; picture v_n into the patterns (ix+5), shut columns cleared
         ld a,(ix+5)
         rrca                                    ; slot = n / 2, half = bit 7
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(v_n)
         ld c,PG_PAT
@@ -264,7 +264,7 @@ h_cut:                                          ; a byte = two dots; the box's d
         ret
 
 h_attrs:                                        ; sprites 0-5 the figure drawn before, 6-11 the last drawn (in front)
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld a,(v_last)
@@ -356,7 +356,7 @@ setup:  ld (stub_sp),sp
         ld d,a
         djnz .kind
         nextreg 0x43,0x00
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld b,128                                ; not-address: every sprite off

@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck
+from . import figoutline, hooklib, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = 'Dragonia (Astros Productions, 128K)'
@@ -36,6 +36,8 @@ BLACK, WHITE = 0x00, 0xB6                       # RGB332: the game's own black, 
 BODY, INSIDE, OUTLINE = 1, 2, 3                 # palette entries of a kind
 LINE_PIC, LINES = 64, 40                        # not-address: the figures' first screen line, their lines
 DRAW_END, RST_END = 0xBE67, 0xBEA8              # not-address: the RET of the drawer and of the restore
+# the hooks take about 4,290 T a pass (restore + draw, measured); the game waits 256 rounds of 26 T before it draws:
+DELAY = 91                                      # not-address: the rounds left, (256 - 91) * 26 = 4,290 T given back
 DRAW, STORE, RST = (at_(n) for n in ('local.drawer.entry', 'local.drawer.store', 'local.restore.entry'))
 HIDES = [at_(n) for n in ('local.scroll.entry', 'local.window.entry', 'local.marker.entry')]
 PIC_AT, MAP_AT, SLOT_AT, COL_AT, MODE_AT, BANKM = (at_('local.var.' + n) for n in ('picture', 'map', 'slot', 'column', 'mode', 'bankm'))
@@ -62,8 +64,9 @@ def place(a):
     return (7 if FALL <= a < FALL + 3 * STEP else 0, a - FIRST)
 
 
-def dots(data, outline=True):
-    """240 bytes of a picture -> the sprite's box of 48 x 32 palette entries: the picture 2 right, 1 down"""
+def dots(data, outline=True, paint=None):
+    """240 bytes of a picture -> the sprite's box of 48 x 32 palette entries: the picture 2 right, 1 down.
+    paint: {(line, byte): eight values} of this picture (painting; 0 = the default; only dots the sprite holds)"""
     np = _np()
     g = np.zeros((48, 32), bool)                # not-address: the box
     f = np.zeros_like(g)
@@ -83,6 +86,10 @@ def dots(data, outline=True):
     a[f & ~out] = INSIDE
     a[f & out] = OUTLINE if outline else 0
     a[g] = BODY
+    for (line, byte), values in (paint or {}).items():
+        for i, v in enumerate(values):
+            if v and a[1 + line, 2 + 8 * byte + i]:
+                a[1 + line, 2 + 8 * byte + i] = v
     return a
 
 
@@ -103,7 +110,7 @@ def dest(n):
     return page // 2, page % 2 * PAGE + at
 
 
-def recipe(outline=True):
+def recipe(outline=True, cmap=None):
     r = startpics.Recipe()
     for n, a in enumerate(PICTURES):
         bank, off = place(a)
@@ -115,6 +122,9 @@ def recipe(outline=True):
             r.read(1, at(0), 3, LINES, x=2, y=1)
             r.flood(9, 0, 8)
             r.map({0: 0, 8: 0, 1: BODY, 5: BODY, 4: INSIDE, 12: OUTLINE if outline else 0})
+            rows = [(2 + 8 * b, 1 + y, v) for (pic, y, b), v in sorted((cmap or {}).items()) if pic == n and any(v)]
+            if rows:
+                r.paint(rows)
             r.dest(*dest(n))
             r.cut([(x, y) for y in (0, 16, 32) for x in (0, 16)])
         steps(r)
@@ -129,9 +139,10 @@ class Patch:
     tail_addr = None
     setup_call = 0xD000                         # not-address: the stub bank's setup
 
-    def __init__(self, prof=None, poke=None, outline=True):
+    def __init__(self, prof=None, poke=None, outline=True, cmap=None):
         """poke: {label: bytes} for a broken build (negative controls)"""
         self.prof, self.poke, self.outline = prof or load_profile(), dict(poke or {}), outline
+        self.cmap = dict(cmap or {})      # painting: {(picture number, line, byte): eight values}
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         res, code, setup = (bytearray.fromhex(h[k]) for k in ('res', 'code', 'setup'))
@@ -151,7 +162,9 @@ class Patch:
         old = {at_(n): T.expected(n) for n in ('local.drawer.entry', 'local.restore.entry', 'local.scroll.entry',
                                                    'local.window.entry', 'local.marker.entry')}
         self.sites = [(a, old[a], b) for a, b in new] + [(HOME, bytes(len(self.res)), self.res)]
-        self.start_pictures = recipe(outline)
+        wait = at_('local.delay.count')
+        self.sites.append((wait, T.expected('local.delay.count'), b'\x21' + DELAY.to_bytes(2, 'little')))
+        self.start_pictures = recipe(outline, self.cmap)
         self.extra_banks, self.boxes, self.ram = {}, [], None
 
     def apply(self, snap):
@@ -180,7 +193,7 @@ class Patch:
         for n, a in enumerate(PICTURES):
             bank, off = place(a)
             data = snap.banks[bank][off:off + STEP]
-            box = dots(data, self.outline)
+            box = dots(data, self.outline, {(y, b): v for (pic, y, b), v in self.cmap.items() if pic == n})
             self.boxes.append(box)
             b, o = dest(n)
             pats.setdefault(b, bytearray(BANK))[o:o + PICLEN] = patterns(box)
@@ -190,28 +203,73 @@ class Patch:
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
 
-COLOURS = 'docs/profiles/dragonia_colours.json'
+COLOURS = 'docs/profiles/dragonia_colours.json'     # a painted colour map; none yet: the colours above
+PAT_BANKS = tuple(range(PG_PAT // 2, PG_PAT // 2 + 3))  # not-address: the patterns' banks (5 pages of 10 pictures)
+NAMES = ['%s:%d' % (KINDS[k], n) for n, k in enumerate(KIND_OF)]     # kind:picture, the picture's number among the 48
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(body=BODY, inside=INSIDE, outline=OUTLINE),
-            'note': 'key = KIND (all pictures of a kind): three RGB332 values: body, inside, outline; null = the default'}
+            'roles': dict(banks=PAT_BANKS, count=64 * 5, body=BODY, inside=INSIDE, outline=OUTLINE),     # not-address: patterns
+            'note': 'key = KIND:picture:line,byte of the picture (3 bytes, 40 lines); eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
 
-def recolour(nex, cmap):
-    """A sprite .nex and {kind: [body, inside, outline]} (RGB332) -> (new .nex, info): the palette table of the set-up"""
-    y = Patch().syms
-    table = bytes((BLACK, WHITE, WHITE)) * len(KINDS)
-    at = nex.find(table)
-    if at < 0 or nex.find(table, at + 1) >= 0:
+def map_key(k):
+    _kind, n, at = k.split(':')
+    y, b = at.split(',')
+    return int(n), int(y), int(b)
+
+
+def colour_map():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    p = p if os.path.isabs(p) else os.path.join(HERE, p)
+    if not os.path.exists(p):
+        return {}
+    return {map_key(k) if isinstance(k, str) else k: v for k, v in coloursheet.load(p).items()}
+
+
+def nex_peek(nex):
+    """peek(address, bank=0) of the pictures' memory in a .nex of this game"""
+    from .recolour import banks
+    have = banks(nex)
+    return lambda a, bank=0: have[bank][a - 0xC000]     # not-address: the paged bank's window
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: every picture."""
+    d = hashlib.md5()
+    for a in PICTURES:
+        bank = place(a)[0]
+        d.update(bytes(peek(a + i, bank) if bank else peek(a + i) for i in range(STEP)))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'dragonia-1: KIND:picture:line,byte', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def _build_of(nex, cmap=None, outline=True):
+    """The patch of this engine's sprite .nex, its pictures made again from the banks the .nex holds"""
+    import types
+    from .recolour import banks
+    have = banks(nex)
+    p = Patch(cmap=cmap, outline=outline)
+    if have.get(PG_HOOK // 2, b'')[:len(p.code)] != p.code:
         raise ValueError('not a Dragonia sprite build of this version')
-    new = bytearray(table)
-    for kind, values in cmap.items():
-        k = KINDS.index(kind)
-        for i, v in enumerate(values):
-            if v is not None:
-                new[3 * k + i] = v
-    del y
-    return nex[:at] + bytes(new) + nex[at + len(table):], {'kinds': len(cmap)}
+    ram = {b: bytearray(v) for b, v in have.items() if b < 8}     # not-address: the game's banks
+    for a, old, _new in p.sites:
+        ram[5 if a < 0x8000 else 2][a & 0x3FFF:(a & 0x3FFF) + len(old)] = old   # not-address: slots 1 and 2
+    p.apply(types.SimpleNamespace(is128=True, banks={b: bytes(v) for b, v in ram.items()}))
+    return p
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the start-up recipe made again with the colours"""
+    p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
+    out, changed = startpics.repaint(nex, p, {b: p.extra_banks[b] for b in PAT_BANKS})
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), by kind and picture number"""
+    spots = [(x, y) for y in (0, 16, 32) for x in (0, 16)]
+    return {name: ('at', [(x, y, 64 * (n // 10) + 6 * (n % 10) + i) for i, (x, y) in enumerate(spots)])     # not-address: patterns
+            for n, name in enumerate(NAMES)}
 
 
 # ---- the verifier ---------------------------------------------------------------------------------------------------------
@@ -284,7 +342,7 @@ class Checker:
         if patch.ram is None:
             raise ValueError('apply() the patch to the snapshot first')
         self.patch = patch
-        self.sim = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})     # not-address: 64K
+        self.sim = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})     # not-address: the whole memory
         self.nx = Next(self.sim, patch, speed=speed, fast=6.75)    # not-address: 28 MHz with its waits
         self.c, self.ex = collections.Counter(), collections.defaultdict(list)
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
@@ -292,13 +350,13 @@ class Checker:
         m, r = self.sim.memory, self.sim.registers
         at = patch.syms['SETUP_ORG']
         m[at:at + len(patch.stub_extra)] = patch.stub_extra
-        m[SCREEN:0xC000] = patch.ram[5] + patch.ram[2]    # not-address: 64K
+        m[SCREEN:0xC000] = patch.ram[5] + patch.ram[2]    # not-address: the whole memory
         sp, back = 0x5E00, 0x3000               # not-address: a stack and a way back for the set-up
         m[sp:sp + 2] = back.to_bytes(2, 'little')
         r[12], r[24] = sp, at
         self.run(back)
         self.nx.slots.update({3: GAME_P3, 7: 1})
-        m[0xC000:0x10000] = patch.ram[0]          # not-address: bank 0
+        m[0xC000:0x10000] = patch.ram[0]          # not-address: the paged bank
         self.c.clear()
 
     def run(self, stop, limit=2_000_000):
@@ -321,7 +379,7 @@ class Checker:
         m, r = self.sim.memory, self.sim.registers
         out = []
         for patched in (False, True):
-            m[SCREEN:0x10000] = mem[SCREEN:0x10000]    # not-address: 64K
+            m[SCREEN:0x10000] = mem[SCREEN:0x10000]    # not-address: the whole memory
             self.nx.slots.update({3: GAME_P3, 7: 2 * bank + 1})
             if patched:
                 for a, _old, new in self.patch.sites:
@@ -336,7 +394,7 @@ class Checker:
             if not ok:
                 self.fail('a run does not come back', (pc, patched))
             t = self.nx.now() - real if patched else r[25] - R[25]
-            out.append((bytes(m[0:0x10000]), list(r), t))       # not-address: 64K
+            out.append((bytes(m[0:0x10000]), list(r), t))       # not-address: the whole memory
         return out
 
     def on_pc(self, pc, sim, memory=None, regs=None, bank=None):
@@ -353,7 +411,7 @@ class Checker:
     def compare(self, o, p, R, what, skip=()):
         """Memory and registers of the two runs; -> nothing"""
         (om, orr, _), (pm, pr, _) = o, p
-        a, b = bytearray(om[SCREEN:0x10000]), bytearray(pm[SCREEN:0x10000])       # not-address: 64K
+        a, b = bytearray(om[SCREEN:0x10000]), bytearray(pm[SCREEN:0x10000])       # not-address: the whole memory
         gone = [(HOME, HOME + len(self.patch.res)), (R[12] - 40, R[12])] + [(s, s + len(n)) for s, _o, n in self.patch.sites] + list(skip)
         for lo, hi in gone:
             b[lo - SCREEN:hi - SCREEN] = a[lo - SCREEN:hi - SCREEN]
@@ -478,7 +536,7 @@ def paged(sim):
     m = sim.memory
     if hasattr(m, 'memory'):
         return bytes(BANK) + bytes(m.memory[1]) + bytes(m.memory[2]) + bytes(m.memory[3])
-    return bytes(m[0:0x10000])                  # not-address: 64K
+    return bytes(m[0:0x10000])                  # not-address: the whole memory
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -536,6 +594,21 @@ def unit_tests(patch, states, enough=None, full=True):
         chk.c['unit cases'] += 1
         if enough and sum(v for k, v in chk.c.items() if k.endswith('!')) >= enough:
             break
+    # every place that redraws the view without the drawer (a new room, also after a death, a new or loaded game; the
+    # word window; the choice marker), with both figures on show: no sprite stays
+    for pc in HIDES:
+        for slot, col in ((0, 5), (1, 20)):
+            mem = bytearray(base)
+            mem[0xC000:0x10000] = patch.ram[0]          # not-address: the paged bank
+            mem[BANKM] &= 0xF8
+            mem[PIC_AT:PIC_AT + 2] = PICTURES[16 * slot].to_bytes(2, 'little')
+            mem[COL_AT] = col
+            mem[SLOT_AT:SLOT_AT + 2] = (0xBF86 if slot else 0xBF0E).to_bytes(2, 'little')    # not-address: the save buffers
+            chk.draw(R, bytes(mem), 0)
+        if len(chk.nx.sprites()) != 12:                 # not-address: two figures of six
+            chk.fail('two figures are not on show', (hex(pc), len(chk.nx.sprites())))
+        chk.hide(pc, R, bytes(mem), 0)
+        chk.c['unit cases'] += 1
     unit_tests.ex = dict(chk.ex)
     return chk.c
 
@@ -553,7 +626,8 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     from .nextboot import check
     good, patch = True, None
-    for label, tail, patch in (('Plain', '', None), ('Sprites', '_sprites', Patch())):
+    cmap = colour_map()
+    for label, tail, patch in (('Plain', '', None), ('Outline', '_nooutline', Patch(outline=False, cmap=cmap)), ('Sprites', '_sprites', Patch(cmap=cmap))):
         path = os.path.join(out, name + tail + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
@@ -570,7 +644,8 @@ def auto(a, z80, name, out, say):
     say('Engine    : %s (hero and companion as sprites over the bare scenery, pictures made at start-up)' % GAME)
     ok, patch = build(z80, out, name, say)
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex',
+                   'toggles': figoutline.toggle(name + '_nooutline.nex'), 'other': []}, f, indent=1)
     quick = getattr(a, 'quick', None)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = verify(patch, r, stop=quick, collect=2)
@@ -591,8 +666,9 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames; %d draws, %d restores, %d sprite dots, %d behind a tree; %s -> %s' % (
             os.path.basename(str(r)), c['frames'], c['draws'], c['restores'], c['sprite dots compared'], c['draws behind a tree'], text,
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            hooks T original %d, build %d, most added in a draw %d; off %s' % (
-            c['T original'], c['T build'], c['T most added'], {k[-4:]: v for k, v in c.items() if k.startswith('sprites off')}))
+        say('            hooks T original %d, build %d, most added in a draw %d; given back by the shorter wait %d; off %s' % (
+            c['T original'], c['T build'], c['T most added'], c['restores'] * (256 - DELAY) * 26,   # not-address: 26 T a round
+            {k[-4:]: v for k, v in c.items() if k.startswith('sprites off')}))
         say('            ' + looks)
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
