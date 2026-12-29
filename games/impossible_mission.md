@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, ready-made sprites lie over its XOR figures).
 
 ## Next session
-Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inputs: impossible_mission.z80, impossible_mission.rzx.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Agent, robots, electricity and the hand as solid sprites.
 
 ## Snapshot and start (0b)
 - 48K; the game installs IM 2 itself (I = 0x84, handler 0x6565). Plain and sprite builds carry Sinclair's 48K ROM as their alternate ROM: 0x7B88 and 0x9E00 are CALL 0x006F, a JP (HL) byte that the Next's own ROM does not hold.
@@ -97,3 +97,4 @@ Stage: B2 passed 2026-12-28 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-29 repair: no doubled figures, no outline on the lift screen from the start; checks for both.
 - 2026-12-29 A1 and B1: design checked and repaired, hooks built, plain, sprite and no-outline builds, unit cases and 12 broken builds.
+- 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
