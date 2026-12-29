@@ -45,7 +45,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Figure plotters: none: 0x9443-0x95BE draws into the buffer 0xEA01, which 0x9A5F copies to the screen
 - Drawn over figures: 0x9763-0x9780: the texts READY and OK, solid
 - Hooks: 0x9446 (a figure noted: picture, line, place; the drawer is left out, its T and R made up), 0x9A82 (the delay before the copy: as many turns fewer as the hooks need in the interrupt), 0x9A94 with 0x9AE1 (the copy runs as two halves of 72 lines; the sprites change between them), 0x9755 (attribute clear: sprites off), 0x799B and 0x85F9 (READY and OK).
-- When: the copy starts about 24,900 T after the interrupt and ends in the next frame. The sprites change 60,254 to 72,346 T after it: behind the last line of the field, before the first line of the next frame. Ground and sprites change in the same picture.
+- When: the copy starts about 24,900 T after the interrupt and ends in the next frame. The sprites change 60,257 to 72,357 T after it: behind the last line of the field, before the first line of the next frame. Ground and sprites change in the same picture.
 - Screen place: x = 8 + (E AND 0xF8), y = D (line 152 and more: above the field); from 0xE8 on 256 less and a line lower, as the buffer's rows run into one another. Mirrored: x = 16 + (E AND 0xF8), less 256 where the picture passes byte 32. The sprite window (16-239, 0-143) cuts what the copy does not show.
 - Texts over the field: READY (0xA9BF) and OK (0xA9DE) are printed on the screen while the last figures stand. Their boxes are sprites in front of the figures, in the screen's own yellow and blue, until the next copy or clear.
 - Port 0xFF: the copy writes 2 and 3 to it (0x9A8F, 0x9AE7): on the Next the Timex screen mode; both are IN A,(0xFF) in the build, same length and time.
@@ -55,7 +55,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Registers: at every hook's return as the original's, R included, but for these, each written before it is read. After 0x9446: A 0x923D, 0x87FD, 0x7C9C, 0x803D; F 0x9240, 0x8800, 0x7C9D, 0x8040; BC 0x9246, 0x8807, 0x8080; DE 0x9242, 0x87C7, 0x7CC4, 0x90BF; HL 0x7F65, 0x7C5B, 0x7C99, 0x9049; the other set the same way (0xC053, 0x962D, 0xC056). After the copy: A 0x997B. After a text: A, F 0x802C; B 0x962F; E 0x962D.
 - Register changed on purpose: 0x9A82 A: the line count 72 of 0x9A94, half the original's 144; 0x9ADD counts it down, twice
 - Register changed on purpose: 0x9A8F A: the same count, 72 for 144, run twice by the hook at 0x9AE1
-- Time: draws within 355 T of the original's, copies within 106 T over the recording.
+- Time: draws within 355 T of the original's, copies within 128 T over the recording; a pass takes what the original's takes (0.9999 of its pace from copy to copy, every third of the recording).
 - Design check edges: x 248-255 lies right of the window and is clipped; the recording never shows it, the unit cases draw every picture there. Ink = paper: only before a zone's first copy, sprites are off then.
 - Design check slowdown: none seen: a busy pass takes 1.02 of the usual, at most 3 figures drawn a pass in the recording.
 - Design asks: effects, outlines, colour differs

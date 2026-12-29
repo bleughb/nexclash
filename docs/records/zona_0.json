@@ -86,7 +86,7 @@
     "games/zona_0.md#patch-plan-standard-4-5"
    ],
    "coverage": "the whole recording, 775 passes",
-   "result": "a pass takes what the original's takes: 1.0000 in the simulator"
+   "result": "a pass takes what the original's takes: 0.9999 in the simulator"
   },
   "dependencies": {
    "evidence": [
