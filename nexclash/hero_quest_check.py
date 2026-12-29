@@ -182,6 +182,17 @@ def lay(area, pic, x, y, k):
         area[y0:y1, x0:x1][p != 0] = p[p != 0] + 16 * k if k else p[p != 0]
 
 
+def CSim(mem, regs, stop):
+    """The game's own code from where regs stand to stop -> (memory, registers; their T from 0)"""
+    from skoolkit import CSimulator
+    s = CSimulator(bytearray(mem), config={'int_active': 0})
+    for i in range(27):
+        s.registers[i] = regs[i]
+    s.registers[TT] = 0
+    s.run(regs[PC], stop)
+    return s.memory, list(s.registers)
+
+
 class Truth:
     """What the sprite layer has to be, from the game's records, order, masks and boxes"""
 
@@ -378,8 +389,14 @@ class Checker:
             if pc == WHOLE and mem[S('local.picture.length') + 1] == 0x1B:      # not-address: with its colours
                 t.black = False
         was = t.shown
-        om, o = self.original(pc, regs, mem, stop)
         bm, b, spent = self.patched(pc, regs, mem, stop)
+        if pc == SHOW and bm is not None and b[L] | b[HH] << 8 != BUF:         # the hook copied the first lines: both to the copy's end
+            self.c['copies begun by the hook'] += 1
+            self.c['lines copied by the hook, most'] = max(self.c['lines copied by the hook, most'], ((b[L] | b[HH] << 8) - BUF) // 32)
+            stop = S('local.copy.end') + 3      # not-address: behind its JP PE
+            more, last = CSim(bm, b, stop)
+            bm, b, spent = bytes(more), last, spent + last[TT]
+        om, o = self.original(pc, regs, mem, stop)
         if bm is None:
             self.fail('%s: the build does not come back' % name, hex(regs[PC]))
             return
@@ -432,7 +449,7 @@ class Checker:
     def unread(self, name, back, o, om, free):
         """The registers a left-out drawing would have changed, filled with junk: the game's own code from there to the end of the copy
         that shows the pass does the same with them"""
-        end, junk = S('local.copy.end'), list(o)
+        end, junk = S('local.copy.end') + 3, list(o)          # not-address: behind its JP PE
         for i in free:
             junk[i] = o[i] ^ 0x5A                # not-address: any other value
         m1, r1 = self.original(back, o, om, end)

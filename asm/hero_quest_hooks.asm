@@ -31,6 +31,9 @@ WIDEPIC EQU 32                                  ; dots of a set, and its lines:
 HIGHPIC EQU 48
 LINET   EQU 57                                  ; a video line in units of 4 T
 LINES   EQU 311                                 ; video lines a frame
+VIEWLEN EQU 5632                                ; not-address: bytes of the view
+GAIN    EQU 122                                 ; units of 4 T a copied line saves
+MOSTLINE EQU 120                                ; lines the hooks copy at most
 ROUND   EQU 8                                   ; a round of the wait in units of 4 T
 MAXDEBT EQU -6000                               ; units of 4 T that later passes make good for at most
 ; the hooks' own time beyond what they measure, in units of 4 T
@@ -47,7 +50,7 @@ D_GAME  EQU -28                                   ; not-address: R
 D_CURS  EQU -59                                   ; not-address: R
 D_CURG  EQU -29                                   ; not-address: R
 D_SHOW  EQU 0                                   ; not-address: R
-D_COMM  EQU -60                                   ; not-address: R
+D_COMM  EQU -62                                   ; not-address: R
 D_REST  EQU -29                                   ; not-address: R
 D_CURO  EQU -29                                   ; not-address: R
 D_ATTR  EQU -28                                   ; not-address: R
@@ -103,8 +106,7 @@ t_wait: dec hl                                  ; 32 T a round, 6 fetches; inter
         jp nz,t_wait
         pop af
         pop hl
-        HOOK 4
-        ld ix,SITE_LOCAL_LINE_TABLE
+        HOOK 4                                  ; IX, HL and BC: where the game's copy goes on
         ret
 t_rest: HOOK 5
         ld ix,SITE_LOCAL_RECORDS
@@ -753,12 +755,61 @@ h_show: call getline
 h_comm: ld a,(v_black)
         or a
         call z,sprites_on
+; the copy's first lines, when the hooks owe time: at 28 MHz a line saves GAIN
+        ld ix,SITE_LOCAL_LINE_TABLE
+        ld hl,(v_bal)
+        ld bc,VIEWLEN
+        bit 7,h
+        ld a,0
+        jr z,.none
+        or a
+        ex de,hl
+        ld hl,0
+        sbc hl,de
+        ld de,GAIN
+.n:     inc a
+        cp MOSTLINE
+        jr z,.go
+        or a
+        sbc hl,de
+        jr z,.go
+        jr nc,.n
+.go:    push af
+        ld d,a
+        ld e,GAIN
+        mul d,e
+        call pay
+        pop af
+        push af
+        ld hl,SITE_LOCAL_VIEWBUF
+        ld bc,VIEWLEN
+.l:     ld e,(ix+0)
+        ld d,(ix+1)
+        inc ix
+        inc ix
+        DUP 32
+        ldi
+        EDUP
+        dec a
+        jp nz,.l
+        pop af
+        jr .to
+.none:  ld hl,SITE_LOCAL_VIEWBUF
+.to:    ld (HSTACK - 8),ix
+        ld (HSTACK - 6),hl
+        ld (HSTACK - 2),bc
+        ld d,a
+        ld e,73                                 ; not-address: fetches of a line of the game's copy
+        mul d,e
+        push de
         ld a,(v_wait)                           ; the wait's own fetches: 6 a round
         neg
         ld d,a
         ld e,6
         mul d,e
         ld a,e
+        pop de
+        add a,e
         add a,D_COMM & 127
         and 127
         jp exit

@@ -28,9 +28,9 @@
   {
    "name": "local.view.copy",
    "addr": "0x8D2B",
-   "bytes": "dd21f6aa2100",
-   "mask": "ffffffffffff",
-   "note": "the buffer goes to the screen: LD IX,0xAAF6. Patched: CALL t_show, NOP: the figures' patterns, the wait, the sprites"
+   "bytes": "dd21f6aa2100e7010016",
+   "mask": "ffffffffffffffffffff",
+   "note": "the buffer goes to the screen: LD IX,0xAAF6; LD HL,0xE700; LD BC,0x1600. Patched: CALL t_show, NOPs: the figures' patterns, the wait, the sprites, the first lines when the hooks owe time"
   },
   {
    "name": "local.record.restore",
