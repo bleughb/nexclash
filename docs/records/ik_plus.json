@@ -222,7 +222,7 @@
    "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ik_plus.py": "3b7ecf5deaccc3fd",
+   "nexclash/ik_plus.py": "62a5f54ad0ecc7af",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/longrec.py": "0cc7972bebaaacbc",
    "nexclash/lookcheck.py": "9c460f31f1cd31ca",
@@ -254,12 +254,11 @@
    "nexclash/z80tonex.py": "ed23e2c073a15259",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "3cc774f46aee97d6",
-   "proof": "e10d2df8f1e6d565",
+   "recipe": "5748c2ef7773bed9",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "743065b988121897"
   },
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "accepted": "ik_plus",
   "via": "registered"
  }
