@@ -1,0 +1,219 @@
+{
+ "game": "Motos (Mastertronic Added Dimension)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.d2",
+   "addr": "0x91EA",
+   "bytes": "d93aa2a347d94efd71001a",
+   "mask": "ffffffffffffffffffffff",
+   "note": "drawer, 2 bytes. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.draw.d2m",
+   "addr": "0x921E",
+   "bytes": "23d93aa2a347d906c01a134f0a",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "drawer, 2 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.draw.d3",
+   "addr": "0x9275",
+   "bytes": "d93aa2a347d94efd71001a",
+   "mask": "ffffffffffffffffffffff",
+   "note": "drawer, 3 bytes. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.draw.d3m",
+   "addr": "0x92B3",
+   "bytes": "2323d93aa2a347d906c01a13",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "drawer, 3 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.draw.d4",
+   "addr": "0x9319",
+   "bytes": "d93aa2a347d94efd71001a",
+   "mask": "ffffffffffffffffffffff",
+   "note": "drawer, 4 bytes. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.draw.d4m",
+   "addr": "0x9360",
+   "bytes": "232323d93aa2a347d906c01a13",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "drawer, 4 bytes mirrored. Patched: JP to the hook at the entry; its stores are NOP"
+  },
+  {
+   "name": "local.restore.2",
+   "addr": "0x9259",
+   "bytes": "3aa2a3eda0eda0eb",
+   "mask": "ffffffffffffffff",
+   "note": "restore of 2 bytes a line. Patched: JP to the hook at the entry"
+  },
+  {
+   "name": "local.restore.3",
+   "addr": "0x92FB",
+   "bytes": "3aa2a3eda0eda0ed",
+   "mask": "ffffffffffffffff",
+   "note": "restore of 3 bytes a line. Patched: JP to the hook at the entry"
+  },
+  {
+   "name": "local.restore.4",
+   "addr": "0x93B4",
+   "bytes": "3aa2a3eda0eda0ed",
+   "mask": "ffffffffffffffff",
+   "note": "restore of 4 bytes a line. Patched: JP to the hook at the entry"
+  },
+  {
+   "name": "local.spikes",
+   "addr": "0x89EC",
+   "bytes": "dd215c700605dd5e00dd56017ab3",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the five spike blocks, ANDed and ORed into the buffer. Patched: JP at the entry"
+  },
+  {
+   "name": "local.clear",
+   "addr": "0x8A5C",
+   "bytes": "2100a91101a9360001ff11edb021",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the buffer and its colours cleared. Patched: JP at the entry"
+  },
+  {
+   "name": "local.cls",
+   "addr": "0x8A44",
+   "bytes": "2100401101403600010018edb03a",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the screen cleared, behind its DI. Patched: JP"
+  },
+  {
+   "name": "local.copy.first",
+   "addr": "0x8545",
+   "bytes": "cd778a",
+   "mask": "ffffff",
+   "note": "CALL of the view copy at the start of play. Patched: the operand"
+  },
+  {
+   "name": "local.copy.loop",
+   "addr": "0xA71D",
+   "bytes": "cd778a",
+   "mask": "ffffff",
+   "note": "CALL of the view copy in the main loop. Patched: the operand"
+  },
+  {
+   "name": "local.copy.parts",
+   "addr": "0x86F1",
+   "bytes": "cd8d8a",
+   "mask": "ffffff",
+   "note": "CALL of the copy past its first instructions, parts screen. Patched: the operand"
+  },
+  {
+   "name": "local.copy.body",
+   "addr": "0x8A77",
+   "bytes": "dd2ab0a32100a9110040d921",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the view copy"
+  },
+  {
+   "name": "local.copy.part",
+   "addr": "0x8A8D",
+   "bytes": "c5dd4600dd23d5cb",
+   "mask": "ffffffffffffffff",
+   "note": "the view copy, the entry of the parts screen"
+  },
+  {
+   "name": "local.print",
+   "addr": "0x9666",
+   "bytes": "3aa9a3",
+   "mask": "ffffff",
+   "note": "the printer reads the colour of a cell it is about to write. Patched: CALL"
+  },
+  {
+   "name": "local.isr.vector",
+   "addr": "0xBFBF",
+   "bytes": "c38b95",
+   "mask": "ffffff",
+   "note": "the IM 2 vector's JP"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xA900",
+   "note": "the back buffer, 24 bytes x 192 lines, a ring; live data, nothing compared"
+  },
+  {
+   "name": "local.bufcolours",
+   "kind": "value",
+   "value": "0xBB08",
+   "note": "the colours of the buffer; live data"
+  },
+  {
+   "name": "local.enemy.set",
+   "kind": "value",
+   "value": "0x6330",
+   "note": "the level's pre-shifted enemy pictures; made at each level"
+  },
+  {
+   "name": "local.enemy.end",
+   "kind": "value",
+   "value": "0x6800",
+   "note": "behind the set; nothing compared"
+  },
+  {
+   "name": "local.spike.art",
+   "kind": "value",
+   "value": "0xC100",
+   "note": "the spike block's mask and dots, a byte of each"
+  },
+  {
+   "name": "local.spike.list",
+   "kind": "value",
+   "value": "0x705C",
+   "note": "the five blocks: buffer place, colour place"
+  },
+  {
+   "name": "local.var.lines",
+   "kind": "value",
+   "value": "0xA3A2",
+   "note": "lines of the figure being drawn"
+  },
+  {
+   "name": "local.var.step",
+   "kind": "value",
+   "value": "0xA3A3",
+   "note": "picture step behind a line: 1, or back for an upside-down figure"
+  },
+  {
+   "name": "local.var.column",
+   "kind": "value",
+   "value": "0xA3A5",
+   "note": "the printer's column"
+  },
+  {
+   "name": "local.var.row",
+   "kind": "value",
+   "value": "0xA3A6",
+   "note": "the printer's row"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0xA3A9",
+   "note": "the printed colour"
+  },
+  {
+   "name": "local.var.enemy",
+   "kind": "value",
+   "value": "0xA3D4",
+   "note": "the level's enemy pictures in their source form"
+  },
+  {
+   "name": "local.var.ticks",
+   "kind": "value",
+   "value": "0xA3F2",
+   "note": "interrupts counted to 32"
+  }
+ ]
+}
