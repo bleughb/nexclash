@@ -1,0 +1,455 @@
+{
+ "game": "hero_quest",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "7f6fdd3b93ccfeccc84855a4f7d029a6",
+  "rzx": [
+   "e5a38f91a81bb87e811ea8fdfcbdcf59",
+   "9244a3885620c7ae270151a24df7aab2"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 16957,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 15805,
+ "source_buffers": {
+  "36139": [
+   [
+    59136,
+    64767,
+    18769149
+   ],
+   [
+    43712,
+    44159,
+    1173070
+   ]
+  ],
+  "28125": [
+   [
+    43392,
+    43455,
+    2012
+   ],
+   [
+    29248,
+    29311,
+    671
+   ]
+  ],
+  "29182": [
+   [
+    43392,
+    43519,
+    7766
+   ],
+   [
+    23296,
+    24063,
+    4607
+   ],
+   [
+    50176,
+    50303,
+    3848
+   ]
+  ]
+ },
+ "coverage_gaps": 3,
+ "plain": {
+  "file": "hero_quest.nex",
+  "tail": "tail at 0x6900 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (241 bytes the game reads there, first 0x5B00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/hero_quest.json)",
+ "routines": [
+  {
+   "routine": 36139,
+   "role": "screen copier",
+   "pixel_bytes": 18769150,
+   "attr_bytes": 1536,
+   "block_copy_bytes": 18770686,
+   "calls": 3333,
+   "T_median": 115791,
+   "fingerprint": {
+    "n": 41,
+    "full": "2b5402ba89",
+    "win": [
+     "014e2f792f",
+     "34a6666f53",
+     "3a93f9b7af",
+     "4e6f8b860b",
+     "9c702fd9dd",
+     "a32bec10e8",
+     "c255bfe341",
+     "c3fde97aa6",
+     "da136064f3",
+     "fbe945e0b1"
+    ]
+   },
+   "callers": 15
+  },
+  {
+   "routine": 40019,
+   "role": "rectangle filler",
+   "pixel_bytes": 227328,
+   "attr_bytes": 0,
+   "block_copy_bytes": 227291,
+   "calls": 37,
+   "T_median": 143006,
+   "fingerprint": {
+    "n": 6,
+    "full": "7f9e4f41d2",
+    "win": [
+     "7f9e4f41d2"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 39958,
+   "role": "screen copier",
+   "pixel_bytes": 92160,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 94464,
+   "calls": 15,
+   "T_median": 277457,
+   "fingerprint": {
+    "n": 18,
+    "full": "3af3830da0",
+    "win": [
+     "056d0f9074",
+     "1226a9e56f",
+     "12e3c89c21",
+     "4d55f1e58c",
+     "5a47224182",
+     "69e64c6db7",
+     "6bb48ad656",
+     "6cb4c4cf9a",
+     "74363766e2",
+     "7c7bc1fee5",
+     "a26cfabf9c",
+     "d145a93a07",
+     "d3b29b5f6f"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 29960,
+   "role": "unknown",
+   "pixel_bytes": 39424,
+   "attr_bytes": 0,
+   "block_copy_bytes": 39424,
+   "calls": 7,
+   "T_median": 409179,
+   "fingerprint": {
+    "n": 35,
+    "full": "85271331b8",
+    "win": [
+     "035b63f279",
+     "0d894dc398",
+     "16514b3622",
+     "1c2e08236b",
+     "20dc3ae50b",
+     "2dab1052bb",
+     "2e0585df93",
+     "3ac45dfa8e",
+     "3df9160122",
+     "3f9670dec7",
+     "49fc1532ae",
+     "4a6c458a84",
+     "4f4bf34843",
+     "5026a8aaac",
+     "6241fcd111",
+     "6251aaabaf",
+     "6693fcb9ce",
+     "70564f7c74",
+     "79e2833fef",
+     "7d3efee1dd",
+     "9399b6119c",
+     "9ca9b9fa7c",
+     "9f3a52ba00",
+     "ada3e99125",
+     "b8af449a6c",
+     "d15f61ac98",
+     "d214d8b0cf",
+     "d2e8d3269e",
+     "e63ae35ccf",
+     "fd6740aedd"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 40003,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 35328,
+   "block_copy_bytes": 35282,
+   "calls": 46,
+   "T_median": 78571,
+   "fingerprint": {
+    "n": 9,
+    "full": "862a2b3996",
+    "win": [
+     "03e8f651ec",
+     "56a1ec98a0",
+     "5fcca5be02",
+     "d04ee69e3b"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 39215,
+   "role": "screen copier",
+   "pixel_bytes": 22528,
+   "attr_bytes": 0,
+   "block_copy_bytes": 22528,
+   "calls": 4,
+   "T_median": 133777,
+   "fingerprint": {
+    "n": 31,
+    "full": "f81d77ca52",
+    "win": [
+     "10d24461b0",
+     "1bd4e0fad6",
+     "1d3a2b4e2b",
+     "214dd8a5c0",
+     "281470a570",
+     "33d9d911b4",
+     "469c817d4c",
+     "4a9619bab0",
+     "50313191e9",
+     "5822204937",
+     "5dfe344594",
+     "6b0ddf1ef0",
+     "6be647a247",
+     "6da8520a8c",
+     "7795a208a6",
+     "8e6adc0855",
+     "93ea9fd492",
+     "9454a004dd",
+     "ae4d228af6",
+     "b3b8457a8f",
+     "b81265b658",
+     "ba6bb471e8",
+     "c07395ecc7",
+     "cb8e5e3fb4"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 16957,
+  "recordings": 2,
+  "whole": false,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "38263": 3,
+   "39913": 735
+  },
+  "r_uses": {
+   "38263": "other",
+   "39913": "other"
+  },
+  "ld_r_a_run": {},
+  "interrupts_accepted": 15805,
+  "isr_slots": {
+   "2": "r",
+   "3": "rwx",
+   "4": "rx",
+   "5": "rw",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 88489,
+  "pace": {
+   "busy": 8331,
+   "halt": 7414,
+   "poll": 6,
+   "spin": 54
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 40315": 4082,
+   "halt 28241": 2303,
+   "busy 36149": 1483,
+   "busy 36201": 1387,
+   "busy 36179": 1005,
+   "busy 36177": 404
+  },
+  "wait_gaps": {
+   "1": 4100,
+   "2": 476,
+   "3": 1380,
+   "4": 1292,
+   "5": 16,
+   "6": 8,
+   "7": 17,
+   "8": 25,
+   "9": 21,
+   "10": 12,
+   "11": 9,
+   "12": 6,
+   "13": 7,
+   "14": 12,
+   "15": 5,
+   "16": 3,
+   "17": 6,
+   "18": 1,
+   "19": 2,
+   "22": 1,
+   "24": 1,
+   "26": 1,
+   "27": 1,
+   "28": 1,
+   "29": 2,
+   "30": 4,
+   "31": 1,
+   "38": 1,
+   "50": 6
+  },
+  "tape": {
+   "ula_reads": 368757,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 19187982
+  },
+  "xor_pcs": {},
+  "see": {},
+  "copies": {
+   "fresh": 1016897,
+   "static": 9085332,
+   "zero": 9085753
+  },
+  "fresh_pcs": {
+   "36183": 73397,
+   "36181": 72149,
+   "36179": 71539,
+   "36177": 69009,
+   "36205": 59208,
+   "36187": 56793,
+   "36189": 55566,
+   "36185": 47994
+  },
+  "same_source": {
+   "unwritten": 5142,
+   "written": 10045996
+  },
+  "screen_reads": {
+   "attr copy": 10752,
+   "attr draw": 62596,
+   "pixel copy": 88556,
+   "pixel draw": 227547,
+   "pixel other": 123
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16957 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "ld_a_r_executed": 738,
+    "ld_a_r_pcs": [
+     38263,
+     39913
+    ],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [
+     38263,
+     39913
+    ],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 16957 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 15805,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16957 frames (cut short)",
+   "basis": {
+    "attribute_writes": 88489
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16957 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 19187982,
+    "fresh": 0.1007,
+    "same": 0.9944
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 16957 frames (cut short)",
+   "basis": {
+    "copies": 10102229,
+    "same": 0.9944,
+    "fresh": 0.1007
+   }
+  }
+ ]
+}

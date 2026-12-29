@@ -755,6 +755,8 @@ low_clear:
 clear_strip:
         ld a,i
         jp pe,clear_bytes
+        ld a,i                  ; off, or an interrupt was accepted at the end of the first read (card patch.iff-safe-read)
+        jp pe,clear_bytes
         ld (.done+1),sp
         ld (.keep+1),de
         ld de,0
