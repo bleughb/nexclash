@@ -1397,6 +1397,9 @@ _SPRITES_RE = re.compile(r'0x303B|\$303B|HW_PORT_SPRITE|\b(?:ld\s+bc\s*,\s*0x005
                          r'\bhlib_(?:pc_upload|commit_frame|dma_sprite)\b', re.I)
 _TRANSP_RE = re.compile(r'\bnextreg\s+(?:0x4B|\$4B|75|4Bh)\s*,|\b(?:nr|nextreg)\w*\s*[(,]\s*0x4B\s*,|\(\s*0x4B\s*,|\\xED\\x91\\x4B|'
                         r'0xED\s*,\s*0x91\s*,\s*0x4B|\bED ?91 ?4B', re.I)
+_HIDE_RE = re.compile(r'\bnextreg\s+(?:0x34|\$34)\s*,[^\n:]*|\bnextreg\s+(?:0x38|\$38)\s*,\s*0\b', re.I)     # hide only
+_SHARED_SETUP_RE = re.compile(r'\bB\.SETUP\b')        # the shared setup block (build.py), which writes the index itself
+NO_INDEX = 'shows sprites and never writes NextReg 0x4B'
 _R_OFF_RE = re.compile(r';.*\bR: (?:interrupts off|own interrupt routine):[ \t]*[^\s;]')
 
 
@@ -1432,10 +1435,16 @@ def new_engine_problems(sources, root=ROOT):
         out.append('%s: HLIB_R_IN without DEFINE HLIB_R_ISR (an interrupt inside a hook loses its counts) and without the '
                    'reason "; R: interrupts off: ..." or "; R: own interrupt routine: ..." (hlib_r.asm)' % ', '.join(sorted(asm)))
     py = '\n'.join(t for p, t in sources.items() if p.endswith('.py'))
-    if _SPRITES_RE.search(code) and not _TRANSP_RE.search(code) and not _TRANSP_RE.search(py):
-        out.append('%s: shows sprites and never writes NextReg 0x4B, the see-through index (a program before may have '
-                   'left another)' % ', '.join(sorted(asm)))
+    if (_SPRITES_RE.search(_HIDE_RE.sub('', code)) and not _TRANSP_RE.search(code) and not _TRANSP_RE.search(py)
+            and not (_SHARED_SETUP_RE.search(py) and _shared_setup_writes_index())):
+        out.append('%s: %s, the see-through index (a program before may have left another)'
+                   % (', '.join(sorted(asm)), NO_INDEX))
     return out
+
+
+def _shared_setup_writes_index():
+    from . import build
+    return b'\xED\x91\x4B' in build.SETUP
 
 
 _NEW_CASES = (          # (what, {path: text}, faults): each rule with its cure
@@ -1454,6 +1463,9 @@ _NEW_CASES = (          # (what, {path: text}, faults): each rule with its cure
     ('sprites, the index left', {'asm/x_hooks.asm': ' ld bc,0x303B\n'}, 1),
     ('the index written', {'asm/x_hooks.asm': ' ld bc,0x303B\n nextreg 0x4B,0\n'}, 0),
     ('the index written at the start', {'asm/x_hooks.asm': ' ld bc,0x303B\n', 'nexclash/x.py': 'nr(0x4B, 0xE3)\n'}, 0),
+    ('sprites only hidden', {'asm/x_hooks.asm': '.h: nextreg 0x34,a\n nextreg 0x38,0\n'}, 0),
+    ('a sprite shown', {'asm/x_hooks.asm': ' nextreg 0x34,a\n nextreg 0x38,0x80\n'}, 1),
+    ('the shared setup writes it', {'asm/x_hooks.asm': ' nextreg 0x38,a\n', 'nexclash/x.py': 's = B.SETUP\n'}, 0),
     ('no sprites', {'asm/x_hooks.asm': ' ret\n'}, 0))
 
 

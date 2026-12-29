@@ -46,7 +46,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `sprites`, only for a design without a sprite set for each figure: `{"grid": [12, 10]}` (all figures composed into these 16 x 16 squares; with proof in the run, what the figures of one picture span must fit) or `{"layer2": "why no sprites"}` | paint |
 | `rom_writes` `{"0xB190": "what keeps the Next's memory safe"}`: instructions that write below 0x4000. The original loses such a write; on the Next it lands in RAM the build pages in there | rom |
 | `loops` `{"0x9000": "how its pace is kept"}`: every loop beside the main one (`loop`) that waits by a HALT of its own and draws, by its HALT or by the CALL to a waiting routine; `{}` says there is none. After the build each gets its `- Pace loop:` line | loops |
-| `ready`: `true` (the standard: every picture is made at build time, stands in the .nex; in play it is only uploaded, cut or stacked for depth), `{"before_play": "what is made on the Next, and when"}` or `{"run_time": "why the pictures cannot be listed"}`, also `{"run_time": {"KIND": "why"}}` for some kinds only. A colour read from the screen is no reason. Without an answer: FAULT | ready |
+| `ready`: `true` (the standard: every picture is ready BEFORE PLAY, made at start-up from the game's own banks by the recipe the engine gives (nexclash/startpics.py), none carried in the .nex; in play it is only uploaded, cut or stacked for depth), `{"before_play": "what is made on the Next, and when"}` or `{"run_time": "why the pictures cannot be listed"}`, also `{"run_time": {"KIND": "why"}}` for some kinds only. A colour read from the screen is no reason. Without an answer: FAULT | ready |
 | `start`: the start keys, `"20-30:SPACE; 200-210:1"`, `""` when the snapshot stands in play, or `{"keys": , "frames": 900}` (how long play may take to begin after them); the notes' `- Pace start:` takes the same text | start |
 | `changes` `{"0x8123": "what this screen change is"}` | changes |
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
@@ -62,23 +62,35 @@ with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`
 A model's `check` object reports to paint what each picture asks for: its `self.sprites = Sprites()` (of designfile), given for each picture by `add` the frame and a dot mask of each figure.
 The required fields stay required.
 
+## Ask of every design
+No step proves these. Answer each in the notes before building (yes with the address, or no):
+
+| Ask | Why it matters |
+|---|---|
+| Is a picture borrowed: does the game draw one kind with another kind's picture, or one record get another's? | colour and sprite go by kind, not by picture |
+| Is a figure hidden by paper colour (ink = paper in its cells), or are parts of it drawn in the paper? | a sprite shows what the original hides, or loses what it shows |
+| Are ROM bytes used as pictures or noise? | the Next's ROM differs: the build must carry the bytes |
+| Is there a second painter of the screen or of a second screen (bank 7, a cart, a colour copy)? | unhooked, it paints over or leaves paint behind |
+| Does scenery hide figures (drawn again over them, or figures behind it)? | a sprite lies in front of everything |
+| Is the view copied twice with nothing drawn between (a level opening)? | the second copy must show the same sprites |
+
 ## The steps
 | Step | Proves | Quick |
 |---|---|---|
 | names | no site name begins another one | yes |
-| sheet | every picture decodes to something: identity.png | yes |
+| sheet | every picture decodes to something: identity.png. Every picture a draw gives is listed: a listed address never drawn inside a drawn one is a wrong address. With a `model` (`check` or `shape`): an unlisted value beside listed ones of the same draw is CANNOT SAY; a draw that gives no picture address at all is the model's | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
 | free | free memory is never read, written or run | yes |
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
-| neighbours | no unlisted picture beside the listed ones, in tables or in `place` | yes |
+| neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
 | faults | six faults in the list; the proof sees each | |
-| edges, exits, rcount | figures at the sides; registers behind the hooks; T and R formulas | |
+| edges, exits, rcount | figures at the sides; registers behind the hooks: the recordings can prove a read, the code (nexclash/liveness.py) that every path writes the register first. OK needs that for all of `unused_behind` (`{}`: the hooks keep every register). Without the field the step prints it filled in: copy what the hooks change. CANNOT SAY names the address that reads it or stops the search (`python -m nexclash.liveness RECORDING ADDRESS`); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
 | changes | pictures of each large screen change, to be looked at | |
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT. A kind whose `colour` is lost on what it stands on in over a quarter of its pictures: CANNOT SAY with a clearer one, unless it is the original's own or the entry gives its reason, `colour_why` | |
 | keys | every key and half row from states in play | |
-| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
+| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. Without `list` the draws are the list: each figure standing at `proof.shown` (or `loop`) was drawn in that pass, else CANNOT SAY. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |

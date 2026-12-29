@@ -1,0 +1,27 @@
+{
+ "id": "lesson.fixed-line-pad-includes-the-entry-lines",
+ "kind": "pitfall",
+ "claim": "A hook that gives time back by cutting a fixed number of lines from the game's wait must take off its own entry lines too, or the pace stays slow. Tune the number on a per-pass frame count of both builds, not on the simulator.",
+ "limit": "One game: 48 lines gave 0.954 of the pace in one room, 40 gave 1.002.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Impossible Mission: the frame of every pass in both builds showed the pace and where it was lost; the pad went from 48 to 40 lines.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "pace",
+  "line pad",
+  "time given back",
+  "entry overhead",
+  "step meter"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B2"
+ ]
+}

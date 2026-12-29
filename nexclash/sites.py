@@ -3,6 +3,7 @@
     python -m nexclash.sites list GAME             the table: name, bank:address, bytes, mask, note
     python -m nexclash.sites check GAME SNAPSHOT   footprint: exit 0 all sites match, 3 differing sites listed, 1 usage / error
     python -m nexclash.sites equ GAME              the table as EQU lines (the hook assembly include)
+    python -m nexclash.sites unclash GAME          rename every site name that is the start of another (a game without a record)
     python -m nexclash.sites rules                 the enforcement check (selftest.py --rules runs it)
 
 Development only (records.DEV_ONLY): no game depends on this module. The runtime API an engine imports is
@@ -458,7 +459,7 @@ def _snapshot(path):
 
 def main(argv=None):
     a = list(sys.argv[1:] if argv is None else argv)
-    usage = 'usage: python -m nexclash.sites list GAME | check GAME SNAPSHOT | equ GAME | rules   [--dir TABLES_DIR]'
+    usage = 'usage: python -m nexclash.sites list GAME | check GAME SNAPSHOT | equ GAME | rules | unclash GAME   [--dir TABLES_DIR]'
     where = ST.DIR
     if '--dir' in a and a.index('--dir') + 1 < len(a):
         i = a.index('--dir')
@@ -472,6 +473,13 @@ def main(argv=None):
                 print('not-address %s:%d 0x%X  %s' % (path, line, value, why))
             print('%d not-address tag(s)' % len(marks))
             return 3 if bad else 0
+        if a[:1] == ['unclash'] and len(a) == 2:
+            done = ST.unclash(os.path.dirname(os.path.dirname(os.path.abspath(where))), a[1])
+            for n, new in done:
+                print('%s -> %s' % (n, new))
+            print('%s: %s' % (a[1], '%d name(s) changed: assemble again (python tools/asm2profile.py %s)' % (len(done), a[1]) if done
+                              else 'no site name is the start of another: nothing changed'))
+            return 0
         if a[:1] == ['list'] and len(a) == 2:
             t = ST.load_any(a[1], where)
             for n, s in t.sites.items():
@@ -498,7 +506,8 @@ def main(argv=None):
             voc = where if os.path.exists(os.path.join(where, 'vocabulary.json')) else ST.DIR
             own = t.problems(ST.vocabulary(voc), ST.vocabulary_kinds(voc))
             clash = ST.name_clash([x.get('name', '') for x in t.data.get('sites', [])])
-            own += ['site names %s and %s: one is the start of the other, which breaks the assembler defines' % clash] if clash else []
+            own += ['site names %s and %s: one is the start of the other, which breaks the assembler defines (`%s` renames)'
+                    % (clash + (ST.unclash_hint(a[1]),))] if clash else []
             built = os.path.exists(os.path.join(where, '..', 'records', a[1] + '.json'))      # a finished game keeps its names
             for p in own:
                 print('TABLE %s%s' % (p, ' (a note: this game has its record)' if built else ''))
@@ -824,6 +833,29 @@ def selfcheck():
                 bad.append('sites check is silent about the table rules: %s %s' % (code, out.getvalue()))
     finally:
         globals()['_snapshot'] = keep
+    # ---- unclash: a name that starts another is renamed everywhere in the game's own files, a neighbour's files are left
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {'docs/sites/zed.json': '{"sites": [{"name": "local.go"}, {"name": "local.go0"}, {"name": "local.go.off"}]}',
+                 'asm/zed_hooks.asm': ' call SITE_LOCAL_GO\n call SITE_LOCAL_GO_OFF\n',
+                 'nexclash/zed.py': "a = s('local.go')\nb = s('local.go.off')\n", 'nexclash/zed_x.py': "c = s('local.go')\n",
+                 'docs/sites/zed_ii.json': '{"sites": []}', 'nexclash/zed_ii.py': "d = s('local.go')\n"}
+        for f, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(tmp, f)), exist_ok=True)
+            with open(os.path.join(tmp, f), 'w', encoding='utf-8') as fh:
+                fh.write(text)
+
+        def read(f):
+            with open(os.path.join(tmp, f), encoding='utf-8') as fh:
+                return fh.read()
+        clashed = ST.name_clash(['local.go', 'local.go0', 'local.go.off'])        # planted: the two are not neighbours
+        first, again = ST.unclash(tmp, 'zed'), ST.unclash(tmp, 'zed')
+        ok = (clashed and first == [('local.go', 'local.go.on')] and again == []
+              and 'SITE_LOCAL_GO_ON\n call SITE_LOCAL_GO_OFF' in read('asm/zed_hooks.asm')
+              and "s('local.go.on')" in read('nexclash/zed.py') and 'local.go.off' in read('nexclash/zed.py')
+              and "s('local.go.on')" in read('nexclash/zed_x.py') and read('nexclash/zed_ii.py') == files['nexclash/zed_ii.py'])
+        ok = ok and ST.name_clash(['local.go', 'local.go0', 'local.go.off'], neighbours=True) is None   # finished games: as before
+        if not ok:
+            bad.append('sites unclash: %r %r %r' % (clashed, first, again))
     # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free
     tdir = os.path.join(ROOT, 'tools', 'templates', 'named_sites')
     if os.path.isdir(tdir):

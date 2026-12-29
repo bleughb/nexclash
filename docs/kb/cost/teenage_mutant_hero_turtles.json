@@ -1,0 +1,41 @@
+{
+ "game": "teenage_mutant_hero_turtles",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look not reached"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: role \"figure drawer\" is not one of"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "bulk mode: the Patch plan needs `- Design asks"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names: site names LOCAL_PLOT_MIRRORED and LOCAL_PLOT_MIRRORED_DRA"
+  }
+ ]
+}

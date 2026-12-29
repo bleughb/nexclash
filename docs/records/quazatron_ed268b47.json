@@ -41,67 +41,67 @@
   },
   "mono": {
    "file": "quazatron_ed268b47_mono.nex",
-   "md5": "ce927cdb3d7a38279981d8aabb7b5aa8"
+   "md5": "aeeab181d8256774ccd07e069618045a"
   },
   "mono_space": {
    "file": "quazatron_ed268b47_mono_space.nex",
-   "md5": "2dc244f047b8b1900dc68a154740e5b2"
+   "md5": "2777f7ff7960ab797c2152418e523b64"
   },
   "mono_centred": {
    "file": "quazatron_ed268b47_mono_centred.nex",
-   "md5": "d9b41390c4a0a99558506f3ff25433f7"
+   "md5": "5f6de976f7b988b0e4606782c0fcf64f"
   },
   "mono_centred_space": {
    "file": "quazatron_ed268b47_mono_centred_space.nex",
-   "md5": "2d232b7d85af184611e8be328403377b"
+   "md5": "ce3dca2e4062db0c74fb8ab8db83c9e3"
   },
   "mono_fastscroll": {
    "file": "quazatron_ed268b47_mono_fastscroll.nex",
-   "md5": "36a87736653ba27765c0df096f229ff1"
+   "md5": "0896b28c4b9e99d55657a2c4ff74abf7"
   },
   "mono_fastscroll_space": {
    "file": "quazatron_ed268b47_mono_fastscroll_space.nex",
-   "md5": "3c875e38e54ba07bae87b8204f090945"
+   "md5": "10356371239239dce12fc53a2c43508b"
   },
   "mono_fastscroll_centred": {
    "file": "quazatron_ed268b47_mono_fastscroll_centred.nex",
-   "md5": "e93ee506e7487d98b382c84ed57f1ecf"
+   "md5": "376350b59bc199b474132523d4e6b780"
   },
   "mono_fastscroll_centred_space": {
    "file": "quazatron_ed268b47_mono_fastscroll_centred_space.nex",
-   "md5": "c94d3f3303e787cc1ad732ca64791706"
+   "md5": "efe3775a2fa692f0046f9951ffe25d63"
   },
   "colour": {
    "file": "quazatron_ed268b47_colour.nex",
-   "md5": "f4389db5b881aa6fc37d7865fa181a4d"
+   "md5": "d014ce1b46276bc57c553890759beb57"
   },
   "colour_space": {
    "file": "quazatron_ed268b47_colour_space.nex",
-   "md5": "4f6d0225b5b157c3ec2b1abca8483c7d"
+   "md5": "49682fa8f15e711d03a04239b8ecfb97"
   },
   "colour_centred": {
    "file": "quazatron_ed268b47_colour_centred.nex",
-   "md5": "1a90497103ffaec041b81a50502a60d4"
+   "md5": "0b8a0cf8bbd030dbd54e8adff42bd876"
   },
   "colour_centred_space": {
    "file": "quazatron_ed268b47_colour_centred_space.nex",
-   "md5": "13fde42633c2c56d33088536fb922b50"
+   "md5": "68446a15e412795a347a4291ffdfa6f8"
   },
   "colour_fastscroll": {
    "file": "quazatron_ed268b47_colour_fastscroll.nex",
-   "md5": "991c9e25a003eaa3877d72f26d948157"
+   "md5": "8174c17452e37b722fba936f413a2a37"
   },
   "colour_fastscroll_space": {
    "file": "quazatron_ed268b47_colour_fastscroll_space.nex",
-   "md5": "3606055cb38e09bcb64dc7150c6a7e68"
+   "md5": "4c13f00800dfdf0a2072e5a918ade585"
   },
   "colour_fastscroll_centred": {
    "file": "quazatron_ed268b47_colour_fastscroll_centred.nex",
-   "md5": "02cc27e1557f88396fc19b97e9740eae"
+   "md5": "5c188268ddd3d2c1183a2e74b48f0dc5"
   },
   "colour_fastscroll_centred_space": {
    "file": "quazatron_ed268b47_colour_fastscroll_centred_space.nex",
-   "md5": "d0b4b6628774fbad6f26734d2e909958"
+   "md5": "1e5bea81472d68115250e86bcc3b24aa"
   }
  },
  "repro": [],
@@ -203,6 +203,12 @@
     "evidence": {
      "reason": "an edition: built from another dump, not verified"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "d014ce1b46276bc57c553890759beb57",
+    "note": "sprite see-through index (NextReg 0x4B = 0xE3) written at start"
    }
   ]
  }

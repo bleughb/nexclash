@@ -101,6 +101,7 @@ ends. Neither asks for a value.
 - [card patch.pace-limiter §Failure lookup] observed: a window ticked only at each interrupt, its reading left standing before the ISR's hold, is read again a whole frame later: one wrap is allowed, so that frame is lost (Centred view +10% slow); after the resume the window must go on from now.
 - [card patch.pace-limiter §Failure lookup] observed: an ISR that ticks an open window while a nested hook is open counts the hook's time so far in the window, scaled by K (colour 1-1.5% slower); the ISR must leave the window alone inside a nest.
 - [local: this engine's pace] observed: the library's readings sit before its own sums, so a nested hook's measuring work falls outside both readings; with about 100 nested hooks in a scroll strip it adds 2% unless counted as a constant (C_LIB).
+- [local: patterns relying on a reset value] worked: the start-up block writes NextReg 0x4B with the index the patterns use (here 0xE3, not 0); the picture at the same moment is unchanged.
 
 ## Friction
 - reuse: [local: the colour model (pilot work/cmodel.py) is this game's verifier reference, not shared code]
@@ -139,6 +140,7 @@ ends. Neither asks for a value.
 - 2026-11-07 shared engine refactor: the IFF read in qline / mvtick made safe (goal 1); 0 user rounds.
 - 2026-11-07 shared engine refactor session 3: v1.2 upstreamed (builds = the published .nxc, proof matrix rerun); 0 user rounds.
 - 2026-11-30 record quazatron: opt-in dropped, auto passes on boot checks (automap finish); main rebuilds all 16 nxc 1.5 selections byte for byte; checked stamp.
+- 2026-12-29 1.6: start-up writes NextReg 0x4B = 0xE3, the see-through index the sprite patterns use (it relied on the reset value, which a program run before can change). No other change; emulator only, so beta.
 ## Session 4 (2026-11-06): v1.1, Centred view (opt-in toggle; changes the game logic)
 - Trigger: the edge bursts (E1AF: 8 steps past x 9 / 247, y 24 / 151) never start (E1B3 -> JP E1EC). Before each update
   (E0DC: CALL c_pre, was CALL D5BB) c_pre, pure Z80 at 0x3CAC in the alt ROM image, takes ONE scroll step (the game's

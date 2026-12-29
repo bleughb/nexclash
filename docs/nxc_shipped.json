@@ -505,7 +505,8 @@
    "nex_md5": "2d9d30d4d464cc1f678d328e173f3c91",
    "patch_md5": "f19b5827cbcdb9610df260780f9ba4d2",
    "trainers": "2feca674c664",
-   "packaging": "fd94ed80dc5f"
+   "packaging": "fd94ed80dc5f",
+   "known": "the shipped 1.5 base is main's build before 1.6 (sprite see-through index written at start, 2026-12-29): the patch needs a new issue"
   },
   {
    "patch": "Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K)/Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K)[a][a].nxc",

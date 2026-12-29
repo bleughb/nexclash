@@ -102,6 +102,37 @@ def named_over(notes):
     return out
 
 
+# a second entry behind a line's first colon: the reader stops at the colon, so it is lost without a word
+SECOND = re.compile(r'(?:[,;.]\s*(?:and\s+)?|\band\s+)0x[0-9A-Fa-f]{1,4}(?:\s*-\s*0x[0-9A-Fa-f]{1,4})?\s*:')
+
+
+def half_read(notes):
+    """The notes lines of which only the first entry is read -> [what is lost and the right form]."""
+    from . import divergence as dv, loopcheck, pacerun
+    lists = ((KEY, '`%s 0xA-0xB, 0xC-0xD: what they are` (every range before the one colon)' % KEY),
+             (OVER, '`%s 0xA-0xB, 0xC-0xD: why` (every range before the one colon), or a line for each' % OVER),
+             (loopcheck.REPLACED, 'a `%s 0xA-0xB: why` line for each loop' % loopcheck.REPLACED))
+    own = ((dv.OWN_KEY, dv.OWN_LINE), (dv.FIGURE_KEY, dv.FIGURE_LINE))
+    out = []
+    for line in notes.splitlines():
+        rest = form = None
+        for key, how in lists:
+            if line.startswith(key) and not NONE.match(line):
+                rest, form = line[len(key):].partition(':')[2], how
+        for key, rx in own:
+            m = line.startswith(key) and rx.match(line[len(key):].strip())
+            if m:
+                rest, form = m.group(m.lastindex), 'a `%s` line for each range' % key
+        m = re.match(r'\s*[-*]\s*%s:\s*0x[0-9A-Fa-f]{4}\s*:(.*)' % pacerun.LOOP_KEY, line)
+        if m:
+            rest, form = m[1], 'a `- %s: 0xHALT: figure how` line for each loop' % pacerun.LOOP_KEY
+        lost = rest and SECOND.search(rest)
+        if lost:
+            out.append('only the first entry of "%s..." is read, "%s" and what follows are lost: write %s' % (
+                line.strip()[:50], lost[0].strip(' ,;.'), form))
+    return out
+
+
 def _cell(i):
     return 6144 + ((i >> 8) & 0x18 | (i >> 5) & 7) * 32 + (i & 31)
 
@@ -897,6 +928,13 @@ def selfcheck():
                 ('no window reached', 0, 'NOT REACHED', gated(line, stop=15)), ('no recording', 0, 'NOT JUDGED', gated(line, rzx=[]))):
             if r[0] != want or said not in r[1][-1]:
                 bad.append('gate, %s: %d %s' % (name, r[0], r[1][-1]))
+    lost = ['- Figure plotters: 0x8800-0x880F: text, 0x9A05-0x9CD8: text', '- Drawn over figures: 0x8800-0x880F: the box drawn over, 0x9000-0x900F: the end text',
+            '- Replaced loop: 0xA277-0xA2EC: the hook runs every round; 0xB000-0xB010: this one too',
+            '  - Pace loop: 0x924E: 0.99 emulator, 0x9300: 0.90 emulator']
+    read = ['- Figure plotters: 0x8800-0x880F, 0x9A05-0x9CD8: both, as at 0x8800', '- Figure plotters: none: 0x88CF draws them into the buffer, 0x98F8 copies',
+            "- Build's own bytes: 0x8F1A-0x8F1A: written by 0x8E1E-0x8F00; read by 0x8F01-0x8F19, 0x8F1B-0x8FA6: an operand"]
+    if len(half_read('\n'.join(lost))) != len(lost) or half_read('\n'.join(read)):
+        bad.append('half read lines: %r / %r' % (half_read('\n'.join(lost)), half_read('\n'.join(read))))
     if declared('x\n- Figure plotters: 0x8800-0x880F, 0x9A05-0x9CD8: both\n') != [(0x8800, 0x880F), (0x9A05, 0x9CD8)] or declared('none') is not None:
         bad.append('the notes line is not read')
     try:

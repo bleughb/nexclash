@@ -49,6 +49,8 @@ def own_patch_reads(p):
     spans, todo = [], []
     for site in getattr(p, 'sites', None) or ():
         a, new = site[0], site[2] if len(site) > 2 else b''
+        if isinstance(new, int):                    # an engine's (address, 'jp' / 'call' / ..., target) form
+            new = bytes(({'jp': 0xC3, 'call': 0xCD}[site[1]], new & 255, new >> 8)) if site[1] in ('jp', 'call') else b''
         if len(new) >= 3 and new[0] in (0xC3, 0xCD):
             spans.append((a, a + len(new)))
             todo.append(new[1] | new[2] << 8)
@@ -103,7 +105,8 @@ def patch_reads_check():
         def __init__(self, code, new=b'\xC3\x00\x38'):
             page = bytearray(0x2000)
             page[0x1800:0x1800 + len(code)] = code
-            self.page, self.sites = bytes(page), [(0x8000, b'\x3A\x34\x12', new)]
+            self.page = bytes(page)
+            self.sites = [(0x8000,) + new if isinstance(new, tuple) else (0x8000, b'\x3A\x34\x12', new)]
     bad = []
     for what, p, want in (
             ('the replaced operand read', P(b'\x3A\x01\x80\xC9'), [(0x3800, 0x8001, 0x8000)]),
@@ -111,7 +114,8 @@ def patch_reads_check():
             ('through a jump of the hook', P(b'\xC3\x04\x38\x00\x2A\x02\x80\xC9'), [(0x3804, 0x8002, 0x8000)]),
             ('the next instruction', P(b'\x3A\x03\x80\xC9'), []),
             ('data behind the hook', P(b'\xC9\x3A\x01\x80'), []),
-            ('a changed operand, no jump', P(b'\x3A\x01\x80\xC9', b'\x3E\x00\x38'), [])):
+            ('a changed operand, no jump', P(b'\x3A\x01\x80\xC9', b'\x3E\x00\x38'), []),
+            ('a site given as kind and target', P(b'\x3A\x01\x80\xC9', ('jp', 0x3800)), [(0x3800, 0x8001, 0x8000)])):
         if own_patch_reads(p) != want:
             bad.append('tailplace: patched operand reads, %s: %s' % (what, own_patch_reads(p)))
     got = patch_reads_problem(P(b'\x3A\x01\x80\xC9'))

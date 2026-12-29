@@ -101,7 +101,7 @@ import re
 import sys
 import tempfile
 
-from . import dma, pacerun, valueflow
+from . import codescan, dma, pacerun, valueflow
 
 FRAME_C = pacerun.FRAME_T * 8
 GAME = 0x4000                 # game memory starts here (the screen is 0x4000-0x5AFF)
@@ -479,6 +479,7 @@ class Machine:
         self.watch = self.flow = None                # the declared bytes' Watch; what is read from a figure buffer, followed
         self.region = None                           # the build's own RAM (own_ram()), the build's machine only
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
+        self.seen = None                             # a set: go() adds every address run (executed())
         self.r_read = None                           # where the game's own code ran LD A,R
         self.wait = sim if hasattr(sim, 'waits') else None        # a sk.contended_simulator(): the ULA's waits go on the clock
         if self.wait is not None:
@@ -594,6 +595,15 @@ class Machine:
         return out if len(out) == 2 else None
 
     # --- running ---
+    def executed(self, frames):
+        """Every address run in the next `frames` frames; the machine is put back."""
+        state, r_read, self.seen = self.save(), self.r_read, set()
+        self.go(-1, self.frame + frames)
+        out, self.seen, self.r_read = self.seen, None, r_read
+        self.restore(state)
+        self.ports.hold(self.held(self.frame))
+        return out
+
     def go(self, at, limit, trace=None, passes=1):
         """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
         hook page's code at the same address is no pass) or frame `limit`. -> True at the pass (the
@@ -746,6 +756,8 @@ class Machine:
                     if trace.ran is not None and (not in_hook or pc >= GAME and self.own(pc)):
                         trace.ran[pc] = trace.ran.get(pc, 0) + 1
                 prev = pc
+                if self.seen is not None:
+                    self.seen.add(pc)
                 if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
                     if rp is not None:
                         R[24] = (pc + 1) % 65536
@@ -1178,6 +1190,22 @@ def own_bytes(om, cm, extra=(), gap=4):
     return out
 
 
+def game_between(om, cm, gaps, frames):
+    """The gap bytes (equal at boot, between patched ones) that are the game's own instructions: the original RUNS one there, within
+    `frames`, and the whole instruction is the same in both at boot. Never the build's code (Wheelie: a game read between two sites
+    was taken for a hook's)."""
+    if not gaps:
+        return set()
+    o, c = (bytes(GAME) + m.view() for m in (om, cm))
+    ran = om.executed(frames)
+    out = set()
+    for a in gaps & ran:
+        n = codescan.length(o, a)
+        if o[a:a + n] == c[a:a + n]:
+            out.add(a)
+    return out
+
+
 def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False, r_free=None, recorded=None, region=None):
     """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original counted from its
     first pass, which may take LEAD_CAP frames (the start keys, an intro; seen: a 1934-frame start against a window of 1500 gave
@@ -1198,6 +1226,10 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
     flow = follow(om, ranges)
     cm.build_code = set(own) - keep                 # run as hook code while the build's: game writes and equal values end it
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
+    theirs = game_between(om, cm, same0 - keep, frames)
+    own.difference_update(theirs)
+    cm.build_code -= theirs
+    same0 -= theirs
     first, regs = state_diff(om, cm, own)
     res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
            'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None, 'unpaced': 0, 'switched': {}, 'recorded': recorded, 'dead': {}}
@@ -1624,7 +1656,7 @@ def machines(z80, nex, start='', keys=None, ula=False):
 #   'use': and keeps the value (0x9307); 'test': and compares it; 'back': the loop copies a screen byte into the box (0x9328), 'backtest': and compares it; 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
 #   peek: work reads the cell buffer (0x9323) and drops the value; the build's hook does not.
 #   slow: work then waits slow * 3,300 T and keeps the frame flag as it finds it (0x9308): where an interrupt lands in it matters.
-def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, vector=False):
+def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, vector=False, between=False):
     from .build import rom48
     mem = list(rom48()[:0x4000]) + [0] * 0xC000
     loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
@@ -1637,6 +1669,8 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
         loop += [0x3A, 0x05, 0x00, 0x32, 0x05, 0x93]            # LD A,(0x0005) : LD (0x9305),A
     if attr_read:
         loop += [0x3A, 0x00, 0x58, 0x32, 0x06, 0x93]            # LD A,(0x5800) : LD (0x9306),A
+    if between:             # LD B,B : LD A,(0x5800) : LD B,B : LD (0x9306),A: the build patches the two LD B,B, the read stays the game's
+        loop += [0x40, 0x3A, 0x00, 0x58, 0x40, 0x32, 0x06, 0x93]
     if reads_r:
         loop += [0xED, 0x5F, 0x32, 0x09, 0x93]                  # LD A,R : LD (0x9309),A
     if compose:
@@ -1712,7 +1746,7 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, ula=False, vector=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, ula=False, vector=False, between=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook. isr: the interrupt routine is hooked too
     (JP 0x3980), its hook ends with a RET; 'bad': and loses B. two: a second routine with a hook that waits over a frame and hands R on with the
     interrupts' fetches in it; 'bad': one too many. ula: with the ULA's waits."""
@@ -1725,11 +1759,14 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
-        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector), Simulator)
+        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector, between), Simulator)
         sim.registers[26], sim.registers[27] = 1, 2
         return Machine(sim, None, 0, [(0, None, [])])
     def build(rfix, rfix2=0):
-        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector)
+        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek, vector, between)
+        if between:
+            i = next(i for i in range(0x8000, 0x8100) if mem[i:i + 5] == [0x40, 0x3A, 0x00, 0x58, 0x40])
+            mem[i] = mem[i + 4] = 0x00                        # NOP: the same effect, another byte
         if compose:
             mem[0x9330:0x9338] = [0] * 8                          # the figure's graphic blanked
         if vector:                  # the build fills the LD HL before a JP (HL), not a CALL's operand: the jump is no site
@@ -1756,7 +1793,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
         s = mk(mem, cls)
         s.registers[24], s.registers[12] = 0x8000, 0xFF00
         return _r_delta(s, 0x8003)
-    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow, peek=peek, vector=vector), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
+    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow, peek=peek, vector=vector, between=between), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
     rfix2 = 0
     if two:
         s = [mk(_game(two=True), Simulator), mk(build(0), rw)]
@@ -1946,6 +1983,8 @@ def selfcheck():
              ('R miscounted by 1 at the hook return', {'roff': 1}, 'FAULT'),
              ('random routine reads a patched byte (heartland-like)', {'rng_page': 0x80}, 'FAULT'),
              ('attribute the build paints read by the game (jet_set_willy_2-like)', {'paint': True, 'attr_read': True}, 'FAULT'),
+             ('a game read between two patched bytes, of an attribute the build paints', {'paint': True, 'between': True}, 'FAULT'),
+             ('a game instruction between two patched bytes, nothing painted', {'between': True}, 'PASS'),
              ('ROM byte differs (batman-like)', {'rom_read': True, 'rom_diff': True}, 'FAULT')]
     for name, kw, want in cases:
         try:
@@ -1962,6 +2001,8 @@ def selfcheck():
             bad.append('divergence selfcheck %s: no timing divergence: the case does not exercise the classifier' % name)
         elif want == 'FAULT' and not any(d['cls'] == FAULT for d in ds):
             bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
+        elif want == 'FAULT' and kw.get('between') and not any('the game at' in str(d['why']) for d in ds):
+            bad.append('divergence selfcheck %s: the game\'s own instruction between two patched bytes was taken for the hook\'s: %s' % (name, ds[0]['why'][:160]))
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
     # a window longer than what may be kept (the_sentinel: 2,161 frames to its first pass): a side effect among the reads kept is found, one
