@@ -358,6 +358,13 @@ def audit_open_check(root=ROOT):
         p = os.path.join(root, 'nexclash', e + '.py')
         return open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else None
     bad += own_open_problems(openl, base, source)
+    from nexclash import laterparts
+    names = [f[:-5] for f in os.listdir(os.path.join(root, 'docs', 'records')) if f.endswith('.json')]
+    notes = {}
+    for g in openl.get('later_parts', {}):
+        q = os.path.join(root, 'games', g + '.md')
+        notes[g] = open(q, encoding='utf-8').read() if os.path.exists(q) else ''
+    bad += laterparts.list_problems(openl.get('later_parts', {}), None if base is None or 'later_parts' not in base else base['later_parts'], notes, names)
     if status == 'unreadable':
         bad.append('docs/audit_open.json could not be compared with the merge base (%s): the shrink-only list needs '
                    'the full history of origin/main' % what)
