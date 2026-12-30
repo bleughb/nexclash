@@ -1,0 +1,11 @@
+{
+ "game": "wwf_wrestlemania",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  }
+ ]
+}
