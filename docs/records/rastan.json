@@ -106,6 +106,7 @@
  ],
  "data": [
   "asm/rastan_hooks.asm",
+  "asm/rastan_paint.asm",
   "docs/profiles/rastan.json",
   "docs/sites/rastan.json"
  ],
@@ -140,8 +141,8 @@
    "rastan12.rzx"
   ],
   "auto_record": false,
-  "minutes": 15,
-  "note": "auto: every update of the twelve recordings as the original and as built, from the recorded state on to the next update: registers, all memory, the screen against the original without its figures, every sprite dot worked out from the original's records and pictures, the end of play after each; the time of both; figures anywhere, no room for sprites, interrupts anywhere, the twelve parts, the next game after GAME OVER and after a part, the controls; planted faults"
+  "minutes": 20,
+  "note": "auto: every update of the twelve recordings as the original and as built, from the recorded state on to the next update: registers, all memory, the screen against the original without its figures, every sprite dot worked out from the original's records and pictures, the end of play after each; the time of both; figures anywhere, no room for sprites, interrupts anywhere, the twelve parts, the next game after GAME OVER and after a part, the controls; painted builds: colours, every dot of body, inside and outline, a paint file on the finished build and off again; planted faults"
  },
  "outputs": {
   "plain": {

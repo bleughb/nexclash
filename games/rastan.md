@@ -53,6 +53,12 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Player colour: chosen ink 2, bright 1 and green 4 of 7 (skin): no landscape colour is nearer than 44 (Lab), no enemy's colour nearer than 47. The weapon light blue.
 - Player figure: not told: the first two of 13 records are the hero, the third his weapon.
 - Figure outline: black, one dot: the rim of paper every picture has. No dot is added round a figure but for small objects.
+- Painting (docs/COLOURS.md, the "figures" section): 16 kinds: `hero`, `weapon`, `beast`, `four arms`, `soldier`, `bat`, `wizard`, `horned`, `snake`, `lizard`, `shield`, `boss`, `item`, `burst`, `own shot`, `shot`. A colour each for the
+  body (the black lines, and the black dots inside a picture that is nearly all ink; 1), the inside (the coloured part; 2) and the outline (the black dots with a clear dot beside them; 3), or no outline (0). A shot has no body dots. The
+  pictures are made in play, so one picture of a kind cannot be painted by itself. Nothing is painted yet. "No figure outlines" is NexClash's own build option, made as a paint file with `outline` 0 does it.
+- The painting's block (asm/rastan_paint.asm, 80 bytes at 0x2C91 and 113 at 0x2F60, two gaps of the hooks' page) is put in by a paint file and changes 18 bytes of the hooks: a build without paint has none of it and is the same bytes as
+  before. The pattern table goes by two bits a dot, "not clear" and "coloured"; coloured and clear at once never came up, so it is free to mean the outline: no third plane.
+- The outline is the picture's own, so it is open where a picture touches the edge of its box (the hero's two halves meet there, a sword goes on): dots added there would draw a line between pictures that belong together.
 - Clean scenery: not needed: the scenery has one ink and one paper a cell and no figure writes a colour cell.
 - Figure mask: none.
 - Blitter evaluation: not used because the hooks have tens of thousands of T to spare in every update at 28 MHz without it, and need no second path for older cores.
@@ -85,7 +91,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   a sprite has to show are worked out apart from the hooks, from the original's records and pictures in the original's order.
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
 - The twelve parts: the game's own loader, fed with the tape's signal, against the tape's blocks: equal, byte for byte. In the build each part arrives as the original loads it.
-- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key. 12 of 12 planted faults caught.
+- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key. 17 of 17 planted faults caught.
+- Painted: two paint files (no outlines at all; mixed colours, some kinds without an outline): every colour, every dot of body, inside and outline where it has to be, everything else and the pace the original's. A paint file on the finished .nex gives
+  the bytes the builder gives with it, and goes off again.
 - Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
 - The first full run found 4 updates in 22,215 that differed: spent bytes (see the dependency investigation), no fault of the build; the check now fills them with random values.
 - OverSpec, the patch from the Next's Browser: title, all twelve parts one after another without a tape prompt, GAME OVER in part C and the way back to part A, the four cheats, the colours on and off, G+H in play, keyboard and pad.
@@ -121,4 +129,4 @@ Build: the patch from the NexClash menu.
 - [none: no shared lesson changed the design]
 
 ## Stage log
-- 2026-12-29: engine, checks, patch.
+- 2026-12-29: engine, checks, patch. Painting support; the builds without paint are the same bytes.
