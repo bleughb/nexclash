@@ -3,15 +3,12 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.6. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). 0.6: with the clash fix the lowest rows no longer follow a frame late, and any lines can be on together. Next: a test on a board.
+Stage: 0.6. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). 0.6: with the clash fix the lowest rows no longer follow a frame late, and any lines can be on together. Played by the owner on a real Next (0.5). Next: the points of the hardware checklist one by one.
 - Fixed in 0.6: 0.5's menu refused a third option line without a word (found on a real Next): a loader before 26.12.31 lets two be on at once unless the patch has an OPR1 block. Package with `nxc.py make --no-cap`, and press the lines in the menu itself: `--toggle` does not ask the menu.
 - Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
 - Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
 - Now: behind every hook all registers, flags, the stack and the interrupts' state are compared with the game's own code from the same moment; what differs must be proved dead (both runs go on with the game's code until every register is the same, by the same way, with the same memory). All twelve loads are in it, and 0.2's fault is a planted fault.
-- Proved on the recording (91,559 frames, 16,305 updates): the pictures, the memory and the registers behind each hook, moment by moment. That is not the same as playing the build through.
-- Run in OverSpec from the Browser, with the fix on and with every line off: rounds 1 to 6 one after the other with their real loads, each last enemy, continue in the street and at the last enemy, game over in round 2, a new game, the ending. After each load the round's graphics in memory are those that the original's loader unpacks. Each round's end was reached by a poke inside the round, so the streets themselves were not walked from end to end.
 - 0.3 leaves the 0.2.1 build's code as it is: the painted build has its own (`painted_hooks` in the profile).
-Not done: the record in docs/records.
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts where the tape's loader starts the game, 0xFD97 (`python -m nexclash.tapestart TZX -o START --at 0xFD97 --machine 128`). A state taken at the title holds round 1 unpacked: 13,382 bytes that are not on the tape; at 0xFD97 it is 411.
@@ -34,10 +31,8 @@ The original has no wrong colours, but it has holes: its figures stand on whole 
 - observed: at most 113 sprites (round 5), 56 new patterns and 12 figures an update; 32 sprites on a line.
 - observed: the bit-reverse table has one wrong byte, 0xC990 = 0x33 for 0x09. The sprites mirror truly, so up to a few dots of a mirrored figure differ.
 - observed: once (frame 88,121) a figure runs past the table's right end and shows at the other side of the next row. The sprites do not.
-- observed: graphics change only behind 0xFEB5 (a round is unpacked).
 - observed: three callers of the load: 0xFDE4 (a game's start, always round 1), 0xFF63 (the next round), 0xFF15 (the last enemy, A + 0x80). A continue loads nothing.
 - observed: H pauses (0xFE71), polled by 0xD158 once an update and all through the pause.
-- observed: the game reads R (0xD50C, 0xDE68, 0xEFB5, 0xEFDD, 0xF0DE, 0xFD59 in bank 7): two runs with the same keys part.
 - observed: still objects (phone box, lamp post, bench, barrel, tree) have figures behind and before them, in 558 updates both at once at one bench: they are sprites too.
 
 ## Patch plan (STANDARD 4-5)
@@ -47,8 +42,6 @@ The original has no wrong colours, but it has holes: its figures stand on whole 
 - 0xFECA round load: unpack, silhouettes, wait (above); patterns forgotten, palette from the game's table 0xF318. 0xF2DC fade: the sprites fade with the view.
 - 0xD1AE keys: Kempston added to the chosen key set; left and right, or up and down, at once = no pad there. 0xFE74: G with H is no pause (G + H opens the cheats).
 - Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: median -46 T, from -3,002 to +1,466 (33 states of the replay). The upload in the copy, the rows' calls and the five looks at the pad are a debt that the copy's own rows repay since 0.6 (before: the next update's plots); without the pad's share every update was 670 T late.
-- Pace measured in OverSpec, same keys in both: an update's last plot begins 66 T later than the original's (mean of 59 updates with the same steps); 5.90 frames an update against 5.88 (the game reads R, so the runs part after a while); fire on the title to round 1's first picture 322 frames against 321. The hooks' own work over an update against the original's plots, 14,264 updates of the whole recording: the figures alone pass them by 2,427 T at worst (round 2 alone: 1,914 T to spare in 2,257 updates); with the work in the copy it was 9,587 T until 0.5, and with the rows behind row 5 paying it back since 0.6 at least 34,691 T are to spare.
-- Pace of 0.6 in OverSpec, 119 updates from the same moment of the recording, every line off against the clash fix: round 2 from frame 12,000: 717 frames and 716, from 18,000: 681 and 680; round 5 from 58,780: 951 and 951, from 58,820: 931 and 927. With no outlines, the painting or the music: from 716 to 717, 680 to 681, 951, 927 to 935. Late rows, 300 frames a round one after the other: 0.5 had them in 2 to 23 updates of each round (with the music in up to 57 of 57), 0.6 in none.
 
 ## Painted scenery (0.3, pictures behind the texts 0.4)
 The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of 2048 x 192, the figures, the panel with its letters, digits and icons, and `pages`: the title (256 x 192) and seven pictures of 256 x 112, each with a palette of its own. Without the folder only the 0.2.1 builds are made; without `pages` the texts stand on black.
@@ -63,8 +56,6 @@ The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of
 - Lives and energy: drawn behind 0xDBFE from the attributes the game has set (0x58A2, 0x58E2).
 - Fade (0xF2DC): both palettes x step / 7; the letters' too.
 - The game's own picture goes on underneath, unseen: its time stays, and what it reads there.
-- Pace in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same. Frames for 120 updates, every line off against Painted scenery: round 2 from frame 12,000: 723 and 722, from 18,000: 687 and 687; round 5 from 58,780: 959 and 959, from 58,820: 939 and 940.
-- Proof (shadow_warriors_painted_check.py): over the recording every picture is compared with one worked out from the paintings, the panel and the texts with what the game's own screen says; each text's picture and its fade dot for dot, too; memory and registers behind each hook as for the other build. The first 3,000 frames also on a Next with 1 MB.
 
 ## Atari ST music (0.5)
 A line of its own, off by default. The ST version's tunes (Matt Furniss; the SNDH archive's Shadow_Warriors.sndh, 15 tunes) on the second AY; the game's own effects stay on the first, its own three tunes are not started. The kept trace of the file is made once and is not here: NEXCLASH_MUSIC names its folder (shadow_warriors_music.py says how). Without it the builds have no such line.
@@ -76,7 +67,36 @@ A line of its own, off by default. The ST version's tunes (Matt Furniss; the SND
 - observed: an interrupt between the game's two writes for an effect (0xE11D, 0xE12C) finds sound number 0, the title tune: the original then plays its title tune in the street up to the next effect (once in the recording, frame 17,170). With the line on the title is believed only when two interrupts in a row ask for it.
 - In the pause (H) the tune stands, and goes on behind it; so it does under the G+H menu, which knows the first AY only.
 - A tick takes about 6 lines. It is a debt that the figures' waits give back, but inside a row's window behind row 5 (0.6) that window's wait has seen it already. Frames for 120 updates in OverSpec from the same moment, with the line and every line off: 723 and 723, 687 and 687, 959 and 959.
-- Proof (shadow_warriors_music_check.py): every frame of every tune and its way round through the player; along the recording each place the line changes, by the recording's clock: the tune is the scene's, in time to a frame, and the game's memory and registers are as without the line.
+
+## Pacing measurement
+- Pace pass: 0xF906
+- Pace measured in OverSpec, same keys in both: an update's last plot begins 66 T later than the original's (mean of 59 updates with the same steps); 5.90 frames an update against 5.88 (the game reads R, so the runs part after a while); fire on the title to round 1's first picture 322 frames against 321. The hooks' own work over an update against the original's plots, 14,264 updates of the whole recording: the figures alone pass them by 2,427 T at worst (round 2 alone: 1,914 T to spare in 2,257 updates); with the work in the copy it was 9,587 T until 0.5, and with the rows behind row 5 paying it back since 0.6 at least 34,691 T are to spare.
+- Pace of 0.6 in OverSpec, 119 updates from the same moment of the recording, every line off against the clash fix: round 2 from frame 12,000: 717 frames and 716, from 18,000: 681 and 680; round 5 from 58,780: 951 and 951, from 58,820: 931 and 927. With no outlines, the painting or the music: from 716 to 717, 680 to 681, 951, 927 to 935. Late rows, 300 frames a round one after the other: 0.5 had them in 2 to 23 updates of each round (with the music in up to 57 of 57), 0.6 in none.
+- Painted scenery, in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same. Frames for 120 updates, every line off against Painted scenery: round 2 from frame 12,000: 723 and 722, from 18,000: 687 and 687; round 5 from 58,780: 959 and 959, from 58,820: 939 and 940.
+
+## Dependency investigation
+- observed: the game reads R (0xD50C, 0xDE68, 0xEFB5, 0xEFDD, 0xF0DE, 0xFD59 in bank 7): two runs with the same keys part.
+- observed: graphics change only behind 0xFEB5 (a round is unpacked).
+- The view the game draws goes to its screen as before, without the figures; nothing but its copier (0xF73B) reads the cell table they stood in. Behind every hook all memory, the registers, the flags, the stack and the interrupts' state are those of the game's own code from the same moment, or proved dead by going on with the game's code until both are the same.
+- Differs on purpose: the cells of the figures in the table (0xC470) and on the screen.
+
+## Results
+- Proved on the recording (91,559 frames, 16,305 updates): the pictures, the memory and the registers behind each hook, moment by moment. That is not the same as playing the build through.
+- Run in OverSpec from the Browser, with the fix on and with every line off: rounds 1 to 6 one after the other with their real loads, each last enemy, continue in the street and at the last enemy, game over in round 2, a new game, the ending. After each load the round's graphics in memory are those that the original's loader unpacks. Each round's end was reached by a poke inside the round, so the streets themselves were not walked from end to end.
+- Painted scenery (shadow_warriors_painted_check.py): over the recording every picture is compared with one worked out from the paintings, the panel and the texts with what the game's own screen says; each text's picture and its fade dot for dot, too; memory and registers behind each hook as for the other build. The first 3,000 frames also on a Next with 1 MB.
+- Atari ST music (shadow_warriors_music_check.py): every frame of every tune and its way round through the player; along the recording each place the line changes, by the recording's clock: the tune is the scene's, in time to a frame, and the game's memory and registers are as without the line.
+
+## Hardware checklist
+Played by the owner on a real Next (KS3) on 2026-12-30, version 0.5: good. The points below were not reported one by one.
+Build: the patch from the NexClash menu.
+1. Everything untouched in the menu: the plain original, with the black squares round the figures.
+2. With the clash fix: no black squares, no flicker; the lowest rows of the street move with the rest while it scrolls (new in 0.6).
+3. Painted scenery on, the .nxb beside the patch: street and figures change together; the panel counts; title, GET READY, the last enemies' names, CONTINUE, GAME OVER and the end with their pictures.
+4. Atari ST music on: a tune of its own in each round and at each last enemy; the blows are heard over it.
+5. All three lines together.
+6. G+H in play, each line on and off; the game goes on where it was. H alone pauses.
+7. A pad from the title on.
+8. The same on a Next with 1 MB. Without the .nxb the line is grey and the game starts as without it.
 
 ## Cheats (each run in OverSpec against a run without it)
 - Infinite lives: 0xD76A and 0xDA99 = 0xB6. Immunity: 0xDFB4 = 0xC9. Infinite credits: 0xF2BD and 0xFE21 = 0. Published, but for 0xFE21.
@@ -89,6 +109,13 @@ A line of its own, off by default. The ST version's tunes (Matt Furniss; the SND
 - [local: Shadow Warriors clock] A CTC channel that goes round just when the interrupt comes was read between its two states: one look lost a frame now and then, and only a model of the CTC with its phase showed it. Read it, its counter, and it again.
 - [local: Shadow Warriors sound number] A game's "no sound" and its title tune can be the same number: ask twice before believing it.
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] Sprites sent in the middle of a copy that runs just ahead of the beam make its last rows late: let the rest of the copy catch up at 28 MHz, each row in a window of its own time.
+
+## Friction
+- reuse: [none: tapestart, snapcode, the RZX replay and the shared libraries were there]
+- retries: [local: at the build; cost 2 versions; 0.1 and 0.2 passed the check and could not be played past round 1, because the check compared the memory behind the round's load and not the registers]
+- environment: [none: noted]
+- hand-rolled: [local: at the verify; cost 3 checks; the figures, the painted build and the tunes each have a check of their own]
+- scratch: [none: probes dropped]
 
 ## Technique use
 - patch.pace-limiter: used (lib/hlib_pace.asm: each figure waits the original's own time; since 0.5 the music's ticks are part of the debt; since 0.6 the copy's rows behind row 5 are windows, too).

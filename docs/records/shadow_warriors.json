@@ -1,0 +1,145 @@
+{
+ "name": "shadow_warriors",
+ "game": "Shadow Warriors (128K)",
+ "doc": "shadow_warriors.md",
+ "engine": "shadow_warriors",
+ "reference": "shadow_warriors",
+ "inputs": {
+  "snapshot": {
+   "name": "shadow_warriors.z80",
+   "md5": "4f2b2d70458fe903a1e89018bda93b87",
+   "path": "shadow_warriors/shadow_warriors.z80",
+   "note": "the tape's loader run to the game's first instruction: python -m nexclash.tapestart TZX -o START --at 0xFD97 --machine 128"
+  },
+  "recordings": [
+   {
+    "name": "shadow_warriors.rzx",
+    "md5": "79c71aa7f39e0486954dda6acba3f1be",
+    "path": "shadow_warriors/shadow_warriors.rzx",
+    "role": "verify: 91,559 frames, all six rounds to the end"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "TOSEC",
+    "files": [
+     {
+      "name": "Shadow Warriors (1990)(Ocean)(128K).tzx",
+      "path": "shadow_warriors/Shadow Warriors (1990)(Ocean)(128K).tzx",
+      "md5": "21c70ce28433a869ffa4745df2c487e4"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "shadow_warriors",
+  "shadow_warriors_check",
+  "shadow_warriors_music",
+  "shadow_warriors_music_check",
+  "shadow_warriors_painted",
+  "shadow_warriors_painted_check"
+ ],
+ "own_modules": [
+  "shadow_warriors",
+  "shadow_warriors_check",
+  "shadow_warriors_music",
+  "shadow_warriors_music_check",
+  "shadow_warriors_painted",
+  "shadow_warriors_painted_check"
+ ],
+ "data": [
+  "asm/shadow_warriors_hooks.asm",
+  "asm/shadow_warriors_music.asm",
+  "asm/shadow_warriors_pack.asm",
+  "asm/shadow_warriors_painted.asm",
+  "asm/shadow_warriors_shapes.asm",
+  "docs/profiles/shadow_warriors.json",
+  "docs/sites/shadow_warriors.json"
+ ],
+ "shared_data": [
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/nxb_reader.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "shadow_warriors.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: every update of the recording: each picture dot for dot against one made from the original's own records and pictures; memory, registers, flags, stack and the interrupts' state behind every hook as the game's own code leaves them, or proved dead; all twelve loads of a round; unit cases (silhouettes, figures at the edges, more figures than fit, fades, pad, pause); planted faults, version 0.2's among them. \"Painted scenery\" (0.3): with $NEXCLASH_PAINTINGS set auto proves the painted build too, every picture against one worked out from the paintings, the first 3,000 frames also with 1 MB. \"Atari ST music\" (0.5): with $NEXCLASH_MUSIC set auto proves that line. These builds hang on the paintings and the tunes, which are not in the repository, so their MD5s are not pinned here"
+ },
+ "outputs": {
+  "plain": {
+   "file": "shadow_warriors.nex",
+   "md5": "ce04c0df0fce077d3500c603e96019ec"
+  },
+  "sprites": {
+   "file": "shadow_warriors_sprites.nex",
+   "md5": "7b191f62ea0f2acc71b20da8ac4ad519"
+  },
+  "nooutline": {
+   "file": "shadow_warriors_nooutline.nex",
+   "md5": "3948cabbc6fe5d46cd7343ca4b444b8a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Shadow Warriors (128K)",
+  "engine_col": "shadow_warriors (shadow_warriors.md)",
+  "build": "shadow_warriors_sprites.nex (every figure as sprites cut to its shape; an option: no outlines); a menu line for painted streets, figures, panel and pages from a pack; a menu line for the Atari ST version's tunes on the second AY",
+  "software": "Verified against the recording",
+  "hardware": "KS3: 0.5 played by the owner 2026-12-30, good",
+  "next": "The points of the hardware checklist one by one."
+ },
+ "checks": [
+  "asm2profile:shadow_warriors"
+ ],
+ "techniques": [
+  {
+   "application": "shadow_warriors.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "each figure and each row of the copy waits for the original's own time",
+   "phases": []
+  },
+  {
+   "application": "shadow_warriors.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "painted street and figures change at the same line",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/shadow_warriors.md#pacing-measurement"
+   ],
+   "coverage": "119 updates each from four moments of the recording in an emulator; 14,264 updates of the recording on the simulator",
+   "result": "within 4 frames of about 930; no row late"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/shadow_warriors.md#dependency-investigation"
+   ],
+   "coverage": "every update of the recording",
+   "result": "nothing but the copier reads the figures' cells"
+  },
+  "decision": "figures as sprites made from the game's own graphics at each round's load; the original's pace",
+  "next_experiment": "the hardware checklist on a real Next"
+ }
+}
