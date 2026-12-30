@@ -31,7 +31,7 @@ that models the Next's mouse. Still open: how a real mouse feels (speed), and th
 | reads one behind a switch no menu sets | `- Mouse: switch ADDR:OLD>NEW: evidence` | the option sets the byte |
 | has a pointer or a bat, no mouse | `- Mouse: patch ...: evidence` | hooks add the mouse's step |
 | is steered by keys only | `- Mouse: none: why` | none: a mouse turned into key presses plays badly |
-| reads an AMX mouse | `- Mouse: none: AMX` | none, see below |
+| drives an AMX mouse | `- Mouse: amx ...: evidence`, or `switch` when it has a Kempston choice too | the Next's counts go to its own mouse code, see below |
 
 ## The patch
 
@@ -42,7 +42,8 @@ All numbers are hex. The parts, `;` between them:
 - `x SITE a`: at SITE, register A holds this pass's signed step. The mouse's step is added to it, so the game's own walls and rules still hold.
   The best choice where the game has such a place.
 - `x SITE (ADDR) LO..HI`: the position is the byte at ADDR; the hook moves it and keeps it inside LO..HI. For `y`, larger = lower on the screen.
-- `limit N`: the most added in a pass (default 18); the rest waits for the next pass, so a fast move is not lost. Keep the game's largest own
+- `limit N`: the most added in a pass (default 18); the rest waits for the next pass. Of a move of
+  64 or more in one pass the rest is dropped: kept, it would pass 127 in the end and read as a move back. Keep the game's largest own
   step plus the limit under what its wall test can take.
 - `/2`, `/4`, `*2`: the scale. `flip`: the other way round.
 - `left SITE (ADDR)|MASK` or `(ADDR)&MASK`: while the button is held, the bits are set (or cleared) after the code at SITE ran. SITE is
@@ -72,8 +73,34 @@ Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and
 `mousetest.nex` asks for one movement or button at a time and prints PASS, FAIL or SKIP, then shows a pointer to try. SPACE skips. Please send a
 photograph of the last screen. "Most a frame" is the fastest move it saw: the number to choose a `limit` by.
 
-## AMX and other mice
+## AMX programs
 
-The AMX mouse is another machine: a Z80 PIO at ports 1F, 3F, 5F and 7F that interrupts the Spectrum at each step. The Next has none, and 1F is its
-joystick. A program that knows only this mouse needs its mouse code replaced by hand; nearly all are art programs, and some of those offer
-Kempston too. `look` names the candidates; nothing is built for them.
+The AMX mouse is another machine: a Z80 PIO that interrupts the Spectrum at each step (IM 2, a vector for X and one for Y). The Next has none. Its
+drivers all have the same shape, so one route serves them: each frame, a hook on the frame's own interrupt reads the Next's counters and
+runs the program's own step routine once a count. Its speed setting, walls and menus work as they did.
+
+    - Mouse: amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 5B38; ram 8705: evidence
+
+- `x`, `y`: the step routines (`IN A,(1F)` and `IN A,(3F)` near their start). `tick`: what the vector at xxFF runs. `python -m nexclash.mouse look`
+  finds the driver; read it with a disassembler.
+- `buttons`: every `IN A,(DF)`, with commas. One left out reads some mouse port by chance, so it is refused.
+- `init`: the routine that sets the PIO and IM 2, for a snapshot taken after the program's own start of it.
+- `set`: the bytes that choose the AMX mouse and its speed. A speed of 0 can hang the program (it divides by it).
+- `org` (about 150 bytes), `ram` (4 bytes): free RAM. `limit N`: the most steps a frame (default 40 hex); the rest of a faster move is dropped.
+- Which of the port's three button bits is left, middle or right is not proven (`BUTTON_AMX`); the programs below take any button.
+
+A program with no engine here is built from its snapshot, the mouse always on:
+
+    python -m nexclash.mouse build PROGRAM.z80 OUT.nex "amx x ... ; org ... ; ram ..."
+
+It keeps the machine's own ROMs, which these programs call, and is booted once as the Next's loader leaves memory: the loader writes over
+0x5B00-0x5BFF, and a hook lost there is refused, not shipped. An emulator that loads the .nex itself does not show that fault.
+
+| Program | Line (after `- Mouse: `) | Seen in an emulator with a Next mouse |
+|---|---|---|
+| OCP Art Studio (48K) | `amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 5B38; ram 8705` | menus, pen, drawing |
+| Advanced Art Studio (128K) | `switch 87FF:02>05,87F9:00>01` (its own Kempston choice) | menus, pen, drawing |
+| AMX Art (48K) | `amx x 82E7 y 8302 tick 8315 buttons 83BF,83CD,83DB; org 5B04; ram 5BE0` | pointer; its pull-down menu in the simulator |
+
+These are for one snapshot of each; check the bytes of another (the module refuses what does not match). Saving pictures is not part of
+this: the programs still save to tape or Microdrive.
