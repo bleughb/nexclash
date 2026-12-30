@@ -31,7 +31,7 @@ KINDS = ('rival', 'car', 'bike', 'head', 'smoke')
 LISTS = dict(rival='rivtab', car='cartab', bike='biketab', head='headtab', smoke='smoketab')
 DRAWERS = ('w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w9', 'w8', 'm7', 'm9', 'm8', 'm6', 'm4', 'clip')        # as the asm's `sites`
 HOOKS = (('car.rival', 'h_rival', 's_fast'), ('car.own', 'h_own', 's_fast'), ('over.road', 'h_road', 's_fast'), ('over.gear', 'h_gear', 's_fast'),
-         ('over.beam', 'h_beam', 's_fast'), ('view.copy', 'h_copy', 's_slow'), ('pass.end', 'h_end', 's_slow'), ('race.over', 'h_over', 's_slow'),
+         ('over.beam', 'h_beam', 's_fast'), ('over.text', 'h_text', 's_text'), ('view.copy', 'h_copy', 's_slow'), ('pass.end', 'h_end', 's_slow'), ('race.over', 'h_over', 's_slow'),
          ('menu.in', 'h_menu', 's_slow'))
 
 

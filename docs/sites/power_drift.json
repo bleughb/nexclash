@@ -165,6 +165,14 @@
    "bank": 0
   },
   {
+   "name": "local.over.text",
+   "addr": "0xC438",
+   "bytes": "2a96b806081a7724",
+   "mask": "ffffffffffffffff",
+   "note": "the printer: LD HL,(0xB896), where the letter goes. Patched: CALL stub",
+   "bank": 0
+  },
+  {
    "name": "local.view.copy",
    "addr": "0xBCA2",
    "bytes": "211148d92101f0ed",
@@ -400,6 +408,24 @@
    "kind": "value",
    "value": "0xC20C",
    "note": "the gear; live data, nothing compared"
+  },
+  {
+   "name": "local.text.place",
+   "kind": "value",
+   "value": "0xB896",
+   "note": "where the next letter goes; live data, nothing compared"
+  },
+  {
+   "name": "local.text.places",
+   "kind": "value",
+   "value": "0xE44C",
+   "note": "how many of the first three have come in; live data, nothing compared"
+  },
+  {
+   "name": "local.text.kind",
+   "kind": "value",
+   "value": "0xE44A",
+   "note": "which text stands in the view, 3 none; live data, nothing compared"
   },
   {
    "name": "local.pass.flag",

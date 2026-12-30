@@ -58,11 +58,16 @@ s_slow: nextreg 0x50,PG_CODE                    ; the places that come once a pa
         jp hk_slow
 s_fill: nextreg 0x07,3                          ; the view's sky and ground at 28 MHz
         call SITE_LOCAL_VIEW_FILL
-s_spd1: nextreg 0x07,0
+s_spd1: nextreg 0x07,0                          ; speed: inside the hook: hk_slow writes the game's own speed into this operand
         ret
 s_out:  nextreg 0x50,0xFF
         nextreg 0x51,0xFF
-s_spd2: nextreg 0x07,0
+s_spd2: nextreg 0x07,0                          ; speed: inside the hook: hk_slow writes the game's own speed into this operand
+        ret
+s_text: ld a,0                                  ; vehicles noted in this pass. The menus print too, with interrupts on: no page is changed there
+        or a
+        jr nz,s_fast
+        ld hl,(SITE_LOCAL_TEXT_PLACE)           ; the site's own
         ret
 stub_end:
         ASSERT stub_end - STUB_ORG <= 64
@@ -289,6 +294,7 @@ note:   ld a,(v_n)
         ld c,a
         inc a
         ld (v_n),a
+        ld (s_text+1),a
         ld a,c
         swapnib
         ld c,a
@@ -722,6 +728,27 @@ h_gear: ld a,(v_n)
         ld (S_A),a
         jp hk_exit
 
+; ---- a letter: 8 dots, 16 lines, whole bytes; the same printer writes beside the view ----
+h_text: ld de,(SITE_LOCAL_TEXT_PLACE)
+        ld a,d
+        cp 0xF0                                 ; not-address: the view's first byte, high half
+        jr c,.out
+        ld a,(v_n)
+        ld (w_parts),a
+        call xy_of_de
+        ld (w_x),hl
+        inc l
+        ld a,h
+        add a,16                                ; not-address: lines
+        ld h,a
+        ld (w_x1),hl
+        ld hl,0xFFFF                            ; not-address: whole bytes
+        ld (fill_h),hl
+.neg_text: call fill_all
+.out:   ld hl,(SITE_LOCAL_TEXT_PLACE)
+        ld (S_HL),hl
+        jp hk_exit
+
 ; ---- beams and bridges: DE the first byte, B lines, H and L the end bytes' masks (a clear bit is written), the length in the code ----
 h_beam: ld a,(v_n)
         or a
@@ -890,6 +917,7 @@ off:    nextreg 0x62,0                          ; the Copper stops
 
 empty:  xor a
         ld (v_n),a
+        ld (s_text+1),a
         ld (v_ymax),a
         dec a
         ld (v_ymin),a

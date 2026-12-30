@@ -19,7 +19,7 @@ Stage: B1, engine built, checks under way.
 - Chosen: none: own design: the fifteen drawers note a vehicle and leave it out; every later writer is cut out of the noted vehicles, dot by dot; the sprites of a pass are made ready at its end (0xBA12) and put up by a Copper list at line 40 of the frame after the copy, above the view.
 - Design: design/design.json and design/model.py. Changed from it: the patterns are loaded at the end of the pass, not at the copy; a turned vehicle's sprites stand from its right edge; where both edges of a road line lie in one column pair only the right one cuts.
 - Figure plotters: 0xC5E8-0xC78A, 0xC78B-0xC967, 0xD715-0xD77C
-- Drawn over figures: 0xE0CB-0xE14C: the road in front of a car, cut out of its sprites; 0xCCC1-0xCD25: beams and bridges, the same; 0xC1C0-0xC20B: the gear box, the same
+- Drawn over figures: 0xE0CB-0xE14C: the road in front of a car, cut out of its sprites; 0xCCC1-0xCD25: beams and bridges, the same; 0xC1C0-0xC20B: the gear box, the same; 0xC42E-0xC44D: the printer, for STAGE n and 1ST 2ND 3RD stand in the view, the same (in no recording: found in a race played to its end)
 - Depth: list order, a later vehicle in a later sprite; at most 11 rivals and 3 pictures of the player.
 - Patterns: 119 places: rivals 33, smoke 24, head 10, the player's vehicle 2 x 10, cut copies 2 x 16.
 - Default 1: met: rivals, vehicle, head and smoke are sprites

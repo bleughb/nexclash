@@ -23,7 +23,7 @@ WORK, END, SHOWN, OPENING = L('pass.work'), L('pass.end') + 3, L('view.shown'), 
 PLAIN = {L('draw.' + n): int(n[1]) for n in G.DRAWERS if n[0] == 'w'}
 PLAIN[L('draw.clip')] = 0
 TURNED = {L('draw.' + n): int(n[1]) for n in G.DRAWERS if n[0] == 'm'}
-EVENTS = {L('car.rival'), L('car.own'), L('rival.back'), L('over.road'), L('over.gear'), L('over.beam')} | set(PLAIN) | set(TURNED)
+EVENTS = {L('car.rival'), L('car.own'), L('rival.back'), L('over.road'), L('over.gear'), L('over.beam'), L('over.text')} | set(PLAIN) | set(TURNED)
 KIND_AT = {L('rival.back'): 'rival', L('own.head'): 'own', L('own.smoke'): 'head', L('own.back'): 'smoke'}
 CMP = [i for i in hooklib.CMP if i not in (16, 17)]      # not-address: AF': what a drawer leaves there the next copy replaces before it is read
 UNIT_EX = {}
@@ -90,7 +90,7 @@ class Machine(DS.M):
         stops = set(hits) | {end}
         try:
             while int(self.R[DS.CLOCK]) < limit:
-                self.run(60000, stops, hit)             # not-address: instructions
+                self.run(60000, stops, hit)             # not-address: instructions at a time
         except DS._Stop:
             pass
         return done[0]
@@ -282,6 +282,12 @@ class Drawn:
                 self.beams.append(_spot(m.reg('de')))
             if self.cars:
                 self.over(road_line(m) if pc == L('over.road') else beam(m), 'the road' if pc == L('over.road') else 'a beam')
+        elif pc == L('over.text'):
+            at = m.peekw(L('text.place'))
+            if at >= L('buffer') and self.cars:
+                f, (x, y) = np.zeros((LINES, 256), bool), _spot(at)
+                f[y:y + 16, 8 * x:8 * x + 8] = True             # not-address: a letter's lines and dots
+                self.over(f, 'a text')
         elif pc == L('over.gear'):
             f = np.zeros((LINES, 256), bool)
             f[96:120, 16:32] = True                             # not-address: lines and dots of the gear box
@@ -359,7 +365,7 @@ class Checker:
         at = p.syms['SETUP_ORG']
         m[at:at + len(p.stub_extra)] = p.stub_extra
         m[0x8000:0x8002] = b'\x02\x80'                          # not-address: a made-up caller
-        r[12], r[24] = 0x8000, at
+        r[12], r[24] = 0x8000, at          # not-address: the made-up caller's stack
         while r[24] != 0x8002:                                  # not-address: as above
             self.sim.opcodes[m[r[24]]]()
         self.nx.set_speed(self.speed)
@@ -791,6 +797,17 @@ def unit_tests(patch, states=(), enough=None):
                     if not full():
                         sc.poke(L('smoke.time'), smoke)
                         sc.go(h)
+        for i in range(12):                     # the places at the end of a race and the stage's name, in front of the vehicles
+            if not full():
+                sc = Scene(chk, states[0])
+                if i & 1:
+                    sc.poke(L('text.kind'), 2 + (i & 2) // 2)
+                else:
+                    sc.poke(L('text.places'), 1 + i % 3)
+                sc.go(None, [(rivals[(i + j) % 7], (3, 8, 13, 18)[j] + i % 3, (4, 24, 44, 78)[(i + j) % 4], j) for j in range(4)], 'pass.draw')  # not-address: lines
+                sc.go()
+        sc = Scene(chk, states[0])
+        sc.go()                                 # interrupts are off from here on, as behind every race
         for d in range(12):
             for h in (d, d + 5, d + 10):
                 if not full():
@@ -851,6 +868,7 @@ NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={('h_rival.ne
              ('the road does not cut them', dict(poke={'h_road.neg_road': NOP3})),
              ('the gear box does not cut them', dict(poke={'h_gear.neg_gear': NOP3})),
              ('beams do not cut them', dict(poke={'h_beam.neg_beam': NOP3})),
+             ('texts do not cut them', dict(poke={'h_text.neg_text': NOP3})),
              ('no cut copies are made', dict(poke={'emit.neg_cut': NOP3})),
              ('a rival at the left edge stands wrong', dict(poke={'note.neg_left': b'\0'})),
              ('the player\'s next picture is not loaded', dict(poke={'emit.neg_pose': NOP3})),
@@ -863,6 +881,7 @@ NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={('h_rival.ne
              ('the view is not cleared faster', dict(unhook=('view.clear',))),
              ('one drawer has no hook', dict(unhook=('draw.w5',))),
              ('the cut drawer has no hook', dict(unhook=('draw.clip',))),
+             ('the printer has no hook', dict(unhook=('over.text',))),
              ('a rival\'s begin has no hook', dict(unhook=('car.rival',))),
              ('the player\'s begin has no hook', dict(unhook=('car.own',))),
              ('the copy has no hook', dict(unhook=('view.copy',))),
