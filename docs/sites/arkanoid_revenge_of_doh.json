@@ -1,0 +1,310 @@
+{
+ "game": "arkanoid_revenge_of_doh",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.ball",
+   "addr": "0x9780",
+   "bytes": "cd7690c1e1",
+   "note": "the balls: CALL the 2 byte plotter, C = x, DE = screen address, the ball's record on the stack. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.creature",
+   "addr": "0x882E",
+   "bytes": "cdcc90e1c1",
+   "note": "the creatures: CALL the 3 byte plotter, HL = picture with its shift, DE = screen address, the record on the stack. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.laser",
+   "addr": "0x8C3F",
+   "bytes": "cdcc90e1c1",
+   "note": "the lasers: CALL the 3 byte plotter, HL = picture with its shift, the record on the stack. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.plain_brick",
+   "addr": "0x904A",
+   "bytes": "cd7690181c",
+   "note": "a sliding brick on a byte: CALL the 2 byte plotter, IX = its record. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.brick_shifted",
+   "addr": "0x9068",
+   "bytes": "cdcc90110300",
+   "note": "a sliding brick between bytes: CALL the 3 byte plotter, IX = its record. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.capsule.jump",
+   "addr": "0x89CF",
+   "bytes": "c376903a699e",
+   "note": "its JP. Patched: JP gate2"
+  },
+  {
+   "name": "local.draw.bat_changing",
+   "addr": "0x8EB9",
+   "bytes": "cd2f911823",
+   "note": "the bat's second picture while it grows: CALL the bat's plotter, A = x. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.bat_trail",
+   "addr": "0x8EDB",
+   "bytes": "cd2f91d910f0",
+   "note": "three trailing bats: CALL the bat's plotter, A = x, the count in the other B. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.draw.main_bat",
+   "addr": "0x8EE7",
+   "bytes": "cd2f91c9",
+   "note": "the bat, the last figure of every pass: CALL its plotter, A = x. Patched: CALL gate; the hook knows the place by its return address; here what was not drawn in this pass goes off"
+  },
+  {
+   "name": "local.draw.spare",
+   "addr": "0x8482",
+   "bytes": "cd7690c1d1",
+   "note": "the spare bats under the field: CALL the 2 byte plotter, DE = screen address. Patched: CALL gate; the hook knows the place by its return address"
+  },
+  {
+   "name": "local.gfx.spare",
+   "addr": "0xF4D6",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "8000010000ec0037007700ee00ee0077003700ec01008000",
+   "note": "a spare bat, 2 bytes x 6 lines. Emptied in the build"
+  },
+  {
+   "name": "local.round.bat",
+   "addr": "0x8380",
+   "bytes": "cd7d8e2100a0",
+   "note": "a new round: the last of its bats, drawn on the standing field: CALL the bats' routine"
+  },
+  {
+   "name": "local.pass.top",
+   "addr": "0x83D0",
+   "bytes": "113a7c21e140",
+   "note": "behind the pass's wait: LD DE,the score. Patched: CALL gate; the hook knows the place by its return address: the second half of every step"
+  },
+  {
+   "name": "local.life.wait",
+   "addr": "0x92C2",
+   "bytes": "cdd9921e04",
+   "note": "a lost life, the field just drawn with no figure: CALL the wait. Patched: CALL gate; the hook knows the place by its return address: the figures off"
+  },
+  {
+   "name": "local.bat.shape",
+   "addr": "0x99B6",
+   "bytes": "4f0600219aa9",
+   "note": "makes the bat's 8 shifted pictures of shape A: LD C,A / LD B,0. Patched: CALL gate; the hook knows the place by its return address: the shape kept"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xF822",
+   "bank": 0,
+   "bytes": "2100401101400100183600edb07701ff02",
+   "note": "clears the screen: LD HL,SCREEN ... LDIR, then the colours. Patched: CALL gate; the hook knows the place by its return address: the clear done there by thirds, the figures of a third off as it goes"
+  },
+  {
+   "name": "local.clear.colours",
+   "addr": "0xF82F",
+   "bank": 0,
+   "bytes": "7701ff02edb0",
+   "note": "its second half: the colours"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x90CC",
+   "bytes": "f30e07ed73529ef9e11aa5b4121ce11a",
+   "note": "the 3 byte plotter: pairs of mask and data read through SP"
+  },
+  {
+   "name": "local.plotter.two",
+   "addr": "0x9076",
+   "bytes": "f3ed73529ef90e07e11aa5b4121ce11a",
+   "note": "the 2 byte plotter"
+  },
+  {
+   "name": "local.plotter.bat",
+   "addr": "0x912F",
+   "bytes": "4fe607472807ed5b4c9e1910fda90f0f",
+   "note": "the bat's plotter: C = x, the shift's picture found from HL, always line 176"
+  },
+  {
+   "name": "local.frame.sync",
+   "addr": "0x849E",
+   "bytes": "fb2a9d9f7eb7",
+   "note": "the pass's wait: EI / a tune's next note, or HALT"
+  },
+  {
+   "name": "local.wait.frames",
+   "addr": "0x92D9",
+   "bytes": "fb7610fcc9",
+   "note": "EI / HALT / DJNZ"
+  },
+  {
+   "name": "local.start.once",
+   "addr": "0xF836",
+   "bank": 0,
+   "bytes": "f331f0ffed5e210080110180010001367fedb011805b214cb101dc23edb0210a78110a78010a06cd249a210e",
+   "note": "the start-up code, run once before the state this build starts from. Patched: the gate"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x83C9",
+   "bytes": "afed4ffbcd9e84",
+   "note": "the top of a pass"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x980E",
+   "bytes": "f33a9f9fdd6f",
+   "note": "the field drawn over the whole view, every pass"
+  },
+  {
+   "name": "local.pass.drawn",
+   "addr": "0x8417",
+   "bytes": "cd7b8fcdd485",
+   "note": "behind the last figure of a pass: CALL the bricks' step"
+  },
+  {
+   "name": "local.gfx.capsules",
+   "addr": "0xA146",
+   "kind": "data",
+   "bytes": "80000f0007e0003f0070037001f0007d",
+   "note": "13 capsules, 2 bytes x 11 lines of mask and data. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.bats",
+   "addr": "0xA3A2",
+   "kind": "data",
+   "bytes": "c00000000300ff00ff00ff00ff000178",
+   "note": "the bat's 10 shapes, 13 lines of 5 or 6 bytes. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.bricks",
+   "addr": "0xA9A4",
+   "kind": "data",
+   "bytes": "0000000000fe007f006a00aa00540055",
+   "note": "the two sliding bricks with their shifts. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.lasers",
+   "addr": "0x780A",
+   "kind": "data",
+   "bytes": "df00fd00ff00ff00fa02af207770f707",
+   "note": "the laser pair and its 3 shifts, 3 bytes x 10 lines. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.creatures",
+   "addr": "0xB14C",
+   "kind": "data",
+   "bytes": "f100ff00ff00ff00ff00f004f0067f00",
+   "note": "27 creature pictures with 4 shifts each, 3 bytes x 19 lines. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.ball",
+   "addr": "0xAB28",
+   "kind": "data",
+   "bytes": "8300ff00ff000138017cff00ff000074",
+   "note": "the ball, 2 bytes x 9 lines; its 8 shifts follow, made at every round. Emptied in the build"
+  },
+  {
+   "name": "local.bat.widths",
+   "addr": "0xA99A",
+   "kind": "data",
+   "bytes": "1a1c2024282020202020",
+   "note": "the bat's width in each of its 10 shapes"
+  },
+  {
+   "name": "local.bat.pictures",
+   "addr": "0xA986",
+   "kind": "data",
+   "bytes": "a2a324a4a6a442a5dea57aa616a7b2a74ea8eaa8",
+   "note": "where the bat's 10 shapes stand"
+  },
+  {
+   "name": "local.gfx.burst",
+   "kind": "value",
+   "value": "0xE164",
+   "note": "the creatures' burst behind their pictures: stays on the ULA"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xA100",
+   "note": "the creatures, 10 bytes each: state, x, y, ..."
+  },
+  {
+   "name": "local.ball.table",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "the balls, 6 bytes each"
+  },
+  {
+   "name": "local.laser.table",
+   "kind": "value",
+   "value": "0xA078",
+   "note": "the lasers, 6 bytes each"
+  },
+  {
+   "name": "local.brick.table",
+   "kind": "value",
+   "value": "0xA060",
+   "note": "the sliding bricks, 3 bytes each"
+  },
+  {
+   "name": "local.capsule.second",
+   "kind": "value",
+   "value": "0x8912",
+   "note": "where the first of the two capsules returns to"
+  },
+  {
+   "name": "local.score",
+   "kind": "value",
+   "value": "0x7C3A",
+   "note": "the score"
+  },
+  {
+   "name": "local.gfx.power_ball",
+   "addr": "0xAB04",
+   "kind": "data",
+   "bytes": "8300ff00ff0001380164ff00ff000044",
+   "note": "the ball that goes through bricks, 2 bytes x 9 lines. Emptied in the build"
+  },
+  {
+   "name": "local.boss.flag",
+   "kind": "value",
+   "value": "0x9E49",
+   "note": "1: a boss round: the game copies the boss's face over the balls (0x978B)"
+  },
+  {
+   "name": "local.ball.state",
+   "kind": "value",
+   "value": "0x9E48",
+   "note": "bit 6: the balls go through bricks and have their own picture"
+  },
+  {
+   "name": "local.bat.x",
+   "kind": "value",
+   "value": "0x9E58",
+   "note": "the bat's x"
+  },
+  {
+   "name": "local.bat.built",
+   "kind": "value",
+   "value": "0xAC6C",
+   "note": "the bat's shifted pictures, made at every change of shape"
+  },
+  {
+   "name": "local.stack.save",
+   "kind": "value",
+   "value": "0x9E52",
+   "note": "the plotters' saved SP"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B28",
+   "note": "the start-up tail: below the round pictures, which start at 0x5B80, and above 0x5B20, the last byte the shading of a new round (0x825D) looks at behind the colours"
+  }
+ ]
+}
