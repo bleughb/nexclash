@@ -256,5 +256,63 @@
   "date": "2026-12-31",
   "accepted": "power_drift",
   "via": "registered"
+ },
+ "speed": {
+  "build": "500d6496bfb560f8f786409d604dc3dd",
+  "pace": 0.9986,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "500d6496bfb560f8f786409d604dc3dd",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 711, (104, 168): look there)",
+    "player-colour": "no figure shown has it (ink 0, bright 0, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 at (100, 135))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 711, (104, 168): look there)",
+    "h": "the gaps of 3 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 at (100, 135))"
+   },
+   "pace": 0.9986,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "500d6496bfb560f8f786409d604dc3dd",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

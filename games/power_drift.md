@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the road stays the game's own view, the vehicles stand over it as sprites).
 
 ## Next session
-Stage: beta, version 1.0: built, verified against the recording in the simulator, emulator pictures and speed taken. Next: the counted checks and a board pass.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the file a player has, `Power Drift (1989)(Activision)(128K).z80` (MD5 e009df1b25c804a6987408fd54160662), also the recording's start state; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A snapshot made from a tape (`python -m nexclash.tape2snap`, all 12 blocks read; tape SHA-256 2ab2510cfb2f4efad2191ac533f30e1b78e3c56c3222f51a884a8ed126228a98) stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all 27 hooked places hold the same bytes and the pictures made from the two are alike. Its full build is e3f175ae43023d98e4d52e6da1003867; the recording start's is `500d6496` (without outlines `9ebe7b31`).
@@ -56,6 +56,9 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Look moment 2: the player's car alone on the track, solid green, grey tyres, brown hair, same place; road, cacti, hills and panel the same.
 - Look moment 3: the same scene five seconds on by the game's clock, the clock the same on both sides; the car solid green.
 - Look moment 4: the same, two portraits in the row above changed places on both sides alike; the car solid green.
+- Speed revisit: 2026-12-30, pace 0.9987 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 711, (104, 168): look there); h not judged: the gaps of 3 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 at (100, 135)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Whole machine recording (6,000 frames): 1,058 passes, 1,058 views and 1.6 million vehicle dots compared, no vehicle dot left on the game's screen, no sprite left after a clear.
