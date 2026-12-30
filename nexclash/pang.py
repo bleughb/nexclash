@@ -79,6 +79,151 @@ VIS_ZERO = ('no figure of this game writes a colour: a stage has one ink and one
             'pixels only')
 
 
+# The tapes (game notes, "Stages without the tape"): five blocks of stages, one for twelve stages, that the game loads to 0xC600 of
+# bank 4 behind two prompts. The build keeps all five in the Next's memory and the start copies them from there.
+STAGE_BANK = 16                                      # not-address: the first of the four banks that hold the stage blocks
+STAGE_AT = ((16, 0), (17, 0), (18, 0), (19, 0), (16, 1))      # not-address: bank and half of block 1 to 5
+STAGE_LEN = (7690, 10433, 9069, 9507, 3070)          # not-address: the lengths in the game's own table at 0xC107 of bank 4
+TAPE_ASK, TAPE_CALL, TAPE_ASKED, REWIND = S('local.tape.ask'), S('local.tape.call'), S('local.tape.asked'), S('local.tape.rewind')
+TAPE_WAS = {TAPE_ASK: 'd901', TAPE_CALL: 'dd2100c6cd728bda95c001ebc011c250cd7971cd6b62d28cc0c360c001cfc011c250cd79',
+            REWIND: 'd4066e'}                           # the original bytes, as far as the feeder writes over them
+
+
+def feeder():
+    """[(address, original bytes, new bytes)]: the start without its tape. In: A the block's number, DE its length. Slots 0 and 1
+    (the ROM, interrupts off here) show the block, LDIR takes it to 0xC600, then the ROM is back. The two prompts of a load and the
+    one to rewind before a new game go."""
+    skip = lambda a, to: bytes((0x18, to - a - 2))
+    page = 2 * STAGE_BANK
+    code = bytes((0x87, 0xFE, 10, 0x20, 2, 0x3E, 3, 0xC6, page - 2,                              # A = the page of block A
+                  0xED, 0x92, 0x50, 0x3C, 0xED, 0x92, 0x51,                                      # NEXTREG 0x50,A / 0x51,A+1
+                  0x42, 0x4B, 0x21, 0, 0, 0x11, 0x00, 0xC6, 0xED, 0xB0,                          # LDIR to 0xC600
+                  0xED, 0x91, 0x50, 0xFF, 0xED, 0x91, 0x51, 0xFF))                               # the ROM again
+    code += skip(TAPE_CALL + len(code), TAPE_ASKED)
+    new = {TAPE_ASK: skip(TAPE_ASK, TAPE_CALL - 14), TAPE_CALL: code, REWIND: bytes(3)}
+    return [(a, bytes.fromhex(TAPE_WAS[a]), b) for a, b in new.items()]
+
+
+def stage_banks(tape):
+    """{bank: 16K} with the five stage blocks of a Pang tape, a .tap or a .tzx (its file). They are the last five data blocks: a flag
+    byte (0xFF, or the block's number on the original tape), the bytes, a checksum."""
+    from . import tapeset
+    raw = open(tape, 'rb').read()
+    bl = [b for b in tapeset.data_blocks(raw, 'tzx' if raw[:7] == b'ZXTape!' else 'tap')][-5:]
+    if [len(b) - 2 for b in bl] != list(STAGE_LEN):
+        raise ValueError('%s does not end with the five stage blocks of Pang' % os.path.basename(tape))
+    out = {STAGE_BANK + k: bytearray(BANK) for k in range(4)}
+    for (bank, half), b in zip(STAGE_AT, bl):
+        out[bank][half * BANK // 2:half * BANK // 2 + len(b) - 2] = b[1:-1]
+    return {k: bytes(v) for k, v in out.items()}
+
+
+def fed_start(z80, places=None):
+    """The start state (.z80 bytes of the loaded game, nexclash/tapestart.py) with the feeder in place of the tape."""
+    import tempfile
+    from skoolkit.snapshot import Snapshot
+    s = Snapshot.get(str(z80))
+    for a, old, new in places or feeder():
+        bank = s.memory.banks[4 if a >= 3 * BANK else 2 if a >= 2 * BANK else 5]
+        o = a % BANK
+        if bytes(bank[o:o + len(old)]) == new[:len(old)]:
+            continue
+        if bytes(bank[o:o + len(old)]) != old:
+            raise ValueError('not the tape routine of Pang at %04X' % a)
+        bank[o:o + len(new)] = list(new)
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, 's.z80')
+        s.write(p)
+        with open(p, 'rb') as f:
+            return f.read()
+
+
+def delivery_tests(start, tape, neg=True):
+    """docs/ENGINE_CONTRACT.md delivery_tests: the fed start and the stage banks alone (the fix off) load every block of stages without
+    a tape. For each first stage 0, 12, 24, 36 and 48 the game's own loader (0xC04F) runs on the fed start, and on the start as the tape
+    left it with the tape routine answered from the tape's block and fire held: the same memory at its return but for the feeder's own
+    bytes and the dead stack, the ROM back in slots 0 and 1, no ROM code and no tape routine reached. A block already in memory loads
+    nothing. Negative controls: a feeder one page off, and the start without it. start: the state the tape left (.z80).
+    -> Counter, ! = failure"""
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import PC, SP, A, F, D, E, IXh, IXl, IFF
+    from skoolkit.snapshot import Snapshot
+    import tempfile
+    blocks, stages, c = [], stage_banks(tape), collections.Counter()
+    for (bank, half), n in zip(STAGE_AT, STAGE_LEN):
+        blocks.append(stages[bank][half * BANK // 2:][:n])
+    own = {a + k for a, _, b in feeder() for k in range(len(b))} | {TAPE_CALL - 13}
+    LOAD, STOP, LAST = 0xC04F, 0x5EF0, 0x6FD9        # not-address: the loader, a return address that is not reached, the block in memory
+
+    class Next(hooklib.NextModel):
+        def nextreg(self, reg, v):
+            if reg in (hwaddr.NR_MMU0, hwaddr.NR_MMU0 + 1):
+                k, half = reg - hwaddr.NR_MMU0, BANK // 2
+                src = self.low[k * half:][:half] if v == 255 else stages.get(v // 2, bytes(BANK))[(v & 1) * half:][:half]
+                self.sim.memory[k * half:(k + 1) * half] = list(src)
+            hooklib.NextModel.nextreg(self, reg, v)
+
+    def run(z80, first, fed):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, 's.z80')
+            with open(p, 'wb') as f:
+                f.write(z80)
+            s = Snapshot.get(p)
+        mem = list(_rom()) + list(s.memory.banks[5]) + list(s.memory.banks[2]) + list(s.memory.banks[4])
+        sim = Simulator(mem)
+        R, m = sim.registers, sim.memory
+        nx = Next(sim)
+        nx.low = bytes(m[:BANK])
+        R[SP], R[PC], R[A], R[E], R[IFF] = 0x5EFE, LOAD, first, first // 3, 0        # not-address: the table is four bytes a block
+        m[0x5EFE], m[0x5EFF] = STOP & 255, STOP >> 8
+        for _ in range(400000):
+            pc = R[PC]
+            if pc == STOP:
+                return m, nx
+            if pc < BANK:
+                return 'ROM', nx
+            if pc == 0x8B72:                         # not-address: the tape routine
+                if fed:
+                    return 'tape', nx
+                n = R[D] << 8 | R[E]
+                if R[A] != first // 12 + 1 or n != len(blocks[first // 12]):
+                    return 'another block', nx
+                at = R[IXh] << 8 | R[IXl]
+                m[at:at + n] = list(blocks[first // 12])
+                R[F] |= 1
+                R[PC], R[SP] = m[R[SP]] | m[R[SP] + 1] << 8, R[SP] + 2
+            elif pc == 0x7179:                       # not-address: the text routine: the prompts are wiped before the return
+                R[PC], R[SP] = m[R[SP]] | m[R[SP] + 1] << 8, R[SP] + 2
+            elif pc == 0x626B:                       # not-address: fire is held
+                R[F] |= 1
+                R[PC], R[SP] = m[R[SP]] | m[R[SP] + 1] << 8, R[SP] + 2
+            else:
+                sim.run(pc)
+        return 'no return', nx
+
+    def same(fed, first):
+        a, _ = run(plain, first, False)
+        b, nx = run(fed, first, True)
+        if isinstance(a, str) or isinstance(b, str):
+            return '%s / %s' % (a if isinstance(a, str) else 'loaded', b if isinstance(b, str) else 'loaded')
+        bad = [k for k in range(65536) if a[k] != b[k] and k not in own and not 0x5E80 <= k < 0x5F00]      # not-address: the stack
+        if bad:
+            return 'memory at %04X' % bad[0]
+        return None if b[LAST] == first and bytes(b[0xC600:0xC600 + len(blocks[first // 12])]) == blocks[first // 12] else 'not the block'
+
+    with open(start, 'rb') as f:
+        plain = f.read()
+    fed = fed_start(start)
+    for first in (0, 12, 24, 36, 48):                # not-address: stages
+        why = same(fed, first)
+        c['block loads%s' % (' differ!: ' + why if why else '')] += 1
+    if neg:
+        off = fed_start(start, [(a, o, n[:8] + bytes((n[8] + 1,)) + n[9:] if a == TAPE_CALL else n) for a, o, n in feeder()])
+        c['controls caught' if same(off, 12) else 'control missed!: a page off'] += 1
+        c['controls caught' if same(plain, 12) else 'control missed!: no feeder'] += 1
+    return c
+
+
 def is_pang(snap):
     return T.accepts(snap)
 
@@ -321,8 +466,8 @@ class Patch:
     uses_printer_buffer = False
     keep_printer_buffer = True                       # the game reads 38 bytes of it
 
-    def __init__(self, prof=None, sprites=True, outline=True, look=None, cmap=None):
-        self.sprites, self.outline, self.look = sprites, outline, look
+    def __init__(self, prof=None, sprites=True, outline=True, look=None, cmap=None, stages=None):
+        self.sprites, self.outline, self.look, self.stages = sprites, outline, look, stages or {}
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -367,7 +512,7 @@ class Patch:
         bad = T.check(snap)
         if bad:
             raise ValueError('not the Pang dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1]}
+        self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1], **self.stages}
         if not self.sprites:
             return
         self.make(_peeker(snap))
@@ -1273,10 +1418,11 @@ BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}
           ('Yellow', '_yellow.nex', dict(look=YELLOW)), ('Magenta', '_magenta.nex', dict(look=MAGENTA)))
 
 
-def build(z80, out, name, say=print):
+def build(z80, out, name, say=print, stages=None):
     from . import z80tonex as zt
     ok, first = True, None
     for label, end, how in BUILDS:
+        how = dict(how, stages=stages)
         p = Patch(**how)
         path = os.path.join(str(out), name + end)
         zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p, keep_printer_buffer=True)
@@ -1297,7 +1443,16 @@ def auto(a, z80, name, out, say):
     from .z80tonex import Z80Snapshot
     say('Game      : %s' % name)
     say('Engine    : %s (figures drawn onto the ROM; sprites set at the game\'s own flip)' % NAME)
-    ok, patch = build(z80, out, name, say)
+    stages = None
+    if getattr(a, 'tape', None):
+        stages = stage_banks(a.tape[0])
+        z80, given = os.path.join(str(out), name + '_start.z80'), z80
+        with open(z80, 'wb') as f:
+            f.write(fed_start(given))
+        a.tape = []
+        say('Stages    : %d bytes in banks %d-%d; the start %s copies them, no tape and no prompts' % (
+            sum(STAGE_LEN), STAGE_BANK, STAGE_BANK + 3, os.path.basename(z80)))
+    ok, patch = build(z80, out, name, say, stages)
     say('Patterns  : %d of 128 in the sprite memory from the start; the rest for figures cut by a text or a wipe' % patch.plan.used)
     peek = _peeker(Z80Snapshot(str(z80)))
     for i, r in enumerate(list(a.rzx or [])):

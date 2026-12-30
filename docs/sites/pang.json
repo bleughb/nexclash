@@ -105,7 +105,7 @@
    "name": "local.rope.store.n8",
    "addr": "0x6D2E",
    "bytes": "770bc531f85e",
-   "mask": "ffffffffffff",
+   "mask": "ffffffff0000",
    "note": "line 1 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
   },
   {
@@ -198,8 +198,8 @@
   {
    "name": "local.ball.go",
    "addr": "0x8523",
-   "bytes": "e931ee5e",
-   "mask": "ffffffff",
+   "bytes": "e931ee5ec9110200",
+   "mask": "ffff0000ffffffff",
    "note": "ball plotter: JP (HL) to the drawing code of the size, SP in the picture; the unit of the verifier"
   },
   {
@@ -231,8 +231,8 @@
   {
    "name": "local.item.draw",
    "addr": "0x6627",
-   "bytes": "c3528b606c11",
-   "mask": "ffffffffffff",
+   "bytes": "c3528b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fd212a66",
+   "mask": "ffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ffffffff",
    "note": "item plotter: the same JP. Patched: JP n_fig"
   },
   {
@@ -273,7 +273,7 @@
    "name": "local.wipe.next",
    "addr": "0x7293",
    "bytes": "c2597231f85e",
-   "mask": "ffffffffffff",
+   "mask": "ffffffff0000",
    "note": "a step of the wipe is done: JP NZ to the next. SP is in the line table. Patched: JP e_step"
   },
   {
@@ -505,6 +505,30 @@
    "kind": "value",
    "value": "0x5C20",
    "note": "128 bytes nothing in the recording runs, reads or writes: the start-up tail"
+  },
+  {
+   "name": "local.tape.ask",
+   "kind": "value",
+   "value": "0xC060",
+   "note": "a stage load: prints START TAPE AND PRESS FIRE. Patched in the start: JR over it to 0xC06B, which loads A = the block's number and DE = its length from the table"
+  },
+  {
+   "name": "local.tape.call",
+   "kind": "value",
+   "value": "0xC079",
+   "note": "LD IX,0xC600 / CALL the tape routine / its error prompt / STOP TAPE AND PRESS FIRE. Patched in the start: the copy from the stage banks, then JR to 0xC0A4"
+  },
+  {
+   "name": "local.tape.asked",
+   "kind": "value",
+   "value": "0xC0A4",
+   "note": "after the prompts: the lower third of the screen is cleared, POP AF, RET"
+  },
+  {
+   "name": "local.tape.rewind",
+   "kind": "value",
+   "value": "0x5D99",
+   "note": "after a game that got past stage 12: CALL NC, REWIND TO START OF SIDE TWO AND PRESS FIRE. Patched in the start: NOPs, there is nothing to rewind"
   }
  ]
 }
