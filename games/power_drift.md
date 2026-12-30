@@ -1,0 +1,50 @@
+# Power Drift (Activision 1989, 128K; pictures made at start-up)
+
+Techniques: none (no card applied: the road stays the game's own view, the vehicles stand over it as sprites).
+
+## Next session
+Stage: B1, engine built, checks under way.
+
+## Snapshot and start (0b)
+- 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the .z80 a player has; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A tape turned into a snapshot stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all hooked places hold the same bytes.
+- The game has no LD A,R: R is not kept.
+- 0x5F40-0x5F7F: never read, written or run in the recording; the stub of the hooks lies there. The loader stub's tail lies under the start file's stack.
+
+## Patch plan
+- Routine 0xC5E8: figure plotter. Evidence: 0xC5F1 LD (DE),A
+- Routine 0xD72F: figure plotter. Evidence: 0xD73B LD (DE),A
+- Routine 0xE0CB: rectangle filler. Evidence: 0xE123 LD (DE),A
+- Routine 0xBE7B: back buffer writer. Evidence: 0xBE7B PUSH DE
+- Render model: a pass clears a view of 128 lines at 0xF000 (0xBDFD), draws it far to near (0xDEB1: road lines, posts, signs, rivals through 0xC0BA), the player's vehicle, head and smoke (0xC44E), the gear box (0xC1C0), and the next pass copies it to screen lines 64-191 (0xBCA2). Interrupts are off for the whole pass.
+- Chosen: none: own design: the fifteen drawers note a vehicle and leave it out; every later writer is cut out of the noted vehicles, dot by dot; the sprites of a pass are made ready at its end (0xBA12) and put up by a Copper list at line 40 of the frame after the copy, above the view.
+- Design: design/design.json and design/model.py. Changed from it: the patterns are loaded at the end of the pass, not at the copy; a turned vehicle's sprites stand from its right edge; where both edges of a road line lie in one column pair only the right one cuts.
+- Figure plotters: 0xC5E8-0xC78A, 0xC78B-0xC967, 0xD715-0xD77C
+- Drawn over figures: 0xE0CB-0xE14C: the road in front of a car, cut out of its sprites; 0xCCC1-0xCD25: beams and bridges, the same; 0xC1C0-0xC20B: the gear box, the same
+- Depth: list order, a later vehicle in a later sprite; at most 11 rivals and 3 pictures of the player.
+- Patterns: 119 places: rivals 33, smoke 24, head 10, the player's vehicle 2 x 10, cut copies 2 x 16.
+- Default 1: met: rivals, vehicle, head and smoke are sprites
+- Default 2: met: road, scenery, gear box and texts stay the game's own screen
+- Default 3: met: the game's order of drawing, with everything drawn later in front
+- Default 4: met: one fixed colour a driver, his own car, head and shirt alike
+- Default 5: met: all sprites go at the race loop's way out (0xBA19) and at the way into the menu (0x6181)
+- Design asks: outlines
+- See-through effect: no: the drawers' mask bytes clear a vehicle's whole body
+- Clean scenery: not: the game composes its own view and it is kept
+- Figure outline: mask: the artist's own ring of paper, one dot, in the field's colour; the option `No figure outlines` leaves it out and the scenery shows there.
+- Player colour: game ink 0, bright 0: every vehicle is black on the view's cyan in the original; each of the twelve drivers has a fixed colour near the shirt of his portrait in the menu
+- Figure colours: twelve drivers red, slate, green, magenta, gold, coral, blue, brown, maroon, cream, dark green, white; tyres dark grey, for black ones vanish on the speckled track
+- Roles: 1 body, 2 light parts, 3 tyres, 4 their detail, 5 ring, 6 hair, 7 back of the head, 8 skin, 9 and 10 smoke; 11-15 free for painting, a palette of sixteen a driver.
+- The motorbike of the extra stage is drawn. The aeroplane is in the program and never loaded (0xB8C6 reads its choice from bank 3): it stays as the game would draw it.
+- Pace: the clear of the view runs at 28 MHz, and the pass is held at 0xBA12 for the time the original would have taken.
+- New feature: Twelve drivers, each with a car of his own colour
+- New feature: Optional: no outline round the vehicles
+- SD save: not added: the game saves nothing to tape (its initials table lives in memory only)
+- Pace start: 5-9:Y; 100-110:0; 250-260:0; 400-410:0; 550-560:0; 700-710:0
+- Pace keys: 6, 7, 8, 9, 0
+- Pace pass: 0xB986
+
+## Lessons
+- [local: at the first check; cost 0 runs; made-up drawer calls in both programs] worked: a pass run twice from one recorded state, its screen composed with the sprites and compared with the original's dot for dot, found nothing to argue about: want comes from the original's registers, never from the build's lists.
+
+## Stage log
+- 2026-12-30: engine built from the checked design.
