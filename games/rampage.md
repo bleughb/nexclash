@@ -44,6 +44,10 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - Pace start: 700-715:S; 1500-1530:S
 - Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0xDE77
+- Look moment 1: frame 2431: George red on the street, Lizzy green climbing the yellow house, Ralph grey at the right, each solid; people in the windows yellow; two small helicopters black, one of them over the green bar, where the original's cannot be seen.
+- Look moment 2: frame 3331: Ralph in front of Lizzy on the magenta house, both whole; the original's two are cut up by the cells' colours.
+- Look moment 3: frame 4231: Ralph on the yellow house, Lizzy at the magenta one, two helicopters grey; the broken walls the same as the original's.
+- Look moment 4: frame 5131: the magenta house wrecked as in the original; the tank yellow, a person light, Lizzy green at the right; a shot yellow on the road.
 - Pace loop: 0xF92C: 1.0000 worked out over the recording: 461 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
 - Pace loop: 0xFDD9: 1.0000 worked out over the recording: 1230 waits, 83 with hook work, 0 end a frame late
 - Pace loop: 0xDEBC: 0.9893 a pass waits there for the sixth interrupt; the figure is the JNext speed test's, over passes that wait there
