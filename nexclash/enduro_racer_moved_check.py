@@ -3,6 +3,7 @@ run side by side from a recorded state, each by its own clock, with the interrup
 update memory, registers, the writes to the sound chip, the random numbers and the painted picture have to be the original's, though the step was worked
 out ahead of its time and may have been done twice. The pictures in between are worked out here once more, from two updates of the original alone."""
 import copy
+import random
 from collections import Counter
 
 from . import enduro_racer as er, enduro_racer_painted as pp, enduro_racer_painted_check as ck
@@ -273,7 +274,7 @@ class Ear(object):
         if not port & 1:
             t = self.run.t_o()
             self.reads.append(t)
-            for row, bit in self.run.keys(t):
+            for row, bit in self.run.down(t):
                 if not port >> 8 + row & 1:
                     out &= ~(1 << bit)
         return out
@@ -291,11 +292,11 @@ class Picture(object):
 
 
 class Pair(object):
-    """The game and the build with the line on from the same state, update by update. keys: a function of the time (T of 3.5 MHz from the start) -> the
-    keys that are down, (half row, bit)."""
+    """The game and the build with the line on from the same state, update by update. keys: a function of the
+    update and the time in it (T of 3.5 MHz) -> the keys that are down, (half row, bit)."""
 
     def __init__(self, tpl, memory, registers, line=0, keys=None, c=None):
-        self.c, self.tpl, self.y, self.keys = Counter() if c is None else c, tpl, tpl.patch.syms, keys or (lambda t: ())
+        self.c, self.tpl, self.y, self.keys = Counter() if c is None else c, tpl, tpl.patch.syms, keys or (lambda k, t: ())
         r = list(registers)
         r[26] = 1
         self.o = er.machine(memory, r)
@@ -304,14 +305,17 @@ class Pair(object):
         self.o.set_tracer(self.ear)
         self.p, self.n = tpl.next(memory, r, line)
         self.p.registers[26] = 1
-        self.n.keys = lambda t: self.keys(t - self.base)
-        self.n_reads, read = [], self.n.read_port
-        self.texts, self.shown, self.held, self.draws, self.drawn, self.snap, self.redone = [], [], None, [], 0, 0, 0
-        self.updates, self.behind = 0, 0
+        self.n.keys = lambda t: self.keys(self.updates, t - self.base - self.began[1])
+        self.follow = bool(keys)                # the original after the build, with the keys that one has read
+        self.began = 0, 0                       # each one's time when this update began
+        self.owned, self.shown, self.held, self.drawn, self.snap, self.redone = 0, [], None, [0, 0], 0, 0
+        self.updates, self.behind, self.digits, self.home = 0, 0, None, r[12]
         self.shadow = []                        # the original's 5CEA and 7C34: when they changed
-        self.at = {S('local.chance'): self.chance, self.y['h_snap']: self.snapped, self.y['redo']: self.again}
-        self.states = []
-        assert read
+        self.at = {S('local.chance'): lambda: self.chance(self.p, 1), self.y['h_snap']: self.snapped, self.y['redo']: self.again}
+        self.states, self.saw, self.reading, self.late = [], {}, None, []
+        for k, (at, d) in enumerate(READINGS):
+            self.at[at + 3] = lambda k=k, p=self.p: self.saw.__setitem__(k, p.registers[4])
+        self.at[self.y['copy']] = self.steered
 
     def t_o(self):
         return self.o.registers[25] - self.o0 + self.waits
@@ -319,20 +323,33 @@ class Pair(object):
     def t_p(self):
         return self.n.now() - self.base
 
-    # the random number: the game takes the processor's R; both get the same
-    def chance(self):
-        self.p.registers[15] = self.draws[self.drawn] if self.drawn < len(self.draws) else 0
-        self.drawn += 1
+    # the keys. By the clock both read them at about the same time, not at the same; so the original gets at each of its readings what the build has read
+    def steered(self):
+        if self.p.memory[self.y['v_rd2']]:
+            self.saw[1] = self.p.memory[self.y['v_d2']]
+
+    def down(self, t):
+        if self.follow and self.reading is not None:
+            return [KEYS[b] for b in KEYS if self.saw.get(self.reading, 0) & b]
+        return self.keys(self.updates, t - self.began[0])
+
+    # the random number: the game takes the processor's R; both get the same, by the how manieth it is in the update
+    def chance(self, sim, who):
+        sim.registers[15] = random.Random(self.updates * 64 + self.drawn[who]).randrange(128)
+        self.drawn[who] += 1
 
     def snapped(self):
-        self.snap = self.drawn
+        self.snap = self.drawn[1]
 
     def again(self):
-        self.drawn = self.snap
+        self.drawn[1] = self.snap
         self.redone += 1
 
     def run(self, sim, stop, at, now, before=None, after=None, limit=20000000):
-        """To an address in `stop`, an interrupt where a frame has it (the beam's line IRQ_LINE)"""
+        """To an address in `stop`, an interrupt where a frame has it (the beam's line IRQ_LINE). The game copies with the stack pointer in its pictures: an
+        interrupt there leaves its way back in the picture, in the original as in the build, wherever each is just then. Both get those bytes put right, for
+        the comparison; how often it was is counted."""
+        home, lies = self.home, None
         ops, m, r, k = sim.opcodes, sim.memory, sim.registers, 0
         shift = self.base - IRQ
         due, inside, pc = (now() + shift) // FRAME + 1, None, r[24]
@@ -346,12 +363,16 @@ class Pair(object):
             if k > limit:
                 raise ValueError('did not get to its end: at %04X' % pc)
             if inside and pc == inside[0] and r[12] == inside[1]:
+                if lies and r[12] >= 0x4000:            # (the hooks have a stack of their own)
+                    m[r[12] - 4:r[12]] = lies
+                    self.c['the way back in a picture, put right: %s' % ('the original' if sim is self.o else 'the build')] += 1
                 inside = None
                 if after:
                     after()
             if now() + shift >= due * FRAME:
                 if r[26]:
                     back = pc, r[12]
+                    lies = None if home - 512 < back[1] <= home + 512 else m[back[1] - 4:back[1]]
                     if sim.accept_interrupt(r, m, prev):
                         inside, pc, due = back, r[24], due + 1
                         if before:
@@ -364,8 +385,7 @@ class Pair(object):
         """The original's next update: from where it is to behind the copy"""
         o, m = self.o, self.o.memory
         plots = ck.Plots(o)
-        plots.texts = self.texts
-        plots.at[S('local.chance')] = lambda: self.draws.append(o.registers[15])
+        plots.at[S('local.chance')] = lambda: self.chance(o, 0)
         plots.at[START] = lambda: setattr(plots, 'memory', bytes(m))
         old = [None]
 
@@ -379,24 +399,32 @@ class Pair(object):
 
         def irq(flag):
             self.in_irq = flag
+
+        def reading(k):
+            self.reading = k
+        for k, (at, d) in enumerate(READINGS):
+            plots.at[at], plots.at[at + 3] = lambda k=k: reading(k), lambda: reading(None)
         self.run(o, (er.SHOWN,), plots.at, self.t_o, lambda: irq(True), lambda: irq(False))
         self.waits += ck.WAITS
         speed()
         plots.after = bytes(m)
         plots.done = self.t_o()
-        # letters of the loop's part before the next marks belong to the next picture
-        later = ck.Plots(o)
-        self.texts = later.texts = []
         return plots
 
     def step(self):
         """One update of both, compared"""
         c, n, p, o, y = self.c, self.n, self.p, self.o, self.y
-        plots = self.original()
-        self.states.append(plots)
+        self.began = self.t_o(), self.t_p()
+        self.ear.reads.clear()
+        self.saw.clear()
+        if not self.follow:
+            self.states.append(self.original())
 
         def before():
             n.in_irq = True
+            if self.digits:
+                ck.check_panel(c, "the game's picture", self.tpl.art, n, self.digits)
+                self.digits = None
             self.was = n.nr.get(0x12), p.memory[y['v_flip']], p.memory[y['v_due']]
             if self.held is not None:
                 v = n.view()
@@ -409,11 +437,38 @@ class Pair(object):
                 self.held = n.view()
                 own = bool(self.was[1])
                 self.shown.append(Picture(self.t_p(), own, self.held, 256 if own else p.memory[y['frac_']] + 1))
+                if own:
+                    self.late.append((self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1))
         self.run(p, (er.SHOWN,), self.at, self.t_p, before, after)
+        if self.follow:
+            self.states.append(self.original())
+        plots = self.states[-1]
+        while self.late:
+            self.game(self.states[self.owned], *self.late.pop(0))
+            self.owned += 1
+        self.digits = plots.after               # the panel has its numbers by now
         self.updates += 1
         c['updates'] += 1
         self.same(plots)
         return plots
+
+    def game(self, plots, held, colours, sprites, display):
+        """The game's own picture as it came on show: every dot of it, its colours and the panel"""
+        c, art, m, tag = self.c, self.tpl.art, plots.memory, 'the game\'s picture'
+        stage = min(m[S('local.var.stage')], 4)
+        want = pp.scene(art, stage, m[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, m[S('local.var.countdown')])
+        c['pictures of the game'] += 1
+        off = held != want
+        if off.any():
+            c['%s: dots!' % tag] += 1
+            c['dots off'] += int(off.sum())
+            self.wrong = want, held
+        if colours != art.palettes[stage]:
+            c['%s: colours!' % tag] += 1
+        if sprites != art.sprites:
+            c["%s: the panel's colours!" % tag] += 1
+        if not display:
+            c["%s: the display's registers!" % tag] += 1
 
     def same(self, plots):
         c, o, p, n, y = self.c, self.o, self.p, self.n, self.y
@@ -434,15 +489,27 @@ class Pair(object):
         if bad:
             c['memory %04X!' % bad[0]] += 1
             self.bad = bad
-        if len(self.draws) != self.drawn:
+        if self.drawn[0] != self.drawn[1]:
             c['random numbers!'] += 1
-        if self.ear.writes != n.writes:
+        self.drawn = [0, 0]
+        if heard(self.ear.writes) != heard(n.writes):
             c['the sound chip!'] += 1
         late = self.t_p() - self.t_o()
         self.behind = late
         c['updates ahead'] += bool(ahead)
 
 
+def heard(writes):
+    """The writes to the sound chip, the volumes as the build without "AY sound" has them: silent"""
+    out, at = [], None
+    for port, v in writes:
+        at = v if port == 0xFFFD else at
+        out.append((port, 0 if port == 0xBFFD and at in (8, 9, 10) else v))
+    return out
+
+
 START = ck.START
+READINGS = tuple((S(k), None) for k in ('local.keys.play', 'local.keys.steer', 'local.keys.wheel'))
+KEYS = {1: (2, 0), 2: (1, 0), 4: (5, 1), 8: (5, 0), 16: (7, 0), 32: (6, 4), 64: (2, 3)}        # the bits of the game's reading: half row and key
 WAY_ON, SPEED = S('local.var.way.on'), S('local.var.speed')
 SPEED_WRITERS = ()

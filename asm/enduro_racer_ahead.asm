@@ -4,8 +4,9 @@
 ; with its registers and drawn later, in the same order (q...). The time the original takes for all that is counted, and the game's own picture still
 ; comes at that time. Until then pictures in between are made, one every two frames, from where things were to where they are (enduro_racer_move.asm).
 ;
-; The keys are read when the original reads them. The step has been worked out by then with the keys as they were at its start. If they are others,
-; the part behind the steering is put back from a copy (snap) and done again.
+; The keys are read when the original reads them. For the first reading, early in the step, the step waits. The second one, the steering's, comes
+; much later: the step is worked out with the keys as they are at its start, and if they are others by then, the part behind the steering is put back
+; from a copy (snap) and done again.
 ; Where the original makes a sound with the processor, waits, or changes the scene, the step goes on at the game's own speed (settle).
 PG_MOVE EQU 21                                  ; not-address: the pictures in between, at slot 7
 guard_a: db 0xD6,246                            ; SUB n: the first of the lines around the interrupt's, for a copy in the reader's page
@@ -17,12 +18,15 @@ Q_COST  EQU 12                                  ; a note takes this many sixteen
 MARK_AF EQU 0xFFFF                              ; the second registers after a call was put off: no instruction of the step leaves these
 MARK_D  EQU 0x3A                                ; not-address
 ;                                               ; and what is not in it, each time (measured in the simulator):
-PLOT_OWN EQU 18                                 ; a plot's place and note
+PLOT_OWN EQU 14                                 ; a plot's place and note
 GLYPH_OWN EQU 3                                 ; a letter in the panel, left out
+LETTER_OWN EQU 7                                ; one over the view
+SCENE_OWN EQU 3                                 ; a thing by the way, whether it is seen or not
+TURN_OWN EQU 6                                  ; a picture turned round
 KEYS_OWN EQU 28                                 ; a reading of the keys
 SNAP_OWN EQU 30                                 ; the copy, beside what the clock sees of it
-SHOW_OWN EQU 18                                 ; the way to the picture, and the rest
-GLYPH_T EQU 1500                                ; what a letter of the game's takes
+SHOW_OWN EQU 38                                 ; the way to the picture, and the rest
+GLYPH_T EQU 889                                ; what a letter of the game's takes
 COP_TURN EQU 7                                  ; not-address: the byte of the Copper's list the sky's turn is in
 LEGS    EQU SITE_LOCAL_LEGS_ENTRY
 LEGSEND EQU SITE_LOCAL_LEGS_END
@@ -500,6 +504,7 @@ h_turn: call quiet                              ; for CALL 970C: a picture turne
 .f:     ld c,0
         ex de,hl
         call owe_add
+        MINE TURN_OWN
         ld hl,SITE_LOCAL_MIRROR_ENTRY
         call qadd
         call markx
@@ -653,70 +658,67 @@ keys_now: push hl
         pop bc
         pop hl
         ret
-; h_key1: the first reading of an update (CALL 85B0): steering, H, R
+; h_key1: the first reading of an update (CALL 85B0): the throttle, the brake, H, R. The throttle counts at once and changes all that follows, so
+; the step waits here for the original's moment; the drawing put off so far is done meanwhile
 h_key1: ld a,(v_fast)
         or a
-        jp z,.slow
+        jp z,pad_keys
         push hl
         push bc
         push de
-        call keys_now
-        ld a,(v_latch)
-        or d
-        and 0x60                                ; H or R, the pad's Start
-        jr nz,.now
-        call menu_keys
-        jr z,.now
-        ld a,0xFE                               ; CAPS SHIFT and Q: the game has a switch there, read a little later
-        in a,(0xFE)
-        rra
-        jr c,.ok
-        ld a,0xFB
-        in a,(0xFE)
-        rra
-        jr nc,.now
-.ok:    ld a,d
-        ld (v_d1e),a
-        ld a,(SITE_LOCAL_VAR_SPEED)
-        ld (sn_speed),a
-        push de
+        push ix
+        push iy
+        call seen
         MINE KEYS_OWN
         call so_far
         ld (v_t1),hl
-        ld hl,v_ev
-        set 0,(hl)
+        call hlib_pace_tick
+        ld hl,(HLIB_V_PACE + 2)
+        ld (v_esn),hl
+        ld (m_sp),sp
+        ld sp,stack
+        call lim
+.l:     call play
+        call now16
+        ld de,(v_t1)
+        or a
+        sbc hl,de
+        jr c,.l
+        ld sp,(m_sp)
+        call mark
+        ld hl,(v_esn)
+        call mine
+        pop iy
+        pop ix
         pop de
+        call keys_now
         ld a,d
-        pop de
-        ld d,a
-        pop bc
+        and 0x60                                ; H, R, the pad's Start; G and H; CAPS SHIFT and Q, a switch the game has: at the game's speed from here on
+        jr nz,.slow
+        call menu_keys
+        jr z,.slow
+        ld a,0xFE
+        in a,(0xFE)
+        rra
+        jr c,.out
+        ld a,0xFB
+        in a,(0xFE)
+        rra
+        jr c,.out
+.slow:  call settle
+.out:   pop bc
         pop hl
         ret
-.now:   call settle                             ; as in the original from here on: the keys are read again at their time
-        pop de
-        pop bc
-        pop hl
-.slow:  call pad_keys
-        ld a,(v_latch)
-        or d
-        ld d,a
-        xor a
-        ld (v_latch),a
-        ret
-; h_key2: the second one: the steering
+; h_key2: the second one: the steering. As the keys are now; they are read again at the original's moment (poll)
 h_key2: ld a,(v_fast)
         or a
         jp z,pad_keys
         ld a,(v_redo)
         or a
-        jr z,.first
-        ld a,(v_had2)
-        or a
-        jr z,h_key3                             ; the first time the step did not come by here: at its own time then
-        ld a,(v_d2)                             ; they have been read at their time
+        ld a,(v_d2)                             ; the second time: as they were read at their moment
         ld d,a
-        ret
-.first: call keys_now
+        ret nz
+        call keys_now
         ld a,d
         ld (v_d2e),a
         push hl
@@ -725,11 +727,9 @@ h_key2: ld a,(v_fast)
         MINE KEYS_OWN
         call so_far
         ld (v_t2),hl
-        ld hl,v_ev
-        set 1,(hl)
         ld a,1
+        ld (v_ev),a
         ld (v_rd2),a
-        ld (v_had2),a
         pop de
         pop bc
         pop hl
@@ -738,46 +738,18 @@ h_key2: ld a,(v_fast)
 h_key3: call settle
         jp pad_keys
 
-; poll: the keys at the original's moments, whatever is being drawn. All lost but IX, IY; slot 4 as it was
+; poll: the steering's keys at the original's moment, whatever is being drawn. All lost but IX, IY; slot 4 as it was
 poll:   call now16                              ; (the clock wants to be looked at once a frame)
         ld a,(v_ev)
         or a
         ret z
-        ld (v_now),hl
-        ld hl,v_ev
-        bit 0,(hl)
-        jr z,.two
-        ld hl,(v_now)
-        ld de,(v_t1)
-        or a
-        sbc hl,de
-        ret c
-        call .read
-        ld a,d
-        bit 6,a                                 ; R: it counts at the next reading, for this step is worked out already
-        jr z,.r
-        res 6,a
-        ld hl,v_latch
-        ld (hl),0x40
-.r:     ld (v_d1),a
-        ld hl,v_ev
-        res 0,(hl)
-        ld a,(sn_speed)                         ; what the engine's sound goes by, as the step had it until then
-        ld (s_7c34),a
-.two:   bit 1,(hl)
-        ret z
-        ld hl,(v_now)
         ld de,(v_t2)
         or a
         sbc hl,de
         ret c
-        call .read
-        ld a,d
-        ld (v_d2),a
-        ld hl,v_ev
-        res 1,(hl)
-        ret
-.read:  ld bc,0x243B
+        xor a
+        ld (v_ev),a
+        ld bc,0x243B
         ld a,0x54
         out (c),a
         inc b
@@ -785,27 +757,14 @@ poll:   call now16                              ; (the clock wants to be looked 
         push af
         nextreg 0x54,GAME4
         call keys_now
+        ld a,d
+        ld (v_d2),a
         pop af
         nextreg 0x54,a
         ret
-; decide: both have been read: was the step worked out with the right ones? If not it is done again from the copy, and this does not return.
-; The pause first. All lost
-decide: ld a,(v_t1 + 1)                         ; no reading in this step so far, or nobody plays
-        inc a
-        jr z,.np
-        ld a,(v_ev)
-        rra
-        ret c
-        ld a,(v_d1)
-        and 0x20
-        jr z,.np
-        ld hl,v_paus
-        ld a,(hl)
-        or a
-        jr nz,.np
-        inc (hl)
-        call pause
-.np:    ld a,(v_ev)
+; decide: when they have been read: was the step worked out with the right ones? If not it is done again from the copy, and this does not return.
+; All lost
+decide: ld a,(v_ev)
         or a
         ret nz
         ld hl,v_dec
@@ -814,57 +773,18 @@ decide: ld a,(v_t1 + 1)                         ; no reading in this step so far
         ret nz
         inc (hl)
         call lim
-        ld a,(v_t1 + 1)
-        inc a
-        jr z,.same
-        ld a,(v_d1)
-        ld (STEER_OR),a
-        ld a,(v_snap)
-        or a
-        jr z,.same
-        ld a,(v_d1)
-        ld e,a
-        ld a,(v_d1e)
-        ld d,a
         ld a,(v_rd2)
         or a
-        jr z,.one
-        ld a,(v_d2)
-        or e
-        ld e,a
+        jp z,shadows                            ; the step has not come by there
         ld a,(v_d2e)
-        or d
+        ld hl,v_d2
+        xor (hl)
         ld d,a
-.one:   ld a,d
-        cp e
+        ld a,(STEER_OR)                         ; what was down at the first reading is down at this one
+        cpl
+        and d
         jp nz,redo
-.same:  jp shadows
-
-; the pause in the original's place. The picture of the last update stays on show, the clock stands
-pause:  ld a,(v_ticks)
-        push af
-        ld a,(v_due)
-        push af
-        xor a
-        ld (v_due),a
-        SPEED_OUT
-        xor a
-        ld (v_busy),a
-        ld (SITE_LOCAL_VAR_OVER),a
-        call h_pause
-        call SITE_LOCAL_PAUSE_OUT
-        SPEED_IN
-        call hlib_now
-        ld (HLIB_V_PACE),hl
-        ld (HLIB_V_PACE + 18),de
-        pop af
-        ld (v_due),a
-        pop af
-        inc a                                   ; (0xFF: the last picture was not on show yet; it is now)
-        jr z,.z
-        dec a
-.z:     ld (v_ticks),a
-        ret
+        jp shadows
 
 ; ---- the copy of what the part behind the steering writes, and that part once more
 h_snap: push af                                 ; for CALL ACDF, its first call
@@ -883,6 +803,8 @@ h_snap: push af                                 ; for CALL ACDF, its first call
         ld (sn_ix),ix
         ld (sn_iy),iy
         ld (sn_sp),sp
+        ld a,(SITE_LOCAL_VAR_SPEED)             ; the engine's sound goes by the new speed from now on
+        ld (s_7c34),a
         call seen
         ld hl,l_af
         ld de,ls_af
@@ -990,8 +912,9 @@ ranges: RANGE SITE_LOCAL_STEER_FROM_A,2
         RANGE SITE_LOCAL_STEER_FROM_F,2
         RANGE SITE_LOCAL_STEER_FROM_G,2
         RANGE SITE_LOCAL_STEER_FROM_H,2
-        RANGE SITE_LOCAL_STEER_FROM_I,32
-        RANGE SITE_LOCAL_STEER_FROM_J,1
+        RANGE SITE_LOCAL_STEER_FROM_I,13
+        RANGE SITE_LOCAL_STEER_FROM_LIST,22     ; (the word in front is the road's, drawn in between)
+        RANGE SITE_LOCAL_STEER_FROM_J,2
         RANGE SITE_LOCAL_STEER_FROM_K,1
         RANGE SITE_LOCAL_STEER_FROM_L,4
         RANGE SITE_LOCAL_STEER_FROM_M,1
@@ -1009,7 +932,7 @@ ranges: RANGE SITE_LOCAL_STEER_FROM_A,2
         RANGE SITE_LOCAL_STEER_FROM_Y,54
         RANGE SITE_LOCAL_STEER_FROM_Z,28
         db 0
-SN_N    EQU 303                                 ; together
+SN_N    EQU 307                                 ; together
 sn_copy: ds SN_N
 
 ; lim: how much of the list may be drawn: all of it when the keys behind it are certain, or do not matter
@@ -1161,9 +1084,7 @@ h_show: push af
         ld (v_redo),a
         ld (v_ev),a
         ld (v_dec),a
-        ld (v_paus),a
         ld (v_rd2),a
-        ld (v_had2),a
         ld (v_snap),a
         ld (q_n),a
         ld (q_p),a
@@ -1175,7 +1096,6 @@ h_show: push af
         ld (l_xn),a
         ld (ls_afn),a
         ld (ls_xn),a
-        ld (v_t1 + 1),a
         ld a,(SITE_LOCAL_VAR_TURN)              ; the backdrop the game puts into its buffer now
         ld (v_turn),a
         ld a,(v_l2)
@@ -1523,12 +1443,9 @@ v_fast: db 0                                    ; the step is ahead of its time
 v_redo: db 0
 v_ev:   db 0                                    ; bits 0 and 1: the first and the second reading are still to come
 v_dec:  db 0
-v_paus: db 0
 v_snap: db 0
 v_rd2:  db 0
-v_had2: db 0
 rw_sum: dw 0
-v_latch: db 0
 v_jump: db 1                                    ; no pictures in between: something does not go on from where it was
 pad_keys EQU h_keys
 v_ticks: db 0                                   ; interrupts since the game's last picture came on show
@@ -1536,14 +1453,11 @@ v_due:  db 0                                    ; the one that shows the picture
 v_t:    db 0
 frac_:  db 0
 v_gen:  db 0
-v_d1e:  db 0
 v_d2e:  db 0
-v_d1:   db 0
 v_d2:   db 0
 v_t1:   dw 0
 v_t2:   dw 0
 v_tgt:  dw 0
-v_now:  dw 0
 v_esn:  dw 0
 v_left: dw 0
 v_took: dw 215
@@ -1551,7 +1465,6 @@ v_from: ds 3
 v_irql: dw 248                                  ; the line an interrupt comes in
 s_5cea: db 0
 s_7c34: db 0
-sn_speed: db 0
 sn_af:  dw 0
 sn_bc:  dw 0
 sn_de:  dw 0

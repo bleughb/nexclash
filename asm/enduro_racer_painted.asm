@@ -194,6 +194,7 @@ h_sdist:
         inc hl
         ld d,(hl)
         ld (v_sid),de
+        MINE SCENE_OWN
         pop de
         ld hl,(s_hl)
     ENDIF
@@ -1409,6 +1410,7 @@ h_glyph:
         ld hl,(g_hl)
         call quiet
         jr z,.now                               ; (the list was full: it is at its own time again)
+        MINE LETTER_OWN
         ld de,GLYPH_T
         ld c,0
         call owe_add

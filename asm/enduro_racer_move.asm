@@ -132,6 +132,7 @@ newrec: ld a,(v_gen)
 oldrec: ld a,(v_gen)
         xor 1
 .r:     ld ix,recs
+        or a
         ret z
         ld de,R_LEN
         add ix,de
@@ -1175,7 +1176,11 @@ g_tab:  ld a,(g_crest)
         ld hl,roads
         add hl,de
         ld sp,hl
-g_row:  ROWWAIT
+g_row:  ld a,0x25                               ; not in the lines before the interrupt, and with the stack out of the table then: it is wanted again
+        in a,(0x3B)
+        add a,11
+        cp 5
+        jp c,g_hold
 g_p1:   pop bc
         pop hl
 g_wide: ld a,b
@@ -1316,6 +1321,12 @@ g_last: cp 0
         jp g_row
 .done:  ld sp,(g_sp)
         ret
+g_hold: ld hl,0
+        add hl,sp
+        ld sp,(g_sp)
+g_held: ROWWAIT
+        ld sp,hl
+        jp g_p1
 ; phys: the picture whose first page is A, HL row and x -> A, HL the real address
 phys:   cp PG_L2A
         ld a,(PG_L2A + 32) / 8
@@ -2005,6 +2016,7 @@ mv_empty: call newrec
         call m_newlist
         nextreg 0x54,a
         ld (hl),0xFF
+        nextreg 0x54,PG_TAB
         call mv_prep
         call newrec
         ld (ix+R_C),0                           ; and no count
@@ -2120,6 +2132,7 @@ mv_sites: ld hl,sites
         add a,3
         ld (g_hill + 5),a
         ld (g_row + 5),a
+        ld (g_held + 5),a
         ld a,224
         ld (v_irql),a
 .hz:    nextreg 0x62,0
