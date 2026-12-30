@@ -234,7 +234,7 @@ def unreached(d, prog, data):
     said, out, noted = data.get('no_hook', {}), [], []
     for field in ('hidden', 'changes', 'readers'):
         for key, text in (data.get(field) or {}).items():
-            if key == 'ink' or isinstance(text, dict) and 'kept' in text or str(said.get(key, '')).strip():
+            if key in ('ink', 'kept') or isinstance(text, dict) and 'kept' in text or str(said.get(key, '')).strip():
                 continue
             bank, lo, hi = key_places(prog, key)
             if any(lo <= h <= hi for h in hooks) or any(lo <= cpu(p) <= hi and (bank is None or p >> 14 == bank) for p in covered):

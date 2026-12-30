@@ -120,6 +120,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Gauntlet (1986)(US Gold) (from the tape) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Gauntlet%20%281986%29%28US%20Gold%29/Gauntlet%20%281986%29%28US%20Gold%29.nxc) | Bronze | Nov 2026 |
 | Gauntlet III - The Final Quest (1991)(U.S. Gold)(128K) | not yet | Beta | Dec 2026 |
 | Ghosts 'n Goblins (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ghosts%20%27n%20Goblins%20%281986%29%28Elite%20Systems%29/Ghosts%20%27n%20Goblins%20%281986%29%28Elite%20Systems%29%5Baka%20Ghost%20%27n%20Goblins%5D.nxc) | Bronze | Nov 2026 |
+| Ghouls'n'Ghosts (128K) | not yet | Beta | Dec 2026 |
 | Great Escape, The (1986)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Great%20Escape%2C%20The%20%281986%29%28Ocean%29/Great%20Escape%2C%20The%20%281986%29%28Ocean%29.nxc) | Beta | Nov 2026 |
 | Green Beret (1986)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Green%20Beret%20%281986%29%28Imagine%29/Green%20Beret%20%281986%29%28Imagine%29%5Ba2%5D%5Ba2%5D.nxc) | Bronze | Nov 2026 |
 | Gryzor (1987)(Ocean)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Gryzor%20%281987%29%28Ocean%29%2848K-128K%29/Gryzor%20%281987%29%28Ocean%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
