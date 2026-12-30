@@ -6,7 +6,7 @@ A fresh session per stage. Read in order:
 2. Your stage: `A0.md` (survey, suitability), `A1.md` (design: the user's answer), `B1.md` (hooks and a booting build),
    `B2.md` (full verifier), `B3.md` (prove and hand in).
 3. Maintainers also read `MAINTAINER.md` (reference folder, draft PR, integration).
-`init --grade alpha`: one page, `ALPHA.md`.
+`--grade alpha`: only `ALPHA.md`.
 A third party has no reference files: the path ends at `python nexclash.py contribute <slug>`, not at a stamp.
 Each stage names its EXIT line; stop there; never start the next stage in the same session.
 `selftest.py --tools-ci` keeps these pages within budget and free of local paths.
