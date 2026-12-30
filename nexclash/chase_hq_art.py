@@ -19,7 +19,7 @@ import struct
 
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
-PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 58
+PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 59
 NTHING = 64                                             # not-address: numbers of things, 0 is none
 PLAYER, GROUND0 = 'player', 0x80
 STAGES = 5

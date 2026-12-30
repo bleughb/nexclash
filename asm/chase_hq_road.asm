@@ -225,6 +225,9 @@ road:   call cuts
 .slot:  ld a,(r_i)
         cp 21
         jp nc,.top
+        and 3
+        call z,poll
+        ld a,(r_i)
         call ends
         ld a,(r_i)
         ld e,a

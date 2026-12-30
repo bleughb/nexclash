@@ -1,5 +1,7 @@
 ; ---- the numbers of an update, read where the game has them: S1; the update before becomes S0
-d_state: ld a,(s_reset)
+d_state: call rest
+        call game_slots
+        ld a,(s_reset)
         or a
         jr nz,.new
         ; how many segments the lists move up
@@ -57,15 +59,16 @@ d_state: ld a,(s_reset)
         ld a,1
         ld (z_all),a
         call game_slots
-.old:   xor a
-        ld (s_reset),a
-        inc a
-        ld (s_want),a
-        call due                                ; when the original will show this
+.old:   call due                                ; when the original will show this
         ld hl,COPY / 16
         add hl,de
         ld (t_when),hl
-        ret
+        call plan
+        xor a
+        ld (s_reset),a
+        inc a
+        ld (s_want),a
+        jp game_slots
 
 read0:  ld hl,0                                 ; no state before: the lists begin here
         ld (s1_turn),hl

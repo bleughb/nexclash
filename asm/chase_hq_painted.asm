@@ -11,6 +11,7 @@
         INCLUDE "chase_hq_things.asm"
         INCLUDE "chase_hq_tables.asm"
         INCLUDE "chase_hq_run.asm"
+        INCLUDE "chase_hq_sound.asm"
         INCLUDE "chase_hq_state.asm"
         INCLUDE "chase_hq_cells.asm"
 code_end:

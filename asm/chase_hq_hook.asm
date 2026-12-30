@@ -6,7 +6,7 @@
 boot_resume: di
         nextreg 0x50,PG_WORK
         ld (0x0400),sp
-        ld sp,0x0400
+        ld sp,w_stack - 32                      ; the doors' saved registers lie above: N_READY uses their places
         push af
         push bc
         push de
@@ -39,6 +39,12 @@ boot_resume: di
         ld a,(j_ok)
         or a
         jr z,.none                              ; no pack, or a bad one: the game stays as it is
+        nextreg 0x54,PG_HOOK                    ; this page as memory: it stays in slot 1 from now on, and what is to be played lies in it
+        ld hl,0x2000
+        ld de,0x8000                            ; not-address: slot 4
+        ld bc,0x2000                            ; not-address
+        ldir
+        nextreg 0x51,PG_HOOK
         nextreg 0x52,PG_CODE
         nextreg 0x53,PG_CODE + 1
         call start
@@ -112,9 +118,13 @@ doors_at:
         DOOR 16,0x81AA                          ; the pages: the menu, the names
         DOOR 17,0x81AA
 DOORS   EQU 18                                  ; not-address
+        DOOR D_AY,door_ret                      ; the game's writes to its AY
+        DOOR D_NOISE,door_ret                   ; its noises
 door_end:
-        ASSERT door_end - doors_at == DOORS * DOORLEN
-door:   push af
+        ASSERT door_end - doors_at == (DOORS + 2) * DOORLEN
+door_ret: ret
+door:   nextreg 0x51,PG_HOOK                    ; the game's paging puts the ROM back there
+        push af
         push bc
         push de
         push hl
@@ -153,4 +163,4 @@ door:   push af
         ld a,(g_a)
         ret
 hook_end:
-        ASSERT hook_end <= 0x4000
+        ASSERT hook_end <= NZ_BUF

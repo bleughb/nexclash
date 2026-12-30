@@ -17,6 +17,9 @@ cells:  ld a,(s_on)
         ld a,(hl)
         or a
         call nz,cell
+        ld a,b
+        and 7
+        call z,poll
         djnz .c
         ld a,(z_at)
         or a

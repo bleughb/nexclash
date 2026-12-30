@@ -1,9 +1,13 @@
 ; Chase H.Q. painted: the pages of memory and the names that the hooks' page, the drawing code and the pack's reader share.
 ; nexclash/chase_hq_art.py has the same page numbers and offsets.
 PG_READ EQU 16          ; not-address: the pack's reader, slot 7
+PG_HOOK EQU 16          ; not-address: once the pack is read: the hooks' page in place of the alternate ROM's, with the noise that is to be played
+NZ_BUF  EQU 0x2800      ; not-address: there: to 0x3FFF
+D_AY    EQU 0x80        ; not-address: the numbers of the two doors that are not the loop's
+D_NOISE EQU 0x81        ; not-address
 PG_WORK EQU 17          ; not-address: numbers and lists, slot 0
 PG_CODE EQU 18          ; not-address: two: the drawing code, slots 2 and 3
-PG_COP  EQU 20          ; not-address: three Copper lists of 2K, slot 7
+PG_COP  EQU 20          ; not-address: four Copper lists of 2K, slot 7
 PG_CELLS EQU 21         ; not-address: the game's own panel, as it was drawn last
 PG_SET  EQU 22          ; not-address: ten: Layer 2, one picture of 320 x 256
 PG_TAB  EQU 32          ; not-address: the road's tables, slot 4
@@ -16,7 +20,8 @@ PG_PAL  EQU 53          ; not-address
 PG_PANEL EQU 54         ; not-address: two: the panel as painted
 PG_LIGHT EQU 56         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
 PG_FACE EQU 57          ; not-address: the portraits, 32 x 40 each
-PG_TILE EQU 58          ; not-address: the tiles, 64 a page
+PG_NOISE EQU 58         ; not-address: the noises that are always the same, made once at the start
+PG_TILE EQU 59          ; not-address: the tiles, 64 a page
 ; rows of the picture
 R_PANEL EQU 0           ; not-address
 R_SKY   EQU 64          ; not-address: 96 rows; the last one lies on the horizon

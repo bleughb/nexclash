@@ -83,9 +83,12 @@ build:
         ld (w_h),a
         ld (w_m),a
         call heights
+        call poll
         call sides
         call sky
+        call poll
         call road
+        call poll
         call things
         jp send
 
@@ -554,6 +557,7 @@ sky_all: call mod1280                           ; HL = the first column: all 320
 .c:     push bc
         push hl
         call column
+        call poll
         pop hl
         inc hl
         call mod1280

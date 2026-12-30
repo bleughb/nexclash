@@ -42,7 +42,7 @@ S_LEN   EQU w_at - s0_p
         W_ v_scroll
         B_ v_frac                               ; the part of a segment gone by, in 64 steps of 4
         B_ v_ring                               ; the first row's place in the lists
-        B_ v_pack                               ; which of the three packets
+        B_ v_pack                               ; which of the four packets
         B_ v_sky                                ; the stage's first page of sky
         B_ v_stage                              ; 0 to 4
         W_ sky_lo                               ; the first column of the sky in Layer 2
@@ -79,7 +79,9 @@ S_LEN   EQU w_at - s0_p
         B_ d_loads                              ; patterns to load
         B_ d_clips                              ; cut patterns used
         B_ d_stamp                              ; the view's number, for the patterns in use
-        B_ d_next                               ; the pattern to be given away next
+        B_ d_safe                               ; a pattern that no view used since so many is in none that is still to be seen
+        B_ d_next                               ; the pattern that was given away last
+        B_ d_now
         B_ d_type
         B_ d_feet
         B_ d_crest
@@ -112,6 +114,16 @@ S_LEN   EQU w_at - s0_p
         S_ t_due, 3                             ; the original's own time, 16ths of a line
         W_ t_when0                              ; the state before, its own time
         W_ t_when                               ; the state's own time in lines
+        W_ t_b0                                 ; Enhanced movement: when the picture is at the first state, and when at the second
+        W_ t_b1
+        W_ t_len                                ; how long an update takes, evened out
+        B_ f_part                               ; the next view's time, that of a line 192: 256ths and lines
+        W_ f_time
+        B_ f_ppart                              ; from one frame to the next, the same
+        W_ f_period
+        W_ f_show                               ; lines behind line 192: from then on a view has to wait
+        W_ f_lines                              ; the lines of a frame
+        B_ g_moves                              ; Enhanced movement is on
 ; ---- what goes on
         B_ s_reset                              ; the loop begins anew: no state before this one
         B_ s_want                               ; views of the state still to be built
@@ -130,9 +142,25 @@ S_LEN   EQU w_at - s0_p
         B_ z_at                                 ; the panel's next cell
         B_ z_all                                ; all of them have to be drawn
         W_ c_views                              ; views shown
-        W_ c_late                               ; views that never were: the next one was due as well
+        W_ c_late                               ; frames without a new view
+        W_ c_drop                               ; views that never were seen: the next one was due as well
+        W_ c_wait                               ; patterns that had to wait for the blank
         W_ c_updates
         W_ c_behind                             ; the most lines the game was behind the original's time
+        ; ---- sounds
+        B_ a_count                              ; what the game has sent to its AY, still to be passed on
+        B_ a_head
+        W_ a_delay                              ; how much later than the original
+        B_ n_on                                 ; a noise lies ready
+        W_ n_time                               ; when it is to be heard
+        W_ n_len
+        W_ n_q                                  ; for the noise being made
+        W_ n_h
+        B_ n_d
+        B_ n_e
+        B_ n_i
+        B_ n_j
+        B_ n_k
         ASSERT w_at <= 0x0200
 w_stack EQU 0x0400                              ; not-address: it grows down
 w_curve EQU 0x0400                              ; not-address: 48 of each: what the road does at a segment
@@ -154,7 +182,7 @@ v_r     EQU w_r + 2                             ; not-address
 v_l     EQU w_l + 2                             ; not-address
 p_stamp EQU 0x0680                              ; not-address: the 128 patterns: the view that used them last
 p_owner EQU 0x0700                              ; not-address: the tiles in them, a word each
-; ---- three packets: what a view needs besides its Copper list
+; ---- four packets: what a view needs besides its Copper list
 K_ATTR  EQU 0                                   ; not-address: 128 sprites
 K_LOAD  EQU 640                                 ; not-address: patterns: number, page, address
 K_LOADS EQU 640 + 512                           ; not-address: how many
@@ -162,4 +190,11 @@ K_LIST  EQU K_LOADS + 1                         ; not-address: the Copper list, 
 K_LEN   EQU K_LOADS + 3                         ; not-address
 K_WHEN  EQU K_LOADS + 5                         ; not-address: the line of the clock from which it may be shown
 K_SIZE  EQU 0x0500                              ; not-address
-packets EQU 0x0800                              ; not-address: to 0x1700
+packets EQU 0x0800                              ; not-address: to 0x1BFF
+NPACK   EQU 4                                   ; not-address
+a_ring  EQU 0x1D00                              ; not-address: 16 times: when, the 12 registers
+; what a door has saved, on W_STACK
+SV_AF   EQU w_stack - 4                         ; not-address
+SV_BC   EQU w_stack - 6                         ; not-address
+SV_DE   EQU w_stack - 8                         ; not-address
+SV_HL   EQU w_stack - 10                        ; not-address

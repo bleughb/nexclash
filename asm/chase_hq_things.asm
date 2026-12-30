@@ -21,14 +21,20 @@ things: ld a,(v_pack)
         ld hl,d_stamp
         inc (hl)
         jr nz,.st
-        ld hl,p_stamp                           ; the number begins again: nothing is in use
-        ld de,p_stamp + 1
-        ld bc,127
-        ld (hl),a
-        ldir
-        ld a,1
-        ld (d_stamp),a
-.st:    ld hl,T_BASE
+        ld (hl),128                             ; the numbers begin again, from their middle
+        ld hl,p_stamp
+        ld b,l                                  ; 128
+.st0:   ld a,(hl)
+        sub 128
+        jr nc,.st1
+        xor a
+.st1:   ld (hl),a
+        inc l
+        djnz .st0
+.st:    ld a,(q_count)                          ; the views still to be seen, the one that is seen
+        add a,2
+        ld (d_safe),a
+        ld hl,T_BASE
         ld a,(v_frac)
         rrca
         rrca
@@ -121,8 +127,12 @@ things: ld a,(v_pack)
         call posts
         ld hl,d_i
         inc (hl)
-        jr .row
+        ld a,(hl)
+        and 3
+        call z,poll
+        jp .row
 .out:   ; the sprites left over are switched off
+        call poll
         ld a,(d_left)
         ld b,a
         ld a,128
@@ -944,6 +954,7 @@ tile:   push hl
         or 0x80                                 ; not-address: slot 4 when it is loaded
         ld d,a
         call load
+        nextreg 0x54,PG_SIZE
         pop bc
         ld a,c
 .have:  ld c,a
@@ -1071,30 +1082,47 @@ tile:   push hl
         ld b,PG_CLIP
         push bc
         call load
+        nextreg 0x54,PG_SIZE
         pop bc
         jp .show
 .nocut: pop hl
         or a
         ret
 
-; a slot for a pattern that no sprite of this view uses -> A, C set: none. DE kept
-slot:   ld b,128
-.s:     ld hl,d_next
-        ld a,(hl)
-        inc a
-        and 0x7F
-        ld (hl),a
-        ld c,a
-        or 0x80
+; a slot for a pattern: one that no view still to be seen uses, or else one that this view does not -> A, C set: none. DE kept.
+; D_NOW: 1: nobody sees it, it can be loaded at once
+slot:   push de
+        ld a,(d_safe)
+        ld e,a
+        ld a,(d_stamp)
+        ld d,a
+        ld a,1
+        ld (d_now),a
+        ld a,(d_next)
+        add a,128
         ld l,a
         ld h,p_stamp >> 8
-        ld a,(d_stamp)
-        cp (hl)
-        jr nz,.found
+.a:     ld b,128
+.s:     inc l
+        set 7,l
+        ld a,d
+        sub (hl)                                ; so many views ago
+        cp e
+        jr nc,.good
         djnz .s
+        xor a                                   ; none: an older one, but that has to wait until its last view has gone
+        ld (d_now),a
+        dec e
+        jr nz,.a
+        pop de
         scf
         ret
-.found: ld a,c
+.good:  pop de
+        ld a,l
+        and 0x7F
+        ld (d_next),a
+        ld c,a
+        ld a,c
         add a,a
         ld l,a
         ld h,p_owner >> 8
@@ -1109,8 +1137,21 @@ slot:   ld b,128
         ld a,c
         or a
         ret
-; C = the slot, B the page, DE the address of a pattern to load
-load:   ld hl,(d_load)
+; C = the slot, B the page, DE the address of a pattern to load. Slot 4 is lost
+load:   ld a,(d_now)
+        or a
+        jr z,.wait
+        ld a,b
+        nextreg 0x54,a
+        ld a,c
+        rrca
+        ld bc,0x303B
+        out (c),a
+        ex de,hl
+        ld bc,0x005B
+        call outs                               ; 128 bytes
+        jp outs
+.wait:  ld hl,(d_load)
         ld (hl),c
         inc hl
         ld (hl),b
@@ -1122,6 +1163,14 @@ load:   ld hl,(d_load)
         ld (d_load),hl
         ld hl,d_loads
         inc (hl)
+        ld hl,(c_wait)
+        inc hl
+        ld (c_wait),hl
+        ret
+; 64 bytes from HL to port BC
+outs:   DUP 64
+        db 0xED,0x90                            ; not-address: OUTINB
+        EDUP
         ret
 
 ; ---- the packet's header: the Copper's list. The scheduler gives it its frame
