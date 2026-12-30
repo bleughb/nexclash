@@ -80,6 +80,7 @@ The archive's only entry, Infinite Energy, writes 201 to 44588 ($AE2C): RET Z be
 
 ## Lessons
 
+- [none: the 2026-12-29 interrupt repair applies a card, no new finding]
 - [local: Hysteria Enhanced palettes] Most hero frames use four colours. Putting those (and the hit shimmer's) at the same indices in every palette lets the hero share any figure's sprite; packing by kind alone kept the hero apart from most figures it meets.
 - [local: Hysteria Enhanced cost] Per-pixel paint costs little in the painting itself; the cost was in per-cell bookkeeping (owner lists, list walks, a per-layer re-scan). The newest covering figure that explains a cell exactly is copied whole; a one-palette tile takes and paints in one pass.
 - [local: Hysteria bolt IY] A hook that reads (IY+d) while its own page is mapped at $6000 reads the wrong byte when IY points into $6000-$7FFF (the recording start). 1.0 hid it because the colour came from the screen; per-strip paint showed it on the first hollow bolt.
@@ -98,8 +99,13 @@ The archive's only entry, Infinite Energy, writes 201 to 44588 ($AE2C): RET Z be
 
 - [local: Hysteria scroll time] The three scroll branches can fund a phase sample with equal final R and elapsed time. The earlier ground pass changes the picture before this point.
 
+## Lesson use
+
+- [none: card patch.iff-safe-read only, 2026-12-29]
+
 ## Technique use
 
+- patch.iff-safe-read: used 2026-12-29 as a second read in the two PUSH clears (`e_clear`, `clear_strip`): a false "off" cleared through SP with interrupts on.
 - patch.runtime-colour-map: used: the painting is the Enhanced build's map, and `nexclash.py recolour` reads a repainted sheet into a new build without a rebuild.
 - verify.paint-follows-drawing: no help: the owner painted the whole sheet himself; no painter run.
 

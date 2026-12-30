@@ -11,6 +11,11 @@
   },
   {
    "game": "sessions",
+   "text": "The reverse: more losses than one run of the original accuse no hook. A game that draws with interrupts off lost 3 % of them alone, 24 % when only a delay of 57 microseconds stood before each box, with the same play. Judge by the stretch that covers each lost interrupt (nexclash.irqcause).",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "sessions",
    "text": "The whole-recording verify compares at hooks and passed; the speed test printed the 39.9 ms interrupt gap as a warning and the build went on. B2 now counts the interrupts taken and the routine's entries, in one scene (nexclash.pace irq_judge).",
    "shown_on": "jnext"
   }
@@ -20,9 +25,10 @@
  "facts": {
   "interrupts": "on"
  },
- "next_check": "B2 and precheck count the interrupts the original and the build take in the emulator meter.",
+ "next_check": "B2 and precheck count the interrupts the original and the build take in the emulator meter, and look for the cause of a loss.",
  "enforced_by": [
   "nexclash.pace.irq_judge",
+  "nexclash.irqcause.causes",
   "tools.runner._b2_irq"
  ],
  "words": [

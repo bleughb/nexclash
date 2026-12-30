@@ -3,7 +3,9 @@
 Techniques: `patch.restore-speed`, `patch.tail-restore`
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. 
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. 
+
+1.1: the sprite pictures are made from the game at start-up. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFF7, border 0; loader snapshot with a BASIC program running (USR targets 23635, 33799, 65025); plain wheelie.nex boots in simulation OK, no proven-safe tail location (converter default used).
@@ -45,6 +47,8 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Pictures: 126, cut at build time from the game's own cell lists (table 0xBE00) into 358 patterns: 1 body, 2 closed gaps, 3 outline, 4-15 free (12 entries). One dot of room round each. Creatures, ghost rider and flag: 52 patterns that stay in sprite memory; the rider's 78 pictures (1 to 6 patterns) go to the one of two places not on show, only when his picture changes. Picture bit 5 = four lines higher, no picture of its own.
 - Figures (kind: pictures): rider 02-1F, 42-5F, 80-8E, C0-CE; ghost 00, 01; flag 40, 41; hedgehog 97-9A, D7-DA; wallaby 8F-92, CF-D2; ball 93-96, D3-D6; bee 9B-9E, DB-DE. Everything that moves by itself is one of these. Cars, buses, petrol and signs are part of the landscape and scroll with it.
 - Player colour: game ink 7, bright 0: his own white (colour byte 7), the same white in the build; he reads on black and on the green dots.
+- New feature: Figures keep their own colours over the scenery
+- New feature: Black outline round each figure, can be switched off
 - Colours: every figure the game's own, one a kind, never read from the screen: ghost bright green (0x44), flag bright white (0x47), hedgehog bright red (0x42), wallaby bright magenta (0x43), ball bright cyan (0x45), bee bright yellow (0x46). Outline black, one dot: it parts them from the green dots; on the road it cannot be seen. Option: no outlines.
 - Depth: the game draws bike, creatures, ghost rider, flag, each over the last: sprites in the same order. Nothing of the landscape is drawn over a figure. Sprites are cut to the play area (256 x 128), as the walker cuts its cells.
 - Effects: the yellow signs above a fallen rider (0x6E89, one row of four cells two rows above him) stay the game's; they touch two of his last pictures (86, C2) by 3 and 12 dots at most.
@@ -71,6 +75,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - Whole recording, 2026-12-28: 242,642 frames: identical, every negative control caught.
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 126 pictures worked out with no dot of our own, 0.9 s at start-up; a recipe by hand did not fit one page (355 short runs), reads of one shape as a list do.
 - [none: no approach failed this stage; survey and aim ran as printed] failed: none
 - [none: nothing new worked beyond the standard A0 steps] worked: none
 - [local: wheelie hooks read the save-under list through code operands] failed: B1 first build read the list count's address from the operand of the erase's LD A,(nn), the very instruction the build replaces with JP h_erase, so the hooks read their own JP target (verify: every erase 'ROM write' and wrong D, every walker cell left drawn); cost one 2000-frame auto run; warning sign: a SITE_x + 1 operand of a patched site. Fixed by the walker's own LD A,(nn) at plotter.entry + 8, outside the 3 patched bytes
@@ -82,6 +87,7 @@ Moving figures: likely (pixels redrawn through 97% of 302 s). GATE: CHECK, 3 CAL
 - [local: count the callers over the whole recording] failed (A0/A1): "second caller never ran" came from the first 15,101 of 242,642 frames; the whole recording showed ghost rider, flag and all creatures there
 - [local: a byte used as a pass stamp turns over] failed (B2): the table of stamps was cleared to 1 in place of 0 after 256 passes, so old cells counted as brought in; found by the replay at frame 910; a unit case of 260 passes keeps it
 - [local: half pictures share the table only where the game uses them] failed (B2): picture + 0x20 has other cells for creatures, ghost and flag; the builder compares the table's two words
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 ## Friction
 - reuse: [none: nothing to reuse yet]

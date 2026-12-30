@@ -1,15 +1,6 @@
 {
- "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted. Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry. Of the IFF entries, tid_layer2 and wanted_monty_mole_hooks (1 each) are known false positives (I read as a value) awaiting an audit rule change.",
- "iff": {
-  "cabal_hooks.asm": 2,
-  "comando_tracer_hooks.asm": 1,
-  "hysteria_enhanced.asm": 1,
-  "hysteria_hooks.asm": 1,
-  "tid_layer2.asm": 1,
-  "trantor_owners.asm": 1,
-  "trantor_pace.asm": 1,
-  "wanted_monty_mole_hooks.asm": 1
- },
+ "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted (none left since 2026-12-29). Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry.",
+ "iff": {},
  "speed": {
   "batman_hooks.asm": 12,
   "bravestarr_figures.asm": 1,
@@ -33,5 +24,16 @@
   "space_harrier_renderer.asm": 1
  },
  "own_note": "Engines under way before the rule that a verify compares the figures with the original's own dots (nexclash/lookcheck.py own; 2026-12-28): a warning, own() comes with their next version. Shrink-only: no engine may be added; one that calls own() leaves the list.",
- "own": ["anarchy", "ant_attack", "complete_bastard", "escape_from_the_planet_of_the_robot_monsters", "fairlight_ii", "gauntlet_iii_the_final_quest", "harrier_attack", "inside_outing", "international_match_day", "magnetron", "saboteur", "saboteur_ii", "thanatos", "way_of_the_exploding_fist", "wheelie"]
+ "own": ["anarchy", "ant_attack", "complete_bastard", "escape_from_the_planet_of_the_robot_monsters", "fairlight_ii", "gauntlet_iii_the_final_quest", "harrier_attack", "inside_outing", "international_match_day", "magnetron", "saboteur", "saboteur_ii", "thanatos", "way_of_the_exploding_fist", "wheelie"],
+ "later_parts_note": "Released games whose start file stops at a later part the original loads from tape (nexclash/laterparts.py; 2026-12-30). Cured by a new version that serves the parts or starts from a state that holds them; its notes then say `- Later parts: held | served: how`. Shrink-only.",
+ "later_parts": {
+  "altered_beast": "levels 2 to 5 are loaded from tape",
+  "gryzor": "section 2 on is loaded from tape (this is the 48K form; the 128K tape has more banks)",
+  "karnov": "later levels are loaded from tape",
+  "la_espada_sagrada": "phase 2 on is loaded from tape",
+  "laser_squad": "only the scenario of its start file is in it, the others are loaded from tape",
+  "pang": "the last three blocks of the tape are not in it (found by the check, not yet seen in play)"
+ },
+ "sd_note": "Engines released before the rule that a game's saves go to the SD card (nexclash/sdengine.py owed(), 2026-12-30): a save routine stands in their game's start state and the build still saves to tape. It may be one the game never reaches: then the notes say so (`- SD save: not added: <why>`). Shrink-only: no engine may be added; one that installs the module or has the line leaves the list.",
+ "sd": ["abu_simbel", "altered_beast", "arc_of_yesod", "auf_wiedersehen_monty", "avalon", "avenger", "bounder", "brian_bloodaxe", "camelot_warriors", "chronos", "chuckie_egg_2", "deathchase_1983_micromega_16k", "dizzy1_xor", "dragonia", "dragontorc", "dun_darach", "el_misterio_del_nilo", "escape_from_the_planet_of_the_robot_monsters", "firelord", "impossible_mission", "kinetik", "knight_tyme", "krakout", "laser_squad", "marsport", "mercenary", "metabolis", "monty_on_the_run", "ms_pac_man", "nodes_of_yesod", "nosferatu_the_vampyre", "phantis", "robin_of_the_wood", "ruff_and_reddy", "spellbound_magic_knight", "spindizzy", "starquake", "stormbringer", "the_sentinel", "three_weeks", "thunderbirds", "tid_legacy", "tir_na_nog", "underground", "uridium", "uridium_plus", "wanted_monty_mole", "who_dares_wins_ii", "wizard_s_lair", "zorro"]
 }

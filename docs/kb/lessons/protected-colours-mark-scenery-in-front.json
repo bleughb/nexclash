@@ -1,0 +1,19 @@
+{
+ "id": "lesson.protected-colours-mark-scenery-in-front",
+ "kind": "pitfall",
+ "claim": "Ask at the design which scenery is drawn after the figures or kept from their painter: an XOR figure in a cell of protected colour over a dense drawing is unseen, so sprites must be cut there.",
+ "limit": "Seen with a per-room pair of colours the attribute painter skips; other games redraw scenery over figures instead.",
+ "evidence": [
+  {
+   "game": "games/roller_coaster.md",
+   "text": "The verified build drew fish over a waterfall and a post over planks: the checker compared sprites with the figure list, not with the original's screen there.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "stage": ["A1", "B1"],
+ "words": ["depth", "scenery in front", "xor", "protected colour", "waterfall", "sprites over scenery"],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

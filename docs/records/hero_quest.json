@@ -1,0 +1,450 @@
+{
+ "name": "hero_quest",
+ "game": "Hero Quest (128K)",
+ "doc": "hero_quest.md",
+ "engine": "hero_quest",
+ "reference": "hero_quest",
+ "inputs": {
+  "snapshot": {
+   "name": "hero_quest.z80",
+   "md5": "b31c36acaa76795d2f610acd8a6f918e",
+   "path": "hero_quest/hero_quest.z80",
+   "note": "the state where the game's own tape finishes loading"
+  },
+  "recordings": [
+   {
+    "name": "hero_quest.rzx",
+    "md5": "e5a38f91a81bb87e811ea8fdfcbdcf59",
+    "path": "hero_quest/hero_quest.rzx",
+    "role": "verify: one whole quest, 34,032 frames"
+   }
+  ]
+ },
+ "modules": [
+  "hero_quest"
+ ],
+ "own_modules": [
+  "hero_quest"
+ ],
+ "data": [
+  "asm/hero_quest_hooks.asm",
+  "docs/profiles/hero_quest.json",
+  "docs/sites/hero_quest.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_late.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics_more.asm",
+  "docs/profiles/startpics_more.json",
+  "asm/sdengine.asm",
+  "asm/sdsave.asm",
+  "docs/profiles/sdengine.json",
+  "docs/profiles/sdsave.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hero_quest.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, memory); the sprite layer against the figures the original draws; unit cases with interrupts inside the hooks; 18 planted faults; the SD save cases with one planted fault"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hero_quest.nex",
+   "md5": "0a46a4b48d96c238280c89a6ee61a0d2"
+  },
+  "sprites": {
+   "file": "hero_quest_sprites.nex",
+   "md5": "6aead35ec25f853d19a352c0094102b4"
+  },
+  "nooutline": {
+   "file": "hero_quest_nooutline.nex",
+   "md5": "3b71428a188a3729968f86e988348758"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hero Quest (128K)",
+  "engine_col": "hero_quest (hero_quest.md)",
+  "build": "hero_quest_sprites.nex (heroes and monsters as solid sprites in one colour each; pictures made at start-up; option: no figure outlines)",
+  "software": "Built and checked against the recording; the stamped whole verify is owed.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:hero_quest"
+ ],
+ "techniques": [
+  {
+   "application": "hero_quest.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R set to the original's count behind every hook",
+   "phases": []
+  },
+  {
+   "application": "hero_quest.sprites",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites of a pass change at once, by a Copper list below the picture",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hero_quest.md#pacing-measurement"
+   ],
+   "coverage": "the whole recording, each waiting loop on its own",
+   "result": "1.001 of the original, lowest loop 0.997 (simulator)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hero_quest.md#dependency-investigation"
+   ],
+   "coverage": "the recording",
+   "result": "no figure dot is read back; R is read and kept"
+  },
+  "decision": "sprites of ready pictures over the game's own room, the figures left out of its buffer",
+  "next_experiment": "a test on a board"
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x1349",
+   "to": "0x134C",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1B7D",
+   "to": "0x1B80",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  },
+  {
+   "image": 1,
+   "from": "0x1BF4",
+   "to": "0x1BF6",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x9592 reads them as noise for a sparkle and nothing runs them; a 128K reads the same bytes"
+  }
+ ],
+ "built_from": {
+  "sources": "0a82560373801ff1",
+  "outputs": {
+   "sprites": "81d7e64b757822e47cdcef99d3165101",
+   "nooutline": "8dff2524c470424ca47c448e167ff68b"
+  }
+ },
+ "results": [
+  {
+   "application": "hero_quest.sprites",
+   "check": "the sprite layer against the figures the original draws at every copy",
+   "scope": "the recording",
+   "evidence": "games/hero_quest.md#results",
+   "status": "pass",
+   "build": "81d7e64b"
+  }
+ ],
+ "speed": {
+  "build": "81d7e64b757822e47cdcef99d3165101",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against hero_quest.nex",
+  "frames": 1468,
+  "updates": 484,
+  "date": "2026-12-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/hero_quest_hooks.asm": "4b8d88be5c00301f",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sdengine.asm": "f519821eca10584d",
+   "asm/sdsave.asm": "f0477f962bb71764",
+   "asm/startpics_more.asm": "2698c428d97c4b74",
+   "docs/profiles/hero_quest.json": "5dd4833bc3204ff6",
+   "docs/profiles/sdengine.json": "304b9b7b475a6c87",
+   "docs/profiles/sdsave.json": "2ad968210a75281c",
+   "docs/profiles/startpics_more.json": "7d5484bc1b9c1aa7",
+   "docs/sites/hero_quest.json": "7838929205d8122f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/designsim.py": "61e4f3c6e96bf97c",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hero_quest.py": "49ab705400f4b3d0",
+   "nexclash/hero_quest_check.py": "ca77d3ef8631d656",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "b2efc42e7a919a62",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "0a07b188b5aa94b8",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "027d79643625aee0",
+   "proof": "8c6fb041086372d3",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "892f11adf3c4ff17"
+  },
+  "date": "2026-12-30",
+  "accepted": "hero_quest",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour bytes at every patched place: the build writes none",
+   "checked": 5014272,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "a room has one colour: the figure routines write no colour byte"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/hero_quest_hooks.asm": "4b8d88be5c00301f",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sdengine.asm": "f519821eca10584d",
+   "asm/sdsave.asm": "f0477f962bb71764",
+   "asm/startpics_more.asm": "2698c428d97c4b74",
+   "docs/profiles/hero_quest.json": "5dd4833bc3204ff6",
+   "docs/profiles/sdengine.json": "304b9b7b475a6c87",
+   "docs/profiles/sdsave.json": "2ad968210a75281c",
+   "docs/profiles/startpics_more.json": "7d5484bc1b9c1aa7",
+   "docs/sites/hero_quest.json": "7838929205d8122f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/designsim.py": "61e4f3c6e96bf97c",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hero_quest.py": "49ab705400f4b3d0",
+   "nexclash/hero_quest_check.py": "ca77d3ef8631d656",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "b2efc42e7a919a62",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "0a07b188b5aa94b8",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "027d79643625aee0",
+   "proof": "8c6fb041086372d3",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "892f11adf3c4ff17"
+  },
+  "date": "2026-12-30",
+  "accepted": "hero_quest",
+  "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "81d7e64b757822e47cdcef99d3165101",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "81d7e64b757822e47cdcef99d3165101",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "8dff2524c470424ca47c448e167ff68b"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "56d7d3c97dd414c451b216407ca7525d",
+    "note": "open places of all 56 pictures by table"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "6aead35ec25f853d19a352c0094102b4",
+    "note": "Saves go to the SD card (SIGMAR-1.TAP and so on)"
+   }
+  ]
+ }
+}
