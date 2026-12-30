@@ -88,3 +88,4 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Every figure a solid sprite
 ## Stage log
 - 2026-12-29 design checked; engine built, 1,500 frames identical, unit cases and planted faults.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-30 the no-outline option builds to other bytes: its pictures are now made at the start like the default's. Game and pictures are the same after the start-up; the record holds the new MD5.

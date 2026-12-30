@@ -88,6 +88,7 @@ Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board.
 - 2026-12-29 engine built: unit cases, 15 planted faults, first 3,000 frames identical.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 - 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 0.86 s; the same picture bytes as before; bytes carried of the game: 46,437 to 101 (hook tables).
+- 2026-12-30 the no-outline option builds to other bytes: its pictures are now made at the start like the default's. Game and pictures are the same after the start-up; the record holds the new MD5.
 
 ## Friction
 - reuse: [local: an engine's Art, look and Next model] copied from another ready-made-picture engine
