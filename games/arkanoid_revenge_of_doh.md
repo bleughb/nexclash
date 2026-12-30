@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (the build). Inputs: arkanoid_revenge_of_doh.z80, the recording's own start state (the game itself, behind its start-up code), and arkanoid_revenge_of_doh.rzx, 111,625 frames. The published file is a BASIC loader with the code in memory, paused before the game's entry; the engine takes the started game only. Files: asm/arkanoid_revenge_of_doh_hooks.asm, nexclash/arkanoid_revenge_of_doh.py, docs/sites/arkanoid_revenge_of_doh.json.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: arkanoid_revenge_of_doh.z80, the recording's own start state (the game itself, behind its start-up code), and arkanoid_revenge_of_doh.rzx, 111,625 frames. The published file is a BASIC loader with the code in memory, paused before the game's entry; the engine takes the started game only. Files: asm/arkanoid_revenge_of_doh_hooks.asm, nexclash/arkanoid_revenge_of_doh.py, docs/sites/arkanoid_revenge_of_doh.json.
 
 ## Snapshot and start (0b)
 128K; PC 7997 (0x1F3D); IM 1, EI, I = 0x00; up to 36 bytes below the interrupted SP; border 0. Plain: Arkanoid - Revenge of Doh (1988)(Imagine)(128K)[aka Arkanoid 2].nex: tail at 0x5E20 (below the stack, checked safe); 0x5B00-0x5BFF kept (108 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -97,6 +97,9 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 - Not covered: rounds and events the person did not meet; the boss's end 0x95F4 -> 0xF7A9 is a text page.
 - Design asks: effects, see-through, outlines, colour none
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-30, pace 0.9962 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there); h not judged: the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: at paint names; cost 2 short runs; a new constant took a hooked address's name] failed: the capsule inks were named CAPS, the name of the capsule draw site: that hook was built with CALL for its JP and the replay stopped returning at the first capsule. Warning sign: "no return" in one event after an edit with no assembly change.

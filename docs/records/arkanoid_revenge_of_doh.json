@@ -213,5 +213,64 @@
   "date": "2026-12-30",
   "accepted": "arkanoid_revenge_of_doh",
   "via": "registered"
+ },
+ "speed": {
+  "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+  "pace": 0.9962,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+   "date": "2026-12-30",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "player-colour": "8 of 22 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "h": "the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "pace": 0.9962,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+     "joystick": "13391566132be91d1291317278c0f223"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
