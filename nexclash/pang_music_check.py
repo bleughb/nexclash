@@ -9,7 +9,7 @@ negatives() planted faults, each of which one of these must find"""
 import collections
 import copy
 
-from . import hooklib, pang as G, pang_music as pm
+from . import hooklib, pang as G, pang_music as pm, z80n
 
 S, BANK, PAGE = G.S, G.BANK, G.BANK // 2
 CALLER, BEHIND, NUMBER, STOP_FLAG, STAGE = G.TUNE_CALL, G.TUNE_CALL + 3, S('local.tune.number'), S('local.sound.stop'), G.STAGE_NO
@@ -174,7 +174,7 @@ class Checker:
         if nb.chip != 0xFF:
             self.fail('the second AY stays chosen')
             nb.chip = 0xFF
-        if nb.nr[8] != 0x1A:
+        if nb.nr[8] != (0x1A if to == BEHIND or self.c['calls'] else 0x18):         # three AYs from the first call of the driver on
             self.fail('NextReg 8', nb.nr[8])
         if b.memory[:BANK] != self.rom:
             self.fail('a write into the ROM copy')
@@ -281,6 +281,8 @@ def along(patch, run, keys=None):
                     k.due.begin(False)
                     k.call(bytes(was), list(R))
                     q['begun within a tune'] += 1
+                else:                                   # two players' silence: the stage's was named before
+                    k.due.name(pm.place_tune(M[STAGE]))
             for w in todo:
                 if w[0] == 'fade':
                     if k.due.cur is not None and not k.due.fade:
@@ -514,6 +516,6 @@ def report(patch, rzx_path, say, stop=None, whole=True):
 def _caught(patch, state, where):
     try:
         k = tunes(patch, state) if where == 'tunes' else forced(patch, state, where)
-    except (ValueError, IndexError, KeyError):
+    except (ValueError, IndexError, KeyError, z80n.Z80NError):          # its code runs wild
         return True
     return any(q.endswith('!') for q in k.c)
