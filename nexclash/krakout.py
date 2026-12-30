@@ -12,6 +12,7 @@ screen.
 import collections
 import copy
 import os
+import zlib
 
 from . import enginekit, hooklib, hwaddr, runchecks, sitetable
 from .detectors import is_krakout      # noqa: F401  (the registry's detector)
@@ -22,6 +23,8 @@ CODE_PAGE, ROM_PAGE, PAT_PAGE = 24, 25, 26
 FIG, GFX, CLEAR = S('plotter.entry'), S('gfx.table'), S('screen.clear')
 COM = S('local.frame.routine') + 6                  # the frame routine's third CALL: the restore
 NIMG = 96                                           # images in the pattern memory (the graphics table's first 96)
+START_GFX, GFX_SIZE = S('local.gfx.start'), 0xB20    # where the pictures lie until the game's first lines move them
+KNOWN, KNOWN_CRC = (7, 41), 0x0B1A7989                  # not-address: pictures every release has the same, and their check value
 NFIG = 16
 NSKIP = 6                                           # images 0-5 lie in the system variables: the ULA keeps them
 SITES = {   # addr: (original, opcode, hook symbol, resume, kind, bytes the stop leaves on the stack)
@@ -57,6 +60,19 @@ def colour_of(g):
 
 def load_profile():
     return enginekit.load_profile('krakout')
+
+
+def moved_in(mem):
+    """The memory with the pictures at the table. The game's first lines move them there from START_GFX, and the released .z80 is
+    a state before that. ValueError: they are at neither place."""
+    here = lambda g: zlib.crc32(bytes(mem[g + 32 * KNOWN[0]:g + 32 * KNOWN[1]])) == KNOWN_CRC
+    if here(GFX):
+        return mem
+    if not here(START_GFX):
+        raise ValueError('the figure graphics are neither at %04X nor at %04X' % (GFX, START_GFX))
+    out = bytearray(mem[0:4 * RAM])
+    out[GFX:GFX + GFX_SIZE] = mem[START_GFX:START_GFX + GFX_SIZE]
+    return out
 
 
 def patterns(mem):
@@ -108,7 +124,7 @@ class Patch:
         self.ram[lo - 0x2000:hi - 0x2000] = self.ven
         self.page = bytearray(rom[0x2000:RAM])
         self.page[lo - 0x2000:hi - 0x2000] = self.ven
-        self.pat = patterns(_memory(source)) if source else bytes(NIMG * 128)
+        self.pat = patterns(moved_in(_memory(source))) if source else bytes(NIMG * 128)
         self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page),
                             PAT_PAGE // 2: self.pat + bytes(2 * 8192 - len(self.pat))}
         self.sites = [(a, bytes.fromhex(s[0]), bytes((s[1],)) + self.syms[s[2]].to_bytes(2, 'little'))

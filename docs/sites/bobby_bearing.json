@@ -1,6 +1,7 @@
 {
  "game": "bobby_bearing",
  "machine": "128K",
+ "also_machines": ["48K"],
  "edition_of": null,
  "register": true,
  "sites": [
