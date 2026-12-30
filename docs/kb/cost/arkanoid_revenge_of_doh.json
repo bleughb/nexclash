@@ -49,6 +49,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "exit status N"
   },
   {
@@ -70,6 +75,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "the log says `MISMATCH"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "the verify FAILED"
   }
  ]
 }
