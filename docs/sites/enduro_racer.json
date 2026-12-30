@@ -71,6 +71,23 @@
   {"name": "local.var.speed", "kind": "value", "value": "0x7C34", "note": "the speed"},
   {"name": "local.var.stage", "kind": "value", "value": "0x5E23", "note": "the stage, 0 to 4; 5: finished"},
   {"name": "local.var.demo", "kind": "value", "value": "0x7C30", "note": "not 0: the demonstration"},
-  {"name": "local.stack.low", "kind": "value", "value": "0xFF82", "note": "the game's stack is above this"}
+  {"name": "local.stack.low", "kind": "value", "value": "0xFF82", "note": "the game's stack is above this"},
+  {"name": "local.marks.call", "addr": "0xA691", "bytes": "cd01a33a245efe08", "note": "in the loop: the marks on the ground (stages 3 and 5), the last of the road before the plots"},
+  {"name": "local.marks.entry", "addr": "0xA301", "bytes": "3a77915f3a235efe", "note": "the marks on the ground"},
+  {"name": "local.glyph.entry", "addr": "0x837C", "bytes": "f5c5d5e521", "note": "a letter: A its code, B column, C row; through the table of the rows, no colours"},
+  {"name": "local.big.entry", "addr": "0x8486", "bytes": "47043ef1c60f10fc", "note": "a digit of 16 x 15: A the digit, D column, E row"},
+  {"name": "local.wipe.step", "addr": "0x866C", "bytes": "dd2100fe21015811", "note": "the screen is pushed out to the left by 32 steps of 8 dots"},
+  {"name": "local.panel.clear", "addr": "0x87FC", "bytes": "21004011014001ff", "note": "rows 0 to 63 cleared, then the panel is printed"},
+  {"name": "local.road.list", "kind": "value", "value": "0x5B00", "note": "a byte a row: the distance that is seen there; FF the end, FE none"},
+  {"name": "local.road.curve", "kind": "value", "value": "0x5B80", "note": "by distance: how far the road is to the side; FF none"},
+  {"name": "local.road.scale", "kind": "value", "value": "0x7F00", "note": "by distance: the scale"},
+  {"name": "local.road.half", "kind": "value", "value": "0x7F80", "note": "by distance: half of the road, in dots"},
+  {"name": "local.road.first", "kind": "value", "value": "0x9177", "note": "the first row of the list, counted from 112"},
+  {"name": "local.road.scroll", "kind": "value", "value": "0x5E26", "note": "how far the player has come: the kerbs move with it"},
+  {"name": "local.road.offset", "kind": "value", "value": "0x93A0", "note": "ADD or SUB with the player's place on the road"},
+  {"name": "local.road.side", "kind": "value", "value": "0x93B7", "note": "JR NZ or JR Z: a road the other way round"},
+  {"name": "local.var.countdown", "kind": "value", "value": "0x5E24", "note": "updates to the start: 15 to 12 a 3, 11 to 8 a 2, 7 to 4 a 1, 3 to 1 GO"},
+  {"name": "local.var.turn", "kind": "value", "value": "0x5CF4", "note": "how far the backdrop has turned, in dots of 256"},
+  {"name": "local.var.top", "kind": "value", "value": "0x916C", "note": "the highest row drawn, of this update and of the one before"}
  ]
 }

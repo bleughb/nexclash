@@ -14,7 +14,7 @@ import random
 import sys
 from collections import Counter
 
-from . import bankednext, enginekit, figpaint, hooklib, hwaddr, scenerypaint, sitetable, sk, z80n
+from . import bankednext, enduro_racer_painted as pp, enginekit, figpaint, hooklib, hwaddr, scenerypaint, sitetable, sk, z80n
 
 RECORD = 'enduro_racer'
 T = sitetable.load(RECORD)
@@ -90,7 +90,8 @@ class Patch(object):
     tail_addr = S('start.tail')         # the converter's own choice, below the loader's stack, is the scenery's tables
     stub_extra = hook_page_data = b''
 
-    def __init__(self, options=(), profile=None, rules=None):
+    def __init__(self, options=(), profile=None, rules=None, pack=None):
+        """pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings"""
         hooks = (profile or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
@@ -109,6 +110,8 @@ class Patch(object):
         self.page = bytes(self.code)
         # the pages the hooks fill themselves are named too: nothing else may take them
         self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
+        if pack:
+            self.extra_banks[pp.PACK_BANK] = pack
         self.sites = []
         for name, op, hook in SITES:
             at, to = S(name), self.syms[hook]
@@ -254,10 +257,10 @@ def start_state(tape_z80, out):
     write_snapshot(out, list(s.ram(-1)), ['pc=%d' % ENTRY, 'sp=%d' % s.sp, 'i=%d' % s.i, 'iy=%d' % s.iy], ['border=0', 'im=2', 'iff=0'])
 
 
-def build(z80, out, options=(), browser=True, rules=None):
-    """The .nex with these lines on. browser: the Next's NEXLOAD writes over 0x5B00-0x5BFF, where the game has code: the start-up puts it back."""
+def build(z80, out, options=(), browser=True, rules=None, patch=None, pack=None):
+    """The .nex with these lines on, or of a patch of its own. browser: the Next's NEXLOAD writes over 0x5B00-0x5BFF, where the game has code: the start-up puts it back."""
     from . import z80tonex
-    z80tonex.convert(str(z80), str(out), patch=Patch(options, rules=rules), quiet=True, keep_printer_buffer=browser)
+    z80tonex.convert(str(z80), str(out), patch=patch or Patch(options, rules=rules, pack=pack), quiet=True, keep_printer_buffer=browser)
     with open(out, 'rb') as f:
         nex = z80tonex.automap_off(f.read())
     with open(out, 'wb') as f:
@@ -1179,6 +1182,12 @@ def boot_check(nex, z80, patch):
     return sum((nextboot.check(str(nex), str(z80), patch, tail=(at, at + n), nexload=how) for how in (False, True)), [])
 
 
+def painted_pack():
+    """The picture pack from the paintings ($NEXCLASH_PAINTINGS) -> (its bytes, its entries, the Art, its pages), or None"""
+    paint = pp.folder()
+    return pp.picture_pack(paint) if paint else None
+
+
 def auto(a, z80, name, out, say):
     """The plain .nex, the build, the build in the original's colours; all booted; every recording checked."""
     import hashlib
@@ -1186,7 +1195,12 @@ def auto(a, z80, name, out, say):
     from . import tailplace, z80tonex
     say('Game      : %s' % name)
     say('Engine    : enduro_racer (riders, vehicles, player and dust as sprites in colours of their own; the original\'s pace)')
-    at, ok = os.path.join(str(out), name), True
+    at, ok, pack, bank = os.path.join(str(out), name), True, painted_pack(), None
+    if pack:
+        with open(at + '.nxb', 'wb') as f:
+            f.write(pack[0])
+        say('Pack      : %s.nxb  %d bytes, %d entries, pages %d to %d' % (name, len(pack[0]), len(pack[1]), pp.SKY, pp.SKY + len(pack[3]) - 1))
+        bank = pp.reader_bank(load_profile()['painted_hooks'], os.environ.get('NEXCLASH_PACK_PATH') or None)
 
     def told(kind, path, bad):
         with open(path, 'rb') as f:
@@ -1197,24 +1211,32 @@ def auto(a, z80, name, out, say):
     plain.tail_addr = Patch.tail_addr
     z80tonex.convert(str(z80), at + '.nex', None, True, quiet=True, patch=plain, keep_printer_buffer=True)
     ok &= told('Plain', at + '.nex', sum((tailplace.boot_check(at + '.nex', str(z80), plain, nexload=how) for how in (False, True)), []))[1]
-    build(z80, at + '_sprites.nex')
-    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch()))
+    build(z80, at + '_sprites.nex', pack=bank)
+    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch(pack=bank)))
     ok &= booted
     black, ay, made = 'Original colours', 'AY sound', {}
     for lines in ([black], [ay], [ay, black]):
         path = '%s_%s.nex' % (at, '_'.join(lines).lower().replace(' ', '_'))
-        build(z80, path, lines)
-        data, booted = told('Option', path, boot_check(path, z80, Patch(lines)))
+        build(z80, path, lines, pack=bank)
+        data, booted = told('Option', path, boot_check(path, z80, Patch(lines, pack=bank)))
         changed, want = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1, sum(CHANGED[x] for x in lines)
         ok &= booted and changed == want
         say('Option    : "%s": the build with %d byte(s) changed%s' % ('", "'.join(lines), changed, '' if changed == want else ', NOT %d' % want))
         made[tuple(lines)] = dict(default=os.path.basename(path), loading=None)
     sets = {black: made[black, ]}
     toggles = {ay: dict(made[ay, ], logic=False, what='the tunes, the engine and the crashes by the AY chip, as on a 128K, where the game also runs a little faster', colours={black: made[ay, black]})}
+    if pack:
+        from . import enduro_racer_painted_check as ck, nxb
+        line, path = ck.Painted(pack=bank), at + '_painted.nex'
+        build(z80, path, patch=line)
+        ok &= told('Painted', path, boot_check(path, z80, line))[1]
+        toggles[pp.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='every picture of the race in full colour, from the .nxb beside the patch')
+        a.nxc_pack = nxb.declare(pack[0], pack[1], pp.TOGGLE, pp.PACK_BANK, path=os.environ.get('NEXCLASH_PACK_PATH') or None,
+                                 rebuild='NEXCLASH_PAINTINGS=<folder of the paintings> python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds')
     bare, path = recolour(base, {})[0], at + '_painted_test.nex'        # the first of these is the menu's "Figure outlines", which buildcore writes
     for rules in PAINT_TESTS:
-        build(z80, path, rules=rules)
-        data, booted = told('Painted', path, boot_check(path, z80, Patch(rules=rules)))
+        build(z80, path, rules=rules, pack=bank)
+        data, booted = told('Paint file', path, boot_check(path, z80, Patch(rules=rules, pack=bank)))
         os.remove(path)
         same = dress_figures(bare, rules) == data and recolour(data, {})[0] == bare
         ok &= booted and same
