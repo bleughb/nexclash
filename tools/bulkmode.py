@@ -4141,7 +4141,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                        key=lambda qs: (room(qs[1], a) >= ROOM_MATCH and view(qs[1], a) >= SCENERY_MATCH, room(qs[1], a),
                                        view(qs[1], a), -qs[0]))
         rand = False
-        if a and a[1] is not None and controls and (strays(b, a) or view(b, a) < SCENERY_MATCH):      # items e, g: a control run whose figures stand where the build's do (never one
+        if a and controls and strays(b, a):      # item e: a control run whose figures stand where the build's do (never one
             if turned is None:                   # that only hides the stray), else: do the original's figures go by its timing?
                 turned = [(0, side(plain, None, turn=n)) for n in R_TURNS]
             others = [(q, s[k]) for q, s in alts[1:] + turned if k < len(s)]
