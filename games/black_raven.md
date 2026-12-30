@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: every figure the game lists becomes sprites at its own view copy)
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
@@ -102,6 +102,7 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 ## Stage log
 - 2026-12-29: disk 1 as start, disk 2 and saved games on the card (toolkit: diskcard), the plain build played on an emulator: a level loaded, saved, restored after a restart.
 - 2026-12-30: figures, checks, options; menu, level, boxes and scrolling looked at on two emulators; on one a level begun, saved, and restored after a restart (about 10 seconds, as the plain build).
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Lessons
 - [local: at the look before the upload; cost 1 rebuild; green rings in the menu's yellow battle] failed: the ring's colour came from the level's own note, which the menu leaves at another level's, and the verify never compared it; worked: read from the screen, and the verify compares it with the cells of the view.
