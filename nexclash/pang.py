@@ -154,6 +154,7 @@ def delivery_tests(start, tape, neg=True):
         blocks.append(stages[bank][half * BANK // 2:][:n])
     own = {a + k for a, _, b in feeder() for k in range(len(b))} | {TAPE_CALL - 13}
     LOAD, STOP, LAST = 0xC04F, 0x5EF0, 0x6FD9        # not-address: the loader, a return address that is not reached, the block in memory
+    TOP_SP, INTO = 0x5EFE, 0xC600                    # not-address: the test's stack, where a block goes
 
     class Next(hooklib.NextModel):
         def nextreg(self, reg, v):
@@ -174,8 +175,8 @@ def delivery_tests(start, tape, neg=True):
         R, m = sim.registers, sim.memory
         nx = Next(sim)
         nx.low = bytes(m[:BANK])
-        R[SP], R[PC], R[A], R[E], R[IFF] = 0x5EFE, LOAD, first, first // 3, 0        # not-address: the table is four bytes a block
-        m[0x5EFE], m[0x5EFF] = STOP & 255, STOP >> 8
+        R[SP], R[PC], R[A], R[E], R[IFF] = TOP_SP, LOAD, first, first // 3, 0        # not-address: the table is four bytes a block
+        m[TOP_SP], m[TOP_SP + 1] = STOP & 255, STOP >> 8
         for _ in range(400000):
             pc = R[PC]
             if pc == STOP:
@@ -209,7 +210,8 @@ def delivery_tests(start, tape, neg=True):
         bad = [k for k in range(65536) if a[k] != b[k] and k not in own and not 0x5E80 <= k < 0x5F00]      # not-address: the stack
         if bad:
             return 'memory at %04X' % bad[0]
-        return None if b[LAST] == first and bytes(b[0xC600:0xC600 + len(blocks[first // 12])]) == blocks[first // 12] else 'not the block'
+        got = bytes(b[INTO:INTO + len(blocks[first // 12])])
+        return None if b[LAST] == first and got == blocks[first // 12] else 'not the block'
 
     with open(start, 'rb') as f:
         plain = f.read()
