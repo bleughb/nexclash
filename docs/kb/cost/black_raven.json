@@ -10,6 +10,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "look: look fault, item g"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "original: N ran only N times in N frames after the start keys"
   },
   {

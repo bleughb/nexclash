@@ -9,7 +9,7 @@ Stage: built. 31,000 frames of the recording with no difference, unit cases, pla
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
 - Controls: Q up, A down, O left, P right, SPACE, M or B fire (read from the code: the key table at 0x409F that 0x405F reads at the start; no person confirmed them). The same routine reads a Kempston joystick (port 0x1F) instead when 0x79B1 is set, and 0x42B1 a Kempston mouse when 0x79B2 is set; both bytes are 0 at the start.
 - Pace start: 100-105:1
-- Pace keys: O, P
+- Pace keys: SPACE/6:90
 - Pace pass: 0x6E47
 - Play state: frame 5600: start 0x501F: every level is loaded from disk 2, which the start snapshot does not hold
 - The level's main loop begins at 0x6E47, one picture a pass. No key reaches it from the menu without disk 2: in the simulator SPACE, 1, 1 lead to the box that asks for disk 2 and its drive, and no level comes. The start-up is judged by 0x501F, the figure plotter of the menu's own battle (about once a frame there; the menu's whole picture, 0x693C, comes every 8.1 frames, just too rare for that test). Key 1 does nothing on the menu.
