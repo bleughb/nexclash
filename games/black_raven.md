@@ -50,6 +50,8 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Chosen: none: no card was applied as a recipe; own design
 - Blitter evaluation: not used: patterns are made at the start; a picture uploads 0 to 86 of them, 610 T each
 - Figure outline: shape: the art's own ring of field colour, one dot; it takes the field's colour from the screen (a cell no box covers) unless it is painted; the option leaves it out
+- Colours kept: #0024B6, #91B6FF, #912400, #DA916D, #244800, #91B6B6, #48486D, #B6B6B6, #6D4800, #FFB66D: owner 2026-12-31, "only muted / pastel single colours are acceptable for monochrome / low colour games to help differntiate the sprites"
+- Why that rule fits here: the original draws every soldier in the field's one ink; each side has one muted colour, light for the body and dark for its lines.
 - Figure colours: 16 palette entries a kind: 1 line, 2 fill, 3 ring, 4-15 free for painting
 - Figure plotters: 0x54EB-0x55A4, 0x501F-0x53B0: the units' entry and the dot code write the buffer 0xA000 (0x4DAD copies it to the screen); by 0x501F the arrow is written straight to the screen at 0xC000 too
 - Drawn over figures: 0x61B9-0x61EF: fog tiles, by the map's bit 7: the patterns are cut there
