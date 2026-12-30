@@ -47,7 +47,7 @@ Stage: first playable build, 2026-12-29; paintable, nothing painted yet. Next: a
 
 ## Results
 - Whole recording, every figure and copy (192,555 and 112,642), in compiled code: game memory, notes and stack the same, no sprite picture wrong, no upload into a shown pattern.
-- The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 320 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); every planted fault caught.
+- The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 424 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); every planted fault caught.
 - Painted: two paint files over the whole recording in compiled code, no picture wrong, 29 sprites a pass at most; three through the unit cases; one beside the verify at every tenth different pass; six planted faults of their own, all caught.
 - OverSpec, from the Next's Browser, beside the original: start menu, first screens, walking, doors, the pad; ten moments inside the mini-games and rooms (air raid, shooting gallery, talking heads, WAR windows, text boxes).
 - Hardware: not tested.
