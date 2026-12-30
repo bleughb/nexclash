@@ -1,0 +1,37 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "designsim interrupt skips a HALT not yet run: steps saw 13,303 of 48,438 frames",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "record 0 was first taken for the player at all times; the forced action 4 turned him into a cooker",
+   "state": "counted",
+   "evidence": "games/complete_bastard.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "known limit: a covered guest keeps up to 23 line dots beside the covered part (308 of 497 pictures); trimming them was dropped, pace 0.91 to 0.95 at ten things",
+   "state": "open",
+   "evidence": "games/complete_bastard.md Lessons",
+   "cause": "trim cost too much time; limit accepted",
+   "despite": "rule"
+  }
+ ]
+}

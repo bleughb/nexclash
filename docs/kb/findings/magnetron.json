@@ -1,0 +1,132 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "beam_times knows 48K and 128K only: Pentagon gives wrong early/late silently",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "rom does not report LDIR writes to 0x0001-0x2FFF",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "kinds IndexError on an empty Counter",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "sheet CANNOT SAY for dot-clearing pieces (849F..)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "start without field on a Pentagon recording: Unsupported machine type",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "meter took a figure of two different games (1.522) as the pace",
+   "state": "counted",
+   "cause": "constant line without a state line",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "games with R/time random numbers drift apart in the pace meter",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "engine's P.build gives another MD5 than the full build: first precheck fails after its long part",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design took two copies at 0xA9F5 and 0xAA23 for places in the view; the line set before them is 144, below it, and two hooks were dropped",
+   "state": "counted",
+   "evidence": "games/magnetron.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "hooks at 0x2000 of the alternate ROM were read by that LDIR; the ROM path check named it. Warning: place the hooks behind the highest ROM byte the game reads",
+   "state": "counted",
+   "evidence": "games/magnetron.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "DEC L between BIT and JR changed the zero flag, and the piece behind a player was drawn with the line's picture; the replay's Layer 2 comparison showed 15 wrong dots. Warning: test the flag last",
+   "state": "counted",
+   "evidence": "games/magnetron.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "retries: [local: the Patch plan's form] A1 stopped once for the missing `- Clean scenery:` line",
+   "state": "counted",
+   "evidence": "games/magnetron.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

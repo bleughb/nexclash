@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook kept page in D across LDIR; lost IX/IY/alt set calling game copier; hooks read own JP operand (kokotoni, turbo, wheelie)",
+   "state": "counted",
+   "evidence": "games/kokotoni_wilf_1984_elite_systems.md Lessons L74",
+   "cause": "register/operand assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/kokotoni_wilf_1984_elite_systems.md Lessons L77",
+   "cause": "short survey window",
+   "despite": "none"
+  }
+ ]
+}

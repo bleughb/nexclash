@@ -1,0 +1,92 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "A-COLOUR",
+   "what": "a stunned Bobby wears his brothers' pictures and would have changed colour for a moment. Warning: force every state of the player and look at his colour. Cost: 15 minutes.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "SkoolKit reads \"off\" in the first 32 T of a frame, both times, as the test never takes the interrupt; hooks that ran over a frame's edge seemed to leave interrupts off. On a machine the second read is right. The test's interrupt line is now up, and a unit case takes an interrupt at the first read of every hook. Cost: 3 false faults.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "simulator behaves unlike the machine",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the crushed ball was plotted from the usual caller, so nobody saw that the game uses another, a wider picture and a shifted line. The cases now run the game's own list walk, and the verifier asks at every plot whether the hook took the figure. Warning: enter a case where the game does, not at the hook. Cost: one whole replay.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the estimate said the hooks give time back, the speed test says 0.76. Warning: measure the hooks' T in the model before building on a budget. Cost: the dot-by-dot hooks were rewritten.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "the question mark overwrites the word that held Bobby's place; his place is now kept where the entry is written. Warning: check who else writes the word. Cost: one run.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "sprites rebuilt from one pass's list lost every figure that had not moved; a second screen kept beside the game's fixed it. Warning: find out what a list leaves out before building from it. Cost: a redesign of the upload.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "6 to 9 did nothing in the default keyboard mode. Warning: the recording had paged the menu to another control first. Cost: one dry run.",
+   "state": "counted",
+   "evidence": "games/bobby_bearing.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "design check",
+   "class": "HOOK-REGS",
+   "what": "1.1 loses 11 of 826 frame interrupts to the hooks",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "CHECK-GAP-MISSED",
+   "what": "filled and outlined there, and the check used the same picture maker, so it agreed. A rule against the original's screen and one look in every room cured it.",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "3 of 3524 renders ended with IFF off after the hook: both HLIB_IFF_DI reads fell in SkoolKit's interrupt window; fixed in the verifier (patched machine int_active = 0), hook unchanged; cost 2 runs; warning sign: a register 26 mismatch only, on rare frames",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "simulator behaves unlike the machine",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the outline is baked into the pictures, so covered parts kept their outline and the model cut alike. The verify now asks the rule.",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "28 passes of the whole recording had two guards in one map; the recording's parts replayed before had none. The game's own table gives the most a room can hold: count it there before sizing a list. Warning sign: a map or layer that several figures share.",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the 160 cells of the motorbike's rows were searched at 3.5 MHz: 1.072 of the original's time in its rooms; at 28 MHz 1.012.",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "what": "builds straight from build() (no automap step, no record's ROM) hung at the menu in JNext; on the finished builds keys 300 to 700 frames late missed the menu, which leaves for the high scores after about 480 frames. Use the full command's files and count Pace start from the program's start (a .nex starts on JNext's frame 500). Warning sign: a menu dead even to P.",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/saboteur_ii.md Friction",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/camelot_warriors.md Lessons L95",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "frog knight drawn dark white; green in the original",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "one colour a picture wrong for candle flames, holder, plants",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "plants missed: draws switched off; free range on an undrawn table picture",
+   "state": "counted",
+   "cause": "model reads 0xB6E4 itself",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "removing paint 0xB6FD can change one collision answer (cell 0x49)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "fatal": true,
+   "what": "picture list short: 269 distinct in the tables, 158 listed",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DRAW-MODEL-WRONG",
+   "fatal": true,
+   "what": "0xB344 is the knight sinking, not coming in; other cut pictures would count as unknown",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "game write to ROM destroyed hooks at slot 0 in unit cases",
+   "state": "counted",
+   "evidence": "games/camelot_warriors.md Lessons L93",
+   "cause": "ROM not mapped back",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "PAPER-FIGURES",
+   "fatal": true,
+   "what": "torch heart and splash are paper: black fill or outline erases them",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "stale build looked at in JNext",
+   "state": "counted",
+   "evidence": "games/camelot_warriors.md Friction L99",
+   "cause": "old build after asm repair",
+   "despite": "none"
+  }
+ ]
+}

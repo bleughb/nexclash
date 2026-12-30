@@ -1,0 +1,83 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "CHECK-GAP-MISSED",
+   "what": "the comparison at every hook was clean while the player's sprite stood 101 frames in the air. Count at every frame how long a figure stays that the original has taken off; prefer a rule (another figure is taken off: his draw is not coming) to a list of scenes",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the attribute readers 0xCBDF-0xCC65 test the bright bit that the object painter sets, so dropping the paint would change deaths; found with `scan --range 0x5800-0x5AFF --writers`.",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "\"the one XOR plotter\" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing all 64 rooms and the whole recording with the plan",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "two hooks lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site (41,000 frames equal) could not see it; in an emulator a player fell through a floor. `loopcheck hookspan` finds it before any run: do it right after the first build.",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the pace looked 3 to 6 % too slow against the plain .nex, and the waits were blamed; times taken at each step of one pass showed the game's own ROM calls. Measure against the .z80",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "figures taken off when their third of the window was empty stood up to a frame over a half or wholly black room (9 of 62 changes, found frame by frame by an independent tester). Worked: at the wipe's first instruction their colours to the screen, then the sprites off: the game wipes its own picture; the verifier follows the beam over every sprite line",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys held for 6 frames were missed by one build and taken by another; the original misses them too, at other frames. One press of 20 frames passes title and menu; a second one is the pause",
+   "state": "counted",
+   "evidence": "games/phantomas.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

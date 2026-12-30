@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-21",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "B2 the see-through body (mask 0, data 0 left transparent, the standing answer) made the figures faint on the cyan walls (owner's look, moment 3); worked: the body solid in its own cell's paper, the 4-bit pixels holding the colours (palette offset 0, black as index 8), the pattern cache keyed by the colours and the cell grid too; cost one rebuild and the B2 checks again (commit 11,005 -> ",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "B1 action_force_2_page.bin gave the key force_2_page; renamed af2_page.bin / af2_ven.bin / af2_setup.bin and removed the stale profile blocks; cost one asm2profile run.",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "B1 the site defines reach the hooks through sjasmplus -D, and a define whose name is the start of another (HW_ATTR and HW_ATTR_END, SITE_LOCAL_FILL and SITE_LOCAL_FILL_VAR) is substituted inside the longer name (0x5800_END), so the assembly fails or reads another value; cost two assemblies; renamed the site (local.var.fill) and wrote HW_ATTR+0x2FE; warning sign: a sjasmplus error naming ",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "B2 the whole-recording differential (stores patched against the original, all memory but the screen pixels and the window buffer) differed at frame 20,500 at one byte, 0xFFE5, below SP: a dead stack slot holding a window byte the game pushed; the digest now leaves out 0xFF80-0xFFF7 (below the start SP); cost one 741,314-frame replay pair; warning sign: a single differing byte just below ",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "B3 the first finish proof did not pass: the engine judged its negative controls once per recording, and a 500-frame proof window with no figure over a foreground cell missed the control 'foreground cells not cut'; worked: the verify counts the foreground cells it cuts, and the negatives are judged once over all recordings given (caught in any; a window that never reaches the path counts ",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "A1 a ROM scan over the first 13,200 frames found no ROM reads near the hook area, but a replay over the whole recording with ROM 0x1000-0x3FFF complemented differs from frame 18,400 (the map lookup 0xEBEF reads ROM through a bad offset); cost two whole-recording replays; warning sign: a ROM claim proved on part of a recording. Worked: complement only the range the build changes (0x386E-0",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "B2 the first pattern cache was keyed by the record's image address; the game rewrites images in place (frame 5,944: same address, new bytes), so quick 20000 failed with 39 layer differences and 6,800 pixel failures while quick 2000 passed; fixed by keeping a 128-byte copy per record and comparing it on every hit; cost one 20000-frame selftest; warning sign: a cache that passes short runs",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "environment: [local: the B1 own-files check refuses lesson files on the branch, so the kb edits were added after the B2 check passed; mkrecord's reference copy kept read-only bits and needed making writable before the second record; the runner's `dis LO --to HI` form wrote two files named by addresses in the checkout (the range form `dis LO-HI` is the one)]",
+   "state": "counted",
+   "evidence": "games/action_force_2.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

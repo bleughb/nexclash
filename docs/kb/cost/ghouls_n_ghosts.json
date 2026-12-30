@@ -1,0 +1,31 @@
+{
+ "game": "ghouls_n_ghosts",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "the step died without finishing"
+  }
+ ]
+}

@@ -1,0 +1,116 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Friction L117",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys never reached play on emulator or survey (denizen, hudson_hawk, terramex, zombie, zynaps)",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L105",
+   "cause": "menu polls between notes / waits release / simulator holds default keys",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "x 248 up at left edge; figure 1 px past edge; column 255 parked (marsport, zombie)",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L98",
+   "cause": "quick run had no such object",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "pass address inside redraw / hook on CALL in wrapper: SP, R off",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L103",
+   "cause": "resume point",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "zombie: figures coloured by standing default though original draws black",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L101",
+   "cause": "default applied against notes' own words",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "A-WINDOW",
+   "what": "wipe at frame 52099 with sprites in place; design said game parks them",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L107",
+   "cause": "survey 15000 frames",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "zombie: sprites set after finished redraw, old figures stood on new room for 4-5 frames; passed every check and B2 twice",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L96",
+   "cause": "verify compared finished redraws only",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "pace 0.954 came from runs out of step at update 114; a build thrown away",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L100",
+   "cause": "lockstep not read first",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "raster line read high/low wraps at 311 to 0 (tir_na_nog, zombie)",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L109",
+   "cause": "two-read race",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "divergence knows hook code below 0x4000 only; slot 3 read as game code",
+   "state": "counted",
+   "evidence": "games/zombie_calavera_prologue.md Lessons L99",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

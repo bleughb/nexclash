@@ -1,0 +1,49 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "SkoolKit's register 13 is no register; a filler there moved ADD HL,SP and looked like a fault of the hook.",
+   "state": "counted",
+   "evidence": "games/technician_ted.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "retries: [kb lesson.game-hides-a-figure-in-its-papers-colour] the first whole run failed only in the closing scene (frame 128,245): hidden objects were shown; one repair, one more whole run",
+   "state": "counted",
+   "evidence": "games/technician_ted.md Friction",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "rooms 49 to 51 came out of the set-up looking real, but they overwrite Ted's pictures; the room count is in the game (0xAD36: 49 rooms).",
+   "state": "counted",
+   "evidence": "games/technician_ted.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "a build that \"never starts\" in the emulator was only slower to boot than the key was held; cost: one lost attempt. Sign: the plain build plays, interrupts stay 0, the game's title waits with interrupts off: measure the boot in frames first.",
+   "state": "counted",
+   "evidence": "games/technician_ted.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

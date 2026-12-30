@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "LF/CRLF rewritten by asm2profile and sed",
+   "state": "counted",
+   "evidence": "games/head_over_heels.md Lessons L211",
+   "cause": "Windows text mode",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "head_over_heels fill entry overwritten; R count after NOPs",
+   "state": "counted",
+   "evidence": "games/head_over_heels.md Lessons L195",
+   "cause": "hook overwrites neighbouring entry",
+   "despite": "none"
+  }
+ ]
+}

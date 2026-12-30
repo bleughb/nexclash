@@ -1,0 +1,104 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L109",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "neg_ labels end the local-label scope (batty, nether_earth, saboteur)",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L102",
+   "cause": "sjasmplus scope",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "turned/large figures' own extra time made passes late (gauntlet3, operation_wolf, saboteur)",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L111",
+   "cause": "one wait number / average not per pass",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "pattern upload into shown slot; copy ran past page end (saboteur)",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L100",
+   "cause": "memory layout",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "saboteur B1 turned pictures the wrong way, passed 7 of 7 planted faults",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L105",
+   "cause": "model and hook read mirror flag alike",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "OUTLINE-RULE",
+   "fatal": true,
+   "what": "outline dots of covered figure parts show on their own",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "PACE-UNDER-FLOOR",
+   "fatal": true,
+   "what": "simulator 0.982, emulator 0.945",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "avalon 7 of 13 stops, halls 5, saboteur 2, thanatos 3 on notes wording/template text",
+   "state": "counted",
+   "evidence": "games/saboteur.md Friction L116",
+   "cause": "official check names one notes error at a time",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "data maps as kind data fail 4-byte rule",
+   "state": "counted",
+   "evidence": "games/saboteur.md Lessons L101",
+   "cause": "sites rule",
+   "despite": "none"
+  }
+ ]
+}
