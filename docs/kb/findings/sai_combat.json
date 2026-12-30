@@ -1,0 +1,69 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/sai_combat.md Lessons L157",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "what": "boot check mismatch: start tail, keep_printer_buffer, loader bytes at 0x5B00, 202 live bytes (kinetik, nether, sai_combat, wheelie)",
+   "state": "counted",
+   "evidence": "games/sai_combat.md Lessons L158",
+   "cause": "converter default tail/printer buffer",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "replay reported one drawing twice",
+   "state": "counted",
+   "evidence": "games/sai_combat.md Lessons L156",
+   "cause": "stop on frame edge",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "INPUT-WRONG",
+   "fatal": true,
+   "what": "bytes at 0x5B00-0x5BFF lost by NEXLOAD: play never started (96 released games have such bytes)",
+   "state": "counted",
+   "cause": "only a printed line",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "look item h: mask box misses by a few rows with no hint",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "look pictures draw ULA colours at 205 and sprites at 182",
+   "state": "counted",
+   "cause": "two palettes used",
+   "despite": "none"
+  }
+ ]
+}

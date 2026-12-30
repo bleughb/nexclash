@@ -1,0 +1,48 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "avalon 7 of 13 stops, halls 5, saboteur 2, thanatos 3 on notes wording/template text",
+   "state": "counted",
+   "evidence": "games/avalon.md Friction L92",
+   "cause": "official check names one notes error at a time",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "gaps in figures filled as outline",
+   "state": "counted",
+   "evidence": "games/avalon.md Friction L92",
+   "cause": "outline fill rule",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hooks changed R and SP",
+   "state": "counted",
+   "evidence": "games/avalon.md Friction L92",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "5 sampled frames show cells of two poses",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "B1 read the figure row as 8-bit signed; a frog at row 129 went 256 rows low (489 figures after frame 15580), cost one 20000-frame rerun; warning sign: the B1 check covered 2000 frames only and the plotter's CP L at 0xB12F.",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "e_copy assumed the buffer pointer is always the work buffer; 7 whole-screen copies of 0x8000 read 0x7400, cost one rerun; warning sign: RESUME risk \"copier assumes 0xAFB6 = 0x8C00\".",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "NOP over the plotter's stores kept pixels and R exact but AF' carried a buffer read (524 of 1822 calls), cost one check attempt; warning sign: OR (HL) before EX AF,AF' in the plotter's row loop.",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "running the plotter at the caller's speed (28 MHz only for the sprite work) to stop the \"fast\" result: the figure hook then cost 14476 T a call against the plotter's 7552 (2000 frames) and R differed at every figure call; reverted, no commit.",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/ranarama.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

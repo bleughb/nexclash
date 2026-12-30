@@ -1,0 +1,143 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "beta 5f6f8cb8: Batman gone 3 frames before panel, 6 before fade end",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L101",
+   "cause": "hide at call where panel is only being turned; every check at pass ends",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "hidden sprite sent 4 bytes not 5, stray tile",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L97",
+   "cause": "attribute record format",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "random number differed in 10 passes",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L99",
+   "cause": "check did not turn hiss loop equally",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look item h/c false filled-gap between two touching figures",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L100",
+   "cause": "look judges joined figures",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "survey evidence named store that holds NOP (16 stores switched)",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L93",
+   "cause": "self-modified stores",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "items said drawn only on status screen; 1548 draws in play",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L98",
+   "cause": "caller not counted over whole recording",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.1",
+   "stage": "released",
+   "what": "sprites hidden at 0xAE52: Batman vanished 3 frames before the panel and 6 before a fade ended",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons fades-need-sprites-off",
+   "cause": "hook at the wrong moment of the fade",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "every check looked at passes and state after a hook, none at frames between"
+   }
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "version": "1.1",
+   "stage": "released",
+   "what": "verify ends FAILED on 4 of 1,008 fade rounds (3,001-3,684 T short, limit 3,000); same in beta 1.0",
+   "state": "open",
+   "evidence": "games/batman_the_caped_crusader.md Lessons time limit",
+   "cause": "fade check limit is in T, not the frame a round ends in",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "left as it is for B3"
+   }
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "4 of 1008 fade rounds 3001-3684 T shorter than original (frames 36206, 43739-43741), same in released beta 1.0",
+   "state": "open",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L103",
+   "cause": "fade check limit in T; left as is",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "beta 1.0 tail at 0x5C00 = scenery colours, 17 panels wrong",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons L102",
+   "cause": "survey 15000 of 64808 frames; boot check excluded the tail bytes",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "TAIL-OVER-SETUP",
+   "version": "1.1",
+   "stage": "released",
+   "what": "start-up tail at 0x5C00 lay on 53 scenery colour bytes: 17 panels wrong colours from the fair on (beta 1.0)",
+   "state": "counted",
+   "evidence": "games/batman_the_caped_crusader.md Lessons tail-place",
+   "cause": "tail called free from a survey of 15,000 of 64,808 frames",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "20,000-frame verify ended before the panels; boot check left out the very tail bytes"
+   }
+  }
+ ]
+}

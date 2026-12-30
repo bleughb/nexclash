@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "a routine inserted between a routine and the routine it falls into dropped the second half of every figure (rows 16-31); the verify caught it as sprite pixel differences; keep fall-through pairs adjacent.",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "the A0 survey's tail span 0x62E1 (128 bytes no instruction read or wrote in the recording) is game code on a menu path the recording did not take; the build froze there in the emulator; moved to 0x5E57 (60 bytes, inside the ISR stack's unused depth before interrupts start); cost one debug round.",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a pace window polled at 3.5 MHz cost about 1,200 T a call and never waited; polled at 28 MHz with the speed restored after the wait, it holds the draw to the original's time.",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a per-pixel pattern build (shift, test, output a pixel) gave pace 0.68; nibble tables (two pixels a lookup, one table page per colour) brought it to 0.91 before the cache.",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the original's time for a kind varies with the draw's place and paint flags, so a mean target ran one stretch of the recording (frames 4070-4750) at 0.94 while the whole looked right; the emulator meter's third found it; targets by class, from the game's own routine run over every class, hold every 60 passes.",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/international_match_day.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

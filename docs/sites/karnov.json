@@ -101,6 +101,18 @@
    "note": "the player's own record (type at +0x0B: 0x5DAB, read and set by the player's code at 0x98C0-0x9902); types 0 to 7 are his poses and no other record ever has them"
   },
   {
+   "name": "local.hero.bolts",
+   "kind": "value",
+   "value": "0xF8A4",
+   "note": "the first of five streams (0xF8A4, 0xF9A4, 0xFBD0, 0xFCF6, 0xFD7A) of the lightning Karnov comes with at a start: the game points type 4 frame 1 at them by turns"
+  },
+  {
+   "name": "local.hero.bolts.last",
+   "kind": "value",
+   "value": "0xFD7A",
+   "note": "the last of them"
+  },
+  {
    "name": "local.sprite.frame.table",
    "kind": "value",
    "value": "0xBE5C",

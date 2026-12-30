@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-10-11",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the draw skip in the old note was a death; treat popping routines as jump-in, jump-out hook sites.",
+   "state": "counted",
+   "evidence": "games/chuckie_egg.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  }
+ ]
+}

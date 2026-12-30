@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Friction L89",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L67",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "own truth code bit test inverted",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L63",
+   "cause": "verifier mistake",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "SP assumed to point into entity record",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L59",
+   "cause": "not read",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "pictures change per level / at run time / composed in memory / run pointer vs current (denizen, la_espada, elevator, scuba)",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L64",
+   "cause": "pictures taken as fixed from snapshot",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "SPRITE-BUDGET",
+   "what": "static pattern per tile does not fit 128; 52 cells a page too few (la_espada, nether)",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L61",
+   "cause": "no census first",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "writer addresses quoted as routine entries; text printer named as window hide",
+   "state": "counted",
+   "evidence": "games/la_espada_sagrada.md Lessons L53",
+   "cause": "survey notes",
+   "despite": "none"
+  }
+ ]
+}

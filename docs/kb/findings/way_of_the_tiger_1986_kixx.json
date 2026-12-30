@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "retries: [local: sjasmplus define-prefix substitution turned a site name into 0xA0AC_GFX; renamed the site local.player.gfx]",
+   "state": "counted",
+   "evidence": "games/way_of_the_tiger_1986_kixx.md Friction",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a figure plane taken only from the fighters' own parts put scenery drawn later (front pillars) behind the sprites; the verify's buffer algebra caught it at the first fight frame (frame 261, 69 bytes). Fix: once a fighter is drawn in a frame, later scenery parts are drawn into the planes too, and sprites show only plane 0 AND NOT the cut buffer.",
+   "state": "counted",
+   "evidence": "games/way_of_the_tiger_1986_kixx.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "a page at MMU slot 1 hid the ROM font the game prints with (rom_paths: 102 data reads 0x3E19-0x3FCF differ). Fix: both pages carry ROM 0x3D00-0x3FFF; hook state, tail restore and register block moved below 0x3D00.",
+   "state": "counted",
+   "evidence": "games/way_of_the_tiger_1986_kixx.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  }
+ ]
+}

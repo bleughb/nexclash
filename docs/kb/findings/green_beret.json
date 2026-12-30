@@ -1,0 +1,50 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-06",
+   "by": "check",
+   "class": "TAIL-OVER-SETUP",
+   "version": "1.1",
+   "stage": "released",
+   "what": "start-up tail at 0x8342 shown in a scenery row for up to 26 frames",
+   "state": "counted",
+   "cause": "tail put in a buffer the copier reads before the game writes it",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 stamp predated the tail proof; not re-verified until 2026-11-23"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-27",
+   "by": "owner",
+   "class": "MULTILOAD-PLAN",
+   "version": "1.3",
+   "stage": "released",
+   "what": "menu on black with stray dots",
+   "state": "counted",
+   "cause": "snapshot saved after the tape loading screen was gone",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no check of the menu picture"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-27",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.3",
+   "stage": "released",
+   "what": "1 px white ring kept outside figure outlines",
+   "state": "counted",
+   "cause": "edge rule kept the ring",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no check of the no-white-outline rule"
+   }
+  }
+ ]
+}
