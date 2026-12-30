@@ -37,6 +37,8 @@ OPTIONS = {'Original colours': (('opt_colour', 1, 0),),         # a byte of the 
 # With the beeper the game still sets the AY chip's volumes, a note never changed on channel C: nothing to hear on a 48K, which has no AY, but a
 # Next has one. The volumes in these two tables, and in the crash's fade, are 0 unless "AY sound" is on.
 VOLUMES = ('local.sound.volumes', 'local.sound.crash')
+MUSIC_BANKS = (11, 15)                  # "Atari ST music" (enduro_racer_music.py): empty with the line off
+MUSIC_SITES = ('local.sound.start.a', 'local.sound.start.b')    # its table for the start of a tune of the game's
 CHANGED = {'Original colours': 1, 'AY sound': 8}        # bytes of the build an option changes
 # painting (docs/COLOURS.md): a paint file's "figures" section gives each kind's body (the picture's own dots), inside and outline a colour. The build
 # has none of it; a paint file puts asm/enduro_racer_paint.asm into the empty end of the hooks' page.
@@ -91,9 +93,11 @@ class Patch(object):
     tail_addr = S('start.tail')         # the converter's own choice, below the loader's stack, is the scenery's tables
     stub_extra = hook_page_data = b''
 
-    def __init__(self, options=(), profile=None, rules=None, pack=None):
-        """pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings"""
-        hooks = (profile or load_profile())['hooks']
+    def __init__(self, options=(), profile=None, rules=None, pack=None, music=None):
+        """pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings.
+        music: enduro_racer_music.Music: "Atari ST music" is on; False: the menu has that line, and it is off; None: there is no such line"""
+        profile = profile or load_profile()
+        hooks = profile['hooks']
         self.colour = 'Original colours' not in options
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
@@ -109,12 +113,18 @@ class Patch(object):
         self.parts, lined, _ = _parts(self.code)
         self.lined = tuple(k for k, v in enumerate(lined) if v and self.code[self.syms['opt_colour'] - 0x2000])        # the kinds with an outline
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
+        if music:
+            self.code = bytearray(music.dress(self.code, self.syms, HOOK_PAGE))
+            if pack:
+                pack = pack[:pp.PAGE] + music.dress(pack[pp.PAGE:], {k: int(v, 16) for k, v in profile['painted_hooks']['syms'].items()}, pp.HOOK)
         self.page = bytes(self.code)
         # the pages the hooks fill themselves are named too: nothing else may take them
         self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
         if pack:
             self.extra_banks[pp.PACK_BANK] = pack
-        self.sites = []
+        if music is not None:                   # the player and the tunes, and its rings
+            self.extra_banks.update(music.banks if music else {k: bytes(16384) for k in MUSIC_BANKS})
+        self.music, self.sites = music, []
         for name, op, hook in SITES:
             at, to = S(name), self.syms[hook]
             self.sites.append((at, T.expected(name), bytes([op, to & 255, to >> 8]) + b'\0' * NOP_AFTER.get(name, 0)))
@@ -125,6 +135,9 @@ class Patch(object):
             self.sites.append((S(name), old, bytes(0 if i & 1 and old[i - 1] in (8, 9, 10) else v for i, v in enumerate(old))))
         if 'AY sound' not in options:
             self.sites.append((S('local.sound.fade.value'), T.expected('local.sound.fade.value')[:1], b'\xAF'))
+        for name in MUSIC_SITES if music else ():
+            old = T.expected(name)
+            self.sites.append((S(name), old[:3], old[:1] + music.y['mu_vols'].to_bytes(2, 'little')))
         for o in options:
             self.sites += [(S(name), bytes([old]), bytes([new])) for name, old, new in OPTIONS[o] if name not in self.syms]
 
@@ -259,10 +272,10 @@ def start_state(tape_z80, out):
     write_snapshot(out, list(s.ram(-1)), ['pc=%d' % ENTRY, 'sp=%d' % s.sp, 'i=%d' % s.i, 'iy=%d' % s.iy], ['border=0', 'im=2', 'iff=0'])
 
 
-def build(z80, out, options=(), browser=True, rules=None, patch=None, pack=None):
+def build(z80, out, options=(), browser=True, rules=None, patch=None, pack=None, music=None):
     """The .nex with these lines on, or of a patch of its own. browser: the Next's NEXLOAD writes over 0x5B00-0x5BFF, where the game has code: the start-up puts it back."""
     from . import z80tonex
-    z80tonex.convert(str(z80), str(out), patch=patch or Patch(options, rules=rules, pack=pack), quiet=True, keep_printer_buffer=browser)
+    z80tonex.convert(str(z80), str(out), patch=patch or Patch(options, rules=rules, pack=pack, music=music), quiet=True, keep_printer_buffer=browser)
     with open(out, 'rb') as f:
         nex = z80tonex.automap_off(f.read())
     with open(out, 'wb') as f:
@@ -271,6 +284,27 @@ def build(z80, out, options=(), browser=True, rules=None, patch=None, pack=None)
 
 
 # ---- the machines of the check
+MUSIC_PAGES = (22, 23, 30, 31)          # of MUSIC_BANKS
+
+
+def low_slots(n, reg, v, hook):
+    """The player of "Atari ST music" has slots 0 to 3 for as long as it runs: its pages in and out. n: a machine; hook: the page at home in slot 1.
+    -> True: that is what it was"""
+    if not 0x50 <= reg <= 0x53 or MUSIC_PAGES[0] not in n.pages and not getattr(n, 'low', None):
+        return False
+    low, slot, m = n.__dict__.setdefault('low', {0: 0xFF, 1: hook, 2: 10, 3: 11}), reg - 0x50, n.sim.memory
+    if v != low[slot]:
+        now, twin = m[slot * 8192:slot * 8192 + 8192], [q for q, p in low.items() if p == low[slot] and q != slot]
+        if not twin:
+            n.pages[low[slot]] = now
+        elif now != m[twin[0] * 8192:twin[0] * 8192 + 8192] and slot < twin[0]:
+            raise ValueError('page %d goes from slot %d while it is in another' % (low[slot], slot))
+        twin = [q for q, p in low.items() if p == v]        # the player reads its own page's tunes at slot 1, too
+        m[slot * 8192:slot * 8192 + 8192] = m[twin[0] * 8192:twin[0] * 8192 + 8192] if twin else n.pages.pop(v)
+        low[slot] = v
+    return True
+
+
 class Next(hooklib.NextModel):
     """The Next with the hooks' pages. The simulator's 64K are what is mapped; a page that goes out is kept in `pages`."""
 
@@ -281,7 +315,9 @@ class Next(hooklib.NextModel):
         low_z80n().install(sim, self.nextreg)
 
     def nextreg(self, reg, v):
-        if 0x50 <= reg <= 0x57:
+        if low_slots(self, reg, v, HOOK_PAGE):
+            pass
+        elif 0x50 <= reg <= 0x57:
             slot = reg - 0x50
             old, at, m = self.slots[slot], slot * 8192, self.sim.memory
             if slot not in (6, 7) or v in self.slots.values() and v != old:
@@ -426,7 +462,7 @@ class Template(object):
         self.patch, self.first = patch, bytes(first)
         m = image(patch, first, patch.code)
         sim = machine(m, patched=True)
-        self.model = n = Next(sim, blank_pages())
+        self.model = n = Next(sim, {**blank_pages(), **music_pages(patch)})
         sim.registers[12], sim.registers[24] = 0xFFF0, S('screen.clear')
         go(sim, (S('local.clear.go'),))
         self.hooks, self.pages, self.palette = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}, dict(n.palette)
@@ -435,6 +471,11 @@ class Template(object):
 
     def next(self, memory, registers, rng=None):
         return next_from(self, memory, registers, rng)
+
+
+def music_pages(patch):
+    """The pages of the banks the music has"""
+    return {2 * b + i: list(patch.extra_banks[b][8192 * i:8192 * i + 8192]) for b in MUSIC_BANKS if patch.music for i in (0, 1)}
 
 
 def blank_pages():
@@ -1212,6 +1253,19 @@ def painted_pack():
     return pp.picture_pack(paint) if paint else None
 
 
+def prove_all(rzx_path, say, quick=None, each=1, part=(0, 1)):
+    """The plain build, then "Painted scenery" and "Atari ST music" if their folders are given"""
+    from . import enduro_racer_music as em
+    ok = prove(rzx_path, say, quick, each, part)
+    if pp.folder():
+        from . import enduro_racer_painted_check as ck
+        ok &= ck.prove(rzx_path, say, quick, each, part)
+    if em.folder():
+        from . import enduro_racer_music_check as mc
+        ok &= mc.prove(rzx_path, say)
+    return ok
+
+
 def auto(a, z80, name, out, say):
     """The plain .nex, the build, the build in the original's colours; all booted; every recording checked."""
     import hashlib
@@ -1235,14 +1289,19 @@ def auto(a, z80, name, out, say):
     plain.tail_addr = Patch.tail_addr
     z80tonex.convert(str(z80), at + '.nex', None, True, quiet=True, patch=plain, keep_printer_buffer=True)
     ok &= told('Plain', at + '.nex', sum((tailplace.boot_check(at + '.nex', str(z80), plain, nexload=how) for how in (False, True)), []))[1]
-    build(z80, at + '_sprites.nex', pack=bank)
-    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch(pack=bank)))
+    from . import enduro_racer_music as em
+    music, off = em.Music(load_profile()) if em.folder() else None, False if em.folder() else None
+    if music:
+        say('Tunes     : %d bytes, %s free in their two pages; %s' % (music.report['tunes'], ' and '.join(map(str, music.report['free'])), '; '.join(
+            '%d %s: %d frames once round' % (k, em.WHERE[k], len(t)) for k, t in music.tunes.items())))
+    build(z80, at + '_sprites.nex', pack=bank, music=off)
+    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch(pack=bank, music=off)))
     ok &= booted
     black, ay, made = 'Original colours', 'AY sound', {}
     for lines in ([black], [ay], [ay, black]):
         path = '%s_%s.nex' % (at, '_'.join(lines).lower().replace(' ', '_'))
-        build(z80, path, lines, pack=bank)
-        data, booted = told('Option', path, boot_check(path, z80, Patch(lines, pack=bank)))
+        build(z80, path, lines, pack=bank, music=off)
+        data, booted = told('Option', path, boot_check(path, z80, Patch(lines, pack=bank, music=off)))
         changed, want = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1, sum(CHANGED[x] for x in lines)
         ok &= booted and changed == want
         say('Option    : "%s": the build with %d byte(s) changed%s' % ('", "'.join(lines), changed, '' if changed == want else ', NOT %d' % want))
@@ -1253,16 +1312,26 @@ def auto(a, z80, name, out, say):
     toggles = {ay: dict(made[ay, black], logic=False, what='the tunes, the engine and the crashes by the AY chip, as on a 128K, where the game also runs a little faster', colours={COLOUR_LINE: made[ay, ]})}
     if pack:
         from . import enduro_racer_painted_check as ck, nxb
-        line, path = ck.Painted((black,), pack=bank), at + '_painted.nex'
+        line, path = ck.Painted((black,), pack=bank, music=off), at + '_painted.nex'
         build(z80, path, patch=line)
         ok &= told('Painted', path, boot_check(path, z80, line))[1]
         toggles[pp.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='every picture of the race in full colour, from the .nxb beside the patch')
+        if music:
+            both = ck.Painted((black, ay), pack=bank, music=music)      # all lines of the menu together boot, too
+            build(z80, at + '_all.nex', patch=both)
+            ok &= told('All lines', at + '_all.nex', boot_check(at + '_all.nex', z80, both))[1]
+            os.remove(at + '_all.nex')
         a.nxc_pack = nxb.declare(pack[0], pack[1], pp.TOGGLE, pp.PACK_BANK, path=os.environ.get('NEXCLASH_PACK_PATH') or None,
                                  rebuild='NEXCLASH_PAINTINGS=<folder of the paintings> python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds')
+    if music:
+        line, path = Patch((black,), pack=bank, music=music), at + '_music.nex'
+        build(z80, path, patch=line)
+        ok &= told('Music', path, boot_check(path, z80, line))[1]
+        toggles[em.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='the tunes of the Atari ST version on the second AY chip: title and menu, race, lap table and names; every sound of the game stays')
     bare, path = recolour(base, {})[0], at + '_painted_test.nex'        # the first of these is the menu's "Figure outlines", which buildcore writes
     for rules in PAINT_TESTS:
-        build(z80, path, rules=rules, pack=bank)
-        data, booted = told('Paint file', path, boot_check(path, z80, Patch(rules=rules, pack=bank)))
+        build(z80, path, rules=rules, pack=bank, music=off)
+        data, booted = told('Paint file', path, boot_check(path, z80, Patch(rules=rules, pack=bank, music=off)))
         os.remove(path)
         same = dress_figures(bare, rules) == data and recolour(data, {})[0] == bare
         ok &= booted and same
@@ -1271,7 +1340,7 @@ def auto(a, z80, name, out, say):
     with open(at + '_outputs.json', 'w') as f:
         json.dump(dict(default=made[black, ]['default'], loading=None, plain=name + '.nex', colours=sets, toggles=toggles, other=[]), f, indent=1)
     for r in a.rzx or []:
-        ok &= prove(r, say, getattr(a, 'quick', None))
+        ok &= prove_all(r, say, getattr(a, 'quick', None))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
@@ -1288,7 +1357,7 @@ def main(argv=None):
     ap.add_argument('--option', action='append', default=[], choices=sorted(OPTIONS))
     a = ap.parse_args(argv)
     if a.check:
-        ok = prove(a.check, print, a.quick, a.each, tuple(int(x) for x in a.part.split('/')))
+        ok = prove_all(a.check, print, a.quick, a.each, tuple(int(x) for x in a.part.split('/')))
         print('Result    : %s' % ('PASSED' if ok else 'FAILED'))
         return 0 if ok else 1
     if not a.out:

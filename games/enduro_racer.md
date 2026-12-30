@@ -81,6 +81,18 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   Stage 5 has no edges in the original: the sand and the sea are painted by the road's list.
 - Pace in OverSpec against the original, in each stage from the same moments: 1.000, 1.002, 1.000, 1.001, 0.995; the finish scene 0.980.
 
+## Atari ST music (asm/enduro_racer_music.asm, nexclash/enduro_racer_music.py, ymtune.py and _music_check.py)
+- The three tunes of the Atari ST version (David Whittaker) on the Next's second AY, a line of its own that goes with every other one. NEXCLASH_MUSIC names the folder with the kept trace of
+  the tunes' registers (made once from the SNDH archive's file, MD5 in the module); nothing of it is in the repository, and without the folder the build has no such line.
+- Tune 1: title, credits, menu, demonstration. Tune 2: a race. Tune 3: the lap table and a new name. The SNDH file has no names for its tunes, so which one belongs where is a guess.
+- Each tune once round: 1,680, 8,533 and 2,560 frames; 9,751 bytes packed (seven streams, a small LZ, rings of 2K) in pages 22 and 23, the rings in 30 and 31. No samples and no envelopes in them.
+- The clock is the game's interrupt, which it never turns off. The player says which tune by the game's memory alone: the return address at the foot of its stack and its table of the
+  picture's rows; in a hook, where the game's pages may be away, it goes on with what it had.
+- The first AY and the beeper stay the game's: the engine and the crashes are heard, the game's own two tunes ("AY sound") play with their channels at volume 0.
+- In the pause, and with G or H down, the second AY is silent and the tune stands: the menu in play knows only the first. A key of these that the player has chosen as a control does not stop it.
+- A frame takes 1,200 T of 3.5 MHz, 1.7 % of the time; a hook takes it out of its waiting, else it goes to the debt. The race with it: plain +0.45 %, painted +1.6 % (without it +0.15 % and +1.2 %).
+- With the line off the build has two empty banks (11 and 15) and is else the same bytes.
+
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
 - Controls: the game's keys and its key menu; a pad (port 0x1F) always works beside them, its Start pauses. G and H together are not the pause (H), so the menu in play opens.

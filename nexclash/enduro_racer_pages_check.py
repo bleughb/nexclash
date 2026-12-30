@@ -8,10 +8,10 @@ from . import enduro_racer as er, enduro_racer_pages as pg, enduro_racer_painted
 
 S = er.S
 FRAME, IRQ = 312 * 224, ck.IRQ_LINE * 224
-KEYS = {'1': (3, 0), 'SPACE': (7, 0), 'A': (1, 0), 'Q': (2, 0), 'P': (5, 0), 'O': (5, 1)}
+KEYS = {'1': (3, 0), 'SPACE': (7, 0), 'A': (1, 0), 'Q': (2, 0), 'P': (5, 0), 'O': (5, 1), 'G': (1, 4), 'H': (6, 4)}
 STEPS, RISE = 32, 164                   # of the slide, of the credits
 SCREEN_WAITS = 26954                    # T a step of the slide waits for the screen's memory, by the simulator that has it; asm: STEP_T
-TOP = 0xFFFE                            # not-address: the game's stack
+TOP = 0x10000                           # not-address: the game's stack begins at the top of the memory
 
 
 def rom():
@@ -202,6 +202,17 @@ class Pair(object):
         at = patch.syms['stack']
         self.stack = range(at - 64, at)
         self.pictures, self.numbers = {}, {}
+        if patch.music:
+            from . import enduro_racer_music_check as mc
+            mc.ears(n, patch.music)
+
+    def hear(self, tag):
+        """The tune that plays here, with "Atari ST music" on"""
+        if self.patch.music:
+            from . import enduro_racer_music_check as mc
+            want = mc.expected(tag)
+            self.c['music: places with their tune'] += want is not None
+            self.count(want in (None, self.n.tune), '%s, the tune is %s' % (tag, self.n.tune))
 
     @classmethod
     def begin(cls, patch, first, art, card=None):
@@ -212,7 +223,7 @@ class Pair(object):
         o.run({go})
         first = bytes(o.m)
         o.run({S('local.clear.go')})
-        sim, n = ck.boot(patch, first, card, start=(TOP, go))
+        sim, n = ck.boot(patch, first, card, start=(TOP & 0xFFFF, go))
         sim.memory[:0x2000] = rom()[:0x2000]
         bad, files = list(n.bad), dict(n.files)
         n.slots.pop(5)
@@ -282,7 +293,7 @@ class Pair(object):
 
     def same(self, tag):
         """The game's memory at the same place"""
-        a, b, sp = self.o.m, self.p.m, self.o.r[12]
+        a, b, sp = self.o.m, self.p.m, self.o.r[12] or TOP
         self.c['pages: looks at the memory'] += 1
         if a[0x4000:] != b[0x4000:]:
             bad = [i for i in range(0x4000, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
@@ -295,6 +306,7 @@ class Pair(object):
         self.same(tag)
         for x in (self.o, self.p):
             x.frames(frames)
+        self.hear(tag)
         self.dots(page, tag, up)
 
     def dots(self, page, tag, up=0):
@@ -322,6 +334,9 @@ class Pair(object):
 
     def done(self):
         self.c.update(self.n.taken)
+        if self.patch.music:
+            self.c.update(self.n.faults)
+            self.numbers['music'] = {k: (v, round(self.n.took[k] / v)) for k, v in self.n.heard.items()}
         return self.c
 
 
@@ -409,6 +424,7 @@ def begin(q, tpl):
         q.run(er.SHOWN)
         q.same(x)
     q.p.frames(1)
+    q.hear('the second picture')
     c, n = Counter(), q.n
     ck.check_panel(c, 'race', tpl.art, n, q.o.m)
     q.count(not [k for k in c if k.endswith('!')], 'a race begins: the panel')
@@ -443,6 +459,7 @@ def laps(q, art, most=200):
         if o.r[24] == out:
             break
     q.same('the last update')
+    q.hear('the last update')
     stage, cells = min(before[S('local.var.stage')], 4), []
 
     def written():
@@ -454,6 +471,7 @@ def laps(q, art, most=200):
     q.same('lap table')
     for x in (o, p):
         x.frames(2)
+    q.hear('lap table')
     want = pp.scene(art, stage, before[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, before[S('local.var.countdown')])
     shown, text = screen(o.m), {}
     for c, y in cells:
@@ -495,7 +513,7 @@ def names(q, letters='PASAPSOQS'):
 def attract(q):
     """The names on their own, then the credits again"""
     for x in (q.o, q.p):
-        x.r[24], x.r[12] = S('local.attract.names'), TOP
+        x.r[24], x.r[12] = S('local.attract.names'), TOP & 0xFFFF
     q.run('local.attract.wait')
     q.look('scores', 'names')
     q.run('local.rise.call', seconds=30)

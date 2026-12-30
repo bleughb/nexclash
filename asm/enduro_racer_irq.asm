@@ -9,7 +9,7 @@ h_isr_in:
         ld a,h                                  ; not without end, where nothing is shown for long
         cp 4
         jr nc,.go
-        ld de,ISR_COST
+.debt:  ld de,ISR_COST
         add hl,de
         ld (HLIB_V_PACE + 4),hl
         jr .go
@@ -30,6 +30,7 @@ h_isr_in:
         ld (i_busy),a
         ld hl,(SITE_LOCAL_VAR_IRQ_STACK)        ; the instruction this stands in for
         ret
+isr_cost EQU h_isr_in.debt + 1                  ; "Atari ST music" makes it more, and puts a jump to its player at h_isr_in
     IFDEF IRQ_OWN_STACK
 isr_out:
     ELSE

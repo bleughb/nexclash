@@ -27,14 +27,14 @@ IRQ_LINE = 248                          # the beam's line at an interrupt (50 Hz
 class Painted(er.Patch):
     """The build with "Painted scenery" on: the painted hooks' page at 0x2000. pack: bank 8 (reader_bank)."""
 
-    def __init__(self, options=(), profile=None, pack=None):
-        er.Patch.__init__(self, options, profile, rules={}, pack=pack)
+    def __init__(self, options=(), profile=None, pack=None, music=None):
         hooks = (profile or er.load_profile())['painted_hooks']
+        er.Patch.__init__(self, options, profile, rules={}, pack=pack or pp.reader_bank(hooks), music=music)
         old, self.syms = self.syms, {k: int(v, 16) for k, v in hooks['syms'].items()}
-        self.pack = pack or pp.reader_bank(hooks)
+        self.pack = self.extra_banks[pp.PACK_BANK]
         self.code = bytearray(self.pack[pp.PAGE:])
         self.slot1 = (pp.HOOK, self.syms['regblock'])
-        self.page, self.extra_banks[pp.PACK_BANK] = bytes(self.code), self.pack
+        self.page = bytes(self.code)
         hook, sites = {}, []
         for name, op, to in er.SITES:
             if name not in LEFT_OUT:
@@ -61,7 +61,9 @@ class Machine(hooklib.NextModel):
         er.low_z80n().install(sim, self.nextreg)
 
     def nextreg(self, reg, v):
-        if 0x50 <= reg <= 0x57:
+        if er.low_slots(self, reg, v, pp.HOOK):
+            pass
+        elif 0x50 <= reg <= 0x57:
             slot = reg - 0x50
             if slot not in self.slots or slot == 1:
                 raise ValueError('page %d put at slot %d' % (v, slot))
@@ -250,6 +252,7 @@ def rest(patch, pages=None):
     out = {p: [0xA5] * pp.PAGE for p in list(range(er.HOOK_PAGE, er.HOOK_PAGE + 6)) + list(range(pp.L2A, pp.LAST + 1))}
     out.update({pp.SKY + i: list(b) for i, b in enumerate(pages or ())})
     out[pp.READ] = list(patch.pack[:pp.PAGE])
+    out.update(er.music_pages(patch))
     return out
 
 
@@ -291,6 +294,7 @@ class Template(object):
         self.cleared = not any(sim.memory[S('start.tail'):S('start.tail') + 168])
         n.slots.pop(5)
         n.__class__ = Machine
+        er.low_z80n().install(sim, n.nextreg)
         er.go(sim, (go + 3,), limit=20000000)               # what was on show slides out
         sim.registers[24] = S('local.panel.clear')
         er.go(sim, (S('local.panel.clear') + 3,), limit=9000000)
@@ -647,6 +651,7 @@ def card_test(patch, first, memory, registers):
             c['card, %s: a file left open!' % what] += 1
         n.slots.pop(5)
         n.__class__ = Machine
+        er.low_z80n().install(sim, n.nextreg)
         hooks, o = bytes(sim.memory[0x2000:0x4000]), er.machine(memory, registers)
         p = er.machine(er.image(patch, memory, hooks), registers, patched=True)
         q = Machine(p, {k: list(v) for k, v in n.pages.items()})
