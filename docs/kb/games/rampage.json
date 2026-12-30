@@ -67,7 +67,7 @@
   "tail": "skipped (--no-plain)",
   "boot": "not run (--no-plain)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/rampage.json)",
  "routines": [
   {
    "routine": 54920,

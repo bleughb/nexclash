@@ -18,7 +18,7 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - Render model: the game puts marked cells of a back buffer 0x6B00 back (0xD409), draws every figure into it (0xD6C9; 0xD7F6 turned) and copies it to the screen (0xD604).
 - Chosen: none: own design: the plotter runs as it did, its 48 stores LD (BC),A are LD A,(BC) (7 T both, registers and flags the same); the hooks note picture, turned, column and row; the copy puts the list up as sprites.
 - Design: design/design.json and design/model.py. Changed from it: tables and the copy's hook in pages of their own at slots 6 and 7; a monster of several pictures is one figure (60 groups), so no piece needs a variant; a shot keeps its light ring (its line alone would be one black dot, not to be seen on black).
-- Figure plotters: 0xD6C9-0xD97D: both ways in, plain and turned
+- Figure plotters: none: 0xD6C9 (0xD7F6 turned) draws them into the back buffer 0x6B00, which 0xD604 copies to the screen
 - Pictures: 206 figures (104 pictures, 60 groups, 42 in front of an energy bar) in 454 patterns, made at start-up from the game's own bytes (2.65 s at 28 MHz, over the aim of 1 s; a key pressed meanwhile is lost); 128 pattern places, the one unused longest goes first.
 - Depth: the later drawn in front, as the game.
 - Default 1: met: every figure the plotter gets is a sprite
@@ -74,4 +74,4 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - scratch: [none: the helper scripts only call the toolkit's own functions]
 
 ## Lesson use
-- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]
+- [none: no lesson of the knowledge store was read for this build; the design brief carried the shared rules]
