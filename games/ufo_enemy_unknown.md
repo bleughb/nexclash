@@ -47,7 +47,7 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 Every register, R, the slots and the speed are compared at every hook. The hooks run from page 16 in slot 0 with a stack of their own; no DI: interrupts are off at all 13 places.
 
 ## Results
-- Later parts: served: the disk's sectors the game reads while it is played (blocks 2-26) lie in 32 Next pages and answer the game's own loader; every block through it equals the disk's
+- Later parts: served: sectors 630-1637, all that the game's loader table (blocks 2-26) points to, lie in 32 Next pages and answer its own sector reader; every block through it equals the disk's. The sectors before them are the program, loaded before the start
 - Look moment 1: a battle in a park, yellow ground: map, fence, trees, frame, icons and numbers alike; the soldier behind the top tree is blue in the build and cut off by the tree as in the original; two magenta figures, one at the left wall and one on the stepping stones at the top edge, hardly to be seen in the original's black lines.
 - Look moment 2: the same view, the small letter under the frame gone on both sides; all three figures at the same places.
 - Look moment 3: the same view again; no dot of a figure is left elsewhere, no coloured square on the ground.
