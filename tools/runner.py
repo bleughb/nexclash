@@ -6348,7 +6348,10 @@ def _early_static(ctx):
     def files(c):
         return None if _exists(c, 'docs/sites/%s.json' % slug) else _b1_files(c)
     b1_, at_b2 = not b2_, 'STOP' if b2_ else 'WARN'          # what only B2's check asks is a warning at B1
-    return [('Blitter line', _b2_notes, 'STOP', NOT_BY_CHECK), ('pace start line', start_line, 'STOP', NOT_BY_CHECK)] * b2_ + [
+    settled = lambda gate: lambda c: _findings(c, gate)        # noqa: E731
+    return [('Blitter line', _b2_notes, at_b2, NOT_BY_CHECK), ('findings', settled('finish'), at_b2, NOT_BY_CHECK)] + [
+        ('pace start line', start_line, 'STOP', NOT_BY_CHECK)] * b2_ + [
+        ('findings before the build', settled('build'), 'STOP', NOT_BY_CHECK),
         ('run files in the checkout', _no_stray, 'STOP', NOT_BY_CHECK), ('game files', files, 'STOP', NOT_BY_CHECK),
         ('own files only', _b1_own, 'STOP', NOT_BY_CHECK), ('engine paint names', _b1_paint, 'STOP', NOT_BY_CHECK),
         ('engine takes the snapshot', _b1_accepts, 'STOP', NOT_BY_CHECK), ('DMA lint', _dma_lint, 'STOP', NOT_BY_CHECK),
@@ -8116,6 +8119,10 @@ def selfcheck_bulk():
             with open(fd, 'w', encoding='utf-8') as f:
                 json.dump({'findings': [{'id': 'F1', 'date': '2026-12-31', 'by': 'look', 'what': 'a gap is filled', 'state': 'open'}]}, f)
             want('no answer' in str(_findings(fc, 'build')) and 'findings take' in str(_findings(fc, 'finish')), 'B1 / B2: a finding without an answer, or not in the game\'s own file')
+            for at_, hard, line in (('B1', ['findings before the build'], 'no answer'), ('B2', ['findings', 'Blitter line'], 'findings take')):  # said in seconds, before the long steps
+                rows = {n: (f, v) for n, f, v, _ in _early_static(dict(fc, stage=at_, run=dict(run, stage=at_)))}
+                want(line in str(rows[hard[0]][0](fc)) and all(rows[n][1] == 'STOP' for n in hard) and {'Blitter line', 'findings'} <= set(rows),
+                     '%s: static does not name the lines a later step stops on: %r' % (at_, {n: v for n, (_, v) in rows.items()}))
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
