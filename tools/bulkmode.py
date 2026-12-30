@@ -934,16 +934,20 @@ def missing_surround(after_scr, layer, std=None, before_scr=None, pictures=()):
     beside its body, not a figure: .strips, no fault; a whole figure in the paper's colour stays one, and so does a light line on light paper.
     pictures: the engine's named ones: of a figure that is one dot for dot (_whole_picture()) every dot in the main background's colour is its
     ring, corners and the dots behind it too (own_rim() knows the straight sides alone).
+    A strip at the side of the screen or window (at_edge()) is what is left of a figure on its way out: .slivers, not judged.
     So is a black piece of any size, black in the original too, that the lit dots round it show (dark_seen(): a shadow on a floor drawn in ink).
     -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}; .apart: [(x, y)] figures the original shows elsewhere."""
     out = _Found()
-    out.apart, out.strips = [], []
+    out.apart, out.strips, out.slivers = [], [], []
     clip = getattr(layer, 'clip', None)
     cut = lambda q: clip is not None and not (clip[0] <= q[0] <= clip[2] and clip[1] <= q[1] <= clip[3])
     main = main_paper(after_scr, std)
     for part in _parts(layer):
         on = [p for p in part if _on(p)]
         if len(on) < 9:
+            continue
+        if strip(on) and at_edge(on, clip):         # what the edge leaves of it is mostly line: its other moments show the figure
+            out.slivers.append(min(on))
             continue
         col = {p: colour_class(tuple(layer[p]), std) for p in on}
         ink = {p for p in on if col[p] != _paper(after_scr, p[0], p[1], std)}
@@ -980,6 +984,14 @@ def missing_surround(after_scr, layer, std=None, before_scr=None, pictures=()):
             out.append(min(on))
             out.why[min(on)] = 'lost' if lost * 2 > blend else 'blend'
     return out
+
+
+def at_edge(on, clip=None):
+    """A strip of a figure lies along the side of the screen, or of the build's window, that cuts it"""
+    x0, y0, x1, y1 = clip or (0, 0, 255, 191)
+    xs, ys = {p[0] for p in on}, {p[1] for p in on}
+    wide, high = max(xs) - min(xs) < STRIP, max(ys) - min(ys) < STRIP
+    return wide and (min(xs) <= x0 or max(xs) >= x1) or high and (min(ys) <= y0 or max(ys) >= y1)
 
 
 STRIP = 3                    # dots: a piece no wider, or no higher, holds no figure's body
@@ -1592,6 +1604,7 @@ def _cut_own(part, clip, own):
     return best
 
 
+CUT_NARROW = 0.15            # of a cut line's dots that go on at least, where the engine's picture has to prove the rest
 CUT_GAP = 8                  # lines: scenery in front of a figure that cuts it into strips is no wider
 
 
@@ -1623,15 +1636,15 @@ def _closed_by_scenery(shot, layer, part, sp):
     return two if two.kind == 'outline' and len(two.colours) == 1 else sp
 
 
-def _cut_rows(part, layer):
+def _cut_rows(part, layer, shown=None):
     """The dots of a strip's top and bottom line where something in front cuts the figure: beyond the line, over the strip's whole width, no dot of
-    the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN of the line's dots. -> set of (x, y)"""
+    the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN (or `shown`) of the line's dots. -> set of (x, y)"""
     xs, ys, out = [p[0] for p in part], [p[1] for p in part], set()
     for y, step in ((min(ys), -1), (max(ys), 1)):
         row = {p for p in part if p[1] == y}
         for k in range(1, CUT_GAP + 2):
             if any((x, y + step * k) in layer for x in range(min(xs), max(xs) + 1)):
-                if k > 1 and sum((x, y + step * k) in layer for x, _ in row) >= CUT_SHOWN * len(row):
+                if k > 1 and sum((x, y + step * k) in layer for x, _ in row) >= (shown or CUT_SHOWN) * len(row):
                     out |= row
                 break
     return out
@@ -1737,6 +1750,11 @@ def outline_problems(layer, shot=None, own=None):
         if len(s.colours) > 1 and s.kind == 'outline':             # nor is the inside where scenery in front cuts the figure (ring ropes)
             cut = _cut_rows(part, layer)
             edge = {p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))}
+            narrow = edge & _cut_rows(part, layer, CUT_NARROW) - cut            # one leg goes on below the rope: only the engine's picture proves the cut
+            line = {part[p] for p in edge - cut - narrow}
+            if narrow and shot and len(line) == 1:
+                body = {p for p in narrow if part[p] not in line}
+                cut = cut | narrow if body and body <= _edges_in(layer, part, _body_pics(shot), body) else cut
             rest = frozenset(part[p] for p in edge - cut)          # (dots further in count as line only because their colour did)
             if cut and len(rest) == 1:
                 inside = _edges_in(layer, part, _body_pics(shot), cut) if shot else set()
@@ -1751,6 +1769,9 @@ def outline_problems(layer, shot=None, own=None):
             rim = [p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))]      # a dot further in is no outline
             goes_on = lambda p, part=part: any((p[0] + i, p[1] + j) in layer and (p[0] + i, p[1] + j) not in part for i in (-1, 0, 1) for j in (-1, 0, 1))
             s.colours = frozenset(c for c in s.colours if not (any(seam(p) for p in rim if part[p] == c) and all(goes_on(p) for p in rim if part[p] == c))) or s.colours
+        if len(s.colours) > 1 and s.kind == 'outline' and figsplit.apart(part, s.line):
+            s.kind, s.colours = 'unsure', frozenset()
+            s.why = 'pieces well apart, each with an outline in one colour: several figures whose sprites touch, or one: look'
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
@@ -2009,6 +2030,26 @@ def left_cells(s, cells):
     return left, sure, open_
 
 
+def _bar_cells(s, t, under, skip):
+    """Cells under a figure that belong to a bar of one row (energy, time) which is shorter at moment t: the original has the build's colour there at s, and
+    so do two cells or more that go on beside them in the row with no figure, at both moments; above and below the row it is another colour. The square
+    of a figure that stands beside scenery of its colour is higher than a row, or its colour is not in the free cells at t."""
+    a, b, u = s['after_scr'], s['before_scr'], t['after_scr']
+    out = set()
+    for c in under:
+        v = a[6144 + c]
+        if v != b[6144 + c] or any(0 <= c + d < 768 and a[6144 + c + d] == v for d in (-32, 32)):
+            continue
+        for d in (-1, 1):
+            q, free = c + d, 0
+            while q // 32 == c // 32 and q >= 0 and a[6144 + q] == v == b[6144 + q]:
+                free += q not in skip and u[6144 + q] == v
+                q += d
+            if free >= 2:
+                out.add(c)
+    return out
+
+
 def attribute_squares(shots):
     """The owner's item rule (2026-12-22): an item carries its colour inside its own shape and outline, never in attribute
     squares. A cell under a sprite at one moment whose build attribute differs from the cell's own, figure-free attribute (the
@@ -2031,7 +2072,10 @@ def attribute_squares(shots):
             if not (_same_room(s['before_scr'], t['before_scr'], skip) and _same_room(s['after_scr'], t['after_scr'], skip)):
                 continue
             stayed = lambda of: sorted(c for g in _cell_groups(of) if _stayed(s['after_scr'], t['after_scr'], g, skip) for c in g)
+            bar = _bar_cells(s, t, cells[k] - cells[j], skip)
             for c in stayed(cells[k] - cells[j]):
+                if c in bar:
+                    continue
                 free = t['before_scr'][6144 + c]
                 if (t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown
                         and _cell_seen(s['after_scr'], c % 32, c // 32)[1] != _cell_seen(t['after_scr'], c % 32, c // 32)[1]):
@@ -2533,9 +2577,11 @@ def _known_bodies(shot, part, pictures):
     for _, ink, body in (q[:3] for q in pictures) if len(ends) else ():
         for turn in (1, -1):
             ink_, body_ = ({(turn * x, y) for x, y in s} for s in (ink, body))
+            if len(ink_) < INK_LEAST:                    # an all black or an empty picture tells nothing
+                continue
             ax, ay = x0 - min(x for x, _ in ink_), y0 - min(y for _, y in ink_)
             nx, ny = x1 - max(x for x, _ in ink_) - ax + 1, y1 - max(y for _, y in ink_) - ay + 1
-            if nx < 1 or ny < 1 or len(ink_) < INK_LEAST:
+            if nx < 1 or ny < 1:
                 continue
             mine = np.array(sorted(_ends(ink_)))
             i, j = ((ends[:, None, k] - mine[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
@@ -5512,6 +5558,9 @@ def selfcheck():
     away_, here_ = missing_surround(other_, hero_, before_scr=bytes(away_)), missing_surround(other_, hero_, before_scr=bytes(here_))
     want(away_ == [] and away_.apart == [(20, 20)] and here_ == [(20, 20)] and here_.why[(20, 20)] == 'lost' and here_.apart == [],
          'a surround judged against another figure of the original: %r (%r), against the same one: %r (%r)' % (away_, away_.apart, here_, here_.apart))
+    # three columns of a figure at the screen's side (rampage's Lizzy walking out): not judged; as thin a piece inside, or four columns, are
+    sliver_ = [missing_surround(on_black, {(x, y): (0, 0, 0) for x in xs_ for y in range(20, 36)}) for xs_ in (range(253, 256), range(200, 203), range(252, 256))]
+    want([bool(f_) for f_ in sliver_] == [False, True, True] and sliver_[0].slivers == [(253, 20)], 'a sliver at the side: %r' % sliver_)
     bare = {'frame': 300, 'before_scr': on_black, 'before_pic': looksbs.ula_picture(on_black), 'after_scr': on_black,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(on_black), dark), 'layer': dark}
     seen_ = dict(bare, before_scr=on_yellow, after_scr=on_yellow, before_pic=looksbs.ula_picture(on_yellow),
@@ -5619,7 +5668,7 @@ def selfcheck():
     for x, y in cut_:
         setbit(skew_, x, y, 0)
     turn_ = [('turned', {(-x, y) for x, y in ring_ - cut_}, {(-x, y) for x, y in whole_ - cut_})]
-    got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
+    got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('empty', set(), set()), ('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
                                                                               (maskd, [('other', {(x, y) for x, y in ring_ if (x + y) % 5}, whole_)]))]
     want(got == [whole_, set(), whole_ - cut_, set()], 'the body of a picture the engine names: %r' % [len(g_) for g_ in got])
     two, gap2 = bytearray(dots), {(x, y) for x in range(84, 92) for y in range(82, 86)}       # two gaps filled: item h names both
@@ -5797,6 +5846,17 @@ def selfcheck():
     R_, W_, Y_ = (205, 0, 0), (205, 205, 205), (205, 205, 0)
     got = [pair(R_, W_, R_, W_), pair(Y_, Y_, R_, W_)]
     want(got == [[], ['colours']], 'two touching figures against one outline in two colours: %r' % got)
+    # figures well apart in one part (a helicopter and its shots, their sprites' boxes touch): not judged; near ones, or one with two colours, are
+    def flight(gap, two=False):
+        out_ = {}
+        for x0, rim_ in ((100, R_), (112 + gap, W_)):
+            for x in range(12):
+                for y in range(12):
+                    out_[x0 + x, 100 + y] = (W_ if two and rim_ == R_ and x > 5 else rim_) if x in (0, 11) or y in (0, 11) else Y_
+        sp_ = figsplit.split(out_)
+        return len(sp_.colours) > 1, figsplit.apart(out_, sp_.line)
+    got = [flight(8), flight(2), flight(8, True)]
+    want(got == [(True, True), (True, False), (True, False)], 'figures apart in one part: %r' % got)
     # a black shadow the original draws at the figure's feet, past its yellow outline (the exploding fist): no second outline; the same
     # black edge where the original draws none, or shows it in the scenery too: the build's own second colour
     man_ = {(x, y): (205, 205, 205) for x in range(100, 116) for y in range(100, 124)}
@@ -5947,6 +6007,15 @@ def selfcheck():
         col_ = ((0, 0, 0), (205, 205, 205))[f // 20 % 2]
         rims_.add(f, [(0, 10 + f, 10, col_, {**pts_, **{p_: col_ for p_ in fo_.outline(pts_)}})])
     want(any('outline in two colours' in t for t in judge_items([dict(shot, figures=rims_)], 1.0, a)[0]['c']), 'an outline that changes colour passed')
+    # a black-lined figure, later with a shot, a yellow line, whose sprite's box touches its own: two figures (rampage); the shot close by: one
+    def met(gap):
+        log_ = figlog.FigureLog(split_outline)
+        for f in range(40):
+            box_ = lambda x0, n_, col_: {(x0 + x, y): col_ if x in (0, n_ - 1) or y in (0, n_ - 1) else (0, 205, 205) for x in range(n_) for y in range(n_)}
+            one_ = [(0, 40, 40, (1,), box_(0, 14, (0, 0, 0)))]
+            log_.add(f, one_ + ([(1, 56, 40, (2,), {(gap - 2 + x, 4): (205, 205, 0) for x in range(6)})] if f >= 20 else []))
+        return 'outline in two colours' in ' '.join(log_.outlines())
+    want((met(7), met(2)) == (False, True), 'a figure and its shot, apart and close: %r' % ((met(7), met(2)),))
     # the defaults a build must show: an outline on single-colour sprites, a dark-white figure for the player
     blob = {(x, y): (205, 205, 205) for x in range(80, 96) for y in range(80, 100)}
     ring8 = {**blob, **{p_: (0, 0, 0) for p_ in fo_.outline(blob)}}
@@ -6536,6 +6605,16 @@ def selfcheck():
     sq = attribute_squares(kept)
     want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
          'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
+    # an energy bar of one row, shorter at the other moment, with a figure over its end (rampage): no square; a figure's own row of cells is one, also
+    # when it is a cell away from scenery of its colour
+    def bar_(cells_, short_, row_=8):
+        at_ = lambda cs: bytes(6144) + bytes(0x20 if i // 32 == row_ and i % 32 in cs else 0x68 for i in range(768))
+        over_ = {(x, y): (0, 0, 0) for x in range(8 * 8 + 1, 8 * 10 - 1) for y in range(8 * row_ + 1, 8 * row_ + 7)}
+        away2_ = {(x, y): (0, 0, 0) for x, y in ((x + 100, y + 60) for x, y in over_)}
+        one_, two_ = at_(cells_), at_(short_)
+        return attribute_squares([dict(m1, layer=over_, before_scr=one_, after_scr=one_), {'frame': 200, 'layer': away2_, 'before_scr': two_, 'after_scr': two_}])
+    got = [bool(bar_(*b_)) for b_ in ((range(2, 10), range(2, 8)), ((8, 9), ()), ((2, 3, 4, 8, 9), (2, 3, 4)))]
+    want(got == [False, True, True], 'item g, a bar that got shorter under a figure, a square, a square near its colour: %r' % got)
     # an ink colour in an empty black cell under the figure shows nothing (roller_coaster: 0x46 against 0x40); with one dot in the cell it does
     def inked_(dot):
         bits_ = bytes(1 if dot and i < 256 else 0 for i in range(6144))
@@ -6961,6 +7040,15 @@ def selfcheck():
         g_ = outline_problems(lay_w, sh_w)
         got.append(([k_ for k_, _, _ in g_], sum('scenery in front cuts' in sp_.why for _, sp_, _ in g_.splits)))
     want(got == [([], 0), ([], 3), (['colours'], 0), (['colours'], 0)], 'a figure behind ropes: %r' % got)
+    # below the second rope only one leg goes on (5 of 16 dots): the picture proves the cut; with none, or a ring in two colours, it is a fault
+    got = []
+    leg_w = [(n_, *({p_ for p_ in set_ if p_[1] < 26 or p_[0] > 10} for set_ in sets_)) for n_, *sets_ in pic_w]
+    for pics_w, right_w in ((leg_w, ring_w), ([], ring_w), (leg_w, (205, 0, 0))):
+        lay_w = Layer({(100 + x_, 60 + y_): right_w if x_ == 15 else c_ for (x_, y_), c_ in tone_w.items()
+                       if y_ not in (12, 13, 14, 15, 26, 27, 28, 29) and (y_ < 26 or x_ > 10)})
+        sh_w = dict(sh_w, layer=lay_w, pictures=pics_w, after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), lay_w))
+        got.append('colours' in [k_ for k_, _, _ in outline_problems(lay_w, sh_w)])
+    want(got == [False, True, True], 'a figure behind ropes, one leg below: %r' % got)
     # a figure cut on a slant by a post: the post's own black line closes it; a post without that line, or a corner dot of the build's own, is a fault
     cut_p, got = {(100 + x_, 60 + y_): ring_w if x_ in (0, 15) or y_ in (0, 23) else (lit_w, dark_w)[(x_ + y_) % 2] for x_ in range(16) for y_ in range(24) if x_ + y_ < 26
                   and (x_ in (0, 15)) + (y_ in (0, 23)) < 2}, []
