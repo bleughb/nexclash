@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2snap`), mag_the_magician.rzx (14,718 frames, one game to its end). Start with: `check`.
+Stage: B2 (beta). Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2snap`), mag_the_magician.rzx (14,718 frames, one game to its end). Start with: the hardware checklist, then the owner's look, then B3 (`selftest.py --game mag_the_magician --verify --stamp`).
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (an interrupt is about to run), resumes at 0x9D8C (its key wait), IM 1, SP 0x5E29, border 0; the game has loaded and waits for a key. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default, checked safe). The recording was made on the tape file whose code block is 21,870 bytes; its start differs from this file in 24 bytes of stack, clock and unused memory.
@@ -37,12 +37,13 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Design: nine CALLs that draw a figure (player 0x7E81, 0x87EA, 0x8803, 0x9D6B, 0x9D84; first creature 0x904E, 0x9076; second 0x9313, 0x933B) set a sprite's goal and picture and draw nothing; the time of the tile is waited out. Three CALLs that draw a room's tiles (0x9880, 0x98A3, 0x98D7) take a sprite away as soon as a tile goes over it, and turn a creature's first picture, a tile of the room, into its sprite over an empty tile. 0x6C2A (the fade's step) fades the sprites' colours. The ROM's interrupt routine moves every sprite 2 dots a frame towards its goal, above the picture.
 - Sprites: 3 figures of 32 x 32 dots (the tile with room for its outline), 12 sprites, 40 patterns, all made at start-up; clipped to the room, x 48-207, y 32-159
 - Depth: draw order kept: the player, the first creature, the second in front
-- Default 1: met: player and creatures are sprites, solid, from every CALL that draws them
+- Default 1: not covered: the call at 0x81CD draws a tile of scenery (tile 0, 0x5F8A, beside the player), no figure, and no run reached it: it stays as the game draws it. Every call that draws a figure is hooked: player and creatures are solid sprites
 - Default 2: met: rooms, water and flames that move in their place, things to take, panel, title and end pages stay on the ULA
 - Default 3: met: draw order kept: the second creature over the first over the player
 - Default 4: met: each figure has the fixed colours of its own tile, taken from the game's picture data: player bright white; troll and knight bright and dark green, the troll's feet red; skeleton cyan and white; no cell of the screen is read
 - Default 5: met: a figure is shown as long as the original shows it; in the fade it goes through the inks with the room
 - See-through effect: no: 0 figure plotters draw the scenery through a figure; tiles are opaque
+- Figure colours: game: player, troll, knight, skeleton: each has the fixed colours of its own tile; only the game's fade 0x6C28 changes them, one ink down a step with the whole room (white, yellow, cyan, ... black), as the original does
 - Player colour: game ink 7, bright 1: the four colours of each of its pictures are 0x47
 - Player figure: frame 864, 160,96-175,111: the small wizard, the only figure the keys move, drawn at 0x87EA, 0x8803, 0x9D6B, 0x9D84
 - Figure outline: shape: 1 pixel, up / down / left / right, black, the paper of every tile and of the room; NXC option `No figure outlines`, off
@@ -92,20 +93,34 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - CSpect, this build answered with the recording's keys: the first 1,934 passes (then stopped for time), looked at up to pass 1,100: 3 books, creatures, houses, rivers, right at the six places looked at (its debugger was used to answer the key reads)
 - MAME 0.289, this build and the plain one answered with the recording's keys: both play the whole game to the won page; 24 moments at the same pass side by side show the same rooms, figures, places and colours. MAME runs it slower (0.88 over the game): it loses interrupts at the hooks' speed switch (Lessons)
 
+- Look moment 1: forest room with two skeletons and the player, all solid with a thin black edge, cyan and white as in the original; they stand a step or two further on because the frames are 6 apart
+- Look moment 2: first room, 1 life left, the player bright white and whole among the plants, no box round it, scenery as the original
+- Look moment 3: black in both: the end of the fade after the last life, no figure left on it
+- Look moment 4: first room again in the new game, 3 lives, player white beside the bush, nothing left of the game before
+
+## Hardware checklist (not yet run on a board)
+- [ ] the default build starts, Space starts a game
+- [ ] player and creatures glide evenly, solid, no box round them, no flicker
+- [ ] a room change and a lost life leave no figure behind
+- [ ] game over: the figures fade with the room; the title and a new game are clean
+- [ ] menu: "Original steps", "No figure outlines", "Joystick: Sinclair 2" each do as they say
+- [ ] speed and sound as the original
+
 ## Lessons
 - [kb lesson.screen-reading-loop-breaks-lock-step] failed: the first whole replay in step stopped at frame 14,275 of 14,718: the fade's loop skips an instruction for a black cell, and a figure's cells are black in the build. Cost: one run. Warning sign: the survey names 0x6C30 as a reader of the colours
 - [kb lesson.start-up-recipe-worked-out-by-content] failed: the recipe found by itself solved 6 of 10 pictures and took three minutes; tiles with another colour in each of their four cells were left. Written by hand, one read for each cell's eight bytes, all ten are made in 0.2 s
 - [local: at B1's first replay in step; cost 2 runs; compiled C reserves its variables on the stack without writing them] failed: memory and BC differed at a few places of the first replay: the game takes room on the stack without writing it, so it holds what was dead below SP, where a hook had been. The verify follows those bytes: no value of them is used
 - [kb lesson.figure-glide-whole-cell-games] worked: goals set by the drawing hooks, every sprite moved and written in the frame interrupt: steps of 8 dots in 4 frames become an even 2 dots a frame, no upload in play
-- [kb lesson.mame-speed-switch-loses-interrupts] failed: in MAME 0.289 the build made 0.88 of the original's passes, 5 to 7 frames each with creatures on show, and 0.9997 in JNext. The hooks' switch to 28 MHz was the cause: with that alone taken out every pass is 4 frames again. Cost: 5 runs
+- [kb lesson.mame-speed-switch-loses-interrupts] failed: in MAME 0.289 the build made 0.88 of the original's passes, 5 to 7 frames each with creatures on show, and 0.9997 in JNext. MAME's own time went back by 18,600 T across one hook and the next frame interrupt was lost (279,552 T a pass in JNext, in both builds). The hooks' switch to 28 MHz was the cause: with that alone taken out every pass is 4 frames again. Cost: 5 runs
 - [kb lesson.replay-by-key-read] worked: the recording answered at the game's own key reads plays the whole game to its end in an emulator, whatever its start or pace; keys pressed by frame went another way within 700 frames
 - [local: here the room's own tile loop draws the creatures first] worked: one hook at the loop's CALL both turns a creature's tile into its sprite and takes the last room's sprites away where the new room is drawn over them
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_speed as it is
-- retries: [none: no stage check failed]
+- retries: [local: at the notes and window checks of A0 and B1; cost 4 runs; a template left unfilled, a lesson's area, an address given where a range is asked, and the creatures' erasers left out of `Figure plotters`]
+- retries: [repair: tools/runner.py `_b1_own` asks for a `.git` folder; in a git worktree `.git` is a file, so the own-files test says "no git history"; run through a wrapper that answers for that one path]
 - environment: [local: at the emulator and replay runs; cost not measured; the computer was busy with other work, so runs took two to three times as long]
-- hand-rolled: [none: toolkit commands only]
+- hand-rolled: [local: scripts that answer the game's key reads in MAME and CSpect; the method is lesson.replay-by-key-read; cost about 1 h]
 - scratch: [none: scratch scripts outside the checkout, dropped]
 
 ## Technique use

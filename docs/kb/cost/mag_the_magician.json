@@ -17,6 +17,11 @@
  ],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "games/GAME.md still holds template text"
@@ -35,6 +40,16 @@
    "n": 1,
    "stage": "B1",
    "stop": "nobody wrote down a look at this design"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "build: m2.nex 6a1494e2, m2_joystick_sprites.nex a12beead, m2_nooutline"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item f"
   }
  ]
 }
