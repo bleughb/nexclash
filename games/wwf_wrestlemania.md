@@ -68,6 +68,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Pace start: 800-810:ENTER; 1100-1110:1; 2000-2010:SPACE; 2500-2510:SPACE; 3000-3010:ENTER
 - Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0x8301
+- Look frames: 240: the opponent's moves are drawn from the R register at 0xD599 and 0xD5A2, so the two fights part
 - Pace original: plain: the .z80 has no tape and waits at the loader's block routine 0xBBA0, 0xBC25, for the match program
 - Registers left out of the comparison, with the instruction that overwrites each before it is read. Behind the part drawer: A and F by 0x8A98 and 0x8A9B
   (next part) or 0x81BC and 0x81BF (end); B and C by 0x81BA and 0x81C0; H and L by 0x8AB3 and 0x8AB6, 0x9023 or 0x830D; D and E by 0x8AB8, 0x9026 or 0x91EB;
