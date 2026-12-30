@@ -131,6 +131,13 @@
    "note": "the player's draw from its start"
   },
   {
+   "name": "local.enemy.paper",
+   "addr": "0xDB44",
+   "bytes": "c808417ee6c7f67877",
+   "mask": "ffffffffffffffffff",
+   "note": "an enemy's cells: the operand of OR n takes the kind's paper, stored at 0xDB05 before every use"
+  },
+  {
    "name": "local.drawer",
    "addr": "0xC620",
    "bytes": "411aa62cb623121c1a",
@@ -150,6 +157,18 @@
    "bytes": "472180ac0411c00019",
    "mask": "ffffffffffffffffff",
    "note": "turns a player picture left to right in place"
+  },
+  {
+   "name": "local.records.enemy",
+   "kind": "value",
+   "value": "0xFF10",
+   "note": "three enemy records of 16 bytes: kind, state, x, y, .., lines at 11, 13"
+  },
+  {
+   "name": "local.records.shot",
+   "kind": "value",
+   "value": "0x5BE0",
+   "note": "the shots' entries of 7 bytes: used, x, y, on show, picture"
   },
   {
    "name": "local.var.lines",

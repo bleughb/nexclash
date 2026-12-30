@@ -18,10 +18,10 @@ MOST    EQU 60                  ; not-address: sprites a pass can hold with a fi
 ENTRIES EQU 29                  ; cache entries of 4 patterns (0..115)
 SHOTPAT EQU 116                 ; 10 resident shot patterns 116..125
 CUTPAT  EQU 126                 ; 2 patterns for a shot cut by the marker
-COST_PUT  EQU 752               ; the hooks' own time in 3.5 MHz T (stubs, contended, and the 28 MHz part): measured by run.py
-COST_SHOT EQU 394
-COST_UP   EQU 515               ; one picture uploaded (512 bytes by DMA)
-COST_COMMIT EQU 330
+COST_PUT  EQU 795               ; the hooks' own time in 3.5 MHz T, measured over every pass of the recording
+COST_SHOT EQU 425
+COST_UP   EQU 450               ; one picture uploaded (512 bytes by DMA)
+COST_COMMIT EQU 360
 COST_SPR  EQU 11                ; one sprite of the shadow list
 LATE      EQU 12000             ; original T into the interrupt after which the screen is contended
 
@@ -324,7 +324,7 @@ hk_enemy:
         inc de
         add hl,59
         jp .done
-.n3:    add de,22
+.n3:    add de,24
         ld b,2
         ld a,(ix+0)
         cp 3
@@ -358,7 +358,7 @@ hk_enemy:
         and 0x1F
         jr z,.done
         ld c,a
-        add de,3
+        inc de                  ; the RET
         ld a,b
         cp 1
         jr z,.one
