@@ -24,7 +24,7 @@ stub not written yet, "set": {"hl": "ix + 4", "picp": "hl"} registers, or words 
 --steps speed: the recording, or 60 stretches spread over a long one (STRETCHES): EVEN passes in runs of RUN one after another, and the BUSY busiest
 (half by hook calls, half by work). A pass over 4 times the usual length is a level being made: not counted. --steps rough: the busiest of 20
 stretches, for a design that has only its drawing part. Pace = original T / new T. OK from GOOD, a WARNING from FLOOR, a FAULT under it, by the lower
-of the two figures; under 1.00 is always said.
+of the two figures; under 1.00 is always said, and so is a figure over FAST: a game that runs faster than the original is only allowed as an option.
 
 NOT seen: interrupts inside a hook, a wait for a line of the picture, music slowed or hurried, a hook's writes into the game's memory outside "own"
 (they last for that call), whether the hook's work is right (tables and patterns may be made up), a board. Measure again on the build.
@@ -35,7 +35,7 @@ import re
 from . import bankednext, designsim as sim, dma, hooklib, sk, z80n
 from .designfile import expression, num, spans
 
-GOOD, FLOOR = 0.98, 0.96
+GOOD, FLOOR, FAST = 0.98, 0.96, 1.02
 EVEN, RUN, BUSY, WARM = 2000, 50, 200, 2                 # passes; WARM: run before a stretch, not counted
 STRETCHES, LONG = (60, 20), 1000                          # looked at (whole, rough), frames each
 OWN = 0x28000                                            # the Next's pages from 16 on, behind the game's banks and ROMs (designsim)
@@ -414,6 +414,8 @@ def judge(got, frame):
     text.append('of %d passes %d end a frame late, %d early' % (len(rows), late, early))
     head = 'FAULT, under the floor of %.2f' % FLOOR if low < FLOOR else 'WARNING, under %.2f' % GOOD if low < GOOD else \
         'under 1.00' if low < 0.9995 else 'at least the original\'s'
+    if max(pace(x) for x in (even, busy) if x) > FAST:
+        head += ', and WARNING, FASTER than the original: hold its pace (faster only as an option)'
     return low >= FLOOR, low, 'pace %.3f: %s; %s' % (low, head, '; '.join(text))
 
 
@@ -482,6 +484,15 @@ def selfcheck(ask):
         if abs(r.shift - want) > 101:
             bad.append('designstep_speed: the wait (%d, %d, owed %d, frames %s) leaves %d T owed, wanted %d' % (
                 came, goes, owed, frames, r.shift, want))
+
+    def passes(old, new):
+        q = Pass(1, 0, False)
+        q.old, q.new = old, new
+        return q
+    for what, even, busy, fast in (('even passes too fast', 900, 990, True), ('busy ones too fast', 1000, 900, True), ('the original\'s pace', 1000, 995, False)):
+        got = judge([({'even'}, passes(1000, even)), ({'busy'}, passes(1000, busy))], f)
+        if not got[0] or ('FASTER' in got[2]) != fast:
+            bad.append('designstep_speed: %s: %s' % (what, got[2]))
 
     def slow(q):                                         # both hooks take over 20,000 T each: the pass ends a frame late
         q['speed']['code'][0]['hex'] = '0100080B78B120FBC9'                               # LD BC,2048; DEC BC, LD A,B, OR C, JR NZ
