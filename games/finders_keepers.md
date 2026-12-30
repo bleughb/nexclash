@@ -43,7 +43,16 @@ Owner, KS3, 1.1: "does the original leave sprites on the screen once the charact
 and list windows wipe the play area through 0x84E8 / 0x84ED (common part 0x84F0), not through 0x88F7, so the sprites stayed on them, in 1.0
 too. The hook at 0x84F0 hides all five; the game draws them again when the window closes. The window's text and its key are the original's.
 
+The two edition records (dumps [a] and [a2]) kept their 1.1 MD5s then; moved to 1.2 on 2026-12-30. Builds from the commit
+before the window hook give their 1.1 MD5s, from the hook's commit their 1.2 MD5s; the hooked bytes and 0x84E8-0x850F are the
+main dump's. No recording of either dump: no replay, no window check.
+
+## Open
+- A check that names an edition record whose engine stamps are older than its primary's after the primary got a new version.
+
 ## Lessons
+- [deferred Open: reconsider when a check compares an edition with its primary] failed (1.2): a shared engine change moved
+  the main record only; the edition records were found by the full rebuild before 1.6.0.
 - [local: a wipe of the play area with no hook] failed (1.0, 1.1): the replays compared the figures at the loop head only, when a window is already
   closed. Look for every routine that clears the area the sprites stand on, and open every window once in the picture check.
 - [kb lesson.window-check-both-ways: nexclash.windowcheck on a recording that opens the windows] worked: 1.1 fails (the Knight left over the GET window), 1.2 passes.

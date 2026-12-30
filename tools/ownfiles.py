@@ -6,7 +6,7 @@
     python tools/ownfiles.py --selfcheck                                            made-up repositories, planted faults
 
 A game's pull request may hold: its own files (tools/runner.py OWN_FILES: engine, hooks, sites, profile, notes, record, its
-docs/kb files; and what its record alone names as its modules or data), its one row of docs/targets.csv, NEW files in docs/kb/lessons/, and evidence of its own added to an existing
+docs/kb files; and what its record alone names as its modules or data), its one row of docs/targets.csv, its own lines ADDED to CREDITS.md, NEW files in docs/kb/lessons/, and evidence of its own added to an existing
 lesson. Never a generated view (tools/group_merge.py writes them when it merges the games), a card, a stage page, another
 shared page or shared code. The one way round is the label `shared-files` on the pull request, set by a maintainer.
 
@@ -178,13 +178,15 @@ OPEN = 'docs/audit_open.json'
 
 
 def off_the_lists(root, slug, base, head):
-    """The only change in docs/audit_open.json is this game's own places going out of it (an update that cures a fault must take them out)."""
+    """The only change in docs/audit_open.json is places of this game (or of its other dumps) going out of it (an update that cures a
+    fault must take them out)."""
     try:
         was, now = (json.loads(blob(root, ref, OPEN) or '{}') for ref in (base, head))
         rec = json.loads(blob(root, head, 'docs/records/%s.json' % slug) or '{}')
     except ValueError:
         return False
-    names = {slug, rec.get('engine')} | {p.split('/')[-1] for p in named_only_here(root, slug, base, head)}
+    names = {slug, rec.get('engine')} | {p.split('/')[-1] for p in named_only_here(root, slug, base, head)} | {
+        p.split('/')[-1][:-5] for p in other_dumps(root, slug, base, head)}
     if set(was) != set(now) or was == now:
         return False
     for k, old in was.items():
@@ -209,7 +211,7 @@ def game_problems(root, slug, base, head):
             rows.append((p, int(a) if a.isdigit() else 0, int(d) if d.isdigit() else 0))
             if runner.learncheck.lesson_file(p):
                 texts[p] = (blob(root, base, p) or '', blob(root, head, p))
-            if p in runner.REGISTRY:
+            if p in runner.ADDED_READ:
                 added[p] = [x[1:] for x in text(root, 'diff', '-U0', '--no-renames', base, head, '--', p).splitlines()
                             if x.startswith('+') and not x.startswith('+++')]
     bad = runner.foreign_files(slug, rows, added, texts)
@@ -342,6 +344,10 @@ def _selfcheck():
             git(t, 'add', '-A')
             git(t, *ME, 'commit', '-q', '--allow-empty', '-m', msg)
 
+        def places(**k):
+            return json.dumps(dict({'note': 'n', 'sd': ['o', 'p'], 'speed': {'o_hooks.asm': 2, 'p_hooks.asm': 1},
+                                    'editions_behind': {'o_ed1': 'w', 'p_ed1': 'w'}}, **k)) + '\n'
+
         def on(branch, files):
             git(t, 'switch', '-q', '-C', branch, 'origin/main')
             put(files)
@@ -352,9 +358,10 @@ def _selfcheck():
         ME = ('-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false')
         git(t, 'init', '-q', '-b', 'main')
         old = {'id': 'lesson.a', 'claim': 'c', 'evidence': [{'game': 'games/o.md', 'text': 'x'}]}
-        put({'STATUS.md': 's\n', 'docs/records/o.json': '{"own_modules": ["o"]}\n', 'tools/x.py': 'a\n', 'docs/kb/lessons/a.json': json.dumps(old),
-             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'docs/targets.csv': 'a\n',
-             OPEN: '{"note": "n", "sd": ["o", "p"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'})
+        put({'STATUS.md': 's\n', 'docs/records/o.json': '{"own_modules": ["o"]}\n', 'docs/records/o_ed1.json': '{"edition": "o"}\n',
+             'tools/x.py': 'a\n', 'docs/kb/lessons/a.json': json.dumps(old),
+             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'CREDITS.md': '# C\n\n- o\n\n## D\n', 'docs/targets.csv': 'a\n',
+             OPEN: places()})
         git(t, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
         own = {'docs/records/g.json': '{}\n', 'games/g.md': '# g\n', 'nexclash/g.py': 'x\n', 'asm/g_hooks.asm': 'x\n', 'docs/targets.csv': 'a\ng\n',
                'docs/kb/lessons/n.json': json.dumps(dict(old, id='lesson.n'))}
@@ -369,18 +376,27 @@ def _selfcheck():
                 ('a tool its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"data": ["tools/x.py"]}\n', 'tools/x.py': 'x\n'}), 'game', 1, True),
                 ('a view', 'add-g', dict(own, **{'STATUS.md': 't\n'}), 'game', 1, False),
                 ('a card row', 'add-g', dict(own, **{'docs/techniques/p.md': '# p\n## Evidence\n- a\n- games/g.md: b\n'}), 'game', 1, True),
+                ('its credit', 'add-g', dict(own, **{'CREDITS.md': '# C\n\n- o\n- g (h) - G: map\n\n## D\n'}), 'game', 0, True),
+                ('a credit of another changed', 'add-g', dict(own, **{'CREDITS.md': '# C\n\n- g\n\n## D\n'}), 'game', 1, True),
                 ('shared code', 'add-g', dict(own, **{'tools/x.py': 'b\n'}), 'game', 1, True),
                 ('a shared page, another branch name', 'my-game', dict(own, **{'docs/BULK.md': 'c\n'}), 'game', 1, True),
                 ('another game\'s evidence', 'add-g', dict(own, **{'docs/kb/lessons/a.json': json.dumps(dict(old, evidence=[]))}), 'game', 1, True),
                 ('an old game, no tool', 'fix-o', {'docs/records/o.json': '{"a": 1}\n', 'docs/BULK.md': 'c\n'}, 'game', 1, True),
-                ('its own place taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["p"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                ('its own place taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: places(sd=['p'])},
                  'game', 0, True),
-                ('another game taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["o"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                ('another game taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: places(sd=['o'])},
                  'game', 1, True),
-                ('a number on a list changed', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["p"], "speed": {"o_hooks.asm": 3, "p_hooks.asm": 1}}\n'},
+                ('a number on a list changed', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n',
+                                                          OPEN: places(sd=['p'], speed={'o_hooks.asm': 3, 'p_hooks.asm': 1})},
                  'game', 1, True),
-                ('a place added to a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["o", "p", "q"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                ('a place added to a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: places(sd=['o', 'p', 'q'])},
                  'game', 1, True),
+                ('its other dump taken off a list', 'add-o', {'docs/records/o.json': '{"engine": "o"}\n',
+                                                              'docs/records/o_ed1.json': '{"edition": "o", "a": 1}\n',
+                                                              OPEN: places(editions_behind={'p_ed1': 'w'})}, 'game', 0, True),
+                ('another game\'s dump taken off a list', 'add-o', {'docs/records/o.json': '{"engine": "o"}\n',
+                                                                    'docs/records/o_ed1.json': '{"edition": "o", "a": 1}\n',
+                                                                    OPEN: places(editions_behind={'o_ed1': 'w'})}, 'game', 1, True),
                 ('a tool with one record', 'fix-tool', {'docs/records/o.json': '{"a": 1}\n', 'tools/x.py': 'c\n'}, 'other', 0, False),
                 ('a toolkit branch', 'toolkit-a', {'tools/x.py': 'c\n'}, 'toolkit', 0, False),
                 ('a toolkit branch with a game', 'toolkit-a', dict(own, **{'tools/x.py': 'c\n'}), 'toolkit', 1, False)):

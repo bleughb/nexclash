@@ -1,6 +1,6 @@
 """Check a sprite design by program before anything is built.
 
-    python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING [--rzx MORE] [--steps quick|stage|all|names,free,...] [--plant] [--out DIR]
+    python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING [--rzx MORE] [--steps quick|stage|all|rough|names,free,...] [--plant] [--out DIR]
 
 One line a step: OK, FAULT, or CANNOT SAY (the design does not give what the step needs, or the recording never showed it: no OK).
 A design that leaves out a required fact is NOT READY, whatever its steps say. The short steps come first; a FAULT in one ends the run after them (--anyway: go on). Details (STEP.txt) and pictures go to --out, else to
@@ -22,13 +22,13 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_ready, designstep_wipes, designstep_writers, designsteps, findings
+from . import designfile, designsim as sim, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
 
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
 STAGE = QUICK + ('proof', 'faults', 'edges', 'kinds')      # what stage A1 runs, with every step in a file of its own
 FIRST = ('names', 'ready', 'compared', 'budget', 'gaps', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'hooks', 'start', 'paging')      # minutes in all: a FAULT here ends the run before the hours of the others
-MORE = ('find',)                                         # not a check: only when named
+MORE = ('find', 'rough')                                # not in a set: only when named
 WORDS = {True: 'OK', False: 'FAULT', None: 'CANNOT SAY'}
 NOTE = 'Design check'                                    # `- Design check STEP: ...` in the notes answers a CANNOT SAY
 PLAYED = 25                                              # frames between the screens kept while "in_play" is true
@@ -204,7 +204,7 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, 
             d.say(None, s, 'the step itself stopped with %s: %s, at %s (%s.txt)' % (type(e).__name__, e, stopped_at(e, design), s))
     got = {ok for _, ok, _ in d.results}
     verdict = 'NOT READY' if design.missing else 'FAULT' if False in got else 'CANNOT SAY' if None in got else 'OK'
-    if False in got and design.missing:
+    if False in got and (design.missing or any(t.startswith('NOT READY') for _, ok, t in d.results if ok is False)):
         verdict = 'NOT READY'
     return verdict, d.results, design.missing
 
@@ -258,7 +258,7 @@ same
         return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
-    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + ([snapshot] if snapshot else []) + _tail_builds(path) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
+    for f in [path] + sorted(f for k in ('py', 'asm', 'bin') for f in glob.glob(os.path.join(folder, 'design', '*.' + k))) + list(recordings) + ([snapshot] if snapshot else []) + _tail_builds(path) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
         with open(f, 'rb') as g:
             key.update(hashlib.sha256(g.read()).digest())
     kept = os.path.join(folder, 'design', 'check.json')
@@ -354,6 +354,8 @@ def design_of(at):
             'free': ['0xB000-0xB0FF'], 'rom_free': ['0x3000-0x30FF'], 'tail': '0xB000-0xB07F', 'rom_ok': [at[0x8000, 33], '0x0038'], 'constant': ['0x9000-0x91FF'],
             'changes': {hex(at[0x8000, 32]): 'the lower part is filled'}, 'edges': {'handled': {}}, 'in_play': 'peek(0x8100) > 0', 'timer': 20, 'keys': ['O', 'P'],
             'proof': {'start': at[0x8000, 7], 'shown': at[0x8000, 20], 'buffer': '0xA000', 'bytes': 32, 'lines': 16},
+            'speed': {'loop': 0x8001, 'wait': {'at': at[0x8000, 2], 'to': at[0x8000, 3]}, 'code': [{'hex': 'C9', 'at': '0xB000'}],
+                      'pieces': [{'at': [at[0x8000, 15], at[0x8000, 19]], 'entry': '0xB000'}]},
             'timing': {'at': at[0x8000, 20], 'first_t': 60, 'line_t': 42, 'new_t': 5000},
             'drawers': [{'name': 'drawer', 'entry': draw, 'key': ['c'], 'r': FETCHES, 'must': [[0]]}]}
 
@@ -449,6 +451,7 @@ def selfcheck():
         bad += _menu_check(folder, quiet['design'])
         bad += _order_check(folder, quiet['design'], rec)
         bad += _loop_steps_check(folder, quiet['design'], rec)
+        bad += designstep_speed.selfcheck(ask)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
