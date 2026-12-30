@@ -18,6 +18,7 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
+- observed: every key is read twice, as a letter (Q, A, O, P) and as a digit (4, 3, 1, 2; 5 beside Space): the Sinclair joystick 2 of the original; the recording was played on the digits
 - observed: all pictures are opaque tiles of 16 x 16 dots with four colour cells (36 bytes, table 0x5F8A, the player's four at 0x5EFA), drawn at any colour cell by 0x6C87 (row, column, address on the stack); 1,409 T, 1,419 when the lower half stands in the next third
 - observed: the main loop 0x7E87 is 4 frames long in 3,061 of 3,150 passes: keys and the player's step (0x83BF), HALT, HALT, the creatures (0x8E27), hits (0x8903), HALT; the rest are changes of room (14 to 16 frames)
 - observed: before a figure is drawn at its new place the game draws the scenery back itself: tiles for the player (0x7F82), black strips for the creatures (0x6CE8, 0x6DA1), which walk over empty cells only
@@ -62,20 +63,28 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Event pause: none. Event box: none. Event level end: none.
 - Event pick-up: its tile is drawn empty, figures stay
 - Reads its own picture: no: hits and ways are found in the map (0xBB80) and the places (0xBB72-0xBB7D); only the fade reads colours, to change them
-- Controls: keys Q, A, O, P, Space
-- Joystick: Q up, A down, O left, P right, SPACE start
+- Controls: Q (or 4) up, A (or 3) down, O (or 1) left, P (or 2) right, SPACE (or 5) start
+- Joystick: sinclair2: the game reads 1 to 5 beside its letters (0x83F4 reads row 0xF7FE, bit 3 = up); the recording was played on them
+- Design check faults: the step plants its faults in figures drawn anew every pass; here a figure stands on the screen until it moves, so it finds none. The engine's own 16 planted faults (tiles still drawn, sprites left on, a step short, wrong pattern, time not given back) are all caught
+- Design check edges: no figure can leave the room: rows 4 to 19 and columns 6 to 25 of cells are its 160 x 128 dots, a frame of tiles stands round them, and the map (0xBB80) stops a step out of it or changes the room; 0 of 6,074 drawings lie outside; ink = paper never
+- Design check kinds: figures stand still on the screen between the two addresses, so none is seen as drawn there; the kinds come from the picture tables 0x5EFA (player), 0x67B2 (troll), 0x67FA (knight), 0x6842 (skeleton), looked at in identity.png, all ten right
+- Design check hidden: three ways off, each followed by the build: the strips 0x6CE8 / 0x6DA1 and the tiles 0x7F82 before a figure's next drawing (the sprite glides on), the room's own tiles over it (0x9880, 0x98A3, 0x98D7: off), the fade 0x6C2A (off when black)
+- Design check list: the game has no list; a figure that stands is not drawn again (player 4,865 passes, creatures 2,024). The sprite stays on until its next drawing, a room's tile over it or the fade
 - Design asks: none
 - Not understood: none. LD A,R: none runs.
 - Blitter evaluation: not used: a drawing sets one record of 16 bytes; nothing is copied in play
 - Pace start: 60-70:SPACE; 300-310:SPACE
 - Pace keys: O, P, Q, A
 - Pace pass: 0x7E87
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [kb lesson.screen-reading-loop-breaks-lock-step] failed: the first whole replay in step stopped at frame 14,275 of 14,718: the fade's loop skips an instruction for a black cell, and a figure's cells are black in the build. Cost: one run. Warning sign: the survey names 0x6C30 as a reader of the colours
 - [kb lesson.start-up-recipe-worked-out-by-content] failed: the recipe found by itself solved 6 of 10 pictures and took three minutes; tiles with another colour in each of their four cells were left. Written by hand, one read for each cell's eight bytes, all ten are made in 0.2 s
 - [local: at B1's first replay in step; cost 2 runs; compiled C reserves its variables on the stack without writing them] failed: memory and BC differed at a few places of the first replay: the game takes room on the stack without writing it, so it holds what was dead below SP, where a hook had been. The verify follows those bytes: no value of them is used
 - [kb lesson.figure-glide-whole-cell-games] worked: goals set by the drawing hooks, every sprite moved and written in the frame interrupt: steps of 8 dots in 4 frames become an even 2 dots a frame, no upload in play
+- [kb lesson.mame-speed-switch-loses-interrupts] failed: in MAME 0.289 the build made 0.88 of the original's passes, 5 to 7 frames each with creatures on show, and 0.9997 in JNext. The hooks' switch to 28 MHz was the cause: with that alone taken out every pass is 4 frames again. Cost: 5 runs
+- [kb lesson.replay-by-key-read] worked: the recording answered at the game's own key reads plays the whole game to its end in an emulator, whatever its start or pace; keys pressed by frame went another way within 700 frames
 - [local: here the room's own tile loop draws the creatures first] worked: one hook at the loop's CALL both turns a creature's tile into its sprite and takes the last room's sprites away where the new room is drawn over them
 
 ## Friction
