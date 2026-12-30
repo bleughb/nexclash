@@ -6,8 +6,8 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Fantasy World Dizzy (fantasy_world_dizzy): `fantasy_world_dizzy.nex` 1f0c272a669c8d557f8ee21d8d7a93b9, `fantasy_world_dizzy_sprites.nex` 7e972f511ceb19c707b1e0358b7d4231, `fantasy_world_dizzy_sprites.nex --strategy printer` 51129bd72539e57939d4d4fa00584cd4; verified 2026-12-27 (machine-played)
 - Flying Shark (flying_shark): `flying_shark_sprites.nex` 62def398462731ce0e858bb73ab909b5; verified 2026-12-02 (machine-played)
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` 6fb74817fa2c3c3263bdce1db6e82823; verified 2026-12-25 (machine-played)
-- Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` cdd204f7ad1d780992cbffc8a15c58ab; verified never [edition of finders_keepers]
-- Finders Keepers (finders_keepers_ed461b09): `finders_keepers_ed461b09.nex` 177944f8fbedfc0ab7a91d3ea5f6b7d1, `finders_keepers_ed461b09_sprites.nex` 327b363e639870bda819199bd45122fa; verified never [edition of finders_keepers]
+- Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` c2ef4774d98cfdb6a5fefa8ad77bc96b; verified never [edition of finders_keepers]
+- Finders Keepers (finders_keepers_ed461b09): `finders_keepers_ed461b09.nex` 177944f8fbedfc0ab7a91d3ea5f6b7d1, `finders_keepers_ed461b09_sprites.nex` 5ee8514ee4ac4295bd7789df15bac9f7; verified never [edition of finders_keepers]
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-12-02
 - Firelord (firelord): `Firelord trainer diagnostic.nxc` e285cd0ca4a1e96fee069fc33af507ca, `Firelord actor diagnostic.nxc` f52a84f82b4e2a8b5620484050a9ce7f, `firelord-actors.nex` f5ee0065c8a4d7f0337977a57f64e45b; verified never (no automated rebuild yet)
 - Fred (fred): `fred.nex` 0e313f674f8081b901f0d5c1b08895b6, `fred_sprites.nex` 3c811c56039ee09fefe74d10fa4d9f04; verified 2026-12-06 (player unconfirmed)
