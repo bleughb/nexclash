@@ -941,14 +941,15 @@ def selfcheck():
     tried('a picture of noise', game, {40: bytes(d)}, args, own=1, unsolved=1)
     a = auto(**args)
     r = a.worked(game, made)
+    maker = _Maker(a, game, made)
     p = types.SimpleNamespace(beside=[], masks={}, inside=(1,), val=np.ones((8, 8), np.uint8), ink=np.zeros((8, 8), bool), care=np.ones((8, 8), bool))
     try:                                                # a picture none of whose dots was found: no mask to look for beside it, and no stop
-        if a.masked(p, 8, 'set').any():
+        if maker.masked(p, 8, 'set').any():
             bad.append('startauto: a mask for a picture with no read')
     except ValueError as e:
         bad.append('startauto: a picture with no read stops the search: %s' % e)
-    z = a.mem.spans[0][1]
-    if a.there(np.array([0, 9, 10, z - 21, z - 20]), -3, -7).tolist() != [10, z - 21, z - 20] or a.there(np.array([0, z - 21, z - 20]), 6, 7, 7).tolist() != [0, z - 21]:
+    o, z = maker.mem.spans[0][:2]
+    if maker.there(np.array([o, o + 9, o + 10, z - 21, z - 20]), -3, -7).tolist() != [o + 10, z - 21, z - 20] or maker.there(np.array([o, z - 21, z - 20]), 6, 7, 7).tolist() != [o, z - 21]:
         bad.append('startauto: a mask past the end of the game\'s memory is taken')
     other = {**game, 2: bytes(BANK)}                    # not-address: the bank the drawings lie in
     try:
