@@ -17,7 +17,7 @@ STACK_MAX = 64                  # not-address: bytes below the game's SP nothing
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 DMA_T = 5                       # clocks of the DMA a byte
 LOOP_T = 26                     # not-address: T of the burn's loop once round
-SHARE = 31000                   # T a frame the main program gets behind the interrupt, 3.5 MHz (median of the recording)
+SHARE = 31000                   # not-address: # T a frame the main program gets behind the interrupt, 3.5 MHz (median of the recording)
 SLACK = 1300                    # T a single pass may take more or less than the original's
 SHOWN = ('pause.drawn', 'ending.drawn', 'ending.shown', 'sinking.drawn', 'map.drawn')
 UNIT_EX = {}
@@ -420,8 +420,7 @@ class Checker:
                     self.fail('a pass takes another time than the original\'s', (site, round(self.cost[0])))
                 if not self.fast:
                     self.passes.append((self.frame, round(self.cost[0])))
-                self.fast = False
-                self.cost[0] = 0                # what a clear costs is paid back by the next pass
+            self.cost[0], self.fast = 0, False
             self.cost[1] = 0
         for k, v in list(nx.c.items()):
             if v and k.endswith('!'):

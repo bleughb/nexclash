@@ -29,25 +29,25 @@ LATE      EQU 12000             ; original T into the interrupt after which the 
 
 ; ---- stubs (bank 5, the free range) -----------------------------------------------------------------------------------------
         ORG SITE_LOCAL_SCRATCH_STUB
-st_player:                      ; 0xE7B4 CALL 0xC620
+st_player:                      ; the site of the same name
         push af
         ld a,r
         ld (sv_r),a
         ld a,j_player&255
         jr common
-st_enemy:                       ; 0xDAEC CALL 0xC620
+st_enemy:                       ; the site of the same name
         push af
         ld a,r
         ld (sv_r),a
         ld a,j_enemy&255
         jr common
-st_shot:                        ; 0xE425 CALL 0xC539
+st_shot:                        ; the site of the same name
         push af
         ld a,r
         ld (sv_r),a
         ld a,j_shot&255
         jr common
-st_commit:                      ; 0xE705 LD A,(SITE_LOCAL_VAR_LINES)
+st_commit:                      ; the site of the same name
         push af
         ld a,r
         ld (sv_r),a
@@ -86,9 +86,9 @@ neg_speed:
 sv_r:   db 0
 speed:  db 0
 ; the other commit sites and the six hide sites share one stub (every one is a 3-byte instruction turned into CALL)
-st_map:                         ; 0xD8E2 CALL 0xE74C: draw first, then as the others
+st_map:                         ; the site of the same name
         call SITE_LOCAL_PLAYER_ENTRY
-st_gen:                         ; 0xC87A 0xCE08 0xCE34 0xDF82 0xC574 0xC26B 0xC581 0xD023 0xD41E 0xD44C
+st_gen:                         ; the other places (sites)
         push af                 ; interrupts are off at all of these (measured; DI in the code before each): no DI, no EI
         ld a,r
         ld (sv_r),a
@@ -160,7 +160,13 @@ hk_gen:
         push af
         push bc
         or a
-        call z,burn_owed        ; A = 1: a hide site, it stands for no drawing
+        push af
+        call z,burn_owed
+        pop af
+        jr z,.paid
+        ld hl,0                 ; a clear stands for no drawing: nothing is owed behind it
+        ld (credit),hl
+.paid:
         pop bc
         ld a,c
         call setr
@@ -515,7 +521,7 @@ hk_commit:
         call burn_owed
         ld a,(sv_r)             ; V = entry value + 1 (the one fetch of the displaced LD) - 7
         ld l,a
-        ld a,1-8
+        ld a,-7&0xFF
         ld h,a
         ld a,l
         call setr_h
@@ -821,7 +827,7 @@ upload: ; picture p_pic cut to p_c lines into entry p_ent
         ld l,0                  ; HL = source
         ld a,(p_ent)
         add a,a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(p_in)
         ld c,a
@@ -962,7 +968,7 @@ marker: ; the 8x8 marker cell covers part of a shot: the covered lines are not i
         ld (cutn),a
         add a,CUTPAT
         rrca
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(p_c)
         sub SHOTPAT
@@ -1008,7 +1014,7 @@ commit:
         ld b,(hl)
         ld (hl),a
         push bc
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         pop bc
@@ -1123,7 +1129,7 @@ setup:  nextreg 0x15,0x00
         cp 128                                  ; not-address: sprites
         jr nz,.h
         nextreg 0x51,SHOTPG                     ; the shots' patterns stay in their places
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         ld a,SHOTPAT / 2
         out (c),a
         ld hl,0x2000
