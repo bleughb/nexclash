@@ -8328,6 +8328,46 @@
     }
    ]
   },
+  "41e7ceac1646b87534c31bdcae27dc18": {
+   "game": "Mag the Magician (48K)",
+   "doc": "mag_the_magician.md",
+   "nex": {
+    "plain": "6a1494e2ea50a1b4d24828d19ac977bf",
+    "sprites": "0ac73893a585706224767b51ae0e05ba",
+    "nooutline": "a330c2816011c6fb33ceb5c31faa3f66",
+    "steps": "5c06506defac52acc9e27a2d0b4fd997"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "mag_the_magician",
+     "game": "Mag the Magician (48K)",
+     "doc": "mag_the_magician.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6a1494e2ea50a1b4d24828d19ac977bf",
+      "sprites": "0ac73893a585706224767b51ae0e05ba",
+      "nooutline": "a330c2816011c6fb33ceb5c31faa3f66",
+      "steps": "5c06506defac52acc9e27a2d0b4fd997"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "53078ac60141cd808b609600b85f4094": {
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
