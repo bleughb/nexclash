@@ -14,7 +14,7 @@ S = T.site
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                                           # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 27              # not-address: Next pages (the asm's)
-TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD                     # not-address: the start-up tail and its registers: zeros of the 128K's ROM 1
+ZEROS, REGS_ROM = 0x3C98, 0x3CCD                        # not-address: zeros of the 128K's ROM 1 from here on; the start-up's registers in them
 KEYPAD = 0x386E                                         # not-address: from here to those zeros ROM 1 has its keypad code, never run here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
          'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3)}
@@ -40,8 +40,10 @@ def nibbles():
 class Patch:
     name = 'Shadow Warriors: the figures -> hardware sprites in the cells\' own colours'
     uses_printer_buffer = keep_printer_buffer = True    # the game's interrupt and paging code is there
-    hook_page_data = b''
-    tail_in_rom = TAIL_ROM
+    hook_page_data = stub_extra = b''
+    setup_call = None                   # no set-up of its own: the round's load makes the colours
+    tail_addr = S('local.tile.pool')    # the start-up's tail: the plotter writes there before it reads; the bytes under the stack are code
+    max_tail = 128
 
     def __init__(self, prof=None, poke=None, unhook=()):
         """poke: {(label, offset): bytes}, unhook: sites left alone (planted faults)"""
@@ -54,7 +56,7 @@ class Patch:
         self.extra_banks = {}
         tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
         high, at = bytearray(self.page), y['ROM_ORG'] - PAGE
-        if not KEYPAD <= y['ROM_ORG'] <= y['rom_end'] < TAIL_ROM or any(high[TAIL_ROM - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
+        if not KEYPAD <= y['ROM_ORG'] <= y['rom_end'] < ZEROS or any(high[ZEROS - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
             raise ValueError('the hooks\' or the start-up\'s place in the 128K\'s ROM 1 is not as expected')
         high[at:at + len(self.rom_code)] = self.rom_code
         page = bytearray(PAGE)
@@ -89,8 +91,8 @@ class Patch:
 
 
 class Plain(tailplace.Plain128):
-    """The conversion alone, with the 128K's ROMs; the start-up tail in ROM 1's zeros, as in the sprite build"""
-    tail_in_rom, uses_printer_buffer = TAIL_ROM, True
+    """The conversion alone, with the 128K's ROMs; the start-up tail as in the sprite build"""
+    uses_printer_buffer, tail_addr = True, S('local.tile.pool')
 
     def __init__(self):
         tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
