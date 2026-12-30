@@ -1,0 +1,318 @@
+{
+ "name": "power_drift",
+ "game": "Power Drift (128K)",
+ "doc": "power_drift.md",
+ "engine": "power_drift",
+ "reference": "power_drift",
+ "inputs": {
+  "snapshot": {
+   "name": "power_drift.z80",
+   "md5": "e009df1b25c804a6987408fd54160662",
+   "path": "power_drift/power_drift.z80",
+   "note": "the file a player has; the recording's start state"
+  },
+  "recordings": [
+   {
+    "name": "power_drift.rzx",
+    "md5": "9149574e2ac7b8c5b978b12b0a6c9e17",
+    "path": "power_drift/power_drift.rzx",
+    "role": "verify: one machine-played race, 6,000 frames",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "power_drift",
+  "power_drift_check"
+ ],
+ "own_modules": [
+  "power_drift",
+  "power_drift_check"
+ ],
+ "data": [
+  "asm/power_drift_hooks.asm",
+  "docs/profiles/power_drift.json",
+  "docs/sites/power_drift.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "power_drift.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: every pass of the recording run both ways, the screen with the sprites composed and compared with the original's dot for dot; unit cases for every heading, driver and vehicle; 26 planted faults; the option's build; the pace of the recording and of a driven race on both kinds of machine, with and without the read wait at 28 MHz"
+ },
+ "outputs": {
+  "plain": {
+   "file": "power_drift.nex",
+   "md5": "c3698a79f171a2f5f0d2006662e94eef"
+  },
+  "sprites": {
+   "file": "power_drift_sprites.nex",
+   "md5": "500d6496bfb560f8f786409d604dc3dd"
+  },
+  "nooutline": {
+   "file": "power_drift_nooutline.nex",
+   "md5": "9ebe7b31bcdc0bfe37e63efafee17d60"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Power Drift (128K)",
+  "engine_col": "power_drift (power_drift.md)",
+  "build": "power_drift_sprites.nex (rivals, the player's vehicle, head and smoke as sprites, their pictures made at start-up from the game; option: no outline round the vehicles)",
+  "software": "Verified against the recording in the simulator; JNext pictures and speed test.",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:power_drift"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/power_drift.md#pacing-measurement"
+   ],
+   "coverage": "every pass of the recording and of driven races from equal state, with and without the read wait at 28 MHz; JNext standing and driving",
+   "result": "1.00 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/power_drift.md#patch-plan"
+   ],
+   "coverage": "the fifteen drawers, every later writer of the view, the copy and both ways out of the race",
+   "result": "nothing reads the vehicles back from the view; later writers are cut out of them"
+  },
+  "decision": "vehicles, head and smoke as sprites over the game's own view",
+  "next_experiment": "hardware: a whole race with rivals, smoke and a crash"
+ },
+ "built_from": {
+  "sources": "c63fbe9dfe1a3c44",
+  "outputs": {
+   "sprites": "500d6496bfb560f8f786409d604dc3dd",
+   "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/power_drift_hooks.asm": "f45836944962379d",
+   "docs/profiles/power_drift.json": "5021e10c41ed794c",
+   "docs/sites/power_drift.json": "4d4aa4f6cc35fd79",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/power_drift.py": "66a04e2077d42291",
+   "nexclash/power_drift_check.py": "7a1e621f1ae90e3f",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "ff23d273f0f486ac",
+   "proof": "0061de7ae71b38e6",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "760b690f05ba3d2d"
+  },
+  "date": "2026-12-31",
+  "accepted": "power_drift",
+  "via": "registered",
+  "visible_colour": {
+   "method": "set dots of a vehicle that stay on the game's own screen though no sprite covers them, the original beside it, at every copy",
+   "checked": 1623775,
+   "figure": 0,
+   "original": 1623775
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/power_drift_hooks.asm": "f45836944962379d",
+   "docs/profiles/power_drift.json": "5021e10c41ed794c",
+   "docs/sites/power_drift.json": "4d4aa4f6cc35fd79",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/power_drift.py": "66a04e2077d42291",
+   "nexclash/power_drift_check.py": "7a1e621f1ae90e3f",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "ff23d273f0f486ac",
+   "proof": "0061de7ae71b38e6",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "760b690f05ba3d2d"
+  },
+  "date": "2026-12-31",
+  "accepted": "power_drift",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "500d6496bfb560f8f786409d604dc3dd",
+  "pace": 0.9986,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "500d6496bfb560f8f786409d604dc3dd",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 711, (104, 168): look there)",
+    "player-colour": "no figure shown has it (ink 0, bright 0, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 at (100, 135))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 711, (104, 168): look there)",
+    "h": "the gaps of 3 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1011 at (100, 135))"
+   },
+   "pace": 0.9986,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "500d6496bfb560f8f786409d604dc3dd",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
