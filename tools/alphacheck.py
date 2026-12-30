@@ -32,7 +32,7 @@ import re
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
@@ -513,8 +513,8 @@ def check(ctx, fast=False, out=lambda x: print(x, flush=True), items=FAST, slow=
         tell(*ask(*first))
         if not bad:
             with ThreadPoolExecutor(3) as pool:                                          # a comparison and two emulator runs, side by side
-                for r in [f.result() for f in [pool.submit(ask, *x) for x in rest]]:
-                    tell(*r)
+                for f in as_completed([pool.submit(ask, *x) for x in rest]):
+                    tell(*f.result())
             if not bad:
                 tell(*ask('figures', item_figures))
     end = 'ALPHA CHECK: %s (%d s)' % ('%d item(s) to do; then run this again (nothing is counted)' % bad if bad else
