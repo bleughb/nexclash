@@ -18,6 +18,7 @@ Nothing else in the profile is touched. --check exits 1 on any difference (bytes
 symbols, a missing/extra block) - the test for an assembler upgrade and for a stale profile.
 """
 import argparse
+import ast
 import glob
 import json
 import os
@@ -29,6 +30,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import sjasm  # noqa: E402
 from nexclash import sitetable  # noqa: E402
 
@@ -128,6 +130,9 @@ def run(name, exe, check, add_syms=()):
     path = os.path.join(PROFILES, name + '.json')
     text = open(path).read()
     prof = json.loads(text)
+    said = None if check else engine_names_note(name)
+    if said:
+        print(said)
     sections = ['hooks'] + [k for k in prof if k.endswith('_hooks') and 'source' in prof[k]]
     results = [update_blocks(name if k == 'hooks' else name + '/' + k, prof[k], exe, check, add_syms)
                for k in sections]
@@ -145,6 +150,57 @@ def site_name_warning(game, names):
     clash = sitetable.name_clash(list(names))
     return clash and 'WARNING site names %s and %s: one is the start of the other (B1 refuses it). Rename: %s' % (
         clash + (sitetable.unclash_hint(game),))
+
+
+def engine_names_note(name, sources=None, recorded=None):
+    """What the last check asks of a new engine, said at its first assembly, when it still costs nothing (seen: five engines finished and
+    three stamped before it was asked) -> a line, or None: a profile a record names, a module with everything. sources: {file name: text}."""
+    import doccheck
+    if recorded is None:
+        recorded = os.path.exists(os.path.join(ROOT, 'docs', 'records', name + '.json')) or not new_profile(name)
+    if recorded:
+        return None
+    if sources is None:
+        sources = {}
+        for p in glob.glob(os.path.join(ROOT, 'nexclash', name + '.py')) + glob.glob(os.path.join(ROOT, 'nexclash', name + '_*.py')):
+            with open(p, encoding='utf-8') as f:
+                sources[os.path.basename(p)] = f.read()
+    names, counted = set(), False
+    for f, text in sources.items():
+        try:
+            if f == name + '.py':
+                names = top_names(text)
+            counted = counted or doccheck.calls_negatives(text)
+        except SyntaxError:
+            pass                                    # half written: asked again at the next assembly
+    miss = doccheck.paint_missing(names)
+    want = ['name %s (docs/ENGINE_CONTRACT.md; an engine without sprites: NO_SPRITES = True and scenery_map)' % ', '.join(miss)] if miss else []
+    want += [] if counted else ['count its negative controls with runchecks.negatives (docs/ENGINE_TEMPLATES.md)']
+    return 'NOTE before the proof run nexclash/%s.py must %s' % (name, ', and '.join(want)) if want else None
+
+
+def new_profile(name):
+    """No record names this profile: it is a new engine's"""
+    mark = 'docs/profiles/%s.json"' % name
+    for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')):
+        with open(p, encoding='utf-8') as f:
+            if mark in f.read():
+                return False
+    return True
+
+
+def top_names(text):
+    """The names a module's top level gives: its own and the imported ones"""
+    out = set()
+    for n in ast.parse(text).body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            out.update((a.asname or a.name).split('.')[0] for a in n.names)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                out.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+    return out
 
 
 def update_blocks(name, h, exe, check, add_syms):
@@ -209,6 +265,17 @@ def selfcheck():
     if 'unclash zed' not in (site_name_warning('zed', ['local.a', 'local.a.row']) or '') or site_name_warning('zed', ['local.a', 'local.ab']):
         print('asm2profile selfcheck: FAIL site name warning')
         return 1
+    paint = 'from .paint import recolour, colour_identity\nRECOLOUR, COLOURS = {}, 1\ndef scenery_map(z): pass\n'
+    count = 'from . import runchecks\ndef auto(): runchecks.negatives([], {})\n'
+    for what, src, old, want in (('nothing yet', {}, False, ('RECOLOUR', 'NO_SPRITES', 'runchecks.negatives')),
+                                 ('half written', {'zed.py': 'def ('}, False, ('RECOLOUR',)),
+                                 ('all but the count', {'zed.py': paint}, False, ('runchecks.negatives',)),
+                                 ('no sprites', {'zed.py': 'NO_SPRITES = True\n' + count}, False, ('name scenery_map (',)),
+                                 ('the count in its verifier', {'zed.py': paint, 'zed_verify.py': count}, False, None), ('released', {}, True, None)):
+        got = engine_names_note('zed', src, old)
+        if bool(got) != bool(want) or any(w not in got for w in want or ()):
+            print('asm2profile selfcheck: FAIL the names a new engine needs, %s: %r' % (what, got))
+            return 1
     with tempfile.TemporaryDirectory() as tmp:
         for f, text in (('a.asm', ' SAVEBIN "x_hooks.bin",0,1\n'), ('b.asm', ' INCLUDE "a.asm"\n INCLUDE "c.inc"\n SAVEBIN "x_paint.bin",0,1\n'),
                         ('p.json', '{"hooks": {"source": "a.asm"}, "paint_hooks": {"source": "b.asm"}}'), ('q.json', '{"source": 1}')):
