@@ -29,6 +29,22 @@
    "note": "unpacks a round's graphics; patched: CALL"
   },
   {
+   "name": "local.round.unpack",
+   "addr": "0xFECA",
+   "bank": 0,
+   "bytes": "cdd75b3ed2",
+   "mask": "ffffffffff",
+   "note": "the round load's CALL of the unpacker, interrupts off, A = the round (+ 0x80 its second part); patched: CALL"
+  },
+  {
+   "name": "local.unpacker",
+   "addr": "0x5BD7",
+   "bank": 5,
+   "bytes": "4fe67f57875f",
+   "mask": "ffffffffffff",
+   "note": "the unpacker itself; called by the hook"
+  },
+  {
    "name": "local.view.fade",
    "addr": "0xF2DC",
    "bank": 0,

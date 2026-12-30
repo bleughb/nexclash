@@ -10,17 +10,22 @@
 ;   load  (a round's graphics are unpacked)   no pattern holds any more; the colours are made from the game's own table
 ;   fade  (one step of the view's fade)   the sprites' colours fade with it; after the last step they are off
 ;   pad   (end of the key reading)   the Kempston pad's directions and buttons join the keys
+;   unpack (inside the load)   the figures' silhouettes are worked out (shadow_warriors_shapes.asm): the black round a figure is left out
+;         of its sprites, so that the scenery comes up to its outline
 ; Entries and exits: in the 128K ROM 1's keypad code (alt ROM image), which the game never runs. The rest: a page at slot 0 with its own
 ; stack, interrupts off (the game has them off in the plot and the copy, too; its handler's paging writes set slots 0 and 1 back).
 ; R: interrupts off: the game reads R after a HALT and after waits only (games/shadow_warriors.md); the verify leaves R out.
         DEVICE ZXSPECTRUMNEXT
 PG_HOOK EQU 26                                  ; not-address: 8K page of the hooks, at slot 0
 PG_PAT  EQU 27                                  ; not-address: the new patterns of a pass, 64 of 128 bytes, at slot 1
+PG_SHP  EQU 28                                  ; not-address: the silhouettes' code, at slot 0
+PG_MASK EQU 30                                  ; not-address: and 31: the silhouettes, 8 bytes for each cell of a stream, at slot 5
 ROM_ORG EQU 0x3900                              ; not-address: in the keypad code of the 128K's ROM 1
 HSTACK  EQU 0x2000                              ; not-address: the hooks' stack
 PATS    EQU 0x2000                              ; not-address: PG_PAT at slot 1
-SLOTOF  EQU 0x0800                              ; not-address: stream address less 0x8000 -> pattern slot, 0xFF none (0x1100 bytes)
-STREAMS EQU 0x11                                ; not-address: its pages
+SLOTOF  EQU 0x0900                              ; not-address: stream address less BASE * 256 -> pattern slot, 0xFF none
+BASE    EQU 0x81                                ; not-address: the page the first stream is in
+STREAMS EQU 0x10                                ; not-address: the streams' pages
 KEYLO   EQU 0x1900                              ; not-address: slot -> the stream address it is known by
 KEYHI   EQU 0x1980                              ; not-address: 0: none
 MARK    EQU 0x1A00                              ; not-address: slot -> the last pass that uses it
@@ -50,7 +55,41 @@ t_plot: di
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
         ld sp,HSTACK
-        jp hk_plot
+        ld a,(v_ready)
+        or a
+        jp nz,hk_plot
+        ld sp,(v_sp)                            ; no round was loaded since the start: the silhouettes are made now
+        push bc
+        push hl
+        call .now
+        pop hl
+        pop bc
+        jr t_plot
+.now:   nextreg 0x50,PG_SHP
+        ld (s_sp),sp
+        ld sp,SSTACK
+        jp mk_now
+t_unpack: push af                               ; interrupts are off
+        nextreg 0x50,PG_SHP
+        ld (s_sp),sp
+        ld sp,SSTACK
+        jp mk_open
+x_open: ld sp,(s_sp)
+        nextreg 0x50,0xFF
+        pop af
+        push af
+        call SITE_LOCAL_UNPACKER
+        pop af
+        nextreg 0x50,PG_SHP
+        ld (s_sp),sp
+        ld sp,SSTACK
+        jp mk_load
+x_made: ld sp,(s_sp)
+        nextreg 0x50,PG_HOOK
+        ld a,1
+        ld (v_ready),a
+        nextreg 0x50,0xFF
+        ret
 x_game: ld sp,(v_sp)                            ; the game's own plot of this figure: the site's own instructions
         nextreg 0x50,0xFF
         ld a,(ix+3)
@@ -236,6 +275,7 @@ v_vis:  DB 0                                    ; rows the original draws, still
 v_left: DB 0                                    ; rows of the graphic, still to come
 v_bx:   DB 0
 v_slot: DB 0
+v_ready: DB 0                                   ; 1: there are silhouettes
 v_str:  DW 0
 v_t:    DW 0, 0, 0, 0, 0, 0                     ; the times that hold for this figure
 t_norm: TIMES 110, 28, 37, 10, 219, 120
@@ -323,7 +363,8 @@ hk_plot: push bc
         ld (v_y),a
         call clear_rows
         jr .pair
-.done:  push iy                                 ; units of 4 T -> sixteenths of a line: x 72 / 256
+.done:  nextreg 0x55,HOME5
+        push iy                                 ; units of 4 T -> sixteenths of a line: x 72 / 256
         pop hl
         srl h
         rr l
@@ -345,7 +386,8 @@ hk_plot: push bc
         nextreg 0x51,0xFF
         HLIB_SPEED_OUT_A v_spd
         jp x_plot
-p_game: ld a,(v_n0)                             ; no room: what is in the list of it goes, the game draws it
+p_game: nextreg 0x55,HOME5
+        ld a,(v_n0)                             ; no room: what is in the list of it goes, the game draws it
         ld (v_n),a
         ld hl,0
         ld a,(v_spd)
@@ -523,7 +565,7 @@ put_pair: xor a
         ld l,(ix+11)
         ld h,(ix+12)
 .key:   ld a,h
-        sub 0x80
+        sub BASE
         cp STREAMS
         jp nc,.full
         push bc
@@ -639,7 +681,7 @@ give:   ld a,(v_new)
         ld a,(de)
         or a
         jr z,.new
-        sub 0x80 - (SLOTOF >> 8)
+        sub BASE - (SLOTOF >> 8)
         ld h,a
         ld (hl),0xFF
 .new:   pop hl
@@ -649,7 +691,7 @@ give:   ld a,(v_new)
         ld a,l
         ld (de),a
         ld a,h
-        sub 0x80 - (SLOTOF >> 8)
+        sub BASE - (SLOTOF >> 8)
         ld h,a
         ld (hl),e
         push de
@@ -698,7 +740,7 @@ give:   ld a,(v_new)
 ; a cell at IX -> 8 lines of 4 bytes at DE, 8 apart; DE moves on by 64
 cell:   ld a,(ix+1)
         or a
-        jr z,.none
+        jp z,.none
         ld h,a
         ld l,(ix+0)
         ld a,(ix+2)
@@ -747,6 +789,78 @@ cell:   ld a,(ix+1)
         pop af
         dec a
         jr nz,.l
+        ld l,(ix+3)                             ; what lies outside the silhouette is made transparent: 8 bytes, 1 bits
+        ld a,(ix+4)
+        sub BASE
+        ld h,a
+        add hl,hl
+        add hl,hl
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 1
+        add a,PG_MASK
+        nextreg 0x55,a
+        ld a,h
+        and 0x1F
+        or MASKW >> 8
+        ld h,a
+        xor a
+        DUP 7
+        or (hl)
+        inc l
+        EDUP
+        or (hl)
+        ret z                                   ; nothing: a cell inside the figure
+        ld a,l
+        and 0xF8
+        ld l,a
+        ld a,e
+        sub 64
+        ld e,a
+.m:     ld a,(hl)
+        or a
+        jr z,.sk
+        push hl
+        ld l,a
+        and 0xF0
+        rrca
+        rrca
+        rrca
+        call .two
+        ld a,l
+        and 0x0F
+        add a,a
+        call .two
+        pop hl
+        ld a,e
+        sub 4
+        ld e,a
+.sk:    ld a,e
+        add a,8
+        ld e,a
+        inc l
+        ld a,l
+        and 7
+        jr nz,.m
+        ret
+.two:   ld c,a
+        ld a,(bc)
+        and CLEAR * 0x11
+        ld h,a
+        ld a,(de)
+        or h
+        ld (de),a
+        inc e
+        inc c
+        ld a,(bc)
+        and CLEAR * 0x11
+        ld h,a
+        ld a,(de)
+        or h
+        ld (de),a
+        inc e
         ret
 .none:  ld b,8
         ld a,CLEAR * 0x11
@@ -860,7 +974,7 @@ hk_load: HLIB_SPEED_IN_ABC v_spd
 .l:     ld a,(de)
         or a
         jr z,.n
-        sub 0x80 - (SLOTOF >> 8)
+        sub BASE - (SLOTOF >> 8)
         ld h,a
         xor a
         ld (de),a
@@ -881,3 +995,8 @@ code_end:
 
         SAVEBIN "shadow_warriors_rom.bin",ROM_ORG,rom_end - ROM_ORG
         SAVEBIN "shadow_warriors_code.bin",0x0080,code_end - 0x0080
+
+        INCLUDE "shadow_warriors_shapes.asm"
+        ASSERT shp_end <= SSTACK - 0x100
+        DISPLAY "silhouettes end at ",/H,shp_end
+        SAVEBIN "shadow_warriors_shapes.bin",0x0080,shp_end - 0x0080

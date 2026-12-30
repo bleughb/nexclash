@@ -1,5 +1,6 @@
 """The proof of nexclash/shadow_warriors.py: beside the replay of the original the hooks run on a model of the Next, at every figure and every copy.
-The picture the build shows (the scenery without figures + the sprite layer) must be the original's, dot for dot, and nothing of the game's memory may change."""
+Every picture the build shows (the scenery without figures + the sprite layer) must be, dot for dot, the scenery alone outside the figures' silhouettes and the
+original's inside them; the silhouettes are worked out here a second time, on whole graphics (silhouette()). Nothing of the game's memory may change."""
 import collections
 
 from . import hooklib, rzx, shadow_warriors as G
@@ -8,10 +9,21 @@ from .sk import rw_simulator
 PC, SP, TT = 24, 12, 25
 S, PAGE = G.S, G.PAGE
 PLOT, COPY, MAP, LOAD, ROW = S('plotter.entry'), S('copier.entry'), S('map.cells'), S('local.round.load'), S('local.copy.row')
+UNPACK, UNPACKED, UNPACKER = S('local.round.unpack'), S('local.round.unpack') + 3, S('local.unpacker')
 MAPPED = MAP + 0x41                     # not-address: the RET of the map routine: the table is made, no figure in it
 VIEW_W, VIEW_H = 27, 14                 # cells
+HOME = {0: 0xFF, 1: 0xFF, 5: 5}         # not-address: the slots the hooks change and what the game has there
 STOP = 0x0038                           # not-address: where a hook's end is caught
 INKS = [0, 5, 0x140, 0x145, 0x28, 0x2D, 0x168, 0x16D, 0, 7, 0x1C0, 0x1CF, 0x38, 0x3F, 0x1F8, 0x1FF]           # not-address: 9-bit colours
+
+
+FRAME = 70908                           # not-address: T a frame of a 128K
+TABLES = (0x8172, 0x829E, 0x84C8, 0x85CA, 0x88D2, 0x8AE4, 0x8CC8, 0x8EB6)       # not-address: where a round's tables of graphics may be
+AS_THEY_ARE = (0x84C8, 0x8CC8)          # not-address: the tables of things: their black is their own shade, smoke and shadow
+HAND = {0x8182: (11, lambda x, y: x >= 8 or x == 7 and y >= 3), 0x8186: (11, lambda x, y: x >= 8 or x == 7 and y >= 3),       # the smoke of the flame
+        0x8192: (20, lambda x, y: True)}        # not-address: the platform on chains; graphic: its height, the cells whose black stays
+UNPACK_T = {0: 12357535, 1: 11395730, 2: 11638913, 3: 12385536, 4: 12620436, 5: 12315945, 0x80: 5635184, 0x81: 5951038, 0x82: 5938016,
+            0x83: 5635246, 0x84: 5951110, 0x85: 6188793}        # not-address: T of the game's unpacker without the 128K's memory waits, by round
 
 
 def _np():
@@ -19,12 +31,91 @@ def _np():
     return numpy
 
 
+def cells(mem, g):
+    """A graphic's stream -> (width, height, {(column, row): stream address}), None if there is none at g. mem: 64K"""
+    w, h, p, out = mem[g], mem[g + 1], mem[g + 2] | mem[g + 3] << 8, {}
+    if not (0 < w <= 17 and 0 < h <= 21 and 0x81 <= p >> 8 <= 0x90):
+        return None
+    for y in range(h):
+        x = 0
+        while x < w:
+            e = mem[p] | mem[p + 1] << 8
+            x += e & 7
+            if x < w and e >> 8:
+                out[x, y] = p
+            p, x = p + 2, x + 1
+            if x > w or e >> 15:
+                break
+    return w, h, out
+
+
+def tables(mem):
+    """{graphic: its table} of a round: a table ends where its first stream begins"""
+    out = {}
+    for b in TABLES:
+        n = (mem[b + 2] | mem[b + 3] << 8) - b
+        if 0 < n <= 96 and n % 4 == 0:
+            out.update({g: b for g in range(b, b + n, 4)})
+    return out
+
+
+def grown(a, edge):
+    """The dots of a and their eight neighbours; edge: what lies beyond the picture"""
+    np = _np()
+    q = np.pad(a, 1, constant_values=edge)
+    out = np.zeros_like(a)
+    for dy in range(3):
+        for dx in range(3):
+            out |= q[dy:dy + a.shape[0], dx:dx + a.shape[1]]
+    return out
+
+
+def sea(wall):
+    """The dots without a wall that steps up, down, left and right reach from beyond the picture"""
+    np = _np()
+    free, at = np.pad(~wall, 1, constant_values=True), None
+    now = np.zeros_like(free)
+    now[0] = True
+    while at is None or (now != at).any():
+        at = now.copy()
+        now[1:] |= at[:-1]
+        now[:-1] |= at[1:]
+        now[:, 1:] |= at[:, :-1]
+        now[:, :-1] |= at[:, 1:]
+        now &= free
+    return now[1:-1, 1:-1]
+
+
+def silhouette(mem, g, table, thin=False):
+    """A graphic -> four pictures of its dots: ink, the black that stays, all black of the original, the cells' colour bytes; None if there is none"""
+    np, c = _np(), cells(mem, g)
+    if c is None:
+        return None
+    w, h, c = c
+    ink, black, own = np.zeros((h * 8, w * 8), bool), np.zeros((h * 8, w * 8), bool), np.zeros((h * 8, w * 8), np.uint8)
+    by_hand = np.zeros((h * 8, w * 8), bool)
+    for (x, y), p in c.items():
+        q = (mem[p] | mem[p + 1] << 8) & 0x7FF8
+        at = mem[S('local.cell.attrs') + (q - S('local.cell.pictures')) // 8]
+        d = np.unpackbits(np.frombuffer(bytes(mem[q:q + 8]), np.uint8).reshape(8, 1), axis=1) == 1
+        part = np.s_[y * 8:y * 8 + 8, x * 8:x * 8 + 8]
+        black[part], own[part] = ~d, at
+        if at != 0x40:
+            ink[part] = d
+        by_hand[part] = table in AS_THEY_ARE or g in HAND and HAND[g][0] == h and HAND[g][1](x, y)
+    out = sea(grown(ink, False))
+    if thin:
+        out = grown(out, True)
+    return ink, black & (~out | by_hand), black, own
+
+
 class Next(hooklib.NextModel):
-    """hooklib's Next with slots 0 and 1, the sprites' palette and the patterns by halves"""
+    """hooklib's Next with slots 0, 1 and 5, the sprites' palette and the patterns by halves"""
 
     def __init__(self, sim, patch, rom, **k):
         self.lib = {2 * b + i: bytearray(d[PAGE * i:PAGE * (i + 1)]) for b, d in patch.extra_banks.items() for i in (0, 1)}
-        self.rom, self.slots = rom, {0: 0xFF, 1: 0xFF}
+        self.rom, self.slots = rom, dict(HOME)
+        self.lib[HOME[5]] = bytearray(PAGE)
         self.colour, self.at, self.half = [0] * 256, 0, None
         hooklib.NextModel.__init__(self, sim, **k)
 
@@ -33,7 +124,9 @@ class Next(hooklib.NextModel):
         if old == v:
             return
         now = mem[at:at + PAGE]
-        if old != 0xFF:
+        if s == 5 and old == HOME[5]:
+            self.lib[old][:] = now
+        elif old != 0xFF:
             self.lib[old][:] = now
         elif bytes(now) != self.rom[at:at + PAGE]:
             self.c['the ROM was written!'] += 1
@@ -42,7 +135,7 @@ class Next(hooklib.NextModel):
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
-        if reg in (0x50, 0x51):
+        if reg in (0x50, 0x51, 0x55):
             self.slot_to(reg - 0x50, v)
         elif reg == 0x40:
             self.at, self.half = v, None
@@ -105,6 +198,12 @@ def view(mem):
     return np.where(dots == 1, ink[:, :, None, None], paper[:, :, None, None]).transpose(0, 2, 1, 3).reshape(112, 216)
 
 
+def figure(ram, r):
+    """The figure the plotter is called for: graphic, column, row, colour byte. ram: from 0x4000 on"""
+    ix, y = (r[8] << 8 | r[9]) - 0x4000, ram[(r[8] << 8 | r[9]) + 7 - 0x4000]
+    return r[10] << 8 | r[11], ram[ix + 6], y - 256 if y & 0x80 else y, ram[ix + 3]
+
+
 def wraps(ram, r):
     """The view's cells a figure drawn past the table's right end reaches in the next row (37 cells a row, the view from the tenth on)"""
     x, w = ram[(r[8] << 8 | r[9]) + 6 - 0x4000], ram[(r[10] << 8 | r[11]) - 0x4000]
@@ -119,7 +218,8 @@ class Checker:
         self.mem = self.sim.memory
         self.next = Next(self.sim, patch, self.rom, t_line=228, lines=311)
         self.wait = patch.syms['hlib_pace_wait']
-        self.clean, self.plots, self.targets, self.most = None, 0, [], collections.Counter()
+        self.clean, self.most = None, collections.Counter()
+        self.shapes, self.where, self.drawn = {}, None, []
         self.skip_wait, self.waits, self.wrapped = True, [], set()
 
     def fail(self, k, *info):
@@ -127,19 +227,95 @@ class Checker:
         if self.c[k + '!'] <= 5:
             self.ex.setdefault(k, []).append(info)
 
-    def run(self, pc, regs, mem, stops, limit=400000):
+    def shape(self, mem, g):
+        """silhouette() of a round's graphic, made once a round. mem: 64K"""
+        if self.where is None:
+            self.where = tables(mem)
+        if g not in self.shapes:
+            self.shapes[g] = silhouette(mem, g, self.where.get(g))
+        return self.shapes[g]
+
+    def judge(self, got, clean, want, plots, wrapped, mem, *info):
+        """got: the build's picture, clean: the scenery alone, want: the original's, plots: (graphic, column, row, colour byte) of the figures in their order"""
+        np, c = _np(), self.c
+        pic, inks, m = clean.copy(), np.array(INKS), mem
+        mine, its = np.full(clean.shape, -1), np.full(clean.shape, -1)          # which figure a dot is of: by the silhouettes, by the original's cells
+        for n, (g, x, y, col) in enumerate(plots):
+            f = self.shape(m, g)
+            if f is None:
+                self.fail('a figure that is no graphic', hex(g))
+                continue
+            ink, black, old, own = f if not col & 15 else tuple(a[:, ::-1] for a in f)
+            t = np.array([m[S('local.ink.table') + (col >> 4 & 7) * 8 + i] & 7 if i else 0 for i in range(8)])[own & 7]
+            t = np.where((own & 0x40 != 0) & (t > 0), t + 8, t)
+            top, left = y * 8, (x - 10) * 8
+            a = np.s_[max(top, 0):max(min(top + ink.shape[0], 112), 0), max(left, 0):max(min(left + ink.shape[1], 216), 0)]
+            b = np.s_[a[0].start - top:a[0].stop - top, a[1].start - left:a[1].stop - left]
+            if a[0].stop <= a[0].start or a[1].stop <= a[1].start:
+                continue
+            pic[a] = np.where(ink[b], inks[t[b]], np.where(black[b], 0, pic[a]))
+            mine[a] = np.where(ink[b] | black[b], n, mine[a])
+            its[a] = np.where(ink[b] | old[b], n, its[a])
+        for col, row in wrapped:                        # what the original draws of a figure past a row's end, at the other side of the next
+            its[row * 8:row * 8 + 8, col * 8:col * 8 + 8] = 999
+        c['pictures compared'] += 1
+        c['dots compared'] += got.size
+        c['dots of figures'] += int((mine >= 0).sum())
+        c['dots of scenery the original has black'] += int(((mine < 0) & (its >= 0) & (its < 999)).sum())
+        c['dots of a figure under another one\'s black'] += int(((mine >= 0) & (its > mine) & (its < 999)).sum())
+        for k, bad in (('a picture differs from the silhouettes\'', got != pic),
+                       ('a figure\'s dot is not the original\'s', (mine >= 0) & (its == mine) & (got != want)),
+                       ('scenery without a figure is not the original\'s', (its < 0) & (got != want)),
+                       ('scenery beside a figure is not the scenery', (mine < 0) & (got != clean))):
+            if bad.any():
+                ys, xs = np.nonzero(bad)
+                self.fail(k, *info, int(bad.sum()), (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())), len(plots))
+
+    def unpack(self, regs, mem, turns=None):
+        """The round load's CALL of the unpacker, mem: the memory behind it (0x4000 on). What the patch has at the site runs; the game's own unpacker is
+        stepped over: its time at the speed the hook has set, its registers thrown away. -> the time of it all in T of 3.5 MHz"""
+        at = dict((a, new) for a, _old, new in self.patch.sites).get(UNPACK)
+        self.where, self.shapes = None, {}
+        if at is None:
+            return None
+        a, ram, sp = regs[0], bytearray(mem), regs[SP] - 2
+        ram[sp - 0x4000:sp - 0x3FFE] = UNPACKED.to_bytes(2, 'little')
+        self.skip = (UNPACKER, UNPACK_T.get(a, 6000000) if turns is None else turns)
+        t = self.next.now()
+        R = self.run(at[1] | at[2] << 8, [sp if i == SP else v for i, v in enumerate(regs)], ram, {UNPACKED}, 30000000)
+        self.skip, took = None, self.next.now() - t
+        want = bytearray(ram)
+        src, n = S('local.round.source') - 0x4000, 200          # the game's next instructions put these back, too
+        want[src:src + n] = ram[S('local.tile.pool') - 0x4000:S('local.tile.pool') - 0x4000 + n]
+        self.same('unpack', want, sp + 2)
+        if R[SP] != sp + 2 or list(R[8:12]) != [0x5A] * 4 or list(R[16:24]) != [0xA5] * 8:
+            self.fail('unpack: registers', hex(R[SP]), list(R[8:12]), list(R[16:24]))
+        self.c['unpack'] += 1
+        return took
+
+    def run(self, pc, regs, mem, stops, limit=4000000):
         """The build's code from pc on the game's memory -> its registers and where it stopped"""
         m, sim, R = self.mem, self.sim, self.sim.registers
+        self.next.real = self.next.now()
         m[0x4000:] = mem
         for i in range(26):
             R[i] = regs[i]
         R[PC] = pc
-        ops, n, wait = sim.opcodes, 0, self.wait
+        ops, n, wait, skip = sim.opcodes, 0, self.wait, getattr(self, 'skip', None)
         self.next.t_last = R[TT]
         while True:
             p = R[PC]
             if p == wait and self.skip_wait and self.next.slots[0] == G.HOOK_PAGE:         # the wait itself: noted and left out
                 self.waits.append(R[6] << 8 | R[7])
+                R[PC] = m[R[SP]] | m[R[SP] + 1] << 8
+                R[SP] += 2
+                continue
+            if skip and p == skip[0]:
+                R[TT] += skip[1]
+                for i in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
+                    R[i] = 0x5A
+                for i in range(16, 24):
+                    R[i] = 0xA5
                 R[PC] = m[R[SP]] | m[R[SP] + 1] << 8
                 R[SP] += 2
                 continue
@@ -150,13 +326,12 @@ class Checker:
             if n > limit:
                 self.fail('a hook does not end', hex(pc), hex(R[PC]))
                 break
-        self.c['most instructions'] = max(self.c['most instructions'], n)
         return R
 
     def same(self, what, mem, sp):
         """Nothing of the game's memory is changed but the stack's dead bytes"""
-        if self.next.slots != {0: 0xFF, 1: 0xFF}:
-            self.fail(what + ': a page is left in slot 0 or 1', dict(self.next.slots))
+        if self.next.slots != HOME:
+            self.fail(what + ': a page is left in a slot', dict(self.next.slots))
         if self.next.nr[7]:
             self.fail(what + ': the speed is not given back', self.next.nr[7])
         now = self.mem[0x4000:]
@@ -171,10 +346,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
     k = Checker(patch, collect)
     y, c = patch.syms, k.c
     fr = [0]
-    sig = {PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3]}
+    sig = {PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3],
+           UNPACK: G.T.expected('local.round.unpack')[:3], UNPACKED: G.T.expected('local.round.unpack')[3:5] + b'\xed'}
+    call = [None]
     np = _np()
     rev = S('local.mirror.table') + 0x90
-    k.on = first == 0
+    k.on, k.late = first == 0, []
 
     def on(pc, sim):
         m, r = sim.memory, sim.registers
@@ -191,7 +368,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
                 k.same('load', ram, r[SP])
                 c['load'] += 1
             return
+        if pc == UNPACK:
+            call[0] = list(r), fr[0] * FRAME + r[TT]
+            return
         if not k.on:
+            return
+        if pc == UNPACKED:
+            took = k.unpack(call[0][0], bytearray(m[a] for a in range(0x4000, 0x10000)))
+            if took is not None:
+                late = (took - (fr[0] * FRAME + r[TT] - call[0][1])) / 228
+                k.late.append(late)
+                if abs(late) > 200:                     # less than a frame in two to four seconds
+                    k.fail('a round\'s load takes another time', fr[0], '%.0f lines' % late)
             return
         if not c['load'] and not c['load at the start']:        # a recording that begins behind the load: the build has been through it
             ram = bytearray(m[a] for a in range(0x4000, 0x10000))
@@ -200,11 +388,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
             c['load at the start'] += 1
         if pc == MAPPED:
             k.clean = view(bytes(m[a] for a in range(0x10000)))
-            k.plots, k.wrapped = 0, set()
+            k.drawn, k.wrapped = [], set()
             return
         ram = bytearray(m[a] for a in range(0x4000, 0x10000))
         if pc == PLOT:
-            k.plots += 1
+            k.drawn.append(figure(ram, r))
             k.wrapped |= wraps(ram, r)
             ret = m[r[SP]] | m[r[SP] + 1] << 8
             R = k.run(y['t_plot'], r, ram, {ret, PLOT + 4})
@@ -233,17 +421,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
             c['copy'] += 1
             if k.clean is not None and fr[0] >= first:
                 lay = k.next.layer()
-                got, want = np.where(lay >= 0, lay, k.clean), view(bytes(m[a] for a in range(0x10000)))
-                for col, row in k.wrapped:              # what the original draws of a figure past a row's end, at the other side of the next
-                    got[row * 8:row * 8 + 8, col * 8:col * 8 + 8] = want[row * 8:row * 8 + 8, col * 8:col * 8 + 8]
                 c['pictures where the original wraps a figure round'] += bool(k.wrapped)
-                bad = int((got != want).sum())
-                c['pictures compared'] += 1
-                c['dots compared'] += got.size
                 c['sprite dots'] += int((lay >= 0).sum())
-                if bad:
-                    ys, xs = np.nonzero(got != want)
-                    k.fail('a picture differs', fr[0], bad, (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())), k.plots)
+                now = bytes(m[a] for a in range(0x10000))
+                k.judge(np.where(lay >= 0, lay, k.clean), k.clean, view(now), k.drawn, k.wrapped, now, fr[0])
 
     def frame(_s):
         fr[0] += 1
@@ -258,6 +439,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
         if a.endswith('!') and 'shown pattern' not in a:
             c[a] += v
     c['most sprites'], c['most new patterns'] = k.most['sprites'], k.most['patterns']
+    if k.late:
+        k.ex['loads: lines later than the original'] = [round(v) for v in k.late]
     verify.last = k
     return (c, k.ex, k.states) if collect else (c, k.ex)
 

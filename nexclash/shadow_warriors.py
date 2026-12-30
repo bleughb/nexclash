@@ -13,10 +13,11 @@ T = sitetable.load(GAME)
 S = T.site
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                                           # not-address: a Next memory page
-ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 27              # not-address: Next pages (the asm's)
+ALT_PAGE, HOOK_PAGE, PAT_PAGE, SHAPE_PAGE, MASK_PAGE = 24, 26, 27, 28, 30     # not-address: Next pages (the asm's); MASK_PAGE and the next
 ZEROS, REGS_ROM = 0x3C98, 0x3CCD                        # not-address: zeros of the 128K's ROM 1 from here on; the start-up's registers in them
 KEYPAD = 0x386E                                         # not-address: from here to those zeros ROM 1 has its keypad code, never run here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
+         'local.round.unpack': (0xCD, 't_unpack', 3),
          'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3), 'local.pause.call': (0xD4, 't_pause', 3)}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,12 +44,15 @@ class Patch:
     tail_addr = S('local.tile.pool')    # the start-up's tail: the plotter writes there before it reads; the bytes under the stack are code
     max_tail = 128
 
-    def __init__(self, prof=None, poke=None, unhook=()):
-        """poke: {(label, offset): bytes}, unhook: sites left alone (planted faults)"""
+    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False):
+        """thin: the figures without their outlines. poke: {(label, offset): bytes}, shape_poke: the same in the silhouettes' page, unhook: sites left
+        alone (planted faults)"""
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.rom_code, self.code = bytes.fromhex(h['rom']), bytes.fromhex(h['code'])
+        self.rom_code, self.code, self.shapes = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'shapes'))
+        if thin:
+            shape_poke = {('s_thin', 0): b'\x01', **(shape_poke or {})}
         self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for n, (op, label, size) in SITES.items() if n not in unhook]
         self.extra_banks = {}
@@ -67,8 +71,13 @@ class Patch:
                 high[a - PAGE:a - PAGE + len(v)] = v
             else:
                 page[a:a + len(v)] = v
-        self.page, self.hook_page = bytes(high), bytes(page)
-        self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE)}
+        shapes = bytearray(PAGE)
+        shapes[y['s_sp']:y['s_sp'] + len(self.shapes)] = self.shapes
+        for (label, off), v in dict(shape_poke or {}).items():
+            shapes[y[label] + off:y[label] + off + len(v)] = v
+        self.page, self.hook_page, self.shape_page = bytes(high), bytes(page), bytes(shapes)
+        self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE),
+                            SHAPE_PAGE // 2: self.shape_page + bytes(PAGE), MASK_PAGE // 2: bytes(2 * PAGE)}
 
     def apply(self, snap):
         if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
