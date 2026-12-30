@@ -250,6 +250,12 @@
    "note": "not 0: it is there"
   },
   {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x7861",
+   "note": "zero bytes the game never uses: the hooks' entries and variables"
+  },
+  {
    "name": "local.scratch.stub",
    "kind": "value",
    "value": "0x7861",
