@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, startpics, tailplace
+from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, startauto, startpics, tailplace
 
 GAME = 'rampage'
 T = sitetable.load(GAME)
@@ -150,10 +150,11 @@ class Art:
         for n, _k in prof['pictures']:
             self.planes[n], self.cells[n] = planes(get, n), cells(get, n)
             self.w[n] = self.cells[n][0]
-        self.patterns, self.key, self.owner, self.at, self.steps, self.boxes = [], {}, {}, {}, [], {}
+        self.patterns, self.key, self.owner, self.at, self.steps, self.boxes, self.closed = [], {}, {}, {}, [], {}, {}
         # the 1-bit planes, one behind the other: the groups are laid together from them
         self.plane_at, data = {}, bytearray()
-        for n in self.planes:
+        used = {n + 64 * m for g in prof['groups'] for n in [g[0]] + [q[0] for q in g[1:]] for m in range(3)}      # not-address: monsters
+        for n in [n for n, k in prof['pictures'] if n in used or k in BAR_KINDS]:
             size = 2 * sum(p.size for p in self.planes[n]) // 16
             if len(data) % PAGE + size > PAGE:
                 data += bytes(-len(data) % PAGE)
@@ -191,6 +192,9 @@ class Art:
             body[z] |= b
             ink[z] = (ink[z] & ~b) | i
         pic = look(body, ink, kind in PLAIN_KINDS)
+        bare = [(int(x), int(y)) for y, x in zip(*np.nonzero(body & ~ink & _near(~body) & (pic > 0)))]
+        if len(bare) <= startauto.FEW:          # so few dots of an edge without a line: fewer steps, and those dots by their places
+            self.closed[name] = bare
         for c, k in enumerate(inks or ()):
             if k:
                 z = slice(None), slice(8 * c - x0, 8 * c - x0 + 8)
@@ -218,7 +222,7 @@ class Art:
                     raise ValueError('%s: a part of it is the same pattern as in %s: paint it there' % (name, self.owner[key]))
                 spots.append((x + x0, y + y0, self.key[key]))
         self.at[name], self.boxes[name] = ('at', spots), own
-        self.steps.append((name, kind, [(n, dx - x0, dy - y0) for n, dx, dy in parts], inks, x0, w, h, new))
+        self.steps.append((name, kind, [(n, dx - x0, dy - y0) for n, dx, dy in parts], inks, x0, y0, w, h, new))
 
     def table(self, prof, figs):
         """The page the hooks read (asm: LISTS)"""
@@ -265,65 +269,88 @@ class Art:
 
 
 def recipe(art, outline=True):
-    """The same planes and patterns as steps for the start-up (startpics.py)"""
+    """The same planes and patterns as steps for the start-up (startpics.py). A picture alone is dressed where it is read; only those that
+    stand in a group or in front of a bar leave their planes behind, and of a group only what is no other figure's is worked out."""
     r = startpics.Recipe()
-    ink, body = 1, 2
-    for n, (w, h, data, mask) in art.cells.items():
-        r.mark()
-        r.size(8 * w, 8 * h)
-        for bit, have, invert in ((ink, data, False), (body, mask, True)):
-            ats = [(a, c % w * 8, c // w * 8, 0xFF) for c, a in enumerate(have) if a is not None]
-            if ats:
-                r.read(bit, ats[0][0], 1, 8, x=ats[0][1], y=ats[0][2], invert=invert, again=ats[1:])
-        for c in range(w * h):
-            if data[c] is not None and mask[c] is None:
-                r.box(c % w * 8, c // w * 8, 8, 8, body)
-        r.piece('body', lambda q: q.map({ink: ink | body}))
-        at, size = art.plane_at[n], w * 8 * h
-        for bit, off in ((body, at), (ink, at + size)):
-            r.pack(bit, PLANE_PAGE // 2 + off // RAM, off % RAM, w, 8 * h)
+    line = OUTLINE if outline else 0
     r.dest(PAT_PAGE // 2)
 
-    def dressed(q):                             # 1 paper, 2 ink, 4 nothing
+    def quick(q):                               # 1 paper, 2 ink, 4 nothing: an edge of paper has a line beside it
+        q.near(4, 6, 8)                         # paper at the edge: not shown
+        q.near(12, 0xFF & ~2, 64)               # not-address: a line at the edge
+        q.map({1: BODY, 2: INSIDE, 66: line}, 0)
+
+    def dressed(q):                             # and where some edge has none
         q.near(4, 6, 8)                         # paper at the edge
         q.near(2, 6, 16)                        # paper beside a line
-        q.map({9: 32, 17: 1, 25: 4, 2: 2, 1: 1, 4: 4})          # an edge with no line, inside, not shown
+        q.map({9: 32, 17: 1, 25: 4})            # an edge with no line, inside, not shown
         q.near(4, 0xFF & ~2, 64)                # not-address: a line at the edge
-        q.map({1: BODY, 2: INSIDE, 32: OUTLINE if outline else 0, 66: OUTLINE if outline else 0}, 0)
-    for name, kind, parts, inks, x0, w, h, new in art.steps:
-        if not new:
+        q.map({1: BODY, 2: INSIDE, 32: line, 66: line}, 0)
+
+    def paint(name, sx=0, sy=0, w=128, h=128):
+        rows = [(8 * b - sx, y - sy, v) for (nm, y, b), v in art.cmap.items() if nm == name and any(v)]
+        if rows:
+            r.paint([q for q in rows if q[0] >= 0 and 0 <= q[1] < h])
+    for name, kind, parts, inks, _x0, _y0, w, h, new in art.steps:
+        if not new and not (len(parts) == 1 and not inks and parts[0][0] in art.plane_at):
             continue
         r.mark()
-        r.size(w, h)
-        for i, (n, x, y) in enumerate(parts):
-            cw, ch = art.cells[n][:2]
-            for k in (0, 1):
-                off = art.plane_at[n] + k * cw * 8 * ch
-                r.read(1 << 2 * i + k, (PLANE_PAGE // 2 + off // RAM, off % RAM), cw, 8 * ch, x=x, y=y)
-        # the last picture that covers a dot says what it is
-        table = {}
-        for v in range(1, 4 ** len(parts)):
-            top = max(i for i in range(len(parts)) if v >> 2 * i & 3)
-            table[v] = 2 if v >> 2 * top & 2 else 1
-        table[0] = 4
-        if inks:
-            table = {0: 0, 1: 1, 2: 2, 3: 2}
-        r.piece('laid %d%s' % (len(parts), ' bar' if inks else ''), lambda q, t=table: q.map(t))
-        if inks:
-            for c, k in enumerate(inks):
-                r.box(8 * c - x0, 0, 8, h, 16 * (k + 1))
-            plain = kind in PLAIN_KINDS
-            if not plain and not all(inks):
-                raise ValueError('a figure half in front of a bar whose outline is worked out: no steps for that')
-            r.piece('bar', lambda q: q.map(dict([(17, BODY), (18, OUTLINE)] + [(16 * (k + 1) + v, BAR[k - 1]) for k in (1, 2, 3) for v in (1, 2)]), 0))
-        elif kind in PLAIN_KINDS:
-            r.piece('plain', lambda q: q.map({1: BODY, 2: OUTLINE}, 0))
+        sx = sy = 0
+        if len(parts) == 1 and not inks:
+            n = parts[0][0]
+            cw, ch, data, mask = art.cells[n]
+            r.size(w, h)
+            for bit, have, invert in ((2, data, False), (1, mask, True)):
+                ats = [(a, 1 + c % cw * 8, 1 + c // cw * 8, 0xFF) for c, a in enumerate(have) if a is not None]
+                if ats:
+                    r.read(bit, ats[0][0], 1, 8, x=ats[0][1], y=ats[0][2], invert=invert, again=ats[1:])
+            for c in range(cw * ch):
+                if data[c] is not None and mask[c] is None:
+                    r.box(1 + c % cw * 8, 1 + c // cw * 8, 8, 8, 1)
+            r.piece('body', lambda q: q.map({0: 4, 3: 2}))
+            if n in art.plane_at:
+                for k, bit in enumerate((3, 2)):
+                    off = art.plane_at[n] + k * cw * 8 * ch
+                    r.pack(bit, PLANE_PAGE // 2 + off // RAM, off % RAM, cw, 8 * ch, x=1, y=1)
+            if not new:
+                continue
         else:
-            r.piece('dressed', dressed)
-        painted = [(8 * b, y, v) for (nm, y, b), v in art.cmap.items() if nm == name and any(v)]
-        if painted:
-            r.paint(painted)
-        r.cut(new)
+            # the new patterns, two lines and a cell round them
+            sx, sy = max(min(x for x, _y in new) - 9, 0), max(min(y for _x, y in new) - 2, 0)
+            w, h = min(w, max(x for x, _y in new) + 24) - sx, min(h, max(y for _x, y in new) + 18) - sy
+            r.size(w, h)
+            for i, (n, x, y) in enumerate(parts):
+                cw, ch = art.cells[n][:2]
+                c0, r0 = max(0, (sx - x + 7) // 8), max(0, sy - y)
+                c1, r1 = min(cw, (sx + w - x) // 8), min(8 * ch, sy + h - y)
+                if c0 >= c1 or r0 >= r1:
+                    continue
+                for k in (0, 1):
+                    off = art.plane_at[n] + k * cw * 8 * ch + r0 * cw + c0
+                    r.read(1 << 2 * i + k, (PLANE_PAGE // 2 + off // RAM, off % RAM), c1 - c0, r1 - r0, line=cw,
+                           x=x + 8 * c0 - sx, y=y + r0 - sy)
+            table = {0: 4}                      # the last picture that covers a dot says what it is
+            for v in range(1, 4 ** len(parts)):
+                top = max(i for i in range(len(parts)) if v >> 2 * i & 3)
+                table[v] = 2 if v >> 2 * top & 2 else 1
+            if inks:
+                if kind not in PLAIN_KINDS and not all(inks):
+                    raise ValueError('a figure half in front of a bar whose outline is worked out: no steps for that')
+                for c, k in enumerate(inks):
+                    r.box(1 + 8 * c - sx, 0, 8, h, 16 * k + 16)
+                r.piece('bar', lambda q: q.map(dict([(17, BODY), (18, OUTLINE), (19, OUTLINE)] + [
+                    (16 * (k + 1) + v, BAR[k - 1]) for k in (1, 2, 3) for v in (1, 2, 3)]), 0))
+                paint(name, sx, sy, w, h)
+                r.cut([(x - sx, y - sy) for x, y in new])
+                continue
+            r.piece('laid %d' % len(parts), lambda q, t=table: q.map(t))
+        r.piece(*(('plain', lambda q: q.map({1: BODY, 2: OUTLINE}, 0)) if kind in PLAIN_KINDS else
+                  ('quick', quick) if name in art.closed else ('dressed', dressed)))
+        bare = [(x - sx, y - sy, line) for x, y in art.closed.get(name, ()) if 0 <= x - sx < w and 0 <= y - sy < h]
+        if bare and kind not in PLAIN_KINDS:
+            r.dot(bare)
+        paint(name, sx, sy, w, h)
+        r.cut([(x - sx, y - sy) for x, y in new])
     return r
 
 
@@ -339,7 +366,7 @@ class Patch:
     uses_printer_buffer = True          # the list of a pass lies there
     keep_printer_buffer = True
     hook_page_data = b''
-    tail_addr = 0xC590                  # not-address: free bytes between the game's tables
+    tail_addr = 0x5DD8                  # not-address: zeros between the start's jump and the stack, never used
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=()):
@@ -489,7 +516,7 @@ def look_pictures(snapshot):
     def dots(a):
         np = _np()
         return {(int(x), int(y)) for y, x in zip(*np.nonzero(a))}
-    for name, _kind, parts, inks, _x0, w, h, _new in art.steps:
+    for name, _kind, parts, inks, _x0, _y0, w, h, _new in art.steps:
         np = _np()
         body, ink, pic = np.zeros((h, w), bool), np.zeros((h, w), bool), art.boxes[name]
         for n, x, y in parts:

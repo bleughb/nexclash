@@ -444,7 +444,7 @@ class Scene:
         self.m[self.sp:self.sp + 2] = b'\x00\x60'       # not-address: made-up caller of the case
 
     def go(self, pc, a=0, b=0, c=0, speed=None):
-        R = [0x55] * 29
+        R = [0x41 + 3 * i for i in range(29)]           # each register its own value
         R[0], R[2], R[3], R[12], R[14], R[15], R[24], R[25] = a, b & 255, c & 255, self.sp, 0x3F, 0x22, pc, 0       # not-address: I, R
         R[26], R[27], R[28] = 1, 1, 0
         self.chk.step(pc, R, bytes(self.m), speed)
