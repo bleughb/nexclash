@@ -56,7 +56,7 @@ The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of
 - Lives and energy: drawn behind 0xDBFE from the attributes the game has set (0x58A2, 0x58E2).
 - Fade (0xF2DC): both palettes x step / 7; the letters' too.
 - The game's own picture goes on underneath, unseen: its time stays, and what it reads there.
-- Pace in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same: see the table's last line in the proof. Measured with every line off against Painted scenery, 120 updates each.
+- Pace in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same. Frames for 120 updates, every line off against Painted scenery: round 2 from frame 12,000: 723 and 722, from 18,000: 687 and 687; round 5 from 58,780: 959 and 959, from 58,820: 939 and 940.
 - Proof (shadow_warriors_painted_check.py): over the recording every picture is compared with one worked out from the paintings, the panel and the texts with what the game's own screen says; memory and registers behind each hook as for the other build.
 
 ## Cheats (each run in OverSpec against a run without it)
