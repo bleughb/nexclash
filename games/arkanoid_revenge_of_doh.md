@@ -1,5 +1,7 @@
 # Arkanoid - Revenge of Doh (128K, bat-and-ball brick breaker with enemies and capsules)
 
+Techniques: `patch.figure-glide`, `patch.restore-speed`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 (the build). Inputs: arkanoid_revenge_of_doh.z80, the recording's own start state (the game itself, behind its start-up code), and arkanoid_revenge_of_doh.rzx, 111,625 frames. The published file is a BASIC loader with the code in memory, paused before the game's entry; the engine takes the started game only. Files: asm/arkanoid_revenge_of_doh_hooks.asm, nexclash/arkanoid_revenge_of_doh.py, docs/sites/arkanoid_revenge_of_doh.json.
 

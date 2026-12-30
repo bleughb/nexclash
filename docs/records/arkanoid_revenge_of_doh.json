@@ -1,0 +1,135 @@
+{
+ "name": "arkanoid_revenge_of_doh",
+ "game": "Arkanoid - Revenge of Doh (128K)",
+ "doc": "arkanoid_revenge_of_doh.md",
+ "engine": "arkanoid_revenge_of_doh",
+ "reference": "arkanoid_revenge_of_doh",
+ "inputs": {
+  "snapshot": {
+   "name": "arkanoid_revenge_of_doh.z80",
+   "md5": "c2209def0f4d1df000df4a32f76bdb84",
+   "path": "arkanoid_revenge_of_doh/arkanoid_revenge_of_doh.z80",
+   "note": "the state at the recording's start (the started game), as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "arkanoid_revenge_of_doh.rzx",
+    "md5": "87b4ee67119b528fe652ad70453fcf78",
+    "path": "arkanoid_revenge_of_doh/arkanoid_revenge_of_doh.rzx",
+    "role": "verify: the whole game played by a person, 33 rounds with both boss rounds (111,625 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "arkanoid_revenge_of_doh"
+ ],
+ "own_modules": [
+  "arkanoid_revenge_of_doh"
+ ],
+ "data": [
+  "asm/arkanoid_revenge_of_doh_hooks.asm",
+  "docs/profiles/arkanoid_revenge_of_doh.json",
+  "docs/sites/arkanoid_revenge_of_doh.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "arkanoid_revenge_of_doh.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: the recording played on the original and on the game with its figures' pictures emptied, memory and picture compared behind the last figure of every pass; every hook beside the original's code on a model of the beam; made-up passes with every kind of figure; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "arkanoid_revenge_of_doh.nex",
+   "md5": "17b38a28a1806e59630a308b61538c60"
+  },
+  "sprites": {
+   "file": "arkanoid_revenge_of_doh_sprites.nex",
+   "md5": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Arkanoid - Revenge of Doh (128K)",
+  "engine_col": "arkanoid_revenge_of_doh (arkanoid_revenge_of_doh.md)",
+  "build": "arkanoid_revenge_of_doh_sprites.nex (bat, balls, creatures, capsules, lasers and sliding bricks as sprites over the unchanged field, 50 steps a second)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:arkanoid_revenge_of_doh"
+ ],
+ "techniques": [
+  {
+   "application": "arkanoid_revenge_of_doh.steps",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "every figure: half its step at the plot, half behind the next pass's wait",
+   "phases": []
+  },
+  {
+   "application": "arkanoid_revenge_of_doh.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "arkanoid_revenge_of_doh.r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R given back exactly by every hook: the game times its tune with it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every pass of the verify",
+   "result": "a pass ends its drawing at 23,000 T of its second frame (median); the hooks add under 800 T a figure"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording with the figures' pictures emptied",
+   "result": "every byte of memory outside the screen and the pictures stays the original's at every pass: nothing reads figure pixels"
+  },
+  "decision": "sprites from the plotters' own arguments, the plotters kept running on emptied pictures",
+  "next_experiment": "hardware: even steps, nothing left behind between rounds"
+ },
+ "built_from": {
+  "sources": "a79696d2351e49ef",
+  "outputs": {
+   "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+  }
+ },
+ "results": [
+  {
+   "application": "arkanoid_revenge_of_doh.steps",
+   "check": "the composed picture (screen and sprites) against the original's screen behind the last figure of every pass; no sprite changed under the beam",
+   "scope": "the recording",
+   "evidence": "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "12b5dbed"
+  }
+ ]
+}
