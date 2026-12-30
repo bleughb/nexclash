@@ -1605,14 +1605,15 @@ def _player_colour_answered(ctx, ans):
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
+    where = 'docs/stages/ALPHA.md "A1"' if _is_alpha(ctx['run']) else 'docs/stages/A1.md step 3'
     bad = not_user(ans)
     if bad:
         raise Need('the `Approved:` line says "%s": that is not the user\'s answer to the design question. Send them the question '
-                   '(docs/stages/A1.md step 3) and wait; silence, "keep going" or a standing instruction is no answer. Then write '
-                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % bad)
+                   '(%s) and wait; silence, "keep going" or a standing instruction is no answer. Then write '
+                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % (bad, where))
     if not approved_ok(ans):
-        raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
-                   'in the Patch plan of games/%s.md. Never decide it yourself%s' % (ctx['slug'], '. Show them %s with it' % ctx['player_sheet']
+        raise Need('the ONE design question is the user\'s (%s): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
+                   'in the Patch plan of games/%s.md. Never decide it yourself%s' % (where, ctx['slug'], '. Show them %s with it' % ctx['player_sheet']
                                                                                       if ctx.get('player_sheet') else ''))
     if not _is_alpha(ctx['run']):                    # an alpha's one question holds its colours; no sheet was shown
         _player_colour_answered(ctx, ans)
