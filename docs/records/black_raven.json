@@ -238,12 +238,12 @@
  },
  "checked": {
   "deps": {
-   "asm/black_raven_hooks.asm": "3262f40d4dc38d16",
+   "asm/black_raven_hooks.asm": "6f6d56cf45910871",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/black_raven.json": "e07bb7f1ec5b4f65",
    "docs/profiles/diskcard.json": "b11d80ff5f6c38f2",
    "docs/profiles/sdsave.json": "2ad968210a75281c",
-   "docs/sites/black_raven.json": "d4ca5b1318a796b9",
+   "docs/sites/black_raven.json": "61fe5e6c4b811f6b",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -330,7 +330,7 @@
    "recipe": "225524472a861a05",
    "proof": "98171d0fd0b444f8",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "a4c53ae39c45427c"
+   "dispatch": "d8cce68a4758a6ca"
   },
   "date": "2026-12-30",
   "accepted": "black_raven",
