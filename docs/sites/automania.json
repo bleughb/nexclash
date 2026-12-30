@@ -1,6 +1,7 @@
 {
  "game": "automania",
  "machine": "128K",
+ "also_machines": ["48K"],
  "edition_of": null,
  "sites": [
   {

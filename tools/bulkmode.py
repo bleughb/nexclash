@@ -2565,16 +2565,22 @@ def _ends(ink):
     return {(x, y) for x, y in ink if (x - 1, y) not in ink or (x + 1, y) not in ink}
 
 
+BODY_OFF = 8                 # dots of an engine's picture that a side of the screen may cut off
+
+
 def _known_bodies(shot, part, pictures):
     """The body pixels of the engine's own pictures (look_pictures(): name, ink, body; either way round) that stand in a part of several figures or of
     one: only where the ORIGINAL's screen shows the picture: SHOWN of its row ends and IN_PLACE of its ink (a figure in front may hide some), on the
-    build's sprite. Not believed where the original shows scenery inside the body. -> set of pixels"""
+    build's sprite. A side of the screen may cut the picture (feet below the last row): what is on the screen counts, SHOWN is of the whole picture.
+    With the game's own mask (5th of a picture) all it covers counts, its rim too: the original draws there itself, so a line there fills no gap.
+    Not believed where the original shows scenery inside the body. -> set of pixels"""
     import numpy as np
     before, after, out = shot['before_scr'], shot['after_scr'], set()
     x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
     drawn = {(x, y) for x in range(max(0, x0), min(255, x1) + 1) for y in range(max(0, y0), min(191, y1) + 1) if _bit(before, x, y)}
     ends = np.array(sorted(_ends(drawn))).reshape(-1, 2)
-    for _, ink, body in (q[:3] for q in pictures) if len(ends) else ():
+    x0, y0, x1, y1 = x0 - BODY_OFF * (x0 <= 0), y0 - BODY_OFF * (y0 <= 0), x1 + BODY_OFF * (x1 >= 255), y1 + BODY_OFF * (y1 >= 191)
+    for _, ink, body, *mask in pictures if len(ends) else ():
         for turn in (1, -1):
             ink_, body_ = ({(turn * x, y) for x, y in s} for s in (ink, body))
             if len(ink_) < INK_LEAST:                    # an all black or an empty picture tells nothing
@@ -2589,7 +2595,7 @@ def _known_bodies(shot, part, pictures):
             votes = np.bincount(j[ok] * nx + i[ok], minlength=1)
             for k in np.flatnonzero(votes >= SHOWN * len(mine)):
                 dx, dy = int(k) % nx + ax, int(k) // nx + ay
-                at, whole = {(x + dx, y + dy) for x, y in ink_}, {(x + dx, y + dy) for x, y in body_}
+                at, whole = ({q for q in ((x + dx, y + dy) for x, y in s) if _on(q)} for s in (ink_, body_ | {(turn * x, y) for x, y in (mask[1] if len(mask) > 1 else ())}))
                 if len(at & drawn) < IN_PLACE * len(at) or len(at.intersection(part)) < IN_PLACE * len(at):
                     continue
                 behind = [q for q in whole - at if _on(q) and _bit(after, *q)]
@@ -5671,6 +5677,25 @@ def selfcheck():
     got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('empty', set(), set()), ('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
                                                                               (maskd, [('other', {(x, y) for x, y in ring_ if (x + y) % 5}, whole_)]))]
     want(got == [whole_, set(), whole_ - cut_, set()], 'the body of a picture the engine names: %r' % [len(g_) for g_ in got])
+    # the same picture with its last rows below the screen (wwf_wrestlemania's feet): known all the same; with half of it off the screen it is not
+    got = []
+    for low_ in (3, 14):
+        down_ = 191 + low_ - max(y for _, y in whole_)
+        ring2_, whole2_ = ({(x, y + down_) for x, y in set_ if y + down_ < 192} for set_ in (ring_, whole_))
+        feet_ = bytearray(6912)
+        for x, y in ring2_:
+            setbit(feet_, x, y, 1)
+        got.append(_known_bodies(gapshot(feet_, fills['fixed']), dict.fromkeys(whole2_, (0, 0, 0)), [('box', ring_, whole_)]) == whole2_)
+    want(got == [True, False], 'a picture whose last rows are below the screen: %r' % got)
+    # the game's own mask has a rim: a line there is known with the mask; without it at most half (a picture may lie a dot off); not where the original shows the scenery's ink through it
+    rim_ = {(x + i, y + j) for x, y in whole_ for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - whole_
+    thru_ = bytearray(maskd)
+    for x, y in rim_:
+        setbit(maskd, x, y, 0)
+        setbit(thru_, x, y, _bit(dots, x, y))
+    q_ = ('box', ring_, whole_, ring_, whole_ | rim_)
+    got = [_known_bodies(gapshot(o_, fills['fixed']), dict.fromkeys(whole_ | rim_, (0, 0, 0)), [p_]) & rim_ for o_, p_ in ((maskd, q_), (maskd, q_[:3]), (thru_, q_))]
+    want(got[0] == rim_ and len(got[1]) <= len(rim_) // 2 and not got[2], 'the rim of the game\'s own mask: %r of %d' % ([len(g_) for g_ in got], len(rim_)))
     two, gap2 = bytearray(dots), {(x, y) for x in range(84, 92) for y in range(82, 86)}       # two gaps filled: item h names both
     for x, y in body_ - gap2:
         setbit(two, x, y, 1)
