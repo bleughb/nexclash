@@ -1,0 +1,156 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "what": "draws 'when' leaves out erases: design data never says when a sprite goes off",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprite hidden at erase, shown at draw: flea torn (JNext frame 4260)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "faults d on figures that never overlap reads NOT NOTICED",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "faults d reads NOT NOTICED where figures never share a dot",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "free 0x5D2B-0x5DAA is the running BASIC loader in the Quicksilva .z80: game dies",
+   "state": "counted",
+   "cause": "free proven on a start state taken after the loader",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "HOOK-PATCH-OVERLAP",
+   "fatal": true,
+   "what": "JP at 0xB1D0 swallowed 0xB1D2, a loop's target",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "INPUT-WRONG",
+   "fatal": true,
+   "what": "release to build is not named (design names recordings only)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "PACE-TOO-FAST",
+   "fatal": true,
+   "what": "\"write nothing\" instead of blank would cut a pass by about 45%: game much faster",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "fatal": true,
+   "what": "scroll takes 2.4 frames; a sprite moved at entry leads its row by a cell",
+   "state": "counted",
+   "cause": "no moment given for the sprite move",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "A-COLOUR",
+   "what": "the flea's face and the dragon's wing lines vanished; they are the cells' paper and are black. Sign: the contact sheet shows a blob; cost: one rebuild.",
+   "state": "counted",
+   "evidence": "games/bugaboo_the_flea.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "each LDI counts BC down; the right shift moved the wrong rows; cost: one run.",
+   "state": "counted",
+   "evidence": "games/bugaboo_the_flea.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the flea stands inside the dragon's box for long stretches and one cell writer makes the later figure cut the earlier: compare those cells apart, and use a second recording without the cheat.",
+   "state": "counted",
+   "evidence": "games/bugaboo_the_flea.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "the JP at 0xB1D0 took the LD E,0 at 0xB1D2, the cave draw's row loop target; rows ran on for 256 columns, 48 frames more at the start of play. Sign: R differs at the first flea draw in the divergence check; verify and unit cases stopped where the hook ends; cost: one precheck.",
+   "state": "counted",
+   "evidence": "games/bugaboo_the_flea.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F14",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "147.7k T for a shift that takes 181k T on a 48K; the build scrolled 1.17 times as fast in JNext. Count the ULA's waits, or time it in JNext.",
+   "state": "counted",
+   "evidence": "games/bugaboo_the_flea.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  }
+ ]
+}

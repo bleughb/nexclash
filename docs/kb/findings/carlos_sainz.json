@@ -1,0 +1,85 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "a jump of the camera left the old view up for good: the last step has to show view B itself, not A plus nothing. The recording never jumps.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "fatal": true,
+   "what": "the build that first passed B2 (a76846e1) could still hang, about once in 1,000 pauses longer than four seconds: the 16-bit line clock goes round, and a length below the road's own time became negative. Found by asking what the clock shows after a very long wait; every check had passed.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "fatal": true,
+   "what": "the first build hung after a pause: the time spent waiting for a key was priced as the game's work and the wait for it never ended. The recording never pauses and no toolkit check does; found by pressing the pause key on an emulator beside the original.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "START-KEYS",
+   "fatal": true,
+   "what": "the build that passed B2 second (af64e416) could not leave the pause with the pause key: what followed the pause was made shorter, the keys were read again while the key was still down, and the game paused again. An independent tester found it; every check had passed, because none tapped a key.",
+   "state": "counted",
+   "evidence": "games/carlos_sainz.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

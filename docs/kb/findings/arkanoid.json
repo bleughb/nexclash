@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "version": "1.1",
+   "stage": "released",
+   "what": "hooks in 0x38xx-0x3Fxx; the original reads $FF there (erase at 0x8A47, alien below screen)",
+   "state": "counted",
+   "evidence": "games/arkanoid.md: 1.1",
+   "cause": "hook code placed in ROM space the game reads",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 released before this was found by the ROM path check; never seen in play"
+   }
+  }
+ ]
+}

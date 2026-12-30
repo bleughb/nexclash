@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "three_weeks: blit attribute range, 48K tile entry differs, front check on wrong buffer, wrong profile signature (nothing noticed)",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Lessons L50",
+   "cause": "port from 128K engine",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "negative controls never caught or wrongly declared unreached (dun_darach, marsport, three_weeks)",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Lessons L55",
+   "cause": "control chosen without reading the path",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "full run failed on front check reading original buffer",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Friction L70",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook kept page in D across LDIR; lost IX/IY/alt set calling game copier; hooks read own JP operand (kokotoni, turbo, wheelie)",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Lessons L51",
+   "cause": "register/operand assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "LF/CRLF rewritten by asm2profile and sed",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Lessons L59",
+   "cause": "Windows text mode",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "site names broke vocabulary rule",
+   "state": "counted",
+   "evidence": "games/three_weeks_in_paradise.md Lessons L49",
+   "cause": "names from other port",
+   "despite": "rule"
+  }
+ ]
+}

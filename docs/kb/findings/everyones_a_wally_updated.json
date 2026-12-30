@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/everyones_a_wally_updated.md Friction L253",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "R read listed from byte scan straddling two instructions",
+   "state": "counted",
+   "evidence": "games/everyones_a_wally_updated.md Lessons L239",
+   "cause": "byte scan",
+   "despite": "none"
+  }
+ ]
+}

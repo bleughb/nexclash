@@ -1,0 +1,115 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "B1's ink under each tile's middle matched 78.3% of figure pixels; 40% of figures span more than one ink at a moment (white / bright white rooms); the box rule (one ink, else white) matches 78.9% and follows standing answer 4; cost one probe run; earlier sign: rooms mixing bright and plain cells.",
+   "state": "counted",
+   "evidence": "games/rex.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "B3's first finish proof (5 windows of 400-500 frames) failed the engine's auto: the window-hide control needs a hide state, which only window 1 holds, and auto required one per recording; the colour check counted a sprite of a figure wholly outside the copier window (no pixel shown, MULTI_INK); the first stale-cache control (hit test on the address only) bit in 18 of 9671 commits, since ",
+   "state": "counted",
+   "evidence": "games/rex.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "retries: [local: negatives reach the plotter late] B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.",
+   "state": "counted",
+   "evidence": "games/rex.md Friction",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the old note called it a per-shot list; name routines from their gate, not their data shape.",
+   "state": "counted",
+   "evidence": "games/rex.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "B1's commit expanded every tile from the 1-bit graphic each pass (19,471 T a commit, emulator pace 0.887); earlier sign: the replay's 7% estimate (the emulator showed 12.7%). worked: a set-associative cache over all 128 4-bit slots keyed by graphic address and tile (3.8% misses, no slot on show overwritten), commit 4,700 T, pace 0.961; proven by old and new hooks from the same states ove",
+   "state": "counted",
+   "evidence": "games/rex.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/rex.md Friction",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-20",
+   "by": "look",
+   "class": "START-KEYS",
+   "what": "reading the menu code gave `4 then 0` and missed the Y/N confirm prompt; the look pictures (the title with \"CONFIRM SINCLAIR Y/N\" at every moment) showed it; earlier sign: identical before/after pictures at all four moments.",
+   "state": "counted",
+   "evidence": "games/rex.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/rex.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/rex.md Friction",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/rex.md Friction",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

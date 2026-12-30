@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook kept page in D across LDIR; lost IX/IY/alt set calling game copier; hooks read own JP operand (kokotoni, turbo, wheelie)",
+   "state": "counted",
+   "evidence": "games/turbo_the_tortoise.md Lessons L128",
+   "cause": "register/operand assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/turbo_the_tortoise.md Lessons L123",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "recording does not hold the file; A0 dropped person's recording (128K banks)",
+   "state": "counted",
+   "evidence": "games/turbo_the_tortoise.md Lessons L125",
+   "cause": "proof counted only 48K view",
+   "despite": "none"
+  }
+ ]
+}

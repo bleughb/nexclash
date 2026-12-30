@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from nexclash import overspec                              # noqa: E402
 
-STEP = 50                                                  # frames between pictures
+STEP = 37                                                  # frames between pictures: shares no period with the keys (25 each), or two opposite ones show one place
 HOLD, GAP = 20, 5                                          # frames a play key is held, and the pause after it
 
 
@@ -68,12 +68,15 @@ def play(nex, steps, begin, data):
     return seen, own
 
 
-def judge(keyed, idle, own):
-    """What the pictures of the two runs show -> (plays, sentence). Pictures only have to compare; own: the build's figures, per picture."""
+def judge(keyed, idle, own, plain=None):
+    """What the pictures of the two runs show -> (plays, sentence). Pictures only have to compare; own: the build's figures, per picture.
+    plain: the original's pictures under the same keys: when it stands still too, the keys are at fault."""
     if len(keyed) < 8:
         return False, 'only %d pictures: ask for more frames' % len(keyed)
     late = keyed[len(keyed) // 2:]
     changes = sum(a != b for a, b in zip(late, late[1:]))
+    if changes < 3 and plain and sum(a != b for a, b in zip(plain[len(plain) // 2:], plain[len(plain) // 2 + 1:])) < 3:
+        return False, 'the picture stands still in the second half, the original\'s too: the keys, not the build'
     if changes < 3:
         return False, 'the picture stands still in the second half (%d changes in %d pictures): stopped, or waiting for a key' % (changes, len(late))
     differ = sum(a != b for a, b in zip(keyed, idle))
@@ -116,6 +119,18 @@ def selfcheck():
     want(judge(list(range(20)), [0] * 20, [True] * 20)[0], 'a game that plays')
     want('a menu?' in judge(list(range(20)), [0] * 20, [False] * 15 + [True] * 5)[1], 'a menu that answers the keys')
     want('stands still' in judge(list(range(10)) + [9] * 10, [0] * 20, [True] * 20)[1], 'a game that stops half way')
+    want('the keys, not the build' in judge([1] * 20, [0] * 20, [True] * 20, [7] * 20)[1] and 'the keys' not in judge([1] * 20, [0] * 20, [True] * 20, list(range(20)))[1],
+         'the original stands still too')
+    for keys in (['i', 'p'], ['i', 'p', 'q', 'a']):         # two opposite keys: a man who steps to and fro is at more than one place in the pictures
+        man, now, places, due = 0, 0, [], 0
+        for k, n in plan([], keys, 0, 1500)[0]:
+            for _ in range(n):
+                if now == due:
+                    places.append(man)
+                    due += STEP
+                man += (k == 'p') - (k == 'i')
+                now += 1
+        want(judge(places, [0] * len(places), [True] * len(places))[0], 'two opposite keys: the man seems to stand still: %s' % places)
     want('with and without' in judge(list(range(20)), list(range(20)), [True] * 20)[1], 'a demo that no key changes')
     want(not judge([1, 2], [0, 0], [True] * 2)[0], 'two pictures prove nothing')
     print('playtest selfcheck %s' % ('FAILED: ' + '; '.join(bad) if bad else 'PASSED'))
@@ -150,7 +165,7 @@ def main(argv=None):
         return 2
     path = os.path.join(a.out, os.path.splitext(os.path.basename(a.nex))[0] + '.png')
     sheet(rows, path)
-    ok, why = judge([p.tobytes() for p in keyed], [p.tobytes() for p in idle], own)
+    ok, why = judge([p.tobytes() for p in keyed], [p.tobytes() for p in idle], own, [p.tobytes() for p in rows[2][1]] if a.plain else None)
     print('playtest: %s: %s\n  look at %s' % ('PLAYS' if ok else 'NOT SHOWN', why, path))
     return 0 if ok else 1
 

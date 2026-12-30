@@ -3,6 +3,8 @@ whole of its recordings. d: the Run (designcheck.py); d.conf: the design (design
 A step of its own file is nexclash/designstep_NAME.py with run(d, plant). What each one proves and needs: docs/DESIGN_CHECK.md.
 """
 import collections
+import copy
+import glob
 import os
 import random
 import zlib
@@ -33,7 +35,8 @@ def short(items, n):
 
 # --- the pictures the draws give against the pictures listed ----------------------------------------------------------------------
 def drawn_values(d):
-    """{picture value of a draw: [where and when first, the design's shape() knows it, the draws that gave it]} over the recordings (made once, shared)"""
+    """{picture value of a draw: [where and when first, the design's shape() knows it, the draws that gave it, the most lines a draw took from it, its
+    recording and frame]} over the recordings (made once, shared)"""
     if d._values is None:
         d._values = {}
         for r in d.recs:
@@ -47,8 +50,10 @@ def drawn_values(d):
                             known = d.conf.shape(m, v) is not None
                         except (KeyError, IndexError, ValueError, TypeError):
                             known = False
-                        d._values[v] = ['%s frame %d, draw at %s' % (os.path.basename(r), n, hx(m.reg('pc'))), known, set()]
+                        d._values[v] = ['%s frame %d, draw at %s' % (os.path.basename(r), n, hx(m.reg('pc'))), known, set(), 0, (r, n)]
                     d._values[v][2].add(m.reg('pc'))
+                    if getattr(q, 'lines', None) and d._values[v][3] < 192:
+                        d._values[v][3] = max(d._values[v][3], min(192, q.lines(m)))
             sim.walk(r, list(d.conf.draw_at), hit)
     return d._values
 
@@ -64,9 +69,9 @@ def unlisted_drawn(d, have=None, values=None):
     have = {a for _, a, *_ in L} if plain else have
     size = {a: w * h * n for _, a, w, h, n in L}
     model = 'check' in vars(d.conf) or 'shape' in vars(d.conf)
-    pictured = {at for v, (_, known, sites) in values.items() if v in have or known for at in sites}
+    pictured = {at for v, (_, known, sites, *_) in values.items() if v in have or known for at in sites}
     faults, unsure = [], []
-    for v, (where, known, sites) in sorted(values.items()):
+    for v, (where, known, sites, *_) in sorted(values.items()):
         if v in have or (known and plain):
             continue
         near = sorted((abs(v - a), a) for a in have if a not in values and abs(v - a) < size.get(a, size.get(v, 0)))
@@ -238,10 +243,62 @@ def step_faults(d, plant):
 
 
 # --- memory --------------------------------------------------------------------------------------------------------------------------
+def tail_builds(data, folder):
+    """-> (the range of the design's "tail_restored" or '', the builds that have to prove it: the one it names, else those in the run folder's out)"""
+    q = data.get('tail_restored') or ''
+    if not isinstance(q, dict):
+        return str(q), sorted(glob.glob(os.path.join(folder, '..', 'out', '*.nex')))
+    f = os.path.join(folder, str(q.get('build')))
+    return str(q.get('range') or ''), [f] if q.get('build') and os.path.isfile(f) else []
+
+
+def put_back(start, g, builds):
+    """The start-up tail lies on bytes the game needs, and the build puts them back: its own boot is run to the game's first instruction, where every
+    byte of the range has to be the start's; and an interrupt taken at that very start must not touch the range, for it can come before the bytes
+    are back. start: the machine as the game starts. -> (True / False / None, text)"""
+    from . import nextboot
+    lo, hi, _ = spans(g)
+    if not builds:
+        return None, g + ' for the tail, to be put back before play: no build yet that proves it (out/*.nex of the run folder, or "build")'
+    pc, told = start.reg('pc'), []
+    if start.R[sim.IFF]:
+        m, c = start.copy(), sim.Cov()
+        m.irq(c)
+        sp = m.reg('sp')
+        back = m.runT(2 * start.times[1], c, stop=m.peekw(sp))
+        hit = [a for a in range(lo, hi + 1) for p in [start.ph(a)] if c.rd[p] or c.wr[p] or c.ex[p] or a in (sp, sp + 1)]
+        if hit:
+            return False, '%s for the tail: an interrupt before the bytes are back uses them, first at %s' % (g, hx(hit[0]))
+        if not back:
+            return None, g + ' for the tail: the interrupt at the start did not come back, so it cannot be said what it uses'
+    for f in builds:
+        name = os.path.basename(f)
+        try:
+            _, at, n = nextboot.tail_of(f)
+            if at < lo or at + n - 1 > hi:
+                return False, '%s: its start-up tail stands at %s-%s, not in %s' % (name, hx(at), hx(at + n - 1), g)
+            mem = nextboot.boot(f, pc, nexload=True, after=at, sysrom=nextboot.system_rom3()[0])['mem']
+        except (ValueError, RuntimeError) as e:
+            return None, '%s: its boot could not be followed: %s' % (name, str(e)[:160])
+        wrong = [a for a in range(lo, hi + 1) if mem[a] != start.peek(a)]
+        if wrong:
+            return False, '%s for the tail: %s does not put back %d bytes, first %s' % (g, name, len(wrong), hx(wrong[0]))
+        told.append('%s (%d bytes at %s)' % (name, n, hx(at)))
+    return True, '%s for the tail: every byte is back at the game\'s first instruction %s: %s' % (g, hx(pc), ', '.join(told))
+
+
 def step_free(d, plant):
-    """FREE, rom_free and tail are never read, written or run in any recording; zeros at the start are reported."""
-    c_ = d.conf
-    claim = c_.FREE + c_.ROMFREE + ([c_.TAIL] if c_.TAIL and c_.TAIL not in c_.FREE else [])
+    """FREE, rom_free and tail are never read, written or run in any recording; zeros at the start are reported. A tail in "tail_restored" is judged
+    by put_back()."""
+    c_, back = d.conf, None
+    again, builds = tail_builds(c_.data, c_.folder)
+    if again and c_.TAIL and c_.TAIL not in c_.FREE and not plant:
+        (lo, hi, _), (a, b, _) = spans(again), spans(c_.TAIL)
+        if lo <= a and b <= hi:
+            back = put_back(sim.openstart(d.start_file or d.recs[0]), again, builds)
+    claim = c_.FREE + c_.ROMFREE + ([c_.TAIL] if c_.TAIL and c_.TAIL not in c_.FREE and not back else [])
+    if not claim and back:
+        return d.say(back[0], 'free', back[1])
     if not claim:
         return cannot(d, 'free', 'the design names no free, rom_free or tail')
     runs, cut, frames = [], [], 0
@@ -299,7 +356,9 @@ def step_free(d, plant):
         for line in rom48.hits(rom48.reads(runs[0][2]), low, 'free ROM byte'):
             bad = True
             out.append(line)
-    return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
+    if back:
+        out.append(back[1])
+    return d.say(False if bad or back and back[0] is False else back[0] if back else True, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
 
 
@@ -593,22 +652,31 @@ def listed(d):
     return list(d.conf.pics()) if hasattr(d.conf, 'pics') else list(d.conf.PICS)
 
 
-def beside(d, L, mem):
-    """{(bank, address): (width, lines, planes, why)}: pictures next to the listed ones, in memory and in tables of pointers"""
-    have, cover, cand = {(b, a) for b, a, *_ in L}, np.zeros(len(mem), bool), {}
-    for b, a, w, h, n in L:
-        cover[place(b, a):place(b, a) + w * h * n] = True
+def long_ones(d):
+    """{address: lines} of the listed pictures a draw takes more lines from than the design's entry has (strips of many lengths under one entry)"""
+    if not d.conf.draw_at or not any(getattr(q, 'lines', None) for v in d.conf.draw_at.values() for q in v):
+        return {}
+    v = drawn_values(d)
+    return {a: v[a][3] for _, a, _, h, _ in listed(d) if a in v and v[a][3] > h}
 
-    def take(b, a, w, h, n, why):
+
+def beside(d, L, mem, drawn=None):
+    """{(bank, address): (width, lines, planes, why, the listed picture it was found by)}: pictures next to the listed ones, in memory and in
+    tables of pointers. drawn: {address: lines the draws take}: a picture is as long as the longer of the two"""
+    have, cover, cand, drawn = {(b, a) for b, a, *_ in L}, np.zeros(len(mem), bool), {}, drawn or {}
+    for b, a, w, h, n in L:
+        cover[place(b, a):place(b, a) + w * max(h, drawn.get(a, 0)) * n] = True
+
+    def take(b, a, w, h, n, why, by):
         s = w * h * n
         if (b, a) in have or a < 0x4000 or a + s > 0x10000 or a in d.conf.NOT_PICTURES:
             return
         p = place(b, a)
         if cover[p:p + s].mean() < .5 and len(set(mem[p:p + s].tolist())) > 2:
-            cand.setdefault((b, a), (w, h, n, why))
+            cand.setdefault((b, a), (w, h, n, why, by))
     for b, a, w, h, n in L:
-        take(b, a - w * h * n, w, h, n, 'before %04X' % a)
-        take(b, a + w * h * n, w, h, n, 'after %04X' % a)
+        take(b, a - w * h * n, w, h, n, 'before %04X' % a, a)
+        take(b, a + w * max(h, drawn.get(a, 0)) * n, w, h, n, 'after %04X' % a, a)
     addr = {a: (b, w, h, n) for b, a, w, h, n in L}
     for bank in range(8):                                # three listed addresses at an even spacing: the entries beside them
         m = mem[bank * 0x4000:(bank + 1) * 0x4000].astype(int)
@@ -629,8 +697,128 @@ def beside(d, L, mem):
                 for k in (run[0] - step, run[-1] + step):
                     if 0 <= k < len(word) and min(addr) - 512 <= word[k] <= max(addr) + 512:
                         b, w, h, n = addr[word[run[0]]]
-                        take(b, int(word[k]), w, h, n, 'table at %04X step %d' % (sim.cpu(bank * 0x4000) + k, step))
+                        take(b, int(word[k]), w, h, n, 'table at %04X step %d' % (sim.cpu(bank * 0x4000) + k, step), int(word[run[0]]))
     return cand
+
+
+PAPER, BODY, LIT, ASKED = (0, 90, 140), (0, 0, 0), (240, 240, 240), (255, 220, 0)       # neighbours.png: nothing, black of a picture, lit, the frame
+
+
+def as_shown(f, view, a, lines=None):
+    """A picture in its format as the game shows it, the scenery it leaves in blue -> dots x dots x RGB"""
+    if lines and lines != f.h:
+        f = copy.copy(f)
+        f.h, f.size = lines, f.w * lines * len(f.planes)
+    ink, body = f.decode(view, a)
+    out = np.zeros(ink.shape + (3,), np.uint8)
+    out[:] = PAPER
+    out[body] = BODY
+    out[ink == 1] = LIT
+    return out
+
+
+def together(d, wanted):
+    """{listed picture: (the whole figure of the first frame a draw shows it in, put together from that pass's draws of its kind, box of the picture
+    in it)}: a game that builds a figure from strips shows nothing in one strip"""
+    v, out, todo = drawn_values(d), {}, collections.defaultdict(set)
+    for a in wanted:
+        if a in v and a in d.conf.by_picture:
+            todo[v[a][4][0]].add(a)
+    split = {num(d.conf.data['loop'])} if 'loop' in d.conf.data else set(d.conf.window.start) if d.conf.window else set()
+    for r, left in todo.items():
+        rows, end = [], max(v[a][4][1] for a in left) + 200
+
+        def done(rows=rows, left=left):
+            for a in [q[0] for q in rows if q[0] in left]:
+                x, y, p, kind = next(q[1:] for q in rows if q[0] == a)
+                box, used = [x, y, x + p.shape[1], y + p.shape[0]], []
+                more = [q for q in rows if q[4] == kind]
+                while True:                              # what touches it, and what touches that
+                    new = [q for q in more if q[1] <= box[2] and q[1] + q[3].shape[1] >= box[0] and q[2] <= box[3] and q[2] + q[3].shape[0] >= box[1]]
+                    if not new:
+                        break
+                    more = [q for q in more if not any(q is z for z in new)]
+                    used += new
+                    box = [min(q[1] for q in used), min(q[2] for q in used), max(q[1] + q[3].shape[1] for q in used), max(q[2] + q[3].shape[0] for q in used)]
+                if box[2] - box[0] > 256 or box[3] - box[1] > 192:
+                    continue
+                left.discard(a)
+                P = np.zeros((box[3] - box[1], box[2] - box[0], 3), np.uint8)
+                P[:] = PAPER
+                for q in rows:
+                    if any(q is z for z in used):
+                        c = q[3]
+                        z = P[q[2] - box[1]:q[2] - box[1] + c.shape[0], q[1] - box[0]:q[1] - box[0] + c.shape[1]]
+                        z[(c != PAPER).any(2)] = c[(c != PAPER).any(2)]
+                out[a] = P, (x - box[0], y - box[1], p.shape[1], p.shape[0])
+            rows.clear()
+            return not left
+
+        def hit(n, m, rows=rows, at=[0]):                # noqa: B006 - the frame of the pass so far
+            pc = m.reg('pc')
+            if (pc in split or not split and n != at[0]) and rows and done():
+                return True
+            at[0] = n
+            for q in d.conf.draw_at.get(pc, ()):
+                if q.when(m):
+                    a = q.picture(m)
+                    f = d.conf.by_picture.get(a)
+                    if f is not None and len(rows) < 500:
+                        f = f.turned() if q.mirror(m) else f
+                        rows.append((a, q.x(m), q.y(m), as_shown(f, f.view(m), a, min(192, max(1, q.lines(m))) if getattr(q, 'lines', None) else None), f.kind))
+            return False
+        sim.walk(r, set(d.conf.draw_at) | split, hit, last=end)
+        done()
+    return out
+
+
+def framed(P, box, scale, where=ASKED):
+    """The picture enlarged, a frame round the box"""
+    x, y, w, h = box
+    M = np.pad(np.kron(P, np.ones((scale, scale, 1), np.uint8)), ((2, 2), (2, 2), (0, 0)), constant_values=60)
+    x0, y0, x1, y1 = x * scale, y * scale, (x + w) * scale + 3, (y + h) * scale + 3
+    M[[y0, y1], x0:x1 + 1] = where
+    M[y0:y1 + 1, [x0, x1]] = where
+    return M
+
+
+def neighbour_sheets(d, cand, mem, lengths):
+    """neighbours.png, neighbours_2.png ..: for each spot, at the left the listed picture it was found by, in the whole figure the game makes with it,
+    at the right the memory from that picture to the spot in the same format, the spot framed -> how many sheets"""
+    try:
+        whole = together(d, {q[4] for q in cand.values()}) if d.conf.draw_at else {}
+    except (KeyError, IndexError, ValueError, TypeError) as e:
+        whole = {}
+        d.detail('neighbours', 'no whole figures: %s: %s' % (type(e).__name__, e))
+    ims, labels = [], []
+    for (b, a), (w, h, n, why, by) in sorted(cand.items(), key=lambda q: (q[0][0] or 0, q[0][1])):
+        f, k, s = d.conf.by_picture.get(by), place(b, a), w * n
+        if f is None or getattr(f, 'planes', None) is None or f.mask_at is not None:       # a model's own pictures: its bytes as rows
+            q = min(w, 8) if h * n == 1 else w
+            v = mem[k:k + w * h * n]
+            bits = np.unpackbits(v[:len(v) // q * q].reshape(-1, q), axis=1)
+            P, box = np.where(bits[..., None] == 1, np.uint8(LIT), np.uint8(BODY)), (0, 0, q * 8, len(bits))
+        else:
+            view = np.zeros(65536, np.uint8)
+            view[a:a + w * h * n] = mem[k:k + w * h * n]
+            P, box = as_shown(f, view, a), (0, 0, w * 8, h)
+            size = max(f.h, lengths.get(by, 0))
+            if f.order == 'down' and f.by != 'block' and by < a <= by + (size + 40) * s and (a - by) % s == 0:       # one run of lines: shown as one
+                top = (a - by) // s
+                view[by:a + h * s] = mem[place(b, by):k + h * s]
+                P, box = as_shown(f, view, by, top + h), (0, top, w * 8, h)
+        M = framed(P, box, 3)
+        if by in whole:
+            Z = framed(*whole[by], 3, (0, 200, 0))
+            high = max(len(M), len(Z))
+            M, Z = (np.pad(q, ((0, high - len(q)), (0, 0), (0, 0)), constant_values=60) for q in (M, Z))
+            M = np.concatenate([Z, np.full((high, 6, 3), 60, np.uint8), M], axis=1)
+        ims.append(Image.fromarray(M))
+        labels.append(('' if b is None else 'bank%d:' % b) + '%04X %s' % (a, why.split(' step')[0].replace('table at', 'tab')))
+    each = 48
+    for i in range(0, len(ims), each):
+        d.sheet(ims[i:i + each], 8, 'neighbours%s.png' % ('' if not i else '_%d' % (i // each + 1)), labels[i:i + each], least=100)
+    return (len(ims) + each - 1) // each
 
 
 def drawn(d):
@@ -684,18 +872,20 @@ def step_neighbours(d, plant):
             note = '; every picture a draw gave is listed' if not more and not unsure else ''
         if more:
             note += ', NOT LISTED: ' + short(more, 4)
-    cand, ims, labels = beside(d, L, mem), [], []
-    for (b, a), (w, h, n, why) in sorted(cand.items(), key=lambda q: (q[0][0] or 0, q[0][1])):
+    lengths = long_ones(d)
+    cand, labels = beside(d, L, mem, lengths), []
+    if lengths:
+        without = len(beside(d, L, mem))
+        d.detail('neighbours', '%d pictures are drawn with more lines than their entry has; %d spots left out: they lie in them' % (len(lengths), without - len(cand)))
+        note += '; %d spots inside pictures drawn with more lines than their entry has are not asked about' % max(0, without - len(cand))
+    for (b, a), (w, h, n, why, by) in sorted(cand.items(), key=lambda q: (q[0][0] or 0, q[0][1])):
         labels.append(('' if b is None else 'bank%d:' % b) + '%04X' % a)
         d.detail('neighbours', labels[-1], w, h, n, why)
-        v, q = mem[place(b, a):place(b, a) + w * h * n], min(w, 8) if h * n == 1 else w
-        bits = np.unpackbits(v[:len(v) // q * q].reshape(-1, q), axis=1) * 255
-        ims.append(Image.fromarray(np.kron(bits, np.ones((3, 3), np.uint8)).astype(np.uint8)).convert('RGB'))
-    d.sheet(ims[:96], 12, 'neighbours.png', labels[:96])
+    sheets = neighbour_sheets(d, cand, mem, lengths) if cand else 0
     if unsure and not cand and not unlisted:
         return cannot(d, 'neighbours', 'the model\'s draws give values that are no listed picture: ' + short(unsure, 3))
     return d.say(not cand and not unlisted, 'neighbours', '%d listed pictures; %d unlisted beside them%s' % (
-        len(L), len(cand), ': ' + ' '.join(labels[:12]) + ' -> LOOK at neighbours.png; add them or name them in not_pictures' if cand else ' in memory or pointer tables') + note)
+        len(L), len(cand), ': ' + ' '.join(labels[:12]) + ' -> LOOK at %s (the spot framed; beside it the figure of the listed picture); add them or name them in not_pictures' % ('neighbours.png' if sheets < 2 else 'neighbours.png to neighbours_%d.png' % sheets) if cand else ' in memory or pointer tables') + note)
 
 
 # --- the screen's sides, screen changes ----------------------------------------------------------------------------------------------

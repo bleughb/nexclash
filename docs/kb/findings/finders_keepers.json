@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "figure left over a text window",
+   "state": "counted",
+   "cause": "verifiers count writes over sprite pixels but never fail",
+   "despite": "none"
+  }
+ ]
+}

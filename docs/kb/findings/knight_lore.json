@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "check the call sites before assuming a separate blitter draws a figure.",
+   "state": "counted",
+   "evidence": "games/knight_lore.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-07",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "Geometry-only redraw filtering failed: an unchanged overlapping static block can repaint colours outside a moving actor's old/new bounds.",
+   "state": "counted",
+   "evidence": "games/knight_lore.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "none"
+  }
+ ]
+}

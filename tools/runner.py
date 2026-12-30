@@ -91,15 +91,54 @@ def generated_view(path, texts):
     return old is None or new is not None and records.view_rest(path, old) == records.view_rest(path, new)
 
 
-def foreign_files(slug, rows, added, texts=None, views=False):
+ENGINE_OF = 'Engine of'                          # notes: `- Engine of: last_ninja_2: <evidence that the drawer is the same>`
+OWNER_FILES = ('nexclash/%s.py', 'asm/%s_hooks.asm', 'docs/profiles/%s.json', 'docs/sites/%s.json', 'docs/records/%s.json')
+
+
+def engine_owner(slug, notes, root=None):
+    """A game that runs on another game's engine and hooks (the same program with other levels: Last Ninja Remix on Last Ninja 2's) says so in its
+    notes -> (the engine's game or '', what is wrong with the line or None)"""
+    root, line = root or ROOT, _note_line(notes or '', ENGINE_OF)
+    if not line:
+        return '', None
+    owner, _, why = line.partition(':')
+    owner, say = owner.strip(), lambda t: 'the notes\' `- %s: %s`: %s' % (ENGINE_OF, line[:80], t)
+    if not SLUG.match(owner) or owner == slug or len(re.findall(r'[A-Za-z]{2,}', why)) < 4:
+        return owner, say('write `- %s: <the other game>: <evidence that the drawer is the same, with its addresses>`' % ENGINE_OF)
+    gone = [p % owner for p in OWNER_FILES if not os.path.isfile(os.path.join(root, *(p % owner).split('/')))]
+    if gone:
+        return owner, say('no %s in this checkout: the engine\'s own game comes first' % gone[0])
+    mine = os.path.join(root, 'nexclash', slug + '.py')
+    text = open(mine, encoding='utf-8', errors='replace').read() if os.path.isfile(mine) else None
+    if text is not None and not re.search(r'(?m)^\s*(?:from|import)\b.*\b%s\b' % re.escape(owner), text):
+        return owner, say('nexclash/%s.py does not import it' % slug)
+    rec = os.path.join(root, 'docs', 'records', slug + '.json')
+    if os.path.isfile(rec):
+        with open(rec, encoding='utf-8') as f:
+            if OWNER_FILES[1] % owner not in json.load(f).get('data', []):
+                return owner, say('the record\'s "data" lacks %s, so a change there would not rebuild this game' % (OWNER_FILES[1] % owner))
+    return owner, None
+
+
+def engine_unproven(owner, paths):
+    """The engine's files that changed since its own game was verified (a branch that changes a shared engine proves both games) -> [path]"""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import records
+    with open(os.path.join(ROOT, 'docs', 'records', owner + '.json'), encoding='utf-8') as f:
+        was = (json.load(f).get('verified') or {}).get('deps') or {}
+    mine = [p for p in paths if own_file(p, owner) and p in was]
+    return records.changed({p: was[p] for p in mine}, records.hashes(mine))
+
+
+def foreign_files(slug, rows, added, texts=None, views=False, owner=''):
     """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
     texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
     -> list of problems; empty when only the game's own files, the appended registry lines and shared lessons (new ones, or its
     own evidence) changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
-    bundle from outside brings none."""
+    bundle from outside brings none. owner: the game whose engine this one runs on (engine_owner): its files are no strangers."""
     out = []
     for path, add, dele in rows:
-        if own_file(path, slug):
+        if own_file(path, slug) or owner and own_file(path, owner):
             continue
         view = generated_view(path, texts) if views else None
         if view:
@@ -1503,10 +1542,28 @@ def _design_check(ctx):
         return None
     from nexclash import designcheck
     why = designcheck.stage(ctx['rundir'], _notes(ctx) or '', [r for r in [ctx['run'].get('rzx')] if r], lambda t: say('DESIGN CHECK: ' + t),
-                            ctx['run'].get('snapshot'))
+                            ctx['run'].get('snapshot'), str(ctx['run'].get('started') or ''))
     if why:
         raise Need('design check: ' + why)
     return None
+
+
+FINDINGS_STEP = 'findings: %s (python -m nexclash.loopcheck findings; docs/DESIGN_CHECK.md "Findings")'
+
+
+def _findings(ctx, gate):
+    """B1: no finding of the design (or of the game's own file, a rework) is without an answer, and somebody wrote down that he looked (a run begun
+    since the step). B2: the design's findings are in docs/kb/findings/<slug>.json, each with its class and cause."""
+    from nexclash import findings
+    if ctx.get('preview'):
+        return None
+    own, mine = os.path.join(ctx['rundir'], 'design', 'findings.json'), os.path.join(ROOT, findings.DIR, ctx['slug'] + '.json')
+    asked = bool(ctx['run'].get('findings')) and not bulkmode.no_sprite_route(_notes(ctx) or '')
+    if gate == 'build':
+        return findings.gate(own, gate, looked=asked) or findings.gate(mine, gate, looked=False)
+    if findings.missing(own, mine):
+        return 'the design\'s findings are not in the game\'s own file: `python -m nexclash.loopcheck findings take %s %s`' % (ctx['slug'], own)
+    return findings.gate(mine, gate, looked=False)
 
 
 def _player_colour_answered(ctx, ans):
@@ -1755,9 +1812,13 @@ def _exists(ctx, path):
 
 def _b1_files(ctx):
     s = ctx['slug']
-    for p in ('docs/sites/%s.json' % s, 'asm/%s_hooks.asm' % s, 'docs/profiles/%s.json' % s, 'nexclash/%s.py' % s):
+    owner, why = engine_owner(s, _notes(ctx))
+    if why:
+        return why
+    for p in ('docs/sites/%s.json' % s, 'asm/%s_hooks.asm' % (owner or s), 'docs/profiles/%s.json' % s, 'nexclash/%s.py' % s):
         if not _exists(ctx, p):
-            return 'missing file: ' + p
+            return 'missing file: ' + p + ('' if owner or '/%s_hooks' % s not in p else
+                                            ' (on another game\'s engine and hooks: the notes say `- %s: <that game>: <evidence>`)' % ENGINE_OF)
     if _exists(ctx, 'docs/sites/%s.json.planned' % s):
         return 'docs/sites/%s.json.planned still exists: rename it to the final sites table' % s
     try:
@@ -1884,18 +1945,31 @@ def _b1_paint(ctx, contract=None):
             'and `scenery_map = scenerypaint.ula_map` (`from . import scenerypaint`) are all it needs' % '; '.join(bad))
 
 
+def _shared_engine(ctx):
+    owner, why = engine_owner(ctx['slug'], _notes(ctx))
+    return '' if why else owner
+
+
+def _engine_proof(ctx, rows):
+    """A shared engine this branch changed is verified with its own game too -> the fault, or None"""
+    owner = _shared_engine(ctx)
+    late = engine_unproven(owner, [r[0] for r in rows if os.path.isfile(os.path.join(ROOT, *r[0].split('/')))]) if owner else []
+    return ('the shared engine changed since %s was verified (%s): both games need the proof: `%s selftest.py --game %s --verify --stamp`' % (
+        owner, ', '.join(late[:4]), PY, owner)) if late else None
+
+
 def _b1_own(ctx):
     if not os.path.isdir(os.path.join(ROOT, '.git')):       # a release zip, not a clone: compare with its MANIFEST.json
         got = manifest_diff()
         if got is None:
             return 'no git history and no MANIFEST.json: the own-files test needs one of them'
-        bad = foreign_files(ctx['slug'], *got, lesson_texts(got[0]), views=True)
-        return ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
+        bad = foreign_files(ctx['slug'], *got, lesson_texts(got[0]), views=True, owner=_shared_engine(ctx))
+        return _engine_proof(ctx, got[0]) or ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
     base, rows, added = branch_diff()
     if base is None:
         return 'no merge base with %s (git fetch first)' % ' or '.join(base_refs())
-    bad = foreign_files(ctx['slug'], rows, added, lesson_texts(rows, base), views=True)
-    return ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
+    bad = foreign_files(ctx['slug'], rows, added, lesson_texts(rows, base), views=True, owner=_shared_engine(ctx))
+    return _engine_proof(ctx, rows) or ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
 
 
 NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
@@ -2690,6 +2764,7 @@ def b1(ctx):
     auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], *_media_args(ctx), '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
                  '-o', os.path.join(ctx['rundir'], 'out')]
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
+            Step(FINDINGS_STEP % 'every one has an answer before the build', fn=lambda c: _findings(c, 'build')),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines '
                  '(release zip, no .git folder: the files are compared with the zip\'s MANIFEST.json; nothing for you to run)', fn=_b1_own),
@@ -3024,6 +3099,7 @@ def b2(ctx):
     return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
             Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
+            Step(FINDINGS_STEP % 'each has its class and cause and is repaired', fn=lambda c: _findings(c, 'finish')),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(JNEXT_STEP, fn=_b2_jnext_env),
@@ -3219,7 +3295,7 @@ def precheck_problem(pre, want, inputs, look=None, tag=None):
     if pre.get('result') != 'PASS':
         return 'the last precheck (%s) did not pass: %s' % (pre.get('time'), pre.get('line') or '')
     if tag and pre.get('checks') != tag:
-        return 'the checks themselves changed since the last passing precheck (a toolkit update)'
+        return 'the checks themselves changed since the last passing precheck (a toolkit update%s)' % checks_changed(pre)
     if not want:
         return 'the record names no .nex output to compare with the precheck\'s build'
     diff = sorted(f for f, m in want.items() if (pre.get('md5s') or {}).get(f) != m)
@@ -3446,14 +3522,33 @@ DIVERGENCE_KEY = 'Divergence advisory'
 _TAG = {}
 
 
+def checks_files(look=True):
+    """{file: digest} of the code checks_tag() covers: a void precheck names what changed"""
+    root, out = os.path.dirname(os.path.dirname(os.path.abspath(__file__))), {}
+    for f in CHECK_FILES + LOOK_CHECK_FILES * look:
+        with open(os.path.join(root, f), 'rb') as fh:
+            out[f] = hashlib.md5(fh.read().replace(b'\r\n', b'\n')).hexdigest()[:8]
+    return out
+
+
+def checks_changed(pre):
+    """ ': tools/bulkmode.py' for the message, '' for a precheck that kept no files"""
+    was = pre.get('files')
+    return ': ' + ', '.join(f for f, m in checks_files().items() if was.get(f) != m) if was else ''
+
+
+# not in the list on purpose: the converter and the engines' libraries. What they change is in the build's bytes, and those are compared (md5s)
+CHECK_FILES = ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
+LOOK_CHECK_FILES = ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py']
+
+
 def checks_tag(look=False):
     """'checks 1a2b3c4d': the code behind the kept simulator reports (pace, divergence); look: and the look's, for a passing
     precheck. A verdict made by an earlier version of it is made again (a report was kept while its build stood, whatever the
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in (['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
-                  + ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py'] * look):
+        for f in CHECK_FILES + LOOK_CHECK_FILES * look:
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
@@ -3496,7 +3591,7 @@ def void_lines(folder, run):
     """What a toolkit update has made void in this run folder, for `next` and `status` -> [line]."""
     out, stage, pre = [], run.get('stage'), run.get('precheck')
     if pre and stage in ('B1', 'B2') and pre.get('checks') != checks_tag(True):
-        out.append('PRECHECK VOID: the checks changed since it ran (a toolkit update): run `precheck` again before `check`')
+        out.append('PRECHECK VOID: the checks changed since it ran (a toolkit update%s): run `precheck` again before `check`' % checks_changed(pre))
     if stage != 'DONE' and look_outdated(os.path.join(folder, 'look')):
         out.append('LOOK PICTURES are from an earlier version of the checks: %s makes them again' % (
             '`precheck` (or `check`)' if stage in ('B1', 'B2') else 'the next `check` of a look step'))
@@ -3903,6 +3998,8 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         if problems and not play:
             problems = [problems[0] + _own_keys(ctx, snap, nex, at, start, keys, dry)] + problems[1:]
         return problems, ['Dry run: %s' % s for s in said] + lines
+    except pacerun.BadKey as e:
+        return ['the keys: %s' % e], []
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 
@@ -5443,7 +5540,7 @@ def cmd_init(a, stages):
             os.rmdir(folder)
         return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
-           'design_file': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
+           'design_file': True, 'findings': True, 'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if (a.snapshot, a.rzx) != given:
         run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
@@ -6536,6 +6633,24 @@ def _paging_row(ctx, nexes):
     return ('WARN', 'not judged: the start test stopped early for ' + ', '.join(unrun)) if unrun else None
 
 
+def _stand_row(ctx, sprites):
+    """-> (PASS | WARN | FAIL, line): sprites left on, or wrongly off, at every frame of some windows (nexclash/standcheck.py). A FAIL only
+    for a new game from the day its STRICT_FROM names."""
+    sys.path.insert(0, ROOT)
+    from nexclash import standcheck
+    rzx = ctx['run'].get('rzx')
+    if not rzx or not os.path.exists(rzx):
+        return 'WARN', 'not judged: no recording; look at each window, wipe, death and level change yourself'
+    out = os.path.join(ctx['rundir'], 'look', 'stand')
+    r = _figure_run([sys.executable, '-m', 'nexclash.standcheck', build_snapshot(ctx), sprites[0], '--rzx', rzx, '--out', out, '--json', out + '.json'])
+    if r.returncode not in (0, 1, 2) or not os.path.exists(out + '.json'):
+        return 'WARN', 'not judged: %s' % (r.stderr.splitlines() or ['no output'])[-1][:200]
+    with open(out + '.json', encoding='utf-8') as f:
+        res = json.load(f)
+    released = _released_md5s(ctx['slug']).get(os.path.basename(sprites[0])) == bulkmode._md5(sprites[0])
+    return standcheck.step(res, ctx['slug'], released, time.strftime('%Y-%m-%d'))
+
+
 EARLY_STEP = ('early look: the FINISHED .nex files are started from their title in the emulator with the notes\' `- Pace start:` keys, '
               'plain beside sprites, 4 pictures (FOLDER/early/sheet.png): play reached, the picture neither blank nor frozen, sprites on '
               '(no emulator set up: said, not run)')
@@ -6972,6 +7087,14 @@ def cmd_precheck(a, stages):
             got = ('WARN', 'could not be measured: %s' % str(e)[:200])
         if got:
             put('128K paging', *got)
+        if not stopped():
+            try:
+                got = _stand_row(ctx, sprites)
+            except (Exception, SystemExit) as e:        # noqa: BLE001
+                got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+            put('sprites left on or off', *got)
+            if stage == 'B1':                       # minutes; plotters that draw into a buffer were told only by the counted check
+                early('window gate', _b1_window, 'FAIL', 'B1 stops on it')
     if stopped():
         print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
               '(--anyway runs the rest now)')
@@ -7089,7 +7212,7 @@ def cmd_precheck(a, stages):
     first = (failed + held + stops + write)[:1]
     line = ('%s: %s' % first[0][::2]) if first else 'pass'
     run = load(a.dir)                                # what a step saved; the counters are never written here
-    run['precheck'] = {'result': 'FAIL' if failed else 'STOP' if held else 'PASS', 'checks': checks_tag(True), 'md5s': md5s,
+    run['precheck'] = {'result': 'FAIL' if failed else 'STOP' if held else 'PASS', 'checks': checks_tag(True), 'files': checks_files(), 'md5s': md5s,
                        'inputs': [start, keys, at], 'look': look, 'time': now(), 'stage': stage, 'line': line[:300],
                        'moments': len(ctx.get('look_shots') or []) or None}
     save(a.dir, run)
@@ -7572,6 +7695,44 @@ def selfcheck():
                 with open(os.path.join(t, 'docs/sites/zed.json'), 'w') as f:
                     json.dump({'game': 'zed'} if flag is None else {'game': 'zed', 'register': flag}, f)
                 want(bool(_b1_files({'slug': 'zed'})) == bad_, 'B1 registry step: register=%r judged wrong' % flag)
+            # a game on another game's engine: its hooks are the other game's file, which its notes name
+            os.makedirs(os.path.join(t, 'docs', 'records'))
+            os.makedirs(os.path.join(t, 'games'))
+            for rel, text_ in (('asm/old_hooks.asm', 'x'), ('docs/profiles/old.json', '{}'), ('docs/sites/old.json', '{}'), ('nexclash/old.py', 'x = 1\n'),
+                               ('docs/sites/zed.json', '{"game": "zed", "register": true}'), ('nexclash/zed.py', 'from . import old as ln\n')):
+                with open(os.path.join(t, rel), 'w') as f:
+                    f.write(text_)
+            os.remove(os.path.join(t, 'asm', 'zed_hooks.asm'))
+            sys.path.insert(0, saved_root)
+            from nexclash import records as records_
+            stamp_ = records_.hashes(['nexclash/old.py', 'asm/old_hooks.asm'], t)
+            with open(os.path.join(t, 'docs', 'records', 'old.json'), 'w') as f:
+                json.dump({'verified': {'deps': stamp_}}, f)
+            line_ = '- Engine of: %s: the plotter at 0x9803 is the same code, three bytes lower\n'
+            for text_, word_ in (('', 'missing file: asm/zed_hooks.asm'), (line_ % 'old', None), (line_ % 'none', 'comes first'), (line_ % 'zed', 'write `'),
+                                 ('- Engine of: old: same\n', 'write `')):
+                with open(os.path.join(t, 'games', 'zed.md'), 'w') as f:
+                    f.write(text_)
+                got = _b1_files({'slug': 'zed'})
+                want((got is None) if word_ is None else word_ in (got or ''), 'B1, an engine of another game (%r): %r' % (text_[:30], got))
+            want(foreign_files('zed', [('nexclash/old.py', 1, 0)], {}) and not foreign_files('zed', [('nexclash/old.py', 1, 0)], {}, owner='old')
+                 and foreign_files('zed', [('nexclash/older.py', 1, 0)], {}, owner='old'), 'files of the shared engine judged wrong')
+            hashes_ = records_.hashes
+            records_.hashes = lambda paths, root=t: hashes_(paths, t)
+            try:
+                want(engine_unproven('old', ['nexclash/old.py', 'games/zed.md']) == [], 'a shared engine as verified asks for a verify')
+                with open(os.path.join(t, 'nexclash', 'old.py'), 'w') as f:
+                    f.write('x = 2\n')
+                want(engine_unproven('old', ['nexclash/old.py', 'games/zed.md']) == ['nexclash/old.py'], 'a changed shared engine passes without its own game\'s verify')
+            finally:
+                records_.hashes = hashes_
+            with open(os.path.join(t, 'nexclash', 'zed.py'), 'w') as f:
+                f.write('x\n')
+            with open(os.path.join(t, 'games', 'zed.md'), 'w') as f:
+                f.write(line_ % 'old')
+            want('does not import' in (_b1_files({'slug': 'zed'}) or ''), 'an engine named and not used')
+            os.remove(os.path.join(t, 'games', 'zed.md'))
+            shutil.copyfile(os.path.join(t, 'asm', 'old_hooks.asm'), os.path.join(t, 'asm', 'zed_hooks.asm'))
             # 128K (A17): a 0xC000+ site without its bank fails B1; a profile address there without one is a report line
             sys.path.insert(0, saved_root)
             import nexclash.bank128  # noqa: F401 - the real module, not the temporary tree's
@@ -7919,6 +8080,13 @@ def selfcheck_bulk():
             dc = dict(ctx, report=[], run=dict(run, rzx=None))
             want(need(_design_check, dc) is None and 'began before' in str(dc['report'])
                  and 'design.json' in str(need(_design_check, dict(dc, run=dict(dc['run'], design_file=True)))), 'A1: the design file is asked of a new run only')
+            fc = dict(ctx, preview=False, rundir=tempfile.mkdtemp(dir=t), run={})
+            os.makedirs(os.path.join(fc['rundir'], 'design'))
+            fd = os.path.join(fc['rundir'], 'design', 'findings.json')
+            want(_findings(fc, 'build') is None and 'nobody wrote down' in str(_findings(dict(fc, run={'findings': True}), 'build')), 'B1: a look at the design is asked of a new run only')
+            with open(fd, 'w', encoding='utf-8') as f:
+                json.dump({'findings': [{'id': 'F1', 'date': '2026-12-31', 'by': 'look', 'what': 'a gap is filled', 'state': 'open'}]}, f)
+            want('no answer' in str(_findings(fc, 'build')) and 'findings take' in str(_findings(fc, 'finish')), 'B1 / B2: a finding without an answer, or not in the game\'s own file')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
@@ -8953,6 +9121,10 @@ def selfcheck_precheck():
         old = {k: v for k, v in r1['precheck'].items() if k != 'look'}
         want('checks themselves changed' in (precheck_problem(dict(r1['precheck'], checks='checks 0'), old['md5s'], old['inputs'], None, checks_tag(True)) or ''),
              'a precheck by an earlier version of the checks was taken')
+        now_ = checks_files()
+        want(set(now_) == set(r1['precheck'].get('files') or {}) and not {f for f in now_ if 'z80tonex' in f} and '(a toolkit update: tools/bulkmode.py)' in (
+            precheck_problem(dict(r1['precheck'], checks='checks 0', files=dict(now_, **{'tools/bulkmode.py': '0'})), old['md5s'], old['inputs'], None,
+                             checks_tag(True)) or ''), 'a void precheck does not name the file that changed')
         want('kept no record' in (precheck_problem(old, old['md5s'], old['inputs'], look_settings(text0, None)) or ''),
              'a precheck that kept no look settings was taken')
         # precheck --verify (Fable 12): the counted check takes its pass; a changed key, or a verify that failed, runs it
@@ -9332,6 +9504,8 @@ def selfcheck_trials():
         os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
         os.remove(os.path.join(t, 'run', 'RESUME.md'))
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
+        for d_ in ('ref/zed', 'docs/records'):
+            os.makedirs(os.path.join(t, d_), exist_ok=True)
         put('ref/zed/one.tap', 'tape')
         put('docs/records/zed_tape.json', json.dumps({'inputs': {'tapes': [{'set': 'a', 'files': [
             {'name': 'one.tap', 'path': 'zed/one.tap', 'md5': _file_md5(os.path.join(t, 'ref', 'zed', 'one.tap'))}]}]}}))
