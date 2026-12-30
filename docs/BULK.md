@@ -209,7 +209,7 @@ or A432) must run often on the original, and later on the build. A missing line 
 A game that loads from tape, whose `.z80` sits in the ROM's loader and never plays: `- Pace original: plain: <why, five words or
 more, with the address it waits at>` makes FOLDER/out's plain build (NAME.nex: only the blocks' delivery added) the original of the
 dry run, the reach probe, the emulator meter, the look and the speed test. Honoured only when the tool sees the `.z80` miss the
-`Pace pass` and end in the loader (0x0556-0x05FF); else a FAIL. No sprite build is ever a look's "before".
+`Pace pass` and end in the loader (0x0556-0x05FF, or a loader of the game's own that looks for the tape's edges); else a FAIL. No sprite build is ever a look's "before".
 The same line serves a disk game whose `.z80` has no disk (its build brings the disk from memory): name the TR-DOS entry it calls (0x3D00-0x3DFF, e.g.
 0x3D13 or 0x3D2F). Honoured only when the tool sees the `.z80` call that entry before any `Pace pass`. The report lists the plain build's own changes in the game's memory (the disk routines): these are not judged against the original there, only by the engine's `verify`.
 **Play that no key reaches in reasonable time** (thousands of frames of menus or pointer moves with random targets), on any kind of game:
