@@ -262,7 +262,7 @@
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/derived.py": "33dd21b90ba96272",
    "nexclash/designsim.py": "aa6ef96789a6e9ff",
-   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
    "nexclash/diskcard.py": "16a10dc10f86cd7b",
    "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
    "nexclash/dizzy1.py": "a195c34a881e1534",
@@ -289,12 +289,13 @@
    "nexclash/lookcheck.py": "9c460f31f1cd31ca",
    "nexclash/machine.py": "5e88d0aebdb39fe7",
    "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/mouse.py": "fa0f4b6cc5d07899",
    "nexclash/newfeat.py": "4acce22bfb070fd5",
    "nexclash/nextboot.py": "8f4919a2c4496a18",
    "nexclash/nextmodel.py": "dcdcac24339c6eb2",
    "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxc.py": "dbff55ebb8aa58b9",
-   "nexclash/nxcout.py": "b2efc42e7a919a62",
+   "nexclash/nxcout.py": "bebed0e7b75c7cf0",
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
@@ -310,7 +311,7 @@
    "nexclash/sdsave.py": "2d5b301e86ab94bb",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "407453a970a9e3fb",
-   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
    "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
@@ -335,14 +336,7 @@
   },
   "date": "2026-12-31",
   "accepted": "black_raven",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the original's own screen",
-   "checked": 8522146,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "every dot of every picture, a figure's too, is compared with the original's screen: a figure in the wrong order or uncut is a wrong dot"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "1f5f9d9509a75efe859d4f1ee1e978fa",
