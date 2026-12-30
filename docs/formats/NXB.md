@@ -74,6 +74,25 @@ palette layout, its `fits`), five strips of 32 lines (8,192 bytes, Layer 2 row a
 The lengths add up to the entry, less 10. The recipe's export is an indexed PNG 256 x 160 shown in the patch's
 palette (`params.palette`, a bank span; `params.fill`, the number an empty strip holds); only the numbers are read back.
 
+### `nxc.pang-painted-zx0@1`
+
+Everything "Painted scenery" of Pang shows, 63 entries. Colours are two bytes each, as NEXTREG 0x44 takes them; lengths are u16
+little-endian; every stream is ZX0 (v2, standard) and unpacks to exactly 8,192 bytes; streams stand one after another, their lengths
+add up to the entry less its head. Layer 2 is 256 x 192. In a stage: 0 to 199 the place, 200 to 210 bars and ladders, 211 to 253
+frame and panel, 254 black, 255 see-through. A page outside the stages has all 256 in its entry.
+
+| Kind, number | Head | Streams |
+|---|---|---|
+| 0, stage 0 to 50: its place | 400 bytes: colours 0 to 199; then five lengths | five: lines 0 to 159, 32 a page; 255 outside the window (8 to 247, 8 to 151) |
+| 1, 0: frame and panel | 86 bytes: colours 211 to 253; then nine lengths | nine: the six pages of a 256 x 192 picture (255 in the window); a page of 105 glyphs of 64 bytes; two pages of digits, faces and blanks on the ground of their cells |
+| 2, 0 day, 1 sunset, 2 night: bars and ladders | none: 22 bytes: colours 200 to 210; 14 tiles of 8 x 8; a ladder piece of 16 x 8 | none, 1,046 bytes |
+| 3, 0: the figures | 512 bytes: 16 sets of 16 sprite colours; 96: the balls of day, sunset and night; 768: the hooks' picture tables; two lengths | two: 128 patterns of 4 bits |
+| 4, 0 title, 1 map, 2 to 4 bonus page (player 1, player 2, both), 5 ending, 6 opening picture | 512 bytes: 256 colours (0 to 199 the picture, 200 and 201 its letters, 211 to 255 as in a stage); seven lengths | seven: the six pages of a 256 x 192 picture; a page of parts |
+
+The page of parts: glyphs of 64 bytes from 0 in the order 0 to 9 : - . ! ? A to Z and the (c) sign (the title: dark blue, then A to Z in gold;
+the bonus pages gold; the ending white; map and opening picture none); the title's three mouths of 24 x 16 at 0x1100; the ending's car: 16 sprite colours
+at 0x1580, 12 patterns of 4 bits at 0x1600. What a page does not use is 0.
+
 ## The patch's side
 
 The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
@@ -156,6 +175,18 @@ entry is room n's picture (kind 0, the game's own room number, 1 to 127), in the
 16K each (what the two buffers hold). `fits` is `rooms.` and the CRC-32 of the set-up's painted palette (pal9): a pack
 painted for another palette layout is another pack. The game reads a room's entry as William walks in; a room the
 pack lacks, or one that fails its CRC, shows the game's own tiles.
+
+### Pang
+
+The reader's page is page 26 (bank 13's lower half), its buffer pages 60 to 67, Layer 2 pages 48 to 53, the clean place 54 to 58
+(before the first stage the opening picture, 54 to 59), letters and digits 68 to 70, the panel's ground 80; a page
+outside the stages has its picture in pages 72 to 77, its parts in 78 and the lines its text goes over in 79. All are below page 96, so a
+1MB Next holds them. INF1 `nxb=pang-1990 pang.stages.1 4 13:1024` (Painted scenery is choice 4). The opening picture, frame, panel
+and figures are read once, by the start-up, in this order, the picture on show meanwhile; a stage's place when the game sets the stage up, and not again after a lost life; a page outside the stages when the
+game clears the screen for it. Nothing is read in play. An entry that cannot be read leaves its part the game's own: a place or the bars:
+the game's picture inside the painted frame; the panel: the whole screen; the figures: the plain colours of the clash fix; a page: the
+game's page with its blue border; the opening picture: the game's own. While a painted page is on show the border is black and the Copper runs the ending's bands; both go
+back with the next stage.
 
 ## Recipes
 
