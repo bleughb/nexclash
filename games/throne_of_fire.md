@@ -58,8 +58,8 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
 - Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
-- Figure buffer: 0xE040-0xE0FF, 8 times 0x100 apart: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the view buffer (laid out as the screen, upper part) holds the room without its men, they are sprites
-- Figure buffer: 0xE800-0xE89F, 8 times 0x100 apart: drawn by 0x9D34-0xA108; copied by 0x988F-0x98E2: the same, lower part (the music keeps its bytes between the rows, 0xE8FE-0xEDFF)
+- Figure buffer: 0xE040-0xE0FF, 8 times 0x100 apart: drawn by 0x72CB-0x72E5, 0x7400-0x7415, 0x77C6-0x7909, 0x7ABD-0x7ABD, 0x83E4-0x83E4, 0x8C50-0x8C50, 0x9B2E-0x9B2E, 0x9D34-0xA1DF; copied by 0x988F-0x98E2: the view buffer (laid out as the screen, upper part) holds the room without its men, they are sprites
+- Figure buffer: 0xE800-0xE89F, 8 times 0x100 apart: drawn by 0x72CB-0x72E5, 0x7400-0x7415, 0x77C6-0x7909, 0x7ABD-0x7ABD, 0x83E4-0x83E4, 0x8C50-0x8C50, 0x9B2E-0x9B2E, 0x9D34-0xA1DF; copied by 0x988F-0x98E2: the same, lower part (the music keeps its bytes between the rows, 0xE8FE-0xEDFF)
 - Drawn over figures: 0x7AA6-0x7AC4: small pictures in front, shown as sprites above the men
 - Design asks: see-through, outlines, colour differs, items
 - See-through effect: no: a part replaces the scenery by its own mask (0x9F89), open gaps stay see-through, front hides back
@@ -69,7 +69,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Default 2: met: room, panel and texts stay on the ULA; buffer and screen hold the bare room
 - Default 3: met: the game's own order, later parts in front, front pictures above
 - Default 4: met: one fixed colour a side, taken from the record that is drawn, never from the screen's cells
-- Default 5: met: a person shows from the screen copy that showed him in the original, and no longer
+- Default 5: met: a person shows from the screen copy that showed him in the original, and no longer: the routine `hide` in the hooks takes every sprite off that the last copy did not show
 - Blitter evaluation: not used: at most 41 sprites of 16 x 16 on show in the windows (43 by the design count), patterns by OUTINB
 - Edges: no part is placed past its view (the recording); sprites are clipped to lines 16-103 in play
 - Hide: screen clear, changed room, a view's new turn, death, ending
