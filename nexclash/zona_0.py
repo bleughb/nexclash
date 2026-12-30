@@ -32,6 +32,7 @@ INTERIORS = ()
 DRAW, DELAY, COUNT, HALFWAY, OFF = (S('local.' + n) for n in ('draw.entry', 'copy.delay', 'copy.count', 'copy.end', 'clear.attrs'))
 READY, DONE = S('local.box.ready'), S('local.box.done')
 PORT_A, PORT_B = S('local.copy.port_a'), S('local.copy.port_b') + 2          # not-address: behind its LD A,3
+PORT_SITES = [(a, b'\xd3\xff', b'\xdb\xff') for a in (PORT_A, PORT_B)]       # not-address: OUT -> IN, both builds
 TABLE, SCRATCH = S('local.pictures.table'), S('scratch.area')
 LINES, LEFT, WIDE = 144, 16, 224        # not-address: the play area: lines 0-143, dots 16-239
 NPIC = 44                       # not-address: the game's picture numbers
@@ -307,10 +308,18 @@ def palette():
 
 
 class Plain(tailplace.PlainAltrom):
-    """the plain conversion with the Sinclair ROM the game's random numbers read"""
+    """the plain conversion with the Sinclair ROM the game's random numbers read, and without the two writes to port 0xFF, which
+    switch the Next to a Timex screen mode: the play area was stripes on an emulator (2026-12-30)"""
 
     def apply(self, snap):
         self.tail_addr = TAIL
+        bank = bytearray(snap.banks[2])
+        for a, old, new in PORT_SITES:                  # both in bank 2; a plain build's own list of places is not read
+            at = a - 0x8000                             # not-address: where bank 2 stands
+            if bytes(bank[at:at + 2]) != old:
+                raise ValueError('not the Zona 0 dump: %04X' % a)
+            bank[at:at + 2] = new
+        snap.banks[2] = bytes(bank)
         super().apply(snap)
 
 
@@ -341,7 +350,7 @@ class Patch:
                 self.sites.append((a, old[:3], bytes([op]) + y[e].to_bytes(2, 'little')))
         if COUNT not in unhook and HALFWAY not in unhook:
             self.sites.append((COUNT, self._old(COUNT)[:2], b'\x3e\x48'))           # not-address: 72 lines
-        self.sites += [(a, b'\xd3\xff', b'\xdb\xff') for a in (PORT_A, PORT_B) if a not in unhook]     # not-address: OUT -> IN
+        self.sites += [s for s in PORT_SITES if s[0] not in unhook]
 
     @staticmethod
     def _old(addr):
