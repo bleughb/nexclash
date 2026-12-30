@@ -1,0 +1,387 @@
+"""Chase H.Q.: the paintings as pages of memory for "Painted scenery" (asm/chase_hq_painted.asm, games/chase_hq.md).
+
+The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
+    things.json          palette: colours, the first see-through; things: {name: [pictures, the largest first, each {w, h, dots: rows of two hexadecimal
+                         digits a dot}]}; is: [{stage, side, type, thing, mirrored}], side 0 the right one
+    offsets.json         {"stage side type": dots from the road's edge at full size}
+    player.png, player.json     the player's car: pictures of 64 x 40, five times as large; {name: [x, y, w, h]}
+    ground.json          {stage: ground, road, kerb [light, dark], line}
+    skies/s1.png ...     256 x 96, tunnel.png the same, all six times as large
+    panel.png ...        the panel, 256 x 64, the portraits and the pages, six times as large
+
+Everything lies in 8K pages from PG_TAB on; Layer 2 is one picture of 320 x 256 for the whole of the play (asm/chase_hq_painted.asm, "the road").
+"""
+import json
+import os
+import struct
+
+PAGE = 8192
+# pages of memory, as asm/chase_hq_shared.asm has them
+PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 58
+NTHING = 64                                             # not-address: numbers of things, 0 is none
+PLAYER, GROUND0 = 'player', 0x80
+STAGES = 5
+# the things with numbers of their own (asm/chase_hq_shared.asm, N_...); the others follow by name
+FIRST = (PLAYER, 'helicopter_1', 'helicopter_2', 'arrow_here', 'burst', 'impact', 'flame_1', 'flame_2', 'smoke_1', 'smoke_2', 'smoke_3', 'smoke_4', 'dust', 'sparkle', 'beacon')
+# what lies on the road: {stage: {picture table in the game: thing}}; the cars are named by theirs: s1_6492
+OBSTACLES = {1: {0x6D82: 'barrel_fire', 0x6DF2: 'barrier', 0x6A46: 'stone', 0x6A70: 'speck'}, 2: {0x760F: 'barrier'},
+             3: {0x724F: 'barrel_fire', 0x72BF: 'barrier', 0x69F1: 'stone', 0x6A1B: 'speck'}, 4: {0x7215: 'barrier', 0x70D8: 'crate_side'}, 5: {0x7220: 'barrier'}}
+# stones on the way across the fields: the smaller pictures of the rocks
+STONES = {'stone': (20, 1), 'speck': (12, 3)}             # so wide at the most, and every so manieth dot of that
+FULL = 81                                               # the row, counted from the bottom, at which a thing has its full size
+# rows of Layer 2's picture (320 x 256): the panel, the sky, the road's lines
+R_PANEL, R_SKY, R_ROAD, SKYROWS = 0, 64, 160, 96
+C0 = 300                                                # the column of the road's middle in its lines (asm/chase_hq_road.asm: MIDDLE)
+
+
+# the panel's letters and digits, by the game's ink: black, blue, red, magenta, green, cyan, yellow, white; bright
+INKS = [(0, 0, 0), (36, 73, 219), (219, 36, 36), (219, 73, 182), (36, 182, 73), (36, 182, 219), (219, 182, 36), (182, 182, 182),
+        (0, 0, 36), (73, 109, 255), (255, 73, 73), (255, 109, 219), (109, 255, 109), (109, 219, 255), (255, 219, 73), (255, 255, 255)]
+
+
+def next_colour(rgb):
+    return tuple((v * 7 + 127) // 255 for v in rgb)
+
+
+def pair(c):
+    """A colour of the Next, 0 to 7 each -> its two bytes; the one that is see-through becomes its neighbour"""
+    r, g, b = c
+    if r << 5 | g << 2 | b >> 1 == 0xE3:
+        g = 1
+    return bytes((r << 5 | g << 2 | b >> 1, b & 1))
+
+
+def small(path, z):
+    import numpy as np
+    from PIL import Image
+    return np.array(Image.open(path).convert('RGB'))[z // 2::z, z // 2::z]
+
+
+# ---- the road's lines -------------------------------------------------------------------------------------------------------
+def road_widths():
+    """The widths a line of the picture is drawn for, and for half a width (0 to 151) which of them is nearest"""
+    w = list(range(2, 41, 2)) + list(range(44, 297, 4))
+    return w, [min(range(len(w)), key=lambda i: (abs(w[i] - 2 * h), i)) for h in range(152)]
+
+
+def kerb_width(w):
+    return max(1, round(w / 22))
+
+
+def road_line(w):
+    """320 numbers: 0 ground, 1 kerb, 2 road, 3 a lane's line; the road's middle between C0 - 1 and C0"""
+    k, half, wide = kerb_width(w), w // 2, max(1, round(w / 70))
+    o = bytearray(320)
+    for x in range(-half - k, half + k):
+        o[(C0 + x) % 320] = 1
+    for x in range(-half, half):
+        o[(C0 + x) % 320] = 2
+    if w >= 16:
+        for q in (-1, 0, 1):
+            a = round(q * w / 4 - wide / 2)
+            for x in range(a, a + wide):
+                o[(C0 + x) % 320] = 3
+    return bytes(o)
+
+
+# the edges' lines: the column right of the edge. The Copper shows it at a dot e of the screen with a scroll of R_EDGE - e (L_EDGE - e), which has no
+# high bit for every e in view (asm/chase_hq_road.asm)
+RIGHT_EDGE, LEFT_EDGE = 300, 287
+
+
+def edge_line(k, right):
+    """The road's right (left) edge alone, its kerb k dots wide: road for 90 dots, ground elsewhere"""
+    o, e = bytearray(320), RIGHT_EDGE if right else LEFT_EDGE
+    for x in range(90):
+        o[(e - 1 - x if right else e + x) % 320] = 2
+    for x in range(k):
+        o[(e + x if right else e - 1 - x) % 320] = 1
+    return bytes(o)
+
+
+EDGES = (1, 2, 4, 8, 13)                                 # kerbs of the edges' lines
+
+
+def road_rows():
+    """The 96 rows from R_ROAD on"""
+    w, _ = road_widths()
+    rows = [road_line(v) for v in w] + [edge_line(k, r) for k in EDGES for r in (0, 1)]
+    if len(rows) >= 256 - R_ROAD:
+        raise ValueError('%d lines of road' % len(rows))
+    return rows + [bytes(320)] * (256 - R_ROAD - len(rows))      # the last one is ground alone
+
+
+# ---- things ------------------------------------------------------------------------------------------------------------------
+class Things:
+    """Every picture in tiles of 16 x 16, four bits a dot"""
+
+    def __init__(self, folder):
+        import numpy as np
+        with open(os.path.join(folder, 'things.json')) as f:
+            j = json.load(f)
+        self.colours = [(0, 0, 0)] + [next_colour(c) for c in j['palette'][1:]]
+        pics = {n: [np.array([list(bytes.fromhex(r)) for r in p['dots']], np.uint8) for p in l] for n, l in j['things'].items()}
+        self.where = {(x['stage'], x['side'], x['type']): (x['thing'], x['mirrored']) for x in j['is']}
+        used = {n: set() for n in pics}
+        for (s, _, _), (n, _) in self.where.items():
+            used[n].add(s)
+        for n in pics:
+            if n[0] == 's' and n[1].isdigit() and n[2] == '_':
+                used[n] = {int(n[1])}
+        grey = sorted(set(np.unique(np.concatenate([p.ravel() for p in pics['smoke_1']])).tolist()) - {0})     # in the smoke's colours: no set of their own
+        near = np.array([0] + [min(grey, key=lambda g: sum((a - b) ** 2 for a, b in zip(self.colours[g], c))) for c in self.colours[1:]], np.uint8)
+        for n, (wide, every) in STONES.items():
+            pics[n], used[n] = [near[p[::every, ::every]] for p in pics['rocks'] if p.shape[1] <= wide], set()
+        for s, l in OBSTACLES.items():
+            for n in l.values():
+                used[n].add(s)
+        for n in pics:
+            used[n] = used[n] or set(range(1, STAGES + 1))
+        # the player's car: pictures of its own colours, one size each
+        with open(os.path.join(folder, 'player.json')) as f:
+            boxes = json.load(f)
+        sheet = small(os.path.join(folder, 'player.png'), 5)
+        empty, number = (96, 150, 110), {}
+        for name, (x, y, w, h) in boxes.items():
+            a = np.zeros((h, w), np.uint8)
+            for v, row in enumerate(sheet[y:y + h, x:x + w].tolist()):
+                for u, c in enumerate(row):
+                    if tuple(c) != empty:
+                        c = next_colour(c)
+                        if c not in number:
+                            number[c] = len(self.colours)
+                            self.colours.append(c)
+                        a[v, u] = number[c]
+            pics.setdefault(PLAYER, []).append(a)        # pitch 0 to 2 times five, the wheel 0 to 4
+            used[PLAYER] = set(range(1, STAGES + 1))
+        self.names = list(FIRST) + sorted(set(pics) - set(FIRST))
+        if len(self.names) >= NTHING:
+            raise ValueError('%d things, %d at most' % (len(self.names), NTHING - 1))
+        self.number = {n: i + 1 for i, n in enumerate(self.names)}
+        self.pics, self.used = pics, used
+        self._palettes()
+        self._tiles()
+
+    def _palettes(self):
+        """Things share a set of 15 colours where their colours fit together, 16 sets at most in a stage"""
+        import numpy as np
+        own = {n: frozenset(np.unique(np.concatenate([p.ravel() for p in self.pics[n]])).tolist()) - {0} for n in self.names}
+        col = {n: frozenset(self.colours[c] for c in v) for n, v in own.items()}
+        if max(map(len, col.values())) > 15:
+            raise ValueError('a thing has more than 15 colours')
+        sets = []                                       # [colours, things, stages]
+        for n in sorted(self.names, key=lambda n: (-len(self.used[n]), -len(col[n]), n)):
+            fit = [s for s in sets if len(s[0] | col[n]) <= 15 and (s[2] == self.used[n] or col[n] <= s[0] or self.used[n] <= s[2])]
+            if fit:
+                s = min(fit, key=lambda s: (len(s[0] | col[n]) - len(s[0]), len(s[2])))
+                s[0] |= col[n]
+                s[1].append(n)
+                s[2] |= self.used[n]
+            else:
+                sets.append([set(col[n]), [n], set(self.used[n])])
+        self.sets = [(sorted(s[0]), s[1]) for s in sets]
+        self.of = {n: i for i, s in enumerate(self.sets) for n in s[1]}
+        self.places = {}                                # (stage, thing): which of the 16 sets
+        self.stage_sets = {}
+        for st in range(1, STAGES + 1):
+            need = sorted({self.of[n] for n in self.names if st in self.used[n]})
+            if len(need) > 16:
+                raise ValueError('stage %d needs %d sets of colours' % (st, len(need)))
+            self.stage_sets[st] = need
+            for n in self.names:
+                if st in self.used[n]:
+                    self.places[st, n] = need.index(self.of[n])
+
+    def _tiles(self):
+        import numpy as np
+        self.tiles, seen, self.lists = [None], {}, {}   # tile 0 is empty
+        for n in self.names:
+            at = np.zeros(256, np.uint8)
+            for c in range(1, len(self.colours)):
+                if self.colours[c] in self.sets[self.of[n]][0]:
+                    at[c] = 1 + self.sets[self.of[n]][0].index(self.colours[c])
+            out = []
+            for p in self.pics[n]:
+                q = np.where(p > 0, at[p], 0).astype(np.uint8)
+                h, w = q.shape
+                r, c = (h + 15) >> 4, (w + 15) >> 4
+                big = np.zeros((16 * r, 16 * c), np.uint8)
+                big[16 * r - h:, :w] = q                # the feet on the lowest row
+                ids = []
+                for j in range(r - 1, -1, -1):          # from the feet up
+                    for i in range(c):
+                        t = big[16 * j:16 * j + 16, 16 * i:16 * i + 16]
+                        b = bytes((t[:, ::2] << 4 | t[:, 1::2]).astype(np.uint8).ravel())
+                        if not t.any():
+                            ids.append(0)
+                            continue
+                        if b not in seen:
+                            seen[b] = len(self.tiles)
+                            self.tiles.append(b)
+                        ids.append(seen[b])
+                out.append((w, h, ids))
+            self.lists[n] = out
+
+    def tile_pages(self):
+        b = bytes(128) + b''.join(self.tiles[1:])
+        return [b[i:i + PAGE].ljust(PAGE, b'\0') for i in range(0, len(b), PAGE)]
+
+
+# PG_SIZE: the things' directory, types and offsets, sets of colours, cars, sizes
+S_DIR, S_TYPE, S_PLACE, S_CARS, S_REC = 0, 512, 832, 1152, 1312       # not-address
+TYPES = 16
+
+
+T_LINE, T_EDGE, T_RECL, T_SCRL = 0x1C00, 0x1D00, 0x1E00, 0x1F00      # not-address: PG_TAB: the tables that do not come from the game
+
+
+def table_page():
+    b, (w, near) = bytearray(PAGE), road_widths()
+    for h in range(256):                                # half a width
+        i = near[min(h, 151)]
+        b[T_LINE + h] = R_ROAD + i
+        k = kerb_width(2 * min(h, 151))
+        b[T_EDGE + h] = R_ROAD + len(w) + 2 * min(range(len(EDGES)), key=lambda e: (abs(EDGES[e] - k), e))
+        v = h - 256 if h > 127 else h                   # a scroll / 4 with its sign: its low byte, and the high one's bit in bit 0
+        s = 4 * v % 320
+        b[T_SCRL + h] = s & 0xFC | s >> 8
+    for n in range(2, 128):
+        r = (65536 + n // 2) // n
+        b[T_RECL + n], b[T_RECL + 128 + n] = r & 255, r >> 8
+    return bytes(b)
+
+
+def size_page(th, offsets):
+    """PG_SIZE and the two pages of PG_LIST.
+    S_DIR    8 bytes a thing: its sizes, its ladder (97 bytes: for each height of the row it stands on, which size), 4 free
+    S_TYPE   5 stages x 2 sides x 16 types: thing + 128 mirrored; S_OFFS behind it: how far from the road's edge
+    S_PLACE  5 stages x 64 things: the set of colours * 16
+    S_CARS   5 stages x 8: the game's table of a car's pictures (a word), the thing, 0
+    S_REC    4 bytes a size: width, height, its list of tiles"""
+    size, lists, ladders = bytearray(PAGE), bytearray(), {}
+    at = S_REC
+    for n in th.names:
+        l = th.lists[n]
+        rec = at
+        for w, h, ids in l:
+            size[at:at + 4] = struct.pack('<BBH', w, h, 0xA000 + len(lists))
+            lists += b''.join(struct.pack('<H', i) for i in ids)
+            at += 4
+        hs = tuple(h for _, h, _ in l)
+        if hs not in ladders:
+            ladders[hs] = bytes(min(range(len(hs)), key=lambda i: (abs(hs[i] * FULL - min(b, FULL) * hs[0]), i)) for b in range(97))
+        size[8 * th.number[n]:8 * th.number[n] + 4] = struct.pack('<HH', 0x8000 + rec, 0)
+    if at > PAGE:
+        raise ValueError('%d bytes of sizes' % at)
+    place = {}
+    for hs, b in ladders.items():
+        place[hs] = 0xA000 + len(lists)
+        lists += b
+    if len(lists) > 2 * PAGE:
+        raise ValueError('%d bytes of lists' % len(lists))
+    for n in th.names:
+        struct.pack_into('<H', size, 8 * th.number[n] + 2, place[tuple(h for _, h, _ in th.lists[n])])
+    lists = bytes(lists).ljust(2 * PAGE, b'\0')
+    off = bytearray(160)
+    for (s, side, t), (n, mirrored) in th.where.items():
+        i = 32 * (s - 1) + 16 * side + t
+        size[S_TYPE + i] = th.number[n] | (128 if mirrored else 0)
+        off[i] = offsets.get('%d %d %d' % (s, side, t), 0) & 255
+    for s in range(1, STAGES + 1):
+        for i, n in enumerate(sorted(n for n in th.names if n.startswith('s%d_' % s))):
+            struct.pack_into('<HB', size, S_CARS + 32 * (s - 1) + 4 * i, int(n[3:], 16), th.number[n])
+        for k, (at, n) in enumerate(OBSTACLES[s].items(), i + 1):
+            struct.pack_into('<HB', size, S_CARS + 32 * (s - 1) + 4 * k, at, th.number[n])
+        if k > 7:
+            raise ValueError('stage %d: more than 8 tables of pictures' % s)
+    for (s, n), p in th.places.items():
+        size[S_PLACE + 64 * (s - 1) + th.number[n]] = p << 4
+    return bytes(size), lists[:PAGE], lists[PAGE:], bytes(off)
+
+
+# ---- colours, sky, panel -----------------------------------------------------------------------------------------------------
+class Art:
+    def __init__(self, folder):
+        import numpy as np
+        self.np, self.folder = np, folder
+        f = lambda *n: os.path.join(folder, *n)
+        self.things = Things(folder)
+        with open(f('offsets.json')) as g:
+            self.offsets = json.load(g)
+        with open(f('ground.json')) as g:
+            ground = json.load(g)
+        panel = small(f('panel.png'), 6)
+        # Layer 2's numbers: 0 to 63 the stage's sky, 64 to 127 the panel, its letters and the portraits, 128 on the road, a set of 16 for each look
+        self.fixed = {(0, 0, 0): 64}
+
+        def number(c, table, first, last):
+            c = next_colour(c)
+            if c not in table:
+                table[c] = first + len(table)
+                if table[c] > last:
+                    raise ValueError('more than %d colours' % (last - first + 1))
+            return table[c]
+        look = lambda a, table, first, last: np.array([[number(c, table, first, last) for c in r] for r in a.tolist()], np.uint8)
+        # 112 on: the letters' colours, by the game's own ink, + 8 bright
+        self.inks = [next_colour(c) for c in INKS]
+        self.panel = look(panel, self.fixed, 64, 111)
+        self.faces = look(small(f('faces.png'), 6), self.fixed, 64, 111)
+        self.lights = [look(small(f('siren_%s.png' % n), 6), self.fixed, 64, 111) for n in ('red_off', 'red_on', 'blue_off', 'blue_on')]
+        self.skies, self.palettes = [], []
+        for s in range(1, STAGES + 1):
+            own = {(0, 0, 0): 0}
+            sky = look(small(f('skies', 's%d.png' % s), 6), own, 0, 63)
+            self.skies.append(sky)
+            p = [(0, 0, 0)] * 256
+            for t in (own, self.fixed):
+                for c, i in t.items():
+                    p[i] = c
+            p[112:128] = self.inks
+            g = {k: next_colour(v) if k == 'line' else [next_colour(c) for c in v] for k, v in ground[str(s)].items() if k in ('ground', 'road', 'kerb', 'line')}
+            for band in (0, 1):
+                road = g['road'][band]
+                for at, line in ((0x80, g['line'] if band else road), (0xC0, road)):       # 0xC0: a road without lanes
+                    p[at + 16 * band:at + 16 * band + 4] = [g['ground'][band], g['kerb'][band], road, line]
+            self.palettes.append(b''.join(pair(c) for c in p))
+        self.text = {}
+        self.sprite_palettes = [b''.join(pair((0, 0, 0)) + b''.join(pair(c) for c in self.things.sets[i][0]).ljust(30, b'\0') for i in need).ljust(512, b'\0')
+                                for need in (self.things.stage_sets[s] for s in range(1, STAGES + 1))]
+
+    def set_pages(self):
+        """The ten pages of the picture: the panel and the road's lines; the sky's place is filled when a stage begins"""
+        np = self.np
+        a = np.zeros((256, 320), np.uint8)
+        a[:] = 64
+        a[R_PANEL:R_PANEL + 64, 32:288] = self.panel
+        for i, r in enumerate(road_rows()):
+            a[R_ROAD + i] = np.frombuffer(r, np.uint8) + GROUND0
+        b = a.T.tobytes()                                # column by column
+        return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
+
+    def sky_pages(self):
+        """Three pages a stage, column by column: twice 128 columns of the lower 64 rows, then 256 of the upper 32"""
+        out = []
+        for s in self.skies:
+            low, high = s[32:].T.tobytes(), s[:32].T.tobytes()
+            out += [low[:PAGE], low[PAGE:], high]
+        return out
+
+    def palette_page(self):
+        b = b''.join(p + q for p, q in zip(self.palettes, self.sprite_palettes))
+        return b.ljust(PAGE, b'\0')
+
+    def pages(self):
+        """{page: 8192 bytes}"""
+        size, l0, l1, off = size_page(self.things, self.offsets)
+        size = bytearray(size)
+        size[S_TYPE + 160:S_TYPE + 320] = off
+        out = {PG_SET + i: p for i, p in enumerate(self.set_pages())}
+        out.update({PG_TAB: table_page(), PG_SIZE: bytes(size), PG_LIST: l0, PG_LIST + 1: l1, PG_PAL: self.palette_page()})
+        out.update({PG_SKY + i: p for i, p in enumerate(self.sky_pages())})
+        b = self.panel.T.tobytes()
+        out.update({PG_PANEL: b[:PAGE], PG_PANEL + 1: b[PAGE:]})
+        # the portraits in the order of the game's numbers: the pilot, the voice from headquarters, the officer in the suit, his partner
+        out[PG_LIGHT] = b''.join(a.T.tobytes() for a in self.lights).ljust(PAGE, b'\0')
+        out[PG_FACE] = b''.join(self.faces[:, 32 * i:32 * i + 32].T.tobytes() for i in (3, 0, 1, 2)).ljust(PAGE, b'\0')
+        out.update({PG_TILE + i: p for i, p in enumerate(self.things.tile_pages())})
+        return out

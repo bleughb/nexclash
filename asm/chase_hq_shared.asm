@@ -1,0 +1,65 @@
+; Chase H.Q. painted: the pages of memory and the names that the hooks' page, the drawing code and the pack's reader share.
+; nexclash/chase_hq_art.py has the same page numbers and offsets.
+PG_READ EQU 16          ; not-address: the pack's reader, slot 7
+PG_WORK EQU 17          ; not-address: numbers and lists, slot 0
+PG_CODE EQU 18          ; not-address: two: the drawing code, slots 2 and 3
+PG_COP  EQU 20          ; not-address: three Copper lists of 2K, slot 7
+PG_CELLS EQU 21         ; not-address: the game's own panel, as it was drawn last
+PG_SET  EQU 22          ; not-address: ten: Layer 2, one picture of 320 x 256
+PG_TAB  EQU 32          ; not-address: the road's tables, slot 4
+PG_SIZE EQU 33          ; not-address: the things' sizes, slot 4
+PG_LIST EQU 34          ; not-address: two: lists of tiles and ladders, slots 5 and 6
+PG_MAP  EQU 36          ; not-address: where a tile's pattern is, slot 7
+PG_CLIP EQU 37          ; not-address: patterns cut off by a hill, slot 6
+PG_SKY  EQU 38          ; not-address: five times three: the skies
+PG_PAL  EQU 53          ; not-address
+PG_PANEL EQU 54         ; not-address: two: the panel as painted
+PG_LIGHT EQU 56         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
+PG_FACE EQU 57          ; not-address: the portraits, 32 x 40 each
+PG_TILE EQU 58          ; not-address: the tiles, 64 a page
+; rows of the picture
+R_PANEL EQU 0           ; not-address
+R_SKY   EQU 64          ; not-address: 96 rows; the last one lies on the horizon
+R_ROAD  EQU 160         ; not-address
+R_GRND  EQU 255         ; not-address: ground alone
+; ---- PG_TAB at slot 4
+T_BASE  EQU 0x8000      ; not-address: 64 steps x 32: how far from the picture's foot each row of posts stands on flat ground
+T_SCALE EQU 0x8800      ; not-address: how much of a bend shows there
+T_WIDE  EQU 0x9000      ; not-address: how much narrower the road is there
+T_CURVE EQU 0x9800      ; not-address: 512 words
+T_LINE  EQU 0x9C00      ; not-address: half a width -> the row of the road's line
+T_EDGE  EQU 0x9D00      ; not-address: half a width -> the row of the left edge's line, the right one's is the next
+T_RECL  EQU 0x9E00      ; not-address: 65536 / n, the low bytes, the high ones 128 behind
+T_SCRL  EQU 0x9F00      ; not-address: a scroll / 4 -> its low byte within 320
+; ---- PG_SIZE at slot 4
+S_DIR   EQU 0x8000      ; not-address: 8 bytes a thing: its sizes, its ladder
+S_TYPE  EQU 0x8200      ; not-address: 5 stages x 2 sides x 16 types
+S_OFFS  EQU 0x82A0      ; not-address: and how far from the road's edge
+S_PLACE EQU 0x8340      ; not-address: 5 stages x 64 things: the set of colours
+S_CARS  EQU 0x8480      ; not-address: 5 stages x 8 x (picture table in the game, thing)
+FULL    EQU 81          ; not-address: the row at which a thing has its full size
+; ---- the game
+G_FRAC  EQU 0xA23F
+G_SEG   EQU 0xA240
+G_PLACE EQU 0xA26C
+G_SKYH  EQU 0xA171
+G_TURN  EQU 0xC7E8
+G_CARS  EQU 0xA188
+G_RING  EQU 0xEE00
+G_STAGE EQU 0x8007
+G_STEER EQU 0xA250
+G_SIDE  EQU 0xA251
+G_JUMP  EQU 0xA22A
+G_BOUNCE EQU 0xB5AB
+G_PITCH EQU 0xB5B0
+; ---- the things that the engine knows by name, as FIRST in nexclash/chase_hq_art.py
+N_PLAYER EQU 1          ; not-address
+N_HELI   EQU 2          ; not-address: two
+N_ARROW  EQU 4          ; not-address
+N_BURST  EQU 5          ; not-address
+N_IMPACT EQU 6          ; not-address
+N_FLAME  EQU 7          ; not-address: two
+N_SMOKE  EQU 9          ; not-address: four
+N_DUST   EQU 13         ; not-address
+N_SPARK  EQU 14         ; not-address
+N_BEACON EQU 15         ; not-address

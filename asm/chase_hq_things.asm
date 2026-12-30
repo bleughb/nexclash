@@ -1,0 +1,1081 @@
+; ---- what stands on the road, from the nearest on: sprite 0 is on top, and where there are more than 128 it is the farthest that go.
+; The player's car is always the nearest. A row of posts at a segment stands behind every car nearer than it and before every farther one.
+things: ld a,(v_pack)
+        ld d,a
+        ld e,K_SIZE >> 8
+        mul d,e
+        ld a,e
+        add a,packets >> 8
+        ld h,a
+        ld l,0
+        ld (d_attr),hl
+        ld bc,K_LOAD
+        add hl,bc
+        ld (d_load),hl
+        ld a,128
+        ld (d_left),a
+        xor a
+        ld (d_loads),a
+        ld (d_clips),a
+        ld (d_full),a
+        ld hl,d_stamp
+        inc (hl)
+        jr nz,.st
+        ld hl,p_stamp                           ; the number begins again: nothing is in use
+        ld de,p_stamp + 1
+        ld bc,127
+        ld (hl),a
+        ldir
+        ld a,1
+        ld (d_stamp),a
+.st:    ld hl,T_BASE
+        ld a,(v_frac)
+        rrca
+        rrca
+        ld d,a
+        ld e,32
+        mul d,e
+        add hl,de
+        ld (d_base),hl
+        call order
+        ; ---- the player's car
+        nextreg 0x54,PG_SIZE
+        nextreg 0x55,PG_LIST
+        nextreg 0x56,PG_LIST + 1
+        nextreg 0x57,PG_MAP
+        ld a,(s1_up)
+        ld b,a
+        ld a,190 + 32
+        sub b
+        ld (d_feet),a
+        ld a,255
+        ld (d_crest),a
+        ld hl,92
+        ld (d_x),hl
+        xor a
+        ld (d_right),a
+        ld a,(s1_look)
+        ld c,a
+        and 0x80
+        or N_PLAYER
+        ld b,a
+        ld a,c
+        and 15
+        call draw.size
+        ; ---- the rows
+        ld hl,d_order
+        ld (d_cars),hl
+        xor a
+        ld (d_i),a
+.row:   ld a,(d_full)
+        or a
+        jr nz,.out
+        ld hl,(d_cars)                          ; cars nearer than this row
+.car:   ld a,(hl)                               ; the row they are behind, + 1
+        ld b,a
+        ld a,(d_i)
+        cp b
+        jr c,.posts
+        push hl
+        call car
+        pop hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld (d_cars),hl
+        jr .car
+.posts: ld a,(d_i)
+        cp 20
+        jr nc,.out
+        call posts
+        ld hl,d_i
+        inc (hl)
+        jr .row
+.out:   ; the sprites left over are switched off
+        ld a,(d_left)
+        ld b,a
+        ld a,128
+        sub b
+        ld c,a
+        ld a,(d_worst)
+        cp c
+        jr nc,.w
+        ld a,c
+        ld (d_worst),a
+.w:     ld a,b
+        or a
+        jr z,.done
+        ld hl,(d_attr)
+        ld de,5
+        inc hl
+        inc hl
+        inc hl
+.off:   ld (hl),0x40                            ; not seen, and it has its fifth byte like the others
+        add hl,de
+        djnz .off
+.done:  ld a,(v_pack)
+        ld d,a
+        ld e,K_SIZE >> 8
+        mul d,e
+        ld a,e
+        add a,(packets + K_LOADS) >> 8
+        ld h,a
+        ld l,(packets + K_LOADS) & 255          ; not-address
+        ld a,(d_loads)
+        ld (hl),a
+        ret
+
+; ---- the row's posts, right and left, and what lies on the road there
+posts:  ld a,(d_i)
+        ld c,a
+        ld a,(v_ring)
+        add a,c
+        ld b,a                                  ; the place in the lists
+        push bc
+        add a,w_right & 255                     ; not-address
+        ld l,a
+        ld h,w_right >> 8
+        ld a,(hl)
+        or a
+        ld e,0
+        call nz,.post
+        pop bc
+        push bc
+        ld a,b
+        add a,w_left & 255                      ; not-address
+        ld l,a
+        ld h,w_left >> 8
+        ld a,(hl)
+        or a
+        ld e,16
+        call nz,.post
+        pop bc
+        ld a,b
+        add a,w_obst & 255                      ; not-address
+        ld l,a
+        ld h,w_obst >> 8
+        ld a,(hl)
+        or a
+        ret z
+        ld (d_type),a
+        ld a,b
+        add a,w_across & 255                    ; not-address
+        ld l,a
+        ld a,(hl)
+        push af
+        call .foot
+        nextreg 0x54,PG_TAB
+        ld hl,(d_base)
+        ld a,(d_i)
+        inc a
+        add a,l
+        ld l,a
+        ld b,(hl)
+        nextreg 0x54,PG_SIZE
+        pop af                                  ; its place between the edges
+        push bc
+        ld c,a
+        ld a,(d_i)
+        add a,a
+        add a,v_l & 255                         ; not-address
+        ld l,a
+        ld h,v_l >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        add a,v_r - v_l
+        ld l,a
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,c
+        call across
+        ld (d_x),hl
+        xor a
+        ld (d_right),a
+        pop bc                                  ; B = its size
+        ld a,(d_type)
+        jp draw
+.post:  ; A = type, E = 0 right, 16 left
+        and 15
+        add a,e
+        ld c,a
+        ld a,(v_stage)
+        ld d,a
+        ld e,32
+        mul d,e
+        ld a,e
+        add a,c
+        ld l,a
+        ld h,S_TYPE >> 8
+        ld a,(hl)
+        or a
+        ret z
+        ld (d_type),a
+        ld a,l
+        add a,S_OFFS & 255                      ; not-address
+        ld l,a
+        ld b,(hl)                               ; how far from the edge at full size
+        call .foot
+        nextreg 0x54,PG_TAB
+        ld hl,(d_base)
+        ld a,(d_i)
+        inc a
+        add a,l
+        ld l,a
+        ld e,(hl)
+        nextreg 0x54,PG_SIZE
+        push de                                 ; E = its size
+        ld a,b
+        or a
+        jr z,.o
+        bit 7,a
+        jr z,.op
+        neg
+.op:    ld d,a                                  ; * size / 81: * 3 / 256
+        mul d,e
+        ld h,d
+        ld l,e
+        add hl,hl
+        add hl,de
+        ld a,h
+        bit 7,b
+        jr z,.o
+        neg
+.o:     ld e,a
+        add a,a
+        sbc a,a
+        ld d,a                                  ; DE = the offset, outwards
+        ld a,(d_i)
+        add a,a
+        bit 4,c
+        jr nz,.left
+        add a,v_r & 255                         ; not-address
+        ld l,a
+        ld h,v_r >> 8
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        add hl,de
+        xor a
+        jr .put
+.left:  add a,v_l & 255                         ; not-address
+        ld l,a
+        ld h,v_l >> 8
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        or a
+        sbc hl,de
+        ld a,1
+.put:   ld (d_x),hl
+        ld (d_right),a                          ; 1: D_X is the picture's right end
+        pop bc
+        ld b,c
+        ld a,(d_type)
+        jp draw
+.foot:  ld a,(d_i)                              ; where the row stands, and what hides it. C, DE, B kept
+        add a,v_h & 255                         ; not-address
+        ld l,a
+        ld h,v_h >> 8
+        ld a,(hl)
+        add a,128
+        ld (d_feet),a
+        ld e,a
+        ld a,l
+        add a,v_m - v_h
+        ld l,a
+        ld a,(hl)
+        add a,128
+        cp e
+        jr c,.f1
+        ld a,255                                ; it stands in view
+.f1:    ld (d_crest),a
+        ret
+
+; DE = the left edge, HL = the right one, A = 256ths -> HL = the place between them. BC lost
+across: or a
+        sbc hl,de
+        ld b,a
+        ld c,h
+        push de
+        ld d,l
+        ld e,a
+        mul d,e
+        ld l,d
+        ld h,0
+        ld a,c
+        or a
+        jr z,.n
+        ld d,a
+        ld e,b
+        mul d,e
+        add hl,de
+.n:     pop de
+        add hl,de
+        ret
+
+; ---- a car: HL = its entry in D_ORDER: row + 1, the part of the way to the next row, which car
+car:    inc hl
+        ld c,(hl)                               ; C = 256ths from the row before to its own row
+        inc hl
+        ld a,(hl)                               ; the car's record in S1
+        inc hl
+        ld e,(hl)
+        ld (d_xr),a
+        ld a,e
+        ld (d_type),a
+        ld a,(d_i)
+        add a,w_h & 255                         ; not-address
+        ld l,a
+        ld h,w_h >> 8
+        ld a,(hl)
+        inc l
+        ld b,(hl)
+        call .mid
+        add a,128
+        ld (d_feet),a
+        ld e,a
+        ld a,l
+        add a,w_m - w_h - 1
+        ld l,a
+        ld a,(hl)
+        add a,128
+        cp e
+        jr c,.f1
+        ld a,255
+.f1:    ld (d_crest),a
+        nextreg 0x54,PG_TAB
+        ld hl,(d_base)
+        ld a,(d_i)
+        add a,l
+        ld l,a
+        ld a,(hl)
+        inc l
+        ld b,(hl)
+        nextreg 0x54,PG_SIZE
+        call .umid
+        push af                                 ; its size
+        ld a,(d_i)
+        add a,a
+        add a,w_l & 255                         ; not-address
+        ld l,a
+        ld h,w_l >> 8
+        push hl
+        call .edge
+        pop hl
+        push de
+        ld a,l
+        add a,w_r - w_l
+        ld l,a
+        call .edge
+        ex de,hl
+        pop de
+        push hl
+        ld a,(d_xr)                             ; its place, between the states
+        sub s1_cars & 255                       ; not-address
+        rrca
+        rrca
+        add a,s1_place & 255                    ; not-address
+        ld l,a
+        ld h,s1_place >> 8
+        ld a,(hl)
+        pop hl
+        call across
+        ld (d_x),hl
+        xor a
+        ld (d_right),a
+        ld a,(d_xr)
+        sub s1_cars & 255                       ; not-address
+        rrca
+        rrca
+        add a,s1_hop & 255                      ; not-address
+        ld l,a
+        ld h,s1_hop >> 8
+        ld a,(d_feet)
+        sub (hl)
+        ld (d_feet),a
+        pop af
+        ld b,a
+        cp 75                                   ; cars have their full size at 75, not at 81
+        jr nc,.full
+        ld d,a
+        ld e,21                                 ; * 1.08
+        mul d,e
+        add a,d
+        jr .sz
+.full:  ld a,FULL
+.sz:    ld b,a
+        ld a,(d_type)
+        jp draw
+.edge:  ld e,(hl)                               ; DE = a word between two of a list, C 256ths on
+        inc l
+        ld d,(hl)
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        or a
+        sbc hl,de
+        push de
+        ld b,h
+        ld d,l
+        bit 7,h
+        jr z,.e1
+        xor a
+        sub l
+        ld d,a
+        sbc a,a
+        sub h
+        ld h,a
+.e1:    ld e,c
+        mul d,e
+        ld a,d
+        ld d,h
+        ld e,c
+        mul d,e
+        add a,e
+        ld e,a
+        ld a,d
+        adc a,0
+        ld d,a
+        pop hl
+        bit 7,b
+        jr nz,.e2
+        add hl,de
+        ex de,hl
+        ret
+.e2:    or a
+        sbc hl,de
+        ex de,hl
+        ret
+.mid:   ; A = A + (B - A) * C / 256, signed bytes. HL, C kept
+        xor 0x80
+        ld e,a
+        ld a,b
+        xor 0x80
+        ld b,a
+        ld a,e
+        call .umid
+        xor 0x80
+        ret
+.umid:  ld d,a                                  ; the same without signs
+        ld a,b
+        sub d
+        ld b,d
+        jr c,.m1
+        ld d,a
+        ld e,c
+        mul d,e
+        ld a,b
+        add a,d
+        ret
+.m1:    neg
+        ld d,a
+        ld e,c
+        mul d,e
+        ld a,b
+        sub d
+        ret
+
+; ---- the cars in view, the nearest first -> D_ORDER; their places between the states go into S1's bytes behind the thing
+order:  ld hl,d_order
+        ld (d_list),hl
+        ld (hl),255
+        ld b,0
+.car:   push bc
+        ld a,b
+        add a,a
+        add a,a
+        add a,s1_cars & 255                     ; not-address
+        ld l,a
+        ld h,s1_cars >> 8
+        ld (d_xr),a
+        ld e,(hl)
+        inc l
+        ld d,(hl)                               ; where it is
+        inc l
+        ld c,(hl)                               ; its place across
+        inc l
+        ld a,(hl)
+        ld (d_type),a
+        or a
+        jr z,.no
+        ld a,l
+        sub s1_cars - s0_cars
+        ld l,a
+        ld b,(hl)
+        ld a,(d_type)
+        cp b
+        jr nz,.new                              ; it was not there before
+        dec l
+        ld b,(hl)                               ; and where across
+        dec l
+        ld a,(hl)
+        dec l
+        ld l,(hl)
+        ld h,a
+        push hl
+        or a
+        sbc hl,de
+        ld a,h
+        pop hl
+        inc a
+        cp 8                                    ; more than 7 segments: another one
+        jr nc,.new
+        push bc
+        call lerp
+        pop bc
+        ex de,hl
+        ld h,0
+        ld l,b
+        ld b,0
+        push de
+        ld d,b
+        ld e,c
+        call lerp
+        pop de
+        ld c,l
+.new:   ld a,(d_xr)
+        ld l,a
+        ld h,s1_place >> 8
+        sub s1_cars & 255                       ; not-address
+        rrca
+        rrca
+        add a,s1_place & 255                    ; not-address
+        ld l,a
+        ld (hl),c
+        ex de,hl
+        ld de,(v_p)
+        or a
+        sbc hl,de                               ; how far before the camera
+        jr c,.no
+        ld a,h
+        cp 20
+        jr nc,.no
+        ld a,(v_p)
+        ld e,a
+        ld d,0
+        add hl,de                               ; from the row before the first one
+        call .insert
+.no:    pop bc
+        inc b
+        ld a,b
+        cp 6
+        jr nz,.car
+        ret
+.insert: ld a,h
+        or a
+        jr nz,.i1
+        ; before the first row: the way there begins at the view's foot
+        ld a,(v_p)
+        ld d,a
+        ld a,l
+        sub d
+        ld h,a
+        ld a,d
+        neg
+        ld d,a                                  ; L = H * 256 / D
+        ld l,0
+        ld b,8
+.dv:    add hl,hl
+        ld a,h
+        jr c,.dv1
+        cp d
+        jr c,.dv2
+.dv1:   sub d
+        ld h,a
+        inc l
+.dv2:   djnz .dv
+        ld h,0
+.i1:    ex de,hl                                ; D = the row it is before, E = the part
+        ld hl,d_order
+.i2:    ld a,(hl)
+        cp d
+        jr c,.i3
+        jr nz,.here
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp e
+        jr nc,.here
+.i3:    inc hl
+        inc hl
+        inc hl
+        inc hl
+        jr .i2
+.here:  push de                                 ; the rest moves up
+        ex de,hl
+        ld hl,(d_list)
+        push hl
+        or a
+        sbc hl,de
+        ld b,h
+        ld c,l
+        inc bc
+        pop hl
+        push de
+        ld d,h
+        ld e,l
+        inc de
+        inc de
+        inc de
+        inc de
+        ld (d_list),de
+        lddr
+        pop hl
+        pop de
+        ld (hl),d
+        inc hl
+        ld (hl),e
+        inc hl
+        ld a,(d_xr)
+        ld (hl),a
+        inc hl
+        ld a,(d_type)
+        ld (hl),a
+        ret
+
+; ---- a picture of a thing: A = thing + 128 mirrored, B = the size of its row. D_X, D_RIGHT, D_FEET, D_CREST
+draw:   ld c,a
+        and 0x7F
+        ld l,a
+        ld h,S_DIR >> 11
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld e,(hl)
+        inc l
+        ld d,(hl)                               ; its sizes
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a                                  ; its ladder
+        ld a,b
+        cp 97
+        jr c,.l
+        ld a,96
+.l:     add hl,a
+        ld a,(hl)
+        jr .rec
+.size:  ld c,b                                  ; B = thing + 128 mirrored, A = which picture
+        push af
+        ld a,c
+        and 0x7F
+        ld l,a
+        ld h,S_DIR >> 11
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        pop af
+.rec:   add a,a
+        add a,a
+        ex de,hl
+        add hl,a
+        ld a,(hl)
+        ld (d_w),a
+        add a,15
+        and 0xF0
+        swapnib
+        ld (d_cols),a
+        ld b,a
+        inc hl
+        ld a,(hl)
+        add a,15
+        and 0xF0
+        swapnib
+        ld (d_rows),a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (d_list),de
+        ; its colours
+        ld a,(v_stage)
+        rrca
+        rrca
+        ld l,a
+        and 0x3F
+        add a,S_PLACE >> 8
+        ld h,a
+        ld a,l
+        and 0xC0
+        add a,S_PLACE & 255                     ; not-address
+        ld l,a
+        jr nc,.p1
+        inc h
+.p1:    ld a,c
+        and 0x3F
+        add hl,a
+        ld a,(hl)
+        bit 7,c
+        jr z,.p2
+        or 8
+.p2:    ld (d_pal),a
+        ; the left end's place for sprites, 32 more than the screen's
+        ld hl,(d_x)
+        ld de,32
+        add hl,de
+        ld a,(d_right)
+        or a
+        jr z,.x1
+        ld a,(d_w)
+        ld e,a
+        or a
+        sbc hl,de
+.x1:    bit 7,c
+        jr z,.x2
+        ld a,(d_w)                              ; mirrored: from the right end
+        sub 16
+        ld e,a
+        add a,a
+        sbc a,a
+        ld d,a
+        ld a,(d_w)
+        cp 16
+        jr c,.x3
+        ld d,0
+.x3:    add hl,de
+.x2:    ld (d_x),hl
+        ld a,(d_feet)
+        ld (d_y),a
+.row:   ld a,(d_y)
+        sub 16
+        ld (d_y),a
+        cp 224                                  ; below the view
+        jr nc,.skip
+        ld c,a
+        add a,16
+        cp 97
+        ret c                                   ; above it, as all the rows that follow
+        ld b,a
+        ld a,(d_crest)
+        cp c
+        jr c,.skip                              ; behind the hill
+        jr z,.skip
+        cp b
+        ld a,0
+        jr nc,.whole
+        ld a,(d_crest)
+        sub c                                   ; so many rows of it show
+.whole: ld (d_part),a
+        ld hl,(d_x)
+        ld a,(d_cols)
+        ld b,a
+.col:   push bc
+        push hl
+        ld hl,(d_list)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (d_list),hl
+        pop hl
+        ld a,d
+        or e
+        jr z,.next                              ; nothing in it
+        ld a,l                                  ; 25 to 279
+        ld b,h
+        dec b
+        jr z,.hi
+        inc b
+        jr nz,.next
+        cp 25
+        jr nc,.in
+        jr .next
+.hi:    cp 280 - 256
+        jr nc,.next
+.in:    push hl
+        call tile
+        pop hl
+        jr c,.full
+.next:  ld a,(d_pal)
+        and 8
+        jr nz,.back
+        ld a,16
+        add hl,a
+        pop bc
+        djnz .col
+        jr .rown
+.back:  ld bc,-16
+        add hl,bc
+        pop bc
+        djnz .col
+.rown:  ld hl,d_rows
+        dec (hl)
+        jr nz,.row
+        ret
+.full:  pop bc
+        ld a,1
+        ld (d_full),a
+        ld hl,(d_drops)
+        inc hl
+        ld (d_drops),hl
+        ret
+.skip:  ld a,(d_cols)
+        add a,a
+        ld hl,(d_list)
+        add hl,a
+        ld (d_list),hl
+        jr .rown
+
+; DE = a tile, HL = its place: its pattern gets a slot if it has none, and a sprite shows it. C set: no room
+tile:   push hl
+        ld a,(d_part)
+        or a
+        jp nz,.cut
+        ld hl,0xE000                            ; not-address: PG_MAP at slot 7
+        add hl,de
+        ld a,(hl)
+        cp 0xFF
+        jr nz,.have
+        push hl
+        call slot
+        pop hl
+        jr c,.none
+        ld (hl),a                               ; the tile is there now
+        ld c,a
+        push bc
+        ld a,c
+        add a,a
+        ld l,a
+        ld h,p_owner >> 8
+        ld (hl),e
+        inc l
+        ld (hl),d
+        ld a,e                                  ; and has to be loaded: its page, its place in it
+        rlca
+        rlca
+        and 3
+        ld b,a
+        ld a,d
+        add a,a
+        add a,a
+        or b
+        add a,PG_TILE
+        ld b,a
+        ld a,e
+        and 0x3F
+        rrca
+        ld d,a
+        ld e,0
+        jr nc,.ld
+        ld e,0x80
+.ld:    res 7,d
+        ld a,d
+        or 0x80                                 ; not-address: slot 4 when it is loaded
+        ld d,a
+        call load
+        pop bc
+        ld a,c
+.have:  ld c,a
+        ld l,a
+        set 7,l
+        ld h,p_stamp >> 8
+        ld a,(d_stamp)
+        ld (hl),a
+.show:  ld hl,d_left
+        ld a,(hl)
+        or a
+        jr z,.none
+        dec (hl)
+        pop de                                  ; its place
+        ld hl,(d_attr)
+        ld (hl),e
+        inc hl
+        ld a,(d_y)
+        ld (hl),a
+        inc hl
+        ld a,(d_pal)
+        or d
+        ld (hl),a
+        inc hl
+        ld a,c
+        srl a
+        ld b,0x80
+        jr nc,.n
+        ld b,0xC0
+.n:     or 0xC0
+        ld (hl),a
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (d_attr),hl
+        or a
+        ret
+.none:  pop hl
+        scf
+        ret
+.cut:   ; a hill hides its lower rows: a pattern of its own
+        ld a,(d_clips)
+        cp 16
+        jp nc,.nocut
+        inc a
+        ld (d_clips),a
+        push de
+        call slot
+        pop de
+        jr c,.none
+        ld c,a
+        push bc
+        add a,a                                 ; it is nobody's
+        ld l,a
+        ld h,p_owner >> 8
+        xor a
+        ld (hl),a
+        inc l
+        ld (hl),a
+        ld l,c
+        set 7,l
+        ld h,p_stamp >> 8
+        ld a,(d_stamp)
+        ld (hl),a
+        ld a,e
+        rlca
+        rlca
+        and 3
+        ld b,a
+        ld a,d
+        add a,a
+        add a,a
+        or b
+        add a,PG_TILE
+        nextreg 0x57,a
+        nextreg 0x54,PG_CLIP
+        ld a,e
+        and 0x3F
+        rrca
+        ld h,a
+        ld l,0
+        jr nc,.c1
+        ld l,0x80
+.c1:    ld a,h
+        and 0x1F
+        or 0xE0                                 ; not-address: slot 7
+        ld h,a
+        ld a,(v_pack)                           ; 2K a packet
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,(d_clips)
+        dec a
+        rrca
+        ld d,a
+        ld e,0
+        jr nc,.c2
+        ld e,0x80
+.c2:    ld a,d
+        and 7
+        or b
+        or 0x80                                 ; not-address: slot 4
+        ld d,a
+        push de
+        ld a,(d_part)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        ldir
+        ld b,a
+        ld a,128
+        sub b
+        ld b,a
+        xor a
+.c3:    ld (de),a
+        inc de
+        djnz .c3
+        nextreg 0x57,PG_MAP
+        nextreg 0x54,PG_SIZE
+        pop de
+        pop bc
+        ld b,PG_CLIP
+        push bc
+        call load
+        pop bc
+        jp .show
+.nocut: pop hl
+        or a
+        ret
+
+; a slot for a pattern that no sprite of this view uses -> A, C set: none. DE kept
+slot:   ld b,128
+.s:     ld hl,d_next
+        ld a,(hl)
+        inc a
+        and 0x7F
+        ld (hl),a
+        ld c,a
+        or 0x80
+        ld l,a
+        ld h,p_stamp >> 8
+        ld a,(d_stamp)
+        cp (hl)
+        jr nz,.found
+        djnz .s
+        scf
+        ret
+.found: ld a,c
+        add a,a
+        ld l,a
+        ld h,p_owner >> 8
+        push de
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld hl,0xE000                            ; not-address: the tile that was there is there no longer
+        add hl,de
+        ld (hl),0xFF
+        pop de
+        ld a,c
+        or a
+        ret
+; C = the slot, B the page, DE the address of a pattern to load
+load:   ld hl,(d_load)
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (d_load),hl
+        ld hl,d_loads
+        inc (hl)
+        ret
+
+; ---- the packet's header: the Copper's list. The scheduler gives it its frame
+send:   ld a,(v_pack)
+        ld d,a
+        ld e,K_SIZE >> 8
+        mul d,e
+        ld a,e
+        add a,(packets + K_LIST) >> 8
+        ld h,a
+        ld l,(packets + K_LIST) & 255           ; not-address
+        ld de,(r_sp)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        push hl
+        ld hl,(r_end)
+        or a
+        sbc hl,de
+        ex de,hl
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ret
