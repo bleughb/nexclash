@@ -26,7 +26,7 @@ the pre-altrom toolkit byte for byte.
 Canonical record names (`auto` names outputs after its input); `altrom` where proven, dedicated
 builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-405 records: 28 silver, 113 bronze, 263 beta, 1 no mark.
+406 records: 28 silver, 113 bronze, 264 beta, 1 no mark.
 
 | Page | Records |
 |---|---|
@@ -56,7 +56,7 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 | [W](checksums/w.md) | 10 |
 | [X](checksums/x.md) | 0 |
 | [Y](checksums/y.md) | 2 |
-| [Z](checksums/z.md) | 3 |
+| [Z](checksums/z.md) | 4 |
 <!-- end generated -->
 
 ## Finish proof: a finished game checked without its recording - 2026-12-19
