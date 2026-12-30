@@ -77,6 +77,10 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Pace start: 130-142:1; 480-500:1; 560-580:1
 - Pace keys: P,O,Q,A,SPACE
 - Pace pass: 0xA2AC
+- Look moment 1: frame 881 beside the original: the agent on the crates by the sign, grey with a pale face, solid; scenery and panel as the original.
+- Look moment 2: frame 1181: the agent and three gangsters in tan and brown on the crates, each solid with the artist's light edge; the men stand elsewhere than in the original (the runs part).
+- Look moment 3: frame 1481: the agent on the top crates, a gangster kneeling below, two men one over the other at the right, the nearer in front.
+- Look moment 4: frame 1781: two gangsters over the agent's legs, one cut by the frame at the right; a bullet left of the wall with its light edge (the picture at 0xB28F has it).
 - Pace loop: 0xA266: 1.0000 worked out over the recording: 3956 waits, 494 with hook work, 0 end a frame late, part 1
 - Pace loop: 0xA7C9: 1.0000 worked out over the recording: 304 waits, 2 with hook work, 0 end a frame late (few waits: over the whole loop), part 1
 - Pace loop: 0xAE66: 1.0000 worked out over the recording: 2926 waits, 639 with hook work, 0 end a frame late, part 2
