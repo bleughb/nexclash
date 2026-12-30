@@ -235,8 +235,17 @@ def files(root=ROOT, also=()):
     return out
 
 
+def home(game, root=ROOT):
+    """The game whose notes and findings a record shares: another dump of a game (an edition) has no games/<record>.md of its own"""
+    if os.path.isfile(os.path.join(root, 'games', game + '.md')):
+        return game
+    doc = str(read(os.path.join(root, 'docs', 'records', game + '.json'), {}).get('doc') or '')
+    return doc[:-3] if doc.endswith('.md') else game
+
+
 def version_problem(game, version, root=ROOT, data=None):
     """-> why this version of the game may not be raised, or None"""
+    game = home(game, root)
     data = read(place(game, root), {'findings': []}) if data is None else data
     mine = [f for f in data['findings'] if str(f.get('version')) == str(version)]
     if not mine:
@@ -316,7 +325,7 @@ def problems(root=ROOT):
         if re.search(r'_ed[0-9a-f]{8}$', game):          # an edition: its base game's finding says it
             continue
         for v in new_versions(game, read(p), kept):
-            why = version_problem(game, v, root, everyone.get(game, {'findings': []}))
+            why = version_problem(game, v, root, everyone.get(home(game, root), {'findings': []}))
             if why:
                 bad.append('docs/records/%s.json: %s' % (game, why))
             why = saves_problem(read(p), root)
@@ -511,6 +520,12 @@ def selfcheck():
         os.remove(os.path.join(t, OPEN))
         write(os.path.join(t, DIR, 'g.json'), {'findings': [dict(f, version='1.2', why_not_caught={'A1': UNKNOWN})]})
         want(not problems(t), 'a new version with its finding: %s' % problems(t))
+        h = os.path.join(t, 'docs', 'records', 'h.json')             # another dump of g, with g's notes: its finding stands in g's file
+        write(h, dict(rec, doc='g.md'))
+        want(not problems(t), "an edition's new version with the finding in the game's file: %s" % problems(t))
+        write(h, dict(rec, doc='k.md'))
+        want(any('k 1.2 has no finding' in x for x in problems(t)), "an edition's new version with no finding: %s" % problems(t))
+        os.remove(h)
         os.mkdir(os.path.join(t, 'nexclash'))                        # its engine is on the list of those that still save to tape
         for src, sd, n in (('', ['g'], 1), ('sdengine.install(self, X)', ['g'], 0), ('', [], 0)):
             write(os.path.join(t, 'docs', 'audit_open.json'), {'sd': sd})
