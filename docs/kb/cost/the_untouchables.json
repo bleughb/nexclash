@@ -5,6 +5,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "window gate: Window gate"
   }
  ]

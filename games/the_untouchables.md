@@ -74,7 +74,7 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
   frame at its loop's head (0xA266 HALT) and ends close before one, so its men leave 700 T over, and 800 for each bullet drawn behind them.
 - Chosen: patch.clean-scenery. Rejected: hooks in a page at slot 1 (0x7FFD writes throw it out), a fixed wait a pass (parts 2 and 3 differ by a factor of ten).
 - Joystick: none
-- Pace start: 130-142:1; 430-442:1
+- Pace start: 130-142:1; 480-500:1; 560-580:1
 - Pace keys: P,O,Q,A,SPACE
 - Pace pass: 0xA2AC
 - Pace loop: 0xA266: 1.0000 worked out over the recording: 3956 waits, 494 with hook work, 0 end a frame late, part 1
