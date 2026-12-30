@@ -57,7 +57,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 ## Approved defaults
 - Pace: the original's. Colours: on, with the original's black see-through figures as the other choice of the menu's line.
 - Controls: the game's keys and its key menu; a pad (port 0x1F) always works beside them, its Start pauses. G and H together are not the pause (H), so the menu in play opens.
-- Sound: as on a 48K, by the beeper. "AY sound" is one byte (0x7C2F): the engine and the effects by the AY chip, as on a 128K.
+- Sound: as on a 48K, the beeper alone. The game sets the AY chip's volumes with the beeper too (0x6432, 0xA15D) and leaves channel C on one note: nothing to hear on a 48K, a steady
+  whistle on a Next. Those volumes are 0. "AY sound" gives them back and sets 0x7C2F to 0: tunes, engine and crashes by the AY chip, as on a 128K, without the beeper's timed loop.
 - Later, not built: the hooks wait 75,000 T (median) of 3.5 MHz an update, so a somewhat faster and more even pace ("Enhanced speed") is within reach; the arcade's colours for the riders and painted scenery.
 
 ## Pacing measurement
@@ -79,7 +80,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   are worked out apart from the hooks: the game's plotter alone on an empty buffer, a flood fill, the distances.
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
 - Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, the original's colours, runs of updates in a row. 10 of 10 planted faults caught.
-- Sound: the interrupt routine's loop always ran at the game's speed. 24 interrupts in a row at each of 12 updates, with the beeper and with the AY: the same values to the same ports.
+- Sound: the interrupt routine's loop always ran at the game's speed. 24 interrupts in a row at each of 12 updates, in both tunes from their start and with a crash:
+  "AY sound" sends the values the original sends on a 128K to the same ports; without it the same but for the volumes, and in 5,000 interrupts of each tune nothing raises one.
+- Visible colour: all 768 colour cells after every update, the build's against the original's: 0 unlike.
 - Controls: every key and every button at each of the six reads; the pause with seven scripts of keys (G and H in both orders, a pad).
 
 ## Hardware checklist
@@ -98,6 +101,9 @@ Build: the patch from the NexClash menu.
   writer of the buffer between the last plot and the copy, not only the plotter's callers.
 - [local: this game prints and draws in its buffer from many places, so a list of its writers is never sure to be whole] worked: a third machine, the original with its figures' plots taken out, gives the buffer and the screen a build with sprites has to have, whatever else the game draws there.
 - [local: this game's plotter shifts pictures in place and wraps in a page of 256 bytes, which a new renderer would have to copy] worked: the game's own plotter run again on a page with an empty buffer; a model of it was wrong for 14,660 plots at first (its shift has a fault of its own).
+
+- [local: at the first listening; cost 1 run; the game leaves an AY channel on one note in its beeper mode, which a 48K cannot sound] failed: "the same values to the same ports" was taken for right
+  sound. Ask what the machine of the original would have done with each port.
 
 ## Friction
 - reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]

@@ -31,8 +31,12 @@ CMP = tuple(hooklib.CMP)                # every register but R (one LD A,R at AD
 DECISIONS = {'figures': 'player bright red, other riders bright magenta, vehicles bright blue, dust grey; their lines in the colour, the body black',
              'scenery': 'the original', 'depth': 'nearer scenery covers a figure, by the distances the game keeps',
              'pace': 'the original\'s: the time its plots take is waited out', 'outline': 'none'}
-OPTIONS = {'Original colours': (('opt_colour', 1, 0),),          # a byte of the hooks' page, or of the game
+OPTIONS = {'Original colours': (('opt_colour', 1, 0),),         # a byte of the hooks' page, or of the game
            'AY sound': (('local.var.ay', 0xFF, 0),)}
+# With the beeper the game still sets the AY chip's volumes, a note never changed on channel C: nothing to hear on a 48K, which has no AY, but a
+# Next has one. The volumes in these two tables are 0 unless "AY sound" is on.
+VOLUMES = ('local.sound.volumes', 'local.sound.crash')
+CHANGED = {'Original colours': 1, 'AY sound': 7}        # bytes of the build an option changes
 
 
 def load_profile():
@@ -86,6 +90,9 @@ class Patch(object):
             self.sites.append((at, T.expected(name), bytes([op, to & 255, to >> 8]) + b'\0' * NOP_AFTER.get(name, 0)))
         for name in PADS:
             self.sites.append((S(name), T.expected(name), b'\x20\0'))
+        for name in VOLUMES if 'AY sound' not in options else ():
+            old = T.expected(name)
+            self.sites.append((S(name), old, bytes(0 if i & 1 and old[i - 1] in (8, 9, 10) else v for i, v in enumerate(old))))
         for o in options:
             self.sites += [(S(name), bytes([old]), bytes([new])) for name, old, new in OPTIONS[o] if name not in self.syms]
 
@@ -455,6 +462,8 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
         c['%s: buffer!' % tag] += 1
     if b[0x4000:0x5800] != want.memory[0x4000:0x5800]:
         c['%s: screen!' % tag] += 1
+    c['colour cells'] += 768
+    c['colour cells unlike the original\'s'] += sum(x != y for x, y in zip(a[0x5800:0x5B00], b[0x5800:0x5B00]))
     want, got = plots.picture(colour), n.picture()
     for k, v in plots.covered.items():
         c['dots covered by %s' % k] += v
@@ -467,10 +476,12 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
     c['updates with a covered figure'] += covered
 
 
-def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
-    """One update, from the first plot to behind the copy, in both. -> Counter; keys ending in ! are failures."""
+def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True, original=None):
+    """One update, from the first plot to behind the copy, in both. -> Counter; keys ending in ! are failures.
+    original: the original's memory where an option changes a byte of the game."""
     c, rng = Counter(updates=1), random.Random(seed)
-    o = machine(memory, registers)
+    original = original or memory
+    o = machine(original, registers)
     plots = Plots(o, tpl.first)
     chance = []                         # the game's one random number, from R: the same in both
     plots.at[S('local.chance')] = lambda: chance.append(o.registers[15])
@@ -487,7 +498,7 @@ def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
     c['falls'] += len(chance)
     if irq:
         c['with interrupts'] += 1
-    compare(c, o, p, n, plots, without(memory, registers, chance), tpl, 'update', colour, bool(irq))
+    compare(c, o, p, n, plots, without(original, registers, chance), tpl, 'update', colour, bool(irq))
     if not irq:
         c['T original'] += o.registers[25] - t0
         c['T patched'] += round(n.now() - start)
@@ -640,12 +651,12 @@ def full_test(tpl, memory, registers, what):
     return c
 
 
-def beeper_test(tpl, memory, registers, seed):
+def beeper_test(tpl, memory, registers, seed, original=None):
     """Interrupts at any instruction, far more often than they come: the picture the same, the game's sound loop at the game's speed."""
     rng = random.Random(seed)
     r = list(registers)
     r[26] = 1
-    return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), over=False)
+    return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), over=False, original=original)
 
 
 class Keys(object):
@@ -712,34 +723,54 @@ def keys_test(tpl, memory, registers):
     return c
 
 
-def sound_test(tpl, memory, registers, interrupts=24):
-    """The game's interrupt routine, by the beeper and by the AY chip, while the game runs and while a hook does: the same values to the same ports."""
+def quiet(out):
+    """What goes to the ports, with every volume of the AY chip 0"""
+    reg, res = None, []
+    for port, v in out:
+        if port == 0xFFFD:
+            reg = v
+        elif port == 0xBFFD and reg in (8, 9, 10):
+            v = 0
+        res.append((port, v))
+    return res
+
+
+def sound_test(patch, first, memory, registers, interrupts=24):
+    """The game's interrupt routine while the game runs and while a hook does, the two tunes from their start, and a crash. "AY sound": the same
+    values to the same ports as the original on a 128K; without it as on a 48K, and nothing to hear from the AY chip."""
     c = Counter()
-    for ay in (0xFF, 0):
+    for options, ay in (((), 0xFF), (('AY sound',), 0)):
+        tpl, name = Template(Patch(options), first), 'AY' if options else 'beeper'
+        for tune in (None, 1, 2):
+            m, r = list(memory), list(registers)
+            if tune:
+                m[S('local.var.tune.on')], m[S('local.var.tune.go')], m[S('local.var.over')] = 0, 1, tune
+            o, (p, n) = machine(m, r), next_from(tpl, m, r)
+            o.memory[S('local.var.ay')] = ay
+            for k in range(interrupts + 1):
+                sent = []
+                for s in (o, p):
+                    if s is p:
+                        s.memory[tpl.patch.syms['v_busy']] = k & 1
+                    regs, log = list(s.registers), Keys()
+                    s.set_tracer(log)
+                    if k == interrupts:                 # the last: a crash
+                        s.registers[24] = S('local.sound.hit')
+                        go(s, (0xA186,))
+                    else:
+                        s.registers[26] = 1
+                        if not s.accept_interrupt(s.registers, s.memory, regs[24]):
+                            raise ValueError('no interrupt')
+                        go(s, (regs[24],))
+                    sent.append(log.out)
+                c['interrupts of the sound'] += 1
+                c['volumes set, %s' % name] += sent[0] != quiet(sent[0])
+                if sent[1] != (sent[0] if options else quiet(sent[0])):
+                    c['sound, %s: not the same!' % name] += 1
         m = list(memory)
         m[S('local.var.ay')] = ay
-        r = list(registers)
-        r[26] = 1
-        o, (p, n) = machine(m, r), next_from(tpl, m, r)
-        for k in range(interrupts):
-            sent = []
-            for s in (o, p):
-                if s is p:
-                    s.memory[tpl.patch.syms['v_busy']] = k & 1
-                pc, log = s.registers[24], Keys()
-                s.set_tracer(log)
-                s.registers[26] = 1
-                if not s.accept_interrupt(s.registers, s.memory, pc):
-                    raise ValueError('no interrupt')
-                go(s, (pc,))
-                sent.append(log.out)
-            c['interrupts of the sound'] += 1
-            c['values to the ports, %s' % ('beeper' if ay else 'AY')] += len(sent[0])
-            if sent[0] != sent[1]:
-                c['sound, %s: not the same!' % ('beeper' if ay else 'AY')] += 1
-        m = bytes(m)
-        x = beeper_test(tpl, m, registers, ay)
-        c.update({'sound %02X, %s' % (ay, k): v for k, v in x.items() if k.endswith('!')})
+        x = beeper_test(tpl, memory, registers, ay, original=bytes(m))
+        c.update({'sound by the %s, %s' % (name, k): v for k, v in x.items() if k.endswith('!')})
     return c
 
 
@@ -759,7 +790,7 @@ def unit_tests(patch, first, states, say=None):
         c.update({k.replace('update:', 'original colours:'): v for k, v in x.items() if k.endswith('!')})
         c['original colours'] += 1
         c.update(in_a_row(tpl, memory, registers, 6)[0])
-        c.update(sound_test(tpl, memory, registers))
+        c.update(sound_test(patch, first, memory, registers))
     c.update(keys_test(tpl, *states[0]))
     return c
 
@@ -894,6 +925,10 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     use = states
     units = unit_tests(Patch(), first, use)
     worse = [k for k in units if k.endswith('!')]
+    from . import runchecks, visiblecheck
+    visiblecheck.report(runchecks.RUN, 'all 768 colour cells of the screen after every update of the recording, the build\'s against the original\'s', count['colour cells'],
+                        count['colour cells unlike the original\'s'], 0, 'one ink on one paper a band: the original draws its figures in the black of the scenery and writes no colour cell for them')
+    say('Colour    : visible colour cells checked %d, unlike the original\'s %d' % (count['colour cells'], count['colour cells unlike the original\'s']))
     say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
     tpl = Template(Patch(), first)
     a = b = 0
@@ -941,8 +976,8 @@ def auto(a, z80, name, out, say):
         build(z80, path, [line])
         data, booted = told('Colours', path, boot_check(path, z80, Patch([line])))
         changed = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1
-        ok &= booted and changed == 1
-        say('Colours   : "%s": %s' % (line, 'the build with 1 byte changed' if changed == 1 else 'NOT one byte from the build (%d)' % changed))
+        ok &= booted and changed == CHANGED[line]
+        say('Colours   : "%s": the build with %d byte(s) changed%s' % (line, changed, '' if changed == CHANGED[line] else ', NOT %d' % CHANGED[line]))
         sets[line] = os.path.basename(path)
     with open(at + '_outputs.json', 'w') as f:
         json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
