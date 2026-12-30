@@ -52,6 +52,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Default 4: met: one fixed colour a sort; the ninja black as in the original
 - Default 5: met: a figure is on show as long as the game draws it, and gone at the next pass that does not
 - Blitter evaluation: not used: the parts are merged as 4-bit dots with masks and cuts, which a block move cannot do; a changed figure's patterns go by the CPU
+- Later parts: served: levels 2 to 6 stand in the build's own pages and answer the ROM's tape routine (0x0556) when a finished level asks for the next block; checked from level 1 to 6 (a swapped block fails), level 2 reached that way in an emulator
   (median 213 picture bytes a pass, 708 at most); the pass's wait takes the added time (median pass 120 to 190 T longer than the original's).
 - New feature: Guards, bosses and creatures in their own colours
 - Register changed on purpose: 0x9806 A, A', B, C, D, E, IFF: only A is meant (CP for OR in the plot loop: A keeps the ground byte, which the game writes back); the check's measure of this site runs on through the changed bytes and compares at another turn of the loop. Measured with each changed run on its own (deadcheck with GAP 0, 6,000 frames of level 1) 0x9806 changes nothing and no register the game goes on to read differs.
