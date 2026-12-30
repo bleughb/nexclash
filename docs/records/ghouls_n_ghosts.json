@@ -1,0 +1,357 @@
+{
+ "name": "ghouls_n_ghosts",
+ "game": "Ghouls'n'Ghosts (128K)",
+ "doc": "ghouls_n_ghosts.md",
+ "engine": "ghouls_n_ghosts",
+ "reference": "ghouls_n_ghosts",
+ "inputs": {
+  "snapshot": {
+   "name": "ghouls_n_ghosts.z80",
+   "md5": "8c8276c2799b49faf1d44209a8c24b2d",
+   "path": "ghouls_n_ghosts/ghouls_n_ghosts.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "ghouls_n_ghosts.rzx",
+    "md5": "199c8e5adb4374450e5d686761dfb9dc",
+    "path": "ghouls_n_ghosts/ghouls_n_ghosts.rzx",
+    "role": "verify: the whole game, 80,802 frames"
+   }
+  ]
+ },
+ "modules": [
+  "ghouls_n_ghosts"
+ ],
+ "own_modules": [
+  "ghouls_n_ghosts"
+ ],
+ "data": [
+  "asm/ghouls_n_ghosts_hooks.asm",
+  "docs/profiles/ghouls_n_ghosts.json",
+  "docs/sites/ghouls_n_ghosts.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_late.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ghouls_n_ghosts.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, memory, speed); the sprite layer dot for dot against the game's own list; unit cases with interrupts inside the hooks; 16 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ghouls_n_ghosts.nex",
+   "md5": "d8496293de9f357f09c4f581d773ca8e"
+  },
+  "sprites": {
+   "file": "ghouls_n_ghosts_sprites.nex",
+   "md5": "c7fdf48b5075b838bd1d43310e13cdcd"
+  },
+  "nooutline": {
+   "file": "ghouls_n_ghosts_nooutline.nex",
+   "md5": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ghouls'n'Ghosts (128K)",
+  "engine_col": "ghouls_n_ghosts (ghouls_n_ghosts.md)",
+  "build": "ghouls_n_ghosts_sprites.nex (every figure as solid sprites in one colour each, by level, over the game's own scenery; option: no figure outlines)",
+  "software": "Built; checked on the first 3,000 frames, cuts and unit cases; a run over the whole recording found one fault (letters under a figure that had just appeared), repaired; the whole recording is to be run again",
+  "hardware": "Not tested",
+  "next": "The whole recording, then a test on a board."
+ },
+ "checks": [
+  "asm2profile:ghouls_n_ghosts"
+ ],
+ "techniques": [
+  {
+   "application": "ghouls_n_ghosts.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R set to the original's count behind every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ghouls_n_ghosts.md#results"
+   ],
+   "coverage": "the whole recording in the simulator (a trial run), 1,350 frames of play in JNext",
+   "result": "0.995, worst third 0.993 (simulator); 0.999 (JNext, before the colours by level)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ghouls_n_ghosts.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "the recording",
+   "result": "no figure dot is read back; R is read and kept"
+  },
+  "decision": "sprites made from the game's own pictures at their first draw, over its own scenery",
+  "next_experiment": "the whole recording"
+ },
+ "built_from": {
+  "sources": "28cec1be3e97c0ad",
+  "outputs": {
+   "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+   "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+  }
+ },
+ "results": [
+  {
+   "application": "ghouls_n_ghosts.r",
+   "check": "registers with R and memory at every patched place",
+   "scope": "3,000 frames and cuts of the recording",
+   "evidence": "games/ghouls_n_ghosts.md#results",
+   "status": "pass",
+   "build": "5eb9cb88"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x8A5C copies them to nowhere as a delay and 0xB9CD reads them as random numbers; the build holds the 128K ROM 1's own bytes here, as the recorded machine did"
+  },
+  {
+   "image": 1,
+   "from": "0x0B52",
+   "to": "0x0B55",
+   "why": "the 128K ROM 1's own call sites into its keypad code (the hooks stand in that code): 0x8A5C copies them to nowhere as a delay; the build holds the 128K ROM 1's own bytes here, as the recorded machine did"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/ghouls_n_ghosts_hooks.asm": "3c404132fbc60d9b",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ghouls_n_ghosts.json": "ae4779856bab657a",
+   "docs/sites/ghouls_n_ghosts.json": "d6d77d092d22bcc2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "61e4f3c6e96bf97c",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/ghouls_n_ghosts.py": "ba33a8f8b9df8f8b",
+   "nexclash/ghouls_n_ghosts_check.py": "f93009cd58cecb11",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b40b46db21411b37",
+   "proof": "5915878d626fccb1",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "725c9be54e7d87e6"
+  },
+  "date": "2026-12-30",
+  "accepted": "ghouls_n_ghosts",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour bytes at every patched place: the build writes none",
+   "checked": 32783616,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figure routines write no colour byte: a cell keeps the scenery's"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/ghouls_n_ghosts_hooks.asm": "3c404132fbc60d9b",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/ghouls_n_ghosts.json": "ae4779856bab657a",
+   "docs/sites/ghouls_n_ghosts.json": "d6d77d092d22bcc2",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "496074352e7fa64c",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/ghouls_n_ghosts.py": "ba33a8f8b9df8f8b",
+   "nexclash/ghouls_n_ghosts_check.py": "f93009cd58cecb11",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b40b46db21411b37",
+   "proof": "5915878d626fccb1",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "725c9be54e7d87e6"
+  },
+  "date": "2026-12-30",
+  "accepted": "ghouls_n_ghosts",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "c7fdf48b5075b838bd1d43310e13cdcd",
+  "pace": 0.998,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "c7fdf48b5075b838bd1d43310e13cdcd",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 690, (119, 87): look there)",
+    "player-colour": "no figure shown has it (ink 5, bright 1, chosen for this game), and which one is the player is not known: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"scenery, platforms, texts and panel stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 690, (119, 87): look there)",
+    "g": "items the notes keep on the ULA (\"scenery, platforms, texts and panel stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attri"
+   },
+   "pace": 0.998,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "c7fdf48b5075b838bd1d43310e13cdcd",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
