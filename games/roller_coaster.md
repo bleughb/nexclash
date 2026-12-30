@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: the game's screen stays its own; a second screen without the figures is shown under ready-made sprites).
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: roller_coaster.z80, roller_coaster.rzx (a person's play).
+Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and OverSpec.
 
 ## Snapshot and start (0b)
 - Snapshot code: keep the recording: its 7 differing bytes are run-time state, not a patch (operands of LD B,n the game writes: 0xB300, 0xB406, 0xB6B4, 0xB6D2, 0xB6D6, 0xB721, 0xB73D).
@@ -104,3 +104,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-29 repair: the held-paint list overflowed in the whole run (65 passes); 576 cells in page 15, overflow fails by name, planted fault.
 - 2026-12-30 repair: figures seen twice in a new room and frozen in jumps and falls: the wait of such a step (0x899E) hooked; the checker follows the original's figure calls; three planted faults more.
 - 2026-12-30 repair: two single moments of the whole recording: a jump begun straight after a fall (0x8CBA hooked: of the rides' step's 13 callers, 12 end in the wait and the 13th is this way), and a flash before a new room's first pass put two sprites on the game's own screen (no sprite is put while it is shown, the splash included); three planted faults more. Lesson: count the callers of the step that moves figures against the callers of the wait that is hooked, and guard the one place sprites are put, not each caller of it.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
