@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.",
+   "state": "counted",
+   "evidence": "games/h_a_t_e_1989_gremlin_graphics.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "the start-up tail was planned on the bomb's picture (0x7B5A) because the survey had seen only part of the recording; found at B1 when every picture address was listed. Check a tail against the picture tables and forced play, not against one survey.",
+   "state": "counted",
+   "evidence": "games/h_a_t_e_1989_gremlin_graphics.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "leaving the game's figure list empty (no note, no save) left ring, saved ground, list and registers different at every pass, and no figure buffer can declare that here (the loader runs from the ring, the list holds addresses). Worked: the game notes and saves as ever, only the drawing is skipped, and the pass is taken behind the put-back: memory and registers equal.",
+   "state": "counted",
+   "evidence": "games/h_a_t_e_1989_gremlin_graphics.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  }
+ ]
+}

@@ -1,0 +1,102 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/batty.md Lessons L87",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "neg_ labels end the local-label scope (batty, nether_earth, saboteur)",
+   "state": "counted",
+   "evidence": "games/batty.md Lessons L86",
+   "cause": "sjasmplus scope",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "nothing takes sprites off at screen clears (0x97C9, 0xBDDD)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "edges area ends at 248 but figures show over the wall up to 255",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "HOOK-REGS",
+   "fatal": true,
+   "what": "flags and C live behind hook at 0x9992 (JR Z at 0x9997)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "PACE-TOO-FAST",
+   "fatal": true,
+   "what": "15% of passes run without HALT; skipped draw shortens them 18%, at 28 MHz up to 8 times fast",
+   "state": "counted",
+   "cause": "pace left open in the notes",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "START-KEYS",
+   "what": "start keys \"100-110:0\" FAULT: ball lost before the step looks",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "start keys and 128K paging, recording dropped once, evidence line words; 4 attempts",
+   "state": "counted",
+   "evidence": "games/batty.md Friction L93",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "boot check lays image only over Sinclair ROM upper half",
+   "state": "counted",
+   "evidence": "games/batty.md Friction L95",
+   "cause": "no 2-ROM build support",
+   "despite": "none"
+  }
+ ]
+}

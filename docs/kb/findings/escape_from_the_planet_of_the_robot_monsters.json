@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Friction L117",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "second ring beside lit one, lost dark ring, shadow filled",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Lessons L104",
+   "cause": "own line drawn over pictures with outlines; check shared builder function",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "record flags read after slot changed: mines black or turned",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Lessons L108",
+   "cause": "page order",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook left BC for the game's B'C'",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Lessons L111",
+   "cause": "register left by called code",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "A0 dropped person's recording for one code byte 0x88EF",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Friction L115",
+   "cause": "proof compared code, not chunk proof",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "INTERRUPTS",
+   "what": "build took 2-3 times the interrupts, slower in emulator, replay clock said equal",
+   "state": "counted",
+   "evidence": "games/escape_from_the_planet_of_the_robot_monsters.md Lessons L106",
+   "cause": "wait let interrupts in",
+   "despite": "none"
+  }
+ ]
+}

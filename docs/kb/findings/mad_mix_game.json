@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "colours by picture number alone made a frightened ghost red each time it went up, as the game draws both kinds from behind with one picture. Found by the look, not by the replay check, whose model had the same table. Earlier warning sign: the design's list gave the frightened ghosts four pictures and the hunters six.",
+   "state": "counted",
+   "evidence": "games/mad_mix_game.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the design left out the light surround the original clears round its figures (\"no second ring\"). The look's item c failed, and side by side pictures of the grey levels showed why: black line on black pattern, a dark white player on dark white ground. Cost: one precheck, and 192 patterns in place of 117, so patterns are now sent every update. Earlier warning sign: a mask wider than the fi",
+   "state": "counted",
+   "evidence": "games/mad_mix_game.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first negative controls all looked caught while the verifier still had a fault of its own; once it was right, two of eleven (figures left on the ULA, the player's square kept) went by unseen. Cost: one B1 run. Earlier warning sign: a control counted as caught in a run whose good build failed too.",
+   "state": "counted",
+   "evidence": "games/mad_mix_game.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "HOOK-REGS",
+   "what": "the A1 plan put the queue hook at the routine's entry, where interrupts are on: giving R back there would need padding or a window in which an interrupt's own count is lost. Cost: none, seen on paper. Earlier warning sign: an EI at the end of the same routine.",
+   "state": "counted",
+   "evidence": "games/mad_mix_game.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a wait set from the simulator alone (update time equal to 16 T there) still came 60 T and 100 T a figure late in the emulator, and two of the first 45 updates of the demo lost a frame. Cost: one more build. Earlier warning sign: the game's stack and variables lie in contended memory, so its own code runs slower when a hook moves it against the beam.",
+   "state": "counted",
+   "evidence": "games/mad_mix_game.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  }
+ ]
+}

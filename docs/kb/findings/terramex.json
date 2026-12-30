@@ -1,0 +1,94 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys never reached play on emulator or survey (denizen, hudson_hawk, terramex, zombie, zynaps)",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L92",
+   "cause": "menu polls between notes / waits release / simulator holds default keys",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "128K survey crash on SkoolKit paged memory slice (hudson_hawk, preliminary_monty, terramex)",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L93",
+   "cause": "toolkit; each game worked round outside the checkout",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "128K engine 64K view had no banks: bank-0 site refused, counted attempt (ms_pac_man, terramex)",
+   "state": "counted",
+   "evidence": "games/terramex.md Friction L109",
+   "cause": "engine view",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "beta 1 sampled cell colour under figure; sprites changed colour on a real Next (hudson_hawk, terramex); released betas",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L96",
+   "cause": "screen read at run time; simulator stills matched the original",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites off at wrong time on room print, fade, menu row, room set-up, redraw, death wipe (fantastic_voyage, quadrax, terramex, tir_na_nog, underground); two passed B2",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L101",
+   "cause": "hide placed from code alone; verify compares pass ends, look 4 stills",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "tiles put back over figure for a frame counted as fault",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L95",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "terramex B2 attempt: dry run passed keys relying on default held keys",
+   "state": "counted",
+   "evidence": "games/terramex.md Friction L110",
+   "cause": "simulator default holds FIRE",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "B2 attempt spent: emulator variables not set (terramex)",
+   "state": "counted",
+   "evidence": "games/terramex.md Lessons L97",
+   "cause": "environment not checked before counted check",
+   "despite": "none"
+  }
+ ]
+}

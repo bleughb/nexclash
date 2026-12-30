@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "who-calls taken from column of return addresses",
+   "state": "counted",
+   "evidence": "games/atic_atac.md Lessons L267",
+   "cause": "CALL sites not scanned",
+   "despite": "none"
+  }
+ ]
+}

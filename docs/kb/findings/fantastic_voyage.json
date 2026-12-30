@@ -1,0 +1,66 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "A-COLOUR",
+   "what": "design made items yellow, census shows 0x47",
+   "state": "counted",
+   "evidence": "games/fantastic_voyage.md Lessons L99",
+   "cause": "design table not from census",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites off at wrong time on room print, fade, menu row, room set-up, redraw, death wipe (fantastic_voyage, quadrax, terramex, tir_na_nog, underground); two passed B2",
+   "state": "counted",
+   "evidence": "games/fantastic_voyage.md Lessons L98",
+   "cause": "hide placed from code alone; verify compares pass ends, look 4 stills",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "pattern cache planned for 160 graphics; 113 patterns enough",
+   "state": "counted",
+   "evidence": "games/fantastic_voyage.md Lessons L102",
+   "cause": "estimate before counting",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "explorer and ship lost their own bright white (made dark white)",
+   "state": "counted",
+   "evidence": "games/fantastic_voyage.md Lessons",
+   "cause": "dark-white-main-character rule applied to a figure with its own colour",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "rule followed; B2 does not compare with the original colour"
+   }
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "brian/fantastic_voyage/video_pool: character or cue ball shown dark white by rule",
+   "state": "counted",
+   "evidence": "games/fantastic_voyage.md Lessons L94",
+   "cause": "rule applied without reading the original colour",
+   "despite": "none"
+  }
+ ]
+}

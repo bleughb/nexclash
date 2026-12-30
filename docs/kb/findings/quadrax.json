@@ -1,0 +1,62 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/quadrax.md Friction L119",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hook or plot mode on self-modified bytes (majikazo, pang, quadrax, mikie)",
+   "state": "counted",
+   "evidence": "games/quadrax.md Lessons L105",
+   "cause": "patched operands not listed at design",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites off at wrong time on room print, fade, menu row, room set-up, redraw, death wipe (fantastic_voyage, quadrax, terramex, tir_na_nog, underground); two passed B2",
+   "state": "counted",
+   "evidence": "games/quadrax.md Lessons L106",
+   "cause": "hide placed from code alone; verify compares pass ends, look 4 stills",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook over EI/HALT/DI: R unprovable",
+   "state": "counted",
+   "evidence": "games/quadrax.md Lessons L107",
+   "cause": "HALT inside hook",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "recording does not hold the file; A0 dropped person's recording (128K banks)",
+   "state": "counted",
+   "evidence": "games/quadrax.md Lessons L110",
+   "cause": "proof counted only 48K view",
+   "despite": "none"
+  }
+ ]
+}

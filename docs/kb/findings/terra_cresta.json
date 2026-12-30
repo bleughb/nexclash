@@ -1,0 +1,136 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "board",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "figures took ink and paper of the cell under them; enemies and shots were no sprites",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Colours lines 79-80",
+   "cause": "design left kinds on the ULA",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no check against one colour per kind"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "later repair",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "1.0 converted 2 of 4 figure plotters; the enemies (ring buffer) and the shots stayed black on the ground's colours",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.2",
+   "stage": "released",
+   "what": "docked wings a jumble of lines",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md docked wings",
+   "cause": "plotter type 2 has own loop 0xA391 4x16; hook read 3x16",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify model made the same reading (CHECK-SHARES-THE-RULE)"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "B1's first hook at the frame's last CALL (0x935A) was a CALL that CALLed the side bar: its own LD (0x8F80),SP stored an SP 2 lower, \"memory differs 8F80\" at all 456 commits; fix: the hook runs such a routine from the original SP",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a per-frame trace (1,357 frames, plain against sprite build) shows the same game frames and random sequence, the sprite build a few steps behind after every sound frame: padding cannot give time back, so enemies and bullets differ after a few seconds; the look's other-phase runs allow for it",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the sound loop 0xA93E steps the random number 0xA761 until the interrupt sets R bit 7, so the hooks' added time changes the random numbers: the local look found enemy shots in other places (moment 2) and the scroll one line out of phase (moment 4) at the same pass count, with every attribute equal, so the look's other-phase control runs never start",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "version": "1.2",
+   "stage": "released",
+   "what": "explosion shown as the next life ship image and the reverse",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md line 86",
+   "cause": "image known by type and pre-shift only, not graphic",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no case hit ship, then flying ship again"
+   }
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "its alt ROM pages were empty; the start JR at 0xFFFF reads its offset from ROM 0x0000, so it never left the menu; cost look attempt 1; fix: both builds load ROM 1 into the alt ROM pages",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "version": "1.2",
+   "stage": "released",
+   "what": "figures and ready text late for the beam: 62 of 488 game frames differ (original 0)",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Late for the beam",
+   "cause": "hook and commit cost, sprites written after the beam",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify did not compare time with the beam"
+   }
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "environment: [local: SkoolKit 128K Memory lacks slices for the survey: a preload outside the checkout gave it a slice path; B2 added a floating-bus model to it]",
+   "state": "counted",
+   "evidence": "games/terra_cresta.md Friction",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

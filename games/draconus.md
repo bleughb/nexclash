@@ -67,6 +67,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Every figure a solid sprite
 - The buffer is read by the put-back alone (0xC310 saves what the put-back writes); the noise routine 0xD9DA reads the ROM.
 
 ## Lessons
+- [local: at the rebuild of every game with start-up pictures; cost 1 look; the option's file had other bytes than its record] process: when the shared maker of start-up pictures changes, rebuild every game that uses it, options too, before the merge: a sample had left this one out.
 - [local: at mkrecord; cost 2 rebuilds; outline-less pictures] failed: pieces cut round the dots alone left no 1-dot margin; cut them round the dilated picture.
 - [local: at the first build; cost 1 toolkit change; pictures in the printer buffer] worked: the loader stub puts the printer buffer back before the start-up picture maker too (startpics.Recipe(printer=True)); without it the maker reads what the loader left there.
 - [local: at the hooks; cost 0 runs; a drawer whose save and put-back the game keeps] worked: leaving out only the drawer's store keeps every register and the put-back right.
@@ -88,3 +89,4 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Every figure a solid sprite
 ## Stage log
 - 2026-12-29 design checked; engine built, 1,500 frames identical, unit cases and planted faults.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-30 the no-outline option builds to other bytes: its pictures are now made at the start like the default's. Game and pictures are the same after the start-up; the record holds the new MD5.

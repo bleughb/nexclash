@@ -160,6 +160,88 @@ HLIB_V_LATE EQU v_late
         DEFINE HLIB_LATE_LINES 311              ; not-address: the 128K's
         DEFINE HLIB_LATE_LINE 248
         INCLUDE "lib/hlib_late.asm"
+
+; SD save (nexclash/sdengine.py). The game calls SA-BYTES and LD-BYTES with blocks without a header, and its load looks along the
+; tape until the hero's name and number are the ones asked for; a load from the card gets the newest block of its flag and length.
+; So each hero, by name and number, has a file of its own: SIGMAR-1.TAP (a letter or digit of the name as it is, else _). D (the
+; block's length, high byte) 0: a hero's two blocks; else a quest tape's 1,024 bytes, in HEROQST.TAP.
+; AF, BC, DE, HL and the other set as they were. Interrupts are off (the game's own DI).
+card_sv: push af                                ; in place of CALL SA-BYTES
+        call card_name
+        pop af
+        jp 0x04C6                               ; not-address: the module's jump in the alt ROM
+card_ld: push af                                ; in place of JP LD-BYTES
+        call card_name
+        pop af
+        jp 0x0562                               ; not-address: the module's jump in the alt ROM
+card_name: push bc
+        push de
+        push hl
+        ld bc,0x243B                            ; not-address: NextReg select; what slot 6 holds is kept
+        ld a,0x56
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        ld a,(card_page)
+        nextreg 0x56,a
+        ld a,d
+        or a
+        ld hl,card_quest
+        ld de,(card_at)
+        ld bc,13
+        jr nz,.copy
+        ld a,(SITE_LOCAL_HERO_SLOT)
+        and 3
+        ld c,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,SITE_LOCAL_HERO_NAMES             ; a line of text a hero: 3 bytes of codes, then the 6 of the name
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc de
+        inc de
+        inc de
+        ex de,hl
+        ld de,(card_at)
+        ld b,6
+.ch:    ld a,(hl)
+        cp "0"
+        jr c,.other
+        cp "9" + 1
+        jr c,.put
+        cp "A"
+        jr c,.other
+        cp "Z" + 1
+        jr c,.put
+.other: ld a,"_"
+.put:   ld (de),a
+        inc hl
+        inc de
+        djnz .ch
+        ld a,"-"
+        ld (de),a
+        inc de
+        ld a,c
+        add a,"1"
+        ld (de),a
+        inc de
+        ld hl,card_type
+        ld bc,5
+.copy:  ldir
+        pop af
+        nextreg 0x56,a
+        pop hl
+        pop de
+        pop bc
+        ret
+card_at: dw 0                                   ; stored by the build: the module's file name, its page in slot 6
+card_page: db 0                                 ; stored by the build
+card_type: db ".TAP",0
+card_quest: db "HEROQST.TAP",0,0
 rom_end:
         ASSERT rom_end <= 0x3C97                ; not-address: the end of the keypad code
 

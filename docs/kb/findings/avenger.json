@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "a star is white in flight (record 6) but blinks on the floor (records 4, 5), where the game recolours its cells; it was built white in both. Found by the independent tester; every check passed. Cure: list the colour writers and compare what they write with the sprites, cell by cell; that check fails on the old build.",
+   "state": "counted",
+   "evidence": "games/avenger.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "burst, smoke and star are light with thin dark lines; with ink as the body they came out as their own negatives. Draw every kind beside the original on a light and on a dark floor before choosing which half gets the colour.",
+   "state": "counted",
+   "evidence": "games/avenger.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the black beast was magenta; now black, ground inside and rim dark white.",
+   "state": "counted",
+   "evidence": "games/avenger.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "`Ninja bright red` and `No figure outlines` changed the same bytes; the ninja now has his own sprite colours and the option changes two bytes.",
+   "state": "counted",
+   "evidence": "games/avenger.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the right screen, but 800 bytes of tiles and seven registers unlike the original at every pass, which the divergence check refuses. Cure: leave the composer alone, take its tiles out of the map for the length of the copy.",
+   "state": "counted",
+   "evidence": "games/avenger.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  }
+ ]
+}

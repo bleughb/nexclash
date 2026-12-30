@@ -1,0 +1,76 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "Berk blue in one flight (type byte with bit 7 set) and his wings cut (paper taken from the object's own cell below) passed every check: the model had the same two mistakes. The whole recording showed both; now counted from the game's own cells and pointer",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "it told by his white alone; with his own blue it went unseen, so it runs on a white Berk",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the first model drew holes in Berk: cells with a paper of their own are body, not background",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "the hook place 0xB41F of the design is read by the game as data; the scan of the patched bytes over the recording showed it; warning sign: a table pointer (0x85C8) near code",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "the design said that no interrupt runs: the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "Berk drawn dark white; original bright blue",
+   "state": "counted",
+   "evidence": "games/through_the_trap_door.md",
+   "cause": "owner outline/white rule applied to a figure with its own colour; option removed",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify compared with the design colour (CHECK-SHARES-THE-RULE); planted fault relied on his white"
+   }
+  }
+ ]
+}

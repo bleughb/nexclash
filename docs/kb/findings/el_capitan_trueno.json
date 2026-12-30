@@ -1,0 +1,25 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "INPUT-WRONG",
+   "what": "survey.json and start/ made from side B (level 2) while the recording is level 1",
+   "state": "counted",
+   "cause": "start made from another side",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "digest does not say a contributed engine exists for the recording's part",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}
