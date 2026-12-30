@@ -64,6 +64,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `gaps` `{"9400": {"7,12": "air", "3,4": "body"}, "9440": "all 3: body: belt and eyes"}` or a file beside the design: each place where the scenery may show through, by the picture's address and a dot of it | gaps |
 | `writers` `{"0x9000-0x9040": "the figure drawer", "0x9A10": "the countdown: stays the game's"}`: what draws things that move | writers |
 | `patterns` `{"bits4": 90, "bits8": 0}` (kept on the Next), or `{"cache": {"bits": 4, "two_passes": 57, "upload_t": 9000}}`; a list with `part` for parts of their own | budget |
+| `speed` `{"wait": {"at": "0x8000", "to": "0x8010"}, "code": [{"file": "hooks.asm", "at": "0x2800"}], "pieces": [{"at": "0x9000", "to": "0x9040", "entry": "draw"}]}`: the hooks' own Z80 (source, bytes, tables), what each leaves out of the original (`at` to `to`) and at what `mhz` it starts, and where the game waits for its frame (or `"none: why"`). Every field: the head of nexclash/designstep_speed.py. Without it the design is NOT READY | speed, rough |
 | `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
@@ -114,6 +115,8 @@ No step proves these. Answer each in the notes before building (yes with the add
 | leaving | a recording leaves the part (`in_play` true, then false for 10 frames); none does: CANNOT SAY, the sprites' end there was not seen. LOOK at leaving.png | |
 | budget | the patterns kept fit the Next's 16,384 bytes (128 of 4 bits, 64 of 8), or a cache is named with its numbers | |
 | compared | which of place, mirror, picture, dots and colour the proof compares; a model's own `check` says it by `COMPARES = ('place', 'mirror', 'picture', 'dots')`; without picture or dots: FAULT | |
+| speed | the pace, MEASURED: the hooks' code is run on the recording's own passes (2,000 spread evenly, the 200 busiest) with the 28 MHz memory waits, the ULA's waits and the DMA counted, and the game's own wait says when a pass ends. The lower of the two figures counts: OK from 0.98, a WARNING in the line from 0.96, FAULT under it; under 1.00 is always said. Read also the worst stretch and the passes that end a frame late or early. Not seen: a wait for a line of the picture, music, whether the hooks draw right, a board | |
+| rough | `--steps rough`: the same on the busiest passes of 20 stretches, in about two minutes, once the drawing part is written (`"t"`: T of a stub still missing). Run it BEFORE the rest of the design is worked out | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
