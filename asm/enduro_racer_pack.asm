@@ -1,7 +1,8 @@
 ; Enduro Racer, "Painted scenery": the pack's reader (INCLUDEd by enduro_racer_painted.asm; docs/formats/NXB.md, codec
 ; nxc.enduro-racer-painted-zx0@1). Page 16, bank 8's lower page, at slot 7; the shared reader and this game's job.
 ; Called once, at the game's first clear of the screen: the whole pack comes from the card into the pages from PG_SKY on and stays there.
-; J_OK = 1: all of it is in memory. 0 (no pack, a bad one, the card's error): the game shows its own pictures.
+; J_OK = 1: all of it is in memory. 0 (no pack, a bad one, the card's error): the game shows its own pictures. The file is closed either way:
+; nothing is read later.
 PACKRUN EQU 0xFFFD                              ; not-address: the way in
 j_ok    EQU 0xFFFC                              ; not-address
 NBUF    EQU 5                                   ; pages of the buffer
@@ -23,7 +24,14 @@ j_at:   DW 0
 j_left: DW 0
 j_lens: DS 2 * JPAGES
 
-nxb_job: xor a
+nxb_job: call job
+        ld a,(nxb_state)
+        dec a
+        ret nz                                  ; it is not open: no pack, or refused and closed at once
+        ld a,2
+        ld (nxb_state),a
+        jp nxb_open.close
+job:    xor a
         ld (j_ok),a
         call nxb_avail
         ret c

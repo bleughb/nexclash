@@ -53,7 +53,7 @@ PLOT_COST  EQU 45                               ; 14 T each: a plot's hook outsi
 ROAD_COST  EQU 20
 SHOW_COST  EQU 43
 GLYPH_COST EQU 14
-ISR_COST   EQU 17
+ISR_COST   EQU 29
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
 MAXTEXT    EQU 48                               ; letters over the view (32)
 MARKS_T    EQU 250                              ; the game's marks: T that do not go by the list
@@ -2754,7 +2754,14 @@ off:    ld bc,0x123B
         nextreg 0x18,191
         ret
 
-h_irq:  ld a,(v_off)
+        DEFINE IRQ_OWN_STACK
+IRQ_SP  EQU regblock + 96                       ; the start-up code's bytes are free by now
+h_irq:  ld (i_sp),sp                            ; JP h_irq stands for LD HL,(the stack)
+        ld sp,IRQ_SP
+        call .do
+        ld sp,(i_sp)
+        jp SITE_LOCAL_IRQ_IN + 3
+.do:    ld a,(v_off)
         or a
         jr z,.on
         dec a

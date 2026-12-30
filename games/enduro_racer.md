@@ -99,6 +99,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - The build carries Sinclair's ROM (the alt ROM at 0x0000-0x1FFF): the noise is made of the ROM's bytes at 0x0200-0x03FF, which the Next's own ROM need not have.
 - After every update all memory but the figures in the buffer and on the screen is the original's, and every register but R. Left different on purpose: the word the plotter keeps
   SP in (0x7C38), the place pictures are turned in (0x8000-0x80FF), and the plotter's own operands after a covered figure: each is written before it is read (runs of 12 updates in a row are the same).
+- 1.0, known and harmless: after an interrupt two words of the interrupt routine's own stack (0x6574 to 0x6577) are not the original's. They hold the return addresses of
+  the hooks called there, lie below the stack pointer, and the game writes them before it reads them. The painted build jumps to its hooks and has a stack of its own for
+  them: there these words are the original's too.
 - Nothing but the plotter and the copier reads the buffer: no collision depends on it.
 - 0x5B00 to 0x7FFF, 0x8000 to 0xFFFF: no byte is taken from the game.
 

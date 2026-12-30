@@ -13,9 +13,11 @@ S, T = er.S, er.T
 # site, the opcode, the hook, bytes of NOP behind it
 OWN = (('local.marks.call', 0xCD, 'h_road', 0), ('local.glyph.entry', 0xCD, 'h_glyph', 0), ('local.big.entry', 0xCD, 'h_big', 1),
        ('local.wipe.step', 0xCD, 'h_wipe', 1), ('local.panel.clear', 0xCD, 'h_panel', 0))
+JUMPS = ('local.irq.in', 'local.irq.out')  # jumped to, not called: the game's interrupt stack stays the original's below its pointer too
 LEFT_OUT = ('local.text.a', 'local.text.b', 'local.over.entry')         # sites of the build without the line
 START = S('local.marks.call')           # an update here begins with the marks on the ground: all of the road is worked out
 SYMS = ('PACKRUN', 'nxb_crc', 'nxb_path', 'nxb_ids', 'NXB_MAXE')
+IRQ_LINE = 248                          # the beam's line at an interrupt (50 Hz)
 
 
 class Painted(er.Patch):
@@ -32,7 +34,7 @@ class Painted(er.Patch):
         hook, sites = {}, []
         for name, op, to in er.SITES:
             if name not in LEFT_OUT:
-                hook[S(name)] = bytes([op]) + self.syms['h_irq' if to == 'h_isr_in' else to].to_bytes(2, 'little') + b'\0' * er.NOP_AFTER.get(name, 0)
+                hook[S(name)] = bytes([0xC3 if name in JUMPS else op]) + self.syms['h_irq' if to == 'h_isr_in' else to].to_bytes(2, 'little') + b'\0' * er.NOP_AFTER.get(name, 0)
         drop = {S(name) for name in LEFT_OUT}
         for at, was, new in self.sites:
             if at not in drop:
@@ -94,7 +96,7 @@ class Machine(hooklib.NextModel):
             if self.copier.jobs != jobs:
                 if self.nr[7] & 3 != 3:
                     self.taken['a transfer at another speed!'] += 1
-                frame, irq = self.lines * self.t_line, 248 * self.t_line
+                frame, irq = self.lines * self.t_line, IRQ_LINE * self.t_line
                 if (was - irq) // frame != (self.now() - irq) // frame:
                     self.taken['an interrupt lost in a transfer!'] += 1
             if self.copier.problem:
@@ -277,6 +279,7 @@ class Template(object):
         self.patch, self.first, self.art = patch, bytes(first), paintings()[2]
         sim, n = boot(patch, first)
         self.on, self.bad, self.booted = sim.memory[patch.syms['v_on']], list(n.bad), {p: bytes(n.page(p)) for p in range(pp.SKY, pp.LAST + 1)}
+        self.files = list(n.files)
         self.cleared = not any(sim.memory[S('start.tail'):S('start.tail') + 168])
         sim.registers[24] = S('local.panel.clear')
         n.slots.pop(5)
@@ -287,11 +290,11 @@ class Template(object):
         self.hooks, self.pages = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}
         self.state = {k: getattr(n, k) for k in ('l2', 'pal', 'pattern', 'attrs', 'nr', 'clip', 'slots')}
 
-    def next(self, memory, registers, rng=None):
+    def next(self, memory, registers, rng=None, line=None):
         """The machine in the recorded state, the last picture on show, the beam anywhere"""
         import copy
         sim = er.machine(er.image(self.patch, memory, self.hooks), registers, patched=True)
-        n = Machine(sim, {k: list(v) for k, v in self.pages.items()}, line=rng.randrange(312) if rng else 0)
+        n = Machine(sim, {k: list(v) for k, v in self.pages.items()}, line=line if line is not None else rng.randrange(312) if rng else 0)
         for k, v in self.state.items():
             setattr(n, k, copy.deepcopy(v))
         sim.memory[self.patch.syms['v_turn']] = memory[S('local.var.turn')]
@@ -443,7 +446,7 @@ WAITS = 7400                            # T the copy waits for the screen's memo
 LATE = 20000                            # an update by itself; one with many letters is later once, and the next ones make up for it
 
 
-def update(tpl, memory, registers, seed=0, irq=None, original=None):
+def update(tpl, memory, registers, seed=0, irq=None, original=None, line=None):
     """One update, from the marks on the ground to behind the copy, in both, then the interrupt that shows it. -> Counter; keys ending in ! are failures."""
     import numpy as np
     c, rng, y = Counter(updates=1), random.Random(seed), tpl.patch.syms
@@ -459,9 +462,10 @@ def update(tpl, memory, registers, seed=0, irq=None, original=None):
         wrong, speed = Counter(), ground[S('local.var.player.speed')]       # the rule itself: this build once took the player's speed for a distance
         depth(wrong, tpl.art, ground, [(speed,) + p[1:] if p[1] in (0, 3) else p for p in plots.objects])
         c['updates in which the player at the distance of the speed is found out'] += any(k.endswith('!') for k in wrong)
-    p, n = tpl.next(memory, registers, rng)
+    p, n = tpl.next(memory, registers, rng, line)
     start, draw, speeds = n.now(), iter(chance), Counter()
-    er.go(p, (er.SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0)), er.SOUND: lambda: speeds.update([n.nr[7] & 3])}, irq=irq, limit=9000000)
+    er.go(p, (er.SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0)), er.SOUND: lambda: speeds.update([n.nr[7] & 3])},
+          irq=irq if line is None else None, clock=None if line is None else lambda: n.now() + (312 - IRQ_LINE) * n.t_line, limit=9000000)
     if set(speeds) - {0}:
         c['the sound loop at another speed!'] += 1
     c['rounds of the sound loop'] += speeds[0]
@@ -527,11 +531,25 @@ def pairs(c):
     return b''.join(bytes((v >> 1, v & 1)) for v in c)
 
 
+LOST = 'an interrupt lost in a transfer!'
+
+
 def beeper_test(tpl, memory, registers, seed, original=None):
-    """Interrupts at any instruction, far more often than they come: the picture the same, the game's sound loop at the game's speed."""
+    """Interrupts at any instruction, far more often than they come: the picture the same, the game's sound loop at the game's speed. Whether a transfer
+    covers the beam's place for an interrupt says nothing here: one of these can come between the look at the beam and the transfer, which none of a
+    real frame can; beam_test has them where they are."""
     rng, r = random.Random(seed), list(registers)
     r[26] = 1
-    return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), original=original)
+    c = update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), original=original)
+    c.pop(LOST, None)
+    return c
+
+
+def beam_test(tpl, memory, registers, line):
+    """The update begun with the beam on this line, the interrupts where a frame has them: none may come while a transfer holds the processor."""
+    r = list(registers)
+    r[26] = 1
+    return update(tpl, memory, r, irq=True, line=line)
 
 
 def in_a_row(tpl, memory, registers, updates=12, timed=False):
@@ -587,6 +605,8 @@ def start_test(tpl):
             c['start: page %d!' % (pp.SKY + i)] += 1
     if tpl.bad:
         c['card: %s!' % tpl.bad[0]] += 1
+    if tpl.files:
+        c['card: the pack left open!'] += 1
     if not tpl.cleared:
         c['start: the start-up code is still there!'] += 1
     if (n.panel() != panel(tpl.art, {})).any():
@@ -642,8 +662,8 @@ def wipe_test(tpl, memory, registers):
     interrupt(p)
     view, flat, y = n.view(), n.panel(), tpl.patch.syms
     o = er.machine(p.memory, p.registers)
-    for a, was, _ in tpl.patch.sites:
-        o.memory[a:a + len(was)] = was
+    for a, was, new in tpl.patch.sites:         # only the bytes the patch has there: behind some the game keeps a value of its own
+        o.memory[a:a + len(new)] = was[:len(new)]
     for s in (o, p):
         s.registers[12] -= 2
         s.memory[s.registers[12]:s.registers[12] + 2] = [er.SHOWN & 255, er.SHOWN >> 8]
@@ -682,6 +702,9 @@ def unit_tests(patch, first, states):
     out.update(card_test(patch, first, *states[0]))
     for i, (memory, registers) in enumerate(states):
         out.update({k: v for k, v in beeper_test(tpl, memory, registers, i).items() if k.endswith('!') or k in ('with interrupts', 'rounds of the sound loop')})
+        for line in range(i % 39, 312, 39):
+            out.update({k: v for k, v in beam_test(tpl, memory, registers, line).items() if k.endswith('!')})
+            out['with the interrupts where the beam has them'] += 1
         out.update({k: v for k, v in in_a_row(tpl, memory, registers, 6)[0].items() if k.endswith('!') or k == 'updates in a row'})
     for memory, registers in states[:3]:
         out.update({k: v for k, v in wipe_test(tpl, memory, registers).items() if k.endswith('!') or k == 'slides out'})
@@ -693,7 +716,7 @@ def unit_tests(patch, first, states):
 # ---- the recording --------------------------------------------------------------------------------------------------------------------
 def _slice(work):
     patch, first, states = work
-    tpl, out, lates, where = Template(patch, first), Counter(), [], []
+    tpl, out, lates, where, letters = Template(patch, first), Counter(), [], [], []
     for frame, memory, registers in states:
         try:
             c = update(tpl, memory, registers, seed=frame)
@@ -701,27 +724,31 @@ def _slice(work):
         except (ValueError, er.low_z80n().Z80NError) as e:
             c = Counter({'%s!' % e: 1})
         out.update(c)
+        letters.append(c['letters over the view'])
         where += [(frame, k) for k in c if k.endswith('!')]
-    return out, lates, where
+    return out, lates, where, letters
 
 
 def verify(patch, rzx_path, stop=None, collect=0, each=1, part=(0, 1)):
     """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, some states)"""
     import multiprocessing
     first, states, frames, lost = er.recorded(rzx_path, stop, each, part, where=START)
-    count, lates, examples = Counter(frames=frames), [], {}
+    count, lates, examples, seen = Counter(frames=frames), [], {}, []
     if lost:
         count['the recording lost its way: %s!' % lost] += 1
     with multiprocessing.get_context('spawn').Pool(er.JOBS) as pool:
-        for c, late, where in pool.imap(_slice, [(patch, first, states[i:i + 60]) for i in range(0, len(states), 60)]):
+        for c, late, where, letters in pool.imap(_slice, [(patch, first, states[i:i + 60]) for i in range(0, len(states), 60)]):
             count.update(c)
             lates += late
+            seen += letters
             for frame, k in where:
                 examples.setdefault(k, []).append(frame)
     lates.sort()
     if lates:
         count['late, median'], count['late, least'], count['late, most'] = lates[len(lates) // 2], lates[0], lates[-1]
-    return count, examples, first, [states[i * (len(states) - 1) // max(1, collect - 1)][1:] for i in range(collect)] if states else []
+    # for the unit tests and the planted faults: some of all, and the two with the most letters over the view
+    order = [i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)] + sorted(range(len(seen)), key=lambda i: -seen[i])[:2]
+    return count, examples, first, [states[i][1:] for i in dict.fromkeys(order)] if states else []
 
 
 def negative_patches(pack):
@@ -736,16 +763,19 @@ def negative_patches(pack):
         q.code[a:a + len(was)] = bytes(now)
         out[name] = q
     fault('the sky turned the wrong way', 'sky', [0xED, 0x44], [0, 0])
-    fault('the kerbs a dot narrower', 'kerb', [0x95, 0xC8, 0x47], [0x95, 0xC8, 0x3D])
+    fault('the kerbs a dot to the right', 'kerb', [0x12, 0x1C, 0x10], [0x1C, 0x12, 0x10])
     fault('no marks on the ground', 'marks', [0xFE, 2], [0xFE, 9])
     fault('the nearest first', 'objects', [0xB9, 0x38], [0xB9, 0x30])
-    fault('turned pictures not turned', 'chainm', [0xED, 0xBC], [0xED, 0xB4])
+    fault('turned pictures not turned', 'chainm', [0xED, 0xAC] * 32, [0xED, 0xA4] * 32)
     fault('no letters over the view', 'texts', [0xB7, 0xC8], [0xB7, 0xC9])
     fault('the panel not read back from the game', 'refresh', [0xB7, 0xC8], [0xB7, 0xC9])
     fault('a digit of the panel wrong', 'refresh', [0x5E, 0x40, 0x3B], [0x40, 0x5E, 0x3B])
-    fault('the new picture not shown', 'h_show', [0x32], [0x3A])
+    flip = list(Painted(pack=pack).syms['v_flip'].to_bytes(2, 'little'))
+    fault('the new picture not shown', 'h_show', [0x32] + flip, [0x3A] + flip)
     fault('a register lost', 'h_show', [0xF5, 0xC5, 0xD5, 0xE5, 0xDD, 0xE5], [0xF5, 0xC5, 0xD5, 0xE5, 0xFD, 0xE5])
-    fault('the time of the marks not owed', 'find_marks', [0x22], [0x2A])
+    fault('no look at the beam before a row of the sky', 'guard_a', [0xFE, 3, 0x38], [0xFE, 0, 0x38])
+    fault('no look at the beam before a row of the ground', 'guard_b', [0xFE, 5, 0x38], [0xFE, 0, 0x38])
+    fault("the time of the game's copy not owed", 'h_show', [0xEB, 0xCD], [0xEB, 0x21])
     return out
 
 
@@ -757,7 +787,11 @@ def negatives(pack, first, states):
         try:
             tpl = Template(q, first)
             for i, (memory, registers) in enumerate(states):
-                hit = next((k for k in update(tpl, memory, registers, i) if k.endswith('!')), None)
+                c = update(tpl, memory, registers, i)
+                if 'beam' in name:
+                    for line in range(i % 13, 312, 13):
+                        c.update(beam_test(tpl, memory, registers, line))
+                hit = next((k for k in c if k.endswith('!')), None)
                 if hit:
                     break
         except (ValueError, KeyError, IndexError) as e:
