@@ -301,13 +301,7 @@
   },
   "date": "2026-12-31",
   "accepted": "throne_of_fire",
-  "via": "registered",
-  "visible_colour": {
-   "method": "at every screen copy, the cells where the original screen differs from the build's: a sprite pixel over each",
-   "checked": 14684,
-   "figure": 0,
-   "original": 7672
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "6096ee4afce841c9c0ecd069fa4c70fc",
