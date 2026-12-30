@@ -261,7 +261,7 @@ class Patch:
     uses_printer_buffer = False
     keep_printer_buffer = True
     hook_page_data = b''
-    tail_addr = None
+    tail_addr = 0x8119              # not-address: the start-up's tail: see dead_stack
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
     def __init__(self, prof=None, cmap=None, poke=None, unhook=(), outline=True):
@@ -415,6 +415,16 @@ def look_pictures(snapshot):
 
 # ---- build -------------------------------------------------------------------------------------------------------------------------
 
+def dead_stack(snap, tail, length):
+    """The tail lies where the game's own stack grows down to (SP is set to 0x8181 at 0x8108): nothing there is read before the game
+    writes it. The converter's own place, under the saved stack, holds other bytes (letters the tape's loader left) in a file saved in that loader."""
+    end = 0x8181                                            # not-address: as above
+    if snap.sp > tail and snap.sp <= end:
+        end = snap.sp - 16                                  # not-address: the bytes the converter leaves under a stack
+    if tail + length > end or any(snap.read(a) for a in range(tail, tail + length)):
+        raise ValueError('Power Drift: no free place for the start-up: 0x%04X-0x%04X is in use in this file' % (tail, tail + length - 1))
+
+
 def build(z80, out, name, say=print):
     import copy
     from . import z80tonex as zt
@@ -424,14 +434,14 @@ def build(z80, out, name, say=print):
     for label, tail, patch in (('Plain', '', tailplace.Plain128(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap)),
                                (figoutline.MENU, '_nooutline', Patch(cmap=cmap, outline=False))):
         path = os.path.join(out, name + tail + '.nex')
+        patch.tail_addr = Patch.tail_addr
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
-        boot = tailplace.boot_check if patch.tail_addr is None and getattr(patch, 'tail_place', None) else None
-        bad = (boot(path, z80, copy.deepcopy(patch)) + boot(path, z80, copy.deepcopy(patch), nexload=True) if boot else
-               check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True))
+        dead_stack(zt.Z80Snapshot(z80), conv[1], len(conv[2]))
+        bad = check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True)
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
-        say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        say('%-10s: %s  %s  tail %04X-%04X  boot %s' % (label, os.path.basename(path), md5, conv[1], at[1] - 1, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         good = good and not bad
         if label != 'Plain':
             same, told = startpics.line(path)

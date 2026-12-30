@@ -8,7 +8,7 @@ Stage: B1, engine built, checks under way.
 ## Snapshot and start (0b)
 - 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the .z80 a player has; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A tape turned into a snapshot stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all hooked places hold the same bytes.
 - The game has no LD A,R: R is not kept.
-- 0x5F40-0x5F7F: never read, written or run in the recording; the stub of the hooks lies there. The loader stub's tail lies under the start file's stack.
+- 0x5F40-0x5F7F: never read, written or run in the recording; the stub of the hooks lies there. The start-up's tail lies at 0x8119-0x814E, where the game's own stack (SP 0x8181 at 0x8108) grows down to: all zero in both start files, never read before it is written; a file with something there is refused.
 
 ## Patch plan
 - Routine 0xC5E8: figure plotter. Evidence: 0xC5F1 LD (DE),A
