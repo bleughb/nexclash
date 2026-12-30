@@ -3,7 +3,7 @@
 Techniques: none (no card applied: one hook in the place of the game's plotters, one behind its copy to the screen).
 
 ## Next session
-Stage: first playable build, 2026-12-29; paintable, nothing painted yet. Next: a look by the owner on a board, then the colour round.
+Stage: first playable build, 2026-12-29, played by the owner on a real Next on 2026-12-30: good; paintable, nothing painted yet. Next: the colour round.
 
 ## Snapshot and start (0b)
 - 48K tape, no paging. Start state: the game's first instruction behind its loader, 0xEC00 (DI / LD SP,0xDB00 / I = 0xDF, IM 2). `python -m nexclash.frankie_goes_to_hollywood --start TAPE.z80 START.z80` makes it from what tap2sna.py leaves.
@@ -50,7 +50,7 @@ Stage: first playable build, 2026-12-29; paintable, nothing painted yet. Next: a
 - The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 424 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); every planted fault caught.
 - Painted: two paint files over the whole recording in compiled code, no picture wrong, 29 sprites a pass at most; three through the unit cases; one beside the verify at every tenth different pass; six planted faults of their own, all caught.
 - OverSpec, from the Next's Browser, beside the original: start menu, first screens, walking, doors, the pad; ten moments inside the mini-games and rooms (air raid, shooting gallery, talking heads, WAR windows, text boxes).
-- Hardware: not tested.
+- Hardware: played by the owner on a real Next (KS3) on 2026-12-30: good. No single point of the picture was reported.
 
 ## Lessons
 - [local: at the full check; cost 1 full run; ROM bytes read as tiles at frame 32,580] failed: the short run (3,000 frames) showed no such read. The ROM-path check is worth a run past the first windows before the full one.

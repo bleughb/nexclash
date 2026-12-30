@@ -74,8 +74,8 @@
   "engine_col": "frankie_goes_to_hollywood (frankie_goes_to_hollywood.md)",
   "build": "frankie_goes_to_hollywood_sprites.nex (every figure of the rooms and the mini-games as sprites, hero and cat with a dark edge; option: see-through; 13 kinds paintable, none painted)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A look on a board, then the colour round."
+  "hardware": "KS3: played by the owner 2026-12-30, good",
+  "next": "The colour round."
  },
  "checks": [
   "asm2profile:frankie_goes_to_hollywood"
@@ -97,7 +97,7 @@
    "result": "only the copier reads a figure back"
   },
   "decision": "one hook in the plotters' place, sprites over the game's own screen",
-  "next_experiment": "a test on a board"
+  "next_experiment": "the colour round"
  },
  "built_from": {
   "sources": "fc3f18bc520eec1b",
