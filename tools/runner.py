@@ -5859,7 +5859,7 @@ def cmd_next(a, stages):
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
             for i, s in enumerate(steps, 1):
-                print('%d. %s' % (i, s.show.split('   (')[0].split(': ')[0] if lean else s.show))
+                print('%d. %s' % (i, s.show.split('   (')[0] if lean else s.show))
         except Need as e:
             print('(needs first: %s)' % e)
         if lean and st.name == 'A0':                 # said once; the alpha check says it again beside its PASS
