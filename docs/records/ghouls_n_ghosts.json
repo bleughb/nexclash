@@ -62,11 +62,11 @@
   },
   "sprites": {
    "file": "ghouls_n_ghosts_sprites.nex",
-   "md5": "5eb9cb88877eef7fb4aac2151e5959ad"
+   "md5": "c7fdf48b5075b838bd1d43310e13cdcd"
   },
   "nooutline": {
    "file": "ghouls_n_ghosts_nooutline.nex",
-   "md5": "417f7158bbaa4a9ac712ef2e56ac3935"
+   "md5": "5c6d4dbc39b1605f81fa22efa2ca98f9"
   }
  },
  "repro": [],
@@ -111,8 +111,8 @@
  "built_from": {
   "sources": "28cec1be3e97c0ad",
   "outputs": {
-   "sprites": "5eb9cb88877eef7fb4aac2151e5959ad",
-   "nooutline": "417f7158bbaa4a9ac712ef2e56ac3935"
+   "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+   "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
   }
  },
  "results": [

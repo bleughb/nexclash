@@ -27,7 +27,7 @@ MOST_WIDE, MOST_LINES = 9, 56   # bytes and lines of a figure
 # one calm colour a kind, for good: (body, inside); the types of the game's records that are the kind (LEVELS: where a level
 # uses a type's number for another creature)
 SHADE = 0.45
-KINDS = {'knight': ((182, 219, 255), (1,)),
+KINDS = {'knight': ((182, 219, 255), (1, 2)),           # 2: from the hit that kills him (0x9860) to his bones
          'zombie': ((109, 182, 109), (147, 148, 150, 151, 71)),
          'dog': ((219, 73, 73), (45, 46, 174)),
          'statue': ((219, 73, 73), (164, 39, 51)),
