@@ -1,0 +1,11 @@
+{
+ "game": "outcast",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "notes figure lines"
+  }
+ ]
+}

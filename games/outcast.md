@@ -34,7 +34,13 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - R: read at 0xCA4D, 0xDBCD, 0xE471 and 0xE643 for random numbers: every hook counts the fetches it replaces.
 - Pictures: 58 (8 of the player, 6 of a bird, 4 bursts, 30 of four enemy kinds, 10 shots), made at start-up from the player's own memory in 0.56 s. A cache of patterns is filled by DMA in play; at most 3 pictures are new in one pass.
 - The eight pictures of the player are turned in place by the game; the sprite's mirror bit follows the game's own byte for each.
-- Figure outline: the artist's own black line; none is added. The NXC option `No figure outlines` (made from the patterns alone) leaves that line out.
+- Figure outline: shape: the artist's own black line; none is added. The NXC option `No figure outlines` (made from the patterns alone) leaves that line out.
+- Default 1: met: the three draws that show a figure (0xE7B4, 0xDAEC, 0xE425) are left out and every one is a sprite (151,388 in the recording)
+- Default 2: met: scenery, panel, texts and the marker cell of 0xE72C stay on the game's own screen; no hook writes there
+- Default 3: met: sprites in the order of the game's draws (0xE6D1: shots, player, enemies), the later one in front (NextReg 0x15 = 0x01)
+- Default 4: met: one fixed colour a kind; the artist's black line is the outline
+- Default 5: met: sprites off at the screen clears and changes, in the pause, the ending and the travel map (the hide sites beside 0xE705)
+- See-through effect: no: 0xC620 draws a figure through its own mask, which clears the whole body
 - Room for an outline: one dot round every figure but the player's. The player's 32 lines fill two rows of patterns: a margin above and below needs a third row (two more patterns, six sprites instead of four, 768 bytes a picture instead of 512).
 - Figure colours: by kind, the paper the game writes for it: player white; kinds 1-5 white, yellow, cyan, yellow, green (table 0xC7D9); shots white; lines black.
 - Palettes: entry 1 body, 2 lines inside, 3 lines round it, 4-15 free for painting.
