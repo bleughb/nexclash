@@ -41,7 +41,8 @@ declared range, one notes line each, passed on by the runner's B2 step or by --o
 
 A declared byte stays out of the comparison for the whole run, and is watched instead, in both machines, at every instruction:
 a read by code not named as a reader or a write by code not named as a writer is a FAULT with its PC; so is code run from it,
-or the stack in it. A named reader whose value then changes anything that is compared still fails. All else is compared as
+or the stack in it. (The number in a load or a sum, or the address in a jump, that game code stores into the instruction before it runs is read, not
+run: name that instruction as the reader; such a number has to be stored in the same pass.) A named reader whose value then changes anything that is compared still fails. All else is compared as
 before. At most OWN_CAP bytes a build in all (a cell or a line buffer, not a game's data), above the screen and outside the
 system variables. `--own A-B` with no routines keeps its range too, lists who reads and writes it, and is no proof for B2.
 
@@ -120,6 +121,7 @@ NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh
          14: 'I', 15: 'R', 16: "A'", 17: "F'", 18: "B'", 19: "C'", 20: "D'", 21: "E'", 22: "H'", 23: "L'", 24: 'PC',
          26: 'IFF', 27: 'IM'}
 JUMPS = frozenset([0xC3, 0xCD] + list(range(0xC2, 0x100, 8)) + list(range(0xC4, 0x100, 8)))    # JP nn, CALL nn, JP / CALL cc,nn
+LOADS = frozenset([0x01, 0x11, 0x21] + list(range(0x06, 0x40, 8)) + list(range(0xC6, 0x100, 8)))    # LD BC / DE / HL,nn, LD r,n, ADD .. CP n
 BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
 DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
 HANDLER_MAX = 2_000_000       # instructions an interrupt routine may run (other_r)
@@ -372,7 +374,7 @@ class Watch:
 
     def __init__(self, m, ranges, side, region=None):
         self.pc, self.sp, self.side, self.faults, self.m, self.ranges = 0, 0, side, {}, m, ranges
-        self.region, self.used = region, 0
+        self.region, self.used, self.stored = region, 0, set()          # stored: declared bytes written since the pass began
         of = dict.fromkeys(range(region[0], region[1] + 1)) if region else {}        # None: the region's
         of.update((a, r) for r in ranges for a in r.cells())
         cls, w = type(m.mem), self
@@ -398,13 +400,18 @@ class Watch:
         if not self.m.own(a):
             return                                    # another page is mapped there: not the game's byte
         # the address in a jump that starts before them, named as their reader (an interrupt jump the game's set-up fills in, the build's wrapper
-        # in it: The Sentinel) is read, not run from; an instruction that starts inside them is
-        jump = 1 <= a - pc <= 2 and pc < r.lo and r.readers is not None and self.m.mem[pc] in JUMPS and any(x <= pc <= y for x, y in r.readers)
-        if kind == 'read' and 0 <= a - pc < 4 and not jump:
+        # in it: The Sentinel), or the number in a load or a sum that the game stores there before each use (Outcast), is read, not run from;
+        # an instruction that starts inside them is
+        operand = 1 <= a - pc <= 2 and pc < r.lo and r.readers is not None and self.m.mem[pc] in JUMPS | LOADS and any(x <= pc <= y for x, y in r.readers)
+        if kind == 'read' and 0 <= a - pc < 4 and not operand:
             return self.fault('code', r, 'the code at 0x%04X runs from them' % pc)
+        if kind == 'read' and operand and self.m.mem[pc] in LOADS and a not in self.stored:
+            self.fault('old', r, 'the instruction at 0x%04X uses the number at 0x%04X and nothing stored it in this pass' % (pc, a))
         if (sp - 1 - a if kind == 'write' else a - sp) & 0xFFFF < 2 and not (r.figure and self.moves(pc) and self.may(r, kind, pc)):
             return self.fault('stack', r, 'the stack is there (0x%04X, at 0x%04X)' % (a, pc))
         r.seen[kind][pc] = r.seen[kind].get(pc, 0) + 1
+        if kind == 'write':
+            self.stored.add(a)
         if not self.may(r, kind, pc):
             self.fault(kind, r, 'the code at 0x%04X %s 0x%04X and the notes line does not name it' % (
                 pc, 'reads' if kind == 'read' else 'writes', a))
@@ -681,6 +688,8 @@ class Machine:
         R, mem, ops, nr = self.R, self.mem, self.ops, self.nr
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
         w = self.watch
+        if w is not None:
+            w.stored.clear()
         inside = None                                   # trace: the hook call in progress: [entry, sp there, last opcode, times
                                                         # the entry had run, cyc there, n there when it is a site() (else -1)]
         lent = False                                    # the hook pushed its own address and jumped into game code: a call
@@ -1915,6 +1924,27 @@ def _wrapped():
     return orig(), Machine(_rw_simulator()(tap_memory(game(0x3900)), dict(regs)), None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00), orig()
 
 
+def _operand(stale):
+    """(original, build, spare) of a game that stores its count into the OR at 0x8107 and draws with it. The build's hook at 0x3900 draws elsewhere and
+    leaves store and OR out; stale: only the store, and the game keeps what the OR gives."""
+    from skoolkit.simulator import Simulator
+    from .sk import _rw_simulator
+
+    def game(entry):
+        m = [0] * 65536
+        m[0x8000:0x8005] = [0xED, 0x5E, 0xFB, 0x18, 11]                                                          # IM 2 : EI : JR 0x8010
+        m[0x8010:0x801E] = [0x76, 0x3A, 0x00, 0x93, 0x3C, 0x32, 0x00, 0x93, 0xCD, entry & 255, entry >> 8, 0xAF, 0x18, 0xF2]        # the pass
+        m[0x8100:0x810D] = [0x32, 0x08, 0x81, 0x3E, 0x40, 0x00, 0x00, 0xF6, 0x00, 0x32, *((0x04, 0x93) if stale else (0x00, 0x48)), 0xC9]
+        m[0x8200:0x8203] = [0xFB, 0xED, 0x4D]
+        m[0x9000:0x9101] = [0x91] * 257
+        m[0x9191:0x9194] = [0xC3, 0x00, 0x82]
+        m[0x3900:0x3905] = [0x3E, 0x40, 0xC3, 0x07, 0x81] if stale else [0xAF, 0xC9, 0, 0, 0]
+        return m
+    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+    orig = lambda: Machine(Simulator(tap_memory(game(0x8100)), dict(regs)), None, 0, [(0, None, [])])       # noqa: E731
+    return orig(), Machine(_rw_simulator()(tap_memory(game(0x3900)), dict(regs)), None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00), orig()
+
+
 def _offscreen(hook=()):
     """(original, build, spare) of a game that draws a figure on the screen at the end of a pass and takes it off and reads the place at the
     start of the next one; its interrupt counts, the pass takes the count in B and waits most of a frame. The build draws and takes off elsewhere and waits
@@ -2140,6 +2170,18 @@ def selfcheck():
                 or bool(res['switched']) and res['switched'].get(0x9192, ())[:2] != (0x3900, 0x8200):
             bad.append('divergence selfcheck, interrupt jump %s: %s, want %s with %r; switched off %s (%s)' % (
                 name, res['verdict'], want, words, res['switched'], wrong or said[-400:]))
+    # a number the game stores into an instruction before each use; the hook skips the store with the drawing: named with that instruction it
+    # passes; not declared, another reader named, or the old number used after all: a fault
+    line = '%s 0x8108-0x8108: written by 0x8100-0x8100; read by %%s: stored before every use by code the hook skips' % OWN_KEY
+    for name, note, stale, want, words in (('named', line % '0x8107-0x8107', False, 'PASS', ''), ('not declared', '', False, 'FAULT', ''),
+                                           ('another reader named', line % '0x8010-0x8013', False, 'FAULT', 'runs from them'),
+                                           ('the old number used', line % '0x8107-0x8107', True, 'FAULT', 'nothing stored it')):
+        ranges, wrong = declared(note)
+        ms = _operand(stale)
+        res = check(ms[0], ms[1], 0x8010, 12, ranges, spare=ms[2], r_free='no read of R')
+        if wrong or res['verdict'] != want or words not in '\n'.join(lines(res)) or res['passes'] < 8:
+            bad.append('divergence selfcheck, a number stored before use, %s: %s, want %s with %r (%s)' % (
+                name, res['verdict'], want, words, wrong or [d['why'] for d in res['divergences']][:2]))
     # such a wrapper is entered in the ROM: no hook call the original's counts could be put right by, for it runs its own ROM there (ant_attack)
     m, tr = _wrapped()[1], Trace()
     m.go(0x8010, 5)
