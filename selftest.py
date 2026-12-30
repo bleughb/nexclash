@@ -3998,4 +3998,6 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import stoplog
+    sys.exit(stoplog.logged('selftest', _arg('--game') or '', main))

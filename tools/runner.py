@@ -10609,6 +10609,7 @@ def selfcheck_part(name):
 
 def main(argv=None, stages=None):
     stages = stages or STAGES
+    os.environ[stoplog.QUIET] = 'off'          # the journal of the run folder holds what its commands did
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
     ap.add_argument('--part', choices=SELFCHECK_PARTS, help='--selfcheck: one part of it')

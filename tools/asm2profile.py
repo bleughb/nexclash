@@ -336,4 +336,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    import stoplog
+    own = [x for x in sys.argv[1:] if not x.startswith('-')]
+    sys.exit(stoplog.logged('asm2profile', own[0] if own and not {'--check', '--all'} & set(sys.argv) else '', main))

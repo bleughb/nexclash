@@ -239,6 +239,7 @@ def notes_problems(game, text=None, diff=None):
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import doccheck
     import learncheck
+    import stoplog
     rel = 'games/%s.md' % game
     if text is None:
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
@@ -254,7 +255,8 @@ def notes_problems(game, text=None, diff=None):
     rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
     if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
         cost = os.path.join(ROOT, COST_DIR, game + '.json')                  # a game still being built, or added after the cut-off
-        bad += learncheck.game_rules(rel, text, learncheck.cards(), json.load(open(cost, encoding='utf-8')) if os.path.isfile(cost) else None)[0]
+        bad += learncheck.game_rules(rel, text, learncheck.cards(), stoplog.with_commands(
+            json.load(open(cost, encoding='utf-8')) if os.path.isfile(cost) else None, game))[0]
     if not os.path.isfile(rec):                                 # a finished game's old lines are never refused
         sys.path.insert(0, ROOT) if ROOT not in sys.path else None
         from nexclash import windowcheck
@@ -413,9 +415,11 @@ def main(argv):
     cpath = os.path.join(ROOT, COST_DIR, a.game + '.json')
     old_cost = open(cpath, encoding='utf-8', newline='').read() if os.path.isfile(cpath) else None
     old = json.loads(old_cost) if old_cost is not None else None
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import stoplog                       # what failed in commands run without the runner: a fact of the run, not of memory
     os.makedirs(os.path.dirname(cpath), exist_ok=True)
     with open(cpath, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(json.dumps(add_cost(old, a.game, cost_entry(a, datetime.date.today().isoformat(), tot, until)),
+        f.write(json.dumps(stoplog.with_commands(add_cost(old, a.game, cost_entry(a, datetime.date.today().isoformat(), tot, until)), a.game),
                            indent=1, sort_keys=True) + '\n')
     steps = ([('kb add', [sys.executable, '-m', 'nexclash.kb', 'add', a.survey, '--game', a.game])] if a.survey else []) + [
         ('records views', [sys.executable, '-m', 'nexclash.records', 'views']),
