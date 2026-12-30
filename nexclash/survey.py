@@ -2121,7 +2121,10 @@ def joystick_section(z80, out, js, executed=None):
         record = controls.from_discover(rep) if rep else None
         found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
         js['joystick'] = dict(found, route=joyauto.plan(found, record)[0])
-        return joyauto.report(found, record)
+        from . import mouse
+        seen = mouse.look(snap.banks)
+        js['mouse'] = seen
+        return joyauto.report(found, record) + mouse.report(seen)
     except (ValueError, OSError, KeyError) as e:
         return ['## Joystick', '- not looked at: %s' % e]
 

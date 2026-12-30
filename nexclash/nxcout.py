@@ -767,10 +767,12 @@ def package(a):
             lines.append('NXC       : %s not offered - %s' % (_skip_menu(), e))
         more = []
         if maker is make:                       # a new game's fixed keys on a joystick (nexclash/joyauto)
-            from . import joyauto, newfeat
+            from . import joyauto, mouse, newfeat
             try:
                 slug = newfeat.slug_of(z80, a)
-                more = joyauto.add(z80, out, name, m, slug, newfeat.notes_of(slug) if slug else None, lines.append)
+                notes = newfeat.notes_of(slug) if slug else None
+                more = joyauto.add(z80, out, name, m, slug, notes, lines.append)
+                more += mouse.add(z80, out, name, m, notes, lines.append)       # only a game whose notes ask (docs/MOUSE.md)
             except (ValueError, OSError) as e:
                 lines.append('Joystick  : no option made - %s' % e)
         if sites or more:

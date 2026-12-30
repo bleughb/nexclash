@@ -2289,6 +2289,12 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import mouse as _mouse
+    mob = _mouse.selfcheck()
+    print('%-4s tools: mouse option on made-up programs: a still or missing mouse changes no byte, register, flag or R; steps, walls, scales and '
+          'buttons as asked, a fast move not lost; a used place, overlapping sites, a jump in a site and a wrong byte refused%s' % (
+              'OK' if not mob else 'FAIL', '' if not mob else ' (%s)' % mob[:3]))
+    bad = list(bad) + mob
     from nexclash import joyauto as _joyauto
     jab = side.call(_joyauto.selfcheck)
     print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
