@@ -3,7 +3,7 @@
  "stages": [],
  "stops": [
   {
-   "n": 2,
+   "n": 3,
    "stage": "B1",
    "stop": "look: look fault, item c"
   },
