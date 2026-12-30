@@ -1940,6 +1940,8 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    from nexclash import hooklib                # the speed pins: also in the tool checks, which say it half an hour later
+    bad += ci_known_open(hooklib.speed_audit_check()[1])
     bad += shared_name_rules()
     planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
     got = shared_name_rules(planted, {'rom'})
