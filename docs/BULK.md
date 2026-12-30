@@ -488,4 +488,5 @@ at a moment the original shows another pose, when the game draws the picture mir
 `rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.
 An engine that puts its figures together at build time (tiles, several masks) names them itself: `look_pictures(snapshot)` -> [(name, ink, body,
 line, mask)], sets of pixels, one a pose, all from the game's bytes: the original's ink, the body, the build's dots in the line's colour, the game's own mask.
-The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's (item c).
+The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's, and a
+figure that is such a picture dot for dot has no outline of the build's (item c).

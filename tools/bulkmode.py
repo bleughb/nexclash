@@ -909,7 +909,7 @@ def own_rim(part, layer, colour, std=None):
     return {p for p in main if any(q not in inside for q in near(p)) and any(q in inside and q not in main for q in near(p))}
 
 
-def missing_surround(after_scr, layer, std=None, before_scr=None):
+def missing_surround(after_scr, layer, std=None, before_scr=None, pictures=()):
     """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
     where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
     the paper's colour counts as its surround, also when it is a fixed colour that equals the paper here). Where the ink meets what the build shows next to it (the paper, the
@@ -925,6 +925,8 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
     step another figure, or none, stands there, and such an edge is not counted.
     A black strip (strip()) on black paper, where the original shows black at every dot too, is a picture's own dark dots
     beside its body, not a figure: .strips, no fault; a whole figure in the paper's colour stays one, and so does a light line on light paper.
+    pictures: the engine's named ones: of a figure that is one dot for dot (_whole_picture()) every dot in the main background's colour is its
+    ring, corners and the dots behind it too (own_rim() knows the straight sides alone).
     So is a black piece of any size, black in the original too, that the lit dots round it show (dark_seen(): a shadow on a floor drawn in ink).
     -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}; .apart: [(x, y)] figures the original shows elsewhere."""
     out = _Found()
@@ -945,7 +947,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
             out.append(min(on))
             out.why[min(on)] = 'hidden'
             continue
-        ink -= own_rim(part, layer, main, std)
+        ink -= {p for p in on if col[p] == main} if _whole_picture({p: layer[p] for p in part}, pictures) else own_rim(part, layer, main, std)
         pairs = blend = lost = 0
         there = before_scr is None or same_figure(before_scr, col, std)
         if not there:
@@ -1583,6 +1585,24 @@ def _cut_own(part, clip, own):
     return best
 
 
+def _whole_picture(part, pictures):
+    """Is a figure one of the engine's named pictures (look_pictures()), either way round, dot for dot: the line's dots in one colour, every other
+    dot of the picture in another, and no dot more or less? Then nothing in it is the build's: neither a corner of its ring nor a light dot of its
+    inside that lies behind the ring (Black Raven's hand). A dot added round it, a corner filled in, a silhouette in one colour: not that picture."""
+    x0, y0, n = min(p[0] for p in part), min(p[1] for p in part), len(part)
+    for _, _, _, line, mask in pictures:
+        if len(mask) != n or len(line) < INK_LEAST or not line < mask:
+            continue
+        for turn in (1, -1):
+            dx, dy = x0 - min(turn * x for x, _ in mask), y0 - min(y for _, y in mask)
+            put = lambda dots, t=turn, i=dx, j=dy: {(t * x + i, y + j) for x, y in dots}       # noqa: E731
+            if put(mask) == part.keys():
+                ink = put(line)
+                if len({part[p] for p in ink}) == 1 and not {part[p] for p in ink} & {part[p] for p in part.keys() - ink}:
+                    return True
+    return False
+
+
 def _drawn_edges(shot, part, s):
     """The outline colours of a figure that the original draws itself: at OWN_LINE or more of that colour's line pixels its picture has the figure's own
     ink (not the scenery's: the build's screen has none there) in that colour: a shadow at the feet, not an outline the build added."""
@@ -1642,6 +1662,8 @@ def outline_problems(layer, shot=None, own=None):
                 s.kind, s.diagonal = 'unsure', set()
                 s.why = 'corner dots on its line, the original shows no such figure here; at other moments the game\'s own drawing has them'
         is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
+        if s.kind == 'outline' and (s.diagonal or s.thick) and shot and _whole_picture(part, shot.get('pictures') or ()):
+            s, is_ = figsplit.Split('own', part, 'the figure is a picture of the game, dot for dot, its ring too'), None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
         elif is_ is True:
@@ -2861,7 +2883,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask where the original draws its figure (first '
                               'at %s): sprites are solid inside the mask unless the game is set see-through from the original\'s '
                               'evidence' % (s['frame'], at, len(hc), min(hc)))
-        m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
+        m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr'), pictures=s.get('pictures') or ()) if not see_through else ()
         if getattr(m, 'apart', None):
             notes.append('frame %d%s: %d figure(s) stand elsewhere in the original (first at %s): whether a surround was lost there is not judged at this moment'
                          % (s['frame'], at, len(m.apart), m.apart[0]))
@@ -6818,6 +6840,30 @@ def selfcheck():
     want(got == [(True, True, True, False, 64, False, True, True, False), (True, True, False, False, 32, False, True, True, False),
                  (False, True, True, False, 64, False, False, False, True), (False, True, True, False, 64, False, False, False, False)],
          'the tilemap in the picture: %r' % got)
+    # a black hand in the artist's own light ring, corners and a light dot behind it too, on coloured scenery (Black Raven's pointer): the game's
+    # picture dot for dot, so no line of the build's, either way round; a dot more or less, a ring filled in, no named picture: judged as ever. Nor
+    # does a named one's ring merge into itself at its corners where the original shows it in its cells' colours
+    hand_ = ['.WWWWWW.', '.WkkkkWW', '.WkkkkWW', '.WWkkkWW', '.WWkkkkW', '..WWkkkW', '...WkWkW', '...WWWWW']
+    dots_ = {(x_, y_): c_ for y_, row_ in enumerate(hand_) for x_, c_ in enumerate(row_) if c_ != '.'}
+    tone_h = {p_: (0, 0, 0) if c_ == 'k' else (255, 255, 255) for p_, c_ in dots_.items()}
+    line_h = frozenset(p_ for p_, c_ in dots_.items() if c_ == 'k')
+    named_ = [('hand', line_h, line_h, line_h, frozenset(dots_))]
+    bars_h = bytearray(6144) + bytes([0x58]) * 256 + bytes([0x78]) * 512                  # bright magenta paper round it, bright white below
+    orig_h = bytearray(bars_h)
+    for x_, y_ in line_h:
+        orig_h[((40 + y_ & 7) << 8) | ((40 + y_ & 0x38) << 2) | (80 + x_ >> 3)] |= 0x80 >> (x_ & 7)
+    got = []
+    for turn_, more_, less_, pics_h in ((1, (), (), named_), (-1, (), (), named_), (1, (), (), []),
+                                          (1, [(7, 0), (0, 0)], (), named_), (1, (), [(1, 0)], named_), (1, [(7, 0)], [(3, 7)], named_)):
+        mine_ = {p_: c_ for p_, c_ in tone_h.items() if p_ not in less_} | dict.fromkeys(more_, (255, 255, 255))
+        lay_h = Layer({(80 + (x_ if turn_ > 0 else 7 - x_), 40 + y_): c_ for (x_, y_), c_ in mine_.items()})
+        sh_h = dict(frame=300, before_scr=bytes(orig_h), after_scr=bytes(bars_h), comparable=True, layer=lay_h, pictures=pics_h,
+                    before_pic=looksbs.ula_picture(orig_h), after_pic=looksbs.draw_layer(looksbs.ula_picture(bars_h), lay_h))
+        got.append(sorted(k_ for k_, _, _ in outline_problems(lay_h, sh_h)))
+    want(got == [[], []] + [['diagonal', 'thick']] * 4, 'the game\'s own ringed picture: %r' % got)
+    lay_h = Layer({(80 + x_, 40 + y_): c_ for (x_, y_), c_ in tone_h.items()})
+    got = [len(missing_surround(bytes(bars_h), lay_h, before_scr=bytes(orig_h), pictures=p_)) for p_ in (named_, [])]
+    want(got == [0, 1], 'a named picture\'s ring in the main paper\'s colour merges into itself, or an unknown one does not: %r' % got)
     # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
     # corner dot more than the original has, nor where the original has a dot of it in another colour
     got = []
