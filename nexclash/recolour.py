@@ -100,17 +100,27 @@ def splice(nex, new_banks):
     return bytes(d), changed
 
 
-def engines():
-    """{record name: engine module} for every record whose own module defines RECOLOUR."""
+def engine_of(rec):
+    """The record's engine module, or None when it cannot be imported"""
+    try:
+        return importlib.import_module('nexclash.' + rec['engine'])
+    except Exception:                           # noqa: BLE001 - as engines()
+        return None
+
+
+def engines(records=None):
+    """{record name: engine module} for every record whose own module defines RECOLOUR: the last of them that names the record as its game,
+    else the record's engine, when it makes one of the record's builds (engines wrote the game's title there, and nothing checked their painting)."""
     from . import recstore as R
     res = {}
-    for rec in R.all_records():
+    for rec in R.all_records() if records is None else records:
         for m in rec.get('own_modules', []):
             try:
                 mod = importlib.import_module('nexclash.' + m)
             except Exception:                   # noqa: BLE001 - an engine that cannot import cannot recolour
                 continue
-            if getattr(mod, 'RECOLOUR', None) and mod.RECOLOUR.get('game') == rec['name']:
+            if getattr(mod, 'RECOLOUR', None) and (
+                    mod.RECOLOUR.get('game') == rec['name'] or m == rec['engine'] and rec['name'] not in res and mod.RECOLOUR.get('output') in rec['outputs']):
                 res[rec['name']] = mod
     return res
 
@@ -497,6 +507,9 @@ def selfcheck():
     new, ch = splice(nex, {order[1]: b'\x07' * 16384, order[2]: b'\x02' * 16384})
     if ch != [order[1]] or banks(new)[order[1]] != b'\x07' * 16384 or banks(new)[order[0]] != banks(nex)[order[0]]:
         bad.append('splice')
+    title = lambda out: {'name': 'a game', 'engine': 'dragonia', 'own_modules': ['dragonia'], 'outputs': {out: {}}}        # noqa: E731 - its RECOLOUR holds a title
+    if set(engines([title('sprites')])) != {'a game'} or engines([title('other')]):
+        bad.append('engines: a record whose engine names its game by the title')
     for args in ((nex[:-1],), (b'Nope' + nex[4:],)):
         try:
             nex_offsets(*args)

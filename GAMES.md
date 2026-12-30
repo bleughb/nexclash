@@ -293,6 +293,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | The Way of the Exploding Fist (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Throne Of Fire (48K) | not yet | Beta | Dec 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
 | Thrust (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Thunderbirds (1989)(Grandslam)(128K) | not yet | Beta | Dec 2026 |
