@@ -241,6 +241,34 @@
    "kind": "value",
    "value": "0x9C20",
    "note": "bytes of a whole picture: 6144, or 6912 with its colours"
+  },
+  {
+   "name": "local.card.save",
+   "addr": "0x6515",
+   "bytes": "cdc604fbafd3",
+   "mask": "ffffffffffff",
+   "note": "the tape save's ROM call: CALL 0x04C6 (SA-BYTES), DE bytes from IX. Patched: CALL card_sv"
+  },
+  {
+   "name": "local.card.load",
+   "addr": "0x6526",
+   "bytes": "c36205cd0390",
+   "mask": "ffffffffffff",
+   "note": "the tape load's way to the ROM: JP 0x0562 (LD-BYTES). Patched: JP card_ld"
+  },
+  {
+   "name": "local.hero.slot",
+   "addr": "0x65FB",
+   "bytes": "00000000",
+   "mask": "ffffffff",
+   "note": "the hero the menu stands on, 0 to 3: Sigmar, Grugni, Ladril, Zoltan"
+  },
+  {
+   "name": "local.hero.names",
+   "addr": "0xA47C",
+   "bytes": "8aa495a4a0a4aba4",
+   "mask": "ffffffffffffffff",
+   "note": "the heroes' names: a word a hero, to 3 bytes of text codes and the 6 letters (NAME PLAYER writes the letters there)"
   }
  ]
 }
