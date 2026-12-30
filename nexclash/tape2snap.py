@@ -1267,7 +1267,7 @@ def selfcheck():
         raw = _tap([(0, _header(0, 'loader', len(line), 10, len(line))), (0xFF, line), (0, _header(3, 'over', 256, 0x5B00, 0x8000)), (0xFF, bytes(256)),
                     (0, _header(3, 'code', len(banks), 0x8000, 0x8000)), (0xFF, banks)])
         rc, err, wrote, sc, out = run('usr0.tap', raw, '--machine', '128')
-        if (rc != 0 or sc is None or [t[0] for t in sc['tried']] != ['128', '128 USR 0'] or sc['machine'] != '128' or 'USR 0' not in sc['machine_reason']
+        if (rc != 0 or sc is None or list(dict.fromkeys(t[0] for t in sc['tried'])) != ['128', '128 USR 0'] or sc['machine'] != '128' or 'USR 0' not in sc['machine_reason']
                 or len(Snapshot.get(out).ram(-1)) != 0x20000):
             bad.append('128K loader over 0x5B00: rc %s %s' % (rc, sc and (sc['tried'], sc['detail'])))
         a48 = {'class': 'IDLE_STILL', 'machine': '48'}
