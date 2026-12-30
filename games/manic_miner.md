@@ -106,6 +106,26 @@ Unit PASS: Willy 192, plots 5632, cavern load 20, patterns 20, palette 60, setup
 Negatives on the real recording, all DETECTED: pixel blit keeps figures, attr blit keeps paint, sprites one row low, patterns inverted, hook loses a register, guardian hook never runs. Through the unit cases 4 of 6 detected; the two blit-source ones are seen only by the replay.
 Evidence PNGs: run folder png/ (software render of ULA + sprites; FLASH not rendered on either side).
 
+## Enhanced movement (nxc patch 1.4: an option, off at the start; module `nexclash/manic_miner_movement.py`)
+Idea and first version, for the 48K Spectrum: Jason Godwin's manic-miner-smooth (github.com/jasongodwin/manic-miner-smooth, MIT;
+asked and granted 2026-12-29). None of its code is here: it draws the in-between pictures into the game's screen and waits for the frame; this build has sprites.
+- Same source, `asm/manic_miner_hooks.asm` with SMOOTH defined (profile section `smooth_hooks`); without it the bytes are the published build's.
+- Measured first (OverSpec, each cavern): a step is 4.33-4.76 frames, not a whole number, and a figure goes 2 pixels across or up to 4 up or down in it. The game never waits for a frame.
+- The plots note their figure (place, picture, colour, which figure it is); the picture copy (0x87A2) builds a copper list and starts it: line 250, all 16 sprites with the
+  new picture at the place they have come to; then up to 4 frames of `WAIT 100 / WAIT 250 / MOVE x, y` for those still on their way; HALT. The ways are spread over 1,368 lines from the line the beam is on.
+- No way shown when the figure was not noted the step before, or went over 2 pixels across or 4 up or down (a new cavern, a death, a Skylab's new fall). A slow guardian (attribute bit 7, a step
+  every second one) is one pixel behind for its moving step: a pixel a step.
+- Hooks at 0x3700-0x3C30 of the alt ROM: over the calculator, which the game never calls (interrupts off, no ROM call); not in 0x3D00-0x3DFF. Memory 0x5B40-0x5BFF.
+- The list is stopped, written and started by the CPU at 28 MHz: 6.4-15.7 lines by the cavern. If the beam is on lines 228-251 it waits for them to go by, so a list is never cut or begun at its line.
+- Pace: the first 128 bytes of the picture copy go at 28 MHz, which gives back the hooks' time.
+Results (2026-12-29): `cases` PASS (every line of the beam, every way, edges, table full, item taken, Kong, Skylabs, death, new cavern), 8 broken builds DETECTED; `check` on the four recordings: 8,345 steps,
+memory, registers and inputs as the original at each, the screen and each figure's last place as the build without it, every place between the last and the new; the same with each of the six cheats.
+OverSpec, the packaged builds, 17 caverns without a death in the sample: a step is 0.50 % shorter to 0.21 % longer than in the build without it (mean 0.14 % shorter); against the original +0.0 to
++1.0 %, cavern 18 +2.3 % (without it +2.2 %). No jump over one pixel (without it up to 4). The first 260 steps of mm_bot: 33.9 new pictures a second, without it 24.2. No list cut off, no move away from line 250,
+in any of the 20 caverns; every change of the speaker in 100 steps at the same T.
+Later than without it: 2 pixels 1.5 frames (30 ms), 4 pixels 2.2 (45 ms), measured from the picture copy to the pixel on the screen.
+For hardware: tearing at line 250 in each display mode; the feel of the 30 ms; sprites and copper together through long play; G+H while figures move.
+
 ## Hardware checklist (nothing here has run on hardware)
 1. Boot the .nex, title and tune as the original; ENTER starts the game; title and HUD unchanged.
 2. Central Cavern: Willy and guardians crisp, no attribute squares; conveyor and crumbling floor run.
@@ -135,9 +155,15 @@ there. MAME: known MAME sprite quirks (BRIEFING A1) not tried; no emulator run a
 - [deferred Open: reconsider when a maintainer reviews the pilot] observed: selftest and the recorder use tempfile, so without TMPDIR game files land in /tmp, outside a run folder; set TMPDIR first when a run must stay in one place.
 - [local: needs a human] inferred: the design questions in "Defaults taken" were answered from the original's pixels (overwrite = solid, OR = see-through), not from anyone's taste; the sheet of frames is what a human would judge.
 
+- [local: this option only] demonstrated: a game that never waits for the frame can still have its sprites moved once a frame: a copper list made at each step and started from the beam's line, with no wait in the game and no change to its sound.
+- [local: this option only] demonstrated: a build made outside `nexclash.py auto` lacks the last step of every build (automap off at the start): call `buildcore.finish_outputs`; the byte comparison with the published build showed it.
+
 ## Technique use
 - detect.buffer-layout-producer: helped: named the question; the disassembly answered it.
 - detect.gameplay-screen-readers: helped: `scan --writers` gave the proof in one run.
+
+## Lesson use
+- [none: the option was built from this file, the hook source and measurements in OverSpec; no lesson card was opened]
 
 ## Friction
 
@@ -148,4 +174,5 @@ there. MAME: known MAME sprite quirks (BRIEFING A1) not tried; no emulator run a
 - scratch: [none: no scratch scripts]
 
 ## Stage log
+- 2026-12-29 Enhanced movement (nxc patch 1.4, test copy): hooks, module, checks, patch; not tried on a Next, not published.
 - 2026-11-02 stages 0-3 in one session (pilot, unattended, one stamped verify restarted for TMPDIR): 1 h 20, ~70 tool calls, 0 user rounds.
