@@ -10,6 +10,7 @@ from .sk import rw_simulator
 PC, SP, TT = 24, 12, 25
 S, PAGE = G.S, G.PAGE
 PLOT, COPY, MAP, LOAD, ROW = S('plotter.entry'), S('copier.entry'), S('map.cells'), S('local.round.load'), S('local.copy.row')
+KEYS, FADE, PAUSE = S('keys.read'), S('local.view.fade'), S('local.pause.call')
 UNPACK, UNPACKED, UNPACKER = S('local.round.unpack'), S('local.round.unpack') + 3, S('local.unpacker')
 MAPPED = MAP + 0x41                     # not-address: the RET of the map routine: the table is made, no figure in it
 VIEW_W, VIEW_H = 27, 14                 # cells
@@ -313,6 +314,7 @@ class Checker:
         self.same('unpack', want, sp + 2)
         if R[SP] != sp + 2 or list(R[8:12]) != [0x5A] * 4 or list(R[16:24]) != [0xA5] * 8:
             self.fail('unpack: registers', hex(R[SP]), list(R[8:12]), list(R[16:24]))
+        self.left = list(R)
         self.c['unpack'] += 1
         return took
 
@@ -321,7 +323,7 @@ class Checker:
         m, sim, R = self.mem, self.sim, self.sim.registers
         self.next.real = self.next.now()
         m[0x4000:] = mem
-        for i in range(26):
+        for i in range(min(len(regs), 28)):             # with IFF and IM
             R[i] = regs[i]
         R[PC] = pc
         ops, n, wait, skip = sim.opcodes, 0, self.wait, getattr(self, 'skip', None)
@@ -369,7 +371,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
     k = Checker(patch, collect, thin)
     y, c = patch.syms, k.c
     fr = [0]
-    sig = {PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3],
+    k.moments = collections.defaultdict(list)           # for exits()
+    sig = {ROW: G.T.expected('local.copy.row')[:3], KEYS: G.T.expected('keys.read')[:3], FADE: G.T.expected('local.view.fade')[:3], PAUSE: G.T.expected('local.pause.call')[:3],
+           PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3],
            UNPACK: G.T.expected('local.round.unpack')[:3], UNPACKED: G.T.expected('local.round.unpack')[3:5] + b'\xed'}
     call = [None]
     np = _np()
@@ -382,6 +386,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
             return
         if m[rev] == 0x33:                              # the original's wrong byte put right: then its picture is the build's
             m[rev] = 0x09
+        moment(k.moments, pc, m, r, fr[0])
+        if pc in (ROW, KEYS, FADE, PAUSE):
+            return
         if pc == LOAD:
             k.on = k.on or fr[0] >= first - 3000
             if k.on:
@@ -389,6 +396,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
                 regs = list(r)
                 R = k.run(y['t_load'], regs, ram, {G.S('local.round.load') + 3, m[r[SP]] | m[r[SP] + 1] << 8})
                 k.same('load', ram, r[SP])
+                same = (0, 1, 8, 9, 10, 11, *range(16, 24))     # A = the round, + 0x80 its second part; HL, DE and BC are the site's own next loads
+                if [R[i] for i in same] != [r[i] for i in same] or R[6] << 8 | R[7] != S('local.round.source') or R[SP] != r[SP] + 2:
+                    k.fail('load: registers', fr[0], [hex(v) for v in R[:13]], [hex(v) for v in r[:13]])
                 c['load'] += 1
             return
         if pc == UNPACK:
@@ -397,7 +407,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
         if not k.on:
             return
         if pc == UNPACKED:
-            took = k.unpack(call[0][0], bytearray(m[a] for a in range(0x4000, 0x10000)))
+            ram = bytes(m[a] for a in range(0x4000, 0x10000))
+            took = k.unpack(call[0][0], bytearray(ram))
+            k.moments[pc].append((ram, list(r), k.left))
             if took is not None:
                 late = (took - (fr[0] * FRAME + r[TT] - call[0][1])) / 228
                 k.late.append(late)
@@ -472,6 +484,144 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
         k.ex['loads: lines later than the original'] = [round(v) for v in k.late]
     verify.last = k
     return (c, k.ex, k.states) if collect else (c, k.ex)
+
+
+# ---------------------------------------------------------------------------------------------- the registers behind the hooks
+
+NAMES = dict(zip([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 26, 27], "A F B C D E H L IXH IXL IYH IYL SP I A' F' B' C' D' E' H' L' IFF IM".split()))
+HOOKS = {PLOT: 'plot', ROW: 'row', LOAD: 'load', UNPACKED: 'unpack', FADE: 'fade', KEYS: 'keys', PAUSE: 'pause'}
+MUSIC = 0x5B8D                          # not-address: 0: a 48K, no music (its code is in another bank)
+
+
+def moment(have, pc, m, r, frame):
+    """Moments at which a hook runs, for exits(): each caller of the keys' reading, each step of the fade, each row of the copy, every load; in several parts of the game"""
+    key = {KEYS: lambda: m[r[SP] + 6] | m[r[SP] + 7] << 8, FADE: lambda: r[2], ROW: lambda: r[9], LOAD: lambda: frame}.get(pc, lambda: 0)()
+    if pc not in HOOKS or pc == UNPACKED or have['last', pc, key] and frame - have['last', pc, key][0] < 9000 or len(have['last', pc, key]) > 5:
+        return
+    have['last', pc, key].insert(0, frame)
+    have[pc].append((bytes(m[a] for a in range(0x4000, 0x10000)), list(r)))
+
+
+def _game(ram, regs, pc):
+    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    s.memory[MUSIC] = 0
+    s.registers[:len(regs)] = regs
+    s.registers[PC], s.registers[TT] = pc, 0
+    return s
+
+
+def _step(s):
+    R = s.registers
+    if s.memory[R[PC]] == 0x76:                         # HALT: over it, the frame's interrupt keeps every register
+        R[PC] += 1
+    else:
+        s.opcodes[s.memory[R[PC]]]()
+
+
+def to(ram, regs, pc, stops, limit=400000):
+    """The game's own code from pc to one of the stops -> its registers there, the memory"""
+    s, n = _game(ram, regs, pc), 0
+    while s.registers[PC] not in stops or not n:
+        _step(s)
+        n += 1
+        if n > limit:
+            raise ValueError('the game\'s code does not come to %s' % [hex(a) for a in stops])
+    return list(s.registers), bytes(s.memory[0x4000:])
+
+
+def meet(ram, its, ours, pc, limit=600000):
+    """The game's own code from pc on with the registers it has there and with those a hook leaves, instruction by instruction. The registers that differ are
+    dead if the two runs take the same way, become the same in every register and leave the same memory -> (they do, the names of those that differ still)"""
+    a, b = _game(ram, its, pc), _game(ram, ours, pc)
+    b.registers[15] = a.registers[15]                   # R: its use is the game's dice (games/shadow_warriors.md)
+    A, B = a.registers, b.registers
+    B[TT] = A[TT]
+    for _n in range(limit):
+        if A[:TT] == B[:TT]:
+            break
+        _step(a)
+        _step(b)
+        if A[PC] != B[PC]:
+            return False, 'another way at %s' % hex(A[PC])
+    left = [NAMES[i] for i in NAMES if A[i] != B[i]]
+    sp = A[SP]
+    bad = [q for q in range(0x4000, 0x10000) if a.memory[q] != b.memory[q] and not sp - 64 <= q < sp]
+    return not left and not bad, left or [hex(q) for q in bad[:4]]
+
+
+def all_loads(patch, moments):
+    """For exits(): of the twelve loads (six rounds, + 0x80 their second parts) those that the recording does not show, as the start of a game calls them"""
+    have = {r[0] for _ram, r, *_ in moments[LOAD]}
+    some = [q for pc in (LOAD, FADE, ROW) for q in moments[pc]]
+    if not some:
+        return
+    ram, regs = bytearray(some[0][0]), list(some[0][1])
+    ram[regs[SP] - 0x4000:regs[SP] - 0x3FFE] = S('local.round.caller').to_bytes(2, 'little')
+    for a in sorted({n | part for n in range(6) for part in (0, 0x80)} - have):
+        r = [a, *regs[1:]]
+        moments[LOAD].append((bytes(ram), r))
+        its, mem = to(ram, r, LOAD, {UNPACK})
+        k = Checker(patch)
+        k.unpack(its, bytearray(mem))
+        moments[UNPACKED].append((mem, its, k.left))
+
+
+def exits(patch, moments, enough=None):
+    """Behind every hook: registers, flags, the interrupts' state and the stack against the game's own code from the same moment -> Counter; keys that end in ! are faults"""
+    c, y, k = collections.Counter(), patch.syms, Checker(patch)
+    at = {a: new[1] | new[2] << 8 for a, _old, new in patch.sites}
+    word = lambda m, a: m[a - 0x4000] | m[a - 0x3FFF] << 8     # noqa: E731
+
+    def look(name, ram, its, ours, go):
+        """go: where the game goes on"""
+        c[name + ': exits'] += 1
+        odd = [NAMES[i] for i in NAMES if its[i] != ours[i]]
+        for n in odd:
+            c['%s: another %s' % (name, n)] += 1
+        if {'SP', 'I', 'IFF', 'IM'} & set(odd):
+            c['%s: SP, I or the interrupts are not as they were!' % name] += 1
+            exits.ex = name, hex(go), odd
+        elif odd:
+            ok, left = meet(ram, its, [ours[i] if i in NAMES else v for i, v in enumerate(its)], go)
+            c['%s: differing registers proved dead' % name if ok else '%s: a register the game goes on with is lost!' % name] += 1
+            if not ok:
+                exits.ex = name, hex(go), odd, left
+    for pc, name in HOOKS.items():
+        for ram, regs, *left in moments[pc]:
+            if enough and any(a.endswith('!') for a in c):
+                return c
+            if name == 'unpack':                                # the recording's own registers behind the unpacker; the hook's with IX, IY and the other set kept
+                look(name, ram, regs, left[0][:8] + regs[8:], pc)
+                continue
+            if pc not in at:                                    # a site left alone
+                continue
+            m, r, sp, call = bytearray(ram), list(regs), regs[SP], name in ('row', 'load', 'fade', 'pause')
+            if call:
+                r[SP] = sp - 2
+                m[r[SP] - 0x4000:r[SP] - 0x3FFE] = (pc + 3).to_bytes(2, 'little')
+            go = {'plot': word(m, sp), 'row': ROW + 6, 'keys': word(m, sp + 6)}.get(name, pc + 3)       # the row's CALL has NOPs behind it
+            q = begin(patch, ram, regs) if name in ('plot', 'row') else k
+            q.next.pad, q.next.keys = 0, None
+            if name == 'pause':
+                H, both = {0xBF: 16}, {0xBF: 16, 0xFD: 16}
+                for keys, end in (([both] * 5 + [{}], go), ([H] * 5 + [{}], S('local.pause.wait'))):       # G and H: no pause; H alone: the pause goes on behind H's letting go
+                    q.next.keys = list(keys)
+                    ours, its = list(q.run(at[pc], r, bytearray(m), {go, end})), list(regs)
+                    its[SP] -= 2 * (end != go)
+                    if ours[PC] != end:
+                        c['pause: the wrong way out!'] += 1
+                    look(name, m, its, ours, end)
+                q.next.keys = None
+                continue
+            ours = list(q.run(at[pc], r, m, {pc + 3 if call else go, PLOT + 4}))
+            if ours[PC] == PLOT + 4:                            # refused: unit_tests() has those
+                continue
+            its, ram = to(ram, regs, pc, {go})
+            look(name, ram, its, ours, go)
+    for name in HOOKS.values():
+        if not c[name + ': exits']:
+            c['%s: never looked at!' % name] += 1
+    return c
 
 
 # ---------------------------------------------------------------------------------------------- what no recording reaches
@@ -816,6 +966,7 @@ def negative_patches():
             'the odd first row is not seen': poke(bytes.fromhex('cb4128'), b'\x18', 2),
             'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),
             'old sprites are not hidden': poke(bytes.fromhex('0e57afed79'), b'\x18', -5),
+            'the load loses the round': G.Patch(poke={('t_load', 4): b'\x00', ('t_fade', -2): b'\x00'}),      # 0.2: every load unpacked round 1; only exits() sees it
             'the load forgets nothing': poke(bytes.fromhex('36ff1c10'), b'\x00\x00'),
             'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'}),
             'G and H pause the game': G.Patch(poke={('t_pause', 12): b'\x00'})}

@@ -287,11 +287,16 @@ def auto(a, z80, name, out, say):
         odd = {k: v for k, v in looks.items() if k.endswith('!')}
         if looks:
             say('Looks     : %d cut figures without outlines and painted -> %s' % (looks['figures at the edges'], 'PASS' if not odd else 'FAIL %s' % odd))
-        ok = ok and not fails and not bad and not odd
+        ck.all_loads(patch, chk.moments)
+        e = ck.exits(patch, chk.moments)
+        lost = {k: v for k, v in e.items() if k.endswith('!')}
+        say('Registers : behind %s: every register, flag, the stack and the interrupts\' state as the game\'s own code has them, or proved dead -> %s' % (
+            ', '.join('%d %s' % (e[n + ': exits'], n) for n in ck.HOOKS.values()), 'PASS' if not lost else 'FAIL %s %s' % (lost, getattr(ck.exits, 'ex', ''))))
+        ok = ok and not fails and not bad and not odd and not lost
         if not i and states:
             outcomes = {}
             for n, p in ck.negative_patches().items():
-                bad = sorted(k for k in ck.unit_tests(p, states[:4], enough=1) if k.endswith('!'))
+                bad = sorted(k for k in ck.unit_tests(p, states[:4], enough=1) if k.endswith('!')) or sorted(k for k in ck.exits(p, chk.moments, enough=1) if k.endswith('!'))
                 say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
                 outcomes[n] = bool(bad)
             runchecks.negatives(runchecks.RUN, outcomes)
