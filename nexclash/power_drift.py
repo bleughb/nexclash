@@ -10,9 +10,11 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, scenerypaint, sitetable, startpics, tailplace
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, startpics, tailplace
 
 GAME = 'power_drift'
+# every register but AF' (games/power_drift.md)
+CMP = [i for i in hooklib.CMP if i not in (16, 17)]          # not-address: register numbers
 T = sitetable.load(GAME)
 S = T.site
 PAGE, BANK = 0x2000, hwaddr.BANK_SIZE           # not-address: a Next page, a bank

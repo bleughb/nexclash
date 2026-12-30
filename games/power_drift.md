@@ -15,6 +15,7 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Routine 0xD72F: figure plotter. Evidence: 0xD73B LD (DE),A
 - Routine 0xE0CB: rectangle filler. Evidence: 0xE114 LD (DE),A
 - Routine 0xBE7B: back buffer writer. Evidence: 0xBE7B PUSH DE
+- Registers: AF' alone is left out of the comparison: what a drawer leaves there is swapped into AF at 0xBCAF and overwritten unread by POP AF at 0xBCB3.
 - Render model: a pass clears a view of 128 lines at 0xF000 (0xBDFD), draws it far to near (0xDEB1: road lines, posts, signs, rivals through 0xC0BA), the player's vehicle, head and smoke (0xC44E), the gear box (0xC1C0), and the next pass copies it to screen lines 64-191 (0xBCA2). Interrupts are off for the whole pass.
 - Chosen: none: own design: the fifteen drawers note a vehicle and leave it out; every later writer is cut out of the noted vehicles, dot by dot; the sprites of a pass are made ready at its end (0xBA12) and put up by a Copper list at line 40 of the frame after the copy, above the view.
 - Design: design/design.json and design/model.py. Changed from it: the patterns are loaded at the end of the pass, not at the copy; a turned vehicle's sprites stand from its right edge; where both edges of a road line lie in one column pair only the right one cuts.

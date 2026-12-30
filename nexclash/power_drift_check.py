@@ -23,7 +23,7 @@ PLAIN[L('draw.clip')] = 0
 TURNED = {L('draw.' + n): int(n[1]) for n in G.DRAWERS if n[0] == 'm'}
 EVENTS = {L('car.rival'), L('car.own'), L('rival.back'), L('over.road'), L('over.gear'), L('over.beam'), L('over.text')} | set(PLAIN) | set(TURNED)
 KIND_AT = {L('rival.back'): 'rival', L('own.head'): 'own', L('own.smoke'): 'head', L('own.back'): 'smoke'}
-CMP = [i for i in hooklib.CMP if i not in (16, 17)]      # not-address: AF': what a drawer leaves there the next copy replaces before it is read
+CMP = G.CMP
 UNIT_EX = {}
 
 
