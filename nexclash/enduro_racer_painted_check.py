@@ -2,9 +2,11 @@
 game and as patched; the painted view is worked out from the game's memory and the paintings themselves (enduro_racer_painted.scene), its plots and
 texts from the original's run, and every dot of it compared; the game's memory, screen and registers have to be the original's."""
 import functools
+import os
+import random
 from collections import Counter
 
-from . import enduro_racer as er, enduro_racer_painted as pp, hooklib
+from . import enduro_racer as er, enduro_racer_painted as pp, hooklib, nxb, nxbreader
 from .dma import SimDMA
 
 S, T = er.S, er.T
@@ -44,10 +46,11 @@ class Painted(er.Patch):
 class Machine(hooklib.NextModel):
     """The Next with the painted build's pages, Layer 2 and the DMA. The simulator's 64K are what is mapped."""
 
-    def __init__(self, sim, pages, speed=0):
+    def __init__(self, sim, pages, speed=0, line=0):
         self.pages, self.slots, self.taken = pages, {1: pp.HOOK, 4: 4, 6: 0, 7: 1}, Counter()
         self.pal, self.pal_at, self.pal_half, self.l2, self.clip, self.clip_at = [[0] * 256 for _ in range(8)], 0, None, 0, [0, 255, 0, 191], 0
-        hooklib.NextModel.__init__(self, sim, speed=speed)
+        hooklib.NextModel.__init__(self, sim, speed=speed, line=line)
+        self.line_ = line
         self.copier = SimDMA(sim, {'nr': self.nr})      # its time too: five clocks a byte at 28 MHz
         er.low_z80n().install(sim, self.nextreg)
 
@@ -189,7 +192,7 @@ class Plots(object):
         turned = r[4] == 0x80                   # not-address: where a turned picture is put
         a = m[ix + 3] | m[ix + 4] << 8 if turned else de
         kind = {'p': 0, 'x': 3, 's': 4}.get(who, 1 + (m[iy] & 1))
-        dist = m[iy + 4] if who == 'r' else self.dist if who == 's' else m[S('local.var.player.distance')]
+        dist = m[iy + 4] if who == 'r' else self.dist if who == 's' else 0         # the player's own things: nothing is nearer
         self.objects.append((dist, kind, ((iy & 255) + 5 >> 4) & 7 if who == 'r' else 0, a, turned, r[6] - 256 * (r[1] & 1), r[7], r[2]))
 
     def glyph(self):
@@ -210,23 +213,587 @@ class Plots(object):
                 self.panel[r[4] + q % 2, 3 + q // 2] = pp.BIG + 4 * r[0] + q
 
 
+class Card(Machine):
+    """And the card, for the pack's reader (nxbreader's model of the calls). A page may be in two slots, as the reader has its buffer's."""
+
+    def __init__(self, sim, pages, card, **k):
+        Machine.__init__(self, sim, pages, **k)
+        self.R, self.m, self.card, self.files, self.calls, self.bad = sim.registers, sim.memory, card, {}, [], []
+        self.slots.update({5: 5})
+        self.nr.update({0x50: 0xFF, 0x51: pp.HOOK, 0x8C: 0x80, 0x0A: 1, 0x54: 4, 0x55: 5, 0x56: 0, 0x57: 1})
+
+    esx = nxbreader.Machine.esx
+
+    def nextreg(self, reg, v):
+        if reg in (0x51, 0x54, 0x55, 0x56, 0x57):
+            slot, m = reg - 0x50, self.sim.memory
+            for q in [slot] + [q for q, w in self.slots.items() if w == v and q != slot]:
+                if q != 5 or self.slots[q] == 5:        # the reader only reads its buffer there
+                    self.pages[self.slots[q]] = m[q * 8192:q * 8192 + 8192]
+            m[slot * 8192:slot * 8192 + 8192] = self.pages.get(v, [0xFF] * 8192)
+            self.slots[slot] = v
+            hooklib.NextModel.nextreg(self, reg, v)
+        elif reg == 0x50:                       # the ROM, for the card's calls
+            hooklib.NextModel.nextreg(self, reg, v)
+        else:
+            Machine.nextreg(self, reg, v)
 
 
-
-def machine(patch, pages, memory, registers=None, hooks=None):
-    """The patched machine with this memory. pages: the paintings in memory (picture_pack), None: only the reader's bank."""
-    sim = er.machine(er.image(patch, memory, hooks or patch.code), registers, patched=True)
-    rest = {p: [0xA5] * pp.PAGE for p in range(pp.L2A, pp.LAST + 1)}
-    rest.update({pp.SKY + i: list(b) for i, b in enumerate(pages or ())})
-    rest[pp.READ] = list(patch.pack[:pp.PAGE])
-    return sim, Machine(sim, rest)
+def rest(patch, pages=None):
+    """Every page but those of the game. pages: the paintings in memory (picture_pack), None: only the reader's bank."""
+    out = {p: [0xA5] * pp.PAGE for p in range(pp.L2A, pp.LAST + 1)}
+    out.update({pp.SKY + i: list(b) for i, b in enumerate(pages or ())})
+    out[pp.READ] = list(patch.pack[:pp.PAGE])
+    return out
 
 
-def ready(patch, pages, memory, registers, turn, stage=None):
-    """The painted machine in the middle of a race: everything loaded, the last picture on show"""
-    sim, n = machine(patch, pages, memory, registers)
-    y, m = patch.syms, sim.memory
-    for k, v in dict(v_ready=1, v_on=1, v_l2=1, v_fresh=1, v_turn=turn).items():
-        m[y[k]] = v
-    n.l2, n.nr[0x12], n.nr[0x15] = 1, pp.L2A // 2, 1
+@functools.lru_cache(maxsize=1)
+def paintings():
+    """(the pack's bytes, its entries, the Art, its pages) from $NEXCLASH_PAINTINGS"""
+    return pp.picture_pack(pp.folder())
+
+
+def boot(patch, first, card=None, line=0):
+    """The game's first clear of the screen on a machine with this card: the pack read, everything set up. -> the simulator, the machine"""
+    sim = er.machine(er.image(patch, first, patch.code), patched=True)
+    n = Card(sim, rest(patch), {NXB: paintings()[0]} if card is None else card, line=line)
+    r, m = sim.registers, sim.memory
+    r[12], r[14], r[24], r[27], ops, k = 0xFFF0, 0xB2, S('screen.clear'), 2, sim.opcodes, 0      # not-address: I; IM 2, as the game has them
+    while r[24] != S('local.clear.go'):
+        if r[24] == 8 and n.nr[0x0A] & 0x10:
+            n.esx()
+            continue
+        ops[m[r[24]]]()
+        k += 1
+        if k > 200000000:
+            raise ValueError('the set-up does not end: at %04X' % r[24])
     return sim, n
+
+
+class Template(object):
+    """The painted machine as the game's first clear and the start of a race leave it, for every test to go on from"""
+
+    def __init__(self, patch, first):
+        self.patch, self.first, self.art = patch, bytes(first), paintings()[2]
+        sim, n = boot(patch, first)
+        self.on, self.bad, self.booted = sim.memory[patch.syms['v_on']], list(n.bad), {p: bytes(n.page(p)) for p in range(pp.SKY, pp.LAST + 1)}
+        self.cleared = not any(sim.memory[S('start.tail'):S('start.tail') + 168])
+        sim.registers[24] = S('local.panel.clear')
+        n.slots.pop(5)
+        n.__class__ = Machine
+        er.go(sim, (S('local.panel.clear') + 3,), limit=9000000)
+        interrupt(sim)
+        self.start = sim, n
+        self.hooks, self.pages = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}
+        self.state = {k: getattr(n, k) for k in ('l2', 'pal', 'pattern', 'attrs', 'nr', 'clip', 'slots')}
+
+    def next(self, memory, registers, rng=None):
+        """The machine in the recorded state, the last picture on show, the beam anywhere"""
+        import copy
+        sim = er.machine(er.image(self.patch, memory, self.hooks), registers, patched=True)
+        n = Machine(sim, {k: list(v) for k, v in self.pages.items()}, line=rng.randrange(312) if rng else 0)
+        for k, v in self.state.items():
+            setattr(n, k, copy.deepcopy(v))
+        sim.memory[self.patch.syms['v_turn']] = memory[S('local.var.turn')]
+        regs = list(sim.registers)              # the panel with the numbers it has by now, as in play
+        sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0
+        sim.memory[0xFFF0], sim.memory[0xFFF1], under = er.SHOWN & 255, er.SHOWN >> 8, sim.memory[0xFFF0:0xFFF2]
+        er.go(sim, (er.SHOWN,), limit=9000000)
+        sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs
+        n.t_last, n.real = regs[25], float(n.line_ * n.t_line)
+        return sim, n
+
+
+def interrupt(sim):
+    """One interrupt, and back"""
+    r = sim.registers
+    pc, was = r[24], r[26]
+    r[26] = 1
+    if not sim.accept_interrupt(r, sim.memory, pc):
+        raise ValueError('no interrupt')
+    er.go(sim, (pc,))
+    r[26] = was
+
+
+# ---- the panel ----------------------------------------------------------------------------------------------------------------
+THIN = [(1, c) for c in list(range(5, 12)) + list(range(25, 32))] + [(3, c) for c in range(25, 28)]      # its digits' cells: row, column
+LARGE = (7, 13, 15)                     # the columns of the stage and of the two digits of the time, at line 24
+
+
+def game_panel(m):
+    """The panel's digits as the game has them on its own screen, by its own two fonts, dot by dot: {(column, row): the painting's glyph}, blanks left out"""
+    thin, large, out = S('local.font.thin') + 0x180, S('local.font.large'), {}
+    line = lambda y, c: m[0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | c]
+    small = {bytes(m[thin + 8 * k:thin + 8 * k + 8]): k for k in range(10)}
+    big = {bytes(m[large + 30 * k:large + 30 * k + 30]): k for k in range(10)}
+    for r, c in THIN:
+        b = bytes(line(8 * r + k, c) for k in range(8))
+        if any(b):
+            out[c, r] = small[b] + (pp.ICE if r == 1 and c >= 25 else 0)
+    for c in LARGE:
+        b = bytes(line(24 + k // 2, c + k % 2) for k in range(30))
+        if any(b):
+            out.update({(c + q % 2, 3 + q // 2): pp.BIG + 4 * big[b] + q for q in range(4)})
+    return out
+
+
+def panel(art, digits):
+    import numpy as np
+    out = np.zeros((192, 256), np.uint8)
+    out[:48] = art.panel
+    for (c, r), g in digits.items():
+        pp.put(np, out, art.glyphs[g], 8 * c, 8 * r)
+    return out
+
+
+def check_panel(c, tag, art, n, m):
+    """The sprites against the panel's painting with the digits the game has on its own screen"""
+    digits = game_panel(m)
+    c['digits in the panel'] += len(digits)
+    if (n.panel() != panel(art, digits)).any():
+        c['%s: the panel!' % tag] += 1
+
+
+# ---- the road against the game's own dots ----------------------------------------------------------------------------------------
+def road(c, memory):
+    """The rows of the painted road against the dots the original has in its buffer when its road is done: each row the same, but for what the game's own
+    sums of one byte make of a few; those are named, and have to be just so."""
+    import numpy as np
+    m, stage, rows = memory, min(memory[S('local.var.stage')], 4), pp.road_rows(memory, S)
+    k, at, curve, off, beep = m[S('local.road.first')], S('local.road.list'), S('local.road.curve'), S('local.road.offset'), m[S('local.var.countdown')] in (13, 9, 5)
+    while k < 80 and m[at] != 0xFF:
+        d, run = m[at], m[at + 1] == m[at] or at > S('local.road.list') and m[at - 1] == m[at]
+        a = m[er.ROWS + 2 * (pp.HORIZON + k)] | m[er.ROWS + 1 + 2 * (pp.HORIZON + k)] << 8
+        got, want = np.unpackbits(np.array(m[a:a + 32], np.uint8)), np.zeros(256, np.uint8)
+        band, wide, left, right = (rows[k] + (0, 0))[:4]
+        if stage < 4 and d != 0xFE and m[curve + d] != 0xFF:
+            c['rows of the road'] += 1
+            sum_, middle, why = m[curve + d] + (m[off + 1] if m[off] == 0xC6 else -m[off + 1]), (left + right) // 2, None      # not-address: ADD A,n
+            move = 0
+            if 256 <= sum_ < 384:
+                why = 'left out by the game, its sum of one byte runs over'
+            elif not run and not 0 <= middle < 256:
+                move, why = (middle & 255) - middle, 'the road\'s middle outside the screen, the game\'s kerb on the other side'
+            for x, side in ((left, 0), (right, 1)):
+                if run and side and x < 128:
+                    why = 'no right kerb left of the middle in a row of a run'
+                    continue
+                for j in range(wide):
+                    if (band or j in (0, wide - 1)) and 0 <= x + j + move < 256 and not 256 <= sum_ < 384:
+                        want[x + j + move] = 1
+            if why:
+                c['a row %s' % why] += 1
+        if beep:                        # the game beeps and does not clear its buffer: the last picture's figures are still in it
+            got &= want
+            c['rows on a picture not cleared'] += 1
+        if (got != want).any():
+            c['the road at row %d!' % (pp.HORIZON + k)] += 1
+        k, at = k + 1, at + 1
+
+
+# ---- who is in front of whom, by the ground ------------------------------------------------------------------------------------------
+KINDS = ('player', 'rider', 'vehicle', 'dust', 'scenery')
+NEAR = 3                                # rows: the game's sums of one byte
+
+
+def depth(c, art, m, objects):
+    """The order things are drawn in, against the picture alone: of two whose dots meet, the one with the lower feet has to be in front. m: the memory when
+    the road is done; its list says which distance a row of the screen shows, and a thing on the ground stands on the row of its distance: a wrong idea of
+    somebody's distance shows here, whoever believes it. What is left over is named: in the air, or a few rows apart far away."""
+    rows, at, n = [], S('local.road.list'), m[S('local.road.first')]
+    while m[at] != 0xFF and n < 80:
+        rows += [(pp.HORIZON + n, m[at])] if m[at] != 0xFE else []
+        n, at = n + 1, at + 1
+    things = []
+    for k, (dist, kind, _, a, turned, x, y, h) in enumerate(objects):
+        found = art.find(a)
+        if found is None:
+            continue
+        p = art.sets[found[0]][0]
+        q = p[found[1]:found[1] + h]
+        feet = y - found[1] + p.shape[0] - 1
+        off = min(feet, 191) - next((r for r, d in rows if d <= dist), 191)       # (a picture may go on below the screen)
+        things.append(((-2 * min(dist, 126) - (kind == 4), k), kind, x, y, q[:, ::-1] if turned else q, feet, off))
+        c['feet: %s' % KINDS[kind]] += 1
+        c['feet on the row of its distance: %s' % KINDS[kind]] += abs(off) <= NEAR
+    for i, a in enumerate(things):
+        for b in things[i + 1:]:
+            back, front = (a, b) if a[0] < b[0] else (b, a)
+            x1, x2 = max(a[2], b[2], 0), min(a[2] + a[4].shape[1], b[2] + b[4].shape[1], 256)
+            y1, y2 = max(a[3], b[3], 40), min(a[3] + a[4].shape[0], b[3] + b[4].shape[0], 192)
+            if x1 >= x2 or y1 >= y2 or not ((a[4][y1 - a[3]:y2 - a[3], x1 - a[2]:x2 - a[2]] > 0) & (b[4][y1 - b[3]:y2 - b[3], x1 - b[2]:x2 - b[2]] > 0)).any():
+                continue
+            c['two things that meet'] += 1
+            if front[5] >= back[5]:
+                c['the front one has the lower feet'] += 1
+            elif back[1] == 0 and front[1] == 3:
+                c["the player's dust over the player's wheels"] += 1
+            elif front[6] < -NEAR:
+                c['the front one is in the air, or on a slope: %s' % KINDS[front[1]]] += 1
+            elif back[5] - front[5] <= NEAR and abs(back[6]) <= NEAR:
+                c['far away, feet 1 to %d rows apart' % NEAR] += 1
+            else:
+                c['in front with higher feet: %s before %s!' % (KINDS[front[1]], KINDS[back[1]])] += 1
+            if back[1] == 0 and front[1] != 3:
+                c['something covers the player: %s!' % KINDS[front[1]]] += 1
+
+
+# ---- an update -------------------------------------------------------------------------------------------------------------------
+WAITS = 7400                            # T the copy waits for the screen's memory on the machine, in the build's sum; the simulator has no such waits
+LATE = 20000                            # an update by itself; one with many letters is later once, and the next ones make up for it
+
+
+def update(tpl, memory, registers, seed=0, irq=None, original=None):
+    """One update, from the marks on the ground to behind the copy, in both, then the interrupt that shows it. -> Counter; keys ending in ! are failures."""
+    import numpy as np
+    c, rng, y = Counter(updates=1), random.Random(seed), tpl.patch.syms
+    o = er.machine(original or memory, registers)
+    plots, chance = Plots(o), []
+    plots.at[S('local.chance')] = lambda: chance.append(o.registers[15])
+    t0 = o.registers[25]
+    ground = None if irq else o.memory[:]
+    er.go(o, (er.SHOWN,), plots.at)
+    if ground:
+        road(c, ground)
+        depth(c, tpl.art, ground, plots.objects)
+        wrong, speed = Counter(), ground[S('local.var.player.speed')]       # the rule itself: this build once took the player's speed for a distance
+        depth(wrong, tpl.art, ground, [(speed,) + p[1:] if p[1] in (0, 3) else p for p in plots.objects])
+        c['updates in which the player at the distance of the speed is found out'] += any(k.endswith('!') for k in wrong)
+    p, n = tpl.next(memory, registers, rng)
+    start, draw, speeds = n.now(), iter(chance), Counter()
+    er.go(p, (er.SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0)), er.SOUND: lambda: speeds.update([n.nr[7] & 3])}, irq=irq, limit=9000000)
+    if set(speeds) - {0}:
+        c['the sound loop at another speed!'] += 1
+    c['rounds of the sound loop'] += speeds[0]
+    same(c, 'update', tpl, o, p, n, bool(irq))
+    if not irq:
+        c['T original'] += o.registers[25] - t0
+        c.late = round(n.now() - start) - (o.registers[25] - t0) - WAITS
+        c['T patched'] += round(n.now() - start) - WAITS
+        if not -LATE < c.late < (LATE if len(plots.texts) + len(plots.panel) < 20 else 200000):
+            c['%d T late!' % c.late] += 1
+    else:
+        c['with interrupts'] += 1
+    interrupt(p)
+    shown(c, 'update', tpl, n, o.memory, plots, memory)
+    for k, v in n.taken.items():
+        c[k] += v
+    c['pictures'] += len(plots.objects)
+    c['letters over the view'] += len(plots.texts)
+    c['marks'] += len(plots.marks)
+    return c
+
+
+def same(c, tag, tpl, o, p, n, irq=False, skip=()):
+    """The game's memory, screen and registers"""
+    a, b, sp = o.memory, p.memory, o.registers[12]
+    for i in er.CMP:
+        if o.registers[i] != p.registers[i]:
+            c['%s: register %d!' % (tag, i)] += 1
+    if n.slots != {1: pp.HOOK, 4: 4, 6: 0, 7: 1}:
+        raise ValueError('%s: pages left %s' % (tag, n.slots))
+    if n.nr[7] & 3:
+        c['%s: speed left!' % tag] += 1
+    if a[0x4000:0x10000] != b[0x4000:0x10000]:
+        skip = set(skip) | set(er.SCRATCH) | set(er.IRQ_VARS if irq else ()) | {at + i for at, _, new in tpl.patch.sites for i in range(len(new))}
+        bad = [i for i in range(0x4000, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
+        if bad:
+            c['%s: memory %04X!' % (tag, bad[0])] += 1
+
+
+def shown(c, tag, tpl, n, m, plots, before):
+    """What is on show: Layer 2 against the picture worked out from the paintings, its colours, the panel. before: the memory the update began with"""
+    art, stage = tpl.art, min(before[S('local.var.stage')], 4)
+    got = n.view()
+    if got is None:
+        c['%s: Layer 2 is off!' % tag] += 1
+        return
+    want = pp.scene(art, stage, before[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, before[S('local.var.countdown')])
+    c['dots'] += 192 * 256
+    bad = int((got != want).sum())
+    if bad:
+        c['%s: dots of the view!' % tag] += 1
+        c['dots off'] += bad
+    if pairs(n.colours()) != art.palettes[stage]:
+        c['%s: colours!' % tag] += 1
+    if pairs(n.pal[2]) != art.sprites:
+        c['%s: the panel\'s colours!' % tag] += 1
+    if n.nr.get(0x16, 0) or n.clip != [0, 255, 0, 191] or not n.nr.get(0x15, 0) & 1:
+        c['%s: the display\'s registers!' % tag] += 1
+    check_panel(c, tag, art, n, m)
+
+
+def pairs(c):
+    return b''.join(bytes((v >> 1, v & 1)) for v in c)
+
+
+def beeper_test(tpl, memory, registers, seed, original=None):
+    """Interrupts at any instruction, far more often than they come: the picture the same, the game's sound loop at the game's speed."""
+    rng, r = random.Random(seed), list(registers)
+    r[26] = 1
+    return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), original=original)
+
+
+def in_a_row(tpl, memory, registers, updates=12, timed=False):
+    """This many updates one after the other from a recorded state, nothing pressed, an interrupt in both after each. timed: with the interrupts of a 48K
+    instead, the time alone. -> Counter, T original, T patched"""
+    c, r = Counter(), list(registers)
+    r[25], r[26] = 0, 1 if timed else 0
+    o = er.machine(memory, r)
+    p, n = tpl.next(memory, r)
+    t0, clocks, carried = n.now(), ((lambda: o.registers[25]), n.now) if timed else (None, None), []
+    for k in range(updates):
+        before = bytes(o.memory)
+        plots, chance = Plots(o), []
+        plots.texts = carried
+        plots.at[S('local.chance')] = lambda: chance.append(o.registers[15])
+        er.go(o, (er.SHOWN,), plots.at, clock=clocks[0])
+        draw = iter(chance)
+        er.go(p, (er.SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, clock=clocks[1], limit=9000000)
+        if timed:
+            c['pace waits'] += WAITS
+        else:
+            same(c, 'in a row', tpl, o, p, n)
+            interrupt(o), interrupt(p)
+            shown(c, 'in a row', tpl, n, o.memory, plots, before)
+        c['updates in a row'] += 1
+        later, chance = Plots(o), []
+        later.at = {S('local.glyph.entry'): later.glyph, S('local.chance'): lambda: chance.append(o.registers[15])}
+        ends = (START, S('local.over.entry'))
+        er.go(o, ends, later.at, clock=clocks[0])
+        draw, carried = iter(chance), later.texts
+        er.go(p, ends, {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, clock=clocks[1])
+        if o.registers[24] != START or p.registers[24] != START:
+            break
+    for k, v in n.taken.items():
+        c[k] += v
+    return c, o.registers[25], n.now() - t0 - c.pop('pace waits', 0)
+
+
+# ---- what the recording does not reach ---------------------------------------------------------------------------------------------
+NXB = 'c:/nxc/Game/Game.nxb'
+
+
+def start_test(tpl):
+    """The game's first clear: the whole pack in memory as the paintings give it; a race begins: the painted place and the panel, without a number."""
+    c, (sim, n) = Counter({'races begun': 1}), tpl.start
+    m = sim.memory
+    if not tpl.on:
+        c['start: the pack was not taken!'] += 1
+        return c
+    for i, b in enumerate(paintings()[3]):
+        c['pages of the pack'] += 1
+        if tpl.booted[pp.SKY + i] != bytes(b):
+            c['start: page %d!' % (pp.SKY + i)] += 1
+    if tpl.bad:
+        c['card: %s!' % tpl.bad[0]] += 1
+    if not tpl.cleared:
+        c['start: the start-up code is still there!'] += 1
+    if (n.panel() != panel(tpl.art, {})).any():
+        c['start: the panel!'] += 1
+    if n.nr[7] & 3 or n.slots != {1: pp.HOOK, 4: 4, 6: 0, 7: 1}:
+        c['start: speed or pages left!'] += 1
+    view, stage = n.view(), min(tpl.first[S('local.var.stage')], 4)
+    if view is None or (view[:pp.HORIZON] != pp.scene(tpl.art, stage, m[S('local.var.turn')], [(0, None, 128)] * 80, [], [], [], 0)[:pp.HORIZON]).any():
+        c['start: the sky!'] += 1
+    return c
+
+
+def card_test(patch, first, memory, registers):
+    """No pack, another game's, a damaged one, one cut short: nothing is painted, the game shows its own picture, all of it the original's."""
+    c, good = Counter(), paintings()[0]
+    hurt = bytearray(good)
+    hurt[-100] ^= 1
+    head = bytearray(good)
+    head[40] ^= 1
+    for what, card in (('no pack', {}), ('a damaged entry', {NXB: bytes(hurt)}), ('a damaged header', {NXB: bytes(head)}), ('a pack cut short', {NXB: good[:len(good) // 2]}),
+                       ('an empty file', {NXB: b''})):
+        sim, n = boot(patch, first, card)
+        c['cards'] += 1
+        if sim.memory[patch.syms['v_on']] or n.bad or n.nr[7] & 3 or {k: n.slots[k] for k in (1, 4, 5, 6, 7)} != {1: pp.HOOK, 4: 4, 5: 5, 6: 0, 7: 1}:
+            c['card, %s: not left alone!' % what] += 1
+        if n.files:
+            c['card, %s: a file left open!' % what] += 1
+        n.slots.pop(5)
+        n.__class__ = Machine
+        hooks, o = bytes(sim.memory[0x2000:0x4000]), er.machine(memory, registers)
+        p = er.machine(er.image(patch, memory, hooks), registers, patched=True)
+        q = Machine(p, {k: list(v) for k, v in n.pages.items()})
+        chance = []
+        er.go(o, (er.SHOWN,), {S('local.chance'): lambda: chance.append(o.registers[15])})
+        draw = iter(chance)
+        er.go(p, (er.SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, limit=9000000)
+        tpl = Counter()
+        tpl.patch = patch
+        same(c, 'card, %s' % what, tpl, o, p, q)
+        interrupt(p)
+        if q.l2 or q.panel().any():
+            c['card, %s: something painted is on show!' % what] += 1
+    return c
+
+
+def wipe_test(tpl, memory, registers):
+    """After a race the screen is pushed out to the left: the picture goes along one step behind, the panel too, nothing of the game's own beside it; then it is off."""
+    import numpy as np
+    c, r = Counter({'slides out': 1}), list(registers)
+    c.update(update(tpl, memory, registers))
+    p, n = tpl.next(memory, r)
+    er.go(p, (er.SHOWN,), limit=9000000)
+    interrupt(p)
+    view, flat, y = n.view(), n.panel(), tpl.patch.syms
+    o = er.machine(p.memory, p.registers)
+    for a, was, _ in tpl.patch.sites:
+        o.memory[a:a + len(was)] = was
+    for s in (o, p):
+        s.registers[12] -= 2
+        s.memory[s.registers[12]:s.registers[12] + 2] = [er.SHOWN & 255, er.SHOWN >> 8]
+        s.registers[24] = S('screen.clear')
+    step, k = S('local.wipe.step'), 0
+    er.go(o, (er.SHOWN,))
+    er.go(p, (step,))
+    while p.registers[24] == step:
+        er.go(p, (step + 4,))
+        gone = 8 * k
+        want = np.full((192, 256), -1, np.int16)
+        want[:, :256 - gone] = view[:, gone:]
+        side = np.zeros((192, 256), np.uint8)
+        side[:, :256 - gone] = flat[:, gone:]
+        if (n.view() != want).any():
+            c['slide out: the view at step %d!' % k] += 1
+        if (n.panel() != side).any():
+            c['slide out: the panel at step %d!' % k] += 1
+        k += 1
+        er.go(p, (step, er.SHOWN))
+    if k != 32:
+        c['slide out: %d steps!' % k] += 1
+    same(c, 'slide out', tpl, o, p, n)
+    for _ in range(4):
+        interrupt(p)
+    if n.l2 or n.panel().any() or n.nr.get(0x16, 0) or n.clip != [0, 255, 0, 191]:
+        c['slide out: not off at the end!'] += 1
+    return c
+
+
+def unit_tests(patch, first, states):
+    """What the recording does not reach, on updates of it"""
+    out = Counter()
+    tpl = Template(patch, first)
+    out.update(start_test(tpl))
+    out.update(card_test(patch, first, *states[0]))
+    for i, (memory, registers) in enumerate(states):
+        out.update({k: v for k, v in beeper_test(tpl, memory, registers, i).items() if k.endswith('!') or k in ('with interrupts', 'rounds of the sound loop')})
+        out.update({k: v for k, v in in_a_row(tpl, memory, registers, 6)[0].items() if k.endswith('!') or k == 'updates in a row'})
+    for memory, registers in states[:3]:
+        out.update({k: v for k, v in wipe_test(tpl, memory, registers).items() if k.endswith('!') or k == 'slides out'})
+    out.update(er.keys_test(tpl, *states[0]))
+    out.update(er.sound_test(patch, first, *states[0], template=lambda o: Template(Painted(o, pack=patch.pack), first), beeper=beeper_test))
+    return out
+
+
+# ---- the recording --------------------------------------------------------------------------------------------------------------------
+def _slice(work):
+    patch, first, states = work
+    tpl, out, lates, where = Template(patch, first), Counter(), [], []
+    for frame, memory, registers in states:
+        try:
+            c = update(tpl, memory, registers, seed=frame)
+            lates.append(c.late)
+        except (ValueError, er.low_z80n().Z80NError) as e:
+            c = Counter({'%s!' % e: 1})
+        out.update(c)
+        where += [(frame, k) for k in c if k.endswith('!')]
+    return out, lates, where
+
+
+def verify(patch, rzx_path, stop=None, collect=0, each=1, part=(0, 1)):
+    """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, some states)"""
+    import multiprocessing
+    first, states, frames, lost = er.recorded(rzx_path, stop, each, part, where=START)
+    count, lates, examples = Counter(frames=frames), [], {}
+    if lost:
+        count['the recording lost its way: %s!' % lost] += 1
+    with multiprocessing.get_context('spawn').Pool(er.JOBS) as pool:
+        for c, late, where in pool.imap(_slice, [(patch, first, states[i:i + 60]) for i in range(0, len(states), 60)]):
+            count.update(c)
+            lates += late
+            for frame, k in where:
+                examples.setdefault(k, []).append(frame)
+    lates.sort()
+    if lates:
+        count['late, median'], count['late, least'], count['late, most'] = lates[len(lates) // 2], lates[0], lates[-1]
+    return count, examples, first, [states[i * (len(states) - 1) // max(1, collect - 1)][1:] for i in range(collect)] if states else []
+
+
+def negative_patches(pack):
+    """{fault: patch with it}: what the check must not pass."""
+    out = {}
+
+    def fault(name, at, was, now):
+        q = Painted(pack=pack)
+        a = q.code.index(bytes(was), q.syms[at] - 0x2000)
+        if a - (q.syms[at] - 0x2000) > 400:
+            raise ValueError('planted fault "%s": its place is not there' % name)
+        q.code[a:a + len(was)] = bytes(now)
+        out[name] = q
+    fault('the sky turned the wrong way', 'sky', [0xED, 0x44], [0, 0])
+    fault('the kerbs a dot narrower', 'kerb', [0x95, 0xC8, 0x47], [0x95, 0xC8, 0x3D])
+    fault('no marks on the ground', 'marks', [0xFE, 2], [0xFE, 9])
+    fault('the nearest first', 'objects', [0xB9, 0x38], [0xB9, 0x30])
+    fault('turned pictures not turned', 'chainm', [0xED, 0xBC], [0xED, 0xB4])
+    fault('no letters over the view', 'texts', [0xB7, 0xC8], [0xB7, 0xC9])
+    fault('the panel not read back from the game', 'refresh', [0xB7, 0xC8], [0xB7, 0xC9])
+    fault('a digit of the panel wrong', 'refresh', [0x5E, 0x40, 0x3B], [0x40, 0x5E, 0x3B])
+    fault('the new picture not shown', 'h_show', [0x32], [0x3A])
+    fault('a register lost', 'h_show', [0xF5, 0xC5, 0xD5, 0xE5, 0xDD, 0xE5], [0xF5, 0xC5, 0xD5, 0xE5, 0xFD, 0xE5])
+    fault('the time of the marks not owed', 'find_marks', [0x22], [0x2A])
+    return out
+
+
+def negatives(pack, first, states):
+    """-> {fault: what caught it, or None}"""
+    out = {}
+    for name, q in negative_patches(pack).items():
+        hit = None
+        try:
+            tpl = Template(q, first)
+            for i, (memory, registers) in enumerate(states):
+                hit = next((k for k in update(tpl, memory, registers, i) if k.endswith('!')), None)
+                if hit:
+                    break
+        except (ValueError, KeyError, IndexError) as e:
+            hit = repr(e)
+        out[name] = hit
+    return out
+
+
+def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
+    """"Painted scenery": the recording, the unit tests, the planted faults. -> True: all as they have to be"""
+    pack = pp.reader_bank(er.load_profile()['painted_hooks'], NXB)
+    patch = Painted(('Original colours',), pack=pack)       # as the patch has it: "Enhanced colours" is a line of its own, off at the start
+    count, examples, first, states = verify(patch, rzx_path, quick, 14, each, part)
+    bad = [k for k in count if k.endswith('!')]
+    say('Painted   : %s (%d updates, %d pictures, %d marks, %d letters over the view, %d digits in the panel: every dot, the game\'s memory and registers)' % (
+        'OK' if not bad else 'FAILED', count['updates'], count['pictures'], count['marks'], count['letters over the view'], count['digits in the panel']))
+    for k in bad[:12]:
+        say('  %s %d: frames %s' % (k, count[k], examples.get(k, [])[:8]))
+    say('Road      : %d rows against the game\'s own dots; %s' % (count['rows of the road'], '; '.join('%d %s' % (v, k) for k, v in sorted(count.items()) if k.startswith(('a row', 'rows on')))))
+    say('Depth     : %d pairs of things that meet: %s' % (count['two things that meet'], '; '.join('%d %s' % (v, k) for k, v in sorted(count.items()) if k.startswith(('the front', 'far', "the player's")))))
+    feet = {k: count['feet on the row of its distance: ' + k] / max(1, count['feet: ' + k]) for k in KINDS if k != 'dust'}
+    say('Feet      : within %d rows of where the road list has their distance: %s' % (NEAR, ', '.join('%s %.0f %%' % (k, 100 * v) for k, v in feet.items())))
+    known = count['updates in which the player at the distance of the speed is found out']
+    say('Rule      : with the player at the distance of the speed, the fault this build once had, %d updates are found out' % known)
+    if min(v for k, v in feet.items() if k != 'player') < 0.6 or feet['player'] < 0.3 or not known:      # (the player is in the air more than half of the time)
+        bad.append("somebody's feet are not where the distance is!")
+    say('Pace      : %+.2f %% over the recording; an update by itself %+d T (median), %+d to %+d' % (
+        100.0 * (count['T patched'] - count['T original']) / max(1, count['T original']), count['late, median'], count['late, least'], count['late, most']))
+    units = unit_tests(patch, first, states)
+    worse = [k for k in units if k.endswith('!')]
+    say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
+    caught = negatives(pack, first, states)
+    missed = [k for k, v in caught.items() if not v]
+    from . import runchecks
+    runchecks.negatives(runchecks.RUN, {'painted: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})
+    say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught), '; not: ' + ', '.join(missed) if missed else ''))
+    return not (bad or worse or missed) and count['updates'] > 0
+
+
