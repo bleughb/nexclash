@@ -3,13 +3,14 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.2.1. The scenery comes right up to each figure; painting support in. Next: a test on a board.
+Stage: 0.3. "Painted scenery" (off by default, from a picture pack): streets, figures, panel and texts. Next: a test on a board.
 - Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
 - Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
 - Now: behind every hook all registers, flags, the stack and the interrupts' state are compared with the game's own code from the same moment; what differs must be proved dead (both runs go on with the game's code until every register is the same, by the same way, with the same memory). All twelve loads are in it, and 0.2's fault is a planted fault.
 - Proved on the recording (91,559 frames, 16,305 updates): the pictures, the memory and the registers behind each hook, moment by moment. That is not the same as playing the build through.
 - Run in OverSpec from the Browser, with the fix on and with every line off: rounds 1 to 6 one after the other with their real loads, each last enemy, continue in the street and at the last enemy, game over in round 2, a new game, the ending. After each load the round's graphics in memory are those that the original's loader unpacks. Each round's end was reached by a poke inside the round, so the streets themselves were not walked from end to end.
-Not done: the record in docs/records; a painted set (the parts for it are in).
+- 0.3 leaves the 0.2.1 build's code as it is: the painted build has its own (`painted_hooks` in the profile).
+Not done: the record in docs/records.
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts where the tape's loader starts the game, 0xFD97 (`python -m nexclash.tapestart TZX -o START --at 0xFD97 --machine 128`). A state taken at the title holds round 1 unpacked: 13,382 bytes that are not on the tape; at 0xFD97 it is 411.
@@ -45,6 +46,18 @@ The original has no wrong colours, but it has holes: its figures stand on whole 
 - 0xD1AE keys: Kempston added to the chosen key set; left and right, or up and down, at once = no pad there. 0xFE74: G with H is no pause (G + H opens the cheats).
 - Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: median -46 T, from -3,002 to +1,466 (33 states of the replay). The upload in the copy, the rows' calls and the five looks at the pad are a debt that the next update's plots repay; without the pad's share every update was 670 T late.
 - Pace measured in OverSpec, same keys in both: an update's last plot begins 66 T later than the original's (mean of 59 updates with the same steps); 5.90 frames an update against 5.88 (the game reads R, so the runs part after a while); fire on the title to round 1's first picture 322 frames against 321. Over an update the hooks' own work never passed the original's plots (910 updates of round 2: at least 1,743 T to spare).
+
+## Painted scenery (0.3)
+The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of 2048 x 192, the figures, the panel with its letters, digits and icons. Without it only the 0.2.1 builds are made.
+- Memory: pages 16-19 and 24-33 as before, 20-21 the small pictures and the reader's page, 34-95 the street. 95 is the last page of 1 MB, so it runs there; the panel lies in the free ends of the street's last 16 pages.
+- Street: Layer 2, 320 x 256, scrolled to the game's own place in the map. Figures: sprites, 16 sets of colours a round. Shown at row 5 of the game's copy, as before: the Copper changes over beside line 79, so street and figures change in the same frame.
+- Panel: Layer 2 with its second palette. The Copper's list has three waits: line 63 (the panel's last 16 lines), 79 (the street), 191 (back). The hooks never write the view's registers, only the list. A colour is written only while the Copper stands still: NEXTREG 0x43 is its register, too.
+- Texts: every character of the game goes through 0xF948. Rows 0-9 are digits of the panel, drawn into Layer 2 when they change; the others are sprites, one a letter, coloured by the game's attribute (0x42, 0x44, 0x45, 0x46, 0x47) and, for the strings of the title and the ending (0xCA62-0xCAD8), otherwise. The view is dark then: the sprites' colours are lent.
+- Lives and energy: drawn behind 0xDBFE from the attributes the game has set (0x58A2, 0x58E2).
+- Fade (0xF2DC): both palettes x step / 7; the letters' too.
+- The game's own picture goes on underneath, unseen: its time stays, and what it reads there.
+- Pace in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same: see the table's last line in the proof. Measured with every line off against Painted scenery, 120 updates each.
+- Proof (shadow_warriors_painted_check.py): over the recording every picture is compared with one worked out from the paintings, the panel and the texts with what the game's own screen says; memory and registers behind each hook as for the other build.
 
 ## Cheats (each run in OverSpec against a run without it)
 - Infinite lives: 0xD76A and 0xDA99 = 0xB6. Immunity: 0xDFB4 = 0xC9. Infinite credits: 0xF2BD and 0xFE21 = 0. Published, but for 0xFE21.

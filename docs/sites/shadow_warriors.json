@@ -109,6 +109,58 @@
    "note": "map to the table of cell pointers, once a pass; read by the verify"
   },
   {
+   "name": "local.char.entry",
+   "addr": "0xF948",
+   "bank": 0,
+   "bytes": "e5c5d5d620f5",
+   "mask": "ffffffffffff",
+   "note": "prints the character A at the column and row of local.char.column, local.char.row; every text and every digit; patched in the painted build: JP"
+  },
+  {
+   "name": "local.boxes.call",
+   "addr": "0xDB90",
+   "bank": 0,
+   "bytes": "cdfedbc9",
+   "mask": "ffffffff",
+   "note": "the last of the panel's three routines (score, lives, energy), called when any of them may have changed; patched in the painted build: JP"
+  },
+  {
+   "name": "local.boxes.routine",
+   "kind": "value",
+   "value": "0xDBFE",
+   "note": "the routine that this CALL names"
+  },
+  {
+   "name": "local.boxes.energy",
+   "kind": "value",
+   "value": "0x58A2",
+   "note": "the attributes of its four boxes"
+  },
+  {
+   "name": "local.boxes.life",
+   "kind": "value",
+   "value": "0x58E2",
+   "note": "and of the four lives"
+  },
+  {
+   "name": "local.char.column",
+   "kind": "value",
+   "value": "0xC8D2",
+   "note": "the next character's column; the row is in the byte behind it"
+  },
+  {
+   "name": "local.char.colour",
+   "kind": "value",
+   "value": "0xC8CD",
+   "note": "its attribute"
+  },
+  {
+   "name": "local.title.texts",
+   "kind": "value",
+   "value": "0xCA62",
+   "note": "the title's texts and the ending's: up to 0xCAD9"
+  },
+  {
    "name": "local.round.source",
    "kind": "value",
    "value": "0x9030",

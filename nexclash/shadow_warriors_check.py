@@ -169,10 +169,14 @@ class Next(hooklib.NextModel):
 
     def layer(self):
         """The view's 112 x 216 dots: 9-bit colours of the sprites, -1 where none is"""
+        return self.area()[112:224, 48:264]
+
+    def area(self):
+        """The same of the whole 256 x 320 that sprites reach"""
         np = _np()
         area = np.full((192 + 64, 320 + 32), -1, np.int32)
         if not self.nr.get(0x15, 0) & 1:
-            return area[112:224, 48:264]
+            return area[:, :320]
         pal, clear = np.array(self.colour), self.nr.get(0x4B, 0xE3) & 15
         for a in self.attrs:
             if not a[3] & 0x80:
@@ -187,7 +191,7 @@ class Next(hooklib.NextModel):
             part = area[y:y + 16, x:x + 16]
             d = d[:part.shape[0], :part.shape[1]]
             part[:] = np.where(d == clear, part, pal[(a[2] & 0xF0) + d])
-        return area[112:224, 48:264]
+        return area[:, :320]
 
 
 def view(mem):
@@ -497,9 +501,10 @@ def moment(have, pc, m, r, frame):
     """Moments at which a hook runs, for exits(): each caller of the keys' reading, each step of the fade, each row of the copy, every load; in several parts of the game"""
     key = {KEYS: lambda: m[r[SP] + 6] | m[r[SP] + 7] << 8, FADE: lambda: r[2], ROW: lambda: r[9], LOAD: lambda: frame}.get(pc, lambda: 0)()
     if pc not in HOOKS or pc == UNPACKED or have['last', pc, key] and frame - have['last', pc, key][0] < 9000 or len(have['last', pc, key]) > 5:
-        return
+        return False
     have['last', pc, key].insert(0, frame)
     have[pc].append((bytes(m[a] for a in range(0x4000, 0x10000)), list(r)))
+    return True
 
 
 def _game(ram, regs, pc):
@@ -566,32 +571,35 @@ def all_loads(patch, moments):
         moments[UNPACKED].append((mem, its, k.left))
 
 
-def exits(patch, moments, enough=None):
-    """Behind every hook: registers, flags, the interrupts' state and the stack against the game's own code from the same moment -> Counter; keys that end in ! are faults"""
-    c, y, k = collections.Counter(), patch.syms, Checker(patch)
+def look(c, name, ram, its, ours, go):
+    """The registers a hook leaves (ours) against those of the game's own code (its), ram: the memory there; go: where the game goes on"""
+    c[name + ': exits'] += 1
+    odd = [NAMES[i] for i in NAMES if its[i] != ours[i]]
+    for n in odd:
+        c['%s: another %s' % (name, n)] += 1
+    if {'SP', 'I', 'IFF', 'IM'} & set(odd):
+        c['%s: SP, I or the interrupts are not as they were!' % name] += 1
+        exits.ex = name, hex(go), odd
+    elif odd:
+        ok, left = meet(ram, its, [ours[i] if i in NAMES else v for i, v in enumerate(its)], go)
+        c['%s: differing registers proved dead' % name if ok else '%s: a register the game goes on with is lost!' % name] += 1
+        if not ok:
+            exits.ex = name, hex(go), odd, left
+
+
+def exits(patch, moments, enough=None, make=None, hooks=None):
+    """Behind every hook: registers, flags, the interrupts' state and the stack against the game's own code from the same moment -> Counter; keys that end in ! are
+    faults. make: a checker of another kind; hooks: only these"""
+    c, y, k = collections.Counter(), patch.syms, (make or Checker)(patch)
     at = {a: new[1] | new[2] << 8 for a, _old, new in patch.sites}
     word = lambda m, a: m[a - 0x4000] | m[a - 0x3FFF] << 8     # noqa: E731
-
-    def look(name, ram, its, ours, go):
-        """go: where the game goes on"""
-        c[name + ': exits'] += 1
-        odd = [NAMES[i] for i in NAMES if its[i] != ours[i]]
-        for n in odd:
-            c['%s: another %s' % (name, n)] += 1
-        if {'SP', 'I', 'IFF', 'IM'} & set(odd):
-            c['%s: SP, I or the interrupts are not as they were!' % name] += 1
-            exits.ex = name, hex(go), odd
-        elif odd:
-            ok, left = meet(ram, its, [ours[i] if i in NAMES else v for i, v in enumerate(its)], go)
-            c['%s: differing registers proved dead' % name if ok else '%s: a register the game goes on with is lost!' % name] += 1
-            if not ok:
-                exits.ex = name, hex(go), odd, left
-    for pc, name in HOOKS.items():
+    hooks = hooks or HOOKS
+    for pc, name in hooks.items():
         for ram, regs, *left in moments[pc]:
             if enough and any(a.endswith('!') for a in c):
                 return c
             if name == 'unpack':                                # the recording's own registers behind the unpacker; the hook's with IX, IY and the other set kept
-                look(name, ram, regs, left[0][:8] + regs[8:], pc)
+                look(c, name, ram, regs, left[0][:8] + regs[8:], pc)
                 continue
             if pc not in at:                                    # a site left alone
                 continue
@@ -610,15 +618,15 @@ def exits(patch, moments, enough=None):
                     its[SP] -= 2 * (end != go)
                     if ours[PC] != end:
                         c['pause: the wrong way out!'] += 1
-                    look(name, m, its, ours, end)
+                    look(c, name, m, its, ours, end)
                 q.next.keys = None
                 continue
             ours = list(q.run(at[pc], r, m, {pc + 3 if call else go, PLOT + 4}))
             if ours[PC] == PLOT + 4:                            # refused: unit_tests() has those
                 continue
             its, ram = to(ram, regs, pc, {go})
-            look(name, ram, its, ours, go)
-    for name in HOOKS.values():
+            look(c, name, ram, its, ours, go)
+    for name in hooks.values():
         if not c[name + ': exits']:
             c['%s: never looked at!' % name] += 1
     return c

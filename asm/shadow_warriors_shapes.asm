@@ -120,6 +120,21 @@ pictures: ld bc,0x243B
         ld a,e
         or a
         ret nz
+        nextreg 0x54,PG_PNT                     ; the card is gone, or the pack is not good: no painted panel either, no letters
+        ld a,(p_pan + 0x8000)                   ; not-address: slot 4
+        or a
+        jr z,.never
+        nextreg 0x62,0
+        ld bc,0x123B
+        xor a
+        out (c),a
+        nextreg 0x15,0
+        nextreg 0x43,0
+        ld (p_pan + 0x8000),a                   ; not-address
+        ld (p_text + 0x8000),a                  ; not-address
+        ld (p_show + 0x8000),a                  ; not-address
+        call colours
+.never: nextreg 0x54,4                          ; not-address: the game's own page there
         jp shapes
         ENDIF
 ; ---- a start behind a round's load: at the first figure, no time to fill

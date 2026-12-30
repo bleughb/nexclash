@@ -7,14 +7,20 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
                     of w hex digits, 0 see-through, 1 to 15 the set's colours; at: the dots' place in the graphic, from its left top cell
                     sets: {name: 15 colours, or {round: 15 colours}}; a colour is a number of three digits 0 to 7, red, green, blue (710), or [r, g, b]
                     variants: {name: {the game's own set 1 to 7: 15 colours, or by round}}: the same dots when the game draws the figure in that set
+    panel/panel.png    256 x 80, numbers 1 to 77, with the changing cells empty: one flat number each (0: see-through, not in the panel)
+    panel/fonts.png    256 x 48: two rows of 32 cells for each of the three letterings, gold, ice blue, crimson; panel/icons.png: energy lit and dark, a life
+                    lit and dark. The panel's palette; 0 is see-through: the panel's ground behind a digit, black behind a letter
 Without them the engine builds what it built before.
 
 Codec nxc.shadow-warriors-painted-zx0@1, colours as NEXTREG 0x44 takes them (RRRGGGBB, then the lowest bit of blue):
     kind 0, the round 0 to 5: u16 length, a ZX0 stream of 8,192 bytes: the round's tables (T_* in asm/shadow_warriors_painted.asm): 224 colours of the
         street, 256 of the sprites, 256 of the sprites with the round's last enemy, for both the lists that lead from a graphic's address to its entry:
         number of blocks, address of eight palette offsets (one for each of the game's sets), and for each block dx, dy, its pattern (u16)
+    kind 1, 0: four u16 lengths, four ZX0 streams of 8,192 bytes: the panel, a column after the other: lines 0 to 63 of columns 0 to 127, of 128 to 255; lines 64
+        to 79 of all (4,096 bytes, the rest 0); the page of small pictures (A_*): letters, digits, icons, colours
     kind 2, round x 16 + part 0 to 10: up to six u16 lengths, as many ZX0 streams of 8,192 bytes: pages of the street as Layer 2 has them at
-        320 x 256: 32 columns of 256 bytes, 192 of the street, 64 of sprite patterns (two columns a pattern of 16 x 16 at 4 bits)
+        320 x 256: 32 columns of 256 bytes, 192 of the street, 64 of sprite patterns (two columns a pattern of 16 x 16 at 4 bits). From page 46 on 6,144
+        bytes: the 192 alone, for the panel lies in the other 64 for good
 """
 import json
 import os
@@ -26,8 +32,11 @@ PACK_PAGE, PAINT_PAGE, PACK_BANK, PACK_BASE = 16, 17, 8, 0xE000       # not-addr
 PAGE, ROUNDS = 8192, 6                                # not-address
 W, H, COLOURS, PAGES, PART = 2048, 192, 224, 62, 6    # not-address: a street; its pages in memory, an entry's pages
 COLUMNS = 32                                          # not-address: of a page
-PATTERNS = 16 * PAGES                                 # room for so many
-KIND_ROUND, KIND_STREET = 0, 2
+OPEN = 46                                             # not-address: pages of the street with room for patterns; behind them the panel lies there
+PATTERNS = 16 * OPEN                                  # room for so many
+KIND_ROUND, KIND_PANEL, KIND_STREET = 0, 1, 2
+A_FONT, A_DIGIT, A_ICON, A_PAL, A_TPAL, A_MAP, A_END = 0, 0x1800, 0x1A80, 0x1B80, 0x1C20, 0x1C80, 0x1CE0     # not-address: the page of small pictures
+CELLS = '0123456789:.[]ABCDEFGHIJKLMNOPQRSTUVWXYZ!?-\';'       # a lettering's cells
 T_BASE, T_L2, T_SPR, T_DIR, T_DATA = 0x2000, 0x000, (0x200, 0x400), (0x600, 0x680), 0x700     # not-address: the tables' page
 KEYCOL = 0xE3                                         # not-address: the colour Layer 2 shows as see-through
 MAX_ENTRY = 5 * PAGE                                  # not-address: the reader's buffer
@@ -179,6 +188,62 @@ class Figures:
         return base
 
 
+# ---- the panel --------------------------------------------------------------------------------------------------------------
+
+class Panel:
+    """The panel's picture and the page of small pictures: letters for sprites, digits and icons for Layer 2, its colours"""
+
+    def __init__(self, paint):
+        from PIL import Image
+        read = {}
+        for n, size in (('panel', (256, 80)), ('fonts', (256, 48)), ('icons', (64, 8))):
+            im = Image.open(os.path.join(paint, 'panel', n + '.png'))
+            if im.mode != 'P' or im.size != size:
+                raise ValueError('panel/%s.png: %s %s, a palette picture of %d x %d is wanted' % ((n, im.mode, im.size) + size))
+            px = im.tobytes()
+            read[n] = [px[y * size[0]:(y + 1) * size[0]] for y in range(size[1])]
+            if n == 'panel':
+                pal = im.getpalette()
+        self.rows = rows = read['panel']
+        n = max(max(r) for q in read.values() for r in q) + 1
+        if n > 80 or any(0 in r for r in rows):
+            raise ValueError('panel: numbers 1 to 79 are there, 0 is not in the panel')
+        self.colours = [tuple((v * 7 + 127) // 255 for v in pal[3 * k:3 * k + 3]) for k in range(n)]
+        self.colours[0] = 0, 0, 0
+        page = bytearray(PAGE)
+
+        def cell(q, x, y, ground):
+            return [[q[y + j][x + i] or ground for i in range(8)] for j in range(8)]
+        ground = rows[24][16]                         # not-address: the score's first digit
+        self.letters, sets = {}, []
+        for s in range(3):                            # letters: 4 bits a dot, their own colours; no dot is see-through: the game's letter is under it
+            use = sorted({v for r in read['fonts'][16 * s:16 * s + 16] for v in r} - {0})
+            if len(use) > 14:
+                raise ValueError('panel/fonts.png: %d colours in a lettering, 14 at most' % len(use))
+            sets.append([(0, 0, 0)] * 2 + [self.colours[v] for v in use])
+            for k, ch in enumerate(CELLS):
+                c = cell(read['fonts'], 8 * (k % 32), 16 * s + 8 * (k // 32), 0)
+                c = [[2 + use.index(v) if v else 1 for v in r] for r in c]
+                self.letters[s, ch] = [[sets[s][v] for v in r] for r in c]
+                a = A_FONT + 32 * (64 * s + k)
+                page[a:a + 32] = b''.join(bytes(r[i] << 4 | r[i + 1] for i in (0, 2, 4, 6)) for r in c)
+        upright = lambda c: bytes(c[j][i] for i in range(8) for j in range(8))       # noqa: E731  Layer 2: a column after the other
+        self.digits = [cell(read['fonts'], 8 * k, 0, ground) for k in range(10)]
+        self.icons = [cell(read['icons'], 8 * k, 0, ground) for k in range(4)]
+        for k, c in enumerate(self.digits + self.icons):
+            page[A_DIGIT + 64 * k:A_DIGIT + 64 * k + 64] = upright(c)
+        page[A_PAL:A_TPAL] = _colours(self.colours, 80)
+        page[A_TPAL:A_MAP] = b''.join(_colours(c, 16) for c in sets)
+        page[A_MAP:A_END] = bytes(CELLS.index(chr(c)) if chr(c) in CELLS else 0xFF for c in range(32, 128))
+        self.first = [bytearray(r) for r in rows]     # as the first load shows it: energy and lives lit, as the game's own picture has them
+        for row, icon in ((5, 0), (7, 2)):            # not-address
+            for x in range(16, 48):
+                for y in range(8):
+                    self.first[8 * row + y][x] = self.icons[icon][y][x & 7]
+        up = lambda y0, y1, x0, x1: bytes(self.first[y][x] for x in range(x0, x1) for y in range(y0, y1))     # noqa: E731
+        self.pages = [up(0, 64, 0, 128), up(0, 64, 128, 256), up(64, 80, 0, 256).ljust(PAGE, b'\0'), bytes(page)]
+
+
 # ---- the pack ---------------------------------------------------------------------------------------------------------------
 
 class Round:
@@ -247,7 +312,7 @@ class Round:
                 b[256 * x:256 * x + H] = bytes(rows[y][p * COLUMNS + x] for y in range(H))
             for k, q in enumerate(self.patterns[16 * p:16 * p + 16]):
                 b[512 * k + H:512 * k + 256], b[512 * k + 256 + H:512 * k + 512] = q[:64], q[64:]
-            self.pages.append(bytes(b))
+            self.pages.append(bytes(b) if p < OPEN else b''.join(bytes(b[256 * x:256 * x + H]) for x in range(COLUMNS)))
 
 
 def _packed(pages, zx0):
@@ -259,9 +324,11 @@ def _packed(pages, zx0):
 
 
 def entries(rd, zx0):
-    """A Round -> {(kind, number): bytes}"""
-    s = _packed(rd.pages + [rd.tables], zx0)
+    """A Round, or the Panel -> {(kind, number): bytes}"""
+    s = _packed(rd.pages + ([rd.tables] if isinstance(rd, Round) else []), zx0)
     join = lambda pages: struct.pack('<%dH' % len(pages), *(len(s[p]) for p in pages)) + b''.join(s[p] for p in pages)
+    if isinstance(rd, Panel):
+        return {(KIND_PANEL, 0): join(rd.pages)}
     out = {(KIND_ROUND, rd.r): join([rd.tables])}
     for k in range(0, PAGES, PART):
         out[KIND_STREET, 16 * rd.r + k // PART] = join(rd.pages[k:k + PART])
@@ -275,6 +342,9 @@ def picture_pack(paint, only=None):
     from . import nxb, nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
     figs, e, made, rounds = Figures(paint), {}, [], {}
+    for (kind, n), data in entries(Panel(paint), nxc.zx0).items():
+        e[nxb.key(kind, n)] = data
+        made.append({'key': nxb.key(kind, n), 'kind': kind, 'number': n, 'from': ['panel/panel.png', 'panel/fonts.png', 'panel/icons.png'], 'what': 'the panel, letters and digits'})
     for r in only if only is not None else range(ROUNDS):
         rounds[r] = rd = Round(paint, figs, r)
         src = 'streets/r%d.png' % (r + 1)

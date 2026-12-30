@@ -136,7 +136,10 @@ t_row:  ld e,(ix+0)
 x_show: ld sp,(v_sp)
         nextreg 0x50,0xFF
         ret
-t_load: nextreg 0x15,0                          ; no sprites till the first copy
+t_load:
+        IFNDEF PAINTED
+        nextreg 0x15,0                          ; no sprites till the first copy
+        ENDIF
         push af                                 ; A = the round, + 0x80 its second part: the site's next instructions keep it for the unpacker
         di
         IFDEF PAINTED
@@ -151,9 +154,18 @@ x_pload: ld sp,(p_sp)
         ld sp,HSTACK
         jp hk_load
 x_load: ld sp,(v_sp)
+        IFDEF PAINTED
+        nextreg 0x50,PG_PNT
+        ld a,(p_pan)
+        nextreg 0x50,0xFF
+        ei
+        or a                                    ; a painted build's sprites have their colours elsewhere, and a text may be on show
+        call z,colours
+        ELSE
         nextreg 0x50,0xFF
         ei
         call colours
+        ENDIF
         ld hl,SITE_LOCAL_ROUND_SOURCE
         pop af
         ret
@@ -170,7 +182,7 @@ t_fade: ld e,b                                  ; the site's own three instructi
         nextreg 0x50,PG_PNT
         ld (p_sp),sp
         ld sp,PSTACK
-        ld a,(p_on)
+        ld a,(p_pan)
         or a
         jp nz,pk_fade                           ; E = the view's colour, 0 the last step
         ld sp,(p_sp)
@@ -192,9 +204,48 @@ x_fade: ld sp,(p_sp)
         nextreg 0x50,0xFF
         ei
         jr t_fade.on
-; the frame's interrupt comes at line 248: with less than 64 lines to it, it is waited for, so that the DI behind this loses none. DE kept
+; the painted build's ways in at the game's own characters, and behind its lives and energy
+t_char: push hl                                 ; the site's own three instructions; it does not read HL, BC and DE any more
+        push bc
+        push de
+        push af
+        ld d,h
+        ld e,a
+        call gate
+        pop af
+        jp SITE_LOCAL_CHAR_ENTRY + 3
+t_box:  call SITE_LOCAL_BOXES_ROUTINE
+        push hl
+        push bc
+        push de
+        push af
+        ld e,0
+        call gate
+        pop af
+        pop de
+        pop bc
+        pop hl
+        ret
+gate:   call quiet8
+        HLIB_IFF_DI
+        push af
+        nextreg 0x50,PG_PNT
+        ld (p_sp),sp
+        ld sp,PSTACK
+        ld a,(p_pan)
+        or a
+        jp nz,pk_gate
+x_gate: ld sp,(p_sp)
+        nextreg 0x50,0xFF
+        pop af
+        HLIB_IFF_EI                             ; as the game had them
+        ret
+; the frame's interrupt comes at line 248: with less than 72 lines to it (quiet8: 8), it is waited for, so that the DI behind this loses none. DE kept
+quiet8: push de
+        ld de,248 - 8
+        jr quiet.w
 quiet:  push de
-        ld d,0
+        ld de,248 - 72
 .w:     dec d
         jr z,.go                                ; a machine without a line counter
         ld bc,0x243B
@@ -209,7 +260,7 @@ quiet:  push de
         out (c),a
         inc b
         in a,(c)
-        cp 248 - 64
+        cp e
         jr c,.go
         cp 250
         jr c,.w

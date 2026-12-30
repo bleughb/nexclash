@@ -26,6 +26,7 @@ KEYPAD = 0x386E                                         # not-address: from here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
          'local.round.unpack': (0xCD, 't_unpack', 3),
          'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3), 'local.pause.call': (0xD4, 't_pause', 3)}
+PAINTED_SITES = {'local.char.entry': (0xC3, 't_char', 3), 'local.boxes.call': (0xC3, 't_box', 3)}       # with "Painted scenery" beside them
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -80,7 +81,7 @@ class Patch:
         if self.thin:
             shape_poke = {('s_thin', 0): b'\x01', **(shape_poke or {})}
         self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
-                      for n, (op, label, size) in SITES.items() if n not in unhook]
+                      for n, (op, label, size) in {**SITES, **(PAINTED_SITES if scenery else {})}.items() if n not in unhook]
         self.extra_banks = {}
         tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
         high, at = bytearray(self.page), y['ROM_ORG'] - PAGE
@@ -226,7 +227,7 @@ def build(z80, out, name, say=print, pack_path=None):
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
         if pack:
-            toggles[pp.TOGGLE] = {'logic': False, 'what': 'the streets and the figures painted, from the picture pack beside the patch', 'default': name + '_painted.nex',
+            toggles[pp.TOGGLE] = {'logic': False, 'what': 'the streets, the figures, the panel and the texts painted, from the picture pack beside the patch', 'default': name + '_painted.nex',
                                   'loading': None, 'colours': {}}
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return good, main, pack
@@ -242,6 +243,24 @@ def unit_tests(patch, states):
     """The cases no recording reaches"""
     from . import shadow_warriors_check as ck
     return ck.unit_tests(patch, states)
+
+
+def auto_painted(a, rec, pack, say, plant):
+    """The same recording with "Painted scenery" on, against the paintings"""
+    from . import shadow_warriors_painted_check as pc
+    patch, paint = Patch(rules=figure_rules(), scenery=True), pp.folder()
+    c, ex = pc.verify(patch, paint, pack, rec, stop=getattr(a, 'quick', None), collect=400)
+    fails = {k: v for k, v in c.items() if k.endswith('!')}
+    if not c['pictures compared'] or not c['panels compared'] or not c['texts compared'] or c['figures without a painting'] or c['blocks without room']:
+        fails['nothing checked, or not all of it'] = 1
+    say('Painted   : %d frames; %d figures, at most %d sprites and %d new patterns an update; %d pictures, %d panels and %d texts dot for dot as the paintings have them -> %s' % (
+        c['frames'], c['plot'], c['most sprites'], c['most new patterns'], c['pictures compared'], c['panels compared'], c['texts compared'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    for k, v in ex.items():
+        say('            %s: %s' % (k, str(v)[:300]))
+    u = pc.cut_figures(patch, paint, pack, pc.verify.last.states)
+    bad = {k: v for k, v in u.items() if k.endswith('!')}
+    say('Painted   : %d cut figures, %d lists of more than fit -> %s' % (u['figures at the edges'], u['more figures than fit'], 'PASS' if not bad else 'FAIL %s' % bad))
+    return not fails and not bad and (not plant or all(pc.negatives(paint, pack, rec, say).values()))
 
 
 def auto(a, z80, name, out, say):
@@ -293,6 +312,8 @@ def auto(a, z80, name, out, say):
         say('Registers : behind %s: every register, flag, the stack and the interrupts\' state as the game\'s own code has them, or proved dead -> %s' % (
             ', '.join('%d %s' % (e[n + ': exits'], n) for n in ck.HOOKS.values()), 'PASS' if not lost else 'FAIL %s %s' % (lost, getattr(ck.exits, 'ex', ''))))
         ok = ok and not fails and not bad and not odd and not lost
+        if pack:
+            ok = auto_painted(a, r, pack[0], say, not i) and ok
         if not i and states:
             outcomes = {}
             for n, p in ck.negative_patches().items():
