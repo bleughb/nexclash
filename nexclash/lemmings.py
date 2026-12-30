@@ -805,7 +805,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 def hook_times(checker):
     """The patched places' 3.5 MHz T: (the original's, the build's)"""
-    return checker.c['T original'], checker.c['T build']
+    c = checker.chk.c                           # looppace hands over what the step function of verify() closes over
+    return c['T original'], c['T build']
 
 
 # ---- driven runs: the game's own code with jobs given as its own assign code does --------------------------------------------

@@ -60,6 +60,8 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Pace start: 600-606:SPACE
 - Pace keys: O,P
 - Pace pass: 0x9644
+- Pace loop: 0x965E: 0.9976 worked out over the recording: 776 waits, 776 with hook work, 5 end a frame late
+- Pace loop: 0x8253: 1.0000 worked out over the recording: 1 wait with hook work, none late
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Load and save blocks
