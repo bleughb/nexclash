@@ -11,4 +11,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Olli and Lissa II: Halloween (olli_and_lissa_2_edeee72f): `olli_and_lissa_2_edeee72f.nex` 408700e5abc78122e1509a5a600e89e4, `olli_and_lissa_2_edeee72f_sprites.nex` 03e4c606a99e642265bd79d1079db533, `olli_and_lissa_2_edeee72f_enhanced.nex` 1a38b00f19a91705aabfd5eb2aa3f960; verified never [edition of olli_and_lissa_2]
 - Oddi the Viking (128K) (oddi_the_viking): `oddi_the_viking.nex` e341ebdf8958be1ab9f34996a1c03747, `oddi_the_viking_sprites.nex` 8b509c45644c1acfef51c5a267794fbc; verified 2026-12-30
 - Operation Wolf (128K) (operation_wolf): `operation_wolf.nex` 680ca40bd823ef78bb07c6e233295b2e, `operation_wolf_sprites.nex` ac145e3f23c4eb9d45a44a49f688dd3a; verified 2026-12-27
+- Outcast (outcast): `outcast.nex` 43c52d38d5407f4881ea15d60883c7d8, `outcast_sprites.nex` 7f7416d4f970194f668f5d9784d68456, `outcast_nooutline.nex` c549476bf72893f7b66fda08f5219b7b; verified 2026-12-31
 <!-- end generated -->
