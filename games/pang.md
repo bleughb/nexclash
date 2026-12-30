@@ -138,20 +138,19 @@ A menu line, off at the start; the paintings (`NEXCLASH_PAINTINGS`) go into a pa
 - Layer 2 lies between ULA and sprites; the game draws on underneath, so its memory, registers and time stay its own.
 - Outside the stages: title, map, bonus page (three) and ending have pictures of their own, known by the colours the game clears with (A at 0x72B7: 0x45 title, 0x0E map or bonus page, 0x47 stage, 0x33 ending). The border, blue in the game there, is black; with the line off it stays blue.
 - Proof: five recordings whole (stages 1 to 51 and the ending, 143,242 frames), clash fix alone and painted: every picture, every dot of Layer 2: no difference. Forced: a second player (joining, either one's last life), title and map after GAME OVER, three bonus pages, the ending to its end, a stage's last digits, the start with a whole and a damaged pack; 26 broken builds caught. From the Browser: all 51 stages, every page, a second game.
-- 1.2: the opening picture (Ocean, PANG, Arc Developments), shown once, before the title: the start-up reads it first and shows it until the painted title is there, 75 frames. The game's own lies under it, black until the pack is read, and is seen if the painted one does not come.
+- 1.2: the opening picture, once, before the title: the start-up reads it first and shows it until the painted title is there, 75 frames. The game's own lies under it, seen if the painted one does not come.
 - Time: a pass still takes two frames (two players too); its hooks 8,900 T at most. A stage starts 6 frames later than the original's 80, a page's picture is there in a quarter of a second at most.
 
 ## Atari ST music (1.3)
 A line of its own, off at the start: the ST version's tunes (Tony Williams; the SNDH archive's Pang.sndh) on the second AY, the game's own silent, its effects on the first. How: the heads of `asm/pang_music.asm` and `nexclash/pang_music.py` (`NEXCLASH_MUSIC`: the kept trace).
 - Tune k there is tune k of the 128K game. The game's own order: title 10, map 7 (the very first one silent), bonus page 11, last 50 seconds 5, GAME OVER 9, ending silent. Its places (0xC1C2 in bank 4): MT FUJI 1, MT KEIRIN 2, EMERALD TEMPLE 3, ANKOR WATT 4, AUTRALIA 5, TAJ MAHAL 8, LENINGRAD 12, PARIS 13, LONDON 14, BARCELONA 15, ATHENS 16, EGYPT 17, KENYA 2, NEW YORK 5, MAYA 9, ANTARTICA 15, EASTER ISLAND 17.
 - Quirk of the original: it looks the place up by the stage's number in its block of the tape (0x6FDA, 0 to 11), so only 1 to 4 are heard, and with two players it asks for silence. Ours: every place has its tune, with two players too.
-- Ours too: MAYA has 6. The table's 9 there is the jingle of GAME OVER: it ends after 4.8 s and would leave the place silent up to the last 50 seconds; 6 has no place in the game and goes round every 10.2 s. One entry: `OURS`.
-- Number 51: hit as the last balls go, the original too plays EASTER ISLAND again up to GAME OVER, without its ending: tune 17, and the game's own picture.
+- Ours too: MAYA has 6 (`OURS`), which has no place in the game. The table's 9 is the jingle of GAME OVER: it ends after 4.8 s, then silence.
+- Number 51: hit as the last balls go, the original too plays EASTER ISLAND again: tune 17, the game's own picture.
 - Pause: the game goes on calling its driver: the tune plays on as the original's does. G + H: that menu knows the first AY only, so the second falls silent right before it (0x5EB7); the tune goes on behind it.
-- 10 and 16 begin anew after 9,216 and 7,987 frames.
 - In GET READY, pause, a stage's end and GAME OVER a tune, the game's own too, stands still 1 frame in 9 to 15 (with the line 8 to 12): the game waits there by counting (0x642B, 0x7040), interrupts off, a little over a frame. In play a pass calls the driver twice in its two frames.
 - Proof (`pang_music_check.py`): every frame of the 17 tunes through the player; at each call of the driver both codes from one state: registers with R, all memory, slots, speed, the first AY without its tune, the second against the tune the place is due; five recordings, 29 forced scenes, 22 planted faults caught; its bytes the same beside every other line.
-- In the patch: four lines besides the clash fix are the most, so the ball colours are one, "Ball colour" (off, yellow, magenta); a line cannot add banks, so every build of the set lists 41 to 43, empty.
+- In the patch the ball colours are one line, "Ball colour" (off, yellow, magenta); a line cannot add banks, so every build of the set lists 41 to 43, empty.
 - Room: pages 81 to 87; the hook and 256 noughts over the ROM copy's keypad code, 0x3B00-0x3CFF (five recordings: not used).
 
 ## Lessons
@@ -179,8 +178,8 @@ A line of its own, off at the start: the ST version's tunes (Tony Williams; the 
 
 ## Friction
 - reuse: [local: painted scenery and music; nxb_reader, ymtune and hlib_speed taken as they are; ymplay is new and shared]
-- retries: [local: at the painted panel; cost 3 rounds; the numbers were compared in play only, and were wrong at 0:60, at TIME OVER and at a stage's end]
-- environment: [local: at the rules check; cost 1 round; the bare numbers in the new assembly were seen only when the pull request was made ready, because the rules check had not been run after each version]
+- retries: [local: at the painted panel; cost 3 rounds; compared in play only, its numbers were wrong at 0:60, TIME OVER and a stage's end]
+- environment: [local: at the rules check; cost 1 round; it had not been run after each version, so bare numbers were found only at the end]
 - hand-rolled: [local: at the music; cost 1 script; a table of scenes read off the running game, for which tune is heard where]
 - scratch: [none: no scratch script was kept]
 
