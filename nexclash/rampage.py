@@ -41,7 +41,7 @@ COLOUR = dict(george=RED, lizzie=GREEN, ralph=WHITE, person=YELLOW, soldier=BWHI
               heli=WHITE, far_heli=BLACK, shot=YELLOW)
 SHADE = {RED: 0x40, GREEN: 0x08, WHITE: 0x49, YELLOW: 0x48, BWHITE: 0x6D, BLACK: 0}      # not-address: a dark shade of each
 FREE = (0x03, 0xE0, 0x1C, 0xFF, 0xA0, 0x14, 0xB6, 0xB4, 0xFC, 0x1F, 0xE3, 0x16)          # not-address: entries 4-15; 5-7 the bars' inks
-PLAIN_KINDS = ('effect', 'far_heli')            # all paper is body, all ink a black line, no outline worked out
+PLAIN_KINDS = ('effect', 'far_heli', 'shot')    # all paper is body, all ink a black line, no outline worked out (a shot is a dot and its light ring)
 BAR_KINDS = ('far_heli', 'shot')
 
 
@@ -226,7 +226,7 @@ class Art:
 
     def table(self, prof, figs):
         """The page the hooks read (asm: LISTS)"""
-        base = self.base = 0xC000               # not-address: slot 6
+        base = self.base = 0xC000               # not-address: start of slot 6
         out = bytearray(512)                    # not-address: a word a picture number
         at = {}
 
@@ -454,7 +454,7 @@ COLOURS = 'docs/profiles/rampage_colours.json'     # a painted colour map; none 
 OWN = 'its black lines are the picture itself: no outline is worked out'
 
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=(16, 17, 18, 19), body=BODY, inside=INSIDE, outline=OUTLINE, bare={k: OWN for k in PLAIN_KINDS + ('shot',)}),
+            'roles': dict(banks=(16, 17, 18, 19), body=BODY, inside=INSIDE, outline=OUTLINE, bare={k: OWN for k in PLAIN_KINDS}),
             'note': 'key = KIND:picture:line,byte of the figure\'s box (one dot of margin round it); eight values 1-15, 0 = the default; '
                     'a monster of several pictures is KIND:picture+picture'}
 scenery_map = scenerypaint.ula_map

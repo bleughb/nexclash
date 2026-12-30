@@ -16,7 +16,7 @@ GAME_P6 EQU 0                                   ; not-address: the game's own pa
 GAME_P7 EQU 1                                   ; not-address: and there
 ROM_ORG EQU 0x386E                              ; not-address: free bytes (0xFF) of the 48K ROM
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
-CODE_ORG EQU 0xE000                             ; not-address: slot 7
+CODE_ORG EQU 0xE000                             ; not-address: start of slot 7
 LISTS   EQU 0xC000                              ; not-address: slot 6: 256 words, a picture number's entry (0 = no figure)
 RECPTR  EQU SITE_LOCAL_SCRATCH_LIST             ; the next free entry (its low byte counts); the build stores its first value
 REC0    EQU RECPTR + 2                          ; entries: picture, turned, column, row
@@ -439,7 +439,7 @@ miss:   push bc
         ld (dma_src),hl
         ld a,c                                  ; place -> port: pattern, half in bit 7
         rrca
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld hl,dma_pat
         ld bc,(dma_patl << 8) | 0x6B            ; not-address: length, the DMA's port
@@ -481,7 +481,7 @@ out_all: ld a,c
         or l
         jr z,.x
         ld (dma_len),hl
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld hl,dma_att
@@ -545,6 +545,14 @@ setup:  nextreg 0x15,0x00
         inc hl
         nextreg 0x41,a
         djnz .c
+        MACRO GREY n                            ; the dark shade of the white figures: nine bits, else it turns blue
+        nextreg 0x40,n
+        nextreg 0x44,0x49
+        nextreg 0x44,0
+        ENDM
+        GREY 0x22                               ; ralph
+        GREY 0x72                               ; truss
+        GREY 0x82                               ; heli
         nextreg 0x43,0x00
         xor a
 .h:     nextreg 0x34,a
