@@ -177,8 +177,8 @@
   "engine_col": "rastan (rastan.md)",
   "build": "rastan_sprites.nex (the hero, his weapon, enemies and shots in colours of their own, the arcade's by part, outside play too; with a picture pack beside the patch the view, the figures, the panel and the pages outside play painted (off at the start); all twelve parts in memory; the original's own pace)",
   "software": "Verified against the recordings",
-  "hardware": "Not tested.",
-  "next": "The hardware checklist."
+  "hardware": "KS3: 1.4 played by the owner 2026-12-30, good",
+  "next": "The points of the hardware checklist one by one."
  },
  "checks": [
   "asm2profile:rastan"

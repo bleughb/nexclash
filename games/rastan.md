@@ -129,6 +129,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - OverSpec, the patch from the Next's Browser: title, all twelve parts one after another without a tape prompt, GAME OVER in part C and the way back to part A, the four cheats, the colours on and off, G+H in play, keyboard and pad.
 
 ## Hardware checklist
+Played by the owner on a real Next (KS3) on 2026-12-30, version 1.4: good. The points below were not reported one by one.
 Build: the patch from the NexClash menu.
 1. Everything untouched in the menu: the plain original, black figures, the title's hero grey. With Enhanced colours on: the hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
 2. The pace, the clicks and the tune as in the original.
@@ -159,9 +160,9 @@ Build: the patch from the NexClash menu.
 
 ## Friction
 - reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
-- retries: [none: no counted run was lost]
-- environment: [none: nothing beyond the usual setup]
-- hand-rolled: [none: probes only]
+- retries: [local: at the full check; cost 1 full run of 13 minutes; registers after an update and bytes the short run never met differed in three recordings]
+- environment: [local: at the stamp; cost 2 full runs; NEXCLASH_NEXT_ROM was not set, so they were stamped without the Next's own ROM and were done again]
+- hand-rolled: [local: at the verify; cost 1 script; it runs one failing update again and traces both machines]
 - scratch: [none: probes dropped]
 
 ## Technique use
