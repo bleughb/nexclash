@@ -97,6 +97,28 @@ Census, 12 layout recordings (the original's picture): bombs on a paper edge 52 
 Evidence PNGs: run folder png/ (software render of ULA + sprites).
 JNext 1.1.104, the first emulator run (work/jn.sh, work/play_*.jds, work/lv.jds; png/jnext_*.png viewed): both .nex reach gameplay with ENTER then 1. Sprite build also played to deaths, level restarts, GAME OVER, title and high scores (no stray sprites, layer off over GAME OVER), and layouts 3, 5, 8, 9 by memory pokes. Random keys only; no comparison of frames against the plain build; speed not measured. Not hardware.
 
+## Painted scenery (1.5, 2026-12-30)
+A menu line, off at the start, greyed out without the .nxb beside the patch. All five places, the platforms, the figures, bombs, score labels, panel, menu, high scores, name entry, bonus and GAME OVER are paintings; the codec and the pages are in docs/formats/NXB.md. "Enhanced colours" now has the same painted figures over the game's own scenery.
+Files: `asm/bomb_jack_hooks.asm` with PAINTED defined (the ways in, 0x386E on), `asm/bomb_jack_paint.asm` (page 27 at slot 0 while it runs: what is drawn), `asm/bomb_jack_pack.asm` (page 26 at slot 7: the reader), `asm/bomb_jack_shared.asm` (the names both use), `nexclash/bomb_jack_painted.py` (the paintings to the pack), `$NEXCLASH_PAINTINGS` (their folder; without it the engine builds the line-off build alone).
+How: Layer 2 lies between the ULA and the sprites. The game goes on drawing its own screen under it, so its memory, registers and pace stay the original's; the hooks draw the same thing on Layer 2 at the game's own steps:
+| Site | On Layer 2 |
+|---|---|
+| 0xEC21 clear | the window's colours black, sprites hidden |
+| 0xC31F CALL SCENERY | place n of 0xFF7F, unpacked unless it is the one on show |
+| 0xD8A8, 0xD8CF, 0xD8F5 tiles | the platform's tile in the picture; no sprite |
+| 0xC6C4, 0xC742 | the score label as a sprite of the bomb's slot, and gone |
+| 0xEC4F a character | its painted letter (three alphabets by the text's own colour), digits in the panel |
+| 0xED59 lives, 0xEDAF whose turn | the panel's Jacks; the active player's name lit |
+| 0xC362 level shown | what lay under PLAYER n START! |
+| 0xC457, 0xC48C GAME OVER | the plate, at line 72, or 92 under PLAYER n |
+| 0xE927, 0xE94C, 0xE80B, 0xECFC | the pictures of menu, high scores, name entry, bonus |
+| 0xEBDA colour cycle | the ice blue letters' shine, the cursor's blink |
+The menu's texts are printed with interrupts on: 0x0038 of page 27 hands an interrupt to the ROM and comes back. Letters and plate have the priority bit and stand in front of sprites.
+Taken from the original as it is: a label or figure at the right edge has dots in the panel's first column; the players' names swap their light when the turn changes; the game's ghosts of ROM bytes at a spawn are not painted (they are still on the ULA, under the picture).
+Checks (`nexclash/bomb_jack_painted_check.py`, `nexclash/bomb_jack_painted_scenes.py`; `auto` runs both when $NEXCLASH_PAINTINGS is set): the painted game beside the original on every recording: registers and memory at every frame's end, and every dot the Next shows against a picture made from the paintings and the original's own steps, which knows none of the build's numbers. Beyond the recordings: two players to both names, each control of the menu, the bonus with 20 to 23 bombs, interrupts at random places inside the menu's hooks, a wrong bit in each of the 11 entries, eight files the reader must refuse, the painted figures without a pack. Broken builds, a fault each, are all seen. BC' may differ at a frame's end, as in the clash fix: a plot's EXX leaves the last bytes of the blank figure there; the picture unpacker at 0xE709 swaps them into BC, loads B and never reads C.
+In OverSpec from the Browser (2026-12-30): one game step in every one of 2,480 frames, as the original; a level starts 2 frames later (120 for 118), the same with 1 MB and 2 MB.
+Found by them: GAME OVER left D and E changed, the colour cycle A and F, one of which the game then pushes (only a frame that ends in those few instructions shows it, so the check now compares every register right behind each hook that stands for an LD DE,nn); the pack's file stayed open in play, so the whole pack is read at the start and closed; the lit name went black with the window.
+
 ## Hardware checklist (nothing here has run on hardware; item 1-3, 8 passed in JNext)
 1. Boot the .nex: loading screen, key, menu, 1 starts: PLAYER 1 START on the ULA, no sprites until the level shows.
 2. Interrupts run: the game moves at all. It takes its IM 2 vector from the alt ROM at 0x39FF, kept FF FF: a build that loses it hangs at once.
@@ -112,7 +134,7 @@ Hardware risk review (PLAYBOOK 6b): BASIC and ROM ISR now run from the alt ROM w
 ## Open
 - Never run on hardware or an emulator with sprites: composition is modelled, not observed.
 - A human's answers to "Defaults taken"; a person's painting of the sheet, in place of mine.
-- Scenery keeps its block edges; only a painted Layer 2 could change that.
+- Scenery keeps its block edges with the painting off; "Painted scenery" (1.5) has none.
 
 ## Lessons
 - [local: found by looking] observed: while moving to one palette, a constant left in the tile hook gave platforms an unset palette offset; both verify and my check passed (it compared the same constant); only the JNext picture showed it. Pixel colours need a picture from an emulator, not only shape checks.
@@ -127,10 +149,15 @@ Hardware risk review (PLAYBOOK 6b): BASIC and ROM ISR now run from the alt ROM w
 
 - [doc docs/LEARNINGS.md §1.3] observed: LEARNINGS 1.3 and BRIEFING C2 #5 already warn that ROM3 is NextZXOS's; I copied Chuckie's hook-range image and PROVEN stood on replays that run Sinclair's ROM. A snapshot with PC in ROM or a BASIC line still to run needs the whole image; `inspect` shows that state and nothing connects the two. Plain builds need it too: `survey`'s plain .nex does not have it. Sharpened in LEARNINGS.
 - [deferred Open: reconsider when a maintainer reviews the pilot] observed: `nextboot.check` compares the state at the snapshot's PC, so a start-up that fails after that PC passes it; only a run in a Next model shows it. A JNext run to gameplay is cheap (under 30 s headless) and caught what 52,185 replayed frames could not; the process has no such step before stage 4.
+- [local: 1.5, a hook that draws in the game's place] demonstrated: a hook that stands for several of the game's instructions changed D and E at GAME OVER, where the game does not read them; only the registers compared on every recording to its end showed it. Compare all of them, and name each exception with the address where the game loads it again.
+- [local: 1.5, a hook in code that runs with interrupts on] demonstrated: a replay ends its frames between two of the game's instructions, never inside a hook, so an interrupt there is not tested by any recording. The scenes give the original an interrupt right before a site and the build the same one at a random place inside its hook.
 
 ## Technique use
 - detect.gameplay-screen-readers: helped: named the question; the lockstep answered it.
 - detect.tracked-unit: helped: one call, one figure, confirmed by the per-event check.
+
+## Lesson use
+- [none: no shared lesson read beyond the picture pack's own page, docs/formats/NXB.md]
 
 ## Friction
 
