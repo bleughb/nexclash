@@ -31,7 +31,8 @@ CMP = tuple(hooklib.CMP)                # every register but R (one LD A,R at AD
 DECISIONS = {'figures': 'player bright red, other riders bright magenta, vehicles bright blue, dust grey; their lines in the colour, the body black',
              'scenery': 'the original', 'depth': 'nearer scenery covers a figure, by the distances the game keeps',
              'pace': 'the original\'s: the time its plots take is waited out', 'outline': 'none'}
-OPTIONS = {'Original colours': (('opt_colour', 1, 0),)}
+OPTIONS = {'Original colours': (('opt_colour', 1, 0),),          # a byte of the hooks' page, or of the game
+           'AY sound': (('local.var.ay', 0xFF, 0),)}
 
 
 def load_profile():
@@ -47,7 +48,10 @@ SITES = (('local.riders.bytes', 0xCD, 'h_r29'), ('local.riders.dots', 0xCD, 'h_r
          ('local.player.dots', 0xC3, 'h_p53'), ('local.extras.dots', 0xC3, 'h_x53'), ('local.scenery.call', 0xCD, 'h_sdist'),
          ('local.scenery.plot', 0xC3, 'h_scn'), ('local.text.a', 0xCD, 'h_text'), ('local.text.b', 0xCD, 'h_text'), ('local.copy.call', 0xCD, 'h_show'), ('local.stage.call', 0xCD, 'h_stage'),
          ('local.over.entry', 0xC3, 'h_over'), ('screen.clear', 0xC3, 'h_clear'), ('local.irq.in', 0xCD, 'h_isr_in'),
-         ('local.irq.out', 0xCD, 'h_isr_out'))
+         ('local.irq.out', 0xCD, 'h_isr_out'), ('local.keys.menu', 0xCD, 'h_keys'), ('local.keys.name.a', 0xCD, 'h_keys'),
+         ('local.keys.name.b', 0xCD, 'h_keys'), ('local.keys.play', 0xCD, 'h_keys'), ('local.keys.steer', 0xCD, 'h_keys'),
+         ('local.keys.wheel', 0xCD, 'h_keys'), ('local.pause.call', 0xCD, 'h_pause'))
+PADS = ('local.any.demo', 'local.any.release', 'local.any.press')       # JR NZ past the pad's read, unless the Kempston is chosen -> JR NZ,+0
 NOP_AFTER = {'local.irq.out': 1}        # POP IY / POP IX are four bytes
 
 
@@ -66,6 +70,8 @@ class Patch(object):
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
         for o in options:
             for name, old, new in OPTIONS[o]:
+                if name not in self.syms:
+                    continue
                 a = self.syms[name] - 0x2000
                 if self.code[a] != old:
                     raise ValueError('an option does not find its byte at %s' % name)
@@ -78,6 +84,10 @@ class Patch(object):
         for name, op, hook in SITES:
             at, to = S(name), self.syms[hook]
             self.sites.append((at, T.expected(name), bytes([op, to & 255, to >> 8]) + b'\0' * NOP_AFTER.get(name, 0)))
+        for name in PADS:
+            self.sites.append((S(name), T.expected(name), b'\x20\0'))
+        for o in options:
+            self.sites += [(S(name), bytes([old]), bytes([new])) for name, old, new in OPTIONS[o] if name not in self.syms]
 
     def writes(self, peek):
         out = []
@@ -145,6 +155,9 @@ class Next(hooklib.NextModel):
                 self.palette[self.pal_at] = self.pal_half << 1 | v & 1
                 self.pal_at, self.pal_half = (self.pal_at + 1) & 255, None
         hooklib.NextModel.nextreg(self, reg, v)
+
+    def read_port(self, regs, port, *_):
+        return 0 if port & 255 == 0x1F else super().read_port(regs, port)        # no pad pressed
 
     def picture(self):
         """What the sprites show: {row: [256 colour numbers]}, the rows with a dot only; 0: nothing there."""
@@ -407,9 +420,9 @@ def without(memory, registers, chance):
     return q
 
 
-# what the game's interrupt routine keeps for itself (the tune's place, the sounds' counters, its way back, its stack): with interrupts these
+# what the game's interrupt routine keeps for itself (the tune's place, the sounds' counters, what it sends to the AY, its way back, its stack): with interrupts these
 # run on with their number, in the original too
-IRQ_VARS = tuple(a for x, y in ((0x643A, 0x643B), (0x6460, 0x6460), (0x6524, 0x6525), (0x6560, 0x6590), (0x67FC, 0x67FC), (0x6817, 0x6837),
+IRQ_VARS = tuple(a for x, y in ((0x643A, 0x643B), (0x6460, 0x6460), (0x6524, 0x6525), (0x6560, 0x6590), (0x67FB, 0x6800), (0x6817, 0x6837),
                                 (0x6852, 0x6852)) for a in range(x, y + 1))
 
 
@@ -635,6 +648,101 @@ def beeper_test(tpl, memory, registers, seed):
     return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), over=False)
 
 
+class Keys(object):
+    """Keys held (row, bit) and a pad's bits, and what goes to the ports."""
+    G, H, Q = (0xFD, 4), (0xBF, 4), (0xFB, 0)
+
+    def __init__(self, keys=(), pad=0):
+        self.keys, self.pad, self.out = tuple(keys), pad, []
+
+    def read_port(self, registers, port, *_):
+        if port & 255 == 0x1F:
+            return self.pad
+        v = 0xFF
+        for row, bit in self.keys if not port & 1 else ():
+            if not port >> 8 & ~row & 0xFF:
+                v &= ~(1 << bit)
+        return v
+
+    def write_port(self, registers, port, value, *_):
+        if port & 0xFF == 0xFE or port in (0xFFFD, 0xBFFD):
+            self.out.append((port, value))
+
+
+def keys_test(tpl, memory, registers):
+    """The six reads of the controls, with every key and every button alone and G and H together; and the pause."""
+    c, rows = Counter(), [255 & ~(1 << i) for i in range(8)]
+    calls = [x for x in SITES if x[2] == 'h_keys']
+    held = [()] + [((r, b),) for r in rows for b in range(5)] + [(Keys.G, Keys.H), (Keys.G, Keys.H, Keys.Q)]
+    for name, _, _ in calls:
+        o, (p, n) = machine(memory, registers), next_from(tpl, memory, registers)
+        for keys, pad in [(k, 0) for k in held] + [(k, 1 << b) for k in ((), held[1], held[-1]) for b in range(8)] + [((), 0x15)]:
+            for m in (o, p):
+                m.set_tracer(Keys(keys, pad if m is p else 0))
+                m.registers[24] = S(name)
+                go(m, (S(name) + 3,))
+            want = o.registers[4] & (0xDF if Keys.G in keys and Keys.H in keys else 0xFF)
+            for bit, to in enumerate((3, 2, 1, 0, 4, None, None, 5)):
+                want |= 1 << to if to is not None and pad >> bit & 1 else 0
+            c['controls'] += 1
+            if p.registers[4] != want or [p.registers[i] for i in (2, 3, 5, 6, 7, 8, 9, 10, 11, 12)] != [o.registers[i] for i in (2, 3, 5, 6, 7, 8, 9, 10, 11, 12)]:
+                c['the controls at %04X!' % S(name)] += 1
+
+    def looks(m, script):
+        """The pause with what is held at each look at the keys; -> how many looks it took"""
+        done = [0]
+
+        def look():
+            done[0] += 1
+            m.set_tracer(Keys(*script[min(done[0], len(script) - 1)]))
+            if done[0] > 40:
+                raise ValueError('the pause does not end')
+        m.set_tracer(Keys(*script[0]))
+        m.registers[24] = S('local.pause.call')
+        go(m, (S('local.pause.call') + 3,), {S('keys.scan'): look})
+        return done[0]
+    none, h, g_h, q = ((), 0), ((Keys.H,), 0), ((Keys.G, Keys.H), 0), ((Keys.Q,), 0)
+    for script, want in (([h, h, h, none, none, q], None), ([none, none, none, h], None), ([g_h], 0), ([h, h, h, g_h], 3), ([h, h, none, g_h], 3),
+                         ([h, h, none, none, ((), 16)], 4), ([((), 128), ((), 128), none, ((), 1)], 3)):
+        if want is None:
+            want = looks(machine(memory, registers), script)
+        c['pauses'] += 1
+        if looks(next_from(tpl, memory, registers)[0], script) != want:
+            c['the pause!'] += 1
+    return c
+
+
+def sound_test(tpl, memory, registers, interrupts=24):
+    """The game's interrupt routine, by the beeper and by the AY chip, while the game runs and while a hook does: the same values to the same ports."""
+    c = Counter()
+    for ay in (0xFF, 0):
+        m = list(memory)
+        m[S('local.var.ay')] = ay
+        r = list(registers)
+        r[26] = 1
+        o, (p, n) = machine(m, r), next_from(tpl, m, r)
+        for k in range(interrupts):
+            sent = []
+            for s in (o, p):
+                if s is p:
+                    s.memory[tpl.patch.syms['v_busy']] = k & 1
+                pc, log = s.registers[24], Keys()
+                s.set_tracer(log)
+                s.registers[26] = 1
+                if not s.accept_interrupt(s.registers, s.memory, pc):
+                    raise ValueError('no interrupt')
+                go(s, (pc,))
+                sent.append(log.out)
+            c['interrupts of the sound'] += 1
+            c['values to the ports, %s' % ('beeper' if ay else 'AY')] += len(sent[0])
+            if sent[0] != sent[1]:
+                c['sound, %s: not the same!' % ('beeper' if ay else 'AY')] += 1
+        m = bytes(m)
+        x = beeper_test(tpl, m, registers, ay)
+        c.update({'sound %02X, %s' % (ay, k): v for k, v in x.items() if k.endswith('!')})
+    return c
+
+
 def unit_tests(patch, first, states, say=None):
     c = Counter()
     c.update(setup_test(patch, first))
@@ -651,6 +759,8 @@ def unit_tests(patch, first, states, say=None):
         c.update({k.replace('update:', 'original colours:'): v for k, v in x.items() if k.endswith('!')})
         c['original colours'] += 1
         c.update(in_a_row(tpl, memory, registers, 6)[0])
+        c.update(sound_test(tpl, memory, registers))
+    c.update(keys_test(tpl, *states[0]))
     return c
 
 

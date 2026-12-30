@@ -7,6 +7,7 @@ player and his dust as hardware sprites in colours of their own, behind what is 
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## New features
+- New feature: A pad works from the title on, whichever controls are chosen
 - New feature: Riders stand out from the mountains
 - New feature: Nearer trees and rocks cover the riders
 
@@ -55,6 +56,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 
 ## Approved defaults
 - Pace: the original's. Colours: on, with the original's black see-through figures as the other choice of the menu's line.
+- Controls: the game's keys and its key menu; a pad (port 0x1F) always works beside them, its Start pauses. G and H together are not the pause (H), so the menu in play opens.
+- Sound: as on a 48K, by the beeper. "AY sound" is one byte (0x7C2F): the engine and the effects by the AY chip, as on a 128K.
 - Later, not built: the hooks wait 75,000 T (median) of 3.5 MHz an update, so a somewhat faster and more even pace ("Enhanced speed") is within reach; the arcade's colours for the riders and painted scenery.
 
 ## Pacing measurement
@@ -65,6 +68,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - The least time to spare in an update: 2,094 T of 3.5 MHz; what runs over is taken off the next.
 
 ## Dependency investigation
+- The build carries Sinclair's ROM (the alt ROM at 0x0000-0x1FFF): the noise is made of the ROM's bytes at 0x0200-0x03FF, which the Next's own ROM need not have.
 - After every update all memory but the figures in the buffer and on the screen is the original's, and every register but R. Left different on purpose: the word the plotter keeps
   SP in (0x7C38), the place pictures are turned in (0x8000-0x80FF), and the plotter's own operands after a covered figure: each is written before it is read (runs of 12 updates in a row are the same).
 - Nothing but the plotter and the copier reads the buffer: no collision depends on it.
@@ -75,7 +79,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   are worked out apart from the hooks: the game's plotter alone on an empty buffer, a flood fill, the distances.
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
 - Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, the original's colours, runs of updates in a row. 10 of 10 planted faults caught.
-- Sound: the interrupt routine's loop always ran at the game's speed.
+- Sound: the interrupt routine's loop always ran at the game's speed. 24 interrupts in a row at each of 12 updates, with the beeper and with the AY: the same values to the same ports.
+- Controls: every key and every button at each of the six reads; the pause with seven scripts of keys (G and H in both orders, a pad).
 
 ## Hardware checklist
 Build: the patch from the NexClash menu.

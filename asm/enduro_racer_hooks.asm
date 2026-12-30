@@ -13,6 +13,8 @@
 ;                                   the empty page), the sprites are made in the pattern half that is not on show, the time the original took
 ;                                   for its plots is waited out, the game copies its buffer, the new sprites are switched on
 ;   h_over h_stage h_clear          the end of play and a new stage: the figures go into the screen as the original leaves them, sprites off
+;   h_keys                          the game's six reads of the controls: a pad works whichever controls are chosen, G and H together are not the pause
+;   h_pause                         the pause: a pad ends it too, and G and H together (nxc's menu in play opens at the next update)
 ;   h_isr_in h_isr_out              the game's interrupt routine makes the engine's sound with a timed loop: always at the game's speed
 ;
 ; The filled shapes are worked out at the start from the player's own copy (`setup`): copies of the pages at 0xC000 and 0xE000 in which each
@@ -1196,6 +1198,60 @@ flush:  ld a,(v_fresh)
         ld (n_fig),a
         ld (v_made),a
         jp commit.off
+
+; ---- the controls. D as the game's own routine leaves it, and the pad's directions and button; its Start is the pause
+h_keys: call SITE_KEYS_READ
+        call menu_keys
+        jr nz,.pad
+        res 5,d
+.pad:   in a,(0x1F)
+        rra
+        jr nc,.l
+        set 3,d
+.l:     rra
+        jr nc,.d
+        set 2,d
+.d:     rra
+        jr nc,.u
+        set 1,d
+.u:     rra
+        jr nc,.f
+        set 0,d
+.f:     rra
+        jr nc,.s
+        set 4,d
+.s:     bit 2,a                                 ; bit 7 of the port
+        ret z
+        set 5,d
+        ret
+menu_keys:                                      ; Z: G and H are both down
+        ld a,0xBF
+        in a,(0xFE)
+        and 0x10
+        ret nz
+        ld a,0xFD
+        in a,(0xFE)
+        and 0x10
+        ret
+; the game's wait at 0x8548 again, with the pad read in every mode, and G and H looked for
+h_pause:
+        call menu_keys
+        ret z
+        call .look
+        jr nz,h_pause
+.up:    call menu_keys
+        ret z
+        call .look
+        jr z,.up
+        ret
+.look:  ld bc,0x9A13                            ; the game's: Z when nothing is pressed
+        call SITE_LOCAL_KEYS_DELAY
+        call SITE_KEYS_SCAN
+        inc a
+        ret nz
+        in a,(0x1F)
+        and 0x1F
+        ret
 
 h_over: call away                               ; keeps every register
         xor a                                   ; the instructions this stands in for
