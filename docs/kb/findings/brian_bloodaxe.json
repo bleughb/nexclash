@@ -1,0 +1,83 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "ink 0 item colours taken as black figures",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L132",
+   "cause": "drawn inside out",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "converter tail at 0x5B00 on bytes the game reads",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L139",
+   "cause": "tail from converter default",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "hook side effects: RAM variables, page code at slot 5, interrupt inside plotter",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L138",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "polling wait with DI lost 1 interrupt in 300",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L136",
+   "cause": "pace clock race",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "wait/pace targets from assumed contention, line rounding, interrupt-counted passes, simulator free time (brian, hobgoblin, nether, nosferatu, robocop_2)",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L135",
+   "cause": "timing taken from simulator or estimate, not measured in emulator",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "brian/fantastic_voyage/video_pool: character or cue ball shown dark white by rule",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L130",
+   "cause": "rule applied without reading the original colour",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "every knight walking left doubled; full replay passed",
+   "state": "counted",
+   "evidence": "games/brian_bloodaxe.md Lessons L133",
+   "cause": "build and model took mirrored picture the same way",
+   "despite": "none"
+  }
+ ]
+}

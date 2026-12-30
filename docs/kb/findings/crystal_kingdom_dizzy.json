@@ -1,0 +1,62 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-22",
+   "by": "later repair",
+   "class": "PICTURE-IDENTITY",
+   "what": "pattern cache signature was plain sum+XOR: two swapped rows matched",
+   "state": "counted",
+   "cause": "order-insensitive key",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "4 recordings and 8 negatives did not hit a collision"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-22",
+   "by": "later repair",
+   "class": "SPEED-NOT-RESTORED",
+   "what": "hooks forced 3.5 MHz on exit",
+   "state": "counted",
+   "cause": "fixed speed written on exit",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verifier did not model NR7"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-30",
+   "by": "later repair",
+   "class": "A-WINDOW",
+   "version": "1.3",
+   "stage": "released",
+   "what": "1.2 left Dizzy and figures over the black screen and title after a game over (120 screen writes under shown sprites)",
+   "state": "counted",
+   "evidence": "games/crystal_kingdom_dizzy.md v1.3",
+   "cause": "game wipes the whole screen at 0xDC09 with no hook to hide sprites",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.2 recordings had no game over; ck_die.rzx added"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.3",
+   "stage": "released",
+   "what": "Dizzy hidden beside a window where the original shows him (a few pixels)",
+   "state": "open",
+   "cause": "box hook hides the whole figure for a window meeting part of it",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "window check did not exist when built"
+   }
+  }
+ ]
+}

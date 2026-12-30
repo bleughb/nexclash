@@ -1,0 +1,115 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "A-COLOUR",
+   "what": "built dark white; the writer keeps the cell's bright bit. Count ink and bright of what it stores before choosing.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "attribute byte 3 without bit 6 ends the record, so five zero bytes a sprite shifted every later sprite. The model showed a wrong colour at the first replay.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the name came from a door in the record's logic; its pictures at 0xC555 show a dog. Draw every picture before naming or colouring a figure.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the survey calls 0xB374 and 0xB322 figure plotters; the first puts the street back from a tile map, the second redraws map cells that hold a vehicle. Warning sign: a \"plotter\" with no mask whose source is a table of tile addresses.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the design put one blank tile under all seven vehicles; two are cyclists whose tiles carry the pavement's pattern: a black strip would have followed them. Found by drawing every block as text first. Warning sign: a block with no empty border and a regular pattern at its edges.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the first build passed its replay but put other tile addresses into the game's map; the divergence check named that as a hook side effect on every pass. Bare ground in the tiles' own pixel bytes needs no hook and leaves the map alone. Cost: one redesign at B2. Warning sign: a verifier that has to leave out a piece of game memory.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the search for LD A,R began after that address. Search all code that runs, and give R back anyway.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "the cut man came back when his next picture was the same; the unit cases showed it. The hide at a new street forgets the cache.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "all sprites went off when play was left and at a flip, and the notes called it a design choice. Seen by playing both builds on an emulator; the replay compared only drawn moments of play. Warning sign: a hide hook where the original clears nothing.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "single-frame presses of 0 stop after the first letter; 13-frame presses 50 frames apart pass, eleven of them reach play at frame 521; holding 8 walks into the traffic, 7 is safe.",
+   "state": "counted",
+   "evidence": "games/trashman.md Lessons",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

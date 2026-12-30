@@ -1,0 +1,42 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-03",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "pace runs diverged at update 3 (RNG left in)",
+   "state": "counted",
+   "evidence": "games/cobra.md Friction L232",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-11",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "version": "1.5",
+   "stage": "released",
+   "what": "hud_safe read IFF with one LD A,I (Enhanced); a clock exit did not give back caller speed",
+   "state": "counted",
+   "cause": "single IFF read can say off when an interrupt is accepted",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no IFF audit existed when 1.4 was built"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "what": "cobra, lunar_jetman: 0x5B00-0x5BFF left as loader leaves it, NEXLOAD warning unread",
+   "state": "counted",
+   "evidence": "games/cobra.md Lessons L227",
+   "cause": "printed warning not read",
+   "despite": "none"
+  }
+ ]
+}

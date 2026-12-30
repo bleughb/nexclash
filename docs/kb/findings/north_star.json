@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-30",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "retries: [local: caption priority] Clipping at the actual caption draw removed all 28 steady-image errors.",
+   "state": "counted",
+   "evidence": "games/north_star.md Friction",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-30",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "only the clears the recordings play were hooked (none quits a game): quit each build and open every menu page.",
+   "state": "counted",
+   "evidence": "games/north_star.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "figures stay on the Redefine Keys screen",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

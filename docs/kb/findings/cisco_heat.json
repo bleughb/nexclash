@@ -1,0 +1,36 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-26",
+   "by": "owner",
+   "class": "GAPS-BY-DRAWING",
+   "version": "1.3",
+   "stage": "released",
+   "what": "player car see-through over road and other cars",
+   "state": "counted",
+   "evidence": "games/cisco_heat.md",
+   "cause": "game ORs the car with no mask and hides it with red cells; 1.2 sprites cover only car pixels",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.2 verify compared the sprite with the car pixels, not the look"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-01",
+   "by": "later repair",
+   "class": "MULTILOAD-PLAN",
+   "version": "1.3",
+   "stage": "released",
+   "what": "clash fix off could not load stages with no tape",
+   "state": "counted",
+   "cause": "tape start had no stage loader",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no delivery check of the fix-off start"
+   }
+  }
+ ]
+}

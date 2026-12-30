@@ -1,0 +1,37 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-22",
+   "by": "check",
+   "class": "SPEED-NOT-RESTORED",
+   "version": "1.1",
+   "stage": "released",
+   "what": "every hook left NR7=0: a speed chosen with F8 was lost",
+   "state": "counted",
+   "cause": "hooks wrote a fixed 3.5 MHz on exit",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify did not enter hooks at other speeds"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-29",
+   "by": "look",
+   "class": "MULTILOAD-PLAN",
+   "version": "1.3",
+   "stage": "released",
+   "fatal": true,
+   "what": "game over waited for a tape the Next does not have",
+   "state": "counted",
+   "evidence": "games/altered_beast.md New feature",
+   "cause": "game reloads from tape at game over; build did not serve it",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "recordings without a game over (ab_walk reaches it); not stated why missed"
+   }
+  }
+ ]
+}

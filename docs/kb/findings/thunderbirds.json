@@ -1,0 +1,126 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "1.0 drew the characters dark white; the original has them bright cyan. 1.2: cyan.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "look",
+   "class": "CHECK-GAP-MISSED",
+   "what": "patterns made between the copy and the attributes put the two 62 lines apart; every check compared finished passes and passed. The verify now times each screen row's first write and the attribute writes against the beam (`exposed`), with a build without the wait as its control.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "it took a frame for passed only when the T count fell, and a copy of 60,000 T with a handler of 9,000 outlasts a frame. Use the replay's own frame count.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "a range scan of the buffer address range mixed the buffer with code in the same span; fixed by naming the bank in the scan and deferring the producer check. Sign: a scan hit with code-looking bytes.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "2 passes in 20,734 (frames 37190 and 37317) had figure bytes wrapped past the right edge into column 0 of the next row (the original game draws them there too). The box-based plane drops them, so those pixels stay in the cell colour, never white or yellow; the screen itself is the original's. Not fixed: a wrapped byte needs a second plane at the left edge with its own colour. The verify ",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "the first full verify passed the replay but the ROM paths check flagged the hook veneers at 0x386E: the 128K ROM 1 keypad code lives there and a sound routine at 0xD880 reads ROM bytes as a noise waveform. A veneer span in the \"free\" 48K ROM area is only free for a game that never reads 0x386E-0x3CFF as data. Fix: the alt ROM image keeps the real ROM 1 bytes there except the 133 veneer b",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the log was sized at 255 entries (a byte counter) from the first 14,000 frames; the whole recording has 560 of 20,884 passes with 256-301 ink stores, and the first full replay died with a byte overflow in the verifier's own model. Fix: 320 entries, the pointer's high byte as the full test, the entry count derived from the pointer. Warning sign: the builder's note \"384 stores max\" counted",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "worked: wrapped head ink (address >= EC00, a head with y=254) is counted not failed: the game's save/restore undoes it and it is outside the window, which the sprite layer clips.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a speed-switching hook per store costs about 26% pace; one 28 MHz window for the pass with K scaling the hooks' own time read +84% on the first replay. Since 1.1 the window's length is counted instead (\"The copy and the beam\"). Warning sign: any code inside a K window that is not the original's.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "the first verify found two real faults the design review missed: attribute writes interleaved with pattern uploads (678 cases: the burst rule) and a later figure's silhouette clearing an earlier figure's ink, leaving stray sprite pixels (13 cases). Fixes: stage the attributes and write them in one burst; AND each logged ink with the final buffer byte; cut slots last-drawn-first so later ",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "0 updates: two JNext runs shared ONE card image.",
+   "state": "counted",
+   "evidence": "games/thunderbirds.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

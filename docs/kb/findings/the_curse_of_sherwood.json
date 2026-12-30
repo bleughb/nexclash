@@ -1,0 +1,115 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "foe3, foe6, small16, small19 white in the original, design cyan/magenta/yellow",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites stay over full-screen text: clears 0x89CC and 0xEECC have no hook",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "plants on creature y and draw 0xF8B3 passed: draws untested",
+   "state": "counted",
+   "cause": "model has its own addresses",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "fatal": true,
+   "what": "door record 0xE92C missing from hooks and sites",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "ready true is not true: the sinking player is composed in play",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "arrow hook 0xFA7B has no picture yet (wrong in 4,549 of 7,430 draws)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "a verifier counted the whole loop at each turn; count a returned-from loop once.",
+   "state": "counted",
+   "evidence": "games/the_curse_of_sherwood.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "DEC B before POP AF changed the copy's F; DJNZ keeps flags.",
+   "state": "counted",
+   "evidence": "games/the_curse_of_sherwood.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "a composer using IY breaks the interrupt's FRAMES count; use the alternate set for a pointer.",
+   "state": "counted",
+   "evidence": "games/the_curse_of_sherwood.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.",
+   "state": "counted",
+   "evidence": "games/the_curse_of_sherwood.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  }
+ ]
+}

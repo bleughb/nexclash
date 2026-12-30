@@ -1,0 +1,72 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L135",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L129",
+   "cause": "short survey window",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L124",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "odd picture address (8 px off); clean cell top line 256 bytes astray at frame 30900",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L131",
+   "cause": "address arithmetic; 20000 frames never hit it",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "marsport released and reset at a key; spindizzy reset on NextZXOS ROM: start in ROM PAUSE",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L134",
+   "cause": "every check used Sinclair ROM",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "figures taken off at colour change; pixels stay 11 frames more",
+   "state": "counted",
+   "evidence": "games/spindizzy.md Lessons L128",
+   "cause": "looked at colours not picture strip",
+   "despite": "none"
+  }
+ ]
+}

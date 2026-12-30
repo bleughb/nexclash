@@ -1,0 +1,182 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "a colour for each CALL site gave Freddy four colours. Count, over the whole recording, which types ever stand in one picture: two that never do, and follow on from each other's place, are one figure in two poses.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "(the sites table reaches sjasmplus as -D names, and sjasmplus replaces the front of a longer name) sites named local.caller.freddy and local.caller.freddy_pose2 gave 'Digit not in base: 0xCEA1_POSE2' because SITE_LOCAL_CALLER_FREDDY replaced the front of the longer name. Renamed the first to freddy_main. Warning sign: one site name being a prefix of another. Cost: one assemble.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "`SCRB >> 8 - SCRA >> 8` in the assembler parses as a shift by a difference (sjasmplus follows C precedence); parenthesise every shift in an expression.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "scripted edits of a CRLF source with LF search strings failed silently (the replace found nothing) and the layout constants stayed on the old addresses: the verify then read an empty list (tiles 0). The module now reads the page layout from the asm's EQU lines, so the two cannot differ.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "controls that replayed the plots without the copier overflowed the list, in the good build too, and counted as caught. Print the reason of every catch.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "assuming the shifted composer is (b and mask) or picture; it is an XOR with the picture, so picture bits outside the mask toggle the background (7 of 37,640 bytes differ from the ink/silhouette model in 400 states).",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the first tile counter treated mask 0xFF as \"empty\" and padded with 0xFF; the real mask bit 1 is the silhouette that is cleared, so padding and the empty test were wrong and early tile totals were inflated. Caught by rendering the images to a sheet and looking at them; render a sample of every size before counting.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the two-image model (ink = zero-background result, black = 0xFF-background clear bits) differs from the original in 12 of 513,856 pixels over 2000 frames, all in plots with x&7 = 2 or 4 (the XOR toggles of picture bits outside the mask, seen before in 400 states). Resolved: next bullet.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "a 20000-frame verify showed 247 pixels differing at four plots (x&7 = 0, widths 2 and 4). The original plot's row advance does not carry into the high byte there: rows that cross a 256-byte boundary of the back buffer land 8 rows higher, above the figure's own rectangle (the buffer then holds a one-frame glitch above the figure that the copier shows on the ULA, identical in the patched b",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-14",
+   "by": "later repair",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "the hooks' page with its variables stood in the alternate ROM only; the released build hung at its first figure after a full verify whose model of the page was RAM.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "rule"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the first B2 verify of the commit and hide hooks showed registers A and F wrong in both: the exit `ld a,123 / call hlib_r_set` lost AF, and B1 had never run these hooks in its verify (a stand-in reset the list). Fixed with push af / pop af around the call. Warning sign: a hook whose verify event is a stand-in. Cost: one verify run.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F14",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the gate's short window (no frame sync, five callers, no interlude) missed the starfield interlude (dots on black), the end ship scene (caller 0xFCBD) and 11 of 16 CALL sites' later behaviour; the claimed free tail at 0x5B00 held up on the whole recording but only by this re-run. Warning sign: a gate line that lists \"N callers reached\" with fewer than the CALL sites a disassembly finds. ",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F15",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "a key of plain byte sums let two tiles meet, and an exception that was too wide hid it in the full verify. Collect every tile of the whole recording and count the keys.",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F16",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "sprites taken off at the clear of the back buffer, and set at the restore after it; both are the wrong moment. Count, for every place that hides or sets sprites, the frames to the next change of the display in the original (one replay with the addresses of clear, copy and restore gives the table).",
+   "state": "counted",
+   "evidence": "games/freddy_hardest.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

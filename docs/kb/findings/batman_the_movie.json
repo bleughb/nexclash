@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the gunmen got a yellow body; they are black in the original and are now drawn as Batman is.",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the look (precheck, twice) found two outline colours round a gun and outline pixels in a belt: light at a part's own top line belongs to the outline when its run ends outside the figure, to the body when it lies between two pieces of the drawing; the pictures of single parts had looked right.",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "the survey named one figure plotter entry (0xDECF) but four more calls enter 3 bytes later (0xDED2); a hook at the first entry would have left level objects on the ULA. Sign: the entry is a conditional jump and nothing else.",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "wrong start file or recording, or recording dropped",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "with the hooks' time simply added the copy began about 5,000 T late, and in single emulator frames the lower scenery was torn in 11 of 701; now the drawers run at 28 MHz and the time won is spent before the copy.",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "the design switched the sprites off at the reveal 0x5F6F, where the original's figures go piece by piece over 64 frames; the build takes sprites off only when the last piece has gone. Found before the first hook by standing still until a life was lost.",
+   "state": "counted",
+   "evidence": "games/batman_the_movie.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-06",
+   "by": "later repair",
+   "class": "SPEED-NOT-RESTORED",
+   "version": "1.2",
+   "stage": "released",
+   "what": "hooks left a fixed 3.5 MHz (F8 choice lost)",
+   "state": "counted",
+   "cause": "fixed speed on exit",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verifier answered NR reads from recorded port input, speeds not varied"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-07",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.3",
+   "stage": "released",
+   "what": "1.2 +1.1% slow, first 20 updates up to +18%",
+   "state": "counted",
+   "evidence": "games/knight_tyme.md Faster Knight conversion",
+   "cause": "image conversions 22 ms each on cache miss",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "within the 2% limit of the time, stretches not gated"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-30",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.6",
+   "stage": "released",
+   "what": "white outline ring removed (owner look)",
+   "state": "counted",
+   "cause": "design default added a ring the original has not",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner taste, no rule then"
+   }
+  }
+ ]
+}

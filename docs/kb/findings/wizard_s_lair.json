@@ -1,0 +1,104 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the figure showed one row above its place; found by printing shown and expected figure as two text grids at the first failing hook (about 3 tool calls)",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "hookdiff reported ghosts (first frame 688) for figures the original draws at the same place beside the rock walls (picture checked: the white figure is on the original's ULA under the sprite); the ring test counts the wall ink around the box. Not a build fault; reported as a toolkit snag.",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the survey's codescan role called 0xDF70 a \"screen copier\" (576 bytes a call) reading a buffer at 0xDF40-0xDF7F; disassembly shows a six-slot XOR figure plotter writing the screen (6 x 96 bytes: erase + draw of 3 x 16), the \"buffer\" being its blank graphic 0xDF3E and the SP-driven row table. Cost: one scan of the buffer range avoided by reading the code first; warning sign: a copier whos",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the plotter keeps the caller's SP in game memory (LD (0x5CB0),SP at 0xDF85) before it points SP at its row table, so a hook that called it from its own stack left a different word at 0x5CB0 (memory compare, every plot call). Fix: h_plot moves the caller's return into the state page, pushes h_after and jumps to the plotter at the caller's SP, then puts the return back.",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "a 4-byte JP over the slot reset's entry 0xBD58 (LD C,6 / LD H,0x5B) put its own loop target 0xBD5A (JR NZ at 0xBD7C) inside the patched bytes; the verify's \"jump into a patched instruction\" caught it at frame 656 of the first 800. Fix: the routine stays unpatched and its three CALL sites (0xB0F0, 0xB1D2, 0xB1F1) call h_reset, which hides and then jumps to it.",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "116 late passes in 8000 frames at three; at one, 414 slot passes without a sprite",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "builds pushed 3 of 484 passes past the frame; the look moments then showed other figures at the same pass count (c, d) and the divergence check called the in-hook interrupt a hook side effect. Evidence: a probe counting the frame of each pass on the plain and sprite builds; with no builds no slip, a build without the hole fill still slipped pass 25. Cost: about 15 tool calls. Warning sig",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "over the whole recording 10457 entries were built and the cache emptied 163 times; fixed by evicting one entry not used this pass.",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/wizard_s_lair.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

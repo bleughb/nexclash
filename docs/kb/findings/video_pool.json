@@ -1,0 +1,61 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/video_pool.md Lessons L97",
+   "cause": "short survey window",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "deferred hide waited for a second half that never came: cue ball 72 frames, taken object 100 frames; verify had an exemption",
+   "state": "counted",
+   "evidence": "games/video_pool.md Lessons L94",
+   "cause": "verify excused the state",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "two runs differ because game reads R: poses, placement, shots (thanatos, rocky, video_pool)",
+   "state": "counted",
+   "evidence": "games/video_pool.md Lessons L100",
+   "cause": "compare runs not aligned on R",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "SPRITE-BUDGET",
+   "what": "one sprite a ball planned; 17x17 with outline needs three",
+   "state": "counted",
+   "evidence": "games/video_pool.md Lessons L98",
+   "cause": "size + outline not added",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "brian/fantastic_voyage/video_pool: character or cue ball shown dark white by rule",
+   "state": "counted",
+   "evidence": "games/video_pool.md Lessons L93",
+   "cause": "rule applied without reading the original colour",
+   "despite": "none"
+  }
+ ]
+}

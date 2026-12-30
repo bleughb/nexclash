@@ -330,7 +330,7 @@ def disk_blocks(path):
         first = e[15] * 16 + e[14]
         data = b''.join(sec.get(first + j, b'') for j in range(e[13]))
         name = e[:8].decode('latin1').strip()
-        out.append({'n': k + 1, 'data': data, 'head': (0 if e[8:9] == b'B' else 3, name, _w(e, 9)), 'kind': 'data', 'end': k})
+        out.append({'n': k + 1, 'data': data, 'head': (0 if e[8:9] == b'B' else 3, name, _w(e, 9)), 'kind': 'data', 'end': k, 'sector': first})
     return out
 
 
@@ -798,8 +798,18 @@ def list_problems(listed, base, notes, records):
                   if re.search(r'(?m)^- %s: (held|served)' % NOTE, notes.get(g, ''))]
 
 
+def named_sectors(said, block):
+    """`- Later parts: served: sectors 630-1637 ...`: a disk file may hold the started program too, which no build keeps as the disk has it; the
+    notes then name the sectors play reads. -> the part of the block's data they cover (b'': none), or all of it where none are named"""
+    named = [(int(a), int(b or a)) for a, b in re.findall(r'\bsectors? (\d+)(?:-(\d+))?', said)]
+    if 'sector' not in block or not named:
+        return block['data']
+    return b''.join(block['data'][256 * k:256 * k + 256] for k in range(len(block['data']) // 256) if any(a <= block['sector'] + k <= b for a, b in named))
+
+
 def build_problem(said, r, tapes, disks, nexes):
-    """The notes' claim against the finished builds: the blocks the state lacks (served), or holds in its other banks (held), lie in each .nex."""
+    """The notes' claim against the finished builds: the blocks the state lacks (served), or holds in its other banks (held), lie in each .nex;
+    of a disk's files the sectors the notes name, whole (named_sectors)."""
     from .saveblocks import nex_banks
     word = said.split(':')[0].strip().lower()
     want = r['missing'] if word == 'served' else r.get('banked', []) if word == 'held' else []
@@ -807,9 +817,13 @@ def build_problem(said, r, tapes, disks, nexes):
         return None
     blocks = [b for p, disk in [(p, 0) for p in tapes] + [(p, 1) for p in disks] if os.path.basename(p) == r.get('source')
               for b in (disk_blocks(p) if disk else tape_blocks(p)) if b['n'] in want]
+    parts = [(b, named_sectors(said, b)) for b in blocks]
+    if blocks and not any(d for _, d in parts):
+        return 'the notes say `- %s: %s`, but these sectors lie in none of the files the start state lacks: %s' % (NOTE, said[:80], _names(blocks))
     for p in nexes:
-        mem = Memory(b''.join(d for _, d in sorted(nex_banks(p)[0].items())))
-        lost = [b for b in blocks if (mem.share(b['data']) or 0) < FOUND]
+        raw = b''.join(d for _, d in sorted(nex_banks(p)[0].items()))
+        mem = Memory(raw)
+        lost = [b for b, d in parts if d and ((mem.share(d) or 0) < FOUND if d == b['data'] else any(d[k:k + 256] not in raw for k in range(0, len(d), 256)))]
         if lost:
             return ('the notes say `- %s: %s`, but %s does not hold these blocks as they are on the %s: %s. Packed in the build: say how it was proved; '
                     'else play ends there' % (NOTE, said[:80], os.path.basename(p), 'disk' if disks and not tapes else 'tape', _names(lost)))
@@ -943,6 +957,21 @@ def _checks():
                 f.write(bytes(nex) + (two if has else three).ljust(0x4000, b'\0'))
             got = build_problem('served: blocks from bank 20', r, [os.path.join(d, 'game.tap')], [], [os.path.join(d, 'made.nex')])
             ck(bool(got) is not has, 'a build that %s the level it says it serves: %s' % ('holds' if has else 'lacks', got))
+        # a disk's file whose first sectors are the started program: the sectors the notes name are looked for, each of them
+        sec = [bytes((k * 7 + j * (k + 3)) & 255 for j in range(256)) for k in range(6)]
+        blk = {'n': 1, 'data': b''.join(sec), 'sector': 40, 'head': (3, 'data', 0), 'kind': 'data', 'end': 0}
+        ck([len(named_sectors(s, blk)) // 256 for s in ('served: from the card', 'served: sectors 42-45 in pages', 'served: sector 41 only', 'served: sectors 90-99 kept')]
+           == [6, 4, 1, 0], 'named_sectors()')
+        old, globals()['disk_blocks'] = disk_blocks, lambda p: [blk]
+        try:
+            for has, note, ok in ((sec[2:], 'served: sectors 42-45 in pages', True), (sec[2:5], 'served: sectors 42-45 in pages', False),
+                                  (sec[2:], 'served: sectors 90-99 in pages', False), ([], 'served: from the card itself', False)):
+                with open(os.path.join(d, 'made.nex'), 'wb') as f:
+                    f.write(bytes(nex) + b''.join(has).ljust(0x4000, b'\0'))
+                got = build_problem(note, dict(r, missing=[1], source='game.trd'), [], [os.path.join(d, 'game.trd')], [os.path.join(d, 'made.nex')])
+                ck(bool(got) is not ok, 'a build and the sectors its notes name (%s): %s' % (note, got))
+        finally:
+            globals()['disk_blocks'] = old
         ck(len(list_problems({'a': 'x', 'b': 'x', 'c': 'x'}, {'a': 'x', 'c': 'x'}, {'c': '- Later parts: served: from bank 20'}, {'a', 'b', 'c'})) == 2 and
            not list_problems({'a': 'x'}, {'a': 'x'}, {}, {'a'}) and len(list_problems({'z': 'x'}, None, {}, {'a'})) == 1, 'the shrink-only list')
         ck('can load more' in player_line(p2 := _file(d, s48())) and not player_line(p2, fed=True) and not player_line(p2, 'auto') and

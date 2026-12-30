@@ -1,0 +1,66 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "board",
+   "class": "A-COLOUR",
+   "version": "1.5",
+   "stage": "released",
+   "what": "Dizzy orange in Enhanced",
+   "state": "counted",
+   "evidence": "games/fantasy_world_dizzy.md v1.5 and Lessons",
+   "cause": "1.3 carried Treasure Island Spec256 colours; 1.4 painting had replaced it",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "colour carried from another game not compared with this original"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "board",
+   "class": "A-WINDOW",
+   "version": "1.5",
+   "stage": "released",
+   "what": "Dizzy vanished for a whole message box",
+   "state": "counted",
+   "evidence": "games/fantasy_world_dizzy.md v1.5",
+   "cause": "box hook switched sprites off until the next plot",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify did not compare the box period with the original picture"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "board",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.5",
+   "stage": "released",
+   "what": "upside-down rooms: Dizzy drawn upright, on the ceiling (player report)",
+   "state": "counted",
+   "evidence": "games/fantasy_world_dizzy.md v1.5",
+   "cause": "plot hook placed sprites as if the row table were plain",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.6",
+   "stage": "released",
+   "what": "a window meeting part of his square hid all of Dizzy; rope frame ignored (left in 1.5). Shipped NXC is 1.5",
+   "state": "open",
+   "evidence": "games/fantasy_world_dizzy.md v1.6",
+   "cause": "rectangle model of the box",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.5 fix modelled the window as rectangles; no window check then"
+   }
+  }
+ ]
+}
