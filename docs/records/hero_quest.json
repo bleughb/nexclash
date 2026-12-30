@@ -382,14 +382,7 @@
   },
   "date": "2026-12-30",
   "accepted": "hero_quest",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour bytes at every patched place: the build writes none",
-   "checked": 5014272,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "a room has one colour: the figure routines write no colour byte"
-  }
+  "via": "registered"
  },
  "mark": {
   "mark": "beta",
