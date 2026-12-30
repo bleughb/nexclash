@@ -37,7 +37,7 @@ sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.p
 from nexclash import alpha  # noqa: E402
 
 QUICK = '2000'                  # frames of the short comparison
-PLAY = 3700                     # frames of play the emulator run covers; at least 3,000 must be play
+PLAY = 4810                     # frames the emulator run covers; in at least 3,000 of them the game must be going on
 LEAST = 3000
 STEP = 37                       # frames between two pictures (tools/playtest.py)
 WINDOW = 10                     # pictures looked at together
@@ -105,7 +105,7 @@ def file_problems(files):
             bad.append('%s: %s: it never goes into the repository' % (rel, why))
             continue
         texts[rel] = data.decode('utf-8', 'replace')
-        if handback.scrub_text(texts[rel]) != texts[rel]:
+        if handback.scrub_text(texts[rel])[1]:
             bad.append('%s: a path of your computer, an e-mail address or a key is in it' % rel)
     return bad + ['%s:%d: %s' % (p, n, why) for _, p, n, why in rulecheck.credit_hits(texts)]
 
@@ -367,13 +367,12 @@ def judge_play(keyed, idle, own, plain):
         return ok, why
     moves = lambda ps, i: any(a != b for a, b in zip(ps[i:i + WINDOW], ps[i + 1:i + WINDOW + 1]))
     wins = list(range(0, len(keyed) - WINDOW, WINDOW))
-    if len(wins) * WINDOW * STEP < LEAST:
-        return False, 'only %d frames of play were seen, %d are needed' % (len(wins) * WINDOW * STEP, LEAST)
     still = [i for i in wins if not moves(keyed, i) and moves(plain, i)]
     if len(still) > 1 or wins[-1] in still:
         return False, 'the build stands still %d frames into play while the original goes on: it hangs or has stopped' % (still[0] * STEP)
-    if sum(moves(keyed, i) for i in wins) * 2 < len(wins):
-        return False, 'nothing moves in more than half of the run, in the original neither: the keys do not play the game'
+    going = sum(moves(keyed, i) for i in wins) * WINDOW * STEP
+    if going < LEAST:
+        return False, 'the game was going on in %d frames only, %d are needed (the original stood still too: the play ended, or the keys do not play it)' % (going, LEAST)
     return True, why
 
 
@@ -526,8 +525,118 @@ def main(argv=None):
     return check(ctx, a.fast)
 
 
+GOOD_NOTES = """# Zed (48K, a made-up game)
+
+## Facts
+- Start state: the title screen
+- Pace start: S
+- Pace keys: O, P, SPACE
+- Player: the ape: sprite, green
+- Enemies: soldiers: sprites, white
+- Routine 0x9000: figure plotter. Evidence: 0x9003 LD (HL),A
+
+## Patch plan
+- Approved: 2026-12-31, yes, green is fine
+
+## Not tested
+- the levels after the second, two players, a real Next
+"""
+
+
 def selfcheck():
-    return ['not written yet']
+    """Every MUST of an alpha broken once is refused, every MAY is let through and named, and a beta stays as it was. -> failures"""
+    import copy
+    import tempfile
+    import marks
+    import runner
+    from nexclash import scout
+    bad = alpha.selfcheck() + scout.selfcheck()
+
+    def want(ok, what):
+        if not ok:
+            bad.append(what)
+    dis = lambda a: 'LD (HL),A' if a == 0x9003 else 'NOP'
+    has = lambda text, word: any(word in x for x in notes_problems(text, dis))
+    want(not notes_problems(GOOD_NOTES, dis), 'good notes refused: %s' % notes_problems(GOOD_NOTES, dis))
+    for old, new, word in (('- Player: the ape: sprite, green', '- Player: the ape: as in the original', 'Player'), ('- Enemies: soldiers: sprites, white\n', '', 'Enemies'),
+                           ('- the levels after the second, two players, a real Next\n', '', 'Not tested'), ('0x9003 LD (HL),A', '0x9004 LD (HL),A', '9004'),
+                           ('- Start state: the title screen\n', '', 'Start state'), ('- Pace start: S\n', '', 'Pace start'), ('- Pace keys: O, P, SPACE\n', '', 'Pace keys'),
+                           ('- Routine 0x9000: figure plotter. Evidence: 0x9003 LD (HL),A\n', '', 'Routine'), ('the title screen', '<where it stands>', 'template')):
+        want(has(GOOD_NOTES.replace(old, new), word), 'notes without %s passed' % word)
+    want(not notes_problems(GOOD_NOTES.replace('soldiers: sprites, white', 'none: a puzzle'), dis), 'a game with no enemies refused')
+    text = b'a line of text\n'
+    for rel, data, ok in (('games/zed.md', text, True), ('games/zed.z80', text, False), ('games/zed.md', b'see C:' + b'\\Users\\pat\\zed\n', False),
+                          ('games/zed.md', b'from https://github.com' + b'/someone/zed-source\n', False),
+                          ('nexclash/zed.py', b'D = bytes.fromhex("' + b'3e07d3fe' * 400 + b'")\n', False)):
+        want(bool(file_problems({rel: data})) != ok, 'file rule: %s %r' % (rel, data[:40]))
+    want(card_problems({'a.asm': ' nop\n rst 8\n'}) and card_problems({'a.asm': 'x: RST $08 ; save\n'}) and not card_problems({'a.asm': '; rst 8\n rst 0x38\n'}), 'card rule')
+    rec = lambda name, mark, md5='m': {'name': name, 'mark': {'mark': mark} if mark else None, 'inputs': {'snapshot': {'md5': md5}}}
+    want(better_problems('zed', 'm', [rec('zed', 'beta', 'x')]) and better_problems('zed', 'm', [rec('old', 'silver')]) and
+         not better_problems('zed', 'm', [rec('zed', 'alpha'), rec('old', 'beta', 'x'), rec('new', None)]), 'an alpha beside a better version')
+
+    n = PLAY // STEP
+    move, still = list(range(n)), [0] * n
+    hang = move[:60] + [59] * (n - 60)
+    own = [True] * n
+    want(judge_play(move, [-1] * n, own, move)[0], 'a good run refused: %s' % (judge_play(move, [-1] * n, own, move),))
+    for what, args in (('a build that hangs in play', (hang, [-1] * n, own, move)), ('no sprites', (move, [-1] * n, [False] * n, move)),
+                       ('keys that do nothing', (move, move, own, move)), ('a still build', (still, still, own, move)),
+                       ('a game that ends early', (hang, [-1] * n, own, hang[:30] + [29] * (n - 30))), ('a short run', (move[:50], [-1] * 50, own[:50], move[:50]))):
+        want(not judge_play(*args)[0], what + ' passed')
+    steps, begin = timeline('S', 'O, P', PLAY)
+    want(steps[0][0] == '' and any(k == 'S' for k, _ in steps) and sum(f for _, f in steps) >= begin + PLAY and any(k == 'P' for k, _ in steps), 'the key plan')
+    want(sum(k == 'S' for k, _ in timeline('S', 'O', PLAY, AGAIN)[0]) > 2, 'the start keys pressed again')
+    fresh = lambda: {'say': {}, 'evidence': {}, 'shown': (1, 100)}
+    want(item_figures(fresh()) and not item_figures(dict(fresh(), shown=(90, 100))), 'sprites on show')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        calls = []
+        ctx = lambda: {'alpha': tmp, 'shown': (9, 9), 'mark': lambda: calls.append('mark') or 'MARK: alpha'}
+        fine = lambda name: (name, lambda c: calls.append(name) or [])
+        said_ = []
+        go = lambda items, slow, fast=False: (calls.clear(), said_.clear(), check(ctx(), fast, said_.append, items, slow))[2]
+        slow = [fine('same game'), fine('plays'), fine('speed')]
+        want(go([fine('notes')], slow) == 0 and calls[-1] == 'mark' and any('OPEN FOR BETA' in x and all(w in x for w in alpha.OPEN.values()) for x in said_), 'a good alpha: %s' % said_)
+        want(go([('notes', lambda c: ['no']), fine('files')], slow) == 1 and calls == ['files'], 'a quick fail must show all quick items and start nothing slow')
+        want(go([fine('notes')], [('same game', lambda c: ['changed'])] + slow[1:]) == 1 and 'mark' not in calls and 'plays' not in calls, 'a changed game got its mark')
+        want(go([fine('notes')], [slow[0], ('plays', lambda c: 1 / 0), slow[2]]) == 1 and 'mark' not in calls, 'an item that crashed passed')
+        want(go([fine('notes')], slow, True) == 0 and 'mark' not in calls, '--fast gave a mark')
+
+        # the mark: only from here, raised by B2 alone, kept by a fault, gone from the rules at beta
+        os.makedirs(os.path.join(tmp, 'docs', 'records'))
+        p = os.path.join(tmp, 'docs', 'records', 'zed.json')
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump({'name': 'zed', 'game': 'Zed', 'engine': 'zed', 'outputs': {'plain': {'file': 'zed.nex', 'md5': '0' * 32}, 'sprites': {'file': 'zed_sprites.nex', 'md5': '1' * 32}}}, f)
+        ev = {'emulator': 'OverSpec', 'frames': 3700, 'compared': 2000}
+        marks.alpha_passed(tmp, 'zed', dict(ev), {'pace': 0.5, 'how': 'x', 'worst': 0.4, 'frames': 9, 'updates': 9}, '2026-01-01')
+        r = marks.load('zed', tmp)
+        want(alpha.shown(r) and not marks.problems(r) and set(alpha.let_off(r)) == set(alpha.OPEN) and marks.alpha_stale(r, tmp) is None, 'the mark of an alpha: %s' % marks.problems(r))
+        want(alpha.title('Zed', r) == '[ALPHA] Zed' and alpha.idle(r) and marks.alpha_stale(dict(r, outputs={'sprites': {'md5': '2' * 32}}), tmp), 'title, six months, another build')
+        for what, k in (('without its emulator run', 'emulator'), ('without its comparison', 'compared')):
+            thin = copy.deepcopy(r)
+            del thin['mark']['history'][-1]['evidence'][k]
+            want(marks.problems(thin), 'an alpha ' + what)
+        marks.stage_passed(tmp, 'zed', 'B2')
+        r = marks.load('zed', tmp)
+        want(marks.level(r) == 'beta' and not alpha.let_off(r) and alpha.title('Zed', r) == 'Zed', 'B2 raises an alpha: %s' % marks.level(r))
+
+        # the runner: a beta run is what it was, an alpha run has its own stages, `grade beta` starts at the first thing left out
+        def cli(folder, *argv):
+            with contextlib.redirect_stdout(io.StringIO()) as so:
+                code = runner.main(['-d', os.path.join(tmp, folder)] + list(argv))
+            return code, so.getvalue(), runner.load(os.path.join(tmp, folder)) or {}
+        slug = 'zedalphatest'
+        plain, same, al = (cli(d, 'init', slug, *g) for d, g in (('b0', ()), ('b1', ('--grade', 'beta')), ('a', ('--grade', 'alpha'))))
+        want('grade' not in plain[2] and {k: v for k, v in plain[2].items() if k != 'started'} == {k: v for k, v in same[2].items() if k != 'started'}, 'a beta run changed')
+        want(al[2].get('grade') == 'alpha' and list(al[2]['attempts']) == ['A0', 'A1', 'AL'], 'an alpha run: %s' % al[2])
+        want(len(cli('a', 'next')[1]) < len(cli('b0', 'next')[1]) and cli('a', 'mode', 'bulk', '--answers', p)[0] == 2, 'an alpha\'s `next`, and no bulk mode')
+        want(cli('b0', 'grade', 'alpha')[0] == 2, 'a beta run taken down to alpha')
+        up = cli('a', 'grade', 'beta')
+        want(up[0] == 0 and 'grade' not in up[2] and up[2]['stage'] == 'A0' and not up[2]['passed'] and list(up[2]['attempts']) == list(runner.STAGES), 'grade beta: %s' % up[1])
+    notes = runner.beta_notes(open(os.path.join(ROOT, *runner.ALPHA_NOTES), encoding='utf-8').read(),
+                              open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8').read())
+    want('not asked' not in notes and not field(notes, 'Approved') and all(x in notes for x in ('## Lessons', '- Decision:', '- Chosen:', '## Facts')), 'the notes of an alpha that goes on to beta')
+    return bad
 
 
 if __name__ == '__main__':

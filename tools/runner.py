@@ -5859,13 +5859,13 @@ def cmd_next(a, stages):
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
             for i, s in enumerate(steps, 1):
-                print('%d. %s' % (i, s.show))
+                print('%d. %s' % (i, s.show.split('   (')[0].split(': ')[0] if lean else s.show))
         except Need as e:
             print('(needs first: %s)' % e)
-        if lean:
+        if lean and st.name == 'A0':                 # said once; the alpha check says it again beside its PASS
             from nexclash import alpha
             print('\nNot asked of an alpha, open for beta: ' + '; '.join(alpha.OPEN.values()))
-        else:
+        elif not lean:
             print('\n## Runner stop rule\nTwo failed attempts at this stage, or two fails with the same failing line, park the game '
               '(check exits 3). Stop at the EXIT line; never start the next stage in this session.\n'
               'Stopping before the EXIT line (stage too hard for this model, session too long) spends no attempt: '

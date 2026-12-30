@@ -375,6 +375,15 @@ Neither the notes' words nor an engine's `COLOURS` / `colour_identity` (what a p
 
 ## Check marks and the beta release
 
+**Alpha**, below beta (owner, 2026-12-31): "It starts, it plays, and the main figures have their own colours. Nobody has checked it
+properly." Made for a person with little to spend: `runner.py init --grade alpha`, three short stages, one command that checks it
+(`python tools/alphacheck.py -d FOLDER`, about five minutes: its items are the list of what an alpha must do). Only that command gives
+the mark. What an alpha is let off is one table, `nexclash/alpha.py` OPEN, and every check that lets it through prints it as "open for
+beta". The player sees `[ALPHA]` before the title and "EXPERIMENTAL - LIKELY BUGGY" first in the description; its PR has the red label
+`mark: alpha` (`marks.py release SLUG --alpha --pr N --apply` prints what it must say). It never replaces a beta or better. After six months
+without a new version the lists say "looking for someone": anyone may take it on. `runner.py -d FOLDER grade beta` goes on to beta: every
+check below, none left out; its B2 pass takes all of this away.
+
 Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 100% (who, date, machine); **silver** a
 whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
 **bronze** a brief test by a person (who, date); **beta** briefly played by machine and automatically tested on more than one emulator of the Next's hardware, up to B2, not B3; no person yet. The record field `mark` keeps a version
