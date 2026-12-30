@@ -1,0 +1,39 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "a 128K game that works from its BASIC program was released on NextZXOS's ROMs and reset at the first key. worked: both of the 128K's ROMs as the build's own",
+   "state": "counted",
+   "evidence": "games/antiquity_jones.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "retries: [local: 1 - the per-record sprite slots failed the first verify (the game depth-sorts whole records); fixed with a record-to-pair map and a swap hook]",
+   "state": "counted",
+   "evidence": "games/antiquity_jones.md Friction",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/antiquity_jones.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

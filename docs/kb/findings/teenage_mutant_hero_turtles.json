@@ -1,0 +1,146 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/teenage_mutant_hero_turtles.md Friction L108",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/teenage_mutant_hero_turtles.md Lessons L99",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "level opening: second E16B call hides this pass's own figure (92EE-930D)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "message text (CEEA, CF10) goes under the sprites",
+   "state": "counted",
+   "cause": "designer did not find it",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "mask from table 0xB300 has no field",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "free: self-copy LDIR 0xE414 marks all memory used",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "colour cannot say the picture's own attribute block",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "DESIGN-LEFT-OUT-DATA",
+   "fatal": true,
+   "what": "small turtle's colour writes at 95E8 left in: green 8x16 box every top-down pass",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "design.json tail 0x5C00-0x5C5F used by the stack; notes say so, data file does not",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "PAPER-FIGURES",
+   "fatal": true,
+   "what": "parts drawn in paper (eye, van window, head) vanished, every check passed",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "colour check against cells only holds on aligned lines",
+   "state": "counted",
+   "evidence": "games/teenage_mutant_hero_turtles.md Lessons L100",
+   "cause": "check assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "patterns paged at slot 1 under the entry stubs",
+   "state": "counted",
+   "evidence": "games/teenage_mutant_hero_turtles.md Lessons L101",
+   "cause": "slot choice",
+   "despite": "none"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "registers called dead: divergence compares; IX lost at drawer exit walked ROM bytes (tmht)",
+   "state": "counted",
+   "evidence": "games/teenage_mutant_hero_turtles.md Lessons L97",
+   "cause": "compared only SP; simulator blind to it",
+   "despite": "none"
+  }
+ ]
+}

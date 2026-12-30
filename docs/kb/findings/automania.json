@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at byte 2 skipped one byte instead of three, so a key sharing a graphic or x with another live key was missed); it was found by the replay, not by the unit cases. Disposition: the unit cases now include keys sharing a graphic, an x or a y with other live keys, erased in another order (",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first full verify (17.5 minutes) PASSED the replay but failed the checks: the negative 'static caller not skipped' broke the first static caller 0xB64F, which the real recording first plots at frame 3209, while the real-recording negatives run only the first 2,500 frames (0 failures, \"missed\"). One full run lost (about 18 minutes). Fix: break the caller 0xB6D4 (first plot at frame 70",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "stage-0 classed 0xBB84/0xBC09 as attribute painters, not figures; reading the code showed they are the player's draw and undraw with its own 0x46 colour. Sign: they call 0xB443 with the player's position. Disposition: the player has a colour of its own, so the colour proposal for Wally keeps yellow.",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the census (rzx_census style) keys are RETURN addresses of the plotter's callers, not the call addresses; the first table of callers was read as call sites and mismatched the disassembly by 3 bytes. Warning sign: a caller address that is the middle of an instruction. Disposition: the sites table names the return address explicitly (static scenery callers 0xB64F, 0xB6D4, 0xB724, 0xB734 ar",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a reader exactly beside the painted rectangle (aligned y) makes the 0x46 count of reads a false alarm where the room colour is also 0x46; the test needs room colour excluded or the neutralised replay above.",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the first design tracked each plot as a toggle (a plot of a live key = erase) and cleared the table only at the play-area clear 0xD1D0, which fires ONCE in the 183,013 frames (frame 261). The game repaints a room through the room draw 0xF31F (cell decoder 0xBFDE, cell plotter 0xBD57) WITHOUT erasing the old figures, about every 1,000 frames, so stale keys piled up: the model's live set g",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the stage-0 note (\"5001 frames\", \"6 unreached callers, GATE CHECK\") and the whole-recording survey (GATE OK, all callers reached) disagreed; the 5,001 was only where the first pass stopped. Warning sign: the note's frame count against RZX_LENGTHS.csv (183,013).",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/automania.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

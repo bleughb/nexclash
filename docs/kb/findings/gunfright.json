@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "retries: [local: menu timing] Short key presses did not leave the menu; retained a sustained press in the recording.",
+   "state": "counted",
+   "evidence": "games/gunfright.md Friction",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

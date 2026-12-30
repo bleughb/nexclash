@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look called calm green a colour the original never shows",
+   "state": "counted",
+   "evidence": "games/chronos.md Friction L89",
+   "cause": "look palette rule",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DRAW-MODEL-WRONG",
+   "fatal": true,
+   "what": "lines 121-127 are a masked strip: design clips at 121 and says nothing is lost (6415 dots)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-PATCH-OVERLAP",
+   "fatal": true,
+   "what": "DFAA: LD A,08 is 2 bytes and DFAF is a loop target (also DFFC/E000)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "draw hooks fire on erase too: the list holds every figure twice",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "flash rule wrong: blank views come from zone fade E119/E0C5, not E905",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "hook on 2-byte instruction before a loop target",
+   "state": "counted",
+   "evidence": "games/chronos.md Lessons L85",
+   "cause": "neighbour entry",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "LEAVING-THE-PART",
+   "fatal": true,
+   "what": "no hook for leaving the loop (DE52, game over)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

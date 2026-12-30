@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "detector accepts() refused snapshot without .machine",
+   "state": "counted",
+   "evidence": "games/soldier_of_fortune_1988_firebird.md Lessons L78",
+   "cause": "tool API",
+   "despite": "rule"
+  }
+ ]
+}

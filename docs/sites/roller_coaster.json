@@ -1,0 +1,262 @@
+{
+ "game": "Roller Coaster (1986)(Elite Systems)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.fig.entry",
+   "addr": "0xAB18",
+   "bytes": "3adca132d6af",
+   "mask": "ffffffffffff",
+   "note": "the figure call: LD A,(width); record 0xAFC8 +0 colour, +2/+4/+5 the new picture, +9/+11/+12 the old. Patched: CALL s_fig"
+  },
+  {
+   "name": "local.fig.paint",
+   "addr": "0xAB36",
+   "bytes": "cd22b52ad1af",
+   "mask": "ffffffffffff",
+   "note": "CALL painter for a figure (HL screen address, E colour, A shift). Patched: CALL s_paint"
+  },
+  {
+   "name": "local.cart.paint",
+   "addr": "0xB575",
+   "bytes": "cd22b51801f1",
+   "mask": "ffffffffffff",
+   "note": "CALL painter for a cart left or in a room. Patched: CALL s_direct"
+  },
+  {
+   "name": "local.rect.paint",
+   "addr": "0xA79A",
+   "bytes": "3a125b083a13",
+   "mask": "ffffffffffff",
+   "note": "the rectangle painter past its size sums (HL bottom right cell, D width, C rows, E colour): a ride's cart and the moving lines. Patched: CALL s_paint"
+  },
+  {
+   "name": "local.bag.take",
+   "addr": "0x9366",
+   "bytes": "cd4096d1e13a",
+   "mask": "ffffffffffff",
+   "note": "CALL the 8 line XOR that takes a bag off (A row, C column, DE picture). Patched: CALL s_bag"
+  },
+  {
+   "name": "local.cart.plot",
+   "addr": "0xB587",
+   "bytes": "cdcfa12a4d8d",
+   "mask": "ffffffffffff",
+   "note": "CALL the XOR plotter for a cart (HL address, A shift, DE picture). Patched: CALL s_cart"
+  },
+  {
+   "name": "local.flash.a",
+   "addr": "0x95D5",
+   "bytes": "cda195e51103",
+   "mask": "ffffffffffff",
+   "note": "CALL the colour swap over the whole screen. Patched: CALL s_flash"
+  },
+  {
+   "name": "local.flash.b",
+   "addr": "0x95E9",
+   "bytes": "cda1953af3af",
+   "mask": "ffffffffffff",
+   "note": "the same, its end. Patched: CALL s_flash"
+  },
+  {
+   "name": "local.over.fill",
+   "addr": "0x8F1E",
+   "bytes": "ddcb569eddcb",
+   "mask": "ffffffffffff",
+   "note": "RES 3,(IX+86) where the game is over, before its fill. Patched: CALL s_over / NOP"
+  },
+  {
+   "name": "local.room.black",
+   "addr": "0xA260",
+   "bytes": "cd3aa1cd10a1",
+   "mask": "ffffffffffff",
+   "note": "CALL the colours to black before a room is cleared. Patched: CALL s_clear"
+  },
+  {
+   "name": "local.loop.pass",
+   "addr": "0x84D3",
+   "bytes": "cd14e6ddcb1c",
+   "mask": "ffffffffffff",
+   "note": "once a pass of the main loop, reached only by the return of the CALL before it. Patched: CALL s_loop"
+  },
+  {
+   "name": "local.step.wait",
+   "addr": "0x899E",
+   "bytes": "fd460f0e0f0d",
+   "mask": "ffffffffffff",
+   "note": "the wait of a step of a jump or a fall (12 callers, each just after the rides' step 0x89E4): LD B,(IY+15). Patched: CALL s_step"
+  },
+  {
+   "name": "local.jump.start",
+   "addr": "0x8CBA",
+   "bytes": "fd3617023a16",
+   "mask": "ffffffffffff",
+   "note": "the head of a jump's loop, reached from the main loop after its rides' step with no pass between: LD (IY+23),2. Patched: CALL s_loop / NOP"
+  },
+  {
+   "name": "local.splash.plot",
+   "addr": "0x8ECE",
+   "bytes": "cdcca121b004",
+   "mask": "ffffffffffff",
+   "note": "CALL the plotter for the death splash. Patched: CALL s_splash"
+  },
+  {
+   "name": "local.paint.routine",
+   "addr": "0xB522",
+   "bytes": "cdf0b43a125b",
+   "mask": "ffffffffffff",
+   "note": "the attribute painter: the game's own, called on"
+  },
+  {
+   "name": "local.bag.routine",
+   "addr": "0x9640",
+   "bytes": "f5e6070f0f0f",
+   "mask": "ffffffffffff",
+   "note": "the 8 line XOR: the game's own, called on"
+  },
+  {
+   "name": "local.plot.routine",
+   "addr": "0xA1CF",
+   "bytes": "fe04f2ccb0e5",
+   "mask": "ffffffffffff",
+   "note": "the XOR plotter: the game's own, called on"
+  },
+  {
+   "name": "local.flash.swap",
+   "addr": "0x95A1",
+   "bytes": "e5c5f5210058",
+   "mask": "ffffffffffff",
+   "note": "the colour swap: the game's own, called on"
+  },
+  {
+   "name": "local.black.routine",
+   "addr": "0xA13A",
+   "bytes": "113e5a213f5a",
+   "mask": "ffffffffffff",
+   "note": "colours to black: the game's own, called on"
+  },
+  {
+   "name": "local.loop.read",
+   "addr": "0xE614",
+   "bytes": "011f00ed7816",
+   "mask": "ffffffffffff",
+   "note": "the joystick read of a pass: the game's own, called on",
+   "bank": 0
+  },
+  {
+   "name": "local.splash.routine",
+   "addr": "0xA1CC",
+   "bytes": "cdb022fe04f2",
+   "mask": "ffffffffffff",
+   "note": "plotter by dot position: the game's own, called on"
+  },
+  {
+   "name": "local.back.pig.a",
+   "addr": "0xA9C6",
+   "bytes": "ddcb6556c0dd",
+   "mask": "ffffffffffff",
+   "note": "return of a figure call of the pig"
+  },
+  {
+   "name": "local.back.pig.b",
+   "addr": "0xA1A9",
+   "bytes": "ddcb6556c0dd",
+   "mask": "ffffffffffff",
+   "note": "the same, another"
+  },
+  {
+   "name": "local.back.pig.c",
+   "addr": "0xA640",
+   "bytes": "18383a3ab0dd",
+   "mask": "ffffffffffff",
+   "note": "the same, a third"
+  },
+  {
+   "name": "local.back.player",
+   "addr": "0xA42E",
+   "bytes": "cdb4843a0d5b",
+   "mask": "ffffffffffff",
+   "note": "return of the player's figure call"
+  },
+  {
+   "name": "local.back.cart",
+   "addr": "0x901B",
+   "bytes": "cd6b95c3718e",
+   "mask": "ffffffffffff",
+   "note": "return of the cart's figure call"
+  },
+  {
+   "name": "local.back.rect",
+   "addr": "0x9628",
+   "bytes": "21f09b11c8af",
+   "mask": "ffffffffffff",
+   "note": "return of the rectangle painter's call in a cart's move (0x9600: the colours under the old place put back by 0xA7F8, those under the new one saved by 0x9F60, then painted)"
+  },
+  {
+   "name": "local.under.load",
+   "addr": "0x9610",
+   "bytes": "11368df5d5",
+   "mask": "ffffffffff",
+   "note": "LD DE,the game's own store of the colours under a moving cart (saved by 0x9F60: three cells a row from the bottom right one leftwards, rows upwards; put back by 0xA7F8, 0x0E left alone)"
+  },
+  {
+   "name": "local.var.width",
+   "addr": "0xA1DC",
+   "bytes": "0167e5d91ac1c54f",
+   "mask": "ffffffffffffffff",
+   "note": "bytes of the picture"
+  },
+  {
+   "name": "local.var.lines",
+   "addr": "0xA1D8",
+   "bytes": "052e00060167e5d9",
+   "mask": "ffffffffffffffff",
+   "note": "its lines"
+  },
+  {
+   "name": "local.var.protect",
+   "addr": "0x5B12",
+   "bytes": "410e513800010308",
+   "mask": "ffffffffffffffff",
+   "note": "two colours the painter leaves"
+  },
+  {
+   "name": "local.var.player.colour",
+   "addr": "0x5B0D",
+   "bytes": "06a0014701410e51",
+   "mask": "ffffffffffffffff",
+   "note": "the player's colour byte"
+  },
+  {
+   "name": "local.var.cart.colour",
+   "addr": "0x5B25",
+   "bytes": "4201000001080101",
+   "mask": "ffffffffffffffff",
+   "note": "the ride's colour byte"
+  },
+  {
+   "name": "local.pics.death.first",
+   "addr": "0xB9D8",
+   "bytes": "008001400a280140",
+   "mask": "ffffffffffffffff",
+   "note": "the death splash's pictures from here"
+  },
+  {
+   "name": "local.pics.death.end",
+   "addr": "0xBA78",
+   "bytes": "000180000004a000",
+   "mask": "ffffffffffffffff",
+   "note": "to here"
+  },
+  {
+   "name": "local.pics.pig.solid",
+   "addr": "0xE16C",
+   "bytes": "1e7ff03ffffc3fff",
+   "mask": "ffffffffffffffff",
+   "note": "the pig picture that is solid in its own colour",
+   "bank": 0
+  }
+ ]
+}

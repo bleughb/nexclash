@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/dan_dare_ii_mekon_s_revenge.md Friction L115",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/dan_dare_ii_mekon_s_revenge.md Lessons L109",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  }
+ ]
+}

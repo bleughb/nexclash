@@ -1,0 +1,467 @@
+{
+ "note": "Classes of fault (nexclash/findings.py says what each field means). Maintainers write this file; a game that meets a new class defines it in its own finding (\"new_class\").",
+ "classes": {
+  "A-COLOUR": {
+   "means": "a figure or a part of it has not the original's own or the chosen colour",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "compare each figure's colour, kind by kind and state by state, with the original's own on the shown screen"
+   }
+  },
+  "A-WINDOW": {
+   "means": "a sprite stays on, or is taken off, at a clear, window, text, death or level change",
+   "enforced_by": [
+    {
+     "by": "nexclash/standcheck.py",
+     "since": "2026-12-30",
+     "state": "warning",
+     "proof": "finds five figures left over the text window in Finders Keepers 1.1, quiet on 1.2; the bat over the black panel in Arkanoid Revenge of Doh before its repair",
+     "good": 47,
+     "false": 2,
+     "strict_from": "2027-01-15"
+    },
+    {
+     "by": "nexclash/designstep_wipes.py",
+     "since": "2026-12-30",
+     "state": "warning",
+     "proof": "names both clears the design of The Curse of Sherwood had missed, one of them never reached by the recording",
+     "good": 0,
+     "false": 0,
+     "strict_from": "2027-01-15"
+    }
+   ]
+  },
+  "BUILD-CODE-SLIP": {
+   "means": "a slip in the build's own code",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "count which slips the unit cases of a hook miss (CPU speeds, an interrupt inside) and add those cases"
+   }
+  },
+  "CHECK-GAP-MISSED": {
+   "means": "a check passes a fault: it did not look there, or shares the build's own rule",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "a planted fault for each miss, in the self-check"
+   }
+  },
+  "CHECK-SLOW": {
+   "means": "a check runs for hours where minutes would have shown the fault",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "the design check stops after the short steps since 2026-12-31; still to do: keep each step's result by the digest of its files and design parts, so that a repair runs only what it touches"
+   }
+  },
+  "CHECK-WRONG": {
+   "means": "a check stops, crashes, faults a right design or cannot express the case",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "a right made-up case for each wrong refusal, in the self-check of the check it concerns"
+   }
+  },
+  "DESIGN-DATA-WRONG": {
+   "means": "a routine, table, address or format in the design is not what it is said to be",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "ask each address of the design of the replay: is it reached, and does it hold what the design says"
+   }
+  },
+  "DESIGN-LEFT-OUT-DATA": {
+   "means": "something the build needs is not stated (bank, buffer, option)",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "require fields for banks, buffers, Layer 2 on/off and options, faulting an empty one the route needs"
+   }
+  },
+  "DESIGN-LEFT-OUT-KINDS": {
+   "means": "moving pictures, kinds or a screen writer missing from the design",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_writers.py",
+     "since": "2026-12-31",
+     "state": "warning",
+     "proof": "names the call of a countdown no recording ran, in a design that had left it out",
+     "good": 0,
+     "false": 0,
+     "strict_from": "2027-01-15"
+    }
+   ]
+  },
+  "DRAW-MODEL-WRONG": {
+   "means": "the original's place, clip, mask, order or overlap of a figure was modelled wrong",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "compare the figures with the shown screen, not the buffer, at every edge and in forced states"
+   }
+  },
+  "FIGURE-COLOUR-ON-SAME": {
+   "means": "figure or outline colour equals the ground",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "count per map or room, not on average, the figure dots on a paper of the same colour"
+   }
+  },
+  "FREE-IN-SAVE-BLOCK": {
+   "means": "range or tail inside a block the game loads or saves",
+   "enforced_by": [
+    {
+     "by": "nexclash/saveblocks.py",
+     "since": "2026-12-30",
+     "state": "strict"
+    }
+   ]
+  },
+  "FREE-NOT-FREE": {
+   "means": "range or tail called free holds live data or code",
+   "enforced_by": [
+    {
+     "by": "nexclash/wholescan.py",
+     "since": "2026-12-24",
+     "state": "strict"
+    }
+   ]
+  },
+  "FRONT-SCENERY": {
+   "means": "scenery or text drawn over a figure, the sprite lies in front",
+   "enforced_by": [
+    {
+     "by": "nexclash/hiddendots.py",
+     "since": "2026-12-30",
+     "state": "strict"
+    }
+   ]
+  },
+  "GAPS-BY-DRAWING": {
+   "means": "see-through gaps filled, or body left open",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_gaps.py",
+     "since": "2026-12-31",
+     "state": "strict",
+     "proof": "fails the Hero Quest 1.0 design; its list holds all 158 places the 1.1 repair opened; passes with 1.1's answers",
+     "good": 1,
+     "false": 0
+    }
+   ]
+  },
+  "HOOK-PAGE": {
+   "means": "hook code, data or a page stands where the machine or the game takes it away",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "require for each hook the address of its code and state, and fault paged, ROM or unwritable places"
+   }
+  },
+  "HOOK-PATCH-OVERLAP": {
+   "means": "patch covers a jump or loop target, or the next instruction used elsewhere",
+   "enforced_by": [
+    {
+     "by": "nexclash/loopcheck.py",
+     "since": "2026-12-21",
+     "state": "strict"
+    }
+   ]
+  },
+  "HOOK-REGS": {
+   "means": "live registers, flags, R or interrupt state not kept behind a hook",
+   "enforced_by": [
+    {
+     "by": "nexclash/divergence.py",
+     "since": "2026-12-21",
+     "state": "strict"
+    },
+    {
+     "by": "nexclash/liveness.py",
+     "since": "2026-12-29",
+     "state": "strict"
+    }
+   ]
+  },
+  "HOOK-SITE-WRONG": {
+   "means": "hook at the wrong place, moment or condition",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "run the planned hook addresses themselves in the replay and compare what they record (picture, position, count) with what the original then draws"
+   }
+  },
+  "HOOKS-NOT-WRITTEN": {
+   "means": "hooks not written (see its findings)",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "find out what a check of this class could test"
+   }
+  },
+  "INPUT-WRONG": {
+   "means": "start file, tape or release is not the one proven",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "compare the hook sites and code of the named release, start file and recording byte for byte"
+   }
+  },
+  "INTERRUPTS": {
+   "means": "an interrupt lost, moved, or its state not kept",
+   "enforced_by": [
+    {
+     "by": "nexclash.hooklib.iff_audit",
+     "since": "2026-11-04",
+     "state": "strict"
+    }
+   ]
+  },
+  "L2-TRANSPARENT": {
+   "means": "a palette colour equal to a layer's transparent index",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "a static check of each palette for the transparent index 0xE3"
+   }
+  },
+  "LEAVING-THE-PART": {
+   "means": "ways out of the part that no recording reaches are unchecked",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_leaving.py",
+     "since": "2026-12-31",
+     "state": "strict",
+     "proof": "cannot say on a recording cut 22 frames before the part's end; passes on the longer one",
+     "good": 1,
+     "false": 0
+    }
+   ]
+  },
+  "LISTED-FROM-A-WINDOW": {
+   "means": "pictures, states or values listed only from what one recording showed",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "walk the picture and state tables from the code and name the entries no recording draws"
+   }
+  },
+  "MULTILOAD-PLAN": {
+   "means": "later loads not served, or they wipe the hooks",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "list every tape or disk load call reached in the code and demand for each the served block and the re-patch"
+   }
+  },
+  "OUTLINE-RULE": {
+   "means": "outline missing, doubled or wrong",
+   "enforced_by": [
+    {
+     "by": "nexclash/lookcheck.py",
+     "since": "2026-12-28",
+     "state": "strict"
+    }
+   ]
+  },
+  "PACE-TOO-FAST": {
+   "means": "would run faster than the original",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "compare removed with added T per pass and fault a design with no hold where passes run without HALT"
+   }
+  },
+  "PACE-UNDER-FLOOR": {
+   "means": "the build would run under the pace floor, or its time was estimated and not measured",
+   "enforced_by": [
+    {
+     "by": "nexclash/looppace.py",
+     "since": "2026-12-27",
+     "state": "strict"
+    },
+    {
+     "by": "tools/speedtest.py",
+     "since": "2026-12-24",
+     "state": "strict"
+    }
+   ]
+  },
+  "PAPER-FIGURES": {
+   "means": "parts drawn in paper lost",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "count paper dots of figure cells whose paper differs from the scenery's, and demand that the design shows them"
+   }
+  },
+  "PICTURE-IDENTITY": {
+   "means": "picture or cache key does not identify the picture",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_compared.py",
+     "since": "2026-12-31",
+     "state": "warning",
+     "proof": "asks each proof whether it compares the picture and its dots; one design's proof compared places and mirrors only and passed",
+     "good": 0,
+     "false": 0,
+     "strict_from": "2027-01-15"
+    }
+   ]
+  },
+  "PORT-7FFD-IN-PASS": {
+   "means": "a write to port 0x7FFD takes the hook page away",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_paging.py",
+     "since": "2026-12-31",
+     "state": "strict",
+     "proof": "three 128K designs fail as they were (hook page in slot 1); two pass once repaired (interrupts off while mapped, the alternate ROM image)",
+     "good": 2,
+     "false": 0
+    }
+   ]
+  },
+  "PORT-LOWBYTE": {
+   "means": "the game's own OUT reaches a port of the Next",
+   "enforced_by": [
+    {
+     "by": "nexclash/nextports.py",
+     "since": "2026-12-29",
+     "state": "strict"
+    }
+   ]
+  },
+  "REGISTER-RESET-RELIANCE": {
+   "means": "the build relies on a Next register's reset value",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "a static check: each Next register a hook relies on is written by the start-up"
+   }
+  },
+  "ROM-PATHS-EARLY": {
+   "means": "the Next's ROM differs where the game reads or runs it",
+   "enforced_by": [
+    {
+     "by": "nexclash/rom48.py",
+     "since": "2026-12-30",
+     "state": "strict"
+    }
+   ]
+  },
+  "SHOWN-AT-THE-WRONG-MOMENT": {
+   "means": "sprite and picture change in different frames",
+   "enforced_by": [
+    {
+     "by": "nexclash/windowcheck.py",
+     "since": "2026-12-26",
+     "state": "strict"
+    },
+    {
+     "by": "nexclash/roomshown.py",
+     "since": "2026-12-30",
+     "state": "strict"
+    },
+    {
+     "by": "nexclash/beamcheck.py",
+     "since": "2026-12-28",
+     "state": "warning",
+     "strict_from": "2027-01-31"
+    }
+   ]
+  },
+  "SPEED-NOT-RESTORED": {
+   "means": "a hook leaves another CPU speed than it found",
+   "enforced_by": [
+    {
+     "by": "nexclash.hooklib.speed_audit",
+     "since": "2026-11-04",
+     "state": "strict"
+    }
+   ]
+  },
+  "SPRITE-BUDGET": {
+   "means": "more patterns or sprites than fit",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_budget.py",
+     "since": "2026-12-31",
+     "state": "warning",
+     "proof": "fails a design that kept 223 patterns at 4 bits, as entered by hand",
+     "good": 0,
+     "false": 0,
+     "strict_from": "2027-01-15"
+    }
+   ]
+  },
+  "SPRITES-ONLY-IN-THE-MAIN-LOOP": {
+   "means": "the sprites are refreshed in the main loop only and stand still in the game's other loops",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "a shared check over the recording: how many figure moves pass before the sprites are put again, in every loop"
+   }
+  },
+  "START-KEYS": {
+   "means": "the start keys do not lead into play",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_start.py",
+     "since": "2026-12-27",
+     "state": "strict"
+    }
+   ]
+  },
+  "TAIL-OVER-SETUP": {
+   "means": "start-up tail on set-up code, pictures or a buffer",
+   "enforced_by": [
+    {
+     "by": "nexclash/tailplace.py",
+     "since": "2026-12-07",
+     "state": "strict"
+    }
+   ]
+  },
+  "TAIL-PUT-BACK": {
+   "means": "a design cannot say that its start-up tail puts the game's own bytes back before the game runs",
+   "enforced_by": [
+    {
+     "by": "nexclash/designsteps.py",
+     "since": "2026-12-31",
+     "state": "strict",
+     "proof": "runs the build's own boot: Pyracurse's range passes on three builds, a range beside its tail and planted bytes left behind are faults",
+     "good": 1,
+     "false": 0
+    }
+   ]
+  },
+  "TOOL-WRONG": {
+   "means": "a toolkit command misleads, stops or is missing",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "the [repair: ..] tags of the notes, listed by knowledge.py repairs, are worked off before each release"
+   }
+  },
+  "TRAINER-BUG": {
+   "means": "a trainer or start option breaks the game",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "start each trainer and option once and look for play"
+   }
+  },
+  "TWO-GROUNDS": {
+   "means": "one choice for a figure over different papers",
+   "task": {
+    "date": "2026-12-31",
+    "owner": "toolkit maintainers",
+    "what": "find moments where one figure's cells have different papers or BRIGHT and check each line dot is visible cell by cell"
+   }
+  }
+ }
+}

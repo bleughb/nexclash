@@ -1,0 +1,179 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "negative controls never caught or wrongly declared unreached (dun_darach, marsport, three_weeks)",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L95",
+   "cause": "control chosen without reading the path",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "x 248 up at left edge; figure 1 px past edge; column 255 parked (marsport, zombie)",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L88",
+   "cause": "quick run had no such object",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "later repair",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "marsport stubs on channel table / BASIC line 0x5CCB; build stopped in ROM error while verifies passed",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L91",
+   "cause": "A0/A1 'never touched'; recording starts from another snapshot than .z80",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "what": "figure not distinguishable from the door behind it (B2 build, before release as 1.0)",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons",
+   "cause": "game masks have no outline",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "B2 solid-figure checks all passed"
+   }
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "dry run used stale out/ build",
+   "state": "counted",
+   "evidence": "games/marsport.md Friction L111",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.1",
+   "stage": "released",
+   "what": "second creature cut pieces from the first",
+   "state": "counted",
+   "evidence": "games/marsport.md Design changes, The ROM under it",
+   "cause": "graphics mirrored in place between draw and show; commit read them through noted addresses",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "two creatures facing each other never on an inspected frame"
+   }
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.1",
+   "stage": "released",
+   "what": "outline cut the pillar; occlusion from buffer bits",
+   "state": "counted",
+   "evidence": "games/marsport.md Design changes",
+   "cause": "black pillar pixel and figure pixel are the same bit; outline has none",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "B2 verify used the same buffer bits"
+   }
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-24",
+   "by": "board",
+   "class": "ROM-PATHS-EARLY",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "1.0 reset at the first key on a Next",
+   "state": "counted",
+   "evidence": "games/marsport.md The ROM under it",
+   "cause": "snapshot in BASIC PAUSE returns to 0x1B76 where NextZXOS ROM holds filler; its interrupt calls 0x386E in the hook page slot",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 started on the Sinclair ROM model only; beta after B2, no board"
+   }
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "marsport released and reset at a key; spindizzy reset on NextZXOS ROM: start in ROM PAUSE",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L101",
+   "cause": "every check used Sinclair ROM",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "version": "1.1",
+   "stage": "released",
+   "what": "old pose over new picture for two frames",
+   "state": "counted",
+   "evidence": "games/marsport.md Design changes",
+   "cause": "commit after copy longer than the rest of the frame",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "not compared per video frame"
+   }
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-25",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "graphics turned round in place",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L102",
+   "cause": "address valid till next draw",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.2",
+   "stage": "released",
+   "what": "1.1 player dark white, original black",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons",
+   "cause": "colour rule applied to a figure with its own colour",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "rule passed every check"
+   }
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "palette check could only fail/see nothing (Z80N bound at model creation)",
+   "state": "counted",
+   "evidence": "games/marsport.md Lessons L86",
+   "cause": "model API",
+   "despite": "none"
+  }
+ ]
+}

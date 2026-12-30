@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "B1 the first model read the graphics address through the drawer's LD DE,nn operand as if it were LD DE,(nn), so every sprite pixel failed while registers and memory matched; cost one 300-frame auto run; warning sign: 'sprite pixels' failures with matching attributes. The operand is the table itself (LD HL,(GFXS) in the hooks loads it).",
+   "state": "counted",
+   "evidence": "games/deathchase_1983_micromega_16k.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "B1 the scan of screen readers over the machine recording missed the shot test 0x682C because the machine never fired; the reader that makes screen.gameplay_reads_figure_pixels true was found only by reading the code after each hit branch; cost none (found before the build); warning sign: a recording whose fire key is never pressed.",
+   "state": "counted",
+   "evidence": "games/deathchase_1983_micromega_16k.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "B2 the first build ran h_bpost at the caller's speed: 17,362 T per bike draw, two draws in a forest pass of about 350,000 T, about 10 percent of the pass; fixed by HLIB_SPEED_IN_SP / OUT_SP around h_bpost (alt ROM hooks have no RAM latch); cost one rebuild; warning sign: hook T per call above a few percent of the pass it sits in.",
+   "state": "counted",
+   "evidence": "games/deathchase_1983_micromega_16k.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "B2 the first pass hook sat at the pass entry and pushed its own return address, so the hook's code ran again only after the whole pass (about 350,000 T) returned into it; the toolkit's pace meter counts that as one hook entry and failed (KeyError in pacerun.run when its warm-up clear fell inside it); fixed by hooking the pass's only exit (local.pass.end: JP NZ,loop / RET) instead; cost o",
+   "state": "counted",
+   "evidence": "games/deathchase_1983_micromega_16k.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "B2 mkrecord's rebuild runs auto with no recording; the first auto ran its unit cases anyway and failed on 'no captured states'; auto now builds and boot-checks only when no recording is given.",
+   "state": "counted",
+   "evidence": "games/deathchase_1983_micromega_16k.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "A-WINDOW",
+   "what": "figures switched off under boxes/bonus/game over, and colour wipe effect (gyroscope, impossaball)",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L131",
+   "cause": "hide places not compared with what original draws after",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail/hook place on title picture, tune, menu text, key-definition code, loaded-and-read bytes (gauntlet3, gyroscope, impossaball, operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L134",
+   "cause": "untouched in the looked-at window or front end only; bytes not looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hooks covered other bytes: jumps into the middle, JP over next instruction, loop's own jump (contact_sam, impossaball, pinball)",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L133",
+   "cause": "hook longer than the instruction/flow not read",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "sprites written while beam is in the picture: border assumed after HALT; before copy; room colour wipe (gyroscope, impossaball, nosferatu 14 of 53 room changes)",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L130",
+   "cause": "beam position assumed; check at hook return never sees beam",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "A-COLOUR",
+   "what": "ball colour read on level 1 only",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L126",
+   "cause": "one close-up",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "survey said no frame pacing; one HALT every pass",
+   "state": "counted",
+   "evidence": "games/impossaball.md Lessons L128",
+   "cause": "INTERRUPTS MOSTLY OFF warning misleading",
+   "despite": "none"
+  }
+ ]
+}

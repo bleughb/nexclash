@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Lessons L104",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys never reached play on emulator or survey (denizen, hudson_hawk, terramex, zombie, zynaps)",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Lessons L103",
+   "cause": "menu polls between notes / waits release / simulator holds default keys",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "128K survey crash on SkoolKit paged memory slice (hudson_hawk, preliminary_monty, terramex)",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Lessons L108",
+   "cause": "toolkit; each game worked round outside the checkout",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "beta 1 sampled cell colour under figure; sprites changed colour on a real Next (hudson_hawk, terramex); released betas",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Lessons L95",
+   "cause": "screen read at run time; simulator stills matched the original",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "one-pixel holes in masks",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Lessons L99",
+   "cause": "masks never scanned",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "snapshot-code check by hand",
+   "state": "counted",
+   "evidence": "games/hudson_hawk.md Friction L117",
+   "cause": "missing step",
+   "despite": "rule"
+  }
+ ]
+}

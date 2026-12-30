@@ -1,0 +1,104 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "hooking both the window frame and the window clear: the clear's box is the frame's less its border, so the second hook cut again for nothing",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "masking with the newest window only: menus stack (0,0-23,10 then 0,0-23,5 with no restore between), the second upload showed him through the first window. The mask must add up: two state bytes, cleared at his plot. A unit case with a second window and a negative control (earlier cells forgotten) catch it",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "the default hook origin 0x386E for a game whose interrupt vector is read from the ROM (I = 0x39): the alt-ROM image must keep 0x39FF / 0x3A00 as 0xFF, so the hooks start at 0x3A01",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "20000 quick frames as proof of the frame-end check: the full run failed on the end sequence (the ROM's PLOT with OVER 1 draws 50 points over him, and an LDIR clears the screen just before his plot there). Both were faults of my screen model, not of the build; cost one full run (70 minutes). Warning sign: two callers of the plotter (0x81E9, 0x6A1A side) never ran in the quick range",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "\"hide at every scenery block, show at the next plot\": the room builder draws the Knight first and the scenery after, so he stayed hidden (grey on the ULA) until he moved. A check at the plot's return cannot see it: only a check of the picture each frame leaves does",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "patch.xor-overlay-keep-ula on a plotter that takes about half a frame (30000 to 39000 T a plot, back to back): the sprite changes at once, the ULA image under it line by line, so a grey Knight showed beside the sprite in the emulator (jump frames). Every check at the plot's return passed. Cure: his pixels never reach the screen (the ten stores became compares of the same length and T)",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "taking a figure's sprites as valid until its next plot. Other writers (room scenery, window frame and clear, text) replace the figure's pixels without going through its plotter; the sprites then show a figure the screen no longer has. Found only by tracking the figure's XOR layer per byte and counting foreign writes over it",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "`mkrecord.py SPEC REF` without `--views` in a release zip: the self-test reports the three generated views out of date and no record is written; `--views` is needed although the B2 page says to leave them",
+   "state": "counted",
+   "evidence": "games/spellbound_48k.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

@@ -31,7 +31,7 @@ recording of the first part does not show it. `python -m nexclash.laterparts STA
 `held in memory`, `NOT held: <blocks, bytes>` or `cannot tell: <why>`; A0's check runs it on the inputs given. NOT held with a cure
 (the same tape loaded as a 128K machine holds them) fails A0: run the command it prints, `init` with that start. Without a cure the
 design serves them from memory (tapeset, diskset, sdsave.EngineTape): `- Later parts: served: <how>`; the precheck looks for those
-blocks in the finished build. `cannot tell` is a WARN: a tape beside the snapshot mostly settles it. A tape patch whose own banks go
+blocks in the finished build (a disk file that holds the started program too: `served: sectors 630-1637 <how>`, those are looked for). `cannot tell` is a WARN: a tape beside the snapshot mostly settles it. A tape patch whose own banks go
 above 7 needs a 128K start for another reason: [kb lesson.tape-banks-need-128k-start].
 
 **Attempts.** Two counted failures at one stage, or one failing line twice, park the game; only the owner's words reset the count
@@ -205,11 +205,11 @@ figure (start keys needed), or on an exception in the toolkit or the engine with
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
-(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time.
+(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time. `P/6:90` among them taps P (6 frames down in every 90, from the frame the held keys begin).
 A game that loads from tape, whose `.z80` sits in the ROM's loader and never plays: `- Pace original: plain: <why, five words or
 more, with the address it waits at>` makes FOLDER/out's plain build (NAME.nex: only the blocks' delivery added) the original of the
 dry run, the reach probe, the emulator meter, the look and the speed test. Honoured only when the tool sees the `.z80` miss the
-`Pace pass` and end in the loader (0x0556-0x05FF); else a FAIL. No sprite build is ever a look's "before".
+`Pace pass` and end in the loader (0x0556-0x05FF, or a loader of the game's own that looks for the tape's edges); else a FAIL. No sprite build is ever a look's "before".
 The same line serves a disk game whose `.z80` has no disk (its build brings the disk from memory): name the TR-DOS entry it calls (0x3D00-0x3DFF, e.g.
 0x3D13 or 0x3D2F). Honoured only when the tool sees the `.z80` call that entry before any `Pace pass`. The report lists the plain build's own changes in the game's memory (the disk routines): these are not judged against the original there, only by the engine's `verify`.
 **Play that no key reaches in reasonable time** (thousands of frames of menus or pointer moves with random targets), on any kind of game:
@@ -285,7 +285,8 @@ is needed; no sprite or room fault is reported then); no sprite was ever shown (
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
 Between the moments the look reads its two runs frame by frame, second screen and Layer 2 as shown. Item b also fails on a room change shown
 wrong for two frames or more (one room's dots in the other's colours, a figure of the old room left in the new: `nexclash/roomshown.py`,
-look/room_change.png; `- Room change: kept: <reason>`). Item d is not judged while the original hides part of a figure behind scenery and our
+look/room_change.png; `- Room change: kept: <reason>`). The precheck's row `sprites left on or off` (nexclash/standcheck.py, docs/CHECKS.md) plays the
+recording round every kind of clear, box, death and level change in both builds at every frame; a warning for now: look at look/stand. Item d is not judged while the original hides part of a figure behind scenery and our
 sprite shows it (`nexclash/hiddendots.py`, look/front_scenery.png): cut it, or `- Front scenery: <figure, place: why it is right>`. Neither sees
 a room the two runs do not both reach, or a screen that scrolls; a `LOOK NOTE` says so.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without

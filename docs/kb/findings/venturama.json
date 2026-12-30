@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "the model shared the mistake; comparing the finished picture with the original's after every frame found four more faults in one run: half a beast missing at a lost life, a thing under him that should be over him, a dark creature shown bright, a cell opened too early",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the hooks of this build left R as it came; the divergence check counts R, so every hook now adds its own constant, measured by the verify at each hook. Cost: one round.",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "it named a spider of two halves; logging font, picture and piece number at the print calls showed six creatures and a second font. Warning sign: two values of the font pointer at one call",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the build took its figures off at the fade's last step; the recording wins and never shows the last life's end, and the unit case ran one fade. An independent tester lost the last life. Cost: a build that had passed. Warning sign: a routine named as an end that has five callers",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "a tamed plant's sprite stood over the picture that replaces it; a check that nothing is drawn under a figure at rest found it. Cost: one round. Warning sign: a plan with no line for what ends a creature",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "cells were cleared at once and the sprite came with the next interrupt: the place was empty for a frame; found by an independent tester. A check at every interrupt cannot see it: what counts is what stands there when the beam passes. Warning sign: two things changed by two different clocks",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "every number of the verify was right and the spider's halves still slid against each other for a frame in four; seen on the emulator's single frames. Warning sign: two records for one creature",
+   "state": "counted",
+   "evidence": "games/venturama.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

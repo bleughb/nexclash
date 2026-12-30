@@ -1,0 +1,112 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-05",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "version": "1.7",
+   "stage": "released",
+   "what": "level-3 ladder flicker",
+   "state": "counted",
+   "evidence": "games/ghosts_n_goblins.md Image cache lookup",
+   "cause": "image lookup was 45% of hook time + checksum on every plot: ladder restore passed the beam",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "flicker check only on measured scenes; cost per plot not measured"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-06",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "version": "1.7",
+   "stage": "released",
+   "what": "e_cls / e_cls2 / e_init read IFF with one LD A,I",
+   "state": "counted",
+   "cause": "single read idiom",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "audit added after the hooks were written"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-06",
+   "by": "later repair",
+   "class": "TRAINER-BUG",
+   "version": "1.5",
+   "stage": "released",
+   "fatal": true,
+   "what": "Infinite time POKE of 1.4 also stopped the title countdown that starts a game; level-start trainers were section bytes, not levels",
+   "state": "counted",
+   "evidence": "games/ghosts_n_goblins.md v1.5 sections",
+   "cause": "poke changed a routine the title shares",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.4 trainers not run from the menu per level"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-11-06",
+   "by": "owner",
+   "class": "TRAINER-BUG",
+   "version": "1.6",
+   "stage": "released",
+   "what": "Always-the-dagger trainer: water platform over level 1 glitched",
+   "state": "counted",
+   "evidence": "games/ghosts_n_goblins.md v1.6",
+   "cause": "fourth pushed AF left on the stack path that intro RET Z returns through",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "v1.5 trainer only run in simulator/headless; not on this intro"
+   }
+  },
+  {
+   "id": "F5",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.7",
+   "stage": "released",
+   "what": "published 1.6 lost 880 of 1,500 updates on level 3 (+14.9 to +29.1% slower)",
+   "state": "counted",
+   "evidence": "games/ghosts_n_goblins.md Pace",
+   "cause": "hook time over the game HALT: a late update costs a whole frame",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.6 pace measured on quiet level 1 scenes (audit 20261108 found it)"
+   }
+  },
+  {
+   "id": "F6",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.7",
+   "stage": "released",
+   "what": "level 3 stretches still up to +10% slow; level 2, late levels and bosses not measured",
+   "state": "open",
+   "evidence": "games/ghosts_n_goblins.md Pace",
+   "cause": "hook time",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "recording/measurement does not reach them"
+   }
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "Arthur gone about 1 s early after the intro (e_init call hideall)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

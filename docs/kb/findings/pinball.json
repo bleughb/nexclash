@@ -1,0 +1,51 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "pinball: ball sprite hung in air while plunger pulled; full verify, 13 broken builds, look and B2 passed",
+   "state": "counted",
+   "evidence": "games/pinball.md Lessons L127",
+   "cause": "main loop not running while key held; drawing place marked stays",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hooks covered other bytes: jumps into the middle, JP over next instruction, loop's own jump (contact_sam, impossaball, pinball)",
+   "state": "counted",
+   "evidence": "games/pinball.md Lessons L124",
+   "cause": "hook longer than the instruction/flow not read",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "loader warning false (title tune in BEEPER)",
+   "state": "counted",
+   "evidence": "games/pinball.md Lessons L118",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "white ball thin ring on white/yellow cells",
+   "state": "counted",
+   "evidence": "games/pinball.md Lessons L117",
+   "cause": "colour by rule",
+   "despite": "none"
+  }
+ ]
+}
