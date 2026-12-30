@@ -28,6 +28,11 @@
    "stop": "look: look fault, item g"
   },
   {
+   "n": 2,
+   "stage": "B2",
+   "stop": "the checks themselves changed since the last passing precheck . Run `p"
+  },
+  {
    "n": 1,
    "stage": "A0",
    "stop": "the recording was dropped"
@@ -46,6 +51,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "figure lines: `- See-through effect"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "pace: the emulator meter's quiet third is N, below the N minimum, the"
   }
  ]
 }
