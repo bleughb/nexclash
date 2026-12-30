@@ -64,6 +64,8 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Player figure: frame 4504, 104,70-127,93: the only figure of that copy, picture 0 mirrored, drawn from 0x7CD9 (D 70, E 88).
 - Player colour: game ink 3, bright 1: the game's own large picture of this car in the panel is magenta (attribute 0x43 at rows 19-21); on the field every figure takes the field's white (0x07). Drawn as a softer magenta, #DA48FF.
 - Figure outline: shape: 1 dot up, down, left, right in black, the field's paper; where the game's own black edge stands already none is added. Always stored, an entry of its own; option `No figure outlines`.
+- Figure without outline: bright blue READY box: the text box of 0xA9BF, a filled square of whole cells in the original too; its edge is the cells' edge
+- Figure without outline: bright yellow READY text: the letters that 0xA9BF prints inside that box, blue all round them as in the original
 - Figure mask: none
 - Figure colours: by the kind drawn: car #DA48FF, its inside #6D246D; enemies #6DB66D, #244800; blasts #FF916D, #914800; orb #91B6FF, #4848B6; boxes the screen's own yellow and blue.
 - Colours kept: #DA48FF, #6D246D, #6DB66D, #244800, #FF916D, #914800, #91B6FF, #4848B6: owner 2026-12-30, "Re thgis one, it's excellent"
