@@ -4847,7 +4847,7 @@ _alpha_facts.notes = True
 
 def alpha_a0(ctx):
     """A0's own steps that make the facts (tape, the machine's play and controls, the recording's proof, the survey); none of its paperwork."""
-    keep = {_a0_controls, _a0_recording_note, _a0_rzx_code, _start_snapshot}
+    keep = {_a0_controls, _a0_recording_note, _a0_rzx_code}
     steps = [s for s in a0(ctx) if s.fn in keep or s.argv and ('aim' not in s.argv and s.argv[0] != 'tools/stage_close.py')
              or getattr(s.fn, '__name__', '') == '<lambda>']                        # the lambda: a recording dropped just now, said once
     steps = [Step('games/<slug>.md exists (made from tools/templates/alpha_notes.md when there are no notes yet)', fn=_alpha_template)] + steps

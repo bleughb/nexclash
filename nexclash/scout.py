@@ -94,7 +94,7 @@ def report(js, name, instruction=None):
             '- Moving figures: %s.' % ((find.get('figures') or {}).get('verdict') or 'not told')]
     if js.get('mode') not in (None, 'full'):
         return '\n'.join(head[:2] + ['The survey stopped: %s' % (js.get('outcome') or js['mode'])])[:LIMIT] + '\n'
-    if js.get('engine'):
+    if js.get('engine') not in (None, 'unknown'):
         head.append('- The toolkit already has an engine for this game (`%s`).' % js['engine'])
     rows = []
     for a, text in drawers(js)[:ROUTINES]:
