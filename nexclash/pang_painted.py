@@ -153,7 +153,7 @@ class Panel:
             im = Image.open(os.path.join(paint, name + '.png'))
             if im.mode != 'P' or im.size != size:
                 raise ValueError('%s.png: %s %s, a palette picture of %d x %d is wanted' % ((name, im.mode, im.size) + size))
-            p, px = (im.getpalette() + [0] * 768)[:768], im.tobytes()
+            p, px = (im.getpalette() + [0] * 3 * 256)[:3 * 256], im.tobytes()
             if min(px) < PANEL_AT:
                 raise ValueError('%s.png uses palette number %d: %d to 255 are the panel\'s' % (name, min(px), PANEL_AT))
             used = {k: tuple(p[3 * k:3 * k + 3]) for k in set(px) if k < CLEAR}
@@ -207,7 +207,7 @@ class Pages:
             im = Image.open(os.path.join(at, name + '.png'))
             if im.mode != 'P' or im.size != size:
                 raise ValueError('pages/%s.png: %s %s, a palette picture of %d x %d is wanted' % ((name, im.mode, im.size) + size))
-            px, pal = im.tobytes(), (im.getpalette() + [0] * 768)[:768]
+            px, pal = im.tobytes(), (im.getpalette() + [0] * 3 * 256)[:3 * 256]
             bad = sorted(set(px) - set(numbers))
             if bad:
                 raise ValueError('pages/%s.png uses palette number %d' % (name, bad[0]))

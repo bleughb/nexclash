@@ -22,7 +22,7 @@ PAGE, SLOT1 = 0x2000, 0x2000                            # not-address: a Next me
 PART = 2 + 3 * len(ymtune.STREAM_BYTES)                 # a part's record: its frames, then each stream's page and address
 ONCE = 0xFF
 # tune: (what goes round: its first frame and its length; None: once, till it is silent)
-TUNES = {1: (0, 1728), 2: (0, 1536), 3: (0, 2560), 4: (0, 2304), 5: (0, 2304), 6: (0, 512), 7: None, 8: (0, 768), 9: None, 10: (0, 9216), 11: None, 12: (30, 3840),
+TUNES = {1: (0, 1728), 2: (0, 1536), 3: (0, 2560), 4: (0, 2304), 5: (0, 2304), 6: (0, 512), 7: None, 8: (0, 768), 9: None, 10: (0, 9216), 11: None, 12: (30, 3840),      # not-address: a tune's frames
          13: (0, 3456), 14: (0, 1536), 15: (0, 1536), 16: (0, 7987), 17: (0, 1920)}
 # These two do not go round as a whole: a channel of 10 every 1,584 frames, one every 2,304, one every 1,536; 16 is not heard that long (the last 50 seconds
 # of a stage have tune 5). Here they begin anew behind so many frames

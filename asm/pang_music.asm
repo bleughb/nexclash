@@ -24,7 +24,7 @@ DRV_WANT EQU 0xC000                             ; not-address: the tune it is to
 DRV_FADE EQU 0xC004                             ; not-address: frames a step of its fade, 0 none
 DRV_LOUD EQU 0xC500                             ; not-address: its table: master volume * 16 + volume
 H_ROW   EQU 0xBFFE                              ; not-address: the half-row H to ENTER
-G_ROW   EQU 0xFDFE                              ; not-address: A to G
+G_ROW   EQU 0xFDFE                              ; not-address: the keys A to G
 GH_BIT  EQU 16                                  ; both keys' in their rows
 FULL    EQU 16
 STAGES  EQU 5                                   ; below this number: a stage's tune
@@ -78,7 +78,7 @@ mu_look: push af
         jp SITE_LOCAL_SOUND_LOOK_GO
 mu_quiet: push bc
         push de
-        ld bc,0xFFFD                            ; not-address
+        ld bc,HW_PORT_AY_REG
         ld a,0xFE
         out (c),a
         ld de,0x0800                            ; not-address: register 8, volume 0
@@ -210,7 +210,7 @@ mu_run: push bc
         nextreg 0x51,0xFF
         nextreg 0x52,10                         ; not-address: the game's pages
         nextreg 0x53,11                         ; not-address
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,(mu_sel)
         out (c),a
         HLIB_SPEED_OUT_A mu_spd
@@ -238,7 +238,7 @@ mu_stage: ld a,(SITE_LOCAL_STAGE_NUMBER)
 ; three AYs, the second silent
 mu_init: inc a
         ld (mu_on),a
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,8
         out (c),a
         inc b

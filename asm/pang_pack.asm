@@ -95,11 +95,11 @@ C_HILL  EQU 3           ; not-address: places in the Copper's list: the value of
 C_GROUND EQU 7          ; not-address
 C_CLOUD EQU 15          ; not-address
 
-        ORG 0xE000      ; not-address: slot 7
+        ORG 0xE000      ; not-address: the page at slot 7
 page:
 NXB_MAXE  EQU 64
 NXB_BUF   EQU 60        ; not-address: pages 60-67
-NXB_STACK EQU 0xFFF0    ; not-address
+NXB_STACK EQU 0xFFF0    ; not-address: in the reader's own page
         INCLUDE "lib/nxb_reader.asm"
 
 j_have: db 255          ; the stage whose place is in the pages LCLEAN
@@ -193,7 +193,7 @@ bare:   ld hl,0x8808            ; not-address: line 8, column 8 at slot 4
         ld a,h
 .on:    cp 0xA0                 ; not-address: behind slot 4
         jr nz,.l
-        ld h,0x80               ; not-address: slot 4
+        ld h,0x80               ; not-address: the page at slot 4
         ld a,c
         inc a
         jr .p
@@ -212,7 +212,7 @@ place:  ld a,(j_stage)
         ret c
         nextreg 0x55,NXB_BUF
         nextreg 0x56,NXB_BUF+1
-        ld hl,0xA000+E_LENS     ; not-address: slot 5
+        ld hl,0xA000+E_LENS     ; not-address: the page at slot 5
         ld de,j_lens
         ld bc,10
         ldir
@@ -223,7 +223,7 @@ place:  ld a,(j_stage)
         jp c,nxb_fail
         nextreg 0x43,PAL_BARE   ; into the first palette, the second is shown
         nextreg 0x40,0
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the page at slot 5
         ld b,200
         call pairs
         ld hl,E_DATA
@@ -249,7 +249,7 @@ unpack: ld (j_at),hl
         and 0x1F
         or 0xA0
         ld h,a
-        ld de,0x8000            ; not-address: slot 4
+        ld de,0x8000            ; not-address: the page at slot 4
         call dzx0
         ld a,d
         xor 0xA0                ; not-address: the end of slot 4
@@ -344,7 +344,7 @@ bars:   call mood
         sbc hl,de
         jp nz,nxb_fail
         nextreg 0x55,NXB_BUF
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the page at slot 5
         ld de,j_set
         ld bc,S_SIZE
         ldir
@@ -412,7 +412,7 @@ copy:   ld hl,0x8808            ; not-address: line 8, column 8 at slot 4
         ld a,h
 .on:    cp 0xA0                 ; not-address: behind slot 4
         jr nz,.l
-        ld h,0x80               ; not-address: slot 4
+        ld h,0x80               ; not-address: the page at slot 4
         pop af
         inc a
         jr .p
@@ -427,7 +427,7 @@ texts:  nextreg 0x54,LPANEL
         ld c,G_THIN+15
         call line
         ld hl,SITE_LOCAL_PANEL_STAGE
-        ld de,0x8000+2*0x800+11*8       ; not-address
+        ld de,0x8000+2*0x800+11*8       ; not-address: a glyph's place at slot 4
         ld c,G_THIN+15
         call line
         ld a,(SITE_LOCAL_PANEL_PLAYERS)
@@ -436,19 +436,19 @@ texts:  nextreg 0x54,LPANEL
         bit 2,a
         jr z,.hit
         ld hl,blanks
-.hit:   ld de,0x8000+2*0x800+24*8       ; not-address
+.hit:   ld de,0x8000+2*0x800+24*8       ; not-address: a glyph's place at slot 4
         ld c,G_PINK
         call line
         ld a,(SITE_LOCAL_LIVES)
-        ld de,0x8000+3*0x800+1*8        ; not-address
+        ld de,0x8000+3*0x800+1*8        ; not-address: a glyph's place at slot 4
         ld c,G_FACES
         call faces
         ld a,(SITE_LOCAL_LIVES+1)
-        ld de,0x8000+3*0x800+27*8       ; not-address
+        ld de,0x8000+3*0x800+27*8       ; not-address: a glyph's place at slot 4
         ld c,G_FACES+1
         call faces
         ld hl,SITE_LOCAL_PANEL_HIGH
-        ld de,0x8000+3*0x800+19*8       ; not-address
+        ld de,0x8000+3*0x800+19*8       ; not-address: a glyph's place at slot 4
         ld b,3
 .high:  push bc
         ld a,(hl)
@@ -463,7 +463,7 @@ texts:  nextreg 0x54,LPANEL
         nextreg 0x55,LDIG
         ld a,(SITE_LOCAL_CLOCK)
         ld (L_MIN),a
-        ld de,0x8000+14*8               ; not-address
+        ld de,0x8000+14*8               ; not-address: a glyph's place at slot 4
         ld c,T_TIME
         cp 10
         call c,tile
@@ -474,7 +474,7 @@ texts:  nextreg 0x54,LPANEL
         call two
         ld hl,SITE_LOCAL_PANEL_SCORES
         ld ix,L_SCORE
-        ld de,0x8000+1*0x800+1*8        ; not-address
+        ld de,0x8000+1*0x800+1*8        ; not-address: a glyph's place at slot 4
         ld c,T_ONE
         call score
         nextreg 0x55,LDIG+1
@@ -611,7 +611,7 @@ place64: ld h,a
         mul d,e
         ex de,hl
         ld a,h
-        or 0xA0                 ; not-address: slot 5
+        or 0xA0                 ; not-address: the page at slot 5
         ld h,a
         ret
 ; lines: 8 x 8 bytes from HL to DE
@@ -748,7 +748,7 @@ cell:   xor a
         add a,a
         add a,a
         add a,a
-        or 0x80                 ; not-address: slot 4
+        or 0x80                 ; not-address: the page at slot 4
         ld d,a
         ld a,e
         inc a
@@ -854,7 +854,7 @@ outside: ld a,e
         call nxb_load
         jr c,.none
         nextreg 0x55,NXB_BUF
-        ld hl,0xA000+G_LENS     ; not-address: slot 5
+        ld hl,0xA000+G_LENS     ; not-address: the page at slot 5
         ld de,j_lens
         ld bc,14
         ldir
@@ -896,7 +896,7 @@ outside: ld a,e
         nextreg 0x55,NXB_BUF
         nextreg 0x43,0x54       ; Layer 2's second palette, which is on show
         nextreg 0x40,0
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the page at slot 5
         ld b,0
         call pairs
         nextreg 0x43,0x04       ; the ULA's colours
@@ -966,8 +966,8 @@ once:   nextreg 0x54,a
 ; the lines of page A are kept
 keep:   nextreg 0x54,a
         nextreg 0x55,ECLEAN
-        ld hl,0x8000            ; not-address: slot 4
-        ld de,0xA000            ; not-address: slot 5
+        ld hl,0x8000            ; not-address: the page at slot 4
+        ld de,0xA000            ; not-address: the page at slot 5
         ld bc,0x2000            ; not-address: a page
         ldir
         ret
@@ -1012,14 +1012,14 @@ tell:   ld hl,(L_PTR)
 ; the mouth: E = 0, 48 or 96: 24 x 16 at line 56, column 40, on two pages
 mouth:  ld d,8
         mul d,e
-        ld hl,0xA000+X_MOUTH            ; not-address: slot 5
+        ld hl,0xA000+X_MOUTH            ; not-address: the page at slot 5
         add hl,de
         nextreg 0x55,EXTRA
         nextreg 0x54,PAGES+1
-        ld de,0x8000+24*256+5*8         ; not-address: slot 4
+        ld de,0x8000+24*256+5*8         ; not-address: the page at slot 4
         call .half
         nextreg 0x54,PAGES+2
-        ld de,0x8000+5*8                ; not-address
+        ld de,0x8000+5*8                ; not-address: a glyph's place at slot 4
 .half:  ld a,8
 .l:     ld bc,24
         ldir
@@ -1043,7 +1043,7 @@ bonus:  ld hl,SITE_LOCAL_BONUS_TIME
         jp once
 
 ; column E of every cell black: the title is wiped
-column: ld d,0x80                       ; not-address: slot 4
+column: ld d,0x80                       ; not-address: the page at slot 4
         ld a,PAGES
 .p:     nextreg 0x54,a
         push af
@@ -1069,13 +1069,13 @@ ending: ld a,PAGES+3
         nextreg 0x55,EXTRA
         nextreg 0x43,0x24               ; the sprites' first palette
         nextreg 0x40,16*CARPAL
-        ld hl,0xA000+X_CAR              ; not-address: slot 5
+        ld hl,0xA000+X_CAR              ; not-address: the page at slot 5
         ld b,16
         call pairs
         ld bc,0x303B                    ; not-address: the sprites' slot port
         ld a,CARPAT/2
         out (c),a
-        ld hl,0xA000+X_PATS             ; not-address: slot 5
+        ld hl,0xA000+X_PATS             ; not-address: the page at slot 5
         ld bc,0x005B                    ; not-address: 256 bytes, the pattern port
         ld a,6
 .t:     otir
@@ -1175,7 +1175,7 @@ figures: ld a,(L_PAGE)
         call nxb_load
         ret c
         nextreg 0x55,NXB_BUF
-        ld hl,0xA000+F_LENS     ; not-address: slot 5
+        ld hl,0xA000+F_LENS     ; not-address: the page at slot 5
         ld de,j_lens
         ld bc,4
         ldir
@@ -1186,7 +1186,7 @@ figures: ld a,(L_PAGE)
         jp c,nxb_fail
         nextreg 0x43,0x24       ; the sprites' first palette
         nextreg 0x40,0
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the page at slot 5
         ld b,0
         call pairs
         ld de,j_moods
@@ -1213,7 +1213,7 @@ panel:  ld hl,1
         call nxb_load
         ret c
         nextreg 0x55,NXB_BUF
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the page at slot 5
         ld de,j_pan
         ld bc,P_LENS
         ldir
@@ -1239,8 +1239,8 @@ panel:  ld hl,1
         ret c
         nextreg 0x54,LPANEL
         nextreg 0x55,LGROUND
-        ld hl,0x8000            ; not-address: slot 4
-        ld de,0xA000            ; not-address: slot 5
+        ld hl,0x8000            ; not-address: the page at slot 4
+        ld de,0xA000            ; not-address: the page at slot 5
         ld bc,0x2000            ; not-address: a page
         ldir
         nextreg 0x43,PAL_BARE
@@ -1277,4 +1277,4 @@ page_end:
         ORG 0xFFFD                      ; not-address: the hooks' way in
         jp nxb_run
         SAVEBIN "pang_pack.bin",page,page_end-page
-        SAVEBIN "pang_way.bin",0xFFFD,3         ; not-address
+        SAVEBIN "pang_way.bin",0xFFFD,3         ; not-address: the way in, the page's last bytes

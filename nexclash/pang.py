@@ -571,9 +571,9 @@ class Patch:
             banks[k][o:o + len(b)] = b
         if self.painted:                             # the opening picture's colours: with the start-up, which writes them; the build has it black
             at, o = ATTR - SCREEN, self.syms['p_colours'] - self.syms['setup']
-            self.kept = bytes(banks[5][at:at + 768])         # not-address: cells of a screen
-            banks[5][at:at + 768] = self.start_cells = bytes(768)    # not-address
-            self.stub_extra = self.stub_extra[:o] + self.kept + self.stub_extra[o + 768:]      # not-address
+            self.kept = bytes(banks[5][at:at + hwaddr.ATTR_SIZE])
+            banks[5][at:at + hwaddr.ATTR_SIZE] = self.start_cells = bytes(hwaddr.ATTR_SIZE)
+            self.stub_extra = self.stub_extra[:o] + self.kept + self.stub_extra[o + hwaddr.ATTR_SIZE:]
         for k, b in banks.items():
             snap.banks[k] = bytes(b)
 
@@ -1033,7 +1033,7 @@ class Build:
         if p.painted:
             m[ATTR:ATTR + 768] = p.start_cells       # not-address: cells of a screen
         R[12], R[24], R[26] = 0xDFE0, at, 0          # not-address: the stub's stack, in its own page
-        m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8
+        m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8        # not-address: the same stack
         while R[24] != stop:
             self.step(R, m)
         self.nx.R = R
@@ -1049,7 +1049,7 @@ class Build:
         nx.nextreg(hwaddr.NR_MMU0, STATE)
         m = self.b.memory
         R[12], R[24], R[4], R[26] = 0xDFE0, 0xFFFD, 3, 0       # not-address: the stub's stack, the reader's way in, D: its job
-        m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8
+        m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8        # not-address: the same stack
         while R[24] != stop:
             self.step(R, m)
         nx.nextreg(hwaddr.NR_MMU0, 255)
@@ -1848,7 +1848,7 @@ def boot_check(nex, z80, patch):
             bad.append((nexload, 'RAM differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
         half = BANK // 2
         for b, d in list(s.banks.items()) + list(p.extra_banks.items()):
-            if b == 5 and p.painted and any(rc.banks(open(nex, 'rb').read())[5][ATTR - SCREEN:][:768]):       # not-address: cells
+            if b == 5 and p.painted and any(rc.banks(open(nex, 'rb').read())[5][ATTR - SCREEN:][:768]):       # not-address: the colour cells
                 bad.append((nexload, 'the build shows the game\'s opening picture'))
             if b == ALT_BANK:                        # the start-up's registers lie in front of the line table
                 k = REGS - 0x2000                    # not-address: the ROM copy's upper half

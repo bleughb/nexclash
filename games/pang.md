@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 done or running: see the Stage log. Next: a board test (B3).
+Stage: 1.3, with the painted scenery and the Atari ST music, played by the owner on a real Next (KS3) on 2026-12-30: good. Next: B3.
 
 ## Snapshot and start (0b)
 128K; PC 25212 (0x627C); IM 2, DI, I = 0x80; up to 1022 bytes below the interrupted SP; border 0. Plain: pang.nex: tail at 0x5C20 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (38 bytes the game reads there, first 0x5B66); simulated boot: the engine's own boot_check.
@@ -178,10 +178,10 @@ A line of its own, off at the start: the ST version's tunes (Tony Williams; the 
 - [local: a page can be on show while the start-up writes the frame's colours] worked: the opening picture has pages and a palette the start-up leaves alone until the first stage; the frame's colours come then, as after every page
 
 ## Friction
-- reuse: [none: nothing to reuse from this stage yet]
-- retries: [none: no counted attempt was lost]
-- environment: [none: no environment trouble in this stage]
-- hand-rolled: [none: nothing was done by hand beyond reading code]
+- reuse: [local: painted scenery and music; nxb_reader, ymtune and hlib_speed taken as they are; ymplay is new and shared]
+- retries: [local: at the painted panel; cost 3 rounds; the numbers were compared in play only, and were wrong at 0:60, at TIME OVER and at a stage's end]
+- environment: [local: at the rules check; cost 1 round; the bare numbers in the new assembly were seen only when the pull request was made ready, because the rules check had not been run after each version]
+- hand-rolled: [local: at the music; cost 1 script; a table of scenes read off the running game, for which tune is heard where]
 - scratch: [none: no scratch script was kept]
 
 ## Technique use

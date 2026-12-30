@@ -70,7 +70,7 @@ class Next(hooklib.NextModel):
                     self.odd.append('another AY is chosen while there is one')
             else:
                 self.reg[self.chip & 3] = value & 15
-        elif port & 0xC002 == 0x8000:                   # not-address
+        elif port & 0xC002 == 0x8000:                   # not-address: the AY's other port
             n = (~self.chip & 3) + 1
             self.ay[n][self.reg[self.chip & 3]] = value
             self.log.append((n, self.reg[self.chip & 3], value))

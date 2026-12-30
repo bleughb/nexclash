@@ -91,8 +91,8 @@
   "engine_col": "pang (pang.md)",
   "build": "pang_sprites.nex (balls, players, ropes, shots, items and the aeroplane as sprites in fixed colours with a 1-pixel outline); 1.1, 1.2: a menu line for painted places, panel, figures and pages, the opening picture too, from a pack; 1.3: a menu line for the Atari ST version's tunes on the second AY",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round, then B3."
+  "hardware": "KS3: 1.3 played by the owner 2026-12-30, good",
+  "next": "B3."
  },
  "checks": [
   "asm2profile:pang"

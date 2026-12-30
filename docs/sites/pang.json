@@ -640,8 +640,8 @@
    "name": "local.bonus.print",
    "addr": "0xC866",
    "bank": 1,
-   "bytes": "cd7971",
-   "mask": "ffffff",
+   "bytes": "cd79713a",
+   "mask": "ffffffff",
    "note": "the bonus page: its second line is printed, both have their digits. Painted build only: CALL e_bonus, which goes on to the text routine"
   },
   {
@@ -660,8 +660,8 @@
    "name": "local.ending.pass",
    "addr": "0xF21D",
    "bank": 1,
-   "bytes": "c31bf3",
-   "mask": "ffffff",
+   "bytes": "c31bf3d5",
+   "mask": "ffffffff",
    "note": "the ending: a pass has moved its bands, the car is next: JP. Painted build only: JP e_ride"
   },
   {
