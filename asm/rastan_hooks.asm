@@ -366,6 +366,9 @@ h_show: ld a,(opt_colour)
         call hlib_pace_open
         call SITE_COPIER_ENTRY
         call commit
+        ld a,(v_panel)
+        or a
+        call z,panel
         ld a,1
         ld (v_fresh),a
         SPEED_OUT                               ; the picture is there; the original would still be copying
@@ -374,6 +377,16 @@ h_show: ld a,(opt_colour)
         call hlib_pace_wait
         xor a
         ld (v_busy),a
+        ret
+
+; panel: the sword beside the lives in the colour the blade has in play: all of it in the bright white. Once, after a clear of the screen
+panel:  ld hl,HW_ATTR + 19 * 32 + 26
+        ld b,4
+.c:     set 6,(hl)
+        inc l
+        djnz .c
+        ld a,1
+        ld (v_panel),a
         ret
 
 ; ---- the list put back
@@ -529,12 +542,13 @@ tile:   dec a
         ld h,high PIX
         ld b,0
         exx
-.l:     call byte
+.l:
+.one:   call byte                               ; h_over puts another routine here
         ld a,(v_two)
         or a
         jr z,.pad
         inc h
-        call byte
+.two:   call byte
         dec h
         jr .n
 .pad:   xor a
@@ -852,8 +866,10 @@ commit: ld bc,HW_PORT_SPRITE_SLOT
         ld (v_shown),a
         ret
 
-; ---- play stops: the figures into the screen as the original leaves them there, sprites off
-h_over: call away
+; ---- play stops: the figures into the screen as the original leaves them there. The sprites stay on over them, up to the next clear of the screen
+h_over: ld hl,s_over                            ; but not where the text comes
+        call paged
+        call away
         ld hl,SITE_LOCAL_TEXT_OVER              ; the instruction this stands in for
         ret
 h_end:  call away
@@ -887,9 +903,9 @@ away:   ld a,1
         pop hl
         pop bc
         djnz .r
-.none:  call none
-        SPEED_OUT
+.none:  SPEED_OUT
         xor a
+        ld (n_rec),a
         ld (v_busy),a
         ret
 none:   xor a
@@ -1029,17 +1045,41 @@ h_clear:
         push af
         ld a,1
         ld (v_fire),a
-        SPEED_IN
-        ld a,(v_ready)
-        or a
-        call z,setup
-        call none
-        SPEED_OUT
-        xor a
-        ld (v_busy),a
+        ld hl,s_clear
+        call paged
         pop af
         ld hl,HW_SCREEN                         ; the instruction this stands in for
         ret
+
+; ---- the hero with the axe, on the title and the screens between the parts and at the end: his sprites, then the original's drawing under them
+h_title:
+        ld hl,s_title                           ; the sprites first, or he would stand there grey while the original draws him
+        call coloured
+        ld hl,SITE_LOCAL_PICTURE_HERO           ; the instruction this stands in for
+        jp SITE_LOCAL_TITLE_BODY
+
+; ---- a step of the fade to black, of the whole screen: the sprites with it
+h_fade: ld a,(SITE_LOCAL_FADE_COUNT + 1)
+        cp 3                                    ; 768 colour cells; else the upper half, and the hero stays
+        ld hl,s_fade
+        call z,coloured
+        ld bc,4000                              ; the instruction this stands in for
+        ret
+
+; coloured: the routine at HL in the colours' page, with the colours on only. paged: in any case. A, F, B, C, D, E, H, L lost
+coloured:
+        ld a,(opt_colour)
+        or a
+        ret z
+paged:  SPEED_IN
+        nextreg 0x50,COLOURS
+        call .go
+        nextreg 0x50,0xFF                       ; the ROM
+        SPEED_OUT
+        xor a
+        ld (v_busy),a
+        ret
+.go:    jp (hl)
 
 ; ---- a part: from its two pages to where the tape puts it
 h_load: SPEED_IN
@@ -1077,32 +1117,6 @@ h_load: SPEED_IN
         ei                                      ; as the loader leaves it
         ret
 PART    EQU 13568                               ; bytes
-
-; part_colours: every kind's black, colour and black again (the painting's outline) as the part just loaded has them; their page is at 0.
-; A, B, C, D, E, H, L lost
-part_colours:
-        ld a,(SITE_LOCAL_VAR_PART)
-        sub 'A'
-        ld d,a
-        ld e,KINDS * 6
-        mul d,e
-        ex de,hl
-        nextreg 0x43,0x20                       ; the sprites' first palette
-        ld a,1
-        ld b,KINDS
-.k:     nextreg 0x40,a
-        ld c,a
-        ld d,6
-.v:     ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        dec d
-        jr nz,.v
-        ld a,c
-        add a,16
-        djnz .k
-        nextreg 0x43,0
-        ret
 
 ; ---- the controls: as the game reads them, and the pad's; its second button jumps. G and H together are nxc's menu, not a step down
 h_keys: call SITE_KEYS_READ
@@ -1302,6 +1316,8 @@ v_fire:   db 0                                  ; 1: a button was down at the la
 n_rec:    db 0
 n_tile:   db 0
 n_comp:   db 0
+v_panel:  db 0                                  ; 1: the panel's sword has its colour
+v_fade:   db 0                                  ; steps of the fade done
 v_pace:   ds 26
 g_kind:   db 0
 g_col:    db 0
@@ -1537,3 +1553,225 @@ part_table:
         K 7,2,0
 part_table_end:
         SAVEBIN "rastan_colours.bin", part_table, part_table_end - part_table
+
+; ---- behind it: what is done outside play, with this page at 0
+screens_org:
+; part_colours: every kind's black, colour and black again (the painting's outline) as the part has them. A to L lost
+part_colours:
+        ld c,0
+; colours_less: the same with C taken off each of red, green and blue, down to 0
+colours_less:
+        ld a,(SITE_LOCAL_VAR_PART)
+        sub 'A'
+        cp 12
+        jr c,.part
+        xor a                                   ; no part yet: the first one's
+.part:  ld d,a
+        ld e,KINDS * 6
+        mul d,e
+        ex de,hl
+        nextreg 0x43,0x20                       ; the sprites' first palette
+        ld a,1
+        ld b,KINDS
+.k:     nextreg 0x40,a
+        push af
+        push bc
+        ld b,3
+.v:     ld e,(hl)                               ; RRRGGGBB
+        inc hl
+        ld a,e
+        and 3
+        add a,a
+        or (hl)                                 ; and blue's last bit
+        inc hl
+        call .less
+        ld d,a
+        ld a,e
+        rrca
+        rrca
+        and 7
+        call .less
+        add a,a
+        add a,a
+        ld (s_green),a
+        ld a,e
+        rlca
+        rlca
+        rlca
+        and 7
+        call .less
+        rrca
+        rrca
+        rrca
+        ld e,a
+        ld a,d
+        srl a
+        or e
+        ld e,a
+        ld a,(s_green)
+        or e
+        nextreg 0x44,a
+        ld a,d
+        and 1
+        nextreg 0x44,a
+        djnz .v
+        pop bc
+        pop af
+        add a,16
+        djnz .k
+        nextreg 0x43,0
+        ret
+.less:  sub c
+        ret nc
+        xor a
+        ret
+
+; s_clear: the screen is cleared: the set-up the first time, no sprites, the part's colours, the sprites' window the view (rows 2 to 17)
+s_clear:
+        ld a,(v_ready)
+        or a
+        call z,setup
+        ld a,(opt_colour)
+        or a
+        jr z,.off
+        ld hl,HW_ATTR                           ; black: the picture goes with its sprites, the original takes two frames for it
+        ld de,HW_ATTR + 1
+        ld bc,HW_ATTR_SIZE - 1
+        ld (hl),l
+        ldir
+.off:   call none
+        xor a
+        ld (v_fade),a
+        ld (v_panel),a
+        ld e,143
+        call s_window
+        jp part_colours
+s_window:
+        nextreg 0x1C,2                          ; from its first value on
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,16
+        ld a,e
+        nextreg 0x19,a
+        ret
+
+; s_fade: the picture's colours have gone down one step
+s_fade: ld hl,v_fade
+        ld a,(hl)
+        cp 7
+        ret nc
+        inc (hl)
+        ld c,(hl)
+        jp colours_less
+
+; s_title: the three pictures the original draws next. They stand ten rows of cells lower than the view's. The ground is black there: no outline,
+; every dot the original lights has the colour, or a thin thing as the axe's handle would be gone
+s_title:
+        ld hl,s_hero
+        ld de,recs
+        ld bc,3 * REC
+        ldir
+        ld a,3
+        ld (n_rec),a
+        ld hl,(one.how)
+        push hl
+        ld a,(one.how + 2)
+        push af
+        ld a,0xC3                               ; JP
+        ld (one.how),a
+        ld hl,s_how
+        ld (one.how + 1),hl
+        call make
+        pop af
+        ld (one.how + 2),a
+        pop hl
+        ld (one.how),hl
+        ld hl,attrs + 1
+        ld a,(v_made)
+        ld b,a
+.y:     ld a,(hl)
+        add a,S_DOWN * 8
+        ld (hl),a
+        add hl,5
+        djnz .y
+        ld e,191
+        call s_window
+        call commit
+        xor a
+        ld (n_rec),a
+        ret
+s_how:  ld hl,0x002F                            ; CPL / NOP / AND C: what is neither clear nor ink
+        ld a,0xA1
+        jp one.code
+S_DOWN     EQU 10
+s_hero:    db K_HERO, 6, 13 - S_DOWN, 4, 3, 0
+           dw SITE_LOCAL_PICTURE_HERO
+           db K_HERO, 6, 16 - S_DOWN, 4, 3, 0
+           dw SITE_LOCAL_PICTURE_LEGS
+           db K_WEAPON, 5, 10 - S_DOWN, 3, 4, 0
+           dw SITE_LOCAL_PICTURE_AXE
+
+; s_over: the figures of the last update once more, without the cells GAME OVER is printed in: columns 10 to 21 of the view's rows 6 and 7
+s_over: ld a,(n_rec)
+        or a
+        ret z
+        ld hl,s_one
+        ld (tile.one + 1),hl
+        ld hl,s_two
+        ld (tile.two + 1),hl
+        call make
+        call commit
+        ld hl,byte
+        ld (tile.one + 1),hl
+        ld (tile.two + 1),hl
+        ret
+S_COL      EQU 10
+S_COLS     EQU 12
+S_ROW      EQU 6
+S_ROWS     EQU 2
+; in place of `byte`, for the first and the second column of a tile: 8 clear dots in the text's cells. A small object that touches them is left out
+s_one:  ld c,0
+        jr s_byte
+s_two:  ld c,1
+s_byte: ld a,(v_dot)
+        or a
+        jr nz,.small
+        ld a,(g_how)
+        and 2
+        rrca                                    ; turned: the columns change places
+        xor c
+        ld c,a
+        ld a,(v_col)
+        add a,c
+        sub S_COL
+        cp S_COLS
+        jp nc,byte
+        ld a,(v_row)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(v_lines)
+        sub b
+        add a,c
+        sub S_ROW * 8
+        cp S_ROWS * 8
+        jp nc,byte
+.none:  xor a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ret
+.small: ld a,(v_col)
+        sub S_COL - 1
+        cp S_COLS + 2
+        jp nc,byte
+        ld a,(v_row)
+        sub S_ROW - 1
+        cp S_ROWS + 2
+        jp nc,byte
+        jr .none
+s_green:   db 0
+screens_end:
+        SAVEBIN "rastan_screens.bin", screens_org, screens_end - screens_org

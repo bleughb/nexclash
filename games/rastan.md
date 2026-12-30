@@ -9,6 +9,7 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 ## New features
 - New feature: All twelve parts in memory, no tape prompts
 - New feature: Figures in the arcade's colours, round by round
+- New feature: The title's hero and GAME OVER in colour too
 - New feature: A pad works from the title on, its second button jumps
 
 ## Next session
@@ -53,6 +54,11 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Player colour: chosen ink 2, bright 1 and green 5 of 7, the arcade's skin: no paper round him in the recordings is nearer than 37 (Lab; the grey walls). His weapon white; see "Colours by part".
 - Colours by part: the arcade has the same enemies in other colours round by round. `part_table` (asm/rastan_hooks.asm) has a row a part, in it the black, the colour and the outline's black of the 16 kinds, RGB333, 1,152 bytes in page 25, the second half of
   the hooks' bank; `part_colours` puts a part's row into the sprites' palette when the part is copied, so also when the game goes back to part A. Where the arcade gives no colour for a kind in a round, the nearest round's stands, the earlier of two.
+- Outside play (1.2): the hero with the axe stands on four screens, all drawn by the routine at 9A18: the title, the praise after a castle, the end of the quest, the credits. `h_title` puts his sprites there and then lets the original draw him under them, so that he is never grey for a moment: his skin and the axe in
+  the colours of play, every dot the original lights, without the black outline (the ground is black; an outline would take the axe's handle away). At the end of play the last update's sprites stay on over the original's own drawing until the screen is
+  cleared: at GAME OVER without the text's cells (columns 10 to 21, rows 8 and 9), and in the fade (BF65) they go down to black with the picture, a step of 7 at a time. The panel's sword is the lives' sign, the same whatever weapon he holds: four cells
+  from the darker white to the blade's. There are no other figures on any screen, and no table of high scores.
+- The original waits for a key twice after the credits (BEE5, BEF0): a held key passes both, a pad's button had to be pressed twice. The jump at BEE8 now goes past the second wait.
 - A paint file's colour for a kind holds in every part; what it does not name keeps the arcade's by part.
 - Close to the scenery, by Lab distance to the paper round the figure in the recordings: the blade on the white sky of G and I (0, it reads by its black outline) and on the grey walls (18), the horned fighter on the grey wall in F and J (22), the hero's own
   shots on the yellow in C (18), things to pick up in C (33). All others over 37. Left as the arcade has them until the owner decides.
@@ -87,15 +93,16 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - After every update, run on to the same place of the next one, all memory and every register but R are the original's. Left different on purpose, each written before it is read: the composer's copies (0x5D58-0x66E5), its notes of them, the pointers small
   objects save, the ropes' copies of cells (0x5C14-0x5D57) and the pointers they save (a rope over a small object copies it in the original), A'F' after the last small object, DE' after the last copy. The check sets every one of these bytes and registers of
   the build to random values before each update, so a read of one would show.
+- Not as the original: a figure whose rows reach map row 255 or beyond has its lower rows drawn at the top of the view there (row and height added in eight bits), here they are cut off; no recorded figure comes below row 253, and the check counts such figures at every update and fails on the first.
 - Nothing but the composer and the copier reads the copies; the collision test works with the records.
 - 0x5B00 to 0x7FFF: only the start-up code's 168 bytes, cleared. 0x8000 to 0xFFFF: no byte is taken from the game.
 
 ## Results
 - All twelve recordings, the whole game to its end (97,765 frames, 22,215 updates, 91,102 figures, 3,646 small objects, 27.9 million sprite dots): registers, memory, scenery, colour cells and every sprite dot as they have to be. At most 48 of 64 sprites. The dots
   a sprite has to show are worked out apart from the hooks, from the original's records and pictures in the original's order.
-- End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
+- End of play after every one of them: the screen is the original's, dot for dot, and the last update's sprites stand over it.
 - The twelve parts: the game's own loader, fed with the tape's signal, against the tape's blocks: equal, byte for byte. In the build each part arrives as the original loads it.
-- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key, the 16 kinds' colours in each of the twelve parts. 22 of 22 planted faults caught.
+- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key, the 16 kinds' colours in each of the twelve parts; the hero outside play against the dots the original lights, the fade step by step, GAME OVER's cells as the original prints them, the panel, the credits with one press of a key or a button. Behind every hook outside play all registers and flags against the original's own code, on five ways: into a castle, out of one, the end of the quest, the part again, a new game; what differs is proved dead by scrambling it (56 hooks). In play they are compared at every update; the second registers an update leaves otherwise were scrambled in 190 recorded states, three updates each: nothing reads them. 38 of 38 planted faults caught.
 - Painted: two paint files (no outlines at all; mixed colours, some kinds without an outline): every colour, every dot of body, inside and outline where it has to be, everything else and the pace the original's. A paint file on the finished .nex gives
   the bytes the builder gives with it, and goes off again.
 - Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
@@ -107,9 +114,10 @@ Build: the patch from the NexClash menu.
 1. The hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
 2. The pace, the clicks and the tune as in the original.
 3. A part's end: the next part without a word about the tape; the same after GAME OVER.
-4. Enhanced colours off: black figures as in the original.
+4. Enhanced colours off: black figures as in the original, the title's hero white.
 5. G+H in play, each line on and off; the game goes on where it was.
-6. A pad from the title on: start, all directions, strike, jump with the second button.
+6. The title's hero and his axe in colour; GAME OVER readable over the figures, and the figures fading out with the picture.
+7. A pad from the title on: start, all directions, strike, jump with the second button.
 
 ## Lessons
 - [local: this game's 170 pictures all have a paper rim one dot wide of their own, seen when they were rendered at the design] worked: with that rim a black outline needs no added dots. Look at the masks first.
@@ -117,6 +125,12 @@ Build: the patch from the NexClash menu.
 - [local: at the unit test of the next game; cost 1 run; with a pad alone the title waited for a key for ever] failed: a tune that ends with any key hangs a player with a pad. Follow each wait to its key read, also in loaded code.
 - [local: at the full run; cost 1 run; 4 of 22,215 updates differed in bytes no sample had touched: a weapon across a rope, a new last row of a small object] failed: a list of harmless leftovers made from samples. List them from the code that writes them, and plant random values there instead of only leaving them out.
 - [local: at the pace measurement in the emulator; cost 2 attempts; a time exact on the simulator was 1.5 % short there] failed: a 48K's memory waits belong to the original's time. Measure with contention.
+- [local: at the first look in OverSpec; cost 1 round; GAME OVER is printed in letters two cells high here] failed: the test for GAME OVER had the text one cell high, as the hook had: both were mine, so it passed. The cells now come from the original's own print on an empty screen.
+- [local: at the look at the packed patch; cost not measured; this title stands on black paper, play never does] failed: play's black outline on a black ground takes thin things away, here the axe's handle. On black every lit dot gets the colour.
+- [local: at the look at the packed patch, the title frame by frame; cost 1 run; a full check stopped for it] failed: sprites put over a picture the original had just drawn: the hero stood grey for some frames. The sprites first, the drawing under them after.
+- [local: at the look at the packed patch; cost not measured; the credits by the pad alone, where no recording gets] failed: two waits for a key in a row look like one to a held key, and are two to a button.
+- [local: at the full check; cost 1 run; random figures with their lower edge at row 255, where the castles' maps end] failed: the original adds row and height in eight bits and draws such a figure's lower rows at the top of the view; ours does not. No recorded figure comes below row 253: the check now counts that at every update instead of taking it for granted.
+- [local: at the full check; cost not measured; another game's part load had lost a register: nothing was wrong here, but nothing had shown it either] worked: at every hook outside play run the original on with the registers the hook changes scrambled. The same memory, registers and clock at the next update prove them dead, which comparing the memory alone does not.
 
 ## Friction
 - reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
@@ -135,4 +149,5 @@ Build: the patch from the NexClash menu.
 ## Stage log
 - 2026-12-29: engine, checks, patch. Painting support; the builds without paint are the same bytes.
 - 2026-12-30: 1.1: the arcade's colours, by part. Type 0x0B is the horned fighter's sword: it has the weapon's colour now, not a boss's.
+- 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. Checked whole and stamped: twelve recordings, 38 of 38 planted faults caught.
 - 2026-12-30: tools/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
