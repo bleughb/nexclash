@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, nextboot, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
 
 RECORD = 'frankie_goes_to_hollywood'
 GAME = 'Frankie Goes to Hollywood (48K)'
@@ -57,6 +57,11 @@ class Patch(object):
         self.code[y['v_solid'] - y['hooks_org']] = int(edge)
         self.slot1 = (HOOK_PAGE, y['regblock'])
         self.sites = [(FIGURE, 3, y['f_fig'], 0xC3), (COPY, 3, y['f_copy'], 0xC3), (ISR, 3, y['i_wrap'], 0xC3), (TUNE, 3, y['f_pad'], 0xCD)]      # JP, or CALL
+
+    @property
+    def page(self):
+        """What 0x2000-0x3FFF shows in play"""
+        return bytes(self.code).ljust(0x2000, b'\0')
 
     @property
     def extra_banks(self):
@@ -570,11 +575,16 @@ def paced(patch, state):
 def build(z80, out, patch, browser=False):
     """The .nex. browser: it can be started from the Next's Browser too, whose NEXLOAD writes over 0x5B00-0x5BFF, where the game has data."""
     from . import z80tonex
-    z80tonex.convert(z80, out, None if patch else TAIL_ADDR, patch=copy.deepcopy(patch), quiet=True, keep_printer_buffer=browser)      # the plain build's own choice of place is used by the game at frame 24,131
+    made = z80tonex.convert(z80, out, None if patch else TAIL_ADDR, patch=copy.deepcopy(patch), quiet=True, keep_printer_buffer=browser)      # the plain build's own choice of place is used by the game at frame 24,131
     with open(out, 'rb') as f:
         nex = z80tonex.automap_off(f.read())
     with open(out, 'wb') as f:
         f.write(nex)
+    tail = (made[1], made[1] + len(made[2]))
+    for way in (False, True) if browser else (False,):                          # from the command line, and as NEXLOAD leaves the printer buffer
+        bad = nextboot.check(out, z80, patch, tail, nexload=way)
+        if bad:
+            raise ValueError('the start-up of %s is wrong: %s' % (out, bad[:3]))
     return hashlib.md5(nex).hexdigest()
 
 
@@ -582,7 +592,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (every figure as sprites)' % GAME)
     for label, tail, patch in (('Plain', '', None), ('Outline', '_seethrough', Patch(False)), ('Sprites', '_sprites', Patch())):
-        say('%-10s: %s%s.nex  %s' % (label, name, tail, build(z80, os.path.join(out, name + tail + '.nex'), patch, True)))
+        say('%-10s: %s%s.nex  %s  boot OK (both ways in)' % (label, name, tail, build(z80, os.path.join(out, name + tail + '.nex'), patch, True)))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}, 'other': [name + '_seethrough.nex']}, f, indent=1)
     ok, patch = True, Patch()

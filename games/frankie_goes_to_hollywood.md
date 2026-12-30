@@ -33,7 +33,8 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 ## Dependency investigation
 - Who reads a figure's dots back: only the copier (0xC96C, 0xC978). The tile renderer reads 352 of them off the screen in the map game (0x4749) and writes them to rows that are never shown. Measured by a trace of every byte a figure changed, whole recording.
 - Registers behind both hooks: all dead. The whole recording ends the same with every one scrambled after each of 192,554 figures and 112,641 copies.
-- Memory 0x2000-0x3FFF holds the hooks all the time: the game never runs or uses the ROM there.
+- Memory 0x2000-0x3FFF holds the hooks all the time: the game never runs the ROM there. It reads a few bytes of it: the tile renderer (0xB81A, 0xB824) takes tiles without a picture from ROM addresses, 312 times in the recording. Their 1,258 bytes go to buffer rows 0, 1 and 19 (column 1), never shown; a trace of the whole recording has the copier read none of them. Only the game's plotters read them, on hidden rows, and those do not run in the build.
+- The plotters' own reads of 0x0000-0x02DE (rows past the buffer's end) go with them.
 
 ## Pacing measurement
 - The loop 0x81FE has no wait in it: its speed is the time of its work. Each hook waits until the original's time has passed; the time of what it adds is taken from the next wait.
@@ -46,6 +47,7 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 - Hardware: not tested.
 
 ## Lessons
+- [local: at the full check; cost 1 full run; ROM bytes read as tiles at frame 32,580] failed: the short run (3,000 frames) showed no such read. The ROM-path check is worth a run past the first windows before the full one.
 - [local: at the pace; cost 1 rework; edges made at every draw] failed: about 10,000 T a figure, slower than the original's plotter; finished pictures kept in bank memory cost a tenth.
 - [local: at the design; cost 1 trace; mini-games with drawing code of their own] worked: a list of callers over the whole recording showed one plotter for all, where the code looked like many.
 

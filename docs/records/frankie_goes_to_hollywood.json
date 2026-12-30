@@ -104,5 +104,19 @@
    "sprites": "c3091fb0b2cba5e8ed00c57f4d03f4d1",
    "seethrough": "23da644cfbe8a4dadd1615a77fadb189"
   }
- }
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0000",
+   "to": "0x02DE",
+   "why": "the game's own plotters run past the buffer's end (0xFFFF) on hidden rows and OR what they read back into the ROM; the build has a hook in their place, so they never run. The tile renderer (0xB81A, 0xB824) reads some of these too: see the other entry"
+  },
+  {
+   "image": 1,
+   "from": "0x0306",
+   "to": "0x3FFF",
+   "why": "the tile renderer (0xB81A, 0xB824) takes tiles without a picture from ROM addresses, 312 times in the recording, and writes them to rows and columns of the buffer that are never shown: traced over the whole recording, the copy to the screen reads none of the 1,258 bytes, only the plotters do, which do not run in the build (games/frankie_goes_to_hollywood.md Dependency investigation)"
+  }
+ ]
 }
