@@ -1,0 +1,281 @@
+{
+ "game": "Outcast (CRL)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.player.draw",
+   "addr": "0xE7B4",
+   "bytes": "cd20c6d12184e8cb5ec07a",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the player's draw: CALL the masked drawer, then POP DE, the cells' colours, RET. HL picture, C lines. Patched: CALL st_player, which comes back behind the RET"
+  },
+  {
+   "name": "local.enemy.draw",
+   "addr": "0xDAEC",
+   "bytes": "cd20c6d1dd7e01fe02c8fe",
+   "mask": "ffffffffffffffffffffff",
+   "note": "an enemy's draw, IX its record, HL picture, C lines, then its cells' colours. Patched: CALL st_enemy"
+  },
+  {
+   "name": "local.shot.draw",
+   "addr": "0xE425",
+   "bytes": "cd39c51aa62cb623121410",
+   "mask": "ffffffffffffffffffffff",
+   "note": "a shot's draw, IX - its entry, HL picture 8 x 8. Patched: CALL st_shot, comes back at local.shot.drawn"
+  },
+  {
+   "name": "local.frame.commit",
+   "addr": "0xE705",
+   "bytes": "3a8ce8d670ed442807",
+   "mask": "ffffffffffffffffff",
+   "note": "the interrupt has drawn: LD A,(lines), the wait for the picture's line. Patched: CALL st_commit"
+  },
+  {
+   "name": "local.pause.drawn",
+   "addr": "0xC87A",
+   "bytes": "212080cdc2c5211070",
+   "mask": "ffffffffffffffffff",
+   "note": "the pause has drawn the figures. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.ending.drawn",
+   "addr": "0xCE08",
+   "bytes": "cd31e0dd216b7fcd8e",
+   "mask": "ffffffffffffffffff",
+   "note": "the ending has drawn the player. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.ending.window",
+   "addr": "0xCE1B",
+   "bytes": "cd33c33e01cdf1c2af",
+   "mask": "ffffffffffffffffff",
+   "note": "the ending's message loop copies the window again: the player goes. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.ending.shown",
+   "addr": "0xCE34",
+   "bytes": "21000a226fe8c3a7df",
+   "mask": "ffffffffffffffffff",
+   "note": "the second draw of the ending. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.sinking.drawn",
+   "addr": "0xDF82",
+   "bytes": "210406227ae82177e8",
+   "mask": "ffffffffffffffffff",
+   "note": "the player sinks. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.map.drawn",
+   "addr": "0xD8E2",
+   "bytes": "cd4ce718c8afcdd9c4",
+   "mask": "ffffffffffffffffff",
+   "note": "the walk on the travel map: CALL the player's draw. Patched: CALL st_map"
+  },
+  {
+   "name": "local.screen.clear",
+   "addr": "0xC574",
+   "bytes": "210040541e0101ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "the screen is cleared. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.window.open",
+   "addr": "0xC26B",
+   "bytes": "210058110158360001",
+   "mask": "ffffffffffffffffff",
+   "note": "the window's colours are written anew. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.colours.clear",
+   "addr": "0xC581",
+   "bytes": "210058541e0101ff02",
+   "mask": "ffffffffffffffffff",
+   "note": "the colours are cleared. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.title.panel",
+   "addr": "0xD023",
+   "bytes": "210058110158012001",
+   "mask": "ffffffffffffffffff",
+   "note": "the title's panel. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.change.right",
+   "addr": "0xD41E",
+   "bytes": "3207dc3a75e8",
+   "mask": "ffffffffffff",
+   "note": "the next place, to the right. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.change.left",
+   "addr": "0xD44C",
+   "bytes": "3207dc3a75e8",
+   "mask": "ffffffffffff",
+   "note": "the next place, to the left. Patched: CALL st_gen"
+  },
+  {
+   "name": "local.shot.drawn",
+   "addr": "0xE449",
+   "bytes": "218be83520b3",
+   "mask": "ffffffffffff",
+   "note": "behind a shot's draw"
+  },
+  {
+   "name": "local.player.entry",
+   "addr": "0xE74C",
+   "bytes": "af328be82184e8cb66",
+   "mask": "ffffffffffffffffff",
+   "note": "the player's draw from its start"
+  },
+  {
+   "name": "local.drawer",
+   "addr": "0xC620",
+   "bytes": "411aa62cb623121c1a",
+   "mask": "ffffffffffffffffff",
+   "note": "the masked drawer: 3 bytes wide, C lines"
+  },
+  {
+   "name": "local.shot.drawer",
+   "addr": "0xC539",
+   "bytes": "7be6c01f371f",
+   "mask": "ffffffffffff",
+   "note": "a screen address from a place"
+  },
+  {
+   "name": "local.turn",
+   "addr": "0xC411",
+   "bytes": "472180ac0411c00019",
+   "mask": "ffffffffffffffffff",
+   "note": "turns a player picture left to right in place"
+  },
+  {
+   "name": "local.var.lines",
+   "kind": "value",
+   "value": "0xE88C",
+   "note": "lines drawn in this interrupt"
+  },
+  {
+   "name": "local.var.player_x",
+   "kind": "value",
+   "value": "0xE86C",
+   "note": "the player's place across"
+  },
+  {
+   "name": "local.var.player_y",
+   "kind": "value",
+   "value": "0xE86B",
+   "note": "and down"
+  },
+  {
+   "name": "local.var.player_lines",
+   "kind": "value",
+   "value": "0xE871",
+   "note": "his lines, fewer while he sinks"
+  },
+  {
+   "name": "local.var.player_flags",
+   "kind": "value",
+   "value": "0xE873",
+   "note": "bits the cells' colours go by"
+  },
+  {
+   "name": "local.var.player_state",
+   "kind": "value",
+   "value": "0xE884",
+   "note": "bit 3: no colours written"
+  },
+  {
+   "name": "local.var.player_side",
+   "kind": "value",
+   "value": "0xE88B",
+   "note": "not 0: one cell wide"
+  },
+  {
+   "name": "local.var.facing",
+   "kind": "value",
+   "value": "0xC72B",
+   "note": "a byte for each of the eight player pictures: bit 7 changes when it is turned"
+  },
+  {
+   "name": "local.var.marker_y",
+   "kind": "value",
+   "value": "0xDC05",
+   "note": "the 8 x 8 marker's place"
+  },
+  {
+   "name": "local.var.marker_x",
+   "kind": "value",
+   "value": "0xDC06",
+   "note": "and across"
+  },
+  {
+   "name": "local.var.marker_on",
+   "kind": "value",
+   "value": "0xDC07",
+   "note": "not 0: it is there"
+  },
+  {
+   "name": "local.scratch.stub",
+   "kind": "value",
+   "value": "0x7861",
+   "note": "121 zero bytes the game never uses: the hooks' entries"
+  },
+  {
+   "name": "local.scratch.tail",
+   "kind": "value",
+   "value": "0xB600",
+   "note": "inside the window's buffer (0xB540), composed before it is read: the start-up tail"
+  },
+  {
+   "name": "local.pictures.player",
+   "kind": "value",
+   "value": "0xAD40",
+   "note": "8 pictures of 32 lines, a mask and a drawing byte by turns, three pairs a line"
+  },
+  {
+   "name": "local.pictures.burst",
+   "kind": "value",
+   "value": "0xAB00",
+   "note": "4 of 24 lines"
+  },
+  {
+   "name": "local.pictures.bird",
+   "kind": "value",
+   "value": "0xE9B0",
+   "note": "6 of 24 lines"
+  },
+  {
+   "name": "local.pictures.kind2",
+   "kind": "value",
+   "value": "0xED10",
+   "note": "6 of 24 lines"
+  },
+  {
+   "name": "local.pictures.kind3",
+   "kind": "value",
+   "value": "0xF070",
+   "note": "8 of 24 lines"
+  },
+  {
+   "name": "local.pictures.kind4",
+   "kind": "value",
+   "value": "0xF4F0",
+   "note": "8 of 24 lines"
+  },
+  {
+   "name": "local.pictures.kind5",
+   "kind": "value",
+   "value": "0xF970",
+   "note": "8 of 24 lines"
+  },
+  {
+   "name": "local.pictures.shot",
+   "kind": "value",
+   "value": "0x78F8",
+   "note": "10 of 8 lines, one pair a line"
+  }
+ ]
+}
