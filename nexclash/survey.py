@@ -2616,7 +2616,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))
     if not known:
         say('- Known code: no routine resembles a game in docs/kb (`python -m nexclash.kb list`).')
-    say('- At stage end: `python -m nexclash.kb add %s --game <game>` (docs/kb: the next game starts from this one).'
+    say('- Now: `python -m nexclash.kb add %s --game <game>`: the last check asks for docs/kb/games/<game>.json, and the next game starts from it.'
         % os.path.basename(out))
     say('')
     md.extend(lessons(js))

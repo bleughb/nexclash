@@ -152,7 +152,7 @@ def site_name_warning(game, names):
         clash + (sitetable.unclash_hint(game),))
 
 
-def engine_names_note(name, sources=None, recorded=None):
+def engine_names_note(name, sources=None, recorded=None, surveyed=None):
     """What the last check asks of a new engine, said at its first assembly, when it still costs nothing (seen: five engines finished and
     three stamped before it was asked) -> a line, or None: a profile a record names, a module with everything. sources: {file name: text}."""
     import doccheck
@@ -176,7 +176,11 @@ def engine_names_note(name, sources=None, recorded=None):
     miss = doccheck.paint_missing(names)
     want = ['name %s (docs/ENGINE_CONTRACT.md; an engine without sprites: NO_SPRITES = True and scenery_map)' % ', '.join(miss)] if miss else []
     want += [] if counted else ['count its negative controls with runchecks.negatives (docs/ENGINE_TEMPLATES.md)']
-    return 'NOTE before the proof run nexclash/%s.py must %s' % (name, ', and '.join(want)) if want else None
+    said = ['NOTE before the proof run nexclash/%s.py must %s' % (name, ', and '.join(want))] if want else []
+    if not (os.path.exists(os.path.join(ROOT, 'docs', 'kb', 'games', name + '.json')) if surveyed is None else surveyed):
+        said.append('NOTE docs/kb/games/%s.json is asked for at the end, and its survey takes minutes: start it now: `python -m nexclash.survey '
+                    'GAME.z80 --rzx GAME.rzx -o DIR`, then `python -m nexclash.kb add DIR --game %s`' % (name, name))
+    return '\n'.join(said) or None
 
 
 def new_profile(name):
@@ -272,10 +276,13 @@ def selfcheck():
                                  ('all but the count', {'zed.py': paint}, False, ('runchecks.negatives',)),
                                  ('no sprites', {'zed.py': 'NO_SPRITES = True\n' + count}, False, ('name scenery_map (',)),
                                  ('the count in its verifier', {'zed.py': paint, 'zed_verify.py': count}, False, None), ('released', {}, True, None)):
-        got = engine_names_note('zed', src, old)
+        got = engine_names_note('zed', src, old, True)
         if bool(got) != bool(want) or any(w not in got for w in want or ()):
             print('asm2profile selfcheck: FAIL the names a new engine needs, %s: %r' % (what, got))
             return 1
+    if 'kb add' not in (engine_names_note('zed', {'zed.py': paint + count}, False, False) or '') or engine_names_note('zed', {}, True, False):
+        print('asm2profile selfcheck: FAIL the survey of a new game')
+        return 1
     with tempfile.TemporaryDirectory() as tmp:
         for f, text in (('a.asm', ' SAVEBIN "x_hooks.bin",0,1\n'), ('b.asm', ' INCLUDE "a.asm"\n INCLUDE "c.inc"\n SAVEBIN "x_paint.bin",0,1\n'),
                         ('p.json', '{"hooks": {"source": "a.asm"}, "paint_hooks": {"source": "b.asm"}}'), ('q.json', '{"source": 1}')):
