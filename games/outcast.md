@@ -66,9 +66,9 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Paint: the 58 figures' colours are changed on the finished file (check of nexclash/figpaint.py passed).
 
 ## Lessons
-- [local: the first speed test of two builds] failed: the two runs part after 111 frames (random numbers go by timing), so the pair meter cannot measure it; the step meter's frames a pass gave the figure.
+- [local: at the speed test; cost 2 runs; random play] failed: the two runs part after 111 frames (random numbers go by timing), so the pair meter cannot measure it; the step meter's frames a pass gave the figure.
 - [local: mid-game states for the emulator] worked: states cut from the recording, built plain and sprite, reach a game over with a high score in two minutes instead of a long played run.
-- [local: a site over an operand the game rewrites] failed: the whole instruction run was compared as fixed bytes, so every state taken in play was refused; the operand's byte is masked now.
+- [local: at the states for the emulator; cost 2 builds; a site over a rewritten operand] failed: the whole instruction run was compared as fixed bytes, so every state taken in play was refused; the operand's byte is masked now.
 - [local: time left out at the draws] worked: a hook burns what the drawer would have cost, counted from the lines and the flags; the pass keeps its pace.
 
 ## Friction
