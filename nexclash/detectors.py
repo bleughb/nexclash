@@ -3996,3 +3996,11 @@ def is_teenage_mutant_hero_turtles(snap):
         return sitetable.load('teenage_mutant_hero_turtles').accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+def is_trueno(snap):
+    from . import sitetable
+    try:
+        return sitetable.load('trueno').accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

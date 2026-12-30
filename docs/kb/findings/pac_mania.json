@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "retries: [local: one round of recordings remade after the ROM-swap fix above; the verifier caught it at frame 1]",
+   "state": "counted",
+   "evidence": "games/pac_mania.md Friction",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-07",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "they drift within 200 updates, and 0.9437 was the drift, not the build; pass 0xA8FA and the plain build beside it stay in step for 240 to 450 updates.",
+   "state": "counted",
+   "evidence": "games/pac_mania.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "none"
+  }
+ ]
+}

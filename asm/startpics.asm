@@ -6,18 +6,23 @@
 ; One 8K page in slot 1 holds this code; the recipe is read through slot 0 (this page's own rest, or a page of its own).
 ; Slots 2-3: the bank read or written. Slots 4-5: the canvas, a byte a dot, 128 to a line; row 0 and column 0 are a rim.
 ; An op is one byte and its fixed bytes (tables: `op_table`); lists follow some. Each has its twin in startpics.py.
-; Two programs come from this source: the small one (ops 0-16), and with MORE defined (asm/startpics_more.asm) the one that also has
-; ops 17-24, a mask for the bytes read and recipes of several pages. A recipe that needs none of them goes with the small one.
+; Three programs come from this source: the small one (ops 0-16), with MORE defined (asm/startpics_more.asm) the one that also has
+; ops 17-25, a mask for the bytes read and recipes of several pages, and with PAIRS as well (asm/startpics_pairs.asm) op 26. A recipe
+; goes with the smallest that has its ops, so a new op changes no other game's build.
 
         DEVICE ZXSPECTRUMNEXT
 CODE_ORG EQU 0x2000                             ; not-address: slot 1
 CANVAS  EQU 0x8000                              ; not-address: slots 4-5
 WINDOW  EQU 0x4000                              ; not-address: slots 2-3
 LINE    EQU 128                                 ; not-address: dots of a canvas line
+        IFDEF PAIRS
+OPS     EQU 26
+        ELSE
         IFDEF MORE
 OPS     EQU 25
         ELSE
 OPS     EQU 16
+        ENDIF
         ENDIF
 
         MACRO NEXTOP
@@ -112,6 +117,9 @@ op_table:
         db 6 : dw o_rect                        ; 23 mode, dots, lines, step a line (2), count; list
         db 6 : dw o_span                        ; 24 touch, forbid, how far, down, set, only
         db 0 : dw o_flip                        ; 25 the canvas mirrored, left for right
+        ENDIF
+        IFDEF PAIRS
+        db 10 : dw o_pairs                      ; 26 bytes a line, lines, pages (2), place, four values
         ENDIF
 op_table_end:
         ASSERT op_table_end - op_table == 3 * (OPS + 1)
@@ -1540,6 +1548,236 @@ o_span: ld a,(par)
         ret
 rpar:   ds 21
 checks: ds 8 * 8 + 3
+        ENDIF
+        IFDEF PAIRS
+
+; ---- 26: a figure of byte pairs (mask, ink), line behind line, to the canvas's first dot: light edge, dark edge, light inside, dark inside
+; get the four values. Solid is a dot the mask closes or the ink sets, and one open dot between four of those; the edge is a solid dot
+; with an open one above, below, left or right. Three lines of each plane are held, a bit a dot, in the table's page:
+; slot + 0x10 solid (p_s), + 0x50 closed or set (p_o), + 0x90 ink (p_i); a byte in front of a line and one behind it stay 0
+p_o     EQU 0x40
+p_i     EQU 0x80
+        MACRO AROUND                            ; A = the dots of (HL) with all four neighbours set: DE the line above, IY below
+        dec l
+        ld a,(hl)
+        inc l
+        rra
+        ld a,(hl)
+        rra
+        ld c,a
+        inc l
+        ld a,(hl)
+        dec l
+        rla
+        ld a,(hl)
+        rla
+        and c
+        ld c,a
+        ld a,(de)
+        and c
+        and (iy+0)
+        ENDM
+        MACRO DOT n                             ; the next dot of the three planes, its value to the canvas
+        xor a
+        sla b
+        rla
+        sla c
+        rla
+        sla d
+        rla
+        ld l,a
+        ld a,(hl)
+        ld (ix+n),a
+        ENDM
+o_pairs:
+        ld a,(par+2)
+        nextreg 0x52,a
+        ld a,(par+3)
+        nextreg 0x53,a
+        ld hl,lut
+        ld de,lut+1
+        ld bc,0xFF
+        ld (hl),0
+        ldir
+        ld hl,par+6                             ; the values by solid, inside, ink
+        ld de,lut+4
+        ld c,4
+        ldir
+        ld hl,(par+4)
+        ld (.src+1),hl
+        ld ix,CANVAS + LINE + 1
+        ld a,(par)
+        inc a
+        ld (.end+1),a
+        ld a,(par+1)
+        ld (.left+1),a
+        inc a
+        ld (.rows),a
+        ld a,1
+        ld (.first),a
+        ld hl,0x3020                            ; not-address: the slots of the lines before the first
+        ld (.i0),hl
+        ld a,0x10
+        ld (.i2),a
+        ld d,high lut
+        ld iyh,d
+        call .row
+.line:  ld hl,.i0                               ; the slots go round
+        ld a,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        ld (hl),a
+        dec hl
+        ld (hl),c
+        dec hl
+        ld (hl),b
+        call .row
+        ld h,high lut                           ; ---- solid: this line, between the last and the next one
+        ld d,h
+        ld a,(.i0)
+        add a,p_o+1
+        ld e,a
+        ld a,(.i2)
+        add a,p_o+1
+        ld iyl,a
+        ld a,(.i1)
+        add a,p_o+1
+        ld l,a
+        ld a,(par)
+        ld b,a
+.s:     AROUND
+        or (hl)
+        res 6,l
+        ld (hl),a
+        set 6,l
+        inc l
+        inc e
+        inc iyl
+        djnz .s
+        ld a,(.first)
+        or a
+        ld a,0
+        ld (.first),a
+        jp nz,.next
+        ld a,(.i2)                              ; ---- the line before this one to the canvas
+        inc a
+        ld e,a
+        ld a,(.i1)
+        inc a
+        ld iyl,a
+        ld a,(.i0)
+        inc a
+        ld l,a
+.byte:  ld a,(hl)
+        or a
+        jp z,.none
+        AROUND
+        ld c,a
+        ld b,(hl)
+        push bc
+        set 7,l
+        ld a,(hl)
+        res 7,l
+        exx
+        pop bc                                  ; B solid, C inside, D ink
+        ld d,a
+        ld h,high lut
+        ld a,c
+        inc a
+        jp nz,.dots
+        ld a,d
+        or a
+        ld l,6
+        jr z,.all
+        inc a
+        jr nz,.dots
+        inc l
+.all:   ld a,(hl)
+        ld (ix+0),a
+        ld (ix+1),a
+        ld (ix+2),a
+        ld (ix+3),a
+        ld (ix+4),a
+        ld (ix+5),a
+        ld (ix+6),a
+        ld (ix+7),a
+        jr .wrote
+.dots:
+        DOT 0
+        DOT 1
+        DOT 2
+        DOT 3
+        DOT 4
+        DOT 5
+        DOT 6
+        DOT 7
+.wrote: exx
+.none:  ld a,ixl
+        add a,8
+        ld ixl,a
+        inc l
+        inc e
+        inc iyl
+        ld a,l
+        and 15
+.end:   cp 0
+        jp nz,.byte
+        ld a,(par)                              ; the next line's first dot
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,LINE
+        sub c
+        ld c,a
+        ld b,0
+        add ix,bc
+.next:  ld hl,.rows
+        dec (hl)
+        jp nz,.line
+        NEXTOP
+.row:   ld a,(par)                              ; the picture's next line to slot .i2; behind its last one: nothing
+        ld b,a
+        ld a,(.i2)
+        add a,p_o+1
+        ld e,a
+        ld d,high lut
+.left:  ld a,0
+        or a
+        jr z,.empty
+        dec a
+        ld (.left+1),a
+.src:   ld hl,0
+.r:     ld a,(hl)
+        cpl
+        inc hl
+        ld c,(hl)
+        inc hl
+        or c
+        ld (de),a
+        ld a,e
+        xor p_o | p_i
+        ld e,a
+        ld a,c
+        ld (de),a
+        ld a,e
+        xor p_o | p_i
+        ld e,a
+        inc e
+        djnz .r
+        ld (.src+1),hl
+        ret
+.empty: ld (de),a
+        inc e
+        djnz .empty
+        ret
+.i0:    db 0
+.i1:    db 0
+.i2:    db 0
+.rows:  db 0
+.first: db 0
         ENDIF
 
 ; ---- the maker's own memory

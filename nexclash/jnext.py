@@ -21,6 +21,7 @@ log on every run: the START line); a .z80 / .sna / .szx at frame 0.
 Profile (JSON; every key optional; frames from the program's start; keys as JNext names: a-z 0-9 space
 enter sym+X caps+X left right up down, or the toolkit's (SYM, CAPS: jnext_key); Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:FIRE
 or J:<hex bits>):
+  tap                     [[key, frames down, of every], ...] tapped from play_from on, over the other input
   start / start_orig      [[frame, key, frames held], ...] to reach play (the original's own if it differs)
   play_from / play_from_orig  frame random play begins
   dirs, fire, jump        key choices (a list in dirs = keys held together); p_fire, p_jump (0.35, 0.2)
@@ -162,6 +163,14 @@ def jnext_key(name):
     return j
 
 
+def tap_check(keys):
+    """Held keys with a tap among them (pacerun.held_keys): ValueError when a script cannot press them so (a tapped
+    joystick key writes the whole joystick, so no other joystick key can be held beside it)."""
+    pads = [k for k in keys if k.upper().startswith(('K:', 'J:'))]
+    if len(pads) > 1 and any('/' in k for k in pads):
+        raise ValueError('the emulator meter cannot tap a joystick key while another is held (%s)' % ', '.join(pads))
+
+
 def _split(keys):
     j, kk = 0, []
     for k in keys:
@@ -207,6 +216,12 @@ class Script:
     def start_keys(self, prof, orig=False, when=None):
         for f, k, d in prof.get('start_orig', prof.get('start', [])) if orig else prof.get('start', []):
             self.hold(f, [k], d, when)
+        play = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
+        for k, held, every in prof.get('tap', []):       # counted in frames from play_from, as the simulator's
+            p = play + self.off
+            for at, body in ((0, down([k])), (held, up([k]))):
+                self.rule('on frame when FRAME >= %d and (FRAME - %d) %% %d == %d%s do\n%send\n' % (
+                    p + at, p, every, at, ' and %s' % when if when else '', body))
 
     def frame_input(self, sched, when=None):
         for t, keys, held in sched:
@@ -1097,6 +1112,17 @@ def selfcheck():
     """Each play check's detectors on synthetic data: [(name, failures)]."""
     from . import soak, pace, flicker, looksheet
     bad = []
+    s = Script(500)
+    s.start_keys({'start': [[5, 'space', 2]], 'play_from': 60, 'tap': [['p', 6, 90]]})
+    want = ('on frame when FRAME >= 560 and (FRAME - 560) % 90 == 0 do\n  press "p"\nend\n'
+            'on frame when FRAME >= 566 and (FRAME - 560) % 90 == 6 do\n  release "p"\nend\n')
+    if not s.text().endswith(want):
+        bad.append(('tapped key', s.text()))
+    try:
+        tap_check(['K:LEFT', 'K:FIRE/6:90'])
+        bad.append(('tapped key', 'a joystick tap beside a held joystick key was taken'))
+    except ValueError:
+        tap_check(['K:FIRE/6:90', 'O'])
     rows = unwrap([dict(C=v) for v in (2 ** 31 - 10, -2 ** 31 + 5, -2 ** 31 + 50)])
     if [r['C'] for r in rows] != [2 ** 31 - 10, 2 ** 31 + 5, 2 ** 31 + 50]:
         bad.append(('unwrap', rows))

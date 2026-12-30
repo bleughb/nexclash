@@ -41,6 +41,7 @@
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
   the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN;
   and a recording of 500,000 frames or more whole: nexclash/longrec.py; else its start and 24 random sections),
+  --no-next-rom (stamp a proof without the Next's own ROM: else --game --verify --stamp is refused without it),
   --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
   for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
@@ -462,6 +463,8 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
+    if not mod and not rec.get('edition') and getattr(rc.engine_of(rec), 'RECOLOUR', None):        # an edition's pictures are its main game's
+        lines.append('OPEN %s recolour: not checked: RECOLOUR names neither this record as its game nor one of its builds as its output' % rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
         return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
@@ -845,13 +848,14 @@ def run_one(rec, action, src, work, human):
 
 def saves_owed(rec, d, lines):
     """The game's saves go to the SD card, or its notes say why not (nexclash/sdengine.py owed()). -> failures"""
-    from nexclash import sdengine
+    from nexclash import findings, sdengine
     snap, engine = os.path.join(d, rec['inputs']['snapshot']['name']), rec.get('engine')
     if not engine or not os.path.isfile(snap):
         return 0
     text = lambda *p: open(os.path.join(HERE, *p), encoding='utf-8', errors='replace').read() if os.path.isfile(os.path.join(HERE, *p)) else ''  # noqa: E731
     source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
-    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), json.loads(text('docs', 'audit_open.json'))['sd'])
+    late = findings.new_versions(rec['name'], rec, findings.read(os.path.join(HERE, findings.OPEN), {'versions': {}})['versions'])        # the list of old engines helps no new version
+    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), [] if late else json.loads(text('docs', 'audit_open.json'))['sd'])
     if fault or line:
         lines.append('%s %s: %s' % ('FAIL' if fault else 'OPEN', rec['name'], fault or line))
     return 1 if fault else 0
@@ -1067,8 +1071,9 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import hiddendots, lookcheck, roomshown, runchecks, setupcheck, shownrun, spritecheck, visiblecheck, windows, zx0pack
-    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
+    from nexclash import hiddendots, lookcheck, roomshown, runchecks, setupcheck, shownrun, spritecheck, tilelayer, visiblecheck, windows, zx0pack
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + tilelayer.selfcheck() + lookcheck.selfcheck()
+    bad += windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
     bad += shownrun.selfcheck() + roomshown.selfcheck() + hiddendots.selfcheck()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
@@ -1939,6 +1944,8 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    from nexclash import hooklib                # the speed pins: also in the tool checks, which say it half an hour later
+    bad += ci_known_open(hooklib.speed_audit_check()[1])
     bad += shared_name_rules()
     planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
     got = shared_name_rules(planted, {'rom'})
@@ -2068,10 +2075,10 @@ def tools_check(src, ci=False):
     workflow = side.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
-    from nexclash import nextports as _np
+    from nexclash import leftovers, nextports as _np
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + leftovers.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     for mod in ('startpics', 'startauto', 'derived'):        # pictures made at start-up: the Z80 code against its twin, a fault a step; what a patch carries
         bad += [] if side.run([sys.executable, '-W', 'ignore', '-m', 'nexclash.' + mod], cwd=HERE).returncode == 0 else [mod + ' selfcheck']
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
@@ -2263,6 +2270,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
           'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
               'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    from nexclash import standcheck as _stc
+    stb = side.call(_stc.selfcheck)
+    print('%-4s tools: standcheck (sprites left on, or wrongly off) on the same made-up box: quiet on the build that clips, each fault of the '
+          'other two found from the original\'s screen alone; a warning until its day, never a stop for a released game%s' % (
+              'OK' if not stb else 'FAIL', '' if not stb else ' (%s)' % stb[:3]))
+    wcb = wcb + stb
     from nexclash import beamcheck as _bc
     bcb = _bc.selfcheck()
     print('%-4s tools: beamcheck on a made-up figure of two parts: set together it passes; its second part set after or in the beam, or '
@@ -3823,7 +3836,7 @@ def main():
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
              '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
-             '--dispatch-check', '--recording'}
+             '--dispatch-check', '--recording', '--no-next-rom'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -3881,6 +3894,10 @@ def main():
     if not given:
         import atexit
         atexit.register(print, '\n' + line)
+        no = nextrom.refusal(flags, os.environ, given)
+        if no:
+            print(no)
+            return 2
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:
@@ -3983,4 +4000,6 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import stoplog
+    sys.exit(stoplog.logged('selftest', _arg('--game') or '', main))

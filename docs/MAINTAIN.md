@@ -11,16 +11,16 @@ For a game session at stage 3 or 5 (prompts: MAINTAINER_PROMPTS.md), merging a c
 - Branch, push, PR (changes + verification). GitHub API: LEARNINGS 2.6.
 - specnext/reference/<game>/ (public; reference/README.md lists it) gets the record's inputs as import_reference takes
   them: snapshot, colour sheets + _layout.json, a tape-set game's start state and tapes. No .rzx (local,
-  $NEXCLASH_RECORDINGS/<game>/), no built .nex (old folders keep theirs).
+  $NEXCLASH_RECORDINGS/<game>/), no built .nex.
 - Merge rule: right before a merge merge main into the branch; merge only when that CI run
-  is green. An older pass stays green; behind main is a merge-guard notice while GitHub's up-to-date setting is on
-  (keep it). After an NXC release: `python -m nexclash.loopcheck parity --nxc DIR --write`.
-- A game's PR changes its own files and new lesson files only (`tools/ownfiles.py`, CI's merge-guard job); your label
+  is green. An older pass stays green; behind main is a notice while GitHub's up-to-date setting is on
+  (keep it). Before a release: `loopcheck findings`. After an NXC release: `python -m nexclash.loopcheck parity --nxc DIR --write`.
+- A game's PR: its own files, new lesson files, lines added to CREDITS.md (`tools/ownfiles.py`, CI merge-guard); your label
   `shared-files` lets more through. A toolkit change goes alone.
 - Finished games go in as a group of up to ten, or alone: `python tools/group_merge.py make PR ...` (docstring).
   Merge with "Create a merge commit", no squash or rebase. One game out: `... undo GAME`.
-- Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
-  change reached, replays the canaries. Can be hours: `selftest.py --plan` first (games, why, minutes); a backlog of
+- Before a merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
+  change reached, replays the canaries. Hours: `selftest.py --plan` first (games, why, minutes); backlog of
   main's own changes is not the PR's (the PR: `--game` + `--dispatch-check`).
 - `selftest.py --affected` and `--full` run `--dispatch-check` (~25 s) first when the reference folder is present; a
   problem ends them failed, nothing stamped: engine and `via` must be the stamps', no snapshot taken by two rows

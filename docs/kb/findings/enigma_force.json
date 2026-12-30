@@ -1,0 +1,110 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "free passed 0x8000-0x807F, half of the IM 2 vector table",
+   "state": "counted",
+   "cause": "only two vector bytes counted as read",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "data form cannot say separate ink and mask pointers",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "paint bound false FAULT for a Layer 2 design",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "free/tail rejects memory written before read",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "edges OK needs all four sides to occur",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "a model function \"window\" hides Design.window: slowdown AttributeError",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "128 bytes named free after 15,000 frames were used at frame 25380; ask the whole recording",
+   "state": "counted",
+   "evidence": "games/enigma_force.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the design listed pairs of dots only; single dots came out wrong in about 300 of 4,269 pictures until the replay showed it. Warning: list every value a self-shifting pattern takes, at each entry. Cost: one build",
+   "state": "counted",
+   "evidence": "games/enigma_force.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a small hook's time covered by a flat share for each pass made 13 copies of the recording a frame late (2 since), where several random numbers fell in one round. Warning: book a hook's time at once, and count copies by frame, not only the average. Cost: one build",
+   "state": "counted",
+   "evidence": "games/enigma_force.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "hooks calibrated in a simulator without the memory waits of 28 MHz, and small costs outside the timed part (interrupt entry, random numbers, copy) left uncounted, played 2.8 % slow although every pass measured 1.005. Warning: run the emulator's speed test before calibrating a pass; an intro without figures that is already slower points at the uncounted entry. Cost: one round",
+   "state": "counted",
+   "evidence": "games/enigma_force.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  }
+ ]
+}

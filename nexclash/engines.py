@@ -21,6 +21,7 @@ from . import detectors as D
 
 # (module, detector (its name in nexclash/detectors.py), extra condition on the auto arguments or None)
 ENGINES = [
+    ('trueno', 'is_trueno', None),                                        # El Capitan Trueno (48K)
     ('robocop', 'is_robocop', None),                                    # RoboCop (Ocean, 128K), figures, shots and crosshair as sprites
     ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
     ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken

@@ -1,0 +1,104 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "1.0 drew him dark white; the game writes him cyan. 1.1: cyan.",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "the converter's tail under the stack covered ATTR_T and MASK_T (0x5C8F), which the ROM reads at frame 4,527; the 2,500-frame trial passed and B1's 10,849-frame check failed (one attempt). `Untouched` in the survey is not dead: 0x5EE0 holds picture bytes. Warning sign: a tail inside 0x5C00-0x5CB5 in a game that calls the ROM's print or line code",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "it named five things no memory comparison shows: C, the flags and R after a hook, and a return address in the alt ROM read by a shared routine's RET. Give back every register, and let plotter copies call copies, not the game's own subroutines",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "hooks at 28 MHz with waits in them let 7 % of the passes take an interrupt at 28 MHz, one sound tick eight times too fast; seen as single passes 12,700 T short in a time comparison of both games. The hooks now run at normal speed and pay their time back. Warning sign: a handler that calls the ROM beeper",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the pictures were taken to be fixed; the can's graphic changes as it fills, found at frame 900 by the replay because the model reads the live picture bytes. Cost: one rebuild. Warning sign: a routine (0xD5A1) that writes into the graphics",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the census of 183,380 frames missed four pictures of the player's death; the build drew them the old way (its fallback), and the look's free run showed a cyan player on an attribute square. Cost: one free precheck, a tighter pattern layout. Warning sign: lives never fall in the recording. Render the whole picture table, not only what was drawn",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "the design hid the sprites at the picture clear (0x6582), which clears a buffer off the screen; the copy 0x6591 is the moment the old picture goes. Found by reading its destination",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "an oil spill erased in the last pass of a level kept its sprite for 9 seconds (26 times in the recording), because sprites go off at the next pass; found by timing every erase to the next loop top over the whole recording. Warning sign: a hide at the loop top and a game that leaves its loop",
+   "state": "counted",
+   "evidence": "games/turmoil.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

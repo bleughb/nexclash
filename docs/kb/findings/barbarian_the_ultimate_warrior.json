@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-COLOUR",
+   "fatal": true,
+   "what": "released 1.0 draws fighters as coloured lines, colour by tile not figure",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}
