@@ -339,20 +339,13 @@ def _part(work):
             q = pc.Pair.begin(ck.Painted((BLACK,), pack=pack, music=music), first, ck.paintings()[2].outside) if painted else plain_race(template(), *states[0])
             {'walk': plain_walk, 'demonstration': demonstration}[what](q)
             c, numbers = q.done(), q.numbers
-    except (ValueError, KeyError, IndexError, er.low_z80n().Z80NError) as e:
-        c['music, %s: %s: %s!' % (what, type(e).__name__, e)] += 1
+    except Exception as e:
+        c['music, %s: %s!' % (what, er.machine_error(e))] += 1
     return ('painted, ' if painted else 'plain, ') + what, c, numbers
 
 
 PLAIN = ('walk', 'sound', 'keys', 'pace 0', 'pace 1', 'pace 2')
 PAINTED = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'demonstration', 'sound', 'keys', 'pace 0', 'pace 1', 'pace 2')
-
-
-def run(works, jobs=3):
-    import multiprocessing
-    with multiprocessing.get_context('spawn').Pool(jobs) as pool:
-        for x in pool.imap(_part, works, 1):
-            yield x
 
 
 # ---- planted faults
@@ -376,7 +369,7 @@ def planted(profile):
     return {name: (part, painted, em.Music(profile, poke=[(at, was, now)])) for name, painted, part, at, was, now in FAULTS}
 
 
-def prove(rzx_path, say, jobs=3):
+def prove(rzx_path, say):
     """"Atari ST music": the walks, the sound, the keys, the pace, the planted faults, in the plain build and the painted one. -> True: all as they have to be"""
     from . import enduro_racer_music as em, runchecks
     profile = er.load_profile()
@@ -387,7 +380,7 @@ def prove(rzx_path, say, jobs=3):
     ok = True
     for painted in (0, 1):
         total, heard = Counter(), Counter()
-        for name, c, numbers in run([w for w in works if w[1] == painted], jobs):
+        for name, c, numbers in er.each_of(_part, [w for w in works if w[1] == painted]):
             total.update(c)
             heard.update({k: v[0] for k, v in numbers.get('music', {}).items()})
         if not total:
@@ -405,7 +398,7 @@ def prove(rzx_path, say, jobs=3):
         ok &= not bad
     faults = planted(profile)
     caught = {}
-    for name, (_, c, _) in zip(faults, run([(part, painted, m, first, states[:4]) for part, painted, m in faults.values()], jobs)):
+    for name, (_, c, _) in zip(faults, er.each_of(_part, [(part, painted, m, first, states[:4]) for part, painted, m in faults.values()])):
         caught[name] = next((k for k in c if k.endswith('!')), None)
     missed = [k for k, v in caught.items() if not v]
     runchecks.negatives(runchecks.RUN, {'music: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})

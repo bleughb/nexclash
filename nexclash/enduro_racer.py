@@ -12,6 +12,8 @@ import functools
 import os
 import random
 import sys
+import threading
+import traceback
 from collections import Counter
 
 from . import bankednext, enduro_racer_painted as pp, enginekit, figpaint, hooklib, hwaddr, scenerypaint, sitetable, sk, z80n
@@ -1110,24 +1112,27 @@ def negative_patches(patch=None):
     return out
 
 
+def _fault(work):
+    """One planted fault -> what caught it, or None"""
+    name, q, first, states = work
+    try:
+        tpl = Template(q, first)
+        for i, (memory, registers) in enumerate(states):
+            x = update(tpl, memory, registers, i)
+            if name.startswith('the interrupt'):
+                x.update(beeper_test(tpl, memory, registers, i))
+            hit = next((k for k in x if k.endswith('!')), None)
+            if hit:
+                return hit
+    except Exception as e:
+        return machine_error(e)
+    return None
+
+
 def negatives(first, states):
     """-> {fault: what caught it, or None}"""
-    out = {}
-    for name, q in negative_patches().items():
-        hit = None
-        try:
-            tpl = Template(q, first)
-            for i, (memory, registers) in enumerate(states):
-                x = update(tpl, memory, registers, i)
-                if name.startswith('the interrupt'):
-                    x.update(beeper_test(tpl, memory, registers, i))
-                hit = next((k for k in x if k.endswith('!')), None)
-                if hit:
-                    break
-        except (ValueError, low_z80n().Z80NError) as e:
-            hit = str(e)
-        out[name] = hit
-    return out
+    faults = negative_patches()
+    return dict(zip(faults, each_of(_fault, [(k, q, first, states) for k, q in faults.items()])))
 
 
 # ---- the whole recording
@@ -1138,8 +1143,8 @@ def _slice(work):
         try:
             c = update(tpl, memory, registers, seed=frame, colour=patch.colour)
             lates.append(c.late)
-        except (ValueError, low_z80n().Z80NError) as e:
-            c = Counter({'%s!' % e: 1})
+        except Exception as e:
+            c = Counter({'%s!' % machine_error(e): 1})
         out.update({k: v for k, v in c.items() if k not in ('worst', 'T off, most')})
         where += [(frame, k) for k in c if k.endswith('!')]
         kinds.append((c['dots covered by scenery'], c['dots covered by text']))
@@ -1147,9 +1152,51 @@ def _slice(work):
 
 
 JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
+_POOL = []                              # prove_all's workers, for all of its parts
+_ONE = threading.RLock()
 
 
-def recorded(rzx_path, stop=None, each=1, part=(0, 1), where=RIDERS):
+def machine_error(e):
+    """The text of an error of the simulated machine, a check's result; any other error is the check's own and goes on. By its name: each copy of
+    z80n (bankednext._writable) has a Z80NError of its own, so no except clause would find them all"""
+    if isinstance(e, (ValueError, KeyError, IndexError)) or type(e).__name__ == 'Z80NError':
+        return '%s: %s' % (type(e).__name__, e)
+    raise e
+
+
+def _work(work):
+    """A worker's job. What goes wrong in it comes back as text: such a copy's Z80NError cannot be sent, and the pool then told only that"""
+    f, x = work
+    try:
+        return True, f(x)
+    except Exception:
+        return False, traceback.format_exc()
+
+
+def each_of(f, works):
+    """f of each, in their order, by prove_all's workers or JOBS of its own"""
+    import multiprocessing
+
+    def results(pool):
+        for good, x in pool.imap(_work, [(f, w) for w in works], 1):
+            if not good:
+                raise RuntimeError('in a worker of the check:\n' + x)
+            yield x
+    if _POOL:
+        yield from results(_POOL[0])
+        return
+    with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
+        yield from results(pool)
+
+
+def recorded(*a, **k):
+    """The recording's states, kept: the parts of the check ask for the same ones"""
+    with _ONE:
+        return _recorded(*a, **k)
+
+
+@functools.lru_cache(maxsize=4)
+def _recorded(rzx_path, stop=None, each=1, part=(0, 1), where=RIDERS):
     """The states at the first plot (or `where`) of every update (`each`-th one) of the recording's updates in this part. -> first memory, states, frames, lost"""
     from . import rzx
     first, states, frame, seen = [], [], [0], [0]
@@ -1170,21 +1217,19 @@ def recorded(rzx_path, stop=None, each=1, part=(0, 1), where=RIDERS):
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0, 1)):
     """Every update of the recording (of its first `stop` frames) -> (Counter, examples, states)."""
-    import multiprocessing
     first, states, frames, lost = recorded(rzx_path, stop, each, part)
     count, lates, examples, seen = Counter(frames=frames), [], {}, []
     if lost:
         count['the recording lost its way: %s!' % lost] += 1
     jobs = [(patch, first, states[i:i + 25], None) for i in range(0, len(states), 25)]
-    with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
-        for i, (c, late, where, kinds) in enumerate(pool.imap(_slice, jobs)):
-            count.update(c)
-            seen += kinds
-            for frame, k in where:
-                examples.setdefault(k, []).append(frame)
-            lates += late
-            if progress:
-                progress(frames * (i + 1) // len(jobs))
+    for i, (c, late, where, kinds) in enumerate(each_of(_slice, jobs)):
+        count.update(c)
+        seen += kinds
+        for frame, k in where:
+            examples.setdefault(k, []).append(frame)
+        lates += late
+        if progress:
+            progress(frames * (i + 1) // len(jobs))
     lates.sort()
     if lates:
         count['pace: T later than the original, median'] = lates[len(lates) // 2]
@@ -1197,6 +1242,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0
 
 
 UNIT_STATES = 12                        # updates of the recording for the unit tests and the planted faults
+
+
+def _units(work):
+    return unit_tests(*work)
+
+
+def _pace(work):
+    patch, first, (memory, registers) = work
+    return in_a_row(Template(patch, first), memory, registers, 12, timed=True)[1:]
 
 
 def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
@@ -1220,17 +1274,15 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     bad += wrong
     first = recorded(rzx_path, 700)[0]
     use = states
-    units = unit_tests(Patch(), first, use)
+    units = next(each_of(_units, [(Patch(), first, use)]))
     worse = [k for k in units if k.endswith('!')]
     from . import runchecks, visiblecheck
     visiblecheck.report(runchecks.RUN, 'all 768 colour cells of the screen after every update of the recording, the build\'s against the original\'s', count['colour cells'],
                         count['colour cells unlike the original\'s'], 0, 'one ink on one paper a band: the original draws its figures in the black of the scenery and writes no colour cell for them')
     say('Colour    : visible colour cells checked %d, unlike the original\'s %d' % (count['colour cells'], count['colour cells unlike the original\'s']))
     say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
-    tpl = Template(Patch(), first)
     a = b = 0
-    for memory, registers in use:
-        _, x, y = in_a_row(tpl, memory, registers, 12, timed=True)
+    for x, y in each_of(_pace, [(Patch(), first, u) for u in use]):
         a, b = a + x, b + y
     say('Pace      : %+.3f %% over %d runs of up to 12 updates in a row with the interrupts of a 48K' % (100.0 * (b - a) / a, len(use)))
     caught = negatives(first, use)
@@ -1254,15 +1306,33 @@ def painted_pack():
 
 
 def prove_all(rzx_path, say, quick=None, each=1, part=(0, 1)):
-    """The plain build, then "Painted scenery" and "Atari ST music" if their folders are given"""
+    """The plain build, "Painted scenery" and "Atari ST music" if their folders are given: side by side, with JOBS workers for all of them"""
+    import multiprocessing
+    from concurrent.futures import ThreadPoolExecutor
     from . import enduro_racer_music as em
-    ok = prove(rzx_path, say, quick, each, part)
+    parts = [lambda tell: prove(rzx_path, tell, quick, each, part)]
     if pp.folder():
         from . import enduro_racer_painted_check as ck
-        ok &= ck.prove(rzx_path, say, quick, each, part)
+        parts.append(lambda tell: ck.prove(rzx_path, tell, quick, each, part))
     if em.folder():
         from . import enduro_racer_music_check as mc
-        ok &= mc.prove(rzx_path, say)
+        parts.append(lambda tell: mc.prove(rzx_path, tell))
+    told = [[] for _ in parts]
+    ok = True
+    with multiprocessing.get_context('spawn').Pool(JOBS) as pool, ThreadPoolExecutor(len(parts)) as threads:
+        _POOL.append(pool)
+        try:
+            runs = [threads.submit(f, t.append) for f, t in zip(parts, told)]
+            for r, t in zip(runs, told):        # their lines in the order of the parts
+                try:
+                    ok &= r.result()
+                except Exception:               # the check's own: told in full, and the other parts go on
+                    t.append('Check     : FAILED, it stopped:\n' + traceback.format_exc())
+                    ok = False
+                for line in t:
+                    say(line)
+        finally:
+            _POOL.clear()
     return ok
 
 

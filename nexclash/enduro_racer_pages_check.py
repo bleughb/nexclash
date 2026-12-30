@@ -344,7 +344,8 @@ def pace(q, what, old, new, waits):
     """The time the page took; waits: T the screen's memory makes the original wait, which the simulator does not have but the patched game waits out"""
     late = 100 * (new - old - waits) / (old + waits)
     q.numbers[what] = '%.1f frames, %+.1f %%' % (new / FRAME, late)
-    q.count(-1.5 < late < (4 if q.patch.music else 1.5), '%s takes %+.1f %%' % (what, late))         # nothing waits in the credits: the music's time comes on top
+    # with the music 4: nothing waits in the credits, so its time comes on top. A scroll nobody plays, 0.968 of the original's pace; the race keeps its own limit
+    q.count(-1.5 < late < (4 if q.patch.music else 1.5), '%s takes %+.1f %%' % (what, late))
 
 
 def credits(q, each=1):
@@ -606,26 +607,25 @@ def _part(work):
         if used < 8:
             c['pages: %d bytes of the hooks\' stack left!' % used] += 1
         return what, c, q.pictures, dict(q.numbers, **({'stack left': used} if used < 64 else {}))
-    except (ValueError, KeyError, IndexError) as e:
+    except Exception as e:
+        text = er.machine_error(e)
         c = q.done() if q else Counter()
-        c['pages: %s: %s: %s!' % (what, type(e).__name__, e)] += 1
+        c['pages: %s: %s!' % (what, text)] += 1
         return what, c, q.pictures if q else {}, {}
 
 
 PARTS = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'late')
 
 
-def verify(patch, first, last, parts=None, jobs=3):
+def verify(patch, first, last, parts=None):
     """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end, and one
     from the middle of a race"""
-    import multiprocessing
     parts = parts or PARTS + tuple('pack ' + k for k in packs())
     count, pictures, numbers = Counter(), {}, {}
-    with multiprocessing.get_context('spawn').Pool(jobs) as pool:
-        for what, c, pics, nums in pool.imap(_part, [(k, patch, first, last) for k in parts], 1):
-            count.update(c)
-            pictures.update(pics)
-            numbers[what] = nums
+    for what, c, pics, nums in er.each_of(_part, [(k, patch, first, last) for k in parts]):
+        count.update(c)
+        pictures.update(pics)
+        numbers[what] = nums
     return count, pictures, numbers
 
 
@@ -664,12 +664,8 @@ def negative_patches(pack):
     return out
 
 
-def negatives(pack, first, last, jobs=3):
+def negatives(pack, first, last):
     """-> {fault: what caught it, or None}"""
-    import multiprocessing
     faults = negative_patches(pack)
-    out = {}
-    with multiprocessing.get_context('spawn').Pool(jobs) as pool:
-        for name, (_, c, _, _) in zip(faults, pool.imap(_part, [(part, q, first, last) for q, part in faults.values()], 1)):
-            out[name] = next((k for k in c if k.endswith('!')), None)
-    return out
+    return {name: next((k for k in c if k.endswith('!')), None) for name, (_, c, _, _) in zip(
+        faults, er.each_of(_part, [(part, q, first, last) for q, part in faults.values()]))}

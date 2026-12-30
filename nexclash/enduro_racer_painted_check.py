@@ -710,22 +710,33 @@ def wipe_test(tpl, memory, registers):
     return c
 
 
-def unit_tests(patch, first, states):
-    """What the recording does not reach, on updates of it"""
+def _units(work):
+    """A part of the unit tests: 'once', or the number of one of the updates"""
+    what, patch, first, states = work
     out = Counter()
     tpl = Template(patch, first)
-    out.update(start_test(tpl))
-    out.update(card_test(patch, first, *states[0]))
-    for i, (memory, registers) in enumerate(states):
+    if what != 'once':
+        i, (memory, registers) = what, states[what]
         out.update({k: v for k, v in beeper_test(tpl, memory, registers, i).items() if k.endswith('!') or k in ('with interrupts', 'rounds of the sound loop')})
         for line in range(i % 39, 312, 39):
             out.update({k: v for k, v in beam_test(tpl, memory, registers, line).items() if k.endswith('!')})
             out['with the interrupts where the beam has them'] += 1
         out.update({k: v for k, v in in_a_row(tpl, memory, registers, 6)[0].items() if k.endswith('!') or k == 'updates in a row'})
-    for memory, registers in states[:3]:
-        out.update({k: v for k, v in wipe_test(tpl, memory, registers).items() if k.endswith('!') or k == 'slides out'})
+        if i < 3:
+            out.update({k: v for k, v in wipe_test(tpl, memory, registers).items() if k.endswith('!') or k == 'slides out'})
+        return out
+    out.update(start_test(tpl))
+    out.update(card_test(patch, first, *states[0]))
     out.update(er.keys_test(tpl, *states[0]))
     out.update(er.sound_test(patch, first, *states[0], template=lambda o: Template(Painted(o, pack=patch.pack), first), beeper=beeper_test))
+    return out
+
+
+def unit_tests(patch, first, states):
+    """What the recording does not reach, on updates of it"""
+    out = Counter()
+    for c in er.each_of(_units, [(what, patch, first, states) for what in ('once', *range(len(states)))]):
+        out.update(c)
     return out
 
 
@@ -737,8 +748,8 @@ def _slice(work):
         try:
             c = update(tpl, memory, registers, seed=frame)
             lates.append(c.late)
-        except (ValueError, er.low_z80n().Z80NError) as e:
-            c = Counter({'%s!' % e: 1})
+        except Exception as e:
+            c = Counter({'%s!' % er.machine_error(e): 1})
         out.update(c)
         letters.append((c['letters over the view'], c['pictures turned']))
         where += [(frame, k) for k in c if k.endswith('!')]
@@ -747,18 +758,16 @@ def _slice(work):
 
 def verify(patch, rzx_path, stop=None, collect=0, each=1, part=(0, 1)):
     """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, some states)"""
-    import multiprocessing
     first, states, frames, lost = er.recorded(rzx_path, stop, each, part, where=START)
     count, lates, examples, seen = Counter(frames=frames), [], {}, []
     if lost:
         count['the recording lost its way: %s!' % lost] += 1
-    with multiprocessing.get_context('spawn').Pool(er.JOBS) as pool:
-        for c, late, where, letters in pool.imap(_slice, [(patch, first, states[i:i + 60]) for i in range(0, len(states), 60)]):
-            count.update(c)
-            lates += late
-            seen += letters
-            for frame, k in where:
-                examples.setdefault(k, []).append(frame)
+    for c, late, where, letters in er.each_of(_slice, [(patch, first, states[i:i + 60]) for i in range(0, len(states), 60)]):
+        count.update(c)
+        lates += late
+        seen += letters
+        for frame, k in where:
+            examples.setdefault(k, []).append(frame)
     lates.sort()
     if lates:
         count['late, median'], count['late, least'], count['late, most'] = lates[len(lates) // 2], lates[0], lates[-1]
@@ -795,25 +804,28 @@ def negative_patches(pack):
     return out
 
 
+def _fault(work):
+    """One planted fault -> what caught it, or None"""
+    name, q, first, states = work
+    try:
+        tpl = Template(q, first)
+        for i, (memory, registers) in enumerate(states):
+            c = update(tpl, memory, registers, i)
+            if 'beam' in name:
+                for line in range(i % 13, 312, 13):
+                    c.update(beam_test(tpl, memory, registers, line))
+            hit = next((k for k in c if k.endswith('!')), None)
+            if hit:
+                return hit
+    except Exception as e:
+        return er.machine_error(e)
+    return None
+
+
 def negatives(pack, first, states):
     """-> {fault: what caught it, or None}"""
-    out = {}
-    for name, q in negative_patches(pack).items():
-        hit = None
-        try:
-            tpl = Template(q, first)
-            for i, (memory, registers) in enumerate(states):
-                c = update(tpl, memory, registers, i)
-                if 'beam' in name:
-                    for line in range(i % 13, 312, 13):
-                        c.update(beam_test(tpl, memory, registers, line))
-                hit = next((k for k in c if k.endswith('!')), None)
-                if hit:
-                    break
-        except (ValueError, KeyError, IndexError) as e:
-            hit = repr(e)
-        out[name] = hit
-    return out
+    faults = negative_patches(pack)
+    return dict(zip(faults, er.each_of(_fault, [(k, q, first, states) for k, q in faults.items()])))
 
 
 def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
