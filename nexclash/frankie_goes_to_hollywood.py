@@ -21,9 +21,9 @@ GAME = 'Frankie Goes to Hollywood (48K)'
 T = sitetable.load(RECORD)
 S = T.site
 START, STACK = S('start.entry'), 0x5FFE                  # not-address: the tape loader's stack at its jump into the game
-FIGURE, REST, COPY, COPY_REST, ISR = S('plotter.entry'), S('local.plot.rest'), S('local.copy.entry'), S('local.copy.rest'), S('isr.entry')
+FIGURE, REST, COPY, COPY_REST, ISR = S('plotter.entry'), S('local.plot.rest'), S('local.copy.entry'), S('local.copy.rest'), S('irq.handler')
 ENDS = tuple(S('local.plot.end') + n for n in (0x0B, 0x10, 0x15))      # not-address: the three returns of the plotters' common end
-HERO, CAT, BOMBER, LOWER = S('local.pictures.hero'), S('local.pictures.cat'), S('local.pictures.bomber'), S('local.hero.lower')
+HERO, CAT, BOMBER, UPPER, LOWER = S('local.pictures.hero'), S('local.pictures.cat'), S('local.pictures.bomber'), S('local.hero.upper'), S('local.hero.lower')
 MISSILE, SHOTS, BURST = S('local.pictures.missile'), S('local.pictures.shots'), S('local.pictures.burst')
 TUNE, GO, CHOICE = S('local.start.tune'), S('local.start.go'), S('local.start.choice')
 LAST, OPEN, RECT, FRAME = S('local.dirty.last'), S('local.window.open'), S('local.window.rect'), S('local.window.frame')
@@ -231,7 +231,7 @@ def start_state(tape_z80, out):
         ops[m[r[PC]]]()
     else:
         raise ValueError('the loader does not reach the game')
-    write_snapshot(out, list(m[0x4000:0x10000]), ['pc=%d' % START, 'sp=%d' % r[SP], 'i=%d' % r[14], 'iy=%d' % (hwaddr.SYSVARS + 0x3A)],
+    write_snapshot(out, list(m[hwaddr.SCREEN:0x10000]), ['pc=%d' % START, 'sp=%d' % r[SP], 'i=%d' % r[14], 'iy=%d' % (hwaddr.SYSVARS + 0x3A)],
                    ['border=0', 'im=1', 'iff=0'])
 
 
@@ -412,17 +412,17 @@ class Checker(object):
         m[sp:sp + 6] = list(stack)
         m[LAST] = before
         rec, back = (stack[0] | stack[1] << 8) - 2, stack[4] | stack[5] << 8
-        was = m[0x4000:]
+        was = m[hwaddr.SCREEN:]
         t = self.run(self.y['f_fig'], sp, back, irq)
         want = was[:]
-        want[rec + 2 - 0x4000], want[rec + 3 - 0x4000], want[LAST - 0x4000] = regs[3], regs[2], after
-        if irq is None and m[0x4000:] != want:
-            self.fail('memory differs', [hex(i + 0x4000) for i, (a, b) in enumerate(zip(m[0x4000:], want)) if a != b][:6])
+        want[rec + 2 - hwaddr.SCREEN], want[rec + 3 - hwaddr.SCREEN], want[LAST - hwaddr.SCREEN] = regs[3], regs[2], after
+        if irq is None and m[hwaddr.SCREEN:] != want:
+            self.fail('memory differs', [hex(i + hwaddr.SCREEN) for i, (a, b) in enumerate(zip(m[hwaddr.SCREEN:], want)) if a != b][:6])
         if r[SP] != (sp + 6 & 0xFFFF):
             self.fail('the stack is not put back')
         return t
 
-    def copied(self, sp=0xDAFE):
+    def copied(self, sp=0xDAFE):                                              # not-address: a stack in the game's own area
         """The copier's hook with nothing to copy: the sprites change over"""
         m, r = self.m, self.R
         m[sp], m[sp + 1] = 0x1F, 0x82   # not-address: any return
@@ -434,7 +434,7 @@ class Checker(object):
         """calls: [(registers, stack, LAST before, after, T of the original or None)], ram: the game's 48K at the copy. The hooks draw the pass;
         their picture has to be the one the game's own data asks for, and each of its dots lit in the game's buffer."""
         m, peek = self.m, ram.__getitem__
-        m[0x4000:0x10000] = list(ram[0x4000:])
+        m[hwaddr.SCREEN:0x10000] = list(ram[hwaddr.SCREEN:])
         for a, n, to, op in self.patch.sites:
             if a != TUNE:                       # in play the buffer is there
                 m[a:a + n] = [op, to & 255, to >> 8]
@@ -541,7 +541,7 @@ def verify(patch, rzx, stop=None, collect=0, progress=None, also=None):
     if jobs == 1:
         parts = [_walk(work[0])]
     else:
-        with multiprocessing.get_context('fork').Pool(jobs) as pool:
+        with multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn').Pool(jobs) as pool:
             parts = pool.map(_walk, work, 1)
     c, ex, states, passes, own = parts[0]
     alike = {k: c[k] for k in ('all passes', 'all figures', 'different passes', 'frames')}
@@ -568,9 +568,9 @@ def hook_times(c):
 
 # ---- what the recording does not reach -----------------------------------------------------------------------------------------------
 
-def _state(ram, x, y, table, picture=0, frame=0, colour=5, hidden=(), rect=None, record=0x8057, back=None, tall=None):
+def _state(ram, x, y, table, picture=0, frame=0, colour=5, hidden=(), rect=None, record=None, back=None, tall=None):
     """A figure put anywhere: -> (call, the 48K). hidden: cells (column, row) the map says are not seen."""
-    ram = bytearray(ram)
+    ram, record = bytearray(ram), UPPER if record is None else record
     word = lambda a: ram[a] | ram[a + 1] << 8                                   # noqa: E731
     p = word(table + 2 * picture)
     w, h, image = ram[p + 2], tall or ram[p + 3], word(p + 4 + 2 * frame)
@@ -587,7 +587,7 @@ def _state(ram, x, y, table, picture=0, frame=0, colour=5, hidden=(), rect=None,
     stack = bytes([record + 2 & 255, record + 2 >> 8, y * 32 & 255, 0xEB + (y >> 3), back & 255, back >> 8])     # not-address: the buffer's place
     cell = cells + 2 * (x >> 3) + 56 * (y >> 3)
     regs = [0] * 29
-    regs[2], regs[3], regs[4], regs[5], regs[SP], regs[16], regs[19], regs[20], regs[21], regs[IFF] = h, w, image >> 8, image & 255, 0xDAF6, x & 7, colour, cell >> 8, cell & 255, 1
+    regs[2], regs[3], regs[4], regs[5], regs[SP], regs[16], regs[19], regs[20], regs[21], regs[IFF] = h, w, image >> 8, image & 255, 0xDAF6, x & 7, colour, cell >> 8, cell & 255, 1     # not-address: a stack in the game's own area
     regs[14], regs[27] = 0xDF, 2        # not-address: I, IM
     last = 0xEC + (y + h - 1 >> 3)      # not-address: the buffer's first row
     last = 0xFF if last > 0xFF else last
@@ -613,7 +613,7 @@ def unit_tests(patch, ram, enough=None):
         lower = t == HERO and p == 4
         for x, y, hide in ((100 + i % 8, 60 + i % 5, ()), (97 + i % 8, 57 + i % 8, ((13, 8), (14, 9), (12, 10), (15, 7))),
                            (33 + i % 11, 10 + i % 7, ()), (248 - i % 5, 130 + i % 9, ((31, 17),))):
-            if case(x, y, t, p, f, colour=i % 8, hidden=hide, record=LOWER if lower else 0x8057):
+            if case(x, y, t, p, f, colour=i % 8, hidden=hide, record=LOWER if lower else UPPER):
                 return chk.c, chk.ex
     for t in plain:
         for x in range(8):
@@ -654,7 +654,7 @@ def unit_tests(patch, ram, enough=None):
         else:
             r[2] = v
         sp = r[SP]
-        m[0x4000:0x10000] = list(mem[0x4000:])
+        m[hwaddr.SCREEN:0x10000] = list(mem[hwaddr.SCREEN:])
         m[sp:sp + 6] = list(stack)
         chk.R[:29] = r
         chk.run(y_['f_fig'], sp, REST)
@@ -696,7 +696,7 @@ def unit_tests(patch, ram, enough=None):
             if patch.painted:                   # its patterns made anew each time, in a painted build the longest part of a hook
                 anew()
             mm = bytearray(mem)
-            c2.m[0x4000:0x10000] = list(mm[0x4000:])
+            c2.m[hwaddr.SCREEN:0x10000] = list(mm[hwaddr.SCREEN:])
             m2, R2, ops, seen = c2.m, c2.R, c2.sim.opcodes, []
             old = c2.nm.nextreg
             real = ops[0xE5]                    # not-address: PUSH HL, the handler's fourth instruction and the first behind the hook's place

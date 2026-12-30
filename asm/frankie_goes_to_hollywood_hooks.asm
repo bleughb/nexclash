@@ -148,7 +148,7 @@ i_game: push af
 
 ; 28 MHz from here on. The speed is read before v_in is set: i_wrap selects NextREGs only after that. AF, BC lost.
         MACRO FAST
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b

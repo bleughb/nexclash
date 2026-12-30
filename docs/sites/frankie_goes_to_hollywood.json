@@ -35,7 +35,7 @@
    "note": "in the loop: CALL the copier, then the bars"
   },
   {
-   "name": "isr.entry",
+   "name": "irq.handler",
    "addr": "0x8311",
    "bytes": "f5c5d5e53a5d47",
    "note": "the interrupt in play: PUSH AF / BC / DE / HL; patched: JP i_wrap"
@@ -61,8 +61,9 @@
   {
    "name": "local.plot.rest",
    "addr": "0xC3EF",
-   "bytes": "7008c3",
-   "note": "behind the patched bytes"
+   "bytes": "7008c300006f",
+   "mask": "ffffff0000ff",
+   "note": "behind the patched bytes; the game writes the JP's address"
   },
   {
    "name": "local.plot.end",
@@ -179,6 +180,12 @@
    "kind": "value",
    "value": "0xD783",
    "note": "the second: its picture table"
+  },
+  {
+   "name": "local.hero.upper",
+   "kind": "value",
+   "value": "0x8057",
+   "note": "the hero's record: the whole figure, or its upper part when it is made of two"
   },
   {
    "name": "local.hero.lower",
