@@ -1,0 +1,394 @@
+{
+ "name": "ufo_enemy_unknown",
+ "game": "UFO: Enemy Unknown (128K)",
+ "doc": "ufo_enemy_unknown.md",
+ "engine": "ufo_enemy_unknown",
+ "reference": "ufo_enemy_unknown",
+ "inputs": {
+  "snapshot": {
+   "name": "ufo_enemy_unknown.z80",
+   "md5": "070398000df72f5349cec408cac4d106",
+   "path": "ufo_enemy_unknown/ufo_enemy_unknown.z80",
+   "note": "the state the disk's own loader gives at the question \"load from disk (Y/N)?\", as `auto` makes it from the disk"
+  },
+  "recordings": [
+   {
+    "name": "ufo_enemy_unknown.rzx",
+    "md5": "f5355d75b41140a5725b1aba78bed895",
+    "path": "ufo_enemy_unknown/ufo_enemy_unknown.rzx",
+    "role": "verify: battles of another release, its patched places and pictures are the same; its machine named 128K (it was made on a Pentagon)"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "disk",
+    "files": [
+     {
+      "name": "ufo_enemy_unknown.trd",
+      "md5": "152c847fee04e60bad4320d6772ab1b7",
+      "path": "ufo_enemy_unknown/ufo_enemy_unknown.trd"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "ufo_enemy_unknown",
+  "ufo_enemy_unknown_verify"
+ ],
+ "own_modules": [
+  "ufo_enemy_unknown",
+  "ufo_enemy_unknown_verify"
+ ],
+ "data": [
+  "asm/ufo_enemy_unknown_hooks.asm",
+  "docs/profiles/ufo_enemy_unknown.json",
+  "docs/sites/ufo_enemy_unknown.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/startpics.asm",
+  "docs/profiles/sdsave.json",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ufo_enemy_unknown.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: every hook on original and build from the same state, registers with R, 48 KB of memory, slots, speed, Layer 2 dot by dot against the original's own drawing order; unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ufo_enemy_unknown.nex",
+   "md5": "ffcdecd917bf96b0799c754a5aae6b8f"
+  },
+  "sprites": {
+   "file": "ufo_enemy_unknown_sprites.nex",
+   "md5": "7c4ba277ac3e694d7dabf56ddcc0c750"
+  },
+  "outline": {
+   "file": "ufo_enemy_unknown_outline.nex",
+   "md5": "23f9437c2f5ef58c8fff0ca1bd200595"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "UFO: Enemy Unknown (128K)",
+  "engine_col": "ufo_enemy_unknown (ufo_enemy_unknown.md)",
+  "build": "ufo_enemy_unknown_sprites.nex (figures in colours of their own on Layer 2; the disk's blocks from memory, saved games on the card; option: figure outlines)",
+  "software": "Short checks passed; the hooks replayed beside the original over 19 whole recordings with no difference",
+  "hardware": "Not tested.",
+  "next": "The full check, then a test on a board."
+ },
+ "checks": [
+  "asm2profile:ufo_enemy_unknown"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ufo_enemy_unknown.md#results"
+   ],
+   "coverage": "410 passes of three battles on an emulator",
+   "result": "0.9917 to 0.9993 of the original"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ufo_enemy_unknown.md#observations-basis-scope-recordings-and-the-simulator-walk"
+   ],
+   "coverage": "the hooked places of 8 recordings, 2,500 frames each",
+   "result": "the plotter, the tiles and the view copy are the only ones that touch the view buffer"
+  },
+  "decision": "figures as dots of Layer 2, put together at the game's own view copy",
+  "next_experiment": "the whole recordings beside the original"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "7e71fce20dbe08fb",
+   "asm/ufo_enemy_unknown_hooks.asm": "e19290cb793d5959",
+   "docs/profiles/sdsave.json": "2ad968210a75281c",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/profiles/ufo_enemy_unknown.json": "812e17291f5cead2",
+   "docs/sites/ufo_enemy_unknown.json": "838edbc00b6ecbe7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/bankednext.py": "ce5becb6f333ea9b",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/designsim.py": "61e4f3c6e96bf97c",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcout.py": "0e5a39735c31645e",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "0a07b188b5aa94b8",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/ufo_enemy_unknown.py": "9327d3ea7a92683a",
+   "nexclash/ufo_enemy_unknown_verify.py": "e10045671209d9f5",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b347beb8dd23b416",
+   "proof": "3853eab4e8e1e89a",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "e490589fd9cd1cfd"
+  },
+  "date": "2026-12-30",
+  "accepted": "ufo_enemy_unknown",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's own drawing order",
+   "checked": 3041035,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "every dot of every shown view is compared with the figure that lies on top there"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "7e71fce20dbe08fb",
+   "asm/ufo_enemy_unknown_hooks.asm": "e19290cb793d5959",
+   "docs/profiles/sdsave.json": "2ad968210a75281c",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/profiles/ufo_enemy_unknown.json": "812e17291f5cead2",
+   "docs/sites/ufo_enemy_unknown.json": "838edbc00b6ecbe7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/bankednext.py": "ce5becb6f333ea9b",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/designsim.py": "496074352e7fa64c",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "b2efc42e7a919a62",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "291669a8e1783a6e",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/ufo_enemy_unknown.py": "9327d3ea7a92683a",
+   "nexclash/ufo_enemy_unknown_verify.py": "e10045671209d9f5",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b347beb8dd23b416",
+   "proof": "3853eab4e8e1e89a",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "e490589fd9cd1cfd"
+  },
+  "date": "2026-12-30",
+  "accepted": "ufo_enemy_unknown",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+  "pace": 0.9972,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "player-colour": "no player figure (notes)",
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (12 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (12 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.9972,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+    "note": "not recorded",
+    "builds": {
+     "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
