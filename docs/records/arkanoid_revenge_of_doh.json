@@ -212,13 +212,7 @@
   },
   "date": "2026-12-30",
   "accepted": "arkanoid_revenge_of_doh",
-  "via": "registered",
-  "visible_colour": {
-   "method": "at every figure plot of the replay the game's own plotter runs to its end on the emptied picture: a cell it changes on the build's own screen would hold a figure; behind the last figure of every pass the composed picture (screen and sprites) is compared with the original's screen, and the cells under its figures counted",
-   "checked": 1993123,
-   "figure": 0,
-   "original": 1623105
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
