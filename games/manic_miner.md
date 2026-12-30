@@ -1,12 +1,12 @@
 # Manic Miner (Bug-Byte, 1983; 48K) - engine `manic_miner` (pilot game 1: unattended, no hardware)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: stages 0-3 done unattended, verify stamped; never run on a Next or in CSpect.
+Stage: 4 (hardware + colour)    State: stages 0-3 done unattended, verify stamped. Nxc patch 1.4, which adds the option "Enhanced movement", was played by the owner on a real Next on 2026-12-29 and approved for release.
 Inputs: the pilot's run folder (manic_miner.z80 md5 d8face31, recordings work/*.rzx from `record --script`)
-Start with: hardware checklist below on a real Next; then a human's answers to "Defaults taken".
+Start with: the hardware checklist below, point by point (the owner's play names no single point); then a human's answers to "Defaults taken".
 Read: this file. Open: everything under "Open".
 
-Techniques: `detect.buffer-layout-producer`, `detect.gameplay-screen-readers` (recipe and results: docs/records/manic_miner.json)
+Techniques: `detect.buffer-layout-producer`, `detect.gameplay-screen-readers`, `patch.figure-glide`, `patch.copper-sprite-list` (recipe and results: docs/records/manic_miner.json)
 
 ## Inputs
 Snapshot from tape with tap2sna (Manic Miner (Europe).tzx, md5 e0e83ec3), stopped at PC=33792 (0x8400),
@@ -107,8 +107,10 @@ Negatives on the real recording, all DETECTED: pixel blit keeps figures, attr bl
 Evidence PNGs: run folder png/ (software render of ULA + sprites; FLASH not rendered on either side).
 
 ## Enhanced movement (nxc patch 1.4: an option, off at the start; module `nexclash/manic_miner_movement.py`)
-Idea and first version, for the 48K Spectrum: Jason Godwin's manic-miner-smooth (github.com/jasongodwin/manic-miner-smooth, MIT;
-asked and granted 2026-12-29). None of its code is here: it draws the in-between pictures into the game's screen and waits for the frame; this build has sprites.
+Idea and first version, for the 48K Spectrum: Jason Godwin's manic-miner-smooth (on GitHub, MIT;
+permission asked and given 2026-12-29). None of its code is here: it draws the in-between pictures into the game's screen and waits for the frame; this build has sprites.
+1.4 was played by the owner on a real Next on 2026-12-29 and approved for release; which options were on is not recorded, and no single point of the lists below was reported on.
+- `auto` writes it as NAME_movement.nex (record output `movement`) and declares it as an option of the patch (NAME_outputs.json, kind 3: display only). The plain and the sprite build keep their bytes.
 - Same source, `asm/manic_miner_hooks.asm` with SMOOTH defined (profile section `smooth_hooks`); without it the bytes are the published build's.
 - Measured first (OverSpec, each cavern): a step is 4.33-4.76 frames, not a whole number, and a figure goes 2 pixels across or up to 4 up or down in it. The game never waits for a frame.
 - The plots note their figure (place, picture, colour, which figure it is); the picture copy (0x87A2) builds a copper list and starts it: line 250, all 16 sprites with the
@@ -124,9 +126,9 @@ OverSpec, the packaged builds, 17 caverns without a death in the sample: a step 
 +1.0 %, cavern 18 +2.3 % (without it +2.2 %). No jump over one pixel (without it up to 4). The first 260 steps of mm_bot: 33.9 new pictures a second, without it 24.2. No list cut off, no move away from line 250,
 in any of the 20 caverns; every change of the speaker in 100 steps at the same T.
 Later than without it: 2 pixels 1.5 frames (30 ms), 4 pixels 2.2 (45 ms), measured from the picture copy to the pixel on the screen.
-For hardware: tearing at line 250 in each display mode; the feel of the 30 ms; sprites and copper together through long play; G+H while figures move.
+Not reported point by point from the Next: tearing at line 250 in each display mode; the feel of the 30 ms; sprites and copper together through long play; G+H while figures move.
 
-## Hardware checklist (nothing here has run on hardware)
+## Hardware checklist (played on a KS3 2026-11-27, good; 1.4 on a real Next 2026-12-29, approved; no point ticked off by itself)
 1. Boot the .nex, title and tune as the original; ENTER starts the game; title and HUD unchanged.
 2. Central Cavern: Willy and guardians crisp, no attribute squares; conveyor and crumbling floor run.
 3. Speed and sound against the plain .nex: walk tune, jump, death. No frame sync here: any slowdown shows.
@@ -139,10 +141,10 @@ For hardware: tearing at line 250 in each display mode; the feel of the 30 ms; s
 Hardware risk review (PLAYBOOK 6b): DivMMC: hooks at 0x386E-0x3B56, not in 0x3D00-0x3DFF. Interrupts: never on.
 Raster: sprite attributes and the conveyor LDIR are not synced to the beam, as the original; a sprite can
 move mid-frame, which a simulator cannot show. Speed: Speed line in Results; 28 MHz inside hooks only, no OUT $FE
-there. MAME: known MAME sprite quirks (BRIEFING A1) not tried; no emulator run at all in this pilot.
+there. MAME: known MAME sprite quirks (BRIEFING A1) not tried; no emulator run in the pilot, OverSpec for 1.4.
 
 ## Open
-- Never run on hardware or an emulator with sprites: sprite/ULA composition is modelled, not observed.
+- Sprite/ULA composition is modelled in the verify; seen in OverSpec, not measured on a Next.
 - A human's answers to "Defaults taken".
 - Not reached by any recording: swordfish ending, extra-life flash (unit cases only); caverns 4-19 not played through, cavern 11's Kong fall not reached; survey ran on mm_play1 only (GATE OK), the combined run hit my 400 s limit.
 - Colour sheets, recolour: not built (default 4 stands). PLAYBOOK asks for them at stage 2-3.
@@ -155,24 +157,29 @@ there. MAME: known MAME sprite quirks (BRIEFING A1) not tried; no emulator run a
 - [deferred Open: reconsider when a maintainer reviews the pilot] observed: selftest and the recorder use tempfile, so without TMPDIR game files land in /tmp, outside a run folder; set TMPDIR first when a run must stay in one place.
 - [local: needs a human] inferred: the design questions in "Defaults taken" were answered from the original's pixels (overwrite = solid, OR = see-through), not from anyone's taste; the sheet of frames is what a human would judge.
 
-- [local: this option only] demonstrated: a game that never waits for the frame can still have its sprites moved once a frame: a copper list made at each step and started from the beam's line, with no wait in the game and no change to its sound.
-- [local: this option only] demonstrated: a build made outside `nexclash.py auto` lacks the last step of every build (automap off at the start): call `buildcore.finish_outputs`; the byte comparison with the published build showed it.
+- [kb lesson.copper-glides-between-steps-without-a-frame-wait: new] demonstrated in OverSpec: a game that never waits for the frame can still have its sprites moved once a frame, by a copper list made at each step.
+- [kb lesson.copper-sprite-list-without-interrupts: evidence] demonstrated: one set of 16 patterns is enough when each figure keeps its slot; the list is written while it is stopped, with 22 lines kept clear before its WAIT line.
+- [local: docs/NXC_PATCHES.md 1 says it already; met again] demonstrated: a build made outside `nexclash.py auto` lacks the last step of every build (automap off at the start): `buildcore.finish_outputs`; the byte comparison with the published build showed it.
+- [local: a cheat of this game only] observed: a checker that put its hook sites back whole undid the cheat "No horizontal guardians", whose byte lies inside the site at 0x8DEB; it now writes only the bytes that differ.
 
 ## Technique use
 - detect.buffer-layout-producer: helped: named the question; the disassembly answered it.
 - detect.gameplay-screen-readers: helped: `scan --writers` gave the proof in one run.
+- patch.figure-glide: used: figure by figure from the last place to the new; by the copper, the game having no interrupt.
+- patch.copper-sprite-list: used: one list a step at line 250, all sprites and then up to four frames of moves; no mark or running number needed, a figure keeps its pattern slot.
 
 ## Lesson use
-- [none: the option was built from this file, the hook source and measurements in OverSpec; no lesson card was opened]
+- lesson.copper-sprite-list-without-interrupts: no help: read after the build; it says the same of stopping a list near its line.
+- lesson.figure-glide-whole-cell-games: no help: read after the build; the same idea with an interrupt.
 
 ## Friction
 
-- reuse: [none: a landing, no new code] The engine, record and notes came from the add-manic-miner worktree unchanged.
-- retries: [none: one rebuild] The landed build equals the published nex_md5 (57e9b6df) first time.
-- environment: [local: published from uncommitted work] Built from uncommitted files in its worktree; landing compared the rebuild with the patch's nex_md5 first.
-- hand-rolled: [none: selftest --verify --stamp]
-- scratch: [none: no scratch scripts]
+- reuse: [local: one game so far] the copper model and the judge of a glide (`manic_miner_movement.CopperState`, `judge`) would serve a second game with a glide by the copper; move them to a shared module then.
+- retries: [local: this ROM's free space and this game's caverns] two: the hooks outgrew 0x386E-0x3D00 and moved to 0x3700; the clear lines before the list went from 14 to 22 when the longest list took 15.7.
+- environment: [local: a busy machine] the engine's replays ran one after another; they and the option's checks now run side by side on a quarter of the processors.
+- hand-rolled: [none: the pace, the lists, the lag and the sound were measured with OverSpec's own record files]
+- scratch: [none: the measuring scripts are for this patch only and stay with its intake files]
 
 ## Stage log
-- 2026-12-29 Enhanced movement (nxc patch 1.4, test copy): hooks, module, checks, patch; not tried on a Next, not published.
+- 2026-12-29 Enhanced movement (nxc patch 1.4): hooks, module, checks, patch; played by the owner on a real Next and approved for release the same day; built and proved by `auto` as the record's third output.
 - 2026-11-02 stages 0-3 in one session (pilot, unattended, one stamped verify restarted for TMPDIR): 1 h 20, ~70 tool calls, 0 user rounds.

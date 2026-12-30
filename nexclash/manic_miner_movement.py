@@ -1,23 +1,32 @@
 """Manic Miner's "Enhanced movement": the engine manic_miner with its hooks' SMOOTH form (asm/manic_miner_hooks.asm).
-Idea: Jason Godwin's manic-miner-smooth for the 48K Spectrum (github.com/jasongodwin/manic-miner-smooth, MIT).
+Idea: Jason Godwin's manic-miner-smooth for the 48K Spectrum (MIT; permission given 2026-12-29; games/manic_miner.md).
 
 The game takes a step every 4.3 to 4.8 frames and every figure jumps 2 pixels across, up to 4 up or down. Here the plots note
 their figures, and at the step's picture copy the copper gets a list that takes every sprite from its last place to its new
 one a pixel at a time, always at line 250, below the play area. The game itself runs as before: same steps, same pace.
 
+`nexclash.py auto` builds it (NAME_movement.nex, the option MENU over the sprite build) and with recordings proves it (run, below). Alone:
+
     python -m nexclash.manic_miner_movement build GAME.z80 -o OUT.nex
-    python -m nexclash.manic_miner_movement cases                     the hooks alone: every way, every line the beam may be on
-    python -m nexclash.manic_miner_movement check GAME.z80 RECORDING.rzx [--part K/N]    the whole game beside the original and beside
-                                                                      the build without it, on the recording's inputs
+    python -m nexclash.manic_miner_movement cases                     the hooks alone: every way, every line the beam may be on; the builds
+                                                                      broken on purpose
+    python -m nexclash.manic_miner_movement check GAME.z80 RECORDING.rzx ..      the whole game beside the original and beside the build
+                                                                      without it, on the recording's inputs
 """
 import argparse
 import collections
+import concurrent.futures
+import copy
 import hashlib
 import os
 import sys
 import zlib
 
 from . import manic_miner as mm
+
+MENU = 'Enhanced movement'
+WHAT = ('Changes only what is shown: every figure glides from one step of the game to the next, a pixel at a time, by the copper. The '
+        'steps, their pace and the sound are the same; a figure is seen 30 to 45 ms later.')
 
 LINES, WLINE = 312, 250
 AT_WORK = 228, 251                         # a step's picture met by the beam here waits for the line to go by
@@ -58,13 +67,19 @@ class MovementPatch(mm.ManicMinerPatch):
         self.extra_banks = {}
 
 
-def build(z80, out):
-    """-> (MD5 of the .nex, what the boot check found wrong)."""
-    from . import buildcore, z80tonex as zt
+def write(z80, out):
+    """The .nex as auto leaves it for its last step -> (what the boot check found wrong, the tail's place and length)."""
+    from . import z80tonex as zt
     from .nextboot import check
     patch = MovementPatch()
     conv = zt.convert(z80, out, None, True, quiet=True, patch=patch)
-    bad = check(out, z80, patch, (conv[1], conv[1] + len(conv[2])))
+    return check(out, z80, patch, (conv[1], conv[1] + len(conv[2]))), (conv[1], len(conv[2]))
+
+
+def build(z80, out):
+    """The finished .nex -> (its MD5, what the boot check found wrong)."""
+    from . import buildcore
+    bad, _tail = write(z80, out)
     buildcore.finish_outputs([out], z80=z80)                    # as every build: DivMMC automap off at the start; ValueError if it would not boot
     return hashlib.md5(open(out, 'rb').read()).hexdigest(), bad
 
@@ -278,9 +293,9 @@ class Bench:
         if kind in ('hg', 'vg'):
             iy = (0x80BE if kind == 'hg' else 0x80DD) + 7 * k
             m[iy] = 0x45 | (0x80 if slow else 0)
-            keep = self.call('e_hg' if kind == 'hg' else 'e_sky', mm_plot, iyh=iy >> 8, iyl=iy & 255, h=a >> 8, l=a & 255, d=0x81, e=frame * 32)
+            keep = self.call('e_hg' if kind == 'hg' else 'e_sky', PLOT, iyh=iy >> 8, iyl=iy & 255, h=a >> 8, l=a & 255, d=0x81, e=frame * 32)
         elif kind in ('kst', 'kfl', 'eug'):
-            keep = self.call('e_' + kind, mm_plot, h=a >> 8, l=a & 255, d=0x81, e=0x40 if kind == 'kfl' else 0)
+            keep = self.call('e_' + kind, PLOT, h=a >> 8, l=a & 255, d=0x81, e=0x40 if kind == 'kfl' else 0)
         elif kind == 'item':
             m[0x80A4] = 0x43
             keep = self.call('e_item', 0x92D5, iyh=0x80, iyl=0xA4, d=a >> 8, e=a & 255)
@@ -322,7 +337,7 @@ class Bench:
         return bad + f, c
 
 
-mm_plot = mm.PLOT if hasattr(mm, 'PLOT') else 0x8FF4
+PLOT = 0x8FF4                   # the game's own plotter, where a hook that hands a plot back jumps
 
 
 def cases(patch=None, say=print):
@@ -420,6 +435,35 @@ def cases(patch=None, say=print):
     return c
 
 
+def broken(patch=None):
+    """Builds broken on purpose, each of which the cases must fail: [(name, patch)]."""
+    patch, out = patch or MovementPatch(), []
+    for name, old, new in (
+            ('the copper not stopped before the list is made', 'ed916200ed916100', '0000000000000000'),
+            ('no wait for the beam to pass the line', 'd6e4fe1838', 'd6e4fe0038'),
+            ('a frame not counted: WAIT 100 made WAIT 250', '3e80ed793e64ed79', '3e80ed793efaed79'),
+            ('two pixels: the second too soon', 'fe55', 'fe35'),
+            ('a figure put far away still glides', 'c602fe05', 'c602feff'),
+            ('hide leaves the copper on', 'f5ed916200', 'f500000000'),
+            ('the last places kept in a new cavern', '772c10fc', '002c10fc'),
+            ('a slow guardian moved as a fast one', 'cb7828', 'cb7818')):
+        old, new = bytes.fromhex(old), bytes.fromhex(new)
+        q, page = copy.copy(patch), bytearray(patch.page)
+        i = patch.page.index(old, patch.syms['rom_org'] - 0x2000)
+        page[i:i + len(old)] = new
+        q.page = bytes(page)
+        out.append((name, q))
+    return out
+
+
+def fails(patch):
+    """What the cases find in a patch: how many, of which kind."""
+    try:
+        return {k: v for k, v in cases(patch, say=lambda s: None).items() if k.endswith('!')}
+    except AssertionError as e:
+        return {'a hook never came back or lost a register: %s!' % e: 1}
+
+
 # ---------------------------------------------------------------------------------------------
 # The whole game
 # ---------------------------------------------------------------------------------------------
@@ -482,8 +526,9 @@ class Side:
         self.figs.append(f)
 
 
-def states(z80, rzx, every=700):
-    """The original alone: its state at every so many picture copies, so that the parts of a recording can be checked side by side."""
+def states(z80, rzx, every=330, stop=None):
+    """The original alone: its state at every so many picture copies, so that the parts of a recording can be checked side by side.
+    -> (the recording's inputs, [(steps before, RAM, registers, inputs read)], steps in all)"""
     vals = mm.inputs_of(rzx)
     from .machine import Machine
     m = Machine(z80)
@@ -491,7 +536,7 @@ def states(z80, rzx, every=700):
     out, n = [(0, bytes(s.mem), list(s.sim.registers), 0)], 0
     while True:
         s.to(0x87A2)
-        if s.over:
+        if s.over or n == stop:
             return vals, out, n
         n += 1
         if n % every == 0:                      # at the game's next look at a cavern or not: the hooks start with nothing noted
@@ -567,28 +612,77 @@ def check(ram, regs, vals, i=0, steps=None, say=print):
     return c
 
 
+def part(ram, regs, vals, i, steps):
+    said = []
+    return check(ram, regs, vals, i, steps, said.append), said
+
+
+def whole(z80, rzx, pool, steps=None):
+    """One recording, in parts side by side, each from the original's own state there -> a future's list to give to joined()."""
+    vals, at, n = states(z80, rzx, stop=steps)
+    ends = [a[0] for a in at[1:]] + [n]
+    return n, [pool.submit(part, ram, regs, vals, i, end - k) for (k, ram, regs, i), end in zip(at, ends) if end > k]
+
+
+def joined(job):
+    """-> (Counter over the parts, what they said)."""
+    n, parts = job
+    c, said = collections.Counter(), []
+    for f in parts:
+        k, s = f.result()
+        k.pop('inputs')
+        c += k
+        said += s
+    if c['steps'] != n:
+        c['steps left out!'] = n - c['steps']
+    return c, said
+
+
+def workers():
+    """A quarter of the machine's processors, at least one: this runs beside other work."""
+    return max(1, (os.cpu_count() or 1) // 4)
+
+
+def run(z80, rzxs, say, quick=None):
+    """The option's whole proof, for auto: the cases, the broken builds, every recording. -> passed"""
+    ok = True
+    c = cases(say=say)
+    bad = {k: v for k, v in c.items() if k.endswith('!')}
+    ok = ok and not bad
+    say('Movement  : the hooks alone, %d steps of made-up figures, %d places between -> %s' % (
+        sum(v for k, v in c.items() if k != 'places between'), c['places between'], 'PASS' if not bad else 'FAIL %s' % bad))
+    with concurrent.futures.ProcessPoolExecutor(workers()) as pool:
+        neg = [(name, pool.submit(fails, q)) for name, q in broken()]
+        jobs = [(r, whole(z80, r, pool, quick and max(1, quick // 5))) for r in rzxs]       # a step is 4 to 5 frames
+        for name, f in neg:
+            got = f.result()
+            ok = ok and bool(got)
+            say('Negative  : movement, %s -> %s' % (name, 'DETECTED %s' % str(sorted(got.items()))[:160] if got else 'NOT DETECTED!'))
+        for r, job in jobs:
+            c, said = joined(job)
+            bad = {k: v for k, v in c.items() if k.endswith('!')}
+            ok = ok and not bad and c['steps'] > 0
+            for s in said:
+                say(s)
+            say('Movement  : %s  whole game beside the original and the build without it: %d steps, %d figures, %d places between, %d caverns -> %s' % (
+                os.path.basename(r), c['steps'], c['figures'], c['places between'], sum(k.startswith('steps in cavern') for k in c),
+                'IDENTICAL but for the ways between' if not bad else 'FAILED %s' % bad))
+    return ok
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('what', choices=('build', 'cases', 'check'))
     ap.add_argument('files', nargs='*')
     ap.add_argument('-o', '--out')
-    ap.add_argument('--steps', type=int)
     a = ap.parse_args(argv)
     if a.what == 'build':
         md5, bad = build(a.files[0], a.out)
         print('%s  %s  boot %s' % (os.path.basename(a.out), md5, bad or 'OK'))
         return bool(bad)
-    if a.what == 'cases':
-        c = cases()
-    else:
-        from .machine import Machine
-        m = Machine(a.files[0])
-        c = check(bytes(m.sim.memory), list(m.sim.registers), mm.inputs_of(a.files[1]), steps=a.steps)
-    for k, v in c.items():
-        print('%7d %s' % (v, k))
-    bad = [k for k in c if k.endswith('!')]
-    print('FAILED' if bad else 'PASSED')
-    return bool(bad)
+    ok = run(a.files[0] if a.files else None, a.files[1:] if a.what == 'check' else [], print)
+    print('PASSED' if ok else 'FAILED')
+    return not ok
 
 
 if __name__ == '__main__':
