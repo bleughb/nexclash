@@ -416,6 +416,12 @@ class Checker(ck.Checker):
                 break
         return R
 
+    def midway(self, ram):
+        """The reader's first job is to come in the middle of a game, not at its start: the panel's cells that it puts back are those of that moment"""
+        y = self.patch.syms
+        at, n, to = y['PANEL_ATTRS'] - 0x4000, y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
+        self.next.lib[pp.PACK_PAGE][to:to + n] = ram[at:at + n]
+
     def same(self, what, mem, sp):
         if self.next.slots != HOME:
             self.fail(what + ': a page is left in a slot', dict(self.next.slots))
@@ -510,9 +516,8 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         ck.look(k.regs, name, mem, its, list(ours), go)
 
     def begin(ram):
-        """The reader's first job in the middle of the game: the panel's cells it puts back are the recording's of that moment; the title's picture is on show"""
-        at, n, to = y['PANEL_ATTRS'] - 0x4000, y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
-        k.next.lib[pp.PACK_PAGE][to:to + n] = ram[at:at + n]
+        """The reader's first job in the middle of the game; the title's picture is on show"""
+        k.midway(ram)
         title[0] = early[0] = want_of.pages is not None
 
     def on(pc, sim):
@@ -730,6 +735,7 @@ def cut_figures(patch, paint, pack, states):
     for load, some in sorted(states.items()):
         k = Checker(patch, pack)
         ram, regs = some[0]
+        k.midway(ram)
         k.unpack([load, *regs[1:]], bytearray(ram))
         for ram, regs in ck.pick(some, 4):
             base, ix = ck.cleaned(ram, regs), regs[8] << 8 | regs[9]
