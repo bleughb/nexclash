@@ -28,5 +28,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` 2ba0920827cb24c1348dd848b3a08e9c, `marsport_nooutline.nex` 0c0bd5232cf0f439305f22056850b841; verified 2026-12-25
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
+- Motos (128K) (motos): `motos.nex` cc8f41a097040891701bc823abf24d82, `motos_sprites.nex` 0fdf09900a62c094ccf988d0d977f472, `motos_outlines.nex` 4362443e563e5be44a54d6ce2a331067, `motos_steady.nex` 8de3456a24163c14caf209141b4de252; verified 2026-12-30
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
 <!-- end generated -->

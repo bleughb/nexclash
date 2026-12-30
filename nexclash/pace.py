@@ -44,7 +44,7 @@ import json
 import os
 import re
 from . import jnext as J
-from . import recorded, steady
+from . import irqcause, recorded, steady
 
 MHZ28 = 28e6                      # JNext's CYCLE: the 28 MHz master clock (8 per T at 3.5 MHz)
 DI_LINES = tuple(range(0, 311, 16))
@@ -61,6 +61,8 @@ IRQ_TINY = 0.005                  # a loss under this share of the frames compar
 IRQ_LEAST = 500                   # frames compared in one scene below which nothing is said
 IRQ_SPAN = 50                     # frames of a stretch
 IRQ_SAME = 0.75                   # share of the screen samples (jnext.SCENE) alike: the two runs show one scene
+IRQ_TELLING = 8                   # ... and of those that change at all in the original's run, when there are so many: black beside black says nothing
+SHIFTS = 6                        # updates one run may have counted before the other's first (a pass of a menu): tried when the states part at once
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
 
@@ -71,7 +73,7 @@ def gate(prof, orig=False):
     return max([f + (d if d > LONG_HOLD else 0) for f, _, d in keys] or [0])
 
 
-def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candidates=None, frames=None, stamps=False, handlers=()):
+def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candidates=None, frames=None, stamps=False, handlers=(), extra=''):
     s = J.Script(J.start_frame(prog))
     s.var('u')
     s.start_line(prog)
@@ -80,6 +82,7 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
     s.rule(J.counters(DI_LINES if candidates is None else ()))
     if handlers:
         s.rule(J.entry_rules(handlers))
+    s.rule(extra)
     if candidates is not None:                # detector pass 2: exact counts after play_from
         p0 = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
         s.frame_input(J.schedule(prof, frames, seed, orig))
@@ -396,10 +399,37 @@ def interrupts(cnt, u0_frame):
     return dict(frames=c[-1]['F'] - c[0]['F'], taken=c[-1]['INT'] - c[0]['INT'], gap=round(1000.0 * max(r.get('MG', 0) for r in c[1:]) / MHZ28, 1))
 
 
-def same_scene(o, b):
-    """Two rows' screen samples alike (no samples: taken as alike)."""
+def telling(rows):
+    """The screen samples that change over a run's rows: the ones that can tell two scenes apart (few: none, every sample counts the same)."""
+    keys = [k for k in (rows[0] if rows else ()) if k[0] == 'G' and any(r.get(k) != rows[0][k] for r in rows)]
+    return keys if len(keys) >= IRQ_TELLING else []
+
+
+def same_scene(o, b, tell=()):
+    """Two rows' screen samples alike, over all of them and over the telling() ones (no samples: taken as alike)."""
     keys = [k for k in o if k[0] == 'G' and k in b]
-    return not keys or sum(o[k] == b[k] for k in keys) >= IRQ_SAME * len(keys)
+    return all(not ks or sum(o[k] == b.get(k) for k in ks) >= IRQ_SAME * len(ks) for ks in (keys, tell))
+
+
+def update_shift(uo, ub, nstate, window=20):
+    """The build's updates that belong to the original's: 0, or s when the states part at once (under two windows) and the build's update u + s
+    has the original's state at u for longer (one run counted a pass of the menu more)."""
+    def run(s):
+        n = 0
+        for x, y in zip(uo[max(0, -s):], ub[max(0, s):]):
+            if any(x.get('S%d' % k) != y.get('S%d' % k) for k in range(nstate)):
+                break
+            n += 1
+        return n
+    if not nstate or run(0) >= min(2 * window, len(uo), len(ub)):
+        return 0
+    best = max(range(-SHIFTS, SHIFTS + 1), key=lambda s: (run(s), -abs(s)))
+    return best if run(best) >= 2 * window else 0
+
+
+def shifted(us, cnt, n):
+    """A run's rows without its first n updates, the others numbered from 1."""
+    return ([dict(r, u=r['u'] - n) for r in us[n:]], [dict(r, U=r['U'] - n) for r in cnt]) if n > 0 else (us, cnt)
 
 
 def irq_stretches(pairs, nstate=0):
@@ -408,6 +438,7 @@ def irq_stretches(pairs, nstate=0):
     first difference ends the comparison. Left out: a stretch whose screens differ at its end, and one in which one run takes almost
     no interrupt (the game's own freeze or a screen with interrupts off) and the other most, with the stretches beside it."""
     out, frozen, a = [], set(), 0
+    tell = telling([p[0] for p in pairs])
     for j in range(1, len(pairs)):
         if pairs[j][0]['F'] - pairs[a][0]['F'] < IRQ_SPAN:
             continue
@@ -417,7 +448,7 @@ def irq_stretches(pairs, nstate=0):
                  / max(1, pairs[j][s]['F'] - pairs[a][s]['F']) for s in (0, 1)]
         if min(share) < 0.1 and max(share) > 0.5:
             frozen.add(len(out))
-        out.append((a, j, same_scene(*pairs[j])))
+        out.append((a, j, same_scene(*pairs[j], tell)))
         a = j
     return [(a, j) for i, (a, j, same) in enumerate(out) if same and not frozen & {i - 1, i, i + 1}]
 
@@ -452,31 +483,91 @@ def irq_of(pairs, nstate=0, gaps=((), ())):
     return out
 
 
-def irq_figures(uo, co, ub, cb, nstate=0):
-    """irq_of() of a pair of runs by game update (both get the same keys at the same update), or None."""
+def irq_figures(uo, co, ub, cb, nstate=0, entries=None, held=0):
+    """irq_of() of a pair of runs by game update (both get the same keys at the same update), or None. `all`: the whole of each run's play,
+    whatever it shows. `hints`: what the counts alone show to be wrong with the game's routine in the build (entries: its logged entries,
+    None: they were not counted; held: frames whose interrupt's line found interrupts off in a hook)."""
     if not uo or not ub:
         return None
     b = {r['u']: r for r in ub}
-    return irq_of([(r, b[r['u']]) for r in uo if r['u'] in b], nstate, (co[1:], cb[1:]))
+    irq = irq_of([(r, b[r['u']]) for r in uo if r['u'] in b], nstate, (co[1:], cb[1:]))
+    if irq is None:
+        return None
+    spans = {tag: [us[-1].get(k, 0) - us[0].get(k, 0) for k in ('F', 'INT', 'NH')] for tag, us in (('original', uo), ('build', ub))}
+    own = max(0, spans['original'][2] - spans['original'][1])               # entries the game makes itself
+    irq['all'] = {tag: dict(frames=f, lost=max(0, f - i - (max(0, e - i - own) if tag == 'build' else 0))) for tag, (f, i, e) in spans.items()}
+    f, i, e = spans['build']
+    irq['hints'] = [w for w, no in (('a hook holds interrupts off when %d of them come' % held, held > IRQ_SLACK),
+                                    ('%d of %d taken without a run of the game\'s routine' % (i - e, i), entries is not None and i - e > IRQ_SLACK),
+                                    ('%d runs of the game\'s routine in %d frames' % (e, f), e - own - f > IRQ_SLACK),
+                                    ('its routine runs inside hooks with other pages mapped', bool(irqcause.wrong_slots(entries or ())))) if no]
+    return irq
+
+
+def irq_wanted(irq):
+    """Does the plain count leave a question that the runs must be played again for (irqcause)? None, or why."""
+    o, b = irq['original'], irq['build']
+    if b.get('accepted', b['taken']) - b['frames'] > IRQ_SLACK or min(x['frames'] for x in irq['all'].values()) < IRQ_LEAST:
+        return None
+    if irq['hints']:
+        return irq['hints'][0]
+    verdict = irq_judge({k: v for k, v in irq.items() if k != 'cause'})[0]
+    if verdict != 'PASS':
+        return 'the build loses more' if verdict != 'CANNOT SAY' else 'the runs do not show the same scene for long enough'
+    ao, ab = irq['all']['original'], irq['all']['build']
+    rest, lost = ab['frames'] - b['frames'], ab['lost'] - (b['frames'] - b['taken'])
+    return 'the build loses more where the runs show different scenes' if lost > IRQ_SLACK + (1 + IRQ_SHARE) * ao['lost'] / ao['frames'] * rest else None
 
 
 def irq_judge(irq):
-    """irq_of() -> ('PASS' | 'WARNS' | 'LOSES' | 'CANNOT SAY', words). LOSES: in the same scene the build misses more frame interrupts
-    than the original's share of them explains, so a game that counts them (its clock, its music) runs behind; a game that keeps
-    interrupts off itself is no fault. WARNS: it does, by less than IRQ_TINY of the frames. CANNOT SAY: under IRQ_LEAST frames compared."""
-    o, b = irq['original'], irq['build']
-    if min(o['frames'], b['frames']) < IRQ_LEAST:
-        return 'CANNOT SAY', 'only %d frames show the same scene in both runs (%d are needed)' % (min(o['frames'], b['frames']), IRQ_LEAST)
+    """irq_of() -> ('PASS' | 'WARNS' | 'LOSES' | 'CANNOT SAY', words). With a `cause` (irqcause.causes()) that judges: a loss counts when a hook
+    makes it, not when the game's own stretches with interrupts off fall on it by phase. Without (nothing to explain, or it could not be
+    found): LOSES when in the same scene the build misses more than the original's share explains; WARNS under IRQ_TINY of the frames;
+    CANNOT SAY under IRQ_LEAST frames compared, unless the build lost none at all."""
+    o, b, cause = irq['original'], irq['build'], irq.get('cause')
+    n = min(o['frames'], b['frames'])
     lo, lb = o['frames'] - o['taken'], b['frames'] - b['taken']
     words = 'over %d frames of one scene the original took %d of %d frame interrupts (longest gap %.1f ms), the build %d of %d (%.1f ms)' % (
         o['frames'], o['taken'], o['frames'], o['gap'], b['taken'], b['frames'], b['gap'])
+    if n < IRQ_LEAST:
+        words = 'only %d frames show the same scene in both runs (%d are needed): the two are not compared' % (n, IRQ_LEAST)
+    if cause and not cause.get('error'):
+        verdict, said = irqcause.judge(cause)
+        return verdict, '%s; %s' % (said, words)
+    if cause:
+        words += '; why was not found: %s' % cause['error']
+    if n < IRQ_LEAST:
+        alone = irq.get('all', {}).get('build')
+        if alone and alone['frames'] >= IRQ_LEAST and alone['lost'] <= IRQ_SLACK and not irq.get('hints'):
+            return 'PASS', 'the build lost %d of %d frame interrupts in all its play; %s' % (alone['lost'], alone['frames'], words)
+        return 'CANNOT SAY', words
     if b.get('accepted', b['taken']) - b['frames'] > IRQ_SLACK:
         return 'CANNOT SAY', words + ': more than one a frame, the build has interrupts of its own'
     expected = lo * b['frames'] / o['frames']
     if lb - expected > IRQ_SLACK + IRQ_SHARE * expected:
         tiny = lb - expected < IRQ_TINY * b['frames']
         return 'WARNS' if tiny else 'LOSES', '%s: %d lost that the original takes' % (words, round(lb - expected))
+    if cause or irq.get('hints'):
+        return 'CANNOT SAY', '; '.join([words] + irq.get('hints', []))
     return 'PASS', words
+
+
+def irq_cause(play, files, folder, nstate, shift):
+    """Play the pair again with every stretch with interrupts off noted -> irqcause.causes(). play(tag, prog, original?, rules, folder)
+    -> the run's folder: the same script as before with these rules more."""
+    hs = irqcause.handlers(os.path.join(folder, 'original'))
+    rules = irqcause.watch(irqcause.read(os.path.join(folder, 'original'))['U'])
+    slots = irqcause.wrong_slots(irqcause.read(os.path.join(folder, 'build'))['IE'])
+    o, b = (irqcause.read(play('irq_' + tag, prog, tag == 'original', rules + irqcause.entry_log(hs, True, slots if tag == 'build' else ()),
+                               folder)) for tag, prog in zip(('original', 'build'), files))
+    if min(len(o['U']), len(b['U'])) < 2:
+        return dict(error='the second pair of runs made no updates')
+    ro, rb, tell = {r['u']: r for r in o['U']}, {r['u']: r for r in b['U']}, telling(o['U'])
+
+    def same(u):
+        x, y = ro.get(u - shift), rb.get(u)
+        return u - shift if x and y and all(x.get('S%d' % k) == y.get('S%d' % k) for k in range(nstate)) and same_scene(x, y, tell) else None
+    return irqcause.causes(o, b, same, irqcause.differs(*files), bool(hs), bool(nstate))
 
 
 def replays(cnt):
@@ -674,6 +765,8 @@ def main(argv=None):
     ap.add_argument('--window', type=int, default=20, help='updates per phase window (default 20)')
     ap.add_argument('--limit', type=float, default=2.0, help='warn over this penalty %% (default 2)')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--no-keys', action='store_true', help='no start keys and no play: for a state in the middle of a game, which a '
+                    'start key would end')
     ap.add_argument('--max-frames', type=int, default=60000, help='stop a run after this many frames')
     ap.add_argument('--constant', help='the notes\' `Pace constant` line: the read of R or of a clock that makes two runs of the game part')
     ap.add_argument('--core', choices=('3.02', '3.03'), default='3.02', help='the core JNext runs as; 3.03 (experimental there) is a comparison only')
@@ -682,6 +775,9 @@ def main(argv=None):
     ap.add_argument('-o', '--out', default='pace', help='output folder (default ./pace)')
     a = ap.parse_args(argv)
     prof = J.load_profile(a.profile)
+    if a.no_keys:
+        prof = {k: v for k, v in prof.items() if k not in ('start', 'start_orig', 'play_from', 'play_from_orig', 'dirs', 'fire', 'jump', 'restart',
+                                                          'route', 'update_holds', 'reach')}
     card = J.card(a.card)
     os.makedirs(a.out, exist_ok=True)
     out = os.path.abspath(a.out)
@@ -709,20 +805,38 @@ def main(argv=None):
     except ValueError as e:
         raise SystemExit(str(e)) from None
 
+    shifts = {}
+
+    def play(tag, prog, o, hs, where, extra='', seed=a.seed):
+        J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen, handlers=hs, extra=extra),
+                    os.path.join(where, tag), a.max_frames, card, a.jnext_home, CORE[a.core])])
+        return os.path.join(where, tag)
+
     def pair(seed, where, files=(a.original, a.build)):
-        def run(tag, prog, o, hs):
-            J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen, handlers=hs),
-                        os.path.join(where, tag), a.max_frames, card, a.jnext_home, CORE[a.core])])
-            return load(os.path.join(where, tag))
+        run = lambda tag, prog, o, hs: load(play(tag, prog, o, hs, where, '' if o else irqcause.HELD + irqcause.entry_log(hs), seed=seed))    # noqa: E731
         uo, co = run('original', files[0], True, ())
-        hs = J.handlers(os.path.join(where, 'original', 'run.log'))      # the game's interrupt routine, from the original's run
+        hs = irqcause.handlers(os.path.join(where, 'original'))      # the game's interrupt routine, from the original's run
         ub, cb = run('build', files[1], False, hs)
         if hs and replays(cb):                        # the build enters it by itself: count the original's entries the same way
             uo, co = run('original', files[0], True, hs)
-        return uo, co, ub, cb
+        n = update_shift(uo, ub, len(state), a.window)
+        n = shifts[where] = 0 if n < 0 and route else n
+        return shifted(uo, co, -n) + shifted(ub, cb, n)
 
     uo, co, ub, cb = pair(a.seed, out)
-    irq = irq_figures(uo, co, ub, cb, len(state))    # of the real files: whatever the pace result is
+    # the interrupts, of the real files: whatever the pace result is
+    log = irqcause.read(os.path.join(out, 'build'))
+    irq = irq_figures(uo, co, ub, cb, len(state), log['IE'] if irqcause.handlers(os.path.join(out, 'original')) else None,
+                      sum(r['C'] >= ub[0]['C'] for r in log['HELD']) if ub else 0)
+    why = irq and irq_wanted(irq)
+    if why:
+        print('interrupts: %s: both runs once more, for the cause' % why)
+        try:
+            irq['cause'] = irq_cause(lambda tag, prog, o, rules, where: play(
+                tag, prog, o, irqcause.handlers(os.path.join(out, 'original')), where, rules), (a.original, a.build), out,
+                len(state), shifts[out])
+        except (OSError, ValueError, KeyError, IndexError) as e:
+            irq['cause'] = dict(error='%s: %s' % (type(e).__name__, str(e)[:200]))
     if route:                                    # only the updates on the player's route count; other seeds would repeat the keys
         followed = recorded.parted(uo, route['want'], len(state))
         uo, ub = uo[:followed], ub[:followed]
@@ -756,6 +870,8 @@ def main(argv=None):
         w = J.check_start(os.path.join(out, tag, 'run.log'), prog)
         if w:
             lines.insert(-1, w)
+    if shifts[out]:
+        lines.insert(-1, 'paired: the build\'s update %+d has the original\'s state (one run counted passes more before its first)' % shifts[out])
     if irq:
         verdict, words = irq_judge(irq)
         lines.insert(-1, 'interrupts: %s%s' % ('WARNING: ' if verdict != 'PASS' else '', words))
@@ -784,9 +900,32 @@ def selfcheck():
     def calls(rows):
         return [dict(r, NH=r['NH'] + r['u']) for r in rows]
     got.append(judge(calls(run()), calls(run(200))))
-    want = ['PASS', 'PASS', 'LOSES', 'WARNS', 'PASS', 'PASS', 'LOSES', 'CANNOT SAY', 'CANNOT SAY', 'CANNOT SAY', 'PASS', 'CANNOT SAY', 'LOSES']
+    want = ['PASS', 'PASS', 'LOSES', 'WARNS', 'PASS', 'PASS', 'LOSES', 'CANNOT SAY', 'PASS', 'PASS', 'PASS', 'CANNOT SAY', 'LOSES']
     if got != want:
         bad.append(('interrupts', got))
+    # two scenes are not compared, and it says so: with a loss no pass, without one the build's own count speaks. What asks for the second pair of runs
+    figures = lambda o, b, nstate=0, **k: irq_figures(o, [], b, [], nstate, **k)    # noqa: E731
+    parted, whole = figures(run(), run(100, parts=200)), figures(run(), run(parts=200))
+    if irq_judge(parted)[0] != 'CANNOT SAY' or any('are not compared' not in irq_judge(x)[1] for x in (parted, whole)):
+        bad.append(('two scenes compared', irq_judge(parted), irq_judge(whole)))
+    rows = [dict(r, **{'G%d' % k: 0 for k in range(20)}, **{'G%d' % k: r['u'] // 30 % 2 for k in range(20, 30)}) for r in run()]
+    if len(telling(rows)) != 10 or same_scene(rows[0], rows[29], telling(rows)) or not same_scene(rows[0], rows[1], telling(rows)):
+        bad.append(('samples that never change called two scenes one',))
+    page = dict(ML=10 << 8 | 11, MH=4 << 24 | 5 << 16 | 1)
+    asked = [bool(irq_wanted(figures(run(), b, entries=e))) for b, e in (
+        (run(), []), (run(30), []), (run(100, parts=1200), []), (run(100, parts=200), []), (run(parts=200), []), (run(freeze=range(1400, 1500)), []), (run(hook=100), []), (run(hook=-100), []),
+        (run(), [dict(page, K=0), dict(page, K=1)]), (run(), [dict(page, K=0), dict(page, ML=5, K=1)]))]
+    if asked != [False, True, True, True, False, True, True, True, False, True]:
+        bad.append(('when the runs are played again for the cause', asked))
+    given = dict(figures(run(), run(200)), cause=dict({k: 0 for k in irqcause.BLAMED + ('unsure', 'late', 'foreign')}, own=200, frames=3000, lost=200, where=[], notes=[]))
+    if irq_judge(given)[0] != 'PASS' or irq_judge(dict(given, cause=dict(given['cause'], hook=30)))[0] != 'LOSES' or irq_judge(
+            dict(given, cause=dict(error='x')))[0] != 'LOSES' or irq_judge(dict(figures(run(), run()), cause=dict(error='x')))[0] != 'CANNOT SAY':
+        bad.append(('a cause judged wrong',))
+    a = [dict(u=i + 1, S0=i) for i in range(100)]
+    if not irq_wanted(figures(run(50), run(50), held=9)) or irq_wanted(figures(run(50), run(50))):
+        bad.append(('a loss in a hook hidden behind the original\'s own',))
+    if [update_shift(a, [dict(r, S0=r['S0'] - k) for r in a], 1) for k in (0, 1, -3, 50)] != [0, 1, -3, 0] or shifted(a, [], 1)[0][0] != dict(u=1, S0=1):
+        bad.append(('runs that match some updates apart',))
     if not replays([dict(INT=100, NH=140)]) or replays([dict(INT=100, NH=100)]):
         bad.append(('replays',))
     uo = [dict(u=i + 1, C=1000 * i * (2 if i % 60 >= 30 else 1), T28=0, S0=i) for i in range(120)]

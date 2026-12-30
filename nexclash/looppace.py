@@ -6,7 +6,8 @@ through a hook (`- Pace loop: 0xHALT: ...`, docs/BULK.md). The engine's own veri
 original's code, so it knows what each hook costs. This command listens to it:
 
 - at each HALT, the spare time the original had left in that frame;
-- the time the build's hooks took more (or less) than the original's code since the HALT before.
+- the time the build's hooks took more (or less) than the original's code since the HALT before (after over 25 frames without
+  one, since that frame began: play that never waits is not this loop's).
 More extra time than spare: the build's wait ends a frame (or more) late. So much saved that the wait before would have done: a frame early.
 Pace = the original's frames / the build's frames, for all passes and for those with hook work alone (an average with the empty
 passes hid a room fade at 0.89 once). Fewer than FEW waits with hook work, of which at most FEW_LATE end late, are too few for a figure of
@@ -29,17 +30,20 @@ A wait without a HALT (a loop that polls the frame counter): name the first addr
 
 Limits, said in the report: the clock is the recording's, without memory waits; time saved in the game's own code (a part run at 7 MHz) is only
 seen when hook_times counts it; an address that is a HALT only in code loaded later is not listened to (the report counts such frames).
+An engine that replays with designsim.walk is heard too. An engine whose Patch reads the game's disk: --disk FILE.
 It is the estimate for the notes line. The main loop's pace still comes from the speed test (nexclash.pace).
 Exit 0 all loops at 0.96 or more, 1 a loop below, 3 cannot say.
 """
 import collections
 import importlib
+import inspect
 import math
 import sys
 
 MINIMUM = 0.96
 FEW, FEW_LATE = 20, 2                      # waits with hook work: fewer, at most so many late, are judged over the whole loop
 FRAME = {False: 69888, True: 70908}         # T a frame: 48K, 128K
+LONG = 25                                   # frames: a stretch longer than this since the last wait is no pass of the waiting loop
 OVER = 400                                  # T a frame of a recording may end late (the last instruction, an interrupt switched off)
 
 
@@ -49,6 +53,7 @@ class Meter:
     def __init__(self, frame_t):
         self.frame_t, self.frames, self.pending, self.last, self.now = frame_t, 0, None, (0.0, 0.0), (0.0, 0.0)
         self.waits = collections.defaultdict(list)          # address -> [(frames, spare, extra, hook work of the original)]
+        self.begun, self.cut = (0.0, 0.0), collections.Counter()   # the totals when this frame began; waits cut to their own frame
         self.odd = collections.Counter()
 
     def hooks(self, original, build):
@@ -62,11 +67,16 @@ class Meter:
 
     def end(self, t):
         self.frames += 1
+        begun, self.begun = self.begun, self.now
         if self.pending is None:
             return
         (address, at), self.pending = self.pending, None
         spare = t - at
-        o, b = self.now[0] - self.last[0], self.now[1] - self.last[1]
+        base = self.last
+        if self.frames > LONG:                  # played without waiting: that time is not this loop's (the speed test measures it)
+            base, self.frames = begun, 1
+            self.cut[address] += 1
+        o, b = self.now[0] - base[0], self.now[1] - base[1]
         if 0 <= spare <= self.frame_t + OVER:
             self.waits[address].append((self.frames, spare, b - o, bool(o or b)))
         else:
@@ -168,11 +178,64 @@ class _Heard:
         self._meter.end(self._t)
 
 
+INSTEAD = 'nothing is said about its other loops here: measure each one that draws through a hook on an emulator (`- Pace loop:`)'
+
+
+def patch_of(module, disk=None):
+    """The engine's Patch; one that builds from the game's disk gets it. ValueError ('cannot say'): it asks for something else."""
+    wants = [p.name for p in inspect.signature(module.Patch).parameters.values()
+             if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    if not wants:
+        return module.Patch()
+    if len(wants) == 1 and disk:
+        return module.Patch(disk)
+    raise ValueError('cannot say: its Patch wants %s%s' % (', '.join(wants), '' if disk else ', and no disk of the game was found or given (--disk)'))
+
+
+def _walked(real, stop_at, meter, waits, named, missed, hook_times):
+    """designsim.walk and stop_at with the Meter listening beside the engine's own hit()"""
+    walks = []                                           # the stops each walk under way asked for itself
+
+    def asked(pc, on=True):
+        (walks[-1].add if on else walks[-1].discard)(pc)
+        if on or pc not in waits:
+            stop_at(pc, on)
+
+    def walk(path, stops, hit, c=None, each=None, last=None):
+        from . import designsim
+        own, checker, begun = set(stops), checker_of(hit) if hit else None, []
+        walks.append(own)
+
+        def listen(n, m):
+            pc = m.reg('pc')
+            if pc in own and hit:
+                stop = hit(n, m)
+                meter.hooks(*hook_times(checker))
+                if stop:
+                    return stop
+            if pc in waits and (pc in named or m.peek(pc) == 0x76):
+                meter.begin(pc, designsim.T(m) - m.t0)
+
+        def frame(n, m):
+            sp = m.reg('sp')
+            pc = (m.peek(sp) | m.peek(sp + 1 & 0xFFFF) << 8) - 1 & 0xFFFF         # the interrupt has been taken: where it goes back to
+            if pc >= 0x4000 and m.peek(pc) == 0x76 and pc not in waits:
+                missed[pc] += 1
+            meter.end(max(0, m.t0 - (begun[-1] if begun else 0)))
+            begun[:] = [m.t0]
+            return each(n, m) if each else None
+        try:
+            return real(path, set(stops) | waits, listen, c, frame, last)
+        finally:
+            walks.pop()
+    return walk, asked
+
+
 def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None, named=()):
     """module.verify() over the recording with a Meter listening -> (Meter, verify's counter, frames that ended in a HALT not listened to).
     waits: addresses of HALTs; one counts only while a HALT stands there (another bank may hold other code at the address). named: waits of
     another kind, always counted."""
-    from . import rzx, simrun
+    from . import designsim, rzx, simrun
     hook_times = hook_times or module.hook_times
     meter, real, played, missed = Meter(frame_t), rzx.trace, simrun.play_rzx, collections.Counter()
     named, waits = frozenset(named), frozenset(waits) | frozenset(named)
@@ -203,16 +266,48 @@ def measure(module, patch, rzx_path, waits, frame_t, stop=None, hook_times=None,
             heard.frame_end()
         return n
     own_name = getattr(module, 'play_rzx', None) is played   # imported at the head of the engine
+    walk, stop_at = designsim.walk, designsim.stop_at
     rzx.trace, simrun.play_rzx = trace, play
+    designsim.walk, designsim.stop_at = _walked(walk, stop_at, meter, waits, named, missed, hook_times)
     if own_name:
         module.play_rzx = play
     try:
         got = module.verify(patch, rzx_path, stop=stop)
     finally:
         rzx.trace, simrun.play_rzx = real, played
+        designsim.walk, designsim.stop_at = walk, stop_at
         if own_name:
             module.play_rzx = played
     return meter, got[0], missed
+
+
+class _Broken(Exception):
+    pass
+
+
+def tried(module, patch, rzx_path, stop=1500):
+    """module.hook_times called as looppace calls it, over the recording's start -> None, or what is wrong with it. An engine that
+    cannot replay for another reason: 'cannot say: ...'."""
+    called, wrong = [0], []
+
+    def times(checker):
+        try:
+            original, build = module.hook_times(checker)
+            float(original), float(build)
+        except Exception as e:
+            wrong.append('%s: %s' % (type(e).__name__, str(e)[:120]))
+            raise _Broken from e
+        called[0] += 1
+        return original, build
+    try:
+        measure(module, patch, rzx_path, (), FRAME[False], stop, times)
+    except _Broken:
+        return 'hook_times fails: ' + wrong[0]
+    except ValueError as e:
+        return str(e)[:200] if 'hook_times' in str(e) else 'cannot say: %s' % str(e)[:200]
+    except Exception as e:
+        return 'cannot say: %s: %s' % (type(e).__name__, str(e)[:200])
+    return None if called[0] else 'cannot say: no hook ran in the first %d frames' % stop
 
 
 def report(meter, missed=(), minimum=MINIMUM):
@@ -231,6 +326,8 @@ def report(meter, missed=(), minimum=MINIMUM):
                     ' BELOW %.2f' % minimum if slow else '')))
         out.append('  - Pace loop: 0x%04X: %.4f worked out over the recording: %d waits, %d with hook work, %d end a frame late%s' % (
             r['address'], judged(r), r['waits'], r['hooked'], r['late'], ' (few waits: over the whole loop)' if r['few'] else ''))
+    for a, n in sorted(meter.cut.items()):
+        out.append('0x%04X: %d waits came after over %d frames without one: charged with their own frame\'s hook time alone' % (a, n, LONG))
     for a, n in sorted(meter.odd.items()):
         out.append('0x%04X: %d waits left out: longer than a frame (interrupts off, or the wait began before the frame)' % (a, n))
     if missed:
@@ -285,6 +382,16 @@ def selfcheck():
         lines, code = report(m)
         if code != want or ('few waits' in lines[0]) != ('few waits' in lines[1]) or ('few waits' in lines[0]) != (hooked < FEW and late <= FEW_LATE):
             bad.append('few waits, %s: %d, %s' % (what, code, lines))
+    for stretch, late in ((LONG + 1, 0), (LONG, 1)):          # play without a wait, then a delay: its own entry, not the play's time
+        m = Meter(F)
+        wait(4, 100, 0, 0)
+        for _ in range(stretch - 1):
+            m.hooks(m.now[0] + 50, m.now[1] + 500)
+            m.end(F)
+        wait(4, 100, 50, 60)
+        row = m.table()[0]
+        if row['late'] != late or bool(m.cut) == bool(late):
+            bad.append('a wait after %d frames of play: %r' % (stretch, row))
     if report(Meter(F))[1] != 3:
         bad.append('no wait at all was called good')
 
@@ -336,6 +443,13 @@ def selfcheck():
         except AttributeError as e:
             if 'uses c' not in str(e):
                 bad.append('the names hook_times can use are not said: %s' % e)
+        for what, times, want in (('a good one', lambda c: (c.o, c.b), None), ('one that reads the wrong object', lambda c: c.counts, 'hook_times fails'),
+                                  ('one that gives no pair', lambda c: c.o, 'hook_times fails'), ('totals that go down', lambda c: (-c.o, 0), 'went down')):
+            e = engine(0)
+            e.hook_times = times
+            said = tried(e, None, None)
+            if (said is None) != (want is None) or want and want not in said:
+                bad.append('hook_times tried, %s: %s' % (what, said))
         r = measure(engine(0), None, None, {7}, F, named={5})[0].table()
         if [x['address'] for x in r] != [5]:
             bad.append('a wait named by hand: %r' % r)
@@ -383,6 +497,55 @@ def selfcheck():
                     bad.append('made-up engine on play_rzx, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
     finally:
         simrun.play_rzx = keep
+
+    # and through designsim.walk: hit(frame, machine), each frame announced when it is over and its interrupt taken
+    from . import designsim
+
+    class Replay(Checker):
+        def hit(self, n, m):
+            if m.pc == 5:
+                self.on_pc(m.pc, None)
+                designsim.stop_at(6)
+            self.asked = m.pc == 6                             # not-address: the stop asked for on the way is heard, the wait at 7 is not the engine's
+
+    def fake_walk(path, stops, hit, c=None, each=None, last=None):
+        mem = {5: 0, 6: 0, 7: 0x76, 0x8001: 0x76, 0x9000: 0, 0x9001: 0}
+        m = SimpleNamespace(pc=0, t0=0, base=0, R={designsim.CLOCK: 0}, reg=lambda n: 0x9000 if n == 'sp' else m.pc, peek=lambda a: mem.get(a, 0))
+        designsim._LIVE.append(set(stops))
+        for f in range(20):
+            for pc, at in ((5, 300), (6, 310), (7, 900), (7, 904)):
+                m.pc, m.R[designsim.CLOCK] = pc, at
+                if pc in designsim._LIVE[-1]:
+                    hit(f + 1, m)
+            m.base = m.t0 = m.t0 + F
+            m.R[designsim.CLOCK] = 0
+            mem[0x9000], mem[0x9001] = (2, 0x80) if f == 19 else (8, 0)
+            each(f + 1, m)
+        designsim._LIVE.pop()
+        return m, 20, None
+    keep, designsim.walk = designsim.walk, fake_walk
+    try:
+        for extra, late in ((100, 0), (101, 20)):
+            h = Replay(extra)
+            e = SimpleNamespace(hook_times=lambda c: (c.o, c.b), verify=lambda p, r, stop=None: ({}, designsim.walk(r, {5}, h.hit)) and ({}, {}))
+            m, _, missed = measure(e, None, None, {7}, F)
+            r = (m.table() or [dict(waits=0, hooked=0, late=0)])[0]
+            if (r['waits'], r['hooked'], r['late'], dict(missed), h.asked) != (20, 20, late, {0x8001: 1}, True) or designsim.walk is not fake_walk:
+                bad.append('made-up engine on designsim.walk, %d T extra: %r, missed %r' % (extra, r, dict(missed)))
+    finally:
+        designsim.walk = keep
+
+    class Disk:
+        def __init__(self, disk_path, tap='x'):
+            self.disk = disk_path
+    if patch_of(SimpleNamespace(Patch=Disk), 'a.trd').disk != 'a.trd' or patch_of(SimpleNamespace(Patch=lambda poke=None: 7)) != 7:
+        bad.append('the disk does not come to the Patch that wants one')
+    try:
+        patch_of(SimpleNamespace(Patch=Disk))
+        bad.append('a Patch that wants a disk was made without one')
+    except ValueError as e:
+        if 'cannot say' not in str(e):
+            bad.append('no disk: %s' % e)
     return bad
 
 
@@ -399,6 +562,7 @@ def main(argv):
     ap.add_argument('--stop', type=int)
     ap.add_argument('--wait', action='append', default=[], type=lambda s: int(s, 0))
     ap.add_argument('--times', help='a file with hook_times(checker), for an engine without one')
+    ap.add_argument('--disk', help='the game\'s disk, for an engine that builds from it')
     a = ap.parse_args(argv)
     import json
     import os
@@ -417,7 +581,11 @@ def main(argv):
     if times is None:
         print('CANNOT SAY: nexclash/%s.py has no hook_times(checker): python -m nexclash.looppace --help' % module.__name__.split('.')[-1])
         return 3
-    patch = module.Patch()
+    try:
+        patch = patch_of(module, a.disk)
+    except ValueError as e:
+        print('CANNOT SAY: %s' % str(e).replace('cannot say: ', ''))
+        return 3
     patch.apply(zt.Z80Snapshot(a.z80))
     snap = Snapshot.get(a.z80)
     ram = snap.ram(-1)

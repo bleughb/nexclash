@@ -1,0 +1,36 @@
+{
+ "id": "lesson.bank7-is-a-screen-only-when-shown",
+ "kind": "pitfall",
+ "claim": "Bank 7 at 0xC000 is a screen only when the game shows it (7FFD bit 3). A sound driver kept there looked like a busy figure plotter. Count such stores as drawing only if the bank is on show later.",
+ "limit": "A game that shows bank 7 and also keeps data in its first 6,912 bytes still counts that data.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-29: a 128K film game that never shows bank 7: two routines of the music driver stood among the top six figure plotters with 630,000 pixel bytes.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "bank 7",
+  "shadow screen",
+  "sound driver",
+  "plotter",
+  "7FFD"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py",
+  "nexclash/surveypred.py",
+  "nexclash/surveyclash.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}

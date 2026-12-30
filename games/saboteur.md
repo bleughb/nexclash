@@ -1,7 +1,9 @@
 # saboteur (48K, ninja infiltrates a warehouse, platform action)
 
 ## Next session
-Stage: B2 passed, beta 1.0. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
+Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify passed. Next: a test on a board. Speed 1.016; the timing for core 3.03 (8.25 times) is untried on a board.
+
+1.1: the sprite pictures are made from the game at start-up. Start: the pictures take 2.9 s before the game appears. Play code as 1.0 (builds compared byte for byte: only the picture maker, its recipe, the picture banks and the start differ); the speed figure was measured on 1.0.
 
 Techniques: none (A1: no eligible card; the compositor leaves the figure layers out)
 
@@ -49,6 +51,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Look moment 3: as moment 2, TIME 76 in both: nothing else differs
 - Look moment 4: as moment 2, TIME 75 in both: nothing else differs
 - Player colour: game ink 0, bright 0: black: 99.5% of 10,710 of the ninja's cells hold ink 0, the rest ink 1 (every ninth pass of the recording); the ink is the walls', and it is black in every room
+- New feature: Outline round each figure, can be switched off
 - Figure colours: fixed: ninja, guard and dog black (the guard's and the dog's cells: ink 0 in all of 2,920); lines and outline dark white for the ninja, yellow for guard and dog (the paper of most walls, 9,014 of 13,630 cells); thrown things white, cyan or red by their code as in the compositor (0xB1AB-0xB1D2), black lines. On light walls the original makes the white ones blue; one colour stands here
 - Figure outline: mask: 1 pixel; the drawing's own edge (in the original the wall's paper), and above, below, left and right of the body wherever the drawing stops without one. It is needed: a black ninja cannot be made out on blue walls and black ground. NXC option `No figure outlines`, off
 - See-through effect: no: mask and ink; solid. Gaps the drawing leaves open show the scenery
@@ -57,7 +60,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Visible colour cells: method: each cell a figure stands in, its dots or colour in the screen memory: build 0, original 16,909 of 17,112 (one pass in eight)
 
 ## Pace
-- Pace start: 86-100:P; 138-152:S; 209-223:8
+- Pace start: 286-300:P; 338-352:S; 409-423:8
 - Pace keys: 8,0
 - Pace pass: BA44
 - The main loop has no HALT: it runs as fast as the compositor lets it; the hook's time above is its pace.
@@ -90,6 +93,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.01 (simulator; emulator 1.0158); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: all 108 pictures worked out, 8 dots of our own, 2.9 s at start-up (just under the 3 allowed); mask cells without a drawn dot are found by the dots that must be inside.
 - [none: nothing failed at this stage] failed: none
 - [card lesson.grid-blocks-no-plot-hooks] worked: the survey called 0xB148 a buffer copier; dis showed a cell compositor over five 510-byte layer maps and `scan --writers` on 0x6590-0x7183 found the figure writers (0xB914, 0xA738, 0x9D4A) in under 20 calls.
 - [none: nothing new worked beyond the runner's standard path] worked: none
@@ -105,6 +109,7 @@ Techniques: none (A1: no eligible card; the compositor leaves the figure layers 
 - [local: cut by front scenery took the body only] failed: the outline is baked into the pictures, so a dot-for-dot cut left the outline of covered parts standing; model and hook cut alike and agreed. The verify now asks the rule itself (a dot beside a covered body dot needs a body dot on show), with its own planted fault.
 
 - [local: hook work behind a sprite build that has no HALT] failed: the figures' own time was all the hook had; cutting covered figures outlasted it at the start (emulator 0.945, simulator average 1.018). worked: run the displaced compositor at 28 MHz and give back its time by counted video lines: room to spare, no per-cell model of it.
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 ## Friction
 - reuse: [none: no reusable gap seen]

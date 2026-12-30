@@ -120,6 +120,7 @@ class Tracker:
         self.alu = [-99, -99]                           # k of the last XOR, OR / AND
         self.compose = collections.Counter()            # xor / orand / over (+ _rom)
         self.xor_pcs = collections.Counter()
+        self.shown7 = False                             # 128K: bank 7 has been the picture
         self.scr_rv = bytearray(6144)                   # value of the last read of each display pixel byte
         self.active = {}                                # store pc -> the frames it wrote display pixels in
         self.lay = {}                                   # store pc -> the bits it has put on each display pixel byte
@@ -160,8 +161,18 @@ class Tracker:
             return 0x10000 + (mem.o7ffd & 7) * 0x4000 + (a - 0xC000)
         return a
 
+    def _shown_scr(self, a, mem):
+        """_scr(), bank 7 only once it has been on show: before that it is the game's own memory."""
+        s = _scr(a, mem)
+        if s is not None and a >= 0xC000 and not self.shown7:
+            self.shown7 = bool(mem.o7ffd & 8)
+            return s if self.shown7 else None
+        return s
+
     def on_frame(self, n):
         self.frame += 1
+        if not self.shown7 and self.sim is not None and getattr(self.sim.memory, 'o7ffd', 0) & 8:
+            self.shown7 = True
         if self.edges >= 16:                            # a tape signal: edges the game did not make itself
             self.tape_frames[min(self.edges // 16, 8)] += 1
         if self.edges:
@@ -353,7 +364,7 @@ class Tracker:
         k = self.k
         if self.isr is None:
             self.rd[self.mk % RING] = (self.mk, a)
-        s = _scr(a, mem)
+        s = self._shown_scr(a, mem)
         v = self.raw(a)
         if s is not None:
             if s < 6144:
@@ -377,7 +388,7 @@ class Tracker:
             self.isrw.add(a)
         elif not -64 < a - self.sim.registers[12] < 64:
             self.lastw = self.mk
-        s = _scr(a, mem)
+        s = self._shown_scr(a, mem)
         if self.pend and (s is not None or not -64 < a - self.sim.registers[12] < 64):
             for p in self.pend:                     # a display read's first use: the next write outside the stack
                 self._use(p, 'draw' if s is not None else 'copy' if p[2] == v else 'logic' if p[3] else 'other')

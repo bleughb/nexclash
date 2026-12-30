@@ -391,6 +391,8 @@ class Code:
 
     def ins(self, k):
         """-> ([Ins, more of them when the game changes it], why its bytes cannot be read or None, why these are not all it can be or None)"""
+        if k is None:
+            return [Ins(bytes(4))], 'the bank there is not known', None
         got = self._ins.get(k)
         if got is None:
             q = [self.at(k, i) for i in range(4)]
@@ -466,6 +468,13 @@ class Code:
 
     # --- one step -----------------------------------------------------------------------------------------------------------------------
     def flow(self, k, place, stk, sav):
+        """_flow, with every way into a bank that is not known said as such, with the address it starts from: never followed."""
+        if k is None:
+            return [('unk', 'code in a bank that is not known is reached')]
+        return [('unk', 'after 0x%04X it goes on in a bank that is not known' % cpu(k)) if o[0] in ('go', 'under') and o[1] is None else o
+                for o in self._flow(k, place, stk, sav)]
+
+    def _flow(self, k, place, stk, sav):
         """What can follow. place: where the value is (None: on the stack, or not followed); stk: the routine's own words on the stack, the last
         on top: '?', a key, ('T', half) the value (a third word: _lent), 'F' = the stack pointer is somewhere else. sav: (address, stk) where SP was kept.
         -> [('go', k, place, stk, sav) | ('call', target, back, place, stk, sav) | ('ret', place) | ('under', k, place, push) | ('live' | 'unk', why)]"""
@@ -728,7 +737,7 @@ class Code:
             k, place, stk, sav = fact
             self._value = p.place is not None
             shape = p.place is None
-            if shape and self._shaping:                  # never by a question: the code it strays into has callers nobody knows
+            if shape and self._shaping and k is not None:  # never by a question: the code it strays into has callers nobody knows
                 self.code.setdefault(k, set()).add((p.entry, stk, sav))
             for o in self.flow(k, place, stk, sav):
                 if shape and self._shaping and o[0] in ('go', 'under', 'call'):
@@ -1475,6 +1484,12 @@ def selfcheck():
             if got != verdict or where and where not in [cpu(k) for k, _, _ in why]:
                 bad.append('liveness: %s, %s: %s, wanted %s%s' % (what, name, words(got, why), verdict, ' at 0x%04X' % where if where else ''))
     D, LV, U = ('DEAD', 0), 'LIVE', 'UNKNOWN'
+    c = _made({**leaf, 0x8000: call + ['RET']})
+    if c.flow(None, 'a', (), None)[0][0] != 'unk':
+        bad.append('liveness: a place in a bank that is not known is not said')
+    c._flow = lambda *a: [('go', None, 'a', (), None)]    # as a step that goes where no bank is known
+    if c.flow(c.key(0x8000), 'a', (), None) != [('unk', 'after 0x8000 it goes on in a bank that is not known')]:
+        bad.append('liveness: a way into a bank that is not known is followed')
 
     def table(before=(), between=()):                    # the jump by a table of three addresses at 0x8300, whose number is in (9000)
         return {0x8000: call + ['LD C,1', *before, 'LD A,(36864)', 'LD L,A', 'LD H,0', 'ADD HL,HL', 'LD DE,33536', 'ADD HL,DE', *between, 'LD A,(HL)', 'INC HL', 'LD H,(HL)',

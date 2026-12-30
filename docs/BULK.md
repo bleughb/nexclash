@@ -26,6 +26,14 @@ The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated 
 A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
 by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
 
+**Later parts.** A start state can lack parts the game loads later from tape or disk: a .nex has no tape, so play ends there, and a
+recording of the first part does not show it. `python -m nexclash.laterparts STATE --tape TAPE --rzx R` says `nothing loads later`,
+`held in memory`, `NOT held: <blocks, bytes>` or `cannot tell: <why>`; A0's check runs it on the inputs given. NOT held with a cure
+(the same tape loaded as a 128K machine holds them) fails A0: run the command it prints, `init` with that start. Without a cure the
+design serves them from memory (tapeset, diskset, sdsave.EngineTape): `- Later parts: served: <how>`; the precheck looks for those
+blocks in the finished build. `cannot tell` is a WARN: a tape beside the snapshot mostly settles it. A tape patch whose own banks go
+above 7 needs a 128K start for another reason: [kb lesson.tape-banks-need-128k-start].
+
 **Attempts.** Two counted failures at one stage, or one failing line twice, park the game; only the owner's words reset the count
 (`unpark`). One exception (owner, 2026-12-23), once a game: a MERGED toolkit fix proves that the checker, not the game, failed a
 counted check. `giveback --pr N --proof "<what was run, what it says now>"` gives that one check back; the runner refuses it
@@ -80,17 +88,21 @@ stays the better judge of the final picture.
 
 ## Lost interrupts
 
-A hook with interrupts off loses the frame interrupt that comes inside it, and the game's clock and music run behind, at a pace of 1.00 and past
+A hook that holds interrupts off loses the frame interrupt that comes then, and the game's clock and music run behind, at a pace of 1.00 and past
 the verify (IK+: 13 to 31 of 2,900). The emulator meter counts both its runs (FOLDER/pace/emulator.json `irq`, a line of RESULT.txt): the
-interrupts the CPU accepted and, where a hook takes a held-off one itself, the entries of the game's interrupt routine (its address as the
-original's run takes it: 0x0038 or the IM 2 vector); a loss is what neither shows. Only stretches of 50 frames in which both runs show the
-same scene count (screen bytes at the same game update; with `- Pace state:` bytes the first difference ends it); under 500 frames: CANNOT SAY.
-A build that misses more than the original's own share by over 2 (and a tenth of that share) is a FAULT at B2 and in `precheck` when that is
-0.5 % of the frames or more, below it a warning; a released build: a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's
-routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them
-may answer: `- Interrupts not counted: 0xADDR <what the handler does there and how you know no clock, music or wait hangs on it>`. Without an
-emulator nothing is judged; PACE.txt's simulator count of interrupts found off (48K) is the early warning. A build with interrupts of its own
-(more taken than frames) cannot be judged: WARN.
+interrupts accepted and the entries of the game's routine (so one a hook takes at its exit is not lost). Only stretches in which both runs show one
+scene are compared (`- Pace state:` bytes and the screen samples that change at all; else it says "not compared"). When the build loses more
+(or any where nothing can be compared), more than 2 come while a hook holds interrupts off, or the game's routine runs too often, too seldom or with
+other pages mapped, both runs are played once more for the cause (nexclash/irqcause.py), which judges. A game that switches interrupts off itself
+loses them by phase (an original delayed by 57 us: 3 % became 24 %), so:
+- a fault: lost in a hook's own DI; lost because a hook made the game's own stretch longer than the original's; lost with interrupts on (a DMA
+  copy); taken without a run of the game's routine, a run too many, or a run in a hook that met another page than the game's;
+- no fault: lost in the game's own stretches, as long as the original's; NOT JUDGED (and said): a stretch the original's run gives no measure for.
+Over 2 at fault: FAULT at B2 and in `precheck` from 0.5 % of the frames on, below it a warning; a released build: a warning; more than that not
+judged: CANNOT SAY, a warning. Fix: no DI in a hook (an interrupt inside one goes to the game's routine, `hlib_r_isr`, asm/lib/hlib_r.asm), or take
+the held-off one at the exit (asm/lib/hlib_late.asm). Only a game that does not count them may answer: `- Interrupts not counted: 0xADDR <what the
+handler does there and how you know no clock, music or wait hangs on it>`. Without an emulator nothing is judged; PACE.txt's simulator count of
+interrupts found off (48K) is the early warning. A build with interrupts of its own (more than one a frame) cannot be judged: WARN.
 
 ## The pace in the divergence check
 
@@ -198,6 +210,16 @@ A game that loads from tape, whose `.z80` sits in the ROM's loader and never pla
 more, with the address it waits at>` makes FOLDER/out's plain build (NAME.nex: only the blocks' delivery added) the original of the
 dry run, the reach probe, the emulator meter, the look and the speed test. Honoured only when the tool sees the `.z80` miss the
 `Pace pass` and end in the loader (0x0556-0x05FF); else a FAIL. No sprite build is ever a look's "before".
+The same line serves a disk game whose `.z80` has no disk (its build brings the disk from memory): name the TR-DOS entry it calls (0x3D00-0x3DFF, e.g.
+0x3D13 or 0x3D2F). Honoured only when the tool sees the `.z80` call that entry before any `Pace pass`. The report lists the plain build's own changes in the game's memory (the disk routines): these are not judged against the original there, only by the engine's `verify`.
+**Play that no key reaches in reasonable time** (thousands of frames of menus or pointer moves with random targets), on any kind of game:
+`- Play state: frame N: start 0xADDR: <why keys do not reach play, five words or more>`. The state is the first `Pace pass` from frame N of the run's recording on; it is put into the plain and the sprite
+build the same way (`nexclash/playstate.py`; files in FOLDER/state, never released), and reach, pace, interrupts, early look and look start there without start keys, the plain build with that state as the original.
+The tool proves registers and the whole RAM equal in each build, names the places where the state's bytes stay (the recording's release differs there: not judged in play) and refuses a state in which a hook of the sprite build would be missing. The start-up is judged apart: from its own start, with
+the `Pace start:` keys, each finished build must run 0xADDR (its first question or menu) as often as the original, in the simulator and in JNext. Choose a frame with many figures on show. The look holds the `Pace keys:` one after another, 24 passes each; where a scrolling view then stands a step apart on the two sides (NOT COMPARABLE), name keys that leave the view alone. The way from the menu to play is judged by nothing here: play it once
+on an emulator and write it into the notes. Not with `Pace constant`.
+**A game designed before `design.json` existed** cannot pass A1's design check, and A1 is not faked for it: a maintainer starts its run at B1 (`init SLUG --path maintainer --start B1 --adopt`, then `mode bulk --answers FILE`). RUN.json then shows no A1 pass, and none may
+be claimed: the notes' Patch plan with its evidence and `Approved` line is the design's record. B2's look is then agent-judged as in any bulk run and the owner's look stays owed (single mode asks a person). A game that starts at A0 has no such way round: there the design file is asked for.
 With a person's recording and a `Pace pass`, a missing `Pace start` / `Pace keys` comes from it (`nexclash/recorded.py`; the output says so; a press seen only by a read of several half-rows gives no start keys). The notes' lines win. The emulator meter then also plays the recording's keys at the same passes (busiest stretch included, while the original follows the recording) and the lower of the two figures counts; the look takes its moments along that route, else with the held keys, and says which. After the verify runs, FOLDER/out gets
 their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
@@ -216,7 +238,7 @@ chaser's place). The meter then counts from their first change, compares only wh
 With `- Pace constant: 0xAFFB: LD A,R: <what it feeds>` (random numbers from R or a clock) real files count only where `Pace state` holds one game, else copies with that read constant: `nexclash/pace.py`.
 Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode: the emulator must
 measure. PACE.txt gives the figure with the read waits of 28 MHz (core 3.02, the emulator; it counts) and without (core 3.03). Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
-`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>` (precheck asks for them too). `python -m nexclash.looppace GAME ORIGINAL.z80 RECORDING.rzx` works them all out from the recording and prints the lines, for an engine with `hook_times(checker)` (its --help; precheck calls it once; an engine it cannot hear is "not measured, because ...": measure that loop on an emulator; one that builds from a disk: `--disk FILE`). Give the passes with figures on show: an average hid a room fade at 0.89 (Oddi). A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
 (all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
 `python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
@@ -261,6 +283,11 @@ never reaches a moment's game progress (twice the frames); neither the simulator
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first. Where item e would fail, it also runs with its R register turned: a control run whose figures stand where the build's do judges the moment; in a game whose figures go by its timing, a moment with the two pictures in different states is "not comparable" for e (never a pass), and a sprite that stands through two moments still fails.
+Between the moments the look reads its two runs frame by frame, second screen and Layer 2 as shown. Item b also fails on a room change shown
+wrong for two frames or more (one room's dots in the other's colours, a figure of the old room left in the new: `nexclash/roomshown.py`,
+look/room_change.png; `- Room change: kept: <reason>`). Item d is not judged while the original hides part of a figure behind scenery and our
+sprite shows it (`nexclash/hiddendots.py`, look/front_scenery.png): cut it, or `- Front scenery: <figure, place: why it is right>`. Neither sees
+a room the two runs do not both reach, or a screen that scrolls; a `LOOK NOTE` says so.
 Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
@@ -405,7 +432,7 @@ that play goes on and the figures show, and counts the same game updates in both
     python tools/playtest.py BUILD.nex --plain PLAIN.nex --start "150:space 220:1"  (starts and plays? OverSpec, $NEXCLASH_OVERSPEC; no JNext or CSpect needed)
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
 
-The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else a recording, else common Precheck presses each start key a few frames earlier and later and warns when play begins elsewhere (startshift.py).
 ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
 makes them drift apart, up to six runs with other keys are added together. The address counted must run once per game loop: one that comes in
 bursts (once per figure) is changed for one that does not, or refused. A stretch in which the runs differ by more than the hooks can cost is another event,
@@ -458,3 +485,6 @@ yes or no). The default build stays solid; a `yes` keeps the original's look as 
 box, is read by no code of the game in the run, or the original shows scenery inside it. The picture's own ink is never counted as the build's outline (item c), also
 at a moment the original shows another pose, when the game draws the picture mirror-wise, and when the play area's edge cuts it (a third of its ink must show).
 `rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.
+An engine that puts its figures together at build time (tiles, several masks) names them itself: `look_pictures(snapshot)` -> [(name, ink, body,
+line, mask)], sets of pixels, one a pose, all from the game's bytes: the original's ink, the body, the build's dots in the line's colour, the game's own mask.
+The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's (item c).

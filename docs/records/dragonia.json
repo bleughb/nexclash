@@ -1,0 +1,337 @@
+{
+ "name": "dragonia",
+ "game": "Dragonia (Astros Productions, 128K)",
+ "doc": "dragonia.md",
+ "engine": "dragonia",
+ "reference": "dragonia",
+ "inputs": {
+  "snapshot": {
+   "name": "dragonia.z80",
+   "md5": "04d7f6562ad7cf090ad8a3484e419c35",
+   "path": "dragonia/dragonia.z80",
+   "note": "the state at the end of the game's tape"
+  },
+  "recordings": [
+   {
+    "name": "dragonia.rzx",
+    "md5": "62dd5811859f0e7bd22f660f5db83981",
+    "path": "dragonia/dragonia.rzx",
+    "role": "verify: a person's play, 275,893 frames"
+   }
+  ]
+ },
+ "modules": [
+  "dragonia"
+ ],
+ "own_modules": [
+  "dragonia"
+ ],
+ "data": [
+  "asm/dragonia_hooks.asm",
+  "docs/profiles/dragonia.json",
+  "docs/sites/dragonia.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/startpics.asm",
+  "docs/profiles/startpics.json"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dragonia.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "at every draw, restore and hide the original against the build from the same state (registers with R, all RAM but the figure's own screen bytes, CPU speed); the sprites against the picture and the original's screen; unit cases for all 48 pictures, every cut and edge, every place that clears the view; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dragonia.nex",
+   "md5": "70131310ffcb93f2473ebb3683c829e8"
+  },
+  "sprites": {
+   "file": "dragonia_sprites.nex",
+   "md5": "1646c38c9ac6b45e19ebdbe166d3d211"
+  },
+  "nooutline": {
+   "file": "dragonia_nooutline.nex",
+   "md5": "2889374b191d49411d72689d26aaabca"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dragonia (128K)",
+  "engine_col": "dragonia (dragonia.md)",
+  "build": "dragonia_sprites.nex (hero and companion as solid sprites; option: no outlines)",
+  "software": "Built 2026-12-29.",
+  "hardware": "Not tested.",
+  "next": "A test on a board."
+ },
+ "checks": [
+  "asm2profile:dragonia"
+ ],
+ "techniques": [
+  {
+   "application": "dragonia.figures",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the drawer's one store taken out, a sprite shown for each figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dragonia.md#results"
+   ],
+   "coverage": "draws, restores, hides",
+   "result": "the hooks take about 4,300 T a move; the game's own wait is shortened by as much"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dragonia.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the drawer, the restore, the reads of the screen",
+   "result": "no code reads the figures' screen dots"
+  },
+  "decision": "hardware sprites over the bare scenery",
+  "next_experiment": "hardware: walk, enter rooms, open a word window"
+ },
+ "built_from": {
+  "sources": "c4971b0774e70994",
+  "outputs": {
+   "sprites": "1646c38c9ac6b45e19ebdbe166d3d211",
+   "nooutline": "2889374b191d49411d72689d26aaabca"
+  }
+ },
+ "results": [
+  {
+   "application": "dragonia.figures",
+   "check": "the sprite layer against the picture and the original's screen at every draw",
+   "scope": "the first 2,600 frames of the recording",
+   "evidence": "games/dragonia.md#results",
+   "status": "pass",
+   "build": "1646c38c"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/dragonia_hooks.asm": "6fbfe7b662b1b242",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "7e71fce20dbe08fb",
+   "docs/profiles/dragonia.json": "b799a3673c74dd3d",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/dragonia.json": "acbd2c32a7a9ea83",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/dragonia.py": "f5850c4beafcfc4d",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e68f5028a3e32f08",
+   "proof": "44591f21905f4c48",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "5af114d683f49d00"
+  },
+  "date": "2026-12-30",
+  "accepted": "dragonia",
+  "via": "registered"
+ },
+ "verified": {
+  "deps": {
+   "asm/dragonia_hooks.asm": "6fbfe7b662b1b242",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "0afd16bf48f170f4",
+   "docs/profiles/dragonia.json": "b799a3673c74dd3d",
+   "docs/profiles/startpics.json": "0ed55b317b88ee0f",
+   "docs/sites/dragonia.json": "acbd2c32a7a9ea83",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/dragonia.py": "f5850c4beafcfc4d",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "6a61baf7af991b33",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "9ea236483abe62ad",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "f058d57bc3634985",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "db8096765efbcb01",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e68f5028a3e32f08",
+   "proof": "44591f21905f4c48",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "5af114d683f49d00"
+  },
+  "date": "2026-12-30",
+  "accepted": "dragonia",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen bytes under each draw: the build writes none of the figure",
+   "checked": 407865,
+   "figure": 0,
+   "original": 27191
+  }
+ },
+ "speed": {
+  "build": "1646c38c9ac6b45e19ebdbe166d3d211",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "1646c38c9ac6b45e19ebdbe166d3d211",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1646c38c9ac6b45e19ebdbe166d3d211",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "2889374b191d49411d72689d26aaabca"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
