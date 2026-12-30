@@ -13,6 +13,8 @@
                                            run (inputs staged, rebuild MD5s, verify recipe, check status) over the first
                                            N frames of each recording - minutes, not the full replay. Never stamps: the
                                            full run (--verify --stamp) is for the finished build, once.
+      ... --quick N --sampled              and a second run over some 30 short parts of the rest: where code runs for the first time, where the
+                                           screen changes most (nexclash/rareparts.py: what it sees and what it can not). Never stamps either.
     python selftest.py --plan              what --affected would do, without running anything
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
@@ -176,6 +178,7 @@ def _tapes(rec, d, k=0):
 
 
 QUICK = None        # --quick N: the verify recipes replay only the first N frames (no stamp)
+SAMPLED = False     # --sampled with it: and the parts of the rest where something runs or shows for the first time (nexclash/rareparts.py)
 RECORDING = False   # --recording: replay the recordings even when the record has a finish proof (nexclash/finproof.py)
 WORKDIR = None      # --work DIR: run folders and command logs go here instead of the system temp folder
 
@@ -542,6 +545,28 @@ def _visible_gate(rec, out, name, lines):
     return 0
 
 
+def _sampled(rec, d, name, cmd, paths, env, lines):
+    """--sampled: the parts of the whole recordings (nexclash/rareparts.py) in a run of their own. A difference that only few parts show fails;
+    what a verifier asks of a recording's length does not. -> failures"""
+    from nexclash import rareparts
+    parts, notes = rareparts.choose([p for p in paths if os.path.exists(p)], QUICK, d)
+    lines.extend('NOTE %s sampled: %s' % (rec['name'], n) for n in notes)
+    if not parts:
+        return 0
+    at, out = cmd.index('--rzx'), os.path.join(d, 'sampled')
+    said = []
+    _run(cmd[:at] + [x for p in parts for x in ('--rzx', p)] + ['-o', out], env, said)
+    found, passed, length = rareparts.judge(_report(out, name) or '')
+    if not found and not passed and not length:
+        lines.append('NOTE %s sampled: this verifier could not judge the parts%s' % (rec['name'], ''.join('; ' + x[:300] for x in said)))
+        return 0
+    for frame, why in found:
+        lines.append('FAIL %s sampled, the part from frame %d: %s' % (rec['name'], frame, '; '.join(why)[:300]))
+    lines.append('%s %s sampled: %d part(s) passed, %d failed only for being short, %d with a difference' % (
+        'FAIL' if found else 'OK  ', rec['name'], passed, length, len(found)))
+    return len(found)
+
+
 def _verify_report(rep, label, lines, rec=None):
     if not rep or 'FAILED' in rep or 'MISMATCH' in rep:
         lines.append('FAIL %s verification' % label)
@@ -666,6 +691,8 @@ def reverify(rec, d, lines, human=False, replay=None):
     k = len(lines)
     bad += _quick_soft(_check_outputs(rec, out, lines, stage_='verify'), lines, k)
     bad += _verify_report(_report(out, name), rec['name'], lines, rec)
+    if QUICK and SAMPLED and expect is None:
+        bad += _sampled(rec, d, name, cmd, rz_paths, env, lines)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
     bad += _visible_gate(rec, out, name, lines)
     if not human:
@@ -2422,8 +2449,8 @@ def tools_check(src, ci=False):
     print('%-4s tools: a hook page left over the ROM round a CALL of the game is found, the ROM mapped back passes' % (
         'OK' if not hpbad else 'FAIL'))
     cbad += hpbad
-    from nexclash import longrec
-    lrbad = side.call(longrec.selfcheck)
+    from nexclash import longrec, rareparts
+    lrbad = rareparts.selfcheck() + side.call(longrec.selfcheck)
     print('%-4s tools: very long recordings on a made-up one - its parts are the recording, the scan over them answers as over the whole, a damaged '
           'part is made anew, the random sections follow the builds, episodes are played whole%s' % (
               'OK' if not lrbad else 'FAIL', '' if not lrbad else ' (%s)' % str(lrbad)[:200]))
@@ -3823,7 +3850,7 @@ def _plain_from_decisions(bd):
 
 
 def main():
-    global QUICK, WORKDIR, RECORDING
+    global QUICK, WORKDIR, RECORDING, SAMPLED
     if hasattr(sys.stdout, 'reconfigure') and not sys.stdout.isatty():   # logged to a file: line by line, so the log shows progress
         sys.stdout.reconfigure(line_buffering=True)
     vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
@@ -3834,7 +3861,7 @@ def main():
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
              '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
-             '--dispatch-check', '--recording', '--no-next-rom'}
+             '--dispatch-check', '--recording', '--no-next-rom', '--sampled'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -3865,7 +3892,10 @@ def main():
                   'It replays only the first N frames, so it proves nothing and never stamps: --stamp needs the full run\n'
                   '(`python selftest.py --game NAME --verify --stamp`, once, on the finished build).')
             return 2
-        QUICK = int(q)
+        QUICK, SAMPLED = int(q), '--sampled' in flags
+    elif '--sampled' in flags:
+        print('selftest: --sampled goes with --quick N: `python selftest.py --game NAME --verify --quick 2000 --sampled`')
+        return 2
     if '--work' in flags:
         WORKDIR = os.path.abspath(_arg('--work') or '')
         os.makedirs(WORKDIR, exist_ok=True)

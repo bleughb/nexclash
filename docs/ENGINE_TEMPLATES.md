@@ -65,7 +65,8 @@ The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__`
 7. Assembler traps (tools/sjasmplus/README.md "New engine convention"): a new label needs `asm2profile --add-sym`
    once; a plain label ends the local-label scope; alt-ROM code ends below 0x3D00, so share code between hooks as
    subroutines; a routine whose first instruction the game rewrites is hooked at its CALL sites.
-8. Working loop: `--quick N`, then `python selftest.py --game <record> --verify --quick N` (add `--work DIR` to read
+8. Working loop: `--quick N`, then `python selftest.py --game <record> --verify --quick N`, once with `--sampled` before the full run: it
+   adds short parts of the whole recording where code runs for the first time (nexclash/rareparts.py; not a proof) (add `--work DIR` to read
    the run folder and the failed commands' logs from the workspace; default: the system temp folder, named on the
    last line). The full replay runs once, for the stamp (PLAYBOOK 6a); edits after it make the stamp stale.
 9. Named sites (2026-12-08, docs/SITES.md): a new engine writes `docs/sites/<engine>.json` first (name, address, bank,
