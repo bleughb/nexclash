@@ -251,7 +251,7 @@
    "nexclash/figpaint.py": "dd5ad293b1d3da5e",
    "nexclash/floatbus.py": "5850b09ae934f7ef",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/ghouls_n_ghosts.py": "a8ea7f7ab0a376bc",
+   "nexclash/ghouls_n_ghosts.py": "ba33a8f8b9df8f8b",
    "nexclash/ghouls_n_ghosts_check.py": "f93009cd58cecb11",
    "nexclash/hooklib.py": "95cb65f6d6885650",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -287,8 +287,7 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f38c1c16f2e7d08c",
-   "proof": "e1d185f162990f24",
+   "recipe": "b40b46db21411b37",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "725c9be54e7d87e6"
   },
