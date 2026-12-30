@@ -312,6 +312,7 @@ class Plots(object):
     def __init__(self, sim, first):
         self.sim, self.first, self.figures, self.scenery = sim, first, [], []
         self.dist, self.texts = 0, []
+        self.covered = Counter()        # dots of figures, by what covers them
         self.time, self.began = [], None
         self.at = {S('local.riders.bytes'): lambda: self.figure('r'), S('local.riders.dots'): lambda: self.figure('r'),
                    S('local.player.bytes'): lambda: self.figure('p', not sim.registers[1] & 0x40), S('local.player.dots'): lambda: self.figure('p'),
@@ -370,6 +371,8 @@ class Plots(object):
                 if d < dist:
                     for y, v in dots.items():
                         cut[y] = cut.get(y, 0) | v
+                        gone = (v & (ink.get(y, 0) | body.get(y, 0))).bit_count()
+                        self.covered['text' if d < 0 else 'scenery'] += gone
             for y in set(ink) | set(body):
                 i, b = ink.get(y, 0) & ~cut.get(y, 0), body.get(y, 0) & ~cut.get(y, 0)
                 if i | b if colour else i:
@@ -439,6 +442,8 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
     if b[0x4000:0x5800] != want.memory[0x4000:0x5800]:
         c['%s: screen!' % tag] += 1
     want, got = plots.picture(colour), n.picture()
+    for k, v in plots.covered.items():
+        c['dots covered by %s' % k] += v
     if want != got:
         c['%s: sprites!' % tag] += 1
         c['%s: sprite dots off' % tag] += sum(x != y for r in set(want) | set(got) for x, y in zip(want.get(r, [0] * 256), got.get(r, [0] * 256)))
@@ -696,7 +701,7 @@ def negatives(first, states):
 # ---- the whole recording
 def _slice(work):
     patch, first, states, irq = work
-    tpl, out, lates, where = Template(patch, first), Counter(), [], []
+    tpl, out, lates, where, kinds = Template(patch, first), Counter(), [], [], []
     for frame, memory, registers in states:
         try:
             c = update(tpl, memory, registers, seed=frame)
@@ -705,7 +710,8 @@ def _slice(work):
             c = Counter({'%s!' % e: 1})
         out.update({k: v for k, v in c.items() if k not in ('worst', 'T off, most')})
         where += [(frame, k) for k in c if k.endswith('!')]
-    return out, lates, where
+        kinds.append((c['dots covered by scenery'], c['dots covered by text']))
+    return out, lates, where, kinds
 
 
 JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
@@ -734,13 +740,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0
     """Every update of the recording (of its first `stop` frames) -> (Counter, examples, states)."""
     import multiprocessing
     first, states, frames, lost = recorded(rzx_path, stop, each, part)
-    count, lates, examples = Counter(frames=frames), [], {}
+    count, lates, examples, seen = Counter(frames=frames), [], {}, []
     if lost:
         count['the recording lost its way: %s!' % lost] += 1
     jobs = [(patch, first, states[i:i + 25], None) for i in range(0, len(states), 25)]
     with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
-        for i, (c, late, where) in enumerate(pool.imap(_slice, jobs)):
+        for i, (c, late, where, kinds) in enumerate(pool.imap(_slice, jobs)):
             count.update(c)
+            seen += kinds
             for frame, k in where:
                 examples.setdefault(k, []).append(frame)
             lates += late
@@ -750,35 +757,30 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0
     if lates:
         count['pace: T later than the original, median'] = lates[len(lates) // 2]
         count['pace: most early'], count['pace: most late'] = lates[0], lates[-1]
-    return count, examples, [s[1:] for s in states[::max(1, len(states) // max(1, collect))]][:collect]
+    # for the unit tests and the planted faults: the updates with the most dots covered by a text and by scenery, then some of all
+    order = [max(range(len(seen)), key=lambda i: seen[i][k]) for k in (1, 0)] if seen else []
+    text, scene = (sorted((i for i in range(len(seen)) if seen[i][k]), key=lambda i: -seen[i][k]) for k in (1, 0))
+    order += text[1:3] + scene[1:3] + [i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)]
+    return count, examples, [states[i][1:] for i in dict.fromkeys(order)][:collect]
 
 
-UNIT_STATES = 9
-
-
-def spread(states, n=UNIT_STATES):
-    """States for the unit tests: some of every kind the faults need, the first ones that have it, then spread."""
-    m = [x[0] for x in states]
-    text = [i for i, x in enumerate(m) if x[0x7C53] and x[0x7C53] - 1 & 2]       # a lap's end: the game prints over the picture
-    out = text[::max(1, len(text) // 3)][:4]
-    out += [i * (len(states) - 1) // (n - 1) for i in range(n)]
-    return [states[i] for i in list(dict.fromkeys(out))[:n]]
+UNIT_STATES = 12                        # updates of the recording for the unit tests and the planted faults
 
 
 def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     """The recording, the unit tests, the planted faults. -> True: all as they have to be"""
-    count, examples, states = verify(Patch(), rzx_path, quick, collect=400, each=each, part=part)
+    count, examples, states = verify(Patch(), rzx_path, quick, collect=UNIT_STATES, each=each, part=part)
     bad = [k for k in count if k.endswith('!')]
-    say('Verify    : %s (%d frames, %d updates, %d figures, %d pieces of scenery; %d updates with a covered figure, %d with a text over it)' % (
+    say('Verify    : %s (%d frames, %d updates, %d figures, %d pieces of scenery; figures\' dots covered: %d by scenery, %d by a text)' % (
         'OK' if not bad else 'FAILED', count['frames'], count['updates'], count['figures'], count['pieces of scenery'],
-        count['updates with a covered figure'], count['updates with a text over the picture']))
+        count['dots covered by scenery'], count['dots covered by text']))
     say('Pace      : the first plot to the end of the copy: %+.2f %% over the recording; an update by itself %+d T (median), %+d to %+d' % (
         100.0 * (count['T patched'] - count['T original']) / max(1, count['T original']), count['pace: T later than the original, median'],
         count['pace: most early'], count['pace: most late']))
     for k in bad[:12]:
         say('  %s %d: frames %s' % (k, count[k], examples.get(k, [])[:8]))
     first = recorded(rzx_path, 700)[0]
-    use = spread(states)
+    use = states
     units = unit_tests(Patch(), first, use)
     worse = [k for k in units if k.endswith('!')]
     say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
