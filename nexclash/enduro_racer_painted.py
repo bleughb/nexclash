@@ -7,7 +7,7 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
                     numbers in two hex digits}]; sets: {rider: {name: {number: its other number}}, jeep: the same}, the first of rider is the player's own
     road.json       by stage "1" to "5": road, kerb, left, right [light, dark], kerb_shade, marks, and for stage 5 sea_marks (RGB)
     skies/s1.png to s5.png     256 x 112, a ring, numbers 96 to 223
-    hud/panel.png 256 x 40, thin.png (rows of 32 cells: 0 to 9, A to Z, eight signs; twice, the second in other colours), big.png (ten digits of 16 x 16),
+    hud/panel.png 256 x 40, thin.png (rows of 32 cells: 0 to 9, A to Z, eight signs, per cent; twice, the second in other colours), big.png (ten digits of 16 x 16),
                     countdown.png (3, 2, 1, each 64 x 80), go.png (128 x 64); one palette, 0, 16 and 32 see-through
 Without them the engine builds what it built before.
 
@@ -30,10 +30,10 @@ STAGES, HORIZON = 5, 112
 TEXT, PLATE, GROUND, ICE, BIG = 224, 224, 240, 44, 88
 KERB, SHADE, LEFT, RIGHT, MARK = 242, 244, 245, 247, 249
 T_SPR, T_IDX, T_PIC, T_LOC, T_CNT = 0xA00, 0xC00, 0xE00, 0x1200, 0x1700      # not-address: in the tables' page
-SIGNS = '.,:\'"!?-'
+PERCENT = 44                                          # over the view only (how far the race went); the game has it at @
 CODES = {32 + i: g for i, g in enumerate(
     [None, 40, 39, None, None, None, None, 38, None, None, None, None, 36, 42, 35, None] + list(range(10)) + [37, None, None, 43, None, 41]
-    + [None] + list(range(10, 36)) + [None] * 5) if g is not None}
+    + [PERCENT] + list(range(10, 36)) + [None] * 5) if g is not None}
 RIDERS, JEEPS = ('DC9B', 'D6DE', 'D49A', 'D28B'), ('CEEE',)      # the pictures the game draws other riders and its vehicles with
 COUNT = ((96, 64), (96, 64), (96, 64), (56, 72))      # 3, 2, 1, GO: left top
 
@@ -89,9 +89,11 @@ class Art(object):
         self.panel = np.zeros((48, 256), np.uint8)
         self.panel[:40] = panel
         over = lambda a: np.where(a > 0, a.astype(int) + TEXT, 0).astype(np.uint8)
-        if max(self.glyphs[:ICE].max(), count.max(), go.max()) > 15:
+        signs = np.concatenate([self.glyphs[:ICE], cell(thin, 1, PERCENT - 32)[None]])
+        self.blank = [i for i in range(len(signs)) if not signs[i].any()]        # letters the painting has not got
+        if max(signs.max(), count.max(), go.max()) > 15:
             raise ValueError('hud: the letters, the countdown and GO have the numbers 0 to 15')
-        self.letters = over(self.glyphs[:ICE])
+        self.letters = over(signs)
         self.count = [over(count[:, 64 * i:64 * i + 64]) for i in range(3)] + [over(go)]
         # skies and colours
         own = [tuple(c) if c else (0, 0, 0) for c in o['palette']]

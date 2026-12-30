@@ -1268,7 +1268,7 @@ h_glyph:
         ld hl,(g_hl)
         ret
 glyph:  sub 0x20
-        ld e,a                                  ; its number: 0 to 9, A to Z, eight signs; 0xFF nothing
+        ld e,a                                  ; its number: 0 to 9, A to Z, nine signs; 0xFF nothing
         ld a,0xFF
         jr c,.k
         bit 6,e
@@ -2468,8 +2468,11 @@ h_panel: push af
         push iy
         ld a,(v_on)
         or a
-        jr z,.out
+        jp z,.out
         SPEED_IN
+        ld a,(v_off)
+        or a
+        call nz,off
         ld hl,cells                             ; no number in the panel
         ld de,cells + 1
         ld bc,32 * 6 - 1
@@ -2587,6 +2590,9 @@ h_clear:                                        ; the screen is about to be clea
         ld a,(v_ready)
         or a
         call z,setup
+        ld a,(v_off)
+        or a
+        call nz,off
         ld a,(v_l2)
         or a
         ld a,0
@@ -2604,7 +2610,8 @@ h_clear:                                        ; the screen is about to be clea
         out (0xFE),a
         jp SITE_LOCAL_CLEAR_GO
 
-; a step of it: CALL h_wipe, NOP stand for LD IX,0xFE00. The picture goes with the screen
+; a step of it: CALL h_wipe, NOP stand for LD IX,0xFE00. The picture goes a step behind the screen, so nothing of the game's own shows beside it,
+; and is off a moment after the last step
 h_wipe: ld ix,ROWS
         push af
         ld a,(v_wipe)
@@ -2618,9 +2625,11 @@ h_wipe: ld ix,ROWS
         SPEED_IN
         pop af
         ld (v_wipe),a
-        jr z,.off
-        cpl                                     ; 32 - A: how many steps it has gone
-        add a,33
+        jr nz,.on
+        ld hl,v_off                             ; frames: a step takes two
+        ld (hl),4
+.on:    cpl                                     ; 31 - A: how many steps the screen has gone
+        add a,32
         add a,a
         add a,a
         add a,a
@@ -2635,7 +2644,7 @@ h_wipe: ld ix,ROWS
         nextreg 0x18,191
         ld b,e
         call sprites
-.back:  SPEED_OUT
+        SPEED_OUT
         xor a
         ld (v_busy),a
         pop hl
@@ -2643,8 +2652,10 @@ h_wipe: ld ix,ROWS
         pop bc
 .out:   pop af
         ret
-.off:   ld bc,0x123B
+; off: Layer 2 and the panel's sprites off. AF, BC lost
+off:    ld bc,0x123B
         xor a
+        ld (v_off),a
         ld (v_l2),a
         out (c),a
         nextreg 0x15,a
@@ -2654,9 +2665,15 @@ h_wipe: ld ix,ROWS
         nextreg 0x18,255
         nextreg 0x18,a
         nextreg 0x18,191
-        jr .back
+        ret
 
-h_irq:  ld a,(v_flip)
+h_irq:  ld a,(v_off)
+        or a
+        jr z,.on
+        dec a
+        ld (v_off),a
+        call z,off
+.on:    ld a,(v_flip)
         or a
         call nz,flip
         INCLUDE "enduro_racer_irq.asm"
@@ -2718,7 +2735,7 @@ setup:  push ix
 
 codes:  db 0xFF,40,39,0xFF,0xFF,0xFF,0xFF,38,0xFF,0xFF,0xFF,0xFF,36,42,35,0xFF  ; space ! " ' , - .
         db 0,1,2,3,4,5,6,7,8,9,37,0xFF,0xFF,43,0xFF,41                          ; 0 to 9 : = ?
-        db 0xFF,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24
+        db 44,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24                      ; the game has its per cent sign at @
         db 25,26,27,28,29,30,31,32,33,34,35,0xFF,0xFF,0xFF,0xFF,0xFF
         ALIGN 32
 dotbits: db 0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01
@@ -2755,6 +2772,7 @@ v_turn:  db 0
 v_plate: db 0
 v_quiet: db 0
 v_wipe:  db 0
+v_off:   db 0                                   ; frames until the picture that was pushed out goes off
 v_sp:    dw 0
 g_hl:    dw 0
 g_d:     db 0
