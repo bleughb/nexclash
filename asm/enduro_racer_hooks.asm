@@ -33,7 +33,8 @@ STORE6     EQU 28                               ; what the figures' plots gave, 
 GAME6      EQU 0
 GAME7      EQU 1
 PLOT_COST  EQU 60                               ; 14 T each: a plot's hook outside its clock, at the game's speed (measured: the check's pace lines)
-SHOW_COST  EQU 47                               ; and the show's
+SHOW_COST  EQU 66                               ; and the show's
+ISR_COST   EQU 15                               ; and the interrupt routine's two calls outside a hook
 MAXFIG     EQU 12                               ; figures an update (measured: 9)
 MAXSCN     EQU 32                               ; pieces of scenery (24)
 WIDE       EQU 32                               ; bytes: a piece of scenery can be as wide as the picture (25)
@@ -1207,6 +1208,8 @@ h_stage:
         push bc
         push de
         push hl
+        ld hl,0                                 ; no debt from before
+        ld (HLIB_V_PACE + 4),hl
         SPEED_IN
         nextreg 0x56,INK7                       ; the rows' addresses into the copies
         call rows
@@ -1273,7 +1276,16 @@ h_clear:
 h_isr_in:
         ld a,(v_busy)
         or a
-        jr z,.go
+        jr nz,.busy
+        ld hl,(HLIB_V_PACE + 4)                 ; what these two calls take goes to the debt, which the next show repays;
+        ld a,h                                  ; not without end, where nothing is shown for long
+        cp 4
+        jr nc,.go
+        ld de,ISR_COST
+        add hl,de
+        ld (HLIB_V_PACE + 4),hl
+        jr .go
+.busy:
         ld bc,0x243B
         in a,(c)
         ld (i_sel),a
@@ -1315,6 +1327,11 @@ setup:  push ix
         ld a,1
         ld (v_ready),a
         ld (v_fresh),a
+        ld hl,SITE_START_TAIL                   ; where the start-up code stood: zeros again
+        ld de,SITE_START_TAIL + 1
+        ld bc,168 - 1
+        ld (hl),0
+        ldir
         ; the game's page at 0xC000 -> SHAPE6, 256 bytes at a time
         ld hl,0xC000
 .c:     push hl

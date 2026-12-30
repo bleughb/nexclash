@@ -41,6 +41,7 @@
   {"name": "local.var.player.distance", "kind": "value", "value": "0x9137", "note": "the player's distance, on the scale of the riders and the scenery"},
   {"name": "local.var.over", "kind": "value", "value": "0x6461", "note": "0: the engine sound is off"},
   {"name": "local.picture.copy", "kind": "value", "value": "0x8000", "note": "where a picture is turned or shifted before it is drawn"},
+  {"name": "start.tail", "kind": "value", "value": "0x8010", "note": "168 zero bytes of the picture copy at the start: the start-up code stands here once, setup clears it"},
   {"name": "local.rows.table", "kind": "value", "value": "0xFE00", "note": "word a screen row: its address in the back buffer; the interrupt routine repairs it, as SP reads it"},
   {"name": "buffer.base", "kind": "value", "value": "0xEB00", "note": "the back buffer: rows 40 to 191, 32 bytes each"},
   {"name": "local.var.clock", "kind": "value", "value": "0x5E1F", "note": "the time left, BCD"},

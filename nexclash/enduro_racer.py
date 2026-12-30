@@ -55,6 +55,7 @@ class Patch(object):
     name = RECORD
     uses_printer_buffer = False
     altrom = setup_call = None
+    tail_addr = S('start.tail')         # the converter's own choice, below the loader's stack, is the scenery's tables
     stub_extra = hook_page_data = b''
 
     def __init__(self, options=(), profile=None):
@@ -68,6 +69,7 @@ class Patch(object):
                     raise ValueError('an option does not find its byte at %s' % name)
                 self.code[a] = new
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
+        self.page = bytes(self.code)
         # the pages the hooks fill themselves are named too: nothing else may take them
         self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
         self.sites = []
@@ -101,7 +103,8 @@ def start_state(tape_z80, out):
     write_snapshot(out, list(s.ram(-1)), ['pc=%d' % ENTRY, 'sp=%d' % s.sp, 'i=%d' % s.i, 'iy=%d' % s.iy], ['border=0', 'im=2', 'iff=0'])
 
 
-def build(z80, out, options=(), browser=False):
+def build(z80, out, options=(), browser=True):
+    """The .nex with these lines on. browser: the Next's NEXLOAD writes over 0x5B00-0x5BFF, where the game has code: the start-up puts it back."""
     from . import z80tonex
     z80tonex.convert(str(z80), str(out), patch=Patch(options), quiet=True, keep_printer_buffer=browser)
     with open(out, 'rb') as f:
@@ -159,11 +162,13 @@ class Next(hooklib.NextModel):
         return out
 
 
-def go(sim, stop, at=None, limit=4000000, irq=None):
-    """Run to an address in `stop`. at: {address: function called before the instruction}. irq: T between interrupts, a function."""
+def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
+    """Run to an address in `stop`. at: {address: function called before the instruction}. irq: instructions between interrupts, a function.
+    clock: the time in T of 3.5 MHz, a function: an interrupt a frame."""
     ops, m, r, n = sim.opcodes, sim.memory, sim.registers, 0
     pc = r[24]
     due = irq() if irq else None
+    frame = clock() // 69888 + 1 if clock else 0
     while pc not in stop:
         if at and pc in at:
             at[pc]()
@@ -173,6 +178,12 @@ def go(sim, stop, at=None, limit=4000000, irq=None):
         n += 1
         if n > limit:
             raise ValueError('did not get to its end: at %04X' % pc)
+        if clock and clock() >= frame * 69888:
+            if r[26]:
+                if sim.accept_interrupt(r, m, prev):
+                    pc, frame = r[24], frame + 1
+            elif clock() >= frame * 69888 + 32:
+                frame += 1                  # interrupts off for all of it: lost
         if irq:
             due -= 1
             if due <= 0 and r[26] and sim.accept_interrupt(r, m, prev):
@@ -460,6 +471,50 @@ def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
         if [p.registers[i] for i in range(2, 13)] != regs[2:13] or p.registers[0]:
             c['end of play: registers!'] += 1
     return c
+
+
+def paced(tpl, memory, registers, phase=0):
+    """One update of both with the interrupts of a 48K. -> T of the original, T of the patched one, in 3.5 MHz T"""
+    r = list(registers)
+    r[25] = phase
+    o = machine(memory, r)
+    go(o, (SHOWN,), clock=lambda: o.registers[25])
+    p, n = next_from(tpl, memory, r)
+    n.real, n.t_last = float(phase), p.registers[25]
+    go(p, (SHOWN,), clock=n.now)
+    return o.registers[25] - phase, n.now() - phase
+
+
+def in_a_row(tpl, memory, registers, updates=12, timed=False):
+    """This many updates one after the other from a recorded state, nothing pressed. Without interrupts: everything the same at each one's end but
+    the figures (the buffer is the next update's by then). timed: with them, the time alone. -> Counter, T original, T patched"""
+    c, r = Counter(), list(registers)
+    r[25], r[26] = 0, 1 if timed else 0
+    o = machine(memory, r)
+    p, n = next_from(tpl, memory, r)
+    clocks = ((lambda: o.registers[25]), n.now) if timed else (None, None)
+    skip = set(SCRATCH) | set(range(*PLOTTER)) | {a + i for a, _, new in tpl.patch.sites for i in range(len(new))}
+    done = 0
+    for k in range(updates):
+        for at in (SHOWN, RIDERS):
+            chance = []
+            ends = (at, S('local.over.entry'), S('local.over.go'))
+            go(o, ends, {S('local.chance'): lambda: chance.append(o.registers[15])}, clock=clocks[0])
+            draw = iter(chance)
+            go(p, ends, {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, clock=clocks[1])
+        if o.registers[24] != RIDERS or p.registers[24] != RIDERS:
+            break
+        done += 1
+        if not timed:
+            a, b, sp = o.memory, p.memory, o.registers[12]
+            bad = [i for i in range(0x5800, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
+            if bad:
+                c['in a row: memory %04X (update %d)!' % (bad[0], k)] += 1
+                break
+            if any(o.registers[i] != p.registers[i] for i in CMP):
+                c['in a row: registers (update %d)!' % k] += 1
+    c['updates in a row'] = done
+    return c, o.registers[25], n.now()
 
 
 IRQ_VARS = ()                           # what the game's interrupt routine writes: filled in by irq_vars()
