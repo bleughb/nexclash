@@ -16,7 +16,10 @@ Codec nxc.enduro-racer-painted-zx0@1:
     kind 0, number 0: a byte, how many pages there are
     kind 1, number n: pages 6 n to 6 n + 5 at most: a u16 length each, then as many ZX0 streams of 8,192 bytes, in the order of memory (PG_SKY on)
     kind 2, number 0: the pages outside the race, in the same way: their shared art and their pictures (PG_ART on); number 1: the title's picture
-        (Layer 2 itself). A pack without kind 2, and a patch that does not know it, go together: those pages are then the game's own
+        (Layer 2 itself).
+    kind 3, number n: for "Enhanced movement" on a Next with 2 MB, pages 9 n to 9 n + 8 at most of its second megabyte, in the same way: every thing in
+        many sizes (nexclash/enduro_racer_sizes.py). A pack without kind 3 and a patch that does not know it go together: the sizes are then the game's
+    A pack without kind 2, and a patch that does not know it, go together: those pages are then the game's own
 """
 import json
 import os
@@ -28,7 +31,7 @@ TOGGLE = 'Painted scenery'
 PAGE, PACK_BASE = 8192, 0xE000                        # not-address: the reader's slot
 READ, HOOK, PACK_BANK = 16, 17, 8                     # the asm's PG_READ, PG_HOOK
 L2A, L2B, SKY, TAB, HUD, GLY, OBJ, LAST = 32, 38, 44, 64, 65, 67, 68, 95     # its other pages
-PART, MAX_ENTRY = 6, 5 * PAGE
+PART, SIZES, MAX_ENTRY, ENTRIES = 6, 9, 5 * PAGE, 16
 STAGES, HORIZON = 5, 112
 TEXT, PLATE, GROUND, ICE, BIG = 224, 224, 240, 44, 88
 KERB, SHADE, LEFT, RIGHT, MARK = 242, 244, 245, 247, 249
@@ -142,6 +145,7 @@ class Art(object):
                 out.append(t)
             return out
         riders, jeeps = looks('rider'), looks('jeep')
+        self.looks, self.own = {'rider': riders, 'jeep': jeeps}, o['palette']
         self.sets = {a: [t[p] for t in (riders if of in RIDERS else jeeps if of in JEEPS else [np.arange(256, dtype=np.uint8)])] for a, (p, of) in self.pictures.items()}
 
     def find(self, address):
@@ -217,8 +221,11 @@ def picture_pack(paint):
         art.outside = pg.Pages(os.path.join(paint, 'pages'))
         art.outside.store, title = art.outside.memory(nxc.zx0)
         others = [(art.outside.store, 'the letters, the credits, the menu, its boxes, the names'), (title, 'the title')]
+    from . import enduro_racer_sizes as sz
+    art.sizes = sz.Sizes(art, art.own)
     with ThreadPoolExecutor(3) as pool:
         s = list(pool.map(nxc.zx0, pages))
+        far = list(pool.map(nxc.zx0, art.sizes.pages))
         more = [list(pool.map(nxc.zx0, p)) for p, _ in others]
     def entry(part):
         data = struct.pack('<%dH' % len(part), *map(len, part)) + b''.join(part)
@@ -233,6 +240,12 @@ def picture_pack(paint):
     for n, (part, (_, what)) in enumerate(zip(more, others)):
         e[nxb.key(2, n)] = entry(part)
         made.append({'key': nxb.key(2, n), 'kind': 2, 'number': n, 'from': ['pages'], 'what': what})
+    for n, i in enumerate(range(0, len(far), SIZES)):
+        part = far[i:i + SIZES]
+        e[nxb.key(3, n)] = entry(part)
+        made.append({'key': nxb.key(3, n), 'kind': 3, 'number': n, 'from': ['objects.json'], 'what': 'every thing in many sizes, pages %d to %d' % (sz.FIRST + i, sz.FIRST + i + len(part) - 1)})
+    if len(e) > ENTRIES:
+        raise ValueError('%d entries, the readers take %d (NXB_MAXE)' % (len(e), ENTRIES))
     data, rows = nxb.build(SYSTEM, GAME_ID, FITS, CODEC, e, made)
     return data, rows, art, pages
 
@@ -321,9 +334,9 @@ def road_rows(m, S):
     return out
 
 
-def scene(art, stage, turn, rows, marks, objects, texts, count):
+def scene(art, stage, turn, rows, marks, objects, texts, count, sizes=None):
     """-> 192 x 256 numbers of the stage's palette. marks: {(row, dot)}; objects: [(distance, kind, record, address, mirrored, x, y, rows)] in the
-    game's order; texts: [(column, row, glyph)]; count: what is left of the game's"""
+    game's order; texts: [(column, row, glyph)]; count: what is left of the game's; sizes: with every thing in many sizes (enduro_racer_sizes.Sizes)"""
     np = art.np
     out = np.zeros((192, 256), np.uint8)
     out[:HORIZON] = np.roll(art.skies[stage], turn, 1)
@@ -350,7 +363,12 @@ def scene(art, stage, turn, rows, marks, objects, texts, count):
         if at is None:
             continue
         sets = art.sets[at[0]]
-        p = sets[1 + (rec & 3) if kind == 1 and len(sets) == 5 else rec % 3 if kind == 2 and len(sets) == 3 else 0]
+        which = 1 + (rec & 3) if kind == 1 and len(sets) == 5 else rec % 3 if kind == 2 and len(sets) == 3 else 0
+        p = sets[which]
+        many = sizes and sizes.thing(art, at[0], at[1], kind, art.looks['rider' if len(sets) == 5 else 'jeep'][which] if len(sets) > 1 else np.arange(256, dtype=np.uint8), turned, dist, x, y, h)
+        if many:
+            put(np, out, *many)
+            continue
         put(np, out, p[:at[1] + h, ::-1] if turned else p[:at[1] + h], x, y - at[1])
     if 0 < count < 16:
         g = 3 - (count >> 2)

@@ -23,7 +23,8 @@ W_ACT   EQU WORK + 0x960                        ; by the old one's number: where
 W_CLEAN EQU WORK + 0xB00                        ; what covers the sky in each of the two pictures: x, row, dots, rows
 MAXCL   EQU 160
 ; a plot looked up: +0 page, +1 its place there (2), +3 dots a row (2), +5 rows left in that page, +6 rows a page, +7 turned round, +8 key,
-; +9 twice its middle (2), +11 the row under its feet (2), +13 rows to draw, +14 rows it has
+; +9 twice its middle (2), +11 the row under its feet (2), +13 rows to draw, +14 rows it has, +15 its series of sizes, 0 none (a Next with 2 MB); in +7 the
+; set of colours besides
 RES     EQU 16
 DMAP    EQU 0x6B                                ; the DMA's port
 
@@ -101,6 +102,7 @@ mv_prep: call hlib_pace_tick
         add iy,de
         pop bc
         djnz .n
+        call whose
 .done:  ; does it go on from the last picture?
         call newrec
         push ix
@@ -179,6 +181,16 @@ lookup: ld (iy+13),0                            ; nothing to draw
         add hl,-9
         jr .seek
 .in:    ex de,hl                                ; HL its record + 1, DE how far into it
+        ld a,l                                  ; which it is, from 1 on
+        and 0xF8
+        ld b,a
+        ld a,h
+        sub high T_PIC
+        or b
+        rrca
+        rrca
+        rrca
+        ld (iy+15),a
         inc l
         ld c,(hl)                               ; bytes a row
         inc l
@@ -249,7 +261,8 @@ lookup: ld (iy+13),0                            ; nothing to draw
         add a,3
         jr .set
 .set0:  xor a
-.set:   inc l
+.set:   ld (iy+7),a
+        inc l
         inc l
         ld e,(hl)
         inc l
@@ -275,6 +288,7 @@ lookup: ld (iy+13),0                            ; nothing to draw
         ld (iy+5),a
         ld a,(ix+1)
         and 0x80
+        or (iy+7)
         ld (iy+7),a
         pop de
         ld l,(ix+4)
@@ -305,6 +319,70 @@ lookup: ld (iy+13),0                            ; nothing to draw
         ld (iy+11),l
         ld (iy+12),h
         ret
+
+; whose: on a Next with 2 MB, for each plot looked up: its series of sizes (nexclash/enduro_racer_sizes.py), its middle where the game has the thing's own
+whose:  ld a,(v_big)
+        or a
+        ret z
+        nextreg 0x54,PG_SIZES
+        ld a,(n_note)
+        ld b,a
+        ld ix,notes
+        ld iy,(p_rn)
+.l:     ld a,(ix+1)
+        and 0x0F
+        jr z,.none                              ; the player is always the largest
+        ld a,(iy+13)
+        or a
+        jr z,.none
+        ld l,(iy+15)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,T_WHO - 4
+        ld a,(hl)
+        or a
+        jr z,.none
+        ld c,a
+        inc l
+        ld e,(hl)
+        inc l
+        ld a,(iy+8)
+        cp (hl)
+        jr c,.s
+        inc l
+        ld a,(hl)                               ; larger than its distance has it: a rider who jumps
+        or a
+        jr z,.s
+        ld c,a
+.s:     ld (iy+15),c
+        ld a,e
+        bit 7,(iy+7)
+        jr z,.r
+        neg
+.r:     ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld l,(iy+9)
+        ld h,(iy+10)
+        add hl,de
+        ld (iy+9),l
+        ld (iy+10),h
+        jr .n
+.none:  ld (iy+15),0
+.n:     ld de,NOTE
+        add ix,de
+        ld de,RES
+        add iy,de
+        djnz .l
+        nextreg 0x54,PG_TAB
+        ret
+PG_SIZES EQU 96                                 ; not-address: the first page only a Next with 2 MB has; at slot 4:
+T_SIZE   EQU 0x8E00                             ; not-address: behind the curves, 256 bytes a series
+T_SERIES EQU 0x9800                             ; not-address
+T_WHO    EQU 0x9840                             ; not-address
+SIZED    EQU 0x9B00                             ; not-address: the records of the picture being made, 16 bytes each
 
 ; sided: the rows only one of the two has a road in: as the other one's, moved by what they are apart in the first row both have. IX the old one's
 ; numbers, IY the new one's
@@ -667,6 +745,8 @@ way:    ld a,(r_cnt)
         or a
         ret z
         ld b,a
+        ld hl,SIZED
+        ld (sz_at),hl
         ld iy,places
         ld ix,(p_ro)
         ld hl,W_ACT
@@ -736,6 +816,8 @@ there:  ld a,(r_cnt)
         or a
         ret z
         ld b,a
+        ld hl,SIZED
+        ld (sz_at),hl
         ld c,0
         ld iy,places
         ld ix,(p_rn)
@@ -807,7 +889,13 @@ stays:  ld l,(ix+9)
         ld a,(ix+8)
         ld (iy+6),a
 ; placed: the picture at IX with its middle and its feet at PL_X, PL_Y -> the place at IY
-placed: push ix
+placed: ld a,(v_big)
+        or a
+        jr z,.own
+        ld a,(ix+15)
+        or a
+        jr nz,sized
+.own:   push ix
         pop hl
         ld (iy+0),l
         ld (iy+1),h
@@ -829,6 +917,104 @@ placed: push ix
         ld (iy+5),h
         ret
 PLACE   EQU 8
+; sized: the same for a thing with series A: of the size its key has. A record of its own for THING. AF, BC, DE, HL lost
+sized:  nextreg 0x54,PG_SIZES
+        dec a
+        ld l,a
+        or 0x80                                 ; the series' curve
+        ld d,a
+        ld e,(iy+6)
+        ld a,(de)
+        ld c,a
+        ld a,l
+        add a,a
+        add a,a
+        ld l,a
+        ld h,high T_SERIES
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        inc l
+        ld b,(hl)                               ; pages a set of colours
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld a,(ix+7)
+        and 7
+        ld d,a
+        ld e,b
+        mul d,e
+        ld a,(hl)
+        add a,e
+        inc hl
+        ld de,(sz_at)
+        ld (iy+0),e
+        ld (iy+1),d
+        ld (de),a
+        inc e
+        ldi
+        ldi
+        ld a,(hl)                               ; dots a row
+        ld (de),a
+        ld c,a
+        inc e
+        xor a
+        ld (de),a
+        inc e
+        dec a                                   ; whole in its page
+        ld (de),a
+        inc e
+        inc e
+        ld a,(ix+7)
+        ld (de),a
+        ld a,e
+        add a,6
+        ld e,a
+        inc hl
+        ; rows: those the hill hides stay as many
+        ld a,(ix+14)
+        sub (ix+13)
+        ld b,a
+        ld a,(hl)
+        sub b
+        jr nc,.r
+        xor a
+.r:     ld (de),a
+        ld a,e
+        add a,3
+        ld e,a
+        jr nz,.p
+        inc d
+.p:     ld (sz_at),de
+        ld e,(hl)
+        inc hl
+        ld a,(hl)                               ; twice its middle from the picture's
+        bit 7,(ix+7)
+        jr nz,.t
+        neg
+.t:     ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        ld b,0
+        or a
+        sbc hl,bc                               ; less its dots a row
+        ld bc,(pl_x)
+        add hl,bc
+        sra h
+        rr l
+        ld (iy+2),l
+        ld (iy+3),h
+        ld hl,(pl_y)
+        ld d,0
+        or a
+        sbc hl,de
+        ld (iy+4),l
+        ld (iy+5),h
+        ret
 
 things: ld a,(r_cnt)
         or a
@@ -2225,6 +2411,7 @@ pr_j:   db 0
 pr_new: dw 0
 frac:   db 0
 r_cnt:  db 0
+sz_at:  dw 0
 pl_x:   dw 0
 pl_y:   dw 0
 g_dturn: db 0

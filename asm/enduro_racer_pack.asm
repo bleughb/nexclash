@@ -7,6 +7,7 @@ PACKRUN EQU 0xFFFD                              ; not-address: the way in
 j_ok    EQU 0xFFFC                              ; not-address
 NBUF    EQU 5                                   ; pages of the buffer
 JPAGES  EQU 6                                   ; pages of memory in an entry
+SPAGES  EQU 9                                   ; and of the sizes for "Enhanced movement"
 PG_BUF  EQU PG_L2A                              ; not-address: Layer 2's pictures are not in use yet
 
         MMU 7,PG_READ
@@ -22,7 +23,11 @@ j_part: DB 0
 j_all:  DB 0                                    ; pages in the pack
 j_at:   DW 0
 j_left: DW 0
+    IFDEF MOVE
+j_lens: DS 2 * SPAGES
+    ELSE
 j_lens: DS 2 * JPAGES
+    ENDIF
 
 nxb_job: call job
         ld a,(nxb_state)
@@ -85,7 +90,113 @@ job:    xor a
         jr nc,.p
         ld a,1
         ld (j_ok),a
+    IFDEF MOVE
+        ; kind 3: every thing in many sizes, for the second megabyte if there is one (nexclash/enduro_racer_sizes.py). Not there, damaged: without them
+        nextreg 0x54,PG_SIZES
+        ld hl,0x8000                            ; not-address: slot 4
+        ld (hl),0x5A
+        ld a,(hl)
+        ld (hl),0xA5
+        cp 0x5A
+        ret nz
+        ld a,(hl)
+        cp 0xA5
+        ret nz
+        xor a
+.z:     ld (j_part),a
+        ld c,a
+        ld b,0
+        ld hl,3
+        call nxb_find
+        ret c
+        ld a,(j_part)
+        ld d,a
+        ld e,SPAGES
+        mul d,e
+        ld b,SPAGES
+        ld a,e
+        or a
+        jr z,.zn                                ; the first are nine, and in them how many there are
+        ld c,a
+        nextreg 0x54,PG_SIZES
+        ld a,(T_FORM)
+        sub c
+        cp b
+        ld a,c
+        jr nc,.zn
+        ld a,(T_FORM)
+        sub c
+        ld b,a
+        ld a,c
+.zn:    add a,PG_SIZES
+        call pages
+        ret c
+        nextreg 0x54,PG_SIZES
+        ld a,(j_part)
+        inc a
+        ld d,a
+        ld e,SPAGES
+        ld c,a
+        mul d,e
+        ld a,(T_FORM)
+        dec a
+        cp e
+        ld a,c
+        jr nc,.z
+        ld hl,T_FORM + 2
+        ld de,j_lens
+        ld bc,8
+        ldir
+        xor a
+        ld (j_part),a
+        ld ix,j_lens                            ; the riders, then the vehicles, over the rider the others were made from
+        call sets
+        ld ix,j_lens + 4
+        call sets
+        ld a,1
+        ld (v_big),a
+    ENDIF
         ret
+    IFDEF MOVE
+; sets: the other sets of colours of a block of pages: IX its first page, the first one of the sets, pages a set, sets to make. J_PART the first of their
+; tables of 256 numbers
+sets:   ld a,(ix+1)
+        add a,(ix+2)
+        ld (ix+1),a
+        ld d,a
+        ld e,(ix+0)
+        ld b,(ix+2)
+.p:     push bc
+        push de
+        ld a,e
+        nextreg 0x55,a
+        ld a,d
+        nextreg 0x54,a
+        nextreg 0x56,PG_SIZES + 1
+        ld a,(j_part)
+        add a,0xC0                              ; not-address: slot 6
+        ld b,a
+        ld hl,0xA000                            ; not-address: slot 5
+        ld de,0x8000                            ; not-address: slot 4
+.b:     ld c,(hl)
+        ld a,(bc)
+        ld (de),a
+        inc de
+        inc hl
+        bit 5,h
+        jr nz,.b
+        pop de
+        inc d
+        inc e
+        pop bc
+        djnz .p
+        ld hl,j_part
+        inc (hl)
+        dec (ix+3)
+        jr nz,sets
+        ret
+T_FORM  EQU 0x9A40                              ; not-address: at slot 4: how many pages, how the sets lie
+    ENDIF
 
 ; the entry just found into the B pages from A on. Carry: it is not there as it should be (marked, not read again)
 pages:  ld (j_page),a

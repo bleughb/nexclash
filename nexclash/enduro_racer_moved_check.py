@@ -456,7 +456,8 @@ class Pair(object):
         """The game's own picture as it came on show: every dot of it, its colours and the panel"""
         c, art, m, tag = self.c, self.tpl.art, plots.memory, 'the game\'s picture'
         stage = min(m[S('local.var.stage')], 4)
-        want = pp.scene(art, stage, m[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, m[S('local.var.countdown')])
+        want = pp.scene(art, stage, m[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, m[S('local.var.countdown')],
+                        art.sizes if self.p.memory[self.y['v_big']] else None)
         c['pictures of the game'] += 1
         off = held != want
         if off.any():

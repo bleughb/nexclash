@@ -2561,6 +2561,7 @@ v_pace:  ds 26
 v_dst:   db PG_L2A                              ; the first page of the picture being made
 v_show:  db PG_L2A                              ; and of the one on show
     IFDEF MOVE
+v_big:   db 0                                   ; the sizes in between are in the second megabyte
 v_new:   db 0                                   ; the game's own picture is ready: 1 until its frame in the original has come, 2 until it is shown
     ENDIF
 v_flip:  db 0                                   ; 1: the next interrupt shows it
