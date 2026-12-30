@@ -47,7 +47,7 @@ All numbers are hex. The parts, `;` between them:
 - `/2`, `/4`, `*2`: the scale. `flip`: the other way round.
 - `left SITE (ADDR)|MASK` or `(ADDR)&MASK`: while the button is held, the bits are set (or cleared) after the code at SITE ran. SITE is
   where the game stores its input byte.
-- `org ADDR; ram ADDR`: free RAM for the hooks (about 80 bytes a part) and 6 bytes for their values. Both must be zero in the build.
+- `org ADDR; ram ADDR`: free RAM for the hooks (60 to 120 bytes a part) and 6 bytes for their values. Both must be zero in the build.
 
 A SITE is whole instructions, 3 bytes or more, that move into the hook. None may jump, use the stack or read a port, and nothing may jump
 into them past the first byte (read the code: the module cannot see that). Hooks keep every register, the flags and R.

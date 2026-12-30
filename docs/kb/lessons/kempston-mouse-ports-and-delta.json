@@ -1,8 +1,8 @@
 {
  "id": "lesson.kempston-mouse-ports-and-delta",
  "kind": "fact",
- "claim": "The Next's PS/2 mouse is a Kempston mouse at FBDF (X, up to the right), FFDF (Y, up when the mouse goes up) and FADF (bit 0 right, 1 left, 2 middle, 0 = pressed; wheel in bits 7:4); X and Y are free-running 8-bit counters, so movement is the wrapped difference between two reads.",
- "limit": "From the core's published source, two games' own readers and an emulator; no board with a mouse has run it (tools/hwtests/mousetest). The core's port list and the manual say 1 = pressed, against the source. A move over 127 between two reads aliases.",
+ "claim": "The Next's PS/2 mouse reads as a Kempston mouse: FBDF X (up to the right), FFDF Y (up = away), FADF bit 0 right, 1 left, 2 middle, 0 = pressed, bits 7:4 wheel. X and Y wrap at 8 bits: movement is the difference of two reads.",
+ "limit": "Core source, two games' readers, an emulator; no board with a mouse yet. The core's port list and the manual say 1 = pressed, against the source. Over 127 between two reads aliases.",
  "evidence": [
   {
    "game": "reference",
@@ -17,10 +17,10 @@
    "shown_on": "documentation"
   },
   {
-   "game": "lemmings",
-   "source": "nexclash/mouse.py trial and an emulator run of a finished trial build, 2026-12-30",
-   "text": "The game's own reader, switched on, moved its cursor by exactly the counts sent (+40, -90, Y 30 down and up); Arkanoid's bat followed hooks reading the same ports.",
-   "shown_on": "simulator"
+   "game": "docs/MOUSE.md",
+   "text": "Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader).",
+   "shown_on": "simulator",
+   "quote": "Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader)."
   }
  ],
  "level": "inferred",

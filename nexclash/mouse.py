@@ -190,7 +190,6 @@ def hook(p, orig, m1, org, ram):
         if p.form == 'a':
             c += b'\xF1\xF5\x82\x32' + _w(rt) + load + b'\x3A' + _w(rt)              # POP AF / PUSH AF / ADD A,D / LD (rt),A / ... / LD A,(rt)
         else:
-            up = b'\x82' + (b'\x30\x08' if p.hi == 255 else b'\x38\x04' + bytes([0xFE, p.hi + 1, 0x38, 0x0E]))
             if p.hi == 255:                                            # ADD A,D / JR NC,store / LD A,255 / JR store
                 up = b'\x82\x30\x0D\x3E\xFF\x18\x09'
             else:                                                      # ADD A,D / JR C,hi / CP hi+1 / JR C,store / hi: LD A,hi / JR store
