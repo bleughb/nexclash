@@ -942,6 +942,7 @@ def look(rig, oview, mem, c, frame=0):
         if rig.model.face and i < FIRST['capsule']:
             area = {q for q in area if not (FACE[0] <= q[0] < FACE[1] and FACE[2] <= q[1] < FACE[3])}
         rig.own.add(frame, art.info[want[i][0]][0], ink & area, o & area, area, covered=later)
+        area = {q for q in area if q[0] >= CLIP}                # left of the field the game draws the leaving bat black on black: not seen
         if o & area - later:                            # the original shows some of it: a sprite of its sixteen must stand there
             due.append((i, 16 * (1 if FIRST['bat_trail'] <= i < FIRST['bat'] else FIGURES.index(art.info[want[i][0]][0])), area))
         ring = {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for (u, v), n in art.val[k].items() if n == RING}
