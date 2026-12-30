@@ -38,6 +38,7 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Build's own bytes: 0xDB4B-0xDB4B: written by 0xDB05-0xDB05; read by 0xDB4A-0xDB4A: the operand of the OR that colours an enemy's cells, stored before every use by code the hook at 0xDAEC skips with the drawing; no other code reads it
 - R: read at 0xCA4D, 0xDBCD, 0xE471 and 0xE643 for random numbers: every hook counts the fetches it replaces.
 - Pictures: 58 (8 of the player, 6 of a bird, 4 bursts, 30 of four enemy kinds, 10 shots), made at start-up from the player's own memory in 0.56 s. A cache of patterns is filled by DMA in play; at most 3 pictures are new in one pass.
+- Blitter evaluation: used: a picture's patterns are loaded by DMA only when they are not in the cache: 779 of 85,179 draws of the player and the enemies (design's stubs on the recording's 61,219 interrupts); a hook takes about 1,270 T with a load, 750 T without.
 - The eight pictures of the player are turned in place by the game; the sprite's mirror bit follows the game's own byte for each.
 - Figure outline: shape: the artist's own black line; none is added. The NXC option `No figure outlines` (made from the patterns alone) leaves that line out.
 - Default 1: met: the three draws that show a figure (0xE7B4, 0xDAEC, 0xE425) are left out and every one is a sprite (151,388 in the recording)
