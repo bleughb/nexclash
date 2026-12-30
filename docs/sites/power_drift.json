@@ -1,0 +1,375 @@
+{
+ "game": "Power Drift (Activision)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.car.rival",
+   "addr": "0xC0BA",
+   "bytes": "d93e2332bcdc32c7",
+   "mask": "ffffffffffffffff",
+   "note": "a rival is drawn: EXX : LD A,0x23. Patched: CALL stub",
+   "bank": 0
+  },
+  {
+   "name": "local.car.own",
+   "addr": "0xC44E",
+   "bytes": "cd98c43a32e4b7c0",
+   "mask": "ffffffffffffffff",
+   "note": "the player's vehicle: CALL 0xC498, behind it head and smoke. Patched: CALL stub",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w1",
+   "addr": "0xC5E8",
+   "bytes": "ed7303c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "column drawer, 1 byte wide: LD (nn),SP. Patched: CALL stub : NOP (all fifteen)",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w2",
+   "addr": "0xC607",
+   "bytes": "ed7329c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 2 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w3",
+   "addr": "0xC62D",
+   "bytes": "ed7352c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 3 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w4",
+   "addr": "0xC656",
+   "bytes": "ed7382c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 4 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w5",
+   "addr": "0xC686",
+   "bytes": "ed73b9c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 5 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w6",
+   "addr": "0xC6BD",
+   "bytes": "ed73f6c6f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 6 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w7",
+   "addr": "0xC6FA",
+   "bytes": "ed7339c7f9e11aa5",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 7 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w9",
+   "addr": "0xC73D",
+   "bytes": "ed7360c7f9480609",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 9 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.w8",
+   "addr": "0xC764",
+   "bytes": "ed7387c7f9480608",
+   "mask": "ffffffffffffffff",
+   "note": "the same, 8 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.m7",
+   "addr": "0xC78D",
+   "bytes": "ed73e5c7010600eb",
+   "mask": "ffffffffffffffff",
+   "note": "the same, turned, 7 bytes (its way in is 2 bytes before)",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.m9",
+   "addr": "0xC7EB",
+   "bytes": "ed7353c8010800eb",
+   "mask": "ffffffffffffffff",
+   "note": "the same, turned, 9 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.m8",
+   "addr": "0xC859",
+   "bytes": "ed73b9c8010700eb",
+   "mask": "ffffffffffffffff",
+   "note": "the same, turned, 8 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.m6",
+   "addr": "0xC8BF",
+   "bytes": "ed730fc9010500eb",
+   "mask": "ffffffffffffffff",
+   "note": "the same, turned, 6 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.m4",
+   "addr": "0xC915",
+   "bytes": "ed7355c9010300eb",
+   "mask": "ffffffffffffffff",
+   "note": "the same, turned, 4 bytes",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.clip",
+   "addr": "0xD72F",
+   "bytes": "ed7379d7f9c334d7",
+   "mask": "ffffffffffffffff",
+   "note": "the same, cut at the side of the view: width at local.clip.width",
+   "bank": 0
+  },
+  {
+   "name": "local.over.road",
+   "addr": "0xE0CB",
+   "bytes": "78e60f8787c64032",
+   "mask": "ffffffffffffffff",
+   "note": "one line of the road: LD A,B : AND 15. Patched: CALL stub",
+   "bank": 0
+  },
+  {
+   "name": "local.over.gear",
+   "addr": "0xC1C0",
+   "bytes": "3a0cc221f6e786fe",
+   "mask": "ffffffffffffffff",
+   "note": "the gear box: LD A,(0xC20C). Patched: CALL stub",
+   "bank": 0
+  },
+  {
+   "name": "local.over.beam",
+   "addr": "0xCCC1",
+   "bytes": "1aa9a4a9121c7918",
+   "mask": "ffffffffffffffff",
+   "note": "the filler of beams and bridges: LD A,(DE) : XOR C : AND H. Patched: CALL stub",
+   "bank": 0
+  },
+  {
+   "name": "local.view.copy",
+   "addr": "0xBCA2",
+   "bytes": "211148d92101f0ed",
+   "mask": "ffffffffffffffff",
+   "note": "the finished view goes to the screen: LD HL,0x4811. Patched: CALL stub"
+  },
+  {
+   "name": "local.view.clear",
+   "addr": "0xB99C",
+   "bytes": "cdfdbdcda1becd8c",
+   "mask": "ffffffffffffffff",
+   "note": "the call of the filler of the view. Patched: CALL the stub that runs it at 28 MHz"
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0xBA12",
+   "bytes": "3ae5e7b7ca84b9cd",
+   "mask": "ffffffffffffffff",
+   "note": "the end of a pass: LD A,(0xE7E5). Patched: CALL stub"
+  },
+  {
+   "name": "local.race.over",
+   "addr": "0xBA19",
+   "bytes": "cdfb81c9cdadba2a",
+   "mask": "ffffffffffffffff",
+   "note": "the race loop's way out: CALL 0x81FB. Patched: CALL stub"
+  },
+  {
+   "name": "local.menu.in",
+   "addr": "0x6181",
+   "bytes": "cdcb813e11cdf261",
+   "mask": "ffffffffffffffff",
+   "note": "the way into the menu: CALL 0x81CB. Patched: CALL stub"
+  },
+  {
+   "name": "local.draw.out",
+   "addr": "0xC605",
+   "bytes": "d9c9ed7329c6f9e1",
+   "mask": "ffffffffffffffff",
+   "note": "the drawers' way out: EXX : RET",
+   "bank": 0
+  },
+  {
+   "name": "local.own.head",
+   "addr": "0xC451",
+   "bytes": "3a32e4b7c0cd62c4",
+   "mask": "ffffffffffffffff",
+   "note": "behind the player's vehicle",
+   "bank": 0
+  },
+  {
+   "name": "local.own.smoke",
+   "addr": "0xC459",
+   "bytes": "3aeee7fe3cd451c5",
+   "mask": "ffffffffffffffff",
+   "note": "behind his head",
+   "bank": 0
+  },
+  {
+   "name": "local.own.back",
+   "addr": "0xC461",
+   "bytes": "c93e00fe0538",
+   "mask": "ffffffffffff",
+   "note": "behind his smoke: RET",
+   "bank": 0
+  },
+  {
+   "name": "local.rival.back",
+   "addr": "0xC0AB",
+   "bytes": "dd7dc604dd6f18ec",
+   "mask": "ffffffffffffffff",
+   "note": "behind a rival",
+   "bank": 0
+  },
+  {
+   "name": "local.own.draw",
+   "addr": "0xC498",
+   "bytes": "3a46e4b720373a62",
+   "mask": "ffffffffffffffff",
+   "note": "draws the player's vehicle",
+   "bank": 0
+  },
+  {
+   "name": "local.view.fill",
+   "addr": "0xBDFD",
+   "bytes": "f3ed738ebedd2181",
+   "mask": "ffffffffffffffff",
+   "note": "fills the view with sky and ground"
+  },
+  {
+   "name": "local.race.sound",
+   "addr": "0x81FB",
+   "bytes": "3e14cdf261cd57c4",
+   "mask": "ffffffffffffffff",
+   "note": "the sound at the end of a race"
+  },
+  {
+   "name": "local.menu.sound",
+   "addr": "0x81CB",
+   "bytes": "3e01cda2813e14cd",
+   "mask": "ffffffffffffffff",
+   "note": "the sound before the menu"
+  },
+  {
+   "name": "local.pass.wait",
+   "addr": "0xB984",
+   "bytes": "fb76f3cd1dbacd42",
+   "mask": "ffffffffffffffff",
+   "note": "EI : HALT : DI: the pass waits for the next interrupt"
+  },
+  {
+   "name": "local.pass.work",
+   "addr": "0xB986",
+   "bytes": "f3cd1dbacd42bbcd",
+   "mask": "ffffffffffffffff",
+   "note": "the pass goes on"
+  },
+  {
+   "name": "local.pass.draw",
+   "addr": "0xB9A5",
+   "bytes": "cdb1decd8c81cd4e",
+   "mask": "ffffffffffffffff",
+   "note": "the road is drawn"
+  },
+  {
+   "name": "local.view.shown",
+   "addr": "0xB990",
+   "bytes": "cd8c81cd7964cd45",
+   "mask": "ffffffffffffffff",
+   "note": "behind the copy"
+  },
+  {
+   "name": "local.road.edge",
+   "addr": "0xE700",
+   "bytes": "0080000080400000",
+   "mask": "ffffffffffffffff",
+   "note": "the edge pictures of a road line, left; right 64 bytes behind",
+   "kind": "data",
+   "bank": 0
+  },
+  {
+   "name": "local.stub",
+   "kind": "value",
+   "value": "0x5F40",
+   "note": "64 bytes the game never uses (the tape leaves 7 bytes there): the way into the hooks"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the view: 128 lines of 32 bytes, line y at + (y and 15) * 256 + (y >> 4) * 32"
+  },
+  {
+   "name": "local.drivers",
+   "kind": "value",
+   "value": "0xE40C",
+   "note": "who drives the player's car and the eleven rivals; live data, nothing compared"
+  },
+  {
+   "name": "local.clip.width",
+   "kind": "value",
+   "value": "0xD763",
+   "note": "inside the cut drawer: bytes it draws; live data, nothing compared"
+  },
+  {
+   "name": "local.clip.skip",
+   "kind": "value",
+   "value": "0xD766",
+   "note": "and bytes it leaves out a line; live data, nothing compared"
+  },
+  {
+   "name": "local.beam.jump",
+   "kind": "value",
+   "value": "0xCCC9",
+   "note": "inside the beam filler: its length; live data, nothing compared"
+  },
+  {
+   "name": "local.gear.value",
+   "kind": "value",
+   "value": "0xC20C",
+   "note": "the gear; live data, nothing compared"
+  },
+  {
+   "name": "local.pass.flag",
+   "kind": "value",
+   "value": "0xE7E5",
+   "note": "the race is over; live data, nothing compared"
+  },
+  {
+   "name": "local.own.record",
+   "kind": "value",
+   "value": "0xA949",
+   "note": "lines and width of the player's first picture: which vehicle is loaded; live data, nothing compared"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0x8206",
+   "note": "the race's pictures; the menu lies there and they in bank 1 while it runs: 0x367F bytes"
+  },
+  {
+   "name": "local.rival.record",
+   "kind": "value",
+   "value": "0x84BB",
+   "note": "lines and width of the smallest rival: 9, 2 while the race's pictures are in; live data, nothing compared"
+  }
+ ]
+}

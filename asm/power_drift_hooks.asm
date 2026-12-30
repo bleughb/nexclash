@@ -1,0 +1,1362 @@
+; Power Drift (Activision 1989, 128K): the rivals, the player's vehicle, the driver's head and the smoke as 4-bit hardware sprites.
+; Engine nexclash/power_drift.py, facts games/power_drift.md; every game address is a SITE_* name (docs/sites/power_drift.json).
+; The game draws a view of 128 lines into a buffer, far to near, and copies it to the screen. Here the drawers leave the vehicles out and note
+; them; whatever is drawn later (road, posts, beams, the gear box) is cut out of the noted vehicles, cell by cell; at the end of the pass the
+; sprites are made ready, and the copy arms a Copper list that puts them all up at one line of the next frame, above the view.
+; Everything runs in two pages of its own at slots 0 and 1, reached by a stub in 64 bytes of bank 5 the game never uses. The game runs its whole
+; pass with interrupts off and writes port 0x7FFD in none of the hooked places, so no handler and no paging can come between.
+; R is not kept: the game has no LD A,R.
+        DEVICE ZXSPECTRUMNEXT
+PG_CODE EQU 24                                  ; not-address: these hooks, slot 0
+PG_MASK EQU 25                                  ; not-address: the cut masks, slot 1
+PG_RES  EQU 26                                  ; not-address: rivals and smoke, slot 2 while they are read
+PG_CAR  EQU 27                                  ; not-address: the player's car
+PG_BIKE EQU 28                                  ; not-address: the motorbike
+PG_HEAD EQU 29                                  ; not-address: the drivers' heads, six drivers a page
+GAME_P2 EQU 10                                  ; not-address: the game's own page in slot 2
+CODE_ORG EQU 0x0000                             ; not-address: slot 0
+MASKS   EQU 0x2000                              ; not-address: slot 1
+MASKEND EQU 0x4000                              ; not-address: its end
+STORE   EQU 0x4000                              ; not-address: slot 2
+SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
+STUB_ORG EQU SITE_LOCAL_STUB
+
+XB      EQU 8                                   ; columns are counted from 8: a car may begin left of the view
+MAXP    EQU 16                                  ; pictures in a pass: at most 11 rivals and 3 of the player's
+MAXS    EQU 100                                 ; not-address: sprites
+N_RES   EQU 57                                  ; not-address: patterns of rivals (33) and smoke (24)
+N_HEAD  EQU 10                                  ; the driver's head: 5 pictures of 2
+D_HEAD  EQU 57                                  ; not-address: pattern places: the head
+D_OWN   EQU 67                                  ; not-address: the player's vehicle, two sets of 10 in turn
+D_CUT   EQU 87                                  ; not-address: cut copies, two sets of 16 in turn
+MAXCUT  EQU 16
+SHOWLINE EQU 40                                 ; not-address: the video line of the change: above the view (line 64)
+
+; a noted picture
+P_X0    EQU 0                                   ; columns + XB
+P_X1    EQU 1
+P_Y0    EQU 2
+P_Y1    EQU 3
+P_MASK  EQU 4                                   ; its cut mask, 16 bytes a line, or 0
+P_COLS  EQU 6
+P_ROWS  EQU 7
+P_FIRST EQU 8                                   ; its first pattern in the store
+P_KIND  EQU 9                                   ; 0 rival, 1 the player's vehicle, 2 head, 3 smoke
+P_ATTR  EQU 10                                  ; colours of the driver, bit 3 turned
+P_W     EQU 11
+PSZ     EQU 16                                  ; bytes of an entry
+        INCLUDE "lib/hlib_speed.asm"
+
+; =============================== the stub, bank 5 ===============================
+        ORG STUB_ORG
+s_fast: nextreg 0x07,3
+        nextreg 0x50,PG_CODE
+        nextreg 0x51,PG_MASK
+        jp hk_fast
+s_slow: nextreg 0x50,PG_CODE                    ; the places that come once a pass: the speed the game runs at is read again
+        nextreg 0x51,PG_MASK
+        jp hk_slow
+s_fill: nextreg 0x07,3                          ; the view's sky and ground at 28 MHz
+        call SITE_LOCAL_VIEW_FILL
+s_spd1: nextreg 0x07,0
+        ret
+s_out:  nextreg 0x50,0xFF
+        nextreg 0x51,0xFF
+s_spd2: nextreg 0x07,0
+        ret
+stub_end:
+        ASSERT stub_end - STUB_ORG <= 64
+
+; =============================== slot 0 ===============================
+        ORG CODE_ORG
+hk_slow: ld (gsp),sp
+        ld sp,hstack
+        push af
+        push bc
+        HLIB_SPEED_IN_ABC v_speed
+        ld (s_spd1+3),a
+        ld (s_spd2+3),a
+        jr hk_in
+hk_fast: ld (gsp),sp
+        ld sp,hstack
+        push af
+        push bc
+hk_in:  push de
+        push hl
+        push ix
+.neg_iy: push iy
+        ld hl,(gsp)
+        ld l,(hl)                               ; the low byte of the return address: all places differ
+        ld h,vec >> 8
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+        ex de,hl
+        jp (hl)
+S_A     EQU hstack - 1                          ; the game's registers
+S_B     EQU hstack - 3
+S_C     EQU hstack - 4
+S_BC    EQU hstack - 4
+S_DE    EQU hstack - 6
+S_L     EQU hstack - 8
+S_H     EQU hstack - 7
+S_HL    EQU hstack - 8
+hk_exit: pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(gsp)
+        jp s_out
+
+; back into the game at DE, behind which it returns to the hooked place
+redirect: ld hl,(gsp)
+        dec hl
+        dec hl
+        ld (gsp),hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        jr hk_exit
+
+; ---- a rival begins: IX = its place in the list of the pass, (IX+2) which one it is ----
+h_rival: ld a,(ix+2)
+        inc a
+        ld hl,SITE_LOCAL_DRIVERS
+        add hl,a
+        ld a,(hl)
+        and 15
+.neg_who: swapnib
+        ld (v_who),a
+        ld a,0x23                               ; not-address: the site's own LD A,n
+        ld (S_A),a
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        exx                                     ; the site's own
+        ld sp,(gsp)
+        jp s_out
+
+; ---- the player's vehicle begins ----
+h_own:  ld a,(SITE_LOCAL_DRIVERS)
+        and 15
+        swapnib
+        ld (v_who),a
+        ld (v_me),a
+        ld a,1
+        ld (v_drawn),a
+        ld hl,cartab
+        ld a,(SITE_LOCAL_OWN_RECORD)            ; lines of its first picture: 21 the car, 40 the motorbike
+        cp 21
+        jr z,.set
+        ld hl,biketab
+        cp 40                                   ; not-address: lines
+        jr z,.set
+        ld hl,notab                             ; the aeroplane, which this release never loads: the game's own drawing
+.set:   ld (v_own),hl
+        ld de,SITE_LOCAL_OWN_DRAW
+        jr redirect
+
+; ---- a drawer: HL picture, DE buffer, B lines; IX = the place's line of `sites`: +0 where it keeps SP, +2 bytes wide (0: cut), +3 turned ----
+h_draw: ld hl,(gsp)
+        inc hl
+        inc hl
+        ex de,hl                                ; the SP the drawer had
+        ld hl,(ix+0)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ex de,hl                                ; who called it
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,d
+        cp SITE_LOCAL_RIVAL_BACK >> 8
+        jr nz,.own
+        ld a,e
+        cp SITE_LOCAL_RIVAL_BACK & 255
+        jr nz,h_scen
+        ld hl,rivtab
+        ld bc,npart_rival
+        jr find
+.own:   cp SITE_LOCAL_OWN_HEAD >> 8
+        jr nz,h_scen
+        ld a,e
+        ld hl,(v_own)
+        ld bc,npart_own
+        cp SITE_LOCAL_OWN_HEAD & 255
+        jr z,find
+        ld hl,headtab
+        ld bc,npart_head
+        cp SITE_LOCAL_OWN_SMOKE & 255
+        jr z,find
+        ld hl,smoketab
+        ld bc,npart_smoke
+        cp SITE_LOCAL_OWN_BACK & 255
+        jr nz,h_scen
+        ; which picture: base, bytes a line, sprites across, down, first pattern, bytes wide; a car cut at the left begins inside its line
+find:   ld a,c
+        ld (n_kind),a
+        ld a,(v_n)
+        cp MAXP
+        jr nc,h_scen
+        ld de,(S_HL)
+.look:  ld a,(hl)
+        inc hl
+        ld c,a
+        ld b,(hl)
+        inc hl
+        or b
+        jr z,h_scen                             ; not one of ours: the game draws it
+        push hl
+        ex de,hl
+        and a
+        sbc hl,bc
+        ex de,hl
+        pop hl
+        jr c,.no
+        ld a,d
+        or a
+        jr nz,.no
+        ld a,e
+        cp (hl)
+        jr c,note
+.no:    ex de,hl
+        add hl,bc
+        ex de,hl
+        ld bc,6                                 ; the rest of the line
+        add hl,bc
+        jr .look
+
+; ---- something else is drawn: its set dots go out of every vehicle noted so far ----
+h_scen: ld a,(v_n)
+        or a
+        jp z,hk_exit
+.neg_scen: ld (w_parts),a
+        ld hl,(S_HL)
+        ld (w_src),hl
+        ld de,(S_DE)
+        ld a,(S_B)
+        ld b,a
+        call xy_of_de
+        ld (w_x),hl
+        ld a,(ix+3)
+        ld (w_mir),a
+        ld a,(ix+2)
+        ld l,0
+        or a
+        jr nz,.haw
+        ld a,(SITE_LOCAL_CLIP_SKIP)
+        ld l,a
+        ld a,(SITE_LOCAL_CLIP_WIDTH)
+.haw:   ld (w_w),a
+        ld c,a
+        add a,a
+        add a,l
+        ld (w_stride),a
+        ld hl,(w_x)
+        ld a,l
+        add a,c
+        ld (w_x1),a
+        ld a,h
+        add a,b
+        jr nc,.h1
+        ld a,255
+.h1:    ld (w_y1),a
+        ld iy,parts
+.part:  call crosses
+        call c,cut_picture
+        ld de,PSZ
+        add iy,de
+        ld hl,w_parts
+        dec (hl)
+        jr nz,.part
+        jp hk_exit
+
+; ---- a vehicle's picture is noted and not drawn. HL = the table's line behind the base, E = how far the picture was entered ----
+note:   ld a,(v_n)
+        ld c,a
+        inc a
+        ld (v_n),a
+        ld a,c
+        swapnib
+        ld c,a
+        ld b,0
+        ld iy,parts
+        add iy,bc
+        ld a,e
+        srl a
+        ld c,a                                  ; columns left out at the left
+        inc hl
+        ld a,(hl)
+        ld (iy+P_COLS),a
+        inc hl
+        ld a,(hl)
+        ld (iy+P_ROWS),a
+        inc hl
+        ld a,(hl)
+        ld (iy+P_FIRST),a
+        inc hl
+        ld a,(hl)
+        ld (iy+P_W),a
+        ld (iy+P_MASK),b
+        ld (iy+P_MASK+1),b
+        ld a,(n_kind)
+        ld (iy+P_KIND),a
+        ld a,(ix+3)
+        ld b,a
+        ld a,(v_who)
+        or b
+        ld (iy+P_ATTR),a
+        ld de,(S_DE)
+        call xy_of_de
+        ld a,l
+.neg_left: sub c
+        ld (iy+P_X0),a
+        add a,(iy+P_W)
+        ld (iy+P_X1),a
+        ld a,h
+        ld (iy+P_Y0),a
+        ld hl,v_ymin
+        cp (hl)
+        jr nc,.lo
+        ld (hl),a
+.lo:    ld hl,S_B
+        add a,(hl)
+        ld (iy+P_Y1),a
+        inc hl
+        ld hl,v_ymax
+        cp (hl)
+        jr c,.hi
+        ld (hl),a
+.hi:    ; the time the drawer would have taken goes to the wait at the end of the pass
+        ld a,(ix+4)
+        ld e,a
+        ld a,(S_B)
+        ld d,a
+        mul d,e
+        ld hl,(v_owed)
+        add hl,de
+        add hl,-OWED_CALL
+        ld (v_owed),hl
+        ld hl,(gsp)                             ; out by the drawer's own way: EXX : RET
+        ld (hl),SITE_LOCAL_DRAW_OUT & 255
+        inc hl
+        ld (hl),SITE_LOCAL_DRAW_OUT >> 8
+        jp hk_exit
+
+; DE = place in the buffer -> L = column + XB, H = line
+xy_of_de: ld a,e
+        and 0x1F                                ; not-address: mask
+        add a,XB
+        ld l,a
+        ld a,e
+        and 0xE0                                ; not-address: mask
+        rrca
+        ld h,a
+        ld a,d
+        and 0x0F                                ; not-address: mask
+        or h
+        ld h,a
+        ret
+
+; does the rectangle w_* touch picture IY? carry = yes
+crosses: ld a,(iy+P_X0)
+        ld hl,w_x1
+        cp (hl)
+        ret nc
+        ld a,(w_x)
+        cp (iy+P_X1)
+        ret nc
+        ld a,(iy+P_Y0)
+        ld hl,w_y1
+        cp (hl)
+        ret nc
+        ld a,(w_x+1)
+        cp (iy+P_Y1)
+        ret
+
+; the mask of picture IY, made empty when it is first cut. carry = there is no room (the picture stays whole)
+need_mask: ld a,(iy+P_MASK+1)
+        or a
+        ret nz
+        ld a,(iy+P_Y1)
+        sub (iy+P_Y0)
+        ld d,a
+        ld e,16
+        mul d,e
+        ld hl,(v_free)
+        push hl
+        add hl,de
+        ld a,h
+        cp MASKEND >> 8
+        jr nc,.none
+        ld (v_free),hl
+        pop hl
+        ld (iy+P_MASK),hl
+        ld (dma_dst),hl
+        ld (dma_zlen),de
+        ld hl,dma_zero
+        ld bc,(dma_zerol << 8) | 0x6B           ; not-address: length, the DMA's port
+        otir
+        and a
+        ret
+.none:  pop hl
+        scf
+        ret
+
+; the overlap of w_* with picture IY -> o_x, o_n columns; o_y, o_rows lines; o_dst in the mask (its column 0 is the one left of the picture)
+overlap: ld a,(w_x)
+        cp (iy+P_X0)
+        jr nc,.a
+        ld a,(iy+P_X0)
+.a:     ld (o_x),a
+        ld c,a
+        ld a,(w_x1)
+        cp (iy+P_X1)
+        jr c,.b
+        ld a,(iy+P_X1)
+.b:     sub c
+        ld (o_n),a
+        ld a,(w_x+1)
+        cp (iy+P_Y0)
+        jr nc,.c
+        ld a,(iy+P_Y0)
+.c:     ld (o_y),a
+        ld b,a
+        ld a,(w_y1)
+        cp (iy+P_Y1)
+        jr c,.d
+        ld a,(iy+P_Y1)
+.d:     sub b
+        ld (o_rows),a
+        ld a,b
+        sub (iy+P_Y0)
+        ld d,a
+        ld e,16
+        mul d,e
+        ld a,c
+        sub (iy+P_X0)
+        inc a
+        add de,a
+        ld hl,(iy+P_MASK)
+        add hl,de
+        ld (o_dst),hl
+        ret
+
+; a column drawer's dots (ink, or not mask) into picture IY's mask
+cut_picture: call need_mask
+        ret c
+        call overlap
+        ld a,(o_y)
+        ld hl,w_x+1
+        sub (hl)
+        ld e,a
+        ld a,(w_stride)
+        ld d,a
+        mul d,e
+        ld hl,(w_src)
+        add hl,de
+        ld a,(o_x)
+        ld bc,(w_x)
+        sub c
+        ld c,a                                  ; columns into the writer
+        ld a,(o_rows)
+        ld b,a
+        ld de,(o_dst)
+        ld a,(w_mir)
+        or a
+        jr nz,.mir
+        ld a,c
+        add a,a
+        add hl,a
+.row:   push hl
+        push de
+        ld a,(o_n)
+        ld c,a
+.byte:  ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        inc hl
+        ex de,hl
+        or (hl)
+        ld (hl),a
+        inc hl
+        ex de,hl
+        dec c
+        jr nz,.byte
+        pop de
+        pop hl
+        ld a,(w_stride)
+        add hl,a
+        ld a,16
+        add de,a
+        djnz .row
+        ret
+.mir:   ld a,(w_w)                              ; turned: from the line's other end, the bits the other way round
+        dec a
+        sub c
+        add a,a
+        add hl,a
+.mrow:  push hl
+        push de
+        ld a,(o_n)
+        ld c,a
+.mbyte: ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        dec hl
+        dec hl
+        dec hl
+        mirror a
+        ex de,hl
+        or (hl)
+        ld (hl),a
+        inc hl
+        ex de,hl
+        dec c
+        jr nz,.mbyte
+        pop de
+        pop hl
+        ld a,(w_stride)
+        add hl,a
+        ld a,16
+        add de,a
+        djnz .mrow
+        ret
+
+; ---- one line of the road: B the right edge, C the left one (column pair, edge picture), DE' the line ----
+h_road: ld a,(v_n)
+        or a
+        jr z,.out
+        ld b,a
+        exx
+        ld a,e
+        and 0xE0                                ; not-address: mask
+        rrca
+        ld l,a
+        ld a,d
+        exx
+        ld c,a
+        exx
+        ld a,l
+        exx
+        ld l,a
+        ld a,c
+        and 0x0F                                ; not-address: mask
+        or l
+        ld c,a                                  ; the line
+        ld hl,v_ymax
+        cp (hl)
+        jr nc,.out
+        ld hl,v_ymin
+        cp (hl)
+        jr c,.out
+        ld iy,parts
+.part:  ld a,c
+        cp (iy+P_Y0)
+        jr c,.no
+        cp (iy+P_Y1)
+        jr nc,.no
+        push bc
+.neg_road: call road_cut
+        pop bc
+.no:    ld de,PSZ
+        add iy,de
+        djnz .part
+.out:   ld a,(S_B)                              ; the site's own LD A,B : AND 15
+        ld b,a
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld a,b
+        and 0x0F                                ; not-address: mask
+        ld sp,(gsp)
+        jp s_out
+
+; line A of the road goes over picture IY
+road_cut: ld (o_y),a
+        call need_mask
+        ret c
+        ld a,(o_y)
+        sub (iy+P_Y0)
+        ld d,a
+        ld e,16
+        mul d,e
+        ld hl,(iy+P_MASK)
+        add hl,de
+        inc hl
+        ex de,hl                                ; DE = the mask's line
+        ld a,(S_B)
+        and 0xF0                                ; not-address: mask
+        rrca
+        rrca
+        rrca
+        add a,XB
+        ld (r_col),a
+        ld a,(S_C)
+        and 0xF0                                ; not-address: mask
+        rrca
+        rrca
+        rrca
+        add a,XB
+        ld (l_col),a
+        ld c,(iy+P_X0)
+        ld b,(iy+P_W)
+.col:   ld hl,r_col
+        ld a,c
+        sub (hl)
+        jr c,.left
+        ld l,2
+        jr z,.right
+        dec a
+        jr nz,.next                             ; behind the right edge
+        ld l,a
+.right: ld a,(S_B)
+        and 0x0F                                ; not-address: mask
+        add a,a
+        add a,a
+        add a,l
+        add a,64                                ; the right edges lie behind the left ones
+        jr .edge
+.left:  ld a,(l_col)
+        cp (hl)
+        jr z,.next                              ; both edges in one pair: only the right one is drawn
+        ld l,a
+        ld a,c
+        sub l
+        jr c,.next
+        ld l,0
+        jr z,.lft
+        dec a
+        ld a,255
+        jr nz,.put                              ; between the edges
+        ld l,2
+.lft:   ld a,(S_C)
+        and 0x0F                                ; not-address: mask
+        add a,a
+        add a,a
+        add a,l
+.edge:  ld hl,SITE_LOCAL_ROAD_EDGE
+        add hl,a
+        ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+.put:   ex de,hl
+        or (hl)
+        ld (hl),a
+        ex de,hl
+.next:  inc de
+        inc c
+        djnz .col
+        ret
+
+; ---- the gear box: columns 2 and 3 of lines 96 to 119 ----
+h_gear: ld a,(v_n)
+        or a
+        jr z,.out
+        ld (w_parts),a
+        ld hl,96 * 256 + XB + 2                 ; not-address: line and column
+        ld (w_x),hl
+        ld hl,120 * 256 + XB + 4                ; not-address: behind them
+        ld (w_x1),hl
+        ld hl,0xFFFF                            ; not-address: whole bytes
+        ld (fill_h),hl
+.neg_gear: call fill_all
+.out:   ld a,(SITE_LOCAL_GEAR_VALUE)
+        ld (S_A),a
+        jp hk_exit
+
+; ---- beams and bridges: DE the first byte, B lines, H and L the end bytes' masks (a clear bit is written), the length in the code ----
+h_beam: ld a,(v_n)
+        or a
+        jr z,.out
+        ld (w_parts),a
+        ld hl,(v_owed)
+        add hl,-OWED_BEAM
+        ld (v_owed),hl
+        ld de,(S_DE)
+        call xy_of_de
+        ld (w_x),hl
+        ld a,(SITE_LOCAL_BEAM_JUMP)
+        neg
+        add a,62                                ; not-address: its longest jump
+        srl a
+        inc a
+        add a,l
+        cp XB + 33
+        jr c,.c
+        ld a,XB + 32
+.c:     ld (w_x1),a
+        ld a,(S_B)
+        add a,h
+        jr nc,.d
+        ld a,255
+.d:     ld (w_y1),a
+        ld a,(S_H)
+        cpl
+        ld (fill_h),a
+        ld a,(S_L)
+        cpl
+        ld (fill_l),a
+.neg_beam: call fill_all
+.out:   pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld a,(de)                               ; the site's own
+        xor c
+        and h
+        ld sp,(gsp)
+        jp s_out
+
+; the rectangle w_* against every picture: its end columns by fill_h and fill_l, all between whole
+fill_all: ld iy,parts
+.part:  call crosses
+        jr nc,.no
+        call need_mask
+        jr c,.no
+        call overlap
+        ld hl,(o_dst)
+        ld a,(o_rows)
+        ld b,a
+.row:   push hl
+        ld a,(o_x)
+        ld c,a
+        ld a,(o_n)
+        ld e,a
+.col:   ld d,255
+        ld a,(w_x)
+        cp c
+        jr nz,.nf
+        ld a,(fill_h)
+        ld d,a
+.nf:    ld a,(w_x1)
+        dec a
+        cp c
+        jr nz,.nl
+        ld a,(fill_l)
+        and d
+        ld d,a
+.nl:    ld a,d
+        or (hl)
+        ld (hl),a
+        inc hl
+        inc c
+        dec e
+        jr nz,.col
+        pop hl
+        ld a,16
+        add hl,a
+        djnz .row
+.no:    ld de,PSZ
+        add iy,de
+        ld hl,w_parts
+        dec (hl)
+        jr nz,.part
+        ret
+
+; ---- the copy of the view: the list that was made ready is armed; a copy with nothing drawn since keeps the sprites ----
+h_copy: ld hl,0x4811                            ; not-address: the site's own
+        ld (S_HL),hl
+        ld a,(v_drawn)
+        or a
+        jp z,hk_exit
+        call prepare
+        nextreg 0x62,0x40                       ; not-address: the list once, from its start
+        xor a
+        ld (v_drawn),a
+        ld (v_ready),a
+        jp hk_exit
+
+; ---- the end of a pass: the sprites are made ready, then the pass is given the time that is left of the original's ----
+h_end:  ld a,(SITE_LOCAL_PASS_FLAG)
+        ld (S_A),a
+        ld a,(v_drawn)
+        or a
+        call nz,prepare
+        ld hl,(v_owed)
+        add hl,OWED_PASS
+        bit 7,h
+        jr nz,.done
+.burn:  ld a,h
+        or l
+        jr z,.done
+        dec hl
+        jr .burn
+.done:  ld hl,0
+        ld (v_owed),hl
+        jp hk_exit
+
+; ---- the race is over, or the menu begins: no sprite stays ----
+h_over: ld de,SITE_LOCAL_RACE_SOUND
+        jr off
+h_menu: ld de,SITE_LOCAL_MENU_SOUND
+off:    nextreg 0x62,0                          ; the Copper stops
+.neg_off: ld b,128                               ; not-address: sprites
+        xor a
+.one:   nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        djnz .one
+        xor a
+        ld (v_last),a
+        ld (v_drawn),a
+        ld (v_ready),a
+        call empty
+        jp redirect
+
+empty:  xor a
+        ld (v_n),a
+        ld (v_ymax),a
+        dec a
+        ld (v_ymin),a
+        ld hl,MASKS
+        ld (v_free),hl
+        ret
+
+; ---- the noted pictures become patterns and a Copper list ----
+prepare: ld a,(v_ready)
+        or a
+        ret nz
+        inc a
+        ld (v_ready),a
+        nextreg 0x62,0                          ; the last list has long run: its line was in the frame of the last copy
+        nextreg 0x61,0
+        nextreg 0x63,0x80                       ; WAIT
+        nextreg 0x63,SHOWLINE
+        xor a
+        ld (v_slot),a
+        ld (v_cuts),a
+        ld a,(v_cutb)
+        xor D_CUT ^ (D_CUT + MAXCUT)
+        ld (v_cutb),a
+        ld a,(v_me)                             ; another driver: a race begins
+        ld hl,v_was
+        cp (hl)
+        call nz,residents
+        ld a,(v_n)
+        or a
+        jr z,.hide
+        ld (w_parts),a
+        ld iy,parts
+.part:  call emit
+        ld de,PSZ
+        add iy,de
+        ld hl,w_parts
+        dec (hl)
+        jr nz,.part
+.hide:  ld a,(v_slot)
+        ld b,a
+        ld a,(v_last)
+        sub b
+        jr c,.done
+        jr z,.done
+        ld c,a
+        ld a,b
+.neg_hide:
+.h:     nextreg 0x63,0x34                       ; not-address: NextReg: which sprite
+        nextreg 0x63,a
+        nextreg 0x63,0x38                       ; not-address: NextReg: off
+        nextreg 0x63,0
+        inc a
+        dec c
+        jr nz,.h
+.done:  ld a,(v_slot)
+        ld (v_last),a
+        nextreg 0x63,0xFF                       ; not-address: the end
+        nextreg 0x63,0xFF                       ; not-address: the end
+        nextreg 0x52,GAME_P2
+        jp empty
+
+; rivals, smoke and the driver's head into the sprites' memory
+residents: ld (hl),a
+        nextreg 0x52,PG_RES
+        xor a
+        ld hl,STORE
+        ld bc,N_RES * 128
+        call upload
+        ld a,(v_me)
+        call head_store
+        ld a,D_HEAD
+        ld bc,N_HEAD * 128
+        jp upload
+
+; A = colours of a driver (16 times his number) -> HL = his heads, their page in slot 2
+head_store: swapnib
+        and 15
+        ld h,PG_HEAD
+        cp 6
+        jr c,.p
+        sub 6
+        inc h
+.p:     ld l,a
+        ld a,h
+        nextreg 0x52,a
+        ld d,l
+        ld e,N_HEAD
+        mul d,e
+        ld d,e
+        ld e,128
+        mul d,e
+        ld hl,STORE
+        add hl,de
+        ret
+
+; BC bytes from HL to pattern place A
+upload: srl a
+        jr nc,.even
+        or 128                                  ; not-address: the second half
+.even:  ld (dma_src),hl
+        ld (dma_len),bc
+        ld bc,0x303B
+        out (c),a
+        ld hl,dma_pat
+        ld bc,(dma_patl << 8) | 0x6B            ; not-address: length, the DMA's port
+        otir
+        ret
+
+; ---- picture IY: its sprites into the list ----
+emit:   ld a,(iy+P_KIND)
+        ld h,D_HEAD
+        cp npart_head
+        jr z,.head
+        ld hl,0
+        cp npart_own
+        jr nz,.res
+        ; the player's vehicle: another picture than last time goes into the set that is not on show
+        ld a,(v_own)
+        add a,(iy+P_FIRST)
+        ld hl,v_pose
+        cp (hl)
+        jr z,.same
+        ld (hl),a
+        ld a,(v_ownb)
+        xor D_OWN ^ (D_OWN + 10)
+        ld (v_ownb),a
+        call own_page
+        ld d,(iy+P_COLS)
+        ld e,(iy+P_ROWS)
+        mul d,e
+        ld d,e
+        ld e,128
+        mul d,e
+        ld b,d
+        ld c,e
+        ld d,(iy+P_FIRST)
+        ld e,128
+        mul d,e
+        ld hl,STORE
+        add hl,de
+        ld a,(v_ownb)
+.neg_pose: call upload
+.same:  ld a,(v_ownb)
+        jr .base
+.head:  ld a,h
+        jr .add
+.res:   ld a,h
+.add:   add a,(iy+P_FIRST)
+.base:  ld (e_pat),a
+        ld a,(iy+P_FIRST)
+        ld (e_src),a
+        ; x = (column - XB) * 8 + 32, y = line + 64 + 32
+        ld d,(iy+P_X0)
+        ld e,8
+        mul d,e
+        add de,32 - 8 * XB
+        ld a,(iy+P_ATTR)
+        and 8
+        jr z,.x
+        ld a,(iy+P_W)                           ; turned: its first sprite is the right one
+        add a,a
+        add a,a
+        add a,a
+        sub 16
+        add de,a
+.x:     ld (e_x0),de
+        ld a,(iy+P_Y0)
+        add a,96                                ; not-address: lines above the view
+        ld (e_y),a
+        ld (iy+PSZ-1),0                         ; the row
+.ry:    ld hl,(e_x0)
+        ld (e_x),hl
+        ld (iy+PSZ-2),0                         ; the column
+.rx:    ld a,(e_pat)
+        ld (e_n),a
+        ld a,(iy+P_MASK+1)
+        or a
+.neg_cut: call nz,cut_cell
+        ld a,(v_slot)
+        cp MAXS
+        ret nc
+        nextreg 0x63,0x34                       ; not-address: NextReg: which sprite
+        nextreg 0x63,a
+        inc a
+        ld (v_slot),a
+        ld hl,(e_x)
+        nextreg 0x63,0x35                       ; not-address: NextReg: x
+        ld a,l
+        nextreg 0x63,a
+        nextreg 0x63,0x36                       ; not-address: NextReg: y
+        ld a,(e_y)
+        nextreg 0x63,a
+        nextreg 0x63,0x37                       ; not-address: NextReg: colours, turned, x's ninth bit
+        ld a,h
+        and 1
+        or (iy+P_ATTR)
+        nextreg 0x63,a
+        ld a,(e_n)
+        ld e,a
+        srl a
+        or 0xC0                                 ; not-address: on, five bytes
+        nextreg 0x63,0x38                       ; not-address: NextReg: pattern
+        nextreg 0x63,a
+        ld a,e
+        rrca
+        rrca
+        and 0x40                                ; not-address: the pattern's half
+        or 0x80                                 ; not-address: sixteen colours
+        nextreg 0x63,0x39                       ; not-address: NextReg
+        nextreg 0x63,a
+        ld hl,(e_x)
+        ld a,(iy+P_ATTR)
+        and 8
+        ld de,16
+        jr z,.right
+        ld de,-16
+.right: add hl,de
+        ld (e_x),hl
+        ld hl,e_pat
+        inc (hl)
+        ld hl,e_src
+        inc (hl)
+        inc (iy+PSZ-2)
+        ld a,(iy+PSZ-2)
+        cp (iy+P_COLS)
+        jp nz,.rx
+        ld a,(e_y)
+        add a,16
+        ret c                                   ; below the view
+        ld (e_y),a
+        inc (iy+PSZ-1)
+        ld a,(iy+PSZ-1)
+        cp (iy+P_ROWS)
+        jp nz,.ry
+        ret
+
+own_page: ld a,(v_own)
+        cp cartab & 255
+        ld a,PG_CAR
+        jr z,.p
+        ld a,PG_BIKE
+.p:     nextreg 0x52,a
+        ret
+
+; this sprite of picture IY: does the mask touch it? Then a copy with those dots cleared, e_n = its place
+cut_cell: ld a,(iy+P_Y1)
+        sub (iy+P_Y0)
+        ld b,a
+        ld a,(iy+PSZ-1)
+        swapnib
+        ld c,a
+        ld a,b
+        sub c
+        ret c
+        ret z
+        cp 17
+        jr c,.few
+        ld a,16
+.few:   ld (c_rows),a
+        ld b,a
+        ld a,(iy+PSZ-2)
+        add a,a
+        ld c,a
+        ld a,(iy+P_ATTR)
+        and 8
+        jr z,.plain
+        ld a,(iy+P_W)
+        sub c
+        dec a
+        jr .at
+.plain: ld a,c
+        inc a
+.at:    ld hl,(iy+P_MASK)
+        add hl,a
+        ld a,h
+        add a,(iy+PSZ-1)                        ; 16 lines of 16 bytes a row
+        ld h,a
+        push hl
+        ld de,15
+        xor a
+.any:   or (hl)
+        inc hl
+        or (hl)
+        add hl,de
+        djnz .any
+        pop hl
+        or a
+        ret z
+        ld a,(v_cuts)
+        cp MAXCUT
+        ret nc
+        push hl
+        ; the picture's own pattern
+        ld a,(iy+P_KIND)
+        cp npart_own
+        jr z,.own
+        cp npart_head
+        jr z,.head
+        nextreg 0x52,PG_RES
+        ld hl,STORE
+        jr .src
+.own:   call own_page
+        ld hl,STORE
+        jr .src
+.head:  ld a,(iy+P_ATTR)
+        and 0xF0                                ; not-address: mask
+        call head_store
+.src:   ld a,(e_src)
+        ld d,a
+        ld e,128
+        mul d,e
+        add hl,de
+        ld de,cutbuf
+        pop ix                                  ; the mask
+        ld a,(iy+P_ATTR)
+        and 8
+        ld (c_mir),a
+        ld b,16
+.row:   ld a,(c_rows)
+        or a
+        jr z,.whole
+        dec a
+        ld (c_rows),a
+        ld c,(ix+0)
+        ld a,(ix+1)
+        push af
+        or c
+        jr z,.empty
+        pop af
+        push bc
+        ld b,a                                  ; C left, B right
+        ld a,(c_mir)
+        or a
+        jr z,.nm
+        ld a,c
+        mirror a
+        ld c,a
+        ld a,b
+        mirror a
+        ld b,c
+        ld c,a
+.nm:    ld a,b
+        ld (c_right),a
+        ld b,8
+.p:     ld a,b
+        cp 4
+        jr nz,.p1
+        ld a,(c_right)
+        ld c,a
+.p1:    ld a,(hl)
+        sla c
+        jr nc,.p2
+        and 0x0F                                ; not-address: mask
+.p2:    sla c
+        jr nc,.p3
+        and 0xF0                                ; not-address: mask
+.p3:    ld (de),a
+        inc hl
+        inc de
+        djnz .p
+        pop bc
+        jr .next
+.empty: pop af
+.whole: push bc
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        pop bc
+.next:  ld a,ixl
+        add a,16
+        ld ixl,a
+        jr nc,.nc
+        inc ixh
+.nc:    djnz .row
+        ld a,(v_cutb)
+        ld hl,v_cuts
+        add a,(hl)
+        inc (hl)
+        ld (e_n),a
+        ld hl,cutbuf
+        ld bc,128
+        jp upload
+
+; ---- the DMA's programs ----
+dma_zero: db 0x83,0xC3,0x7D
+        dw zero
+dma_zlen: dw 0
+        db 0x24,0x10,0xAD                       ; one byte, over and over -> memory upwards
+dma_dst: dw 0
+        db 0x82,0xCF,0x87
+dma_zerol EQU $ - dma_zero
+dma_pat: db 0x83,0xC3,0x7D
+dma_src: dw 0
+dma_len: dw 0
+        db 0x14,0x28,0xAD                       ; memory upwards -> one port
+        dw 0x005B
+        db 0x82,0xCF,0x87
+dma_patl EQU $ - dma_pat
+
+; ---- times, 3.5 MHz T turned into turns of the wait's loop where they are used (one turn: 37 T at 28 MHz) ----
+OWED_CALL EQU 1065                              ; not-address: turns: a drawer's call that is left out costs the hook so much
+OWED_BEAM EQU 88                                ; not-address: turns
+OWED_PASS EQU 4620                              ; not-address: turns
+
+npart_rival EQU 0
+npart_own EQU 1
+npart_head EQU 2
+npart_smoke EQU 3
+
+zero:   db 0
+v_speed: db 0
+gsp:    dw 0
+v_n:    db 0                                    ; pictures noted
+v_who:  db 0                                    ; whose they are: 16 times the driver
+v_me:   db 0                                    ; the player's driver
+v_was:  db 0xFF                                 ; not-address: whose head is in the sprites' memory
+v_own:  dw notab                                ; the pictures of the vehicle that is loaded
+v_pose: db 0xFF                                 ; not-address: its picture in the sprites' memory
+v_ownb: db D_OWN
+v_cutb: db D_CUT
+v_cuts: db 0
+v_drawn: db 0
+v_ready: db 0
+v_slot: db 0
+v_last: db 0
+v_owed: dw 0
+v_free: dw MASKS
+v_ymin: db 0xFF                                 ; not-address: lines the noted pictures lie between
+v_ymax: db 0
+n_kind: db 0
+w_parts: db 0
+w_src:  dw 0
+w_x:    dw 0
+w_x1:   db 0
+w_y1:   db 0
+w_w:    db 0
+w_stride: db 0
+w_mir:  db 0
+o_x:    db 0
+o_n:    db 0
+o_y:    db 0
+o_rows: db 0
+o_dst:  dw 0
+fill_h: db 0
+fill_l: db 0
+r_col:  db 0
+l_col:  db 0
+e_pat:  db 0
+e_src:  db 0
+e_n:    db 0
+e_x0:   dw 0
+e_x:    dw 0
+e_y:    db 0
+c_rows: db 0
+c_mir:  db 0
+c_right: db 0
+cutbuf: ds 128
+parts:  ds MAXP * PSZ
+        ds 64
+hstack:
+
+; ---- the places ----
+        ALIGN 8
+sites:                                          ; where the drawer keeps SP (stored by the build), bytes wide, turned, turns a line
+        db 0,0,1,0,25,0,0,0
+        db 0,0,2,0,38,0,0,0
+        db 0,0,3,0,51,0,0,0
+        db 0,0,4,0,68,0,0,0
+        db 0,0,5,0,79,0,0,0
+        db 0,0,6,0,93,0,0,0
+        db 0,0,7,0,106,0,0,0
+        db 0,0,9,0,176,0,0,0
+        db 0,0,8,0,160,0,0,0
+        db 0,0,7,8,151,0,0,0
+        db 0,0,9,8,166,0,0,0
+        db 0,0,8,8,161,0,0,0
+        db 0,0,6,8,136,0,0,0
+        db 0,0,4,8,96,0,0,0
+        db 0,0,0,0,68,0,0,0
+N_SITES EQU ($ - sites) / 8
+thunks:
+.n = 0
+        DUP N_SITES
+        ld ix,sites + .n * 8
+        jp h_draw
+.n = .n + 1
+        EDUP
+; the pictures, stored by the build: base, bytes a line, sprites across, down, first pattern, bytes wide, 0; a base of 0 ends a list
+rivtab: ds 8 * 10
+cartab: ds 8 * 9
+biketab: ds 8 * 4
+headtab: ds 8 * 6
+smoketab: ds 8 * 7
+notab:  dw 0
+        ALIGN 256
+vec:    ds 512                                  ; by the low byte of the return address: the hook (stored by the build)
+code_end:
+        ASSERT code_end <= MASKS
+
+; =============================== set-up, run by the loader stub ===============================
+        ORG SETUP_ORG
+setup:  nextreg 0x15,0x00
+        nextreg 0x4B,0                          ; entry 0 of each sixteen: see-through
+        nextreg 0x43,0x20
+        nextreg 0x40,0
+        ld hl,entries
+        ld b,0                                  ; all 256, nine bits each
+.c:     ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .c
+        nextreg 0x43,0x00
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128                                  ; not-address: sprites
+        jr nz,.h
+        nextreg 0x1C,2
+        nextreg 0x19,8                          ; the view: its first and last column are dark in the original
+        nextreg 0x19,247
+        nextreg 0x19,64
+        nextreg 0x19,191
+        nextreg 0x62,0                          ; the Copper waits for the first pass
+        nextreg 0x15,0x01                       ; sprites on, the later one in front
+        ret
+setup_end:
+entries EQU setup_end                           ; 512 bytes behind the code: stored by the build
+
+        SAVEBIN "pdri_stub.bin",STUB_ORG,stub_end-STUB_ORG
+        SAVEBIN "pdri_code.bin",CODE_ORG,code_end-CODE_ORG
+        SAVEBIN "pdri_setup.bin",SETUP_ORG,setup_end-SETUP_ORG
