@@ -42,14 +42,15 @@ K_BURST    EQU 13
 K_OWN      EQU 14
 K_SHOT     EQU 15
 TYPES      EQU 18                               ; types of figures in the table
-; what the original takes, in 14 T: a sixteenth of a line (measured, games/rastan.md). Composing a figure and putting its cells back:
+; what the original takes, in 14 T: a sixteenth of a line (measured, games/rastan.md), with the waits of a 48K's memory at 0x4000 to 0x7FFF
+; (1.3 % of an update). Composing a figure and putting its cells back:
 T_FIG      EQU -69                              ; a figure, less the hook's own time, which is longer
-T_ROW      EQU 16                               ; a row of cells
-T_CELL     EQU 59                               ; a cell
-T_ROW_M    EQU 20                               ; the same turned left to right
-T_CELL_M   EQU 80
+T_ROW      EQU 17                               ; a row of cells
+T_CELL     EQU 62                               ; a cell
+T_ROW_M    EQU 21                               ; the same turned left to right
+T_CELL_M   EQU 83
 T_OBJ      EQU 30                               ; a small object, less the hook's
-T_COPY     EQU 11185                            ; the copy to the screen and the look at 13 figures for cells to put back, less what the show leaves unmeasured
+T_COPY     EQU 11264                            ; the copy to the screen and the look at 13 figures for cells to put back, less what the show leaves unmeasured
 
 VIEW_X     EQU SITE_LOCAL_VAR_VIEW_X
 VIEW_Y     EQU SITE_LOCAL_VAR_VIEW_Y
@@ -1268,7 +1269,7 @@ setup:  ld a,1
 colours:
         RGB 7,4,2                               ; the hero
         RGB 2,4,7                               ; his weapon
-        RGB 5,3,1                               ; beast
+        RGB 3,2,0                               ; beast
         RGB 4,7,4                               ; skeleton with four arms
         RGB 0,3,6                               ; soldier
         RGB 4,2,7                               ; bat
@@ -1279,9 +1280,9 @@ colours:
         RGB 6,4,6                               ; skeleton with a shield
         RGB 3,2,7                               ; bosses
         RGB 7,0,4                               ; things to pick up
-        RGB 7,3,0                               ; bursts
+        RGB 4,0,2                               ; bursts
         RGB 2,4,7                               ; the hero's shots
-        RGB 7,2,0                               ; the enemies' shots
+        RGB 5,0,2                               ; the enemies' shots
 hooks_end:
 
 ; ---- variables
@@ -1325,6 +1326,6 @@ regblock: ds 96                                 ; the start-up code's
           ALIGN 256
 planes_at: ds 10 * 256
 page_end:
-          ASSERT page_end <= 0x4000
+          ASSERT page_end <= HW_SCREEN
 TAIL      EQU 168                               ; bytes of the start-up code
         SAVEBIN "rastan_hooks.bin", hooks_org, regblock - hooks_org

@@ -22,7 +22,7 @@ T = sitetable.load(RECORD)
 S = T.site
 HOOK_PAGE, PART_PAGE = 24, 32           # 8K pages, as in the source
 PART_BANK, PARTS, PART = PART_PAGE // 2, 12, 13568              # banks 16 to 27: a part each, its bytes from the bank's first on
-ENTRY = 0xBCE8                          # DI / LD SP,0 / sets up IM 2: where the loaded game starts
+ENTRY = S('local.entry')                          # DI / LD SP,0 / sets up IM 2: where the loaded game starts
 TOP, DONE = S('local.objects.call'), S('local.update.end')      # an update's first drawing, and behind its last step
 COPIED = S('local.restore.call')        # the first instruction after the copy to the screen
 BASE = S('local.part.base')
@@ -149,7 +149,7 @@ class Next(hooklib.NextModel):
 
     def __init__(self, sim, pages=None, speed=0):
         self.pages, self.slots = pages or {}, {0: 255, 1: HOOK_PAGE}
-        self.palette, self.pal_at, self.pal_half, self.window, self.win_at, self.pad = {}, 0, None, [0, 255, 0, 191], 0, 0
+        self.palette, self.pal_at, self.pal_half, self.window, self.win_at, self.pad, self.halves = {}, 0, None, [0, 255, 0, 191], 0, 0, None
         hooklib.NextModel.__init__(self, sim, speed=speed)
         low_z80n().install(sim, self.nextreg)
 
@@ -180,6 +180,15 @@ class Next(hooklib.NextModel):
         if port & 255 == 0x1F:
             return self.pad(self.now()) if callable(self.pad) else self.pad
         return super().read_port(regs, port)
+
+    def _attr(self, n, k, v):
+        self.halves = None
+        super()._attr(n, k, v)
+
+    def shown_halves(self):
+        if self.halves is None:
+            self.halves = super().shown_halves()
+        return self.halves
 
     def picture(self):
         """What the sprites show: {row: [256 colour numbers]}, the rows with a dot only; 0: nothing there."""
@@ -267,10 +276,10 @@ class Template(object):
         self.patch, self.first = patch, bytes(first)
         sim = machine(image(patch, first, patch.code), patched=True)
         self.model = n = Next(sim)
-        sim.registers[12], sim.registers[24] = 0xFFF0, S('screen.clear')
+        sim.registers[12], sim.registers[24] = SP0, S('screen.clear')
         go(sim, (S('screen.clear') + 3,))
-        self.hooks, self.palette, self.window = bytes(sim.memory[0x2000:0x4000]), dict(n.palette), list(n.window)
-        self.left = bytes(sim.memory[0x4000:0x10000])
+        self.hooks, self.palette, self.window = bytes(sim.memory[0x2000:hwaddr.SCREEN]), dict(n.palette), list(n.window)
+        self.left = bytes(sim.memory[hwaddr.SCREEN:])
         self.regs = {k: n.nr.get(k) for k in (0x15, 0x4B, 0x43)}
 
 
@@ -279,7 +288,7 @@ def image(patch, memory, hooks):
     m = list(memory)
     for a, data in patch.writes(lambda x: memory[x]):
         m[a:a + len(data)] = data
-    m[0x2000:0x4000] = hooks
+    m[0x2000:hwaddr.SCREEN] = hooks
     return m
 
 
@@ -289,9 +298,10 @@ def next_from(tpl, memory, registers, rng=None):
     n = Next(sim)
     n.palette, n.window = dict(tpl.palette), list(tpl.window)
     if rng:
-        sim.memory[tpl.patch.syms['v_half']], sim.memory[tpl.patch.syms['v_shown']] = rng.choice((0, 64)), 64
-        for a in n.attrs[:64]:
-            a[:] = [rng.randrange(256), rng.randrange(256), 0, 0xC0, 0x80]
+        half = rng.choice((0, 64))
+        sim.memory[tpl.patch.syms['v_half']], sim.memory[tpl.patch.syms['v_shown']] = half, 64
+        for k, a in enumerate(n.attrs[:64]):
+            a[:] = [rng.randrange(256), rng.randrange(256), 0, 0xC0 | half + k >> 1, 0x80 | (k & 1) << 6]
     return sim, n
 
 
@@ -421,7 +431,7 @@ def screen(m):
 
 
 # written by the original's composition alone and read by nothing else: its copies, the places in them it notes, three operands it sets
-SCRATCH = set(range(S('local.compose.list'), 0x66E6)) | set(range(S('local.compose.free.list'), S('local.compose.free.list') + 4)) | {0xA693, 0xA70F, 0xA786}
+SCRATCH = set(range(S('local.compose.list'), S('local.compose.end'))) | set(range(S('local.compose.free.list'), S('local.compose.free.list') + 4)) | {S('local.compose.width.' + k) for k in 'abc'}
 SCRATCH |= {FIGS + 33 * k + i for k in range(13) for i in (0x1B, 0x1C, 0x1D, 0x1E)} | {OBJS + 12 * k + i for k in range(8) for i in (8, 9)}
 
 
@@ -435,15 +445,16 @@ def chances(m):
         out.append(BASE + a)
 
 
+CLICKS = range(S('local.irq.body'), S('local.irq.end'))         # the operands the interrupt routine counts down
 ENDS = (S('local.over.text'), S('local.play.end'), S('local.part.end'))
-STACK = 0xFF80
+STACK, SP0 = S('local.stack.low'), 0x10000 - 16           # what is above the first is the stack's; where the tests put SP
 
 
 def leave(c, p, n, tag, want, cells, sites=ENDS):
     """Play stops now: the figures have to be in the screen as the original leaves them there, and no sprite on."""
     for at in sites:
         keep = list(p.registers), list(p.memory), [list(a) for a in n.attrs]
-        p.registers[12], p.registers[24] = 0xFFF0, at
+        p.registers[12], p.registers[24] = SP0, at
         go(p, (at + 3,) if at != S('local.play.end') else (S('local.keys.wait.any'),))
         got = screen(p.memory)
         for name, a, b, size in (('picture', want[0], got[0], 8), ('colours', want[1], got[1], 1)):
@@ -533,11 +544,12 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
         c['update: pages left!'] += 1
     if n.nr[7] & 3:
         c['update: speed left!'] += 1
+    c.update({'update: ' + k: v for k, v in n.c.items() if k.endswith('!')})
     a, b = o.memory, p.memory
-    if a[0x5B00:STACK] != b[0x5B00:STACK]:
+    if a[hwaddr.PRINTER_BUFFER:STACK] != b[hwaddr.PRINTER_BUFFER:STACK]:
         sites = {x + i for x, _, new in tpl.patch.sites for i in range(len(new))}
-        clicks = set(range(0xC0E8, 0xC0FA)) if irq else ()
-        for i in range(0x5B00, STACK):
+        clicks = set(CLICKS) if irq else ()
+        for i in range(hwaddr.PRINTER_BUFFER, STACK):
             if a[i] != b[i] and i not in SCRATCH and i not in sites and i not in clicks:
                 c['update: memory %04X!' % i] += 1
     if leaving and on and room == MAXTILE:
@@ -568,14 +580,14 @@ def paced(tpl, memory, registers, updates=8):
 
 
 # ---- what the recordings do not reach
-COLOURS = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (5, 3, 1), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
-           'lizard': (3, 7, 0), 'shield': (6, 4, 6), 'boss': (3, 2, 7), 'item': (7, 0, 4), 'burst': (7, 3, 0), 'own shot': (2, 4, 7), 'shot': (7, 2, 0)}
+COLOURS = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (3, 2, 0), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
+           'lizard': (3, 7, 0), 'shield': (6, 4, 6), 'boss': (3, 2, 7), 'item': (7, 0, 4), 'burst': (4, 0, 2), 'own shot': (2, 4, 7), 'shot': (5, 0, 2)}
 
 
 def setup_test(patch, first):
     c, tpl = Counter(), Template(patch, first)
-    at = S('start.tail') - 0x4000
-    if any(tpl.left[at:at + 168]) or tpl.left[:at] != bytes(image(patch, first, patch.code)[0x4000:0x4000 + at]):
+    at = S('start.tail') - hwaddr.SCREEN
+    if any(tpl.left[at:at + 168]) or tpl.left[:at] != bytes(image(patch, first, patch.code)[hwaddr.SCREEN:hwaddr.SCREEN + at]):
         c['set-up: memory!'] += 1
     if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0} or tpl.window != [0, 255, 16, 143]:
         c['set-up: registers!'] += 1
@@ -610,15 +622,15 @@ def load_test(tpl, memory, registers, parts):
         n.pages.update(part_pages(parts))
         m, r = p.memory, p.registers
         m[S('local.var.part')] = 0x41 + k
-        r[12], r[24], r[26] = 0xFFF0, S('local.load.call'), 0
+        r[12], r[24], r[26] = SP0, S('local.load.call'), 0
         was = list(m)
         go(p, (S('local.load.back'), S('local.text.entry'), S('local.keys.wait.any')))
         want = list(was)
         want[BASE:BASE + PART] = fed(parts[k])
         c['parts loaded'] += 1
-        if r[24] != S('local.load.back') or m[:0x2000] != want[:0x2000] or m[0x4000:0xFFE0] != want[0x4000:0xFFE0]:
+        if r[24] != S('local.load.back') or m[:0x2000] != want[:0x2000] or m[hwaddr.SCREEN:SP0 - 16] != want[hwaddr.SCREEN:SP0 - 16]:
             c['part %s!' % chr(0x41 + k)] += 1
-        if n.slots != {0: 255, 1: HOOK_PAGE} or n.nr[7] & 3 or not r[26] or r[12] != 0xFFF0:
+        if n.slots != {0: 255, 1: HOOK_PAGE} or n.nr[7] & 3 or not r[26] or r[12] != SP0:
             c['a part: pages, speed, interrupts or stack!'] += 1
     return c
 
@@ -630,14 +642,14 @@ def next_game(tpl, memory, registers, parts, start, letter, credits=1):
     m0 = bytearray(memory)
     m0[S('local.var.part')], m0[S('local.var.credits')], m0[S('local.var.loaded')] = 0x41 + letter, credits, 0xFF        # and not the first load
     r0 = list(registers)
-    r0[12], r0[24], r0[25], r0[26] = 0xFFF0, start, 0, 1
+    r0[12], r0[24], r0[25], r0[26] = SP0, start, 0, 1
     p, n = next_from(tpl, m0, r0)
     n.pages.update(part_pages(parts))
     n.pad = lambda t: 16 if t % 2000000 < 300000 else 0
     p.registers[24] = start
     stop, seen = (TOP,), []
     texts_at = {S('local.text.entry'): lambda: texts.append(p.registers[6] << 8 | p.registers[7]), S('local.load.back'): lambda: seen.append(bytes(p.memory[BASE:BASE + PART])),
-                S('local.menu.entry'): lambda: c.update({'menu with sprites!': bool(n.picture())}), S('main.loop'): lambda: setattr(n, 'pad', 0)}
+                S('local.menu.entry'): lambda: c.update({'the menu: sprites!': 1} if n.picture() else {}), S('main.loop'): lambda: setattr(n, 'pad', 0)}
     chance = chances(memory)
     go(p, stop, texts_at | {a: lambda: p.registers.__setitem__(15, 77) for a in chance}, limit=60000000, clock=n.now)
     o = machine(m0, r0)
@@ -662,8 +674,8 @@ def next_game(tpl, memory, registers, parts, start, letter, credits=1):
         c['the next game: not its part!'] += 1
     if any(S('local.load.entry') <= t < BASE for t in texts):
         c['the next game: a text of the loader!'] += 1
-    skip = set(SCRATCH) | {x + i for x, _, new in tpl.patch.sites for i in range(len(new))} | set(range(S('local.load.entry'), BASE)) | set(range(0xC0E8, 0xC0FA)) | {a + i for a in TUNE for i in range(3)}
-    bad = [a for a in range(0x5B00, STACK) if o.memory[a] != p.memory[a] and a not in skip]
+    skip = set(SCRATCH) | {x + i for x, _, new in tpl.patch.sites for i in range(len(new))} | set(range(S('local.load.entry'), BASE)) | set(CLICKS) | {a + i for a in TUNE for i in range(3)}
+    bad = [a for a in range(hwaddr.PRINTER_BUFFER, STACK) if o.memory[a] != p.memory[a] and a not in skip]
     if bad:
         c['the next game: memory %04X (%d bytes)!' % (bad[0], len(bad))] += 1
     return c
@@ -701,7 +713,7 @@ def keys_test(tpl, memory, registers):
         m = bytearray(memory)
         m[S('local.keys.mode') + 1] = mode
         r = list(registers)
-        r[10], r[11], r[12], r[24] = iy >> 8, iy & 255, 0xFFF0, call
+        r[10], r[11], r[12], r[24] = iy >> 8, iy & 255, SP0, call
         o, (p, n) = machine(m, r), next_from(tpl, m, r)
         for keys, pad in [(k, 0) for k in held] + [(k, 1 << b) for k in ((), held[1], held[-1]) for b in range(8)] + [((), 0x15), ((), 0x29)]:
             for s in (o, p):
@@ -719,7 +731,7 @@ def keys_test(tpl, memory, registers):
         p.memory[tpl.patch.syms['v_fire']] = 1                 # as a cleared screen leaves it
         for (keys, pad), carry in zip(script, want):
             p.set_tracer(Keys(keys, pad))
-            p.registers[12], p.registers[24] = 0xFFF0, entry
+            p.registers[12], p.registers[24] = SP0, entry
             go(p, (entry + back,))
             c['looks at the menu\'s start'] += 1
             if p.registers[1] & 1 != carry:
@@ -734,9 +746,9 @@ def keys_test(tpl, memory, registers):
             looks[0] += 1
             if looks[0] > 2000:
                 raise ValueError('the wait does not end')
-        p.registers[12], p.registers[24] = 0xFFEE, S('local.keys.wait.any')
-        p.memory[0xFFEE:0xFFF0] = [0xAE, 0xA1]
-        go(p, (0xA1AE,), {S('local.keys.wait.loop'): look})
+        p.registers[12], p.registers[24] = SP0 - 2, S('local.keys.wait.any')
+        p.memory[SP0 - 2:SP0] = [S('main.loop') & 255, S('main.loop') >> 8]
+        go(p, (S('main.loop'),), {S('local.keys.wait.loop'): look})
         c['waits for a key'] += 1
         if (looks[0] - 1) // 8 != want:
             c['the wait for a key!'] += 1
@@ -753,7 +765,7 @@ def scatter(rng):
         for k in range(13):
             a = FIGS + 33 * k
             w, h = rng.choice(SHAPES)
-            x, y, pic = 2 * vx + rng.randrange(-14, 68), vy + rng.randrange(-8, 17), rng.randrange(0x7800, 0x9400)
+            x, y, pic = 2 * vx + rng.randrange(-14, 68), vy + rng.randrange(-8, 17), rng.randrange(S('local.pictures.main'), S('local.pictures.end'))
             m[a] = (rng.random() < 0.5) | rng.choice((0, 2))
             m[a + 5], m[a + 6], m[a + 7], m[a + 8], m[a + 9], m[a + 12] = x & 255, x >> 8 & 255, y & 255, h, w, 16 * w
             m[a + 16] = rng.choice(tuple(range(20)) + (0x81, 0x82, 0x83, 255, 255))
@@ -796,10 +808,239 @@ def unit_tests(patch, first, states, parts):
     return c
 
 
+def negative_patches():
+    """{fault: patch with it}: what the check must not pass."""
+    out = {}
+
+    def fault(name, at, was, now):
+        q = Patch()
+        a = q.code.index(bytes(was), q.syms[at] - 0x2000)
+        q.code[a:a + len(was)] = bytes(now)
+        out[name] = q
+    fault('no outline', 'byte', [0x2D, 0xA6], [0x2D, 0xB6])                                      # AND (HL), the line above -> OR
+    fault('the ink of an inky picture black', 'one', [0x0F, 0x21, 0x2F, 0xA3], [0xB7, 0x21, 0x2F, 0xA3])  # RRCA -> OR A
+    fault('turned pictures not turned', 'tile', [0xE6, 2, 0x87, 0x87], [0xE6, 0, 0x87, 0x87])
+    fault('the half-cell picture of the other side', 'h_fig', [0x0F, 0xFD, 0xAE, 5], [0x0F, 0xFD, 0xBE, 5])     # XOR (IY+5) -> CP
+    fault('the weapon in the hero\'s colour', 'kind', [0x3E, 1, 0xC8], [0x3E, 0, 0xC8])
+    fault('old sprites stay', 'commit', [0xED, 0x92, 0x34], [0xED, 0x92, 0x35])
+    fault('drawn into the half on show', 'make', [0xEE, 64], [0xEE, 0])
+    fault('objects not noted for the restoring', 'h_obj', [0xFD, 0x77, 8], [0xFD, 0x7E, 8])       # LD (IY+8),A -> LD A,(IY+8)
+    q = Patch()
+    out_ = bytes([0x3A, q.syms['v_speed'] & 255, q.syms['v_speed'] >> 8, 0xED, 0x92, 7])
+    a = q.code.index(out_, q.code.index(out_, q.syms['h_show'] - 0x2000) + 1)
+    q.code[a:a + 6] = bytes([0x3E, 3, 0, 0xED, 0x92, 7])
+    out['speed left'] = q
+    fault('figures not put back at the end of play', 'ink', [0xB6, 0x77], [0x7E, 0x77])          # OR (HL) -> LD A,(HL)
+    q = Patch()
+    q.sites = [x for x in q.sites if x[0] != S('irq.handler')]
+    out['the click at 28 MHz'] = q
+    q = Patch()
+    a = q.code.index(bytes([0xD6, 0x41, 0x87, 0xC6, PART_PAGE]), q.syms['h_load'] - 0x2000)
+    q.code[a + 1] = 0x40                                                                         # the letter less one
+    out['the next part instead of this one'] = q
+    return out
+
+
+def negatives(first, states, parts):
+    """-> {fault: what caught it, or None}"""
+    out = {}
+    for name, q in negative_patches().items():
+        hit = None
+        try:
+            tpl = Template(q, first)
+            if name.startswith('the next part'):
+                x = Counter()
+                try:
+                    x = load_test(tpl, *states[0], parts)
+                except (KeyError, ValueError) as e:
+                    x['%r!' % e] = 1
+                hit = next((k for k, v in x.items() if k.endswith('!') and v), None)
+            for i, (memory, registers) in enumerate(states if not hit else ()):
+                rng = random.Random(i)
+                x = update(tpl, memory, registers, i, leaving=3)
+                x.update(update(tpl, memory, registers, i, prepare=scatter(rng), whole=False, leaving=0))
+                if name.startswith('the click'):
+                    x.update(update(tpl, memory, registers, i, prepare=click, irq=lambda: rng.randrange(60, 900), leaving=0))
+                hit = next((k for k, v in x.items() if k.endswith('!') and v), None)
+                if hit:
+                    break
+        except ValueError as e:
+            hit = str(e)
+        out[name] = hit
+    return out
+
+
+# ---- the whole recordings
+def _slice(work):
+    first, states = work
+    tpl, out, lates, where = Template(Patch(), first), Counter(), [], []
+    for frame, memory, registers in states:
+        try:
+            c = update(tpl, memory, registers, seed=frame)
+            lates.append(c['T patched'] - c['T original'])
+        except ValueError as e:
+            c = Counter({'%s!' % e: 1})
+        most = max(out['sprites, most'], c['sprites, most'])
+        out.update(c)
+        out['sprites, most'] = most
+        where += [(frame, k) for k in c if k.endswith('!') and c[k]]
+    return out, lates, where
+
+
+JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
+
+
+def recorded(rzx_path, stop=None, each=1, part=(0, 1)):
+    """The states at the first drawing of every update (`each`-th one) of this part of the recording's. -> first memory, states, frames, lost"""
+    from . import rzx
+    first, states, frame, seen = [], [], [0], [0]
+
+    def at(pc, sim):
+        if not first:
+            first.append(bytes(sim.memory[0:65536]))
+        k = seen[0]
+        seen[0] += 1
+        if k % each == 0 and k // each % part[1] == part[0]:
+            states.append((frame[0], bytes(sim.memory[0:65536]), list(sim.registers[:29])))
+
+    def end(sim):
+        frame[0] += 1
+    frames, lost = rzx.trace(str(rzx_path), [TOP], at, stop, on_frame_end=end)
+    return first[0], states, frames, lost
+
+
+def verify(rzx_path, stop=None, collect=0, each=1, part=(0, 1), pool=None):
+    """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, states, lates)."""
+    first, states, frames, lost = recorded(rzx_path, stop, each, part)
+    count, lates, examples = Counter(frames=frames), [], {}
+    if lost:
+        count['the recording lost its way: %s!' % lost] += 1
+    jobs = [(first, states[i:i + 25]) for i in range(0, len(states), 25)]
+    for c, late, where in (pool.imap(_slice, jobs) if pool else map(_slice, jobs)):
+        most = max(count['sprites, most'], c['sprites, most'])
+        count.update(c)
+        count['sprites, most'] = most
+        for frame, k in where:
+            examples.setdefault(k, []).append(frame)
+        lates += late
+    picks = dict.fromkeys(i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)) if states else ()
+    return count, examples, first, [states[i][1:] for i in picks], lates
+
+
+WAITS = 0.013                           # of an update: a 48K's waits for its memory at 0x4000-0x7FFF while the original draws; the simulator has none, the hooks wait them out
+UNIT_STATES = 12                        # updates of the recordings for the unit tests and the planted faults
+
+
+def prove(paths, parts, say, quick=None, each=1, part=(0, 1), only=None):
+    """The recordings, the unit tests, the planted faults. -> True: all as they have to be"""
+    import multiprocessing
+
+    from . import runchecks, visiblecheck
+    total, lates, use, ok, first = Counter(), [], [], True, None
+    if only != 'units':
+        with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
+            for path in paths:
+                count, examples, one, states, late = verify(path, quick, max(2, UNIT_STATES // len(paths)), each, part, pool)
+                bad = [k for k in count if k.endswith('!') and count[k]]
+                say('Verify    : %s %s (%d frames, %d updates, %d figures, %d small objects, at most %d sprites)' % (
+                    'OK' if not bad and count['updates'] else 'FAILED', os.path.basename(str(path)), count['frames'], count['updates'], count['figures'], count['small objects'], count['sprites, most']))
+                for k in bad[:12]:
+                    say('  %s %d: frames %s' % (k, count[k], examples.get(k, [])[:8]))
+                ok &= not bad and count['updates'] > 0
+                most = max(total['sprites, most'], count['sprites, most'])
+                total.update(count)
+                total['sprites, most'] = most
+                lates += late
+                first, use = first or one, use + states
+        lates.sort()
+        off = 100.0 * (total['T patched'] - total['T original']) / max(1, total['T original'])
+        say('All       : %d recordings, %d frames, %d updates, %d figures, %d small objects, %d sprite dots, at most %d of %d sprites; %d updates end play; cells of small objects a rope hides in the original: %d' % (
+            len(paths), total['frames'], total['updates'], total['figures'], total['small objects'], total['sprite dots'], total['sprites, most'], MAXTILE, total['updates that end play'],
+            total['end of play: cells of a small object that a rope hides in the original']))
+        say('Pace      : the first drawing to the end of the restoring, without interrupts: %+.2f %%; an update by itself %+d T (median), %+d to %+d' % (off, lates[len(lates) // 2], lates[0], lates[-1]))
+        visiblecheck.report(runchecks.RUN, 'all 512 colour cells of the view after every update of the recordings, the build\'s against the original\'s (cells with a small object left out: the original '
+                            'gives those black or red ink)', total['colour cells'], total['colour cells unlike the original\'s'], 0,
+                            'the original draws its figures in the black ink of the scenery\'s cells and writes no colour cell for them')
+        say('Colour    : visible colour cells checked %d, unlike the original\'s %d' % (total['colour cells'], total['colour cells unlike the original\'s']))
+    if only == 'updates':
+        return ok
+    if only == 'units':
+        for path in paths:
+            one, states, _, _ = recorded(path, quick or 3000, 150)
+            first, use = first or one, use + [x[1:] for x in states[1:1 + max(2, UNIT_STATES // len(paths))]]
+    units = unit_tests(Patch(), first, use, parts)
+    worse = [k for k, v in units.items() if k.endswith('!') and v]
+    say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
+    tpl, a, b = Template(Patch(), first), 0, 0
+    for memory, registers in use:
+        x, y, _ = paced(tpl, memory, registers)
+        a, b = a + x, b + y
+    say('Pace      : %+.3f %% over %d runs of up to 8 updates in a row with the interrupts of a 48K; %+.1f %% is right: the original\'s waits for memory, which the simulator leaves out' % (100.0 * (b - a) / a, len(use), 100 * WAITS))
+    caught = negatives(first, use, parts)
+    missed = [k for k, v in caught.items() if not v]
+    runchecks.negatives(runchecks.RUN, {k: 'caught' if v else 'missed' for k, v in caught.items()})
+    say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught), '; not: ' + ', '.join(missed) if missed else ''))
+    return ok and not (worse or missed) and abs(b - a - WAITS * a) < 0.005 * a
+
+
 def boot_check(nex, z80, patch):
     from . import nextboot
     _, at, n = nextboot.tail_of(str(nex))
     return sum((nextboot.check(str(nex), str(z80), patch, tail=(at, at + n), nexload=how) for how in (False, True)), [])
+
+
+def tape_near(z80, tapes):
+    """The tape the parts come from: --tape, or a tape beside the state that holds them."""
+    here = [str(t) for t in tapes or ()]
+    folder = os.path.dirname(os.path.abspath(str(z80)))
+    here += sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith(('.tzx', '.tap'))) if not here else []
+    for t in here:
+        try:
+            return parts_of(t)
+        except (ValueError, IndexError):
+            continue
+    raise SystemExit('Rastan loads its twelve parts from the tape while it is played: give the tape with --tape (none beside the state holds them)')
+
+
+def auto(a, z80, name, out, say):
+    """The plain .nex, the build, the build in the original's colours; all booted; every recording checked."""
+    import hashlib
+    import json
+
+    from . import tailplace, z80tonex
+    say('Game      : %s' % name)
+    say('Engine    : rastan (figures, weapons and shots as sprites in colours of their own; all twelve parts in memory; the original\'s pace)')
+    parts = tape_near(z80, getattr(a, 'tape', None))
+    a.tape = []
+    at, ok = os.path.join(str(out), name), True
+
+    def told(kind, path, bad):
+        with open(path, 'rb') as f:
+            data = f.read()
+        say('%-10s: %s  %s  boot %s' % (kind, os.path.basename(path), hashlib.md5(data).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        return data, not bad
+    plain = tailplace.PlainAltrom(keep_printer_buffer=True)
+    plain.tail_addr = Patch.tail_addr
+    z80tonex.convert(str(z80), at + '.nex', None, True, quiet=True, patch=plain, keep_printer_buffer=True)
+    ok &= told('Plain', at + '.nex', sum((tailplace.boot_check(at + '.nex', str(z80), plain, nexload=how) for how in (False, True)), []))[1]
+    build(z80, at + '_sprites.nex', parts=parts)
+    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch(parts=parts)))
+    ok &= booted
+    sets = {}
+    for line in OPTIONS:
+        path = '%s_%s.nex' % (at, line.lower().replace(' ', '_'))
+        build(z80, path, [line], parts=parts)
+        data, booted = told('Colours', path, boot_check(path, z80, Patch([line], parts=parts)))
+        changed = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1
+        ok &= booted and changed == CHANGED[line]
+        say('Colours   : "%s": the build with %d byte(s) changed%s' % (line, changed, '' if changed == CHANGED[line] else ', NOT %d' % CHANGED[line]))
+        sets[line] = os.path.basename(path)
+    with open(at + '_outputs.json', 'w') as f:
+        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
+    if a.rzx:
+        ok &= prove(list(a.rzx), parts, say, getattr(a, 'quick', None))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
 
 
 def main(argv=None):
@@ -807,9 +1048,18 @@ def main(argv=None):
     ap.add_argument('z80', nargs='?')
     ap.add_argument('out', nargs='?')
     ap.add_argument('--tape', help='the tape the twelve parts come from')
+    ap.add_argument('--check', metavar='RZX', nargs='+')
+    ap.add_argument('--quick', type=int, metavar='FRAMES')
+    ap.add_argument('--each', type=int, default=1, help='every n-th update only')
+    ap.add_argument('--part', default='0/1')
+    ap.add_argument('--only', choices=('updates', 'units'))
     ap.add_argument('--start', action='store_true', help='write the start state nxc.py make --start takes, not a .nex')
     ap.add_argument('--option', action='append', default=[], choices=sorted(OPTIONS))
     a = ap.parse_args(argv)
+    if a.check:
+        ok = prove(a.check, parts_of(a.tape) if a.tape else None, print, a.quick, a.each, tuple(int(x) for x in a.part.split('/')), a.only)
+        print('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+        return 0 if ok else 1
     if not a.out:
         ap.error('a .z80 and an output file, or --check')
     if a.start:
