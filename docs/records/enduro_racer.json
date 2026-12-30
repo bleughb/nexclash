@@ -1,0 +1,136 @@
+{
+ "name": "enduro_racer",
+ "game": "Enduro Racer (48K)",
+ "doc": "enduro_racer.md",
+ "engine": "enduro_racer",
+ "reference": "enduro_racer",
+ "inputs": {
+  "snapshot": {
+   "name": "enduro_racer.z80",
+   "md5": "2a74c4f9514ecf50bd7be79085bdbe70",
+   "path": "enduro_racer/enduro_racer.z80",
+   "note": "the state after the tape at the game's first instruction: tap2sna.py --start 33030 on the TOSEC .tzx (MD5 38001ddd8c6b922383d25689b37cc7a5), then python -m nexclash.enduro_racer --start"
+  },
+  "recordings": [
+   {
+    "name": "enduro_racer.rzx",
+    "md5": "dbd3b8e0c79c3d33877c951a1592579b",
+    "path": "enduro_racer/enduro_racer.rzx",
+    "role": "verify: one whole game, all five stages (23,209 frames, 2,626 updates)"
+   }
+  ]
+ },
+ "modules": [
+  "enduro_racer"
+ ],
+ "own_modules": [
+  "enduro_racer"
+ ],
+ "data": [
+  "asm/enduro_racer_hooks.asm",
+  "docs/profiles/enduro_racer.json",
+  "docs/sites/enduro_racer.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "enduro_racer.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: every update of the recording as the original and as built, from the recorded state: registers, all memory, the buffer and the screen against the original without its figures, every sprite dot against the game's own plotter and a flood fill, the end of play after each; the time of both; full lists, interrupts at any instruction, a new stage, runs of updates in a row; 10 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "enduro_racer.nex",
+   "md5": "23eb837764369ada0faa382906b39286"
+  },
+  "sprites": {
+   "file": "enduro_racer_sprites.nex",
+   "md5": "7dfaaef58e3660a64d3df2f90d4341e9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Enduro Racer (48K)",
+  "engine_col": "enduro_racer (enduro_racer.md)",
+  "build": "enduro_racer_sprites.nex (riders, vehicles and the player in colours of their own, behind nearer scenery; the original's own pace)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "The hardware checklist."
+ },
+ "checks": [
+  "asm2profile:enduro_racer"
+ ],
+ "techniques": [
+  {
+   "application": "enduro_racer.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 1,
+   "target": "every figure by the game's own plotter into a page with an empty buffer, then to sprites",
+   "phases": []
+  },
+  {
+   "application": "enduro_racer.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the time of the original's plots waited out before the copy",
+   "phases": []
+  },
+  {
+   "application": "enduro_racer.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/enduro_racer.md#pacing-measurement"
+   ],
+   "coverage": "148 updates in an emulator, every update of the recording on the simulator",
+   "result": "8.258 frames an update, the original 8.268"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/enduro_racer.md#dependency-investigation"
+   ],
+   "coverage": "every update of the recording",
+   "result": "nothing reads the buffer but the plotter and the copier"
+  },
+  "decision": "figures as sprites from the game's own plotter; the original's pace",
+  "next_experiment": "the hardware checklist on a real Next"
+ },
+ "built_from": {
+  "sources": "f898b0d0df6593d1",
+  "outputs": {
+   "sprites": "7dfaaef58e3660a64d3df2f90d4341e9"
+  }
+ },
+ "results": [
+  {
+   "application": "enduro_racer.figures",
+   "check": "every sprite dot against the game's own plotter on an empty buffer, a flood fill and the distances; memory, registers and screen against the original",
+   "scope": "the recording",
+   "evidence": "games/enduro_racer.md#results",
+   "status": "pass",
+   "build": "7dfaaef5"
+  }
+ ]
+}
