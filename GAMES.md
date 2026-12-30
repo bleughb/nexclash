@@ -317,7 +317,6 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Wizard's Lair (1985)(Bubble Bus) | not yet | Beta | Dec 2026 |
 | Yie Ar Kung-Fu (1985)(Imagine Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Zombie Calavera Prologue (2010)(Ubhres Productions)(ES) | not yet | Beta | Dec 2026 |
-| Zona 0 (128K) | not yet | - | Dec 2026 |
 | Zorro (1986)(U.S. Gold) | not yet | Beta | Dec 2026 |
 | Zynaps (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
 <!-- end generated -->

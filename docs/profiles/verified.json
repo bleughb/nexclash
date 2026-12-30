@@ -14750,40 +14750,6 @@
     }
    ]
   },
-  "35f177bb4a2d4efc33fa7e2dc8f4f9d4": {
-   "game": "Zona 0 (128K)",
-   "doc": "zona_0.md",
-   "nex": {
-    "plain": "c48eba5b9e75076da6d469e2621b3881",
-    "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
-    "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
-    "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
-   },
-   "proof": "differential",
-   "grade": "human-played",
-   "speed": {
-    "text": "speed not measured"
-   },
-   "variants": [
-    {
-     "record": "zona_0",
-     "game": "Zona 0 (128K)",
-     "doc": "zona_0.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "c48eba5b9e75076da6d469e2621b3881",
-      "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
-      "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
-      "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
-     },
-     "grade": "human-played",
-     "speed": {
-      "text": "speed not measured"
-     }
-    }
-   ]
-  },
   "55dee0215529af326a5b2958e472c702": {
    "game": "Zorro (48K)",
    "doc": "zorro.md",
