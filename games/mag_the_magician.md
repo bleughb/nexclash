@@ -32,7 +32,7 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Routine 0x6CE8: erase. Evidence: 0x6D3A LDI
 - Routine 0x6DA1: erase. Evidence: 0x6DDE LDI
 - Routine 0x6C28: attribute writer. Evidence: 0x6C4D LD (HL),A
-- Figure plotters: 0x6C87: the tile drawer, shared with the scenery: hooked at the CALLs that draw a figure, not at its entry
+- Figure plotters: 0x6C87-0x6CE6, 0x6CE8-0x6DE8: the tile drawer, and the two strips that wipe a creature's old place just before its next drawing (called only from the creatures' code, 0x8EFE-0x92D4)
 - Chosen: patch.figure-glide (steps of 8 dots every 4 frames, pace frame-wait), patch.whole-altrom-image (the ROM's interrupt routine runs once a frame), patch.restore-speed (28 MHz in the hooks). Rejected: patch.clean-scenery (the game puts its scenery back itself).
 - Design: nine CALLs that draw a figure (player 0x7E81, 0x87EA, 0x8803, 0x9D6B, 0x9D84; first creature 0x904E, 0x9076; second 0x9313, 0x933B) set a sprite's goal and picture and draw nothing; the time of the tile is waited out. Three CALLs that draw a room's tiles (0x9880, 0x98A3, 0x98D7) take a sprite away as soon as a tile goes over it, and turn a creature's first picture, a tile of the room, into its sprite over an empty tile. 0x6C2A (the fade's step) fades the sprites' colours. The ROM's interrupt routine moves every sprite 2 dots a frame towards its goal, above the picture.
 - Sprites: 3 figures of 32 x 32 dots (the tile with room for its outline), 12 sprites, 40 patterns, all made at start-up; clipped to the room, x 48-207, y 32-159
@@ -89,6 +89,7 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Scenes the recording does not show: all 42 rooms, a life lost in each, three lost games with their fade (5,538 frames, 2,713 whole pictures): equal
 - Unit cases: 180 new figures, 1,296 steps frame by frame, 1,187 interrupts inside a hook, 288 fades. 16 of 16 planted faults caught
 - Pace: 0.9997 of the original in JNext (356 updates, worst third 0.9992); with two creatures on show a pass is 279,552 T in both, one interrupt a frame
+- CSpect, this build answered with the recording's keys: the first 1,934 passes (then stopped for time), looked at up to pass 1,100: 3 books, creatures, houses, rivers, right at the six places looked at (its debugger was used to answer the key reads)
 - MAME 0.289, this build and the plain one answered with the recording's keys: both play the whole game to the won page; 24 moments at the same pass side by side show the same rooms, figures, places and colours. MAME runs it slower (0.88 over the game): it loses interrupts at the hooks' speed switch (Lessons)
 
 ## Lessons
