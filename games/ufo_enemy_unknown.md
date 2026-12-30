@@ -35,7 +35,7 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 - Figure outline: none: the figures have black lines of their own; the build `_outline` adds one dot round them, off by default
 - Figure colours: 16 entries of Layer 2 a kind: 1 lines, 2 inside, 3 outline, 4-15 free for painting
 - Colours kept: #B600B6: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
-- Figure plotters: 0x8A88-0x8A99
+- Figure plotters: none: 0x8A88 draws them into the buffer 0x4400 in bank 5 (the build leaves them out), which 0x682A and 0x694F copy to the screen that is shown
 - New feature: Soldiers, aliens and people in colours of their own
 - New feature: Saved games go to the SD card (UFO.TAP)
 - New feature: Play goes on after a save
