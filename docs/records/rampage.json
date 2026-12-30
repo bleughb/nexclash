@@ -1,0 +1,114 @@
+{
+ "name": "rampage",
+ "game": "Rampage (48K)",
+ "doc": "rampage.md",
+ "engine": "rampage",
+ "reference": "rampage",
+ "inputs": {
+  "snapshot": {
+   "name": "rampage.z80",
+   "md5": "71ebedd5337b6bb4a5fbd053c5fdb195",
+   "path": "rampage/rampage.z80",
+   "note": "the file a player has; 145 of 147 chunks of the recording's start state"
+  },
+  "recordings": [
+   {
+    "name": "rampage.rzx",
+    "md5": "a8a98b2f42e218c13fa2474db6874a39",
+    "path": "rampage/rampage.rzx",
+    "role": "verify: one play, 260,974 frames"
+   }
+  ]
+ },
+ "modules": [
+  "rampage",
+  "rampage_check"
+ ],
+ "own_modules": [
+  "rampage",
+  "rampage_check"
+ ],
+ "data": [
+  "asm/rampage_hooks.asm",
+  "docs/profiles/rampage.json",
+  "docs/sites/rampage.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rampage.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: original and build from the same state at every patched place (registers but R, memory); at every copy the sprite layer against what the original's plotter draws; unit cases for every picture and group both ways at every edge, the options' builds too; 16 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rampage.nex",
+   "md5": "f596d75240e16e87112ba169c497ba2b"
+  },
+  "sprites": {
+   "file": "rampage_sprites.nex",
+   "md5": "3e45c14a1e596338a055412dc7913a7a"
+  },
+  "nooutline": {
+   "file": "rampage_nooutline.nex",
+   "md5": "4a7526872fc6c7fe06845d8c330ae2b7"
+  },
+  "ralphleg": {
+   "file": "rampage_ralphleg.nex",
+   "md5": "cd8f1456f9be6d695cefe7e9d3620da7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rampage (48K)",
+  "engine_col": "rampage (rampage.md)",
+  "build": "rampage_sprites.nex (monsters, people, vehicles, helicopters and shots as sprites, their pictures made at start-up from the game; options: no added outline dots, Ralph's leg as in the original)",
+  "software": "Verified against the recording in the simulator; JNext pictures and speed test.",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:rampage"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rampage.md#pacing-measurement"
+   ],
+   "coverage": "every pass of the recording from its draw list, and a JNext speed test",
+   "result": "0.99 of the original in the simulator"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rampage.md#patch-plan"
+   ],
+   "coverage": "the plotter's two ways in, the two places that empty the buffer, the copy, the program's start",
+   "result": "the buffer holds the scenery alone; nothing needs the figures' dots in it"
+  },
+  "decision": "the plotter's stores are loads, the figures are sprites over the game's own screen",
+  "next_experiment": "hardware: walk, climb, punch a building, lose a monster"
+ },
+ "built_from": {
+  "sources": "b3738ad5a69c9fff",
+  "outputs": {
+   "sprites": "3e45c14a1e596338a055412dc7913a7a",
+   "nooutline": "4a7526872fc6c7fe06845d8c330ae2b7",
+   "ralphleg": "cd8f1456f9be6d695cefe7e9d3620da7"
+  }
+ }
+}

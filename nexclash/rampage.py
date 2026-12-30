@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, startauto, startpics, tailplace
+from . import enginekit, figoutline, hooklib, hwaddr, scenerypaint, sitetable, startauto, startpics, tailplace
 
 GAME = 'rampage'
 T = sitetable.load(GAME)
@@ -22,6 +22,7 @@ PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, LIST_PAGE, PLANE_PAGE, PAT_PAGE = 24, 26, 27, 28, 32       # not-address: alt ROM image 1; as in the asm
 ROM_END = 0x3D00                # not-address: end of the 48K ROM's free bytes
 PAT = 128                       # not-address: bytes of a 16 x 16 4-bit pattern
+FLAG_KEEP, FLAG_BARE = PAGE - 1, PAGE - 2       # not-address: two free bytes at the end of the hook's page
 
 PLOT, FLIP, RESTORE, STORY = S('local.plot.entry'), S('local.plot.flip'), S('local.buffer.restore'), S('local.buffer.story')
 COPY, START = S('local.copy.entry'), S('local.program.start') + 1       # not-address: the instruction behind XOR A
@@ -43,6 +44,9 @@ SHADE = {RED: 0x40, GREEN: 0x08, WHITE: 0x49, YELLOW: 0x48, BWHITE: 0x6D, BLACK:
 FREE = (0x03, 0xE0, 0x1C, 0xFF, 0xA0, 0x14, 0xB6, 0xB4, 0xFC, 0x1F, 0xE3, 0x16)          # not-address: entries 4-15; 5-7 the bars' inks
 PLAIN_KINDS = ('effect', 'far_heli', 'shot')    # all paper is body, all ink a black line, no outline worked out (a shot is a dot and its light ring)
 BAR_KINDS = ('far_heli', 'shot')
+LEG_MENU = 'Original Ralph leg'          # the NXC option: the plain square beside his knee, as the original shows it
+LEG_WHAT = 'the plain square beside one of Ralph\'s knees stays, as in the original; the default build leaves it out'
+VARIANTS = ((False, True), (True, True), (False, False), (True, False))         # (flaw kept, outline) of the four builds
 
 
 def _np():
@@ -81,8 +85,13 @@ def cells(get, n):
     return w, h, stream(get, a, w * h), stream(get, entry(get, n + 1)[2], w * h)
 
 
-def planes(get, n):
-    """Picture n -> (body, ink) as dots: the body is what the mask clears or the drawing sets"""
+def flaws(prof):
+    """{picture: its cells that are a drawing flaw of the original} (profile: flaws): left out unless the build keeps them"""
+    return {int(n): tuple(c) for n, c in prof.get('flaws', {}).items()}
+
+
+def planes(get, n, drop=()):
+    """Picture n -> (body, ink) as dots: the body is what the mask clears or the drawing sets; drop: cells left out"""
     np = _np()
     w, h, data, mask = cells(get, n)
     ink, body = np.zeros((8 * h, 8 * w), bool), np.zeros((8 * h, 8 * w), bool)
@@ -96,7 +105,11 @@ def planes(get, n):
             body[z] = True
         if mask[c] is not None:
             body[z] = ~eight(mask[c])
-    return body | ink, ink
+    body |= ink
+    for c in drop:
+        z = slice(c // w * 8, c // w * 8 + 8), slice(c % w * 8, c % w * 8 + 8)
+        body[z] = ink[z] = False
+    return body, ink
 
 
 def _near(a):
@@ -109,16 +122,19 @@ def _near(a):
     return out
 
 
-def look(body, ink, plain=False):
+def look(body, ink, plain=False, outline=True):
     """The decided look of a whole figure (all its pictures laid together, a dot of room round it): the artist's own line is the outline. The
-    paper beside that line at the figure's edge is not shown; an edge with no line gets one; lines inside are a dark shade"""
+    paper beside that line at the figure's edge is not shown; an edge with no line gets one (outline False: it stays body, the artist's
+    own line stays); lines inside are a dark shade"""
     np = _np()
     if plain:
         return np.where(ink, OUTLINE, np.where(body, BODY, 0)).astype(np.uint8)
     paper = body & ~ink
     rim = paper & _near(~body)
     gone = rim & _near(ink)
-    line = (ink & _near(~body | gone)) | (rim & ~gone)
+    line = ink & _near(~body | gone)
+    if outline:
+        line |= rim & ~gone
     return np.where(line, OUTLINE, np.where(ink, INSIDE, np.where(paper & ~gone, BODY, 0))).astype(np.uint8)
 
 
@@ -141,14 +157,19 @@ def bar_of(col):
 
 
 class Art:
-    """Patterns, the lists' page and figpaint's figures, from the game's bytes. cmap: {(name, line, byte): 8 entries}"""
+    """Patterns, the lists' page and figpaint's figures, from the game's bytes. cmap: {(name, line, byte): 8 entries}; keep: the
+    original's drawing flaws stay; outline False: no black dots where an edge has no line. The four builds number their patterns
+    alike (two patterns are one only when they are alike in all four), so their files differ in a few data bytes."""
 
-    def __init__(self, get, prof, cmap=None):
+    def __init__(self, get, prof, cmap=None, keep=False, outline=True):
         np = _np()
         self.cmap = cmap or {}
-        self.w, self.planes, self.cells = {}, {}, {}
+        self.keep, self.outline, self.flaws = keep, outline, flaws(prof)
+        self.w, self.planes, self.cells, self.both = {}, {}, {}, {False: {}, True: {}}
         for n, _k in prof['pictures']:
-            self.planes[n], self.cells[n] = planes(get, n), cells(get, n)
+            self.both[True][n] = planes(get, n)
+            self.both[False][n] = planes(get, n, self.flaws[n]) if n in self.flaws else self.both[True][n]
+            self.planes[n], self.cells[n] = self.both[keep][n], cells(get, n)
             self.w[n] = self.cells[n][0]
         self.patterns, self.key, self.owner, self.at, self.steps, self.boxes, self.closed = [], {}, {}, {}, [], {}, {}
         # the 1-bit planes, one behind the other: the groups are laid together from them
@@ -186,19 +207,30 @@ class Art:
         x0, y0 = (min(s[i] for s in shapes) // 16 * 16 - 1 for i in (0, 1))
         w = max(s[0] + s[2].shape[1] for s in shapes) - x0 + 1
         h = max(s[1] + s[2].shape[0] for s in shapes) - y0 + 1
-        body, ink = np.zeros((h, w), bool), np.zeros((h, w), bool)
-        for dx, dy, b, i in shapes:
-            z = slice(dy - y0, dy - y0 + b.shape[0]), slice(dx - x0, dx - x0 + b.shape[1])
-            body[z] |= b
-            ink[z] = (ink[z] & ~b) | i
-        pic = look(body, ink, kind in PLAIN_KINDS)
-        bare = [(int(x), int(y)) for y, x in zip(*np.nonzero(body & ~ink & _near(~body) & (pic > 0)))]
-        if len(bare) <= startauto.FEW:          # so few dots of an edge without a line: fewer steps, and those dots by their places
+        flawed = any(n in self.flaws for n, _x, _y in parts)
+        laid = {}
+        for keep in (False, True):
+            body, ink = np.zeros((h, w), bool), np.zeros((h, w), bool)
+            for n, dx, dy in parts:
+                b, i = self.both[keep][n]
+                z = slice(dy - y0, dy - y0 + b.shape[0]), slice(dx - x0, dx - x0 + b.shape[1])
+                body[z] |= b
+                ink[z] = (ink[z] & ~b) | i
+            laid[keep] = body, ink
+        pics = []
+        for keep, outline in VARIANTS:
+            body, ink = laid[keep]
+            p = look(body, ink, kind in PLAIN_KINDS, outline)
+            for c, k in enumerate(inks or ()):
+                if k:
+                    z = slice(None), slice(8 * c - x0, 8 * c - x0 + 8)
+                    p[z] = np.where(body[z], BAR[k - 1], 0)
+            pics.append(p)
+        mine = VARIANTS.index((self.keep, self.outline))
+        pic, (body, ink) = pics[mine], laid[self.keep]
+        bare = [(int(x), int(y)) for y, x in zip(*np.nonzero(body & ~ink & _near(~body) & (look(body, ink, kind in PLAIN_KINDS) > 0)))]
+        if len(bare) <= startauto.FEW and not flawed:      # few dots of an edge without a line: fewer steps, and those dots by their places
             self.closed[name] = bare
-        for c, k in enumerate(inks or ()):
-            if k:
-                z = slice(None), slice(8 * c - x0, 8 * c - x0 + 8)
-                pic[z] = np.where(body[z], BAR[k - 1], 0)
         own = pic.copy()
         for (nm, y, b), v in self.cmap.items():
             if nm == name:
@@ -206,13 +238,15 @@ class Art:
                     if y < h and 8 * b + i < w and pic[y, 8 * b + i] and v[i]:
                         own[y, 8 * b + i] = v[i]
         big, painted = (np.pad(p, ((0, 16), (0, 16))) for p in (pic, own))
+        all_four = [np.pad(p, ((0, 16), (0, 16))) for p in pics]
         spots, new = [], []
         for y in range(1, h, 16):
             for x in range(1, w, 16):
                 p, q = big[y:y + 16, x:x + 16], painted[y:y + 16, x:x + 16]
-                if not p.any():
+                four = [v[y:y + 16, x:x + 16] for v in all_four]
+                if not any(v.any() for v in four):
                     continue
-                key, data = (kind, p.tobytes()), bytes((q[:, ::2] << 4 | q[:, 1::2]).ravel())
+                key, data = (kind, b''.join(v.tobytes() for v in four)), bytes((q[:, ::2] << 4 | q[:, 1::2]).ravel())
                 if key not in self.key:
                     self.key[key] = len(self.patterns)
                     self.owner[key] = name
@@ -268,24 +302,24 @@ class Art:
         return bytes(out)
 
 
-def recipe(art, outline=True):
+def recipe(art):
     """The same planes and patterns as steps for the start-up (startpics.py). A picture alone is dressed where it is read; only those that
     stand in a group or in front of a bar leave their planes behind, and of a group only what is no other figure's is worked out."""
     r = startpics.Recipe()
-    line = OUTLINE if outline else 0
+    line = OUTLINE if art.outline else BODY     # the black dots the build adds where an edge has no line
     r.dest(PAT_PAGE // 2)
 
     def quick(q):                               # 1 paper, 2 ink, 4 nothing: an edge of paper has a line beside it
         q.near(4, 6, 8)                         # paper at the edge: not shown
         q.near(12, 0xFF & ~2, 64)               # not-address: a line at the edge
-        q.map({1: BODY, 2: INSIDE, 66: line}, 0)
+        q.map({1: BODY, 2: INSIDE, 66: OUTLINE}, 0)
 
     def dressed(q):                             # and where some edge has none
         q.near(4, 6, 8)                         # paper at the edge
         q.near(2, 6, 16)                        # paper beside a line
         q.map({9: 32, 17: 1, 25: 4})            # an edge with no line, inside, not shown
         q.near(4, 0xFF & ~2, 64)                # not-address: a line at the edge
-        q.map({1: BODY, 2: INSIDE, 32: line, 66: line}, 0)
+        q.map({1: BODY, 2: INSIDE, 32: line, 66: OUTLINE}, 0)
 
     def paint(name, sx=0, sy=0, w=128, h=128):
         rows = [(8 * b - sx, y - sy, v) for (nm, y, b), v in art.cmap.items() if nm == name and any(v)]
@@ -301,12 +335,17 @@ def recipe(art, outline=True):
             cw, ch, data, mask = art.cells[n]
             r.size(w, h)
             for bit, have, invert in ((2, data, False), (1, mask, True)):
-                ats = [(a, 1 + c % cw * 8, 1 + c // cw * 8, 0xFF) for c, a in enumerate(have) if a is not None]
+                ats = [(a, 1 + c % cw * 8, 1 + c // cw * 8, 0xFF) for c, a in enumerate(have)
+                       if a is not None and c not in art.flaws.get(n, ())]
                 if ats:
                     r.read(bit, ats[0][0], 1, 8, x=ats[0][1], y=ats[0][2], invert=invert, again=ats[1:])
             for c in range(cw * ch):
-                if data[c] is not None and mask[c] is None:
+                if data[c] is not None and mask[c] is None and c not in art.flaws.get(n, ()):
                     r.box(1 + c % cw * 8, 1 + c // cw * 8, 8, 8, 1)
+            for c in art.flaws.get(n, ()):      # the same steps in every build; without the flaw they set no bit
+                x, y = 1 + c % cw * 8, 1 + c // cw * 8
+                r.read(2 if art.keep else 0, data[c], 1, 8, x=x, y=y)
+                r.box(x, y, 8, 8, 1 if art.keep else 0)
             r.piece('body', lambda q: q.map({0: 4, 3: 2}))
             if n in art.plane_at:
                 for k, bit in enumerate((3, 2)):
@@ -369,10 +408,12 @@ class Patch:
     tail_addr = 0x5DD8                  # not-address: zeros between the start's jump and the stack, never used
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin
 
-    def __init__(self, prof=None, cmap=None, poke=None, unhook=()):
-        """poke: {label or (label, offset) or 'palette': bytes} for a broken build; unhook: places left as the game's."""
+    def __init__(self, prof=None, cmap=None, poke=None, unhook=(), keep=False, outline=True):
+        """poke: {label or (label, offset) or 'palette': bytes} for a broken build; unhook: places left as the game's; keep: the
+        original's drawing flaw stays (an option); outline False: the option without the black dots the build adds."""
         from .build import rom48
         self.prof, self.cmap, self.poke = prof or load_profile(), cmap, dict(poke or {})
+        self.keep, self.outline = keep, outline
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, setup = (bytearray.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
@@ -407,8 +448,10 @@ class Patch:
         self.extra_banks, self.pages, self.art = {}, {}, None
 
     def set_art(self, ram):
-        self.art = art = Art(lambda a: ram[a - RAM], self.prof, self.cmap)
-        self.pages = {HOOK_PAGE: self.code.ljust(PAGE, b'\0'), LIST_PAGE: art.lists.ljust(PAGE, b'\0')}
+        self.art = art = Art(lambda a: ram[a - RAM], self.prof, self.cmap, self.keep, self.outline)
+        hook = bytearray(self.code.ljust(PAGE, b'\0'))
+        hook[FLAG_KEEP], hook[FLAG_BARE] = self.keep, not self.outline      # which build this is: recolour() reads them
+        self.pages = {HOOK_PAGE: bytes(hook), LIST_PAGE: art.lists.ljust(PAGE, b'\0')}
         if len(art.patterns) > self.syms['SLOTKEY'] - self.syms['KEYSLOT']:
             raise ValueError('too many patterns: %d' % len(art.patterns))
         if len(art.plane_data) > PAGE * (PAT_PAGE - PLANE_PAGE):
@@ -484,8 +527,9 @@ def colour_identity(peek):
 def _build_of(nex, cmap=None):
     from .recolour import banks
     have = banks(nex)
-    ram, p = have[5] + have[2] + have[0], Patch(cmap=cmap)
-    if have.get(HOOK_PAGE // 2, b'')[:64] != p.code[:64]:
+    ram, hook = have[5] + have[2] + have[0], have.get(HOOK_PAGE // 2, b'').ljust(PAGE, b'\0')
+    p = Patch(cmap=cmap, keep=bool(hook[FLAG_KEEP]), outline=not hook[FLAG_BARE])
+    if hook[:64] != p.code[:64]:
         raise ValueError('not a Rampage sprite build of this version')
     p.set_art(ram)
     return p
@@ -524,8 +568,8 @@ def look_pictures(snapshot):
             z = slice(y, y + b.shape[0]), slice(x, x + b.shape[1])
             body[z] |= b
             ink[z] = (ink[z] & ~b) | i
-        if not inks:
-            out.append((name, dots(ink), dots((pic > 0) & (pic != OUTLINE)), dots(ink), dots(body)))
+        if not inks:        # the build's line is the artist's own, the mask all the original's mask clears, his ring with it
+            out.append((name, dots(ink), dots((pic > 0) & (pic != OUTLINE)), dots(pic == OUTLINE), dots(body)))
     return out
 
 
@@ -535,9 +579,11 @@ def build(z80, out, name, say=print):
     import copy
     from . import z80tonex as zt
     from .nextboot import check
-    good, patch = True, None
+    good, built = True, None
     cmap = colour_map()
-    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap))):
+    for label, tail, patch in (('Plain', '', tailplace.PlainAltrom(keep_printer_buffer=True)), ('Sprites', '_sprites', Patch(cmap=cmap)),
+                               (figoutline.MENU, '_nooutline', Patch(cmap=cmap, outline=False)),
+                               (LEG_MENU, '_ralphleg', Patch(cmap=cmap, keep=True))):
         if label == 'Plain':
             patch.tail_addr = Patch.tail_addr
         path = os.path.join(out, name + tail + '.nex')
@@ -548,11 +594,17 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         good = good and not bad
-        if label == 'Sprites':
+        if label != 'Plain':
             same, told = startpics.line(path)
             say(told)
             good = good and same
-    return good, patch
+        if label == 'Sprites':
+            built = patch
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        toggles = figoutline.toggle(name + '_nooutline.nex')
+        toggles[LEG_MENU] = {'logic': False, 'what': LEG_WHAT, 'default': name + '_ralphleg.nex', 'loading': None, 'colours': {}}
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    return good, built
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -572,5 +624,60 @@ def hook_times(checker):
 
 
 def auto(a, z80, name, out, say):
-    from . import rampage_check
-    return rampage_check.auto(a, z80, name, out, say)
+    """Build and prove (nexclash.py)"""
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
+    from . import rampage_check as ck
+    say('Game      : %s' % name)
+    say('Engine    : %s (the game\'s own screen; every figure a sprite, its pictures made at start-up)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d in %d patterns' % (len(patch.art.at), len(patch.art.patterns)))
+    quick = getattr(a, 'quick', None)
+    quick = quick and max(quick, ck.SHORTEST)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
+        last = ck.verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['sprite layers compared'] or not c['draws']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, last.seen, declared='')
+        if last.seen.without or not last.seen.figures:
+            fails['figures without a sprite'] = last.seen.without
+        looks = lookcheck.own(runchecks.RUN, last.own, source='screen')
+        if last.own.wrong or not last.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        u = ck.unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d cases, %d sprite layers, every picture and group both ways at every edge -> %s' % (
+            u['unit cases'], u['layers'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Verify    : %s  %d frames; %s; %d sprite layers, %d dots; most figures %d, sprites %d, on a line %d, patterns on show %d, loaded at once %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in ck.NAMES.values()),
+            c['sprite layers compared'], c['sprite dots compared'], c['most figures'], c['most sprites'], c['most sprites on a line'],
+            c['most patterns on show'], c['most patterns loaded at once'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            T added, 3.5 MHz: %s; stack %d bytes' % (
+            ', '.join('%s at most %d' % (k, c['T most ' + k]) for k in ck.NAMES.values() if c[k]), c['stack, most bytes']))
+        say('            unlisted pictures: %s' % (sorted(k.split()[-1] for k in c if k.startswith('unlisted picture')) or 'none'))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(ck.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i:
+            outcomes = {}
+            for n, p in ck.negative_patches(z80):
+                bad = sorted(k for k in ck.unit_tests(p, states, enough=3) if k.endswith('!'))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            left = c['the plotter still writes the buffer!']
+            ok = visiblecheck.report(runchecks.RUN, ck.VIS_METHOD, c['draws'], left, c['draws that would show']).get('status') != 'fail' and ok
+        if not i:                       # the two options, each the build of its own data
+            for menu, kw in ((figoutline.MENU, dict(outline=False)), (LEG_MENU, dict(keep=True))):
+                u = ck.unit_tests(ck.applied(Patch(cmap=colour_map(), **kw), z80), states)
+                wrong = {k: v for k, v in u.items() if k.endswith('!')}
+                say('Option    : %s: %d cases, %d sprite layers -> %s' % (menu, u['unit cases'], u['layers'], wrong or 'PASS'))
+                ok = ok and not wrong
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

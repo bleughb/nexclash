@@ -3,10 +3,9 @@ registers (R left out: the game has no LD A,R, a run that finds one fails), memo
 layer is compared dot for dot with the figures the ORIGINAL's plotter was given since its buffer was last clean: their dots come from
 the original's own plotter, run over an empty and over a full buffer, never from the build's lists, planes or patterns."""
 import collections
-import json
 import os
 
-from . import hooklib, hwaddr, lookcheck, rampage as G, runchecks, spritecheck, visiblecheck
+from . import hooklib, hwaddr, lookcheck, rampage as G, runchecks, spritecheck
 
 RAM, PAGE, PAT = G.RAM, G.PAGE, G.PAT
 BACK, BACK_END = G.S('local.back'), G.S('local.back') + 6144            # not-address: the bytes of a screen's picture
@@ -212,6 +211,15 @@ class Checker:
             if (ink | clear).sum() != (ink | clear)[z].sum():
                 raise ValueError('picture %d draws outside its box' % n)
             self.shapes[n, turned] = (ink | clear)[z], ink[z]
+            drop = () if self.patch.keep else G.flaws(self.patch.prof).get(n, ())
+            if drop:                        # the original's flaw, left out by the default build
+                body, ink = (v.copy() for v in self.shapes[n, turned])
+                w = G.entry(lambda a: mem[a], n)[0]
+                for c in drop:
+                    col = w - 1 - c % w if turned else c % w
+                    body[c // w * 8:c // w * 8 + 8, 8 * col:8 * col + 8] = False
+                    ink[c // w * 8:c // w * 8 + 8, 8 * col:8 * col + 8] = False
+                self.shapes[n, turned] = body, ink
         return self.shapes[n, turned]
 
     def groups(self):
@@ -255,7 +263,9 @@ class Checker:
                 keep = body & ~gone
                 out[keep & ~ink] = colour
                 out[keep & ink] = 256 + G.SHADE[G.COLOUR[kind]]
-                out[(ink & beside(~body | gone)) | (rim & ~gone)] = 256
+                out[ink & beside(~body | gone)] = 256
+                if self.patch.outline:          # the option leaves the edge with no line as body
+                    out[rim & ~gone] = 256
             for i, b in enumerate(bar or ()):
                 if b:
                     z = slice(None), slice(8 + 8 * i, 16 + 8 * i)
@@ -579,60 +589,5 @@ def negative_patches(z80):
     return out
 
 
-# ---- auto ------------------------------------------------------------------------------------------------------------------
-
 SHORTEST = 4600                 # not-address: frames: play begins at 2,242
 VIS_METHOD = 'figure dots in the game\'s back buffer at every draw: how many the build leaves there, the original beside it'
-
-
-def auto(a, z80, name, out, say):
-    say('Game      : %s' % name)
-    say('Engine    : %s (the game\'s own screen; every figure a sprite, its pictures made at start-up)' % G.GAME)
-    ok, patch = G.build(z80, out, name, say)
-    say('Pictures  : %d in %d patterns' % (len(patch.art.at), len(patch.art.patterns)))
-    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex'}, f, indent=1)
-    quick = getattr(a, 'quick', None)
-    quick = quick and max(quick, SHORTEST)
-    for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=2)
-        last = verify.last
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        if not c['sprite layers compared'] or not c['draws']:
-            fails['nothing checked'] = 1
-        text = spritecheck.report(runchecks.RUN, last.seen, declared='')
-        if last.seen.without or not last.seen.figures:
-            fails['figures without a sprite'] = last.seen.without
-        looks = lookcheck.own(runchecks.RUN, last.own, source='screen')
-        if last.own.wrong or not last.own.figures:
-            fails['a figure is not drawn as the original draws it'] = 1
-        u = unit_tests(patch, states)
-        fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        say('Unit      : %d cases, %d sprite layers, every picture and group both ways at every edge -> %s' % (
-            u['unit cases'], u['layers'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
-        say('Verify    : %s  %d frames; %s; %d sprite layers, %d dots; most figures %d, sprites %d, on a line %d, patterns on show %d, loaded at once %d; %s -> %s' % (
-            os.path.basename(str(r)), c['frames'], ', '.join('%d %s' % (c[k], k) for k in NAMES.values()),
-            c['sprite layers compared'], c['sprite dots compared'], c['most figures'], c['most sprites'], c['most sprites on a line'],
-            c['most patterns on show'], c['most patterns loaded at once'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            T added, 3.5 MHz: %s; stack %d bytes' % (
-            ', '.join('%s at most %d' % (k, c['T most ' + k]) for k in NAMES.values() if c[k]), c['stack, most bytes']))
-        say('            unlisted pictures: %s' % (sorted(k.split()[-1] for k in c if k.startswith('unlisted picture')) or 'none'))
-        say('            ' + looks)
-        for k, v in list(ex.items()) + list(UNIT_EX.items()):
-            say('            %s: %s' % (k, str(v)[:300]))
-        if not i:
-            outcomes = {}
-            for n, p in negative_patches(z80):
-                bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
-                outcomes[n] = bool(bad)
-                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
-            runchecks.negatives(runchecks.RUN, outcomes)
-            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
-            ok = ok and all(outcomes.values())
-            left = c['the plotter still writes the buffer!']
-            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['draws'], left, c['draws that would show']).get('status') != 'fail' and ok
-        ok = ok and not fails
-    if not a.rzx:
-        say('Verify    : no recording: build only')
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
-    return ok
