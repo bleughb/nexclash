@@ -41,8 +41,8 @@ RINGED = ('kind5',)             # a row of paper stands outside the artist's bla
 # site, entry, name
 HOOKS = (('player.draw', 'st_player', 'player draws'), ('enemy.draw', 'st_enemy', 'enemy draws'), ('shot.draw', 'st_shot', 'shots'),
          ('frame.commit', 'st_commit', 'passes'), ('map.drawn', 'st_map', 'map walks')) + tuple(
-             (n, 'st_gen', 'draws shown' if n in ('pause.drawn', 'ending.drawn', 'ending.shown', 'sinking.drawn') else 'clears')
-             for n in ('pause.drawn', 'ending.drawn', 'ending.shown', 'sinking.drawn', 'ending.window', 'screen.clear', 'window.open',
+             (n, 'st_gen', 'texts of the end' if n == 'over.text' else 'draws shown' if n in ('pause.drawn', 'ending.drawn', 'ending.shown', 'sinking.drawn') else 'clears')
+             for n in ('pause.drawn', 'ending.drawn', 'ending.shown', 'sinking.drawn', 'over.text', 'ending.window', 'screen.clear', 'window.open',
                        'colours.clear', 'title.panel', 'change.right', 'change.left'))
 SITE = {S('local.' + n): (n, name) for n, _e, name in HOOKS}
 

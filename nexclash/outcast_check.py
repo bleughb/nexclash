@@ -12,6 +12,7 @@ PCS = tuple(AT.values())
 NAMES = tuple(dict.fromkeys(n for _s, _e, n in G.HOOKS))
 SCREEN, SCREEN_END = hwaddr.SCREEN, hwaddr.SCREEN + 6912        # not-address: a screen with its colours
 DOTS_END = hwaddr.SCREEN + 6144                                 # not-address: the bytes of a screen's picture
+SKY = 48                        # not-address: lines of the sky, where the last text is printed
 STACK_MAX = 64                  # not-address: bytes below the game's SP nothing lives in
 FAST = 6.75                     # 28 MHz over 3.5 with the memory's waits, the slower core's
 DMA_T = 5                       # clocks of the DMA a byte
@@ -159,6 +160,7 @@ class Checker:
         self.states, self.kept, self.collect, self.frame = [], collections.Counter(), collect, 0
         self.seen, self.own = spritecheck.Passes(), lookcheck.Own()
         self.shapes, self.passes, self.cost, self.figs, self.nested, self.fast = {}, [], [0, 0], [], 0, False
+        self.last = []
         self.site = {AT[n]: n for n in AT}
         self.name = {AT[n]: t for n, _e, t in G.HOOKS}
         self.stub = bytes(patch.stub)
@@ -403,17 +405,21 @@ class Checker:
             m[:RAM] = self.rom
         if not draws:
             if name == 'clears':
-                self.figs = []
+                self.figs = self.last = []
                 if nx.sprites():
                     self.fail('sprites left after a clear', (site, len(nx.sprites())))
             else:
+                if site == 'over.text':         # what flies where the text goes is taken away
+                    c['figures left out behind the last text'] += sum(f[2] < SKY for f in self.last)
+                    self.figs = [f for f in self.last if f[2] >= SKY]
                 self.compare()
-                self.figs = []
+                self.last, self.figs = self.figs, []
             c['most pictures loaded at once'] = max(c['most pictures loaded at once'], self.cost[1])
             if name != 'clears':
                 if abs(self.cost[0]) > SLACK and not self.fast:
                     self.fail('a pass takes another time than the original\'s', (site, round(self.cost[0])))
-                self.passes.append((self.frame, round(self.cost[0])))
+                if not self.fast:
+                    self.passes.append((self.frame, round(self.cost[0])))
                 self.fast = False
                 self.cost[0] = 0                # what a clear costs is paid back by the next pass
             self.cost[1] = 0
@@ -536,9 +542,14 @@ def unit_tests(patch, states=(), enough=None):
                 sc.draw(20, 88, 80, 2 + s, speed=s)
                 sc.draw(48 + s, 160, 90, speed=s)
                 sc.show(speed=s)
-                if site != 'map.drawn':                 # it draws the player itself
+                if site == 'over.text':
+                    sc.draw(8, 24, 20, 1)
+                    sc.draw(20, 120, 40, 2)
+                    sc.draw(30, 200, 88, 3)
+                    sc.show(speed=s)
+                elif site != 'map.drawn':               # it draws the player itself
                     sc.draw(s, 48, 80)
-                sc.go(site, speed=s)
+                sc.go(site, ix=G.S('local.text.over'), speed=s)
                 chk.nested = 0
                 sc.show()
         for n, (_name, what, _a, h) in enumerate(G.PICTURES):
@@ -613,6 +624,7 @@ NEGATIVES = (('IX is lost', _code('hk_enemy.neg_ix', b'\xe5\0')),
              ('a rising figure is shown whole', _code('upload.neg_cut', b'\0\0')),
              ('a new picture is not loaded', _code('put_body.neg_upload', b'\0\0\0')),
              ('sprites no longer used stay', _code('commit.neg_hide', b'\xaf\x37')),
+             ('a bird stands before the last text', _code('hide_sky.neg_sky', b'\0\0\0\0')),
              ('the speed is not given back', dict(poke={('stub', int(Y['neg_speed'], 16) - G.S('local.scratch.stub')): b'\x3e\x03\0'})),
              ('an enemy\'s colour is another', dict(poke={'palette': {0x51: 0x16}}))) + tuple(
                  ('no hook at %s' % n, dict(unhook=(n,))) for n, _e, _t in G.HOOKS)

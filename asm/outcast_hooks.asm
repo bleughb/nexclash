@@ -147,9 +147,14 @@ hk_gen:
         push bc
         or a
         jr z,.com
+        cp 2
+        jr z,.sky
         xor a
         ld (nspr),a
 .com:   call commit
+        jr .shown
+.sky:   call hide_sky
+.shown:
         pop bc
         pop af
         push af
@@ -165,7 +170,42 @@ hk_gen:
         pop bc
         ld sp,(sv_sp)
         jp out_gen
-; the return address, 1 = hide all, the displaced bytes, what to add to the entry value for R
+; the text of the game's end is printed into the sky: figures that fly there go, or they would cover its letters
+hide_sky:
+        ld a,(prev)
+        or a
+        ret z
+        ld b,a
+        ld c,0
+        ld hl,shadow + 1
+.l:     inc hl                  ; a shot is one sprite, a body four
+        ld a,(hl)
+        dec hl
+        and 0xF0
+        cp 0x60
+        ld d,1
+        jr z,.k
+        ld d,4
+.k:     ld a,(hl)
+        cp 32 + 48              ; the first line below the text: the whole figure goes by its top
+        sbc a,a
+        ld e,a
+.s:     ld a,e
+        or a
+        jr z,.n
+        ld a,c
+        nextreg 0x34,a
+.neg_sky: nextreg 0x38,0
+.n:     inc c
+        add hl,5
+        dec b
+        dec d
+        jr nz,.s
+        ld a,b
+        or a
+        jr nz,.l
+        ret
+; the return address, 1 = hide all, 2 = hide those in the sky, the displaced bytes, what to add to the entry value for R
         MACRO ROW at,hide,b0,b1,b2,adj
         dw at + 3
         db hide,b0,b1,b2,adj
@@ -177,6 +217,7 @@ sites:
         ROW SITE_LOCAL_ENDING_SHOWN,0,0x21,0x00,0x0A,-7&0xFF
         ROW SITE_LOCAL_SINKING_DRAWN,0,0x21,0x04,0x06,-7&0xFF
         ROW SITE_LOCAL_MAP_DRAWN,0,0x00,0x00,0x00,-10&0xFF
+        ROW SITE_LOCAL_OVER_TEXT,2,0xCD,0x8E,0xC5,-7&0xFF
         ROW SITE_LOCAL_SCREEN_CLEAR,1,0x21,0x00,0x40,-7&0xFF
         ROW SITE_LOCAL_WINDOW_OPEN,1,0x21,0x00,0x58,-7&0xFF
         ROW SITE_LOCAL_COLOURS_CLEAR,1,0x21,0x00,0x58,-7&0xFF

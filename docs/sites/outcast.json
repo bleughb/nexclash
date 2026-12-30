@@ -75,6 +75,13 @@
    "note": "the walk on the travel map: CALL the player's draw. Patched: CALL st_map"
   },
   {
+   "name": "local.over.text",
+   "addr": "0xDFB1",
+   "bytes": "cd8ec53a70e806004f",
+   "mask": "ffffffffffffffffff",
+   "note": "the text at the end of a game goes into the sky, IX its first byte. Patched: CALL st_gen"
+  },
+  {
    "name": "local.screen.clear",
    "addr": "0xC574",
    "bytes": "210040541e0101ff17",
@@ -157,6 +164,12 @@
    "bytes": "472180ac0411c00019",
    "mask": "ffffffffffffffffff",
    "note": "turns a player picture left to right in place"
+  },
+  {
+   "name": "local.text.over",
+   "kind": "value",
+   "value": "0x7F45",
+   "note": "the text GAME OVER"
   },
   {
    "name": "local.records.enemy",
