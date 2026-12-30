@@ -97,7 +97,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Event game over: a clear, then the text: no sprite.
 - Later parts: held: the maps of all 15 zones are in the 128K's RAM (swapped in at 0x5D5C); all 15 zones and the map changes run in the simulator, nothing loads
 - Pace start: 104-109:SPACE; 248-253:SPACE; 400-430:SPACE; 470-480:P
-- Pace keys: SPACE
+- Pace keys: P/6:90
 - Pace pass: 0x79A5
 - Pace measured (JNext, 1,049 frames): 1.0000, worst third 0.9974, slowest stretch 0.9712. Steering keys at random crash the car after 10 to 19 passes, too few to measure: one turn, then SPACE alone
 - Look frames: 300: the random numbers (0x995F) read R and step with every pass, so plain and sprite build part when their keys come at other passes
