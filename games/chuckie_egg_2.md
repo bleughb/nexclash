@@ -75,6 +75,7 @@ Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board.
 - Not proven: that no other code reads the colour cells (the hit test reads dots); the whole recording; an emulator; the hardware.
 
 ## Lessons
+- [local: at the rebuild of every game with start-up pictures; cost 1 look; the option's file had other bytes than its record] process: when the shared maker of start-up pictures changes, rebuild every game that uses it, options too, before the merge: a sample had left this one out.
 - [local: the draw's colour-cell loop 0x807A as the only draw hook] worked: one hook takes the picture and leaves the ink out; R needs the loop's fetches by the record's rows and width (hlib_r_add).
 - [local: cells alike in ink and paper keep the game's write] worked: the game hides its black bats on black that way; writing those cells keeps them hidden and samples nothing.
 - [local: a hole in ROM for the hooks' entries] failed: the 128K's ROM 1 has code at 0x386E up, which its IM 1 routine calls; the entries stand in the game's unused memory instead.
