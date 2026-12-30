@@ -391,6 +391,12 @@ def saved(c_, m):
     return saveblocks.overlaps(found, ranges)[:8] if found else []
 
 
+def step_rough(d, plant):
+    """The step speed on the busiest passes alone: a minute, for a design at its start"""
+    from . import designstep_speed
+    designstep_speed.run(d, plant, rough=True)
+
+
 def step_find(d, plant, least=60):
     """Unused stretches of 60 bytes and more: over the recordings and 20 runs with random keys."""
     use = np.zeros(sim.SIZE, bool)
