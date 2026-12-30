@@ -35,14 +35,14 @@ T_IDX   EQU 0x8C00                              ; not-address: by an address' hi
 T_PIC   EQU 0x8E00                              ; not-address: a picture: address, bytes a row, rows, colour sets, its places (2), 0
 T_LOC   EQU 0x9200                              ; not-address: a place: page, address at slot 4, 0
 T_CNT   EQU 0x9700                              ; not-address: 3, 2, 1, GO: page, address, bytes a row, rows, x (2), y
-marklist EQU 0x9800                             ; not-address: the marks on the ground, noted in play: row, column, byte; 0xFF the end
+marklist EQU 0x9800                             ; not-address: the marks on the ground, noted in play: row (+ 0x80: a dash), x; 0xFF the end
 VIEWGLY EQU 0x9000                              ; not-address: the view's letters in PG_HUD + 1
 ; the colours of the ground (palette numbers)
 C_ROAD  EQU 240                                 ; light, dark
 C_KERB  EQU 242                                 ; light, dark, the outer edge
 C_LEFT  EQU 245                                 ; light, dark
 C_RIGHT EQU 247                                 ; light, dark
-C_MARK  EQU 249                                 ; the marks; + 1 on the left in the last stage
+C_MARK  EQU 249                                 ; the marks; + 1 on the water in the last stage
 C_PLATE EQU 224                                 ; the dark cell behind the letters of the lap table; the letters are 225 to 239
 ICE     EQU 44                                  ; glyphs: 0 to 43 in gold, the same in ice, 88 the large digits, four cells each
 BIG     EQU 88
@@ -56,7 +56,7 @@ GLYPH_COST EQU 14
 ISR_COST   EQU 17
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
 MAXTEXT    EQU 48                               ; letters over the view (32)
-MAXMARK    EQU 400                              ; bytes with marks (342)
+MARKS_T    EQU 250                              ; the game's marks: T that do not go by the list
 COPY_T     EQU 67471 + 11400                    ; the game's copy in T, with what the screen's memory makes it wait (measured), and more for each row above 64
 COPY_ROW   EQU 623
 COPY_8     EQU 29
@@ -713,20 +713,29 @@ dmf:    db 0x7D
         dw 0
         db 0xCF,0x87
 
-; ---- the marks on the ground: a dot of the game's where the ground is
-marks:  nextreg 0x54,PG_TAB
-        ld hl,marklist
+; ---- the marks on the ground, from marklist: a dot, or a dash of eight, wherever there is no kerb
+marks:  ld a,(v_stage)
+        cp 2                                    ; stages 3 and 5
+        jr z,.go
+        cp 4
+        ret nz
+.go:    nextreg 0x54,PG_TAB
+        ld a,(v_dst)
+        add a,3
+        ld (.dst + 1),a
+        ld bc,marklist
         ld a,0xFF
         ld (.pg + 1),a
-.m:     ld a,(hl)                               ; the row from 112
+.m:     ld a,(bc)                               ; bit 7 a dash; the row from 112
         cp 0xFF
         ret z
-        inc hl
-        ld c,(hl)                               ; the column
-        inc hl
-        ld b,(hl)                               ; the dots
-        inc hl
-        push hl
+        ld l,a
+        inc c                                   ; (two bytes a mark, from an even address)
+        ld a,(bc)
+        ld e,a                                  ; x
+        inc bc
+        ld a,l
+        and 0x7F
         add a,HORIZON - 96
         ld h,a
         and 0x1F
@@ -736,42 +745,57 @@ marks:  nextreg 0x54,PG_TAB
         swapnib
         rrca
         and 7
-        ld hl,v_dst
-        add a,(hl)
-        add a,3
+.dst:   add a,0
 .pg:    cp 0
         jr z,.same
         ld (.pg + 1),a
         nextreg 0x56,a
-.same:  ld a,c
-        add a,a
-        add a,a
-        add a,a
-        ld e,a
-        ld a,(v_stage)
-        cp SKIES - 1
-        ld l,C_MARK
-        ld h,l
-        jr nz,.b
-        inc h                                   ; the sea's
-.b:     sla b
-        jr nc,.n
-        ld a,(de)
-        cp C_LEFT
-        jr c,.n
-        cp C_RIGHT
-        ld a,h
-        jr c,.put
-        ld a,(de)
-        cp C_RIGHT + 2
-        jr nc,.n
-        ld a,l
-.put:   ld (de),a
-.n:     inc e
-        inc b
-        djnz .b
-        pop hl
+.same:  bit 7,l
+        jr nz,.dash
+        ld h,1
+        call .dots
         jr .m
+.dash:  ld a,e
+        cp 249
+        jr nc,.edge
+        add a,7                                 ; all of it on the left ground when its last dot is
+        ld l,a
+        ld h,d
+        ld a,(hl)
+        sub C_LEFT
+        cp 2
+        jr nc,.by
+        ld l,e
+        ld a,C_MARK + 1
+        DUP 7
+        ld (hl),a
+        inc l
+        EDUP
+        ld (hl),a
+        jr .m
+.edge:  ld a,e
+        neg                                     ; what is left of the row
+        ld h,a
+        jr .each
+.by:    ld h,8
+.each:  call .dots
+        jr .m
+; .dots: H of them from DE. AF, HL, E lost
+.dots:  ld a,(de)
+        cp C_MARK                               ; marked already
+        jr nc,.no
+        sub C_KERB
+        cp 3
+        jr c,.no
+        sub C_LEFT - C_KERB
+        cp 2                                    ; carry: on the left ground
+        ld a,C_MARK
+        adc a,0
+        ld (de),a
+.no:    inc e
+        dec h
+        jr nz,.dots
+        ret
 
 ; ---- the objects, the farthest first
 objects:
@@ -1512,18 +1536,18 @@ cell:   ld e,a
         ret
 
 ; ---- the road of this update: CALL h_road stands for the CALL of the marks, the last of it
-h_road: call SITE_LOCAL_MARKS_ENTRY
+h_road: ld a,(v_on)
+        or a
+        jp z,SITE_LOCAL_MARKS_ENTRY
         push af
         push bc
         push de
         push hl
         push ix
         push iy
-        ld a,(v_on)
-        or a
-        jr z,.out
         SPEED_IN
         call hlib_debt_open
+        call begin
         call road
         call find_marks
         ld a,ROAD_COST
@@ -1531,7 +1555,7 @@ h_road: call SITE_LOCAL_MARKS_ENTRY
         SPEED_OUT
         xor a
         ld (v_busy),a
-.out:   pop iy
+        pop iy
         pop ix
         pop hl
         pop de
@@ -2084,58 +2108,338 @@ step:   bit 7,h
         ld l,a
         ret
 
-; find_marks: what the game drew on the ground (stages 3 and 5): the bytes of its buffer that are not empty
+; find_marks: the game's marks on the ground (stages 3 and 5), in the place of its own routine: the same dots into its picture, the same
+; variables behind it, the places into marklist, and the T it takes for them added to v_owed. A distance at a time from the nearest: how many
+; go by its scale, each at a random place on a line around the road's middle. Stage 3: a dot on the road's inner half. Stage 5: a dot on the
+; road left of that, a dash of eight left of the road
 find_marks:
-        nextreg 0x54,PG_TAB
-        call .all
-        nextreg 0x54,GAME4
-        ret
-.all:   ld hl,marklist
-        ld (hl),0xFF
+        ld de,58                                ; T of the routine left at once
+        ld c,0
         ld a,(STAGE)
         cp 2
+        ld hl,.low3
+        ld ix,.mid3
         jr z,.go
         cp 4
-        ret nz
-.go:    ld ix,ROWS + HORIZON * 2
-        ld de,marklist
-        ld c,0                                  ; the row
-.row:   ld l,(ix+0)
-        ld h,(ix+1)
+        jp c,.end
+        ld hl,.low5
+        ld ix,.mid5
+.go:    ld (.jl + 1),hl
+        ld (.jm + 1),ix
+        ld hl,(SITE_LOCAL_ROAD_OFFSET)          ; an instruction and its number
+        ld (SITE_LOCAL_MARKS_OFFSET),hl
+        ld a,(SITE_LOCAL_ROAD_SIDE)
+        ld (SITE_LOCAL_MARKS_SIDE),a
+        ld a,(PL_DIST)                          ; where in the ROM the numbers come from: on with the player
+        add a,a
+        add a,a
+        ld hl,(SITE_LOCAL_MARKS_SEED)
+        add hl,a
+        res 5,h
+        ld (SITE_LOCAL_MARKS_SEED),hl
+        ld (m_ptr),hl
+        ld ix,SITE_LOCAL_ROAD_LIST
+        ld a,(SITE_LOCAL_ROAD_FIRST)
+        ld e,a
+        nextreg 0x54,PG_TAB                     ; the game's page there is done with
+        ld b,0
+.last:  ld a,(ix+1)
+        inc a
+        jr z,.n
+        inc b
+        inc e
         inc ix
-        inc ix
-        ld b,32
-.b:     ld a,(hl)
-        or a
-        jr nz,.one
-.back:  inc hl
-        djnz .b
-        inc c
+        jr .last
+.n:     ld a,e
+        ld (m_row),a
+        ld a,b
+        ld (m_left),a
+        ld d,b                                  ; 60 T for each of the list
+        ld e,60
+        mul d,e
+        add de,MARKS_T
+        ld c,0
+        call owe_add
+        exx                                     ; there: HL the T of a distance, DE its row in the game's picture, BC the list
+        push bc
+        push de
+        push hl
+        ld bc,marklist
+        exx
+.dist:  ld a,(ix-1)
+        sub (ix+0)                              ; how much nearer than the one behind it
+        ld de,134
+        jp z,.time
+        ld c,(ix+0)
+        ld l,c
+        ld h,high SITE_LOCAL_ROAD_SCALE
+        ld e,(hl)
+        cp e                                    ; * 256 / the scale: the lower byte
+        jr c,.q
+.r:     sub e
+        cp e
+        jr nc,.r
+.q:     ld b,8
+.q1:    sla l
+        add a,a                                 ; as in the game's division a bit that falls out here is lost
+        cp e
+        jr c,.q3
+        sub e
+        inc l
+.q3:    djnz .q1
+        ld a,l
+        inc a
+        srl a
+        inc a
+        ld (m_dots),a
+        ld a,(m_row)
+        add a,a
+        ld hl,ROWS + HORIZON * 2
+        add hl,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (SITE_LOCAL_MARKS_ROW),de
+        push de
+        exx
+        pop de
+        ld a,b                                  ; the list is full: these over the last ones
+        cp high marklist + 6
+        jr c,.fit
+        ld bc,marklist + 0x600
+.fit:   exx
+        ; the road there: its middle, and a quarter of it to both sides
         ld a,c
-        cp 80
-        jr nz,.row
-.end:   ld a,0xFF
-        ld (de),a
-        ret
-.one:   push hl
-        ld hl,marklist + (MAXMARK - 1) * 3
-        or a
-        sbc hl,de
-        pop hl
-        jr c,.end
+        or low SITE_LOCAL_ROAD_HALF
+        ld l,a
+        ld h,high SITE_LOCAL_ROAD_HALF
+        ld a,(hl)
+        ld (SITE_LOCAL_MARKS_HALF),a
+        srl a
+        ld b,a
+        ld h,high SITE_LOCAL_ROAD_CURVE
+        ld a,(hl)
+        ld l,c
+        ld h,high SITE_LOCAL_ROAD_SCALE
+        ld l,(hl)
+        ld de,1574
+        cp 0xFF
+        jr z,.none
+        ld h,a
+        ld de,(SITE_LOCAL_MARKS_OFFSET)         ; E: ADD or SUB, D the number
+        ld a,e
+        cp 0xC6
+        ld a,h
+        jr nz,.sub
+        add a,d
+        jr .sum
+.sub:   sub d
+.sum:   ld c,0
+        jr nc,.pos
+        bit 7,a
+        ld de,1613
+        jr z,.none
+        neg
+        inc c
+.pos:   ld d,a
+        ld e,l
+        mul d,e
         ex de,hl
-        ld (hl),c
-        inc hl
-        push af
-        ld a,32
+        add hl,hl
+        add hl,hl
+        bit 7,h
+        ld de,1974
+        jr nz,.none
+        ld a,(SITE_LOCAL_MARKS_SIDE)            ; JR NZ or JR Z
+        and 8
+        rrca
+        rrca
+        rrca
+        xor c
+        ld a,h
+        jr z,.right
+        neg
+.right: add a,0x80
+        ld (SITE_LOCAL_MARKS_MIDDLE),a
+        ld c,a
+        ld de,0x00FF
         sub b
+        jr c,.l
+        ld d,a
+.l:     add a,b
+        add a,b
+        jr c,.h
+        ld e,a
+.h:     exx
+        ld hl,1998
+        exx
+        jr .dots
+.none:  push de                                 ; no road is seen there: all dashes, or nothing
+        exx
+        pop hl
+        exx
+        ld a,(SITE_LOCAL_MARKS_MIDDLE)
+        ld c,a
+        ld a,(SITE_LOCAL_VAR_WAY)
+        and a
+        ld a,0xFF
+        jr z,.w
+        inc a
+.w:     ld d,a
+        ld e,a
+.dots:  ld a,d
+        ld (SITE_LOCAL_MARKS_LOW),a
+        ld a,e
+        ld (SITE_LOCAL_MARKS_HIGH),a
+        sub d                                   ; stage 5: up to here a dash
+        srl a
+        neg
+        add a,d
+        ld iyl,a
+        ld a,(m_dots)
+        ld b,a
+        ld hl,(m_ptr)
+.dot:   inc hl
+        res 5,h
+        ld a,(hl)
+        xor l
+        add a,c
+        cp d
+.jl:    jp c,.low3
+        cp e
+.jm:    jp c,.mid3
+.nx:    djnz .dot
+.done:  ld (m_ptr),hl
+        ld a,(m_dots)
+        ld d,a
+        ld e,109
+        mul d,e
+        push de
+        exx
+        pop de
+        add hl,de
+        push hl
+        exx
+        pop de
+.time:  ld c,0
+        call owe_add
+        dec ix
+        ld hl,m_row
+        dec (hl)
+        ld hl,m_left
+        dec (hl)
+        jp nz,.dist
+        ld hl,(m_ptr)
+        ld (SITE_LOCAL_MARKS_RANDOM),hl
+        exx
+        ld a,0xFF
+        ld (bc),a
+        pop hl
+        pop de
+        pop bc
+        exx
+        nextreg 0x54,GAME4
+        ret
+.end    EQU owe_add
+.low3:  exx
+        add hl,12
+        exx
+        djnz .dot
+        jp .done
+.mid5:  exx
+        add hl,31
+        exx
+        djnz .dot
+        jp .done
+.low5:  ld iyh,a
+        ld a,iyl
+        cp iyh
+        ld a,iyh
+        jr nc,.dash
+        exx
+        add hl,171
+        jr .plot
+.mid3:  exx
+        add hl,121
+.plot:  push hl
+        ld l,a
+        and 7                                   ; the game's table: nothing at the first dot of a byte, the others one to the left
+        jr z,.none8
+        dec l
+        ld a,(m_row)
+        ld (bc),a
+        inc c
+        ld a,l
+        ld (bc),a
+        inc bc
+        and 7
+        push de
+        ld de,dotbits
+        or e
+        ld e,a
+        ld a,(de)
+        pop de
+        ld h,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 31
+        or e
+        ld l,a
+        ld a,h
+        ld h,d
+        or (hl)
         ld (hl),a
-        inc hl
-        pop af
+.none8: pop hl
+        exx
+        dec b
+        jp nz,.dot
+        jp .done
+.dash:  exx
+        push hl
+        ld l,a
+        ld a,(m_row)
+        or 0x80
+        ld (bc),a
+        inc c
+        ld a,l
+        ld (bc),a
+        inc bc
+        and 7
+        push de
+        ld de,dashbits
+        or e
+        ld e,a
+        ld a,(de)
+        ld h,a
+        ld a,e
+        add a,8
+        ld e,a
+        ld a,(de)
+        ld iyh,a
+        pop de
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 31
+        or e
+        ld l,a
+        ld a,h
+        ld h,d
+        ld (hl),a                               ; over what is there, two bytes; behind the last column as the game does it
+        inc l
+        cpl
         ld (hl),a
-        inc hl
-        ex de,hl
-        jr .back
+        pop hl
+        add hl,185
+        ld a,iyh
+        add hl,a
+        exx
+        dec b
+        jp nz,.dot
+        jp .done
 
 ; ---- the other places
         INCLUDE "enduro_racer_keys.asm"
@@ -2416,7 +2720,10 @@ codes:  db 0xFF,40,39,0xFF,0xFF,0xFF,0xFF,38,0xFF,0xFF,0xFF,0xFF,36,42,35,0xFF  
         db 0,1,2,3,4,5,6,7,8,9,37,0xFF,0xFF,43,0xFF,41                          ; 0 to 9 : = ?
         db 0xFF,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24
         db 25,26,27,28,29,30,31,32,33,34,35,0xFF,0xFF,0xFF,0xFF,0xFF
-        ALIGN 16
+        ALIGN 32
+dotbits: db 0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01
+dashbits: db 0xFF,0x7F,0x3F,0x1F,0x0F,0x07,0x03,0x01
+        db 12,27,52,77,102,127,152,177          ; T of the game's shift, by the dot in the byte
 fills:  db C_ROAD,C_ROAD + 1,0,0,0,C_LEFT,C_LEFT + 1,C_RIGHT,C_RIGHT + 1
         ALIGN 2
 cells:  ds 32 * 6,0xFF                          ; the panel's glyphs
@@ -2475,6 +2782,10 @@ r_r:     dw 0
 r_lx:    dw 0
 r_sl:    dw 0
 r_sr:    dw 0
+m_ptr:   dw 0
+m_row:   db 0
+m_left:  db 0
+m_dots:  db 0
 s_kind:  db 0
 s_dist:  db 0
 s_ent:   dw 0

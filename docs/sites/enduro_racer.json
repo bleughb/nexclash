@@ -74,6 +74,17 @@
   {"name": "local.stack.low", "kind": "value", "value": "0xFF82", "note": "the game's stack is above this"},
   {"name": "local.marks.call", "addr": "0xA691", "bytes": "cd01a33a245efe08", "note": "in the loop: the marks on the ground (stages 3 and 5), the last of the road before the plots"},
   {"name": "local.marks.entry", "addr": "0xA301", "bytes": "3a77915f3a235efe", "note": "the marks on the ground"},
+  {"name": "local.marks.dot", "addr": "0xA424", "bytes": "79e6f81f1f1f21", "note": "a dot at x = C"},
+  {"name": "local.marks.dash", "addr": "0xA3F7", "bytes": "79e6f81f1f1f2a2b", "note": "a dash of eight from x = C"},
+  {"name": "local.marks.offset", "kind": "value", "value": "0xA399", "note": "of the marks' routine: ADD or SUB with its number, put there from local.road.offset"},
+  {"name": "local.marks.side", "kind": "value", "value": "0xA3B4", "note": "of the marks' routine: JR NZ or JR Z, put there from local.road.side"},
+  {"name": "local.marks.seed", "kind": "value", "value": "0xA45B", "note": "of the marks' routine: word: where in the ROM the update before began to read its numbers"},
+  {"name": "local.marks.random", "kind": "value", "value": "0xA3D0", "note": "of the marks' routine: word: where the next number comes from"},
+  {"name": "local.marks.row", "kind": "value", "value": "0xA42B", "note": "of the marks' routine: word: the row in the picture"},
+  {"name": "local.marks.half", "kind": "value", "value": "0xA3BE", "note": "of the marks' routine: half of the road"},
+  {"name": "local.marks.middle", "kind": "value", "value": "0xA3D8", "note": "of the marks' routine: the road's middle"},
+  {"name": "local.marks.low", "kind": "value", "value": "0xA3DD", "note": "of the marks' routine: dots from here"},
+  {"name": "local.marks.high", "kind": "value", "value": "0xA419", "note": "of the marks' routine: to here are on the road's inner half"},
   {"name": "local.glyph.entry", "addr": "0x837C", "bytes": "f5c5d5e521", "note": "a letter: A its code, B column, C row; through the table of the rows, no colours"},
   {"name": "local.big.entry", "addr": "0x8486", "bytes": "47043ef1c60f10fc", "note": "a digit of 16 x 15: A the digit, D column, E row"},
   {"name": "local.wipe.step", "addr": "0x866C", "bytes": "dd2100fe21015811", "note": "the screen is pushed out to the left by 32 steps of 8 dots"},
@@ -88,6 +99,7 @@
   {"name": "local.road.side", "kind": "value", "value": "0x93B7", "note": "JR NZ or JR Z: a road the other way round"},
   {"name": "local.var.countdown", "kind": "value", "value": "0x5E24", "note": "updates to the start: 15 to 12 a 3, 11 to 8 a 2, 7 to 4 a 1, 3 to 1 GO"},
   {"name": "local.var.turn", "kind": "value", "value": "0x5CF4", "note": "how far the backdrop has turned, in dots of 256"},
+  {"name": "local.var.way", "kind": "value", "value": "0x5E2D", "note": "not 0: the road the other way round"},
   {"name": "local.var.top", "kind": "value", "value": "0x916C", "note": "the highest row drawn, of this update and of the one before"}
  ]
 }

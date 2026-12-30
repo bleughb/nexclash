@@ -160,7 +160,7 @@ class Plots(object):
                    S('local.player.bytes'): lambda: self.sim.registers[1] & 0x40 or self.plot('p'), S('local.player.dots'): lambda: self.plot('p'),
                    S('local.extras.dots'): lambda: self.plot('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): lambda: self.plot('s'),
                    S('local.glyph.entry'): self.glyph, S('local.big.entry'): self.big, S('local.stage.call'): self.stage,
-                   START + 3: self.ground}
+                   START + 3: self.ground, S('local.marks.dot'): self.dot, S('local.marks.dash'): self.dash}
 
     def noted(self):
         self.dist = self.sim.registers[0]
@@ -171,12 +171,17 @@ class Plots(object):
     def ground(self):
         m = self.sim.memory
         self.rows = pp.road_rows(m, S)
-        if m[S('local.var.stage')] in (2, 4):
-            for y in range(pp.HORIZON, 192):
-                a = m[er.ROWS + 2 * y] | m[er.ROWS + 1 + 2 * y] << 8
-                for c in range(32):
-                    v = m[a + c]
-                    self.marks += [(y, 8 * c + b) for b in range(8) if v << b & 0x80] if v else []
+
+    def row(self):                                  # IY: the row's place in the table of the rows
+        r = self.sim.registers
+        return ((r[10] << 8 | r[11]) - er.ROWS) // 2
+
+    def dot(self):                                  # the game's table has nothing for the first dot of a byte, and the others one to the left
+        x = self.sim.registers[3]
+        self.marks += [(self.row(), x - 1)] if x & 7 else []
+
+    def dash(self):
+        self.marks += [(self.row(), x) for x in range(self.sim.registers[3], 256)][:8]
 
     def plot(self, who):
         r, m = self.sim.registers, self.sim.memory

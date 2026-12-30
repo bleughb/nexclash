@@ -307,8 +307,8 @@ def scene(art, stage, turn, rows, marks, objects, texts, count):
             if not beach and 0 < x4 < 256:
                 line[x4 - 1] = SHADE
     for y, x in marks:
-        if LEFT <= out[y, x] < RIGHT + 2:
-            out[y, x] = MARK + (beach and out[y, x] < RIGHT)
+        if GROUND <= out[y, x] < KERB or LEFT <= out[y, x] < RIGHT + 2:
+            out[y, x] = MARK + (LEFT <= out[y, x] < RIGHT)
     for k, (dist, kind, rec, a, turned, x, y, h) in sorted(enumerate(objects), key=lambda o: (-2 * min(o[1][0], 126) - (o[1][1] == 4), o[0])):
         at = art.find(a)
         if at is None:
