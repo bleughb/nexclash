@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the screen stays the game's own, sprites stand where its figure drawers would have drawn).
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Sprites for the player, the enemies, birds, bursts and shots; pictures made at start-up.
 
 ## Snapshot and start (0b)
 - 48K, IM 2 with I = 0xFE; the snapshot stands at PC 0xC11E, SP 0xFFF9, interrupts off.
@@ -111,3 +111,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-29 survey and design begun.
 - 2026-12-30 design checked by an independent reader and repaired; engine built; whole recording verified.
 - 2026-12-30 finish: OverSpec and JNext looked at, speed measured, a state taken in play accepted.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
