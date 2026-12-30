@@ -17,7 +17,7 @@ ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 27              # not-address: Next page
 ZEROS, REGS_ROM = 0x3C98, 0x3CCD                        # not-address: zeros of the 128K's ROM 1 from here on; the start-up's registers in them
 KEYPAD = 0x386E                                         # not-address: from here to those zeros ROM 1 has its keypad code, never run here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
-         'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3)}
+         'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3), 'local.pause.call': (0xD4, 't_pause', 3)}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The published POKEs that were seen to work (games/shadow_warriors.md): name -> [(address, original, new)], bank 0 at 0xC000
 CHEATS = {}

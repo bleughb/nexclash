@@ -195,6 +195,27 @@ t_pad:  in a,(0x1F)
         pop de
         pop hl
         ret
+; H is the game's pause and one half of G + H, the cheats menu's keys. H alone pauses as ever; with G too while H is held there is no pause.
+; Until G is seen the menu's hook (in the game's own look at H) is not run: it would open the menu and the game would then stand in its pause
+t_pause: push de
+        ld e,0
+.w:     ld a,0xFD
+        in a,(0xFE)
+        and 0x10
+        jr nz,.n
+        ld e,1
+.n:     ld a,e
+        or a
+        call nz,SITE_LOCAL_PAUSE_KEY
+        ld a,0xBF
+        in a,(0xFE)
+        and 0x10
+        jr z,.w
+        ld a,e
+        pop de
+        or a
+        ret nz
+        jp SITE_LOCAL_PAUSE_WAIT
 rom_end:
 
         ORG 0x0080                              ; not-address: the hooks' page

@@ -64,6 +64,10 @@ class Next(hooklib.NextModel):
             hooklib.NextModel.write_port(self, regs, port, value, *x)
 
     def read_port(self, regs, port):
+        keys = getattr(self, 'keys', None)
+        if keys and port & 1 == 0:                      # one state of the keyboard a read: {half-row address: bits down}; the last stays
+            now = keys[0] if len(keys) == 1 else keys.pop(0)
+            return 0xFF & ~sum(v for row, v in now.items() if not port >> 8 & (row ^ 0xFF))
         return getattr(self, 'pad', 0) if port & 255 == 0x1F else hooklib.NextModel.read_port(self, regs, port)
 
     def layer(self):
@@ -441,6 +445,17 @@ def unit_tests(patch, states, places=None, enough=None):
             c['pad cases'] += 1
             if R[0] != want or list(R[2:8]) != [2, 1, 4, 3, 6, 5] or R[SP] != sp + 8:
                 c['pad!'] += 1
+    # H pauses, H and G do not, whichever comes first; what each state of the keys lasts is in looks at them
+    H, both, G_, no = {0xBF: 16}, {0xBF: 16, 0xFD: 16}, {0xFD: 16}, {}
+    for name, keys, pauses in (('H alone', [H] * 9 + [no], True), ('G joins', [H] * 7 + [both] * 9 + [no], False), ('G first', [both] * 9 + [H] * 5 + [no], False),
+                               ('H let go first', [H] * 4 + [both] * 4 + [G_] * 5 + [no], False), ('a short tap', [H, no], True)):
+        k.next.keys, r[SP] = list(keys), sp
+        m[sp - 0x4000:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
+        R = k.run(y['t_pause'], r, m, {STOP, S('local.pause.wait')})
+        c['pause cases'] += 1
+        if (R[PC] != STOP) != pauses or R[SP] != sp + (0 if pauses else 2) or list(R[2:8]) != list(r[2:8]):
+            c['pause: %s!' % name] += 1
+    k.next.keys = None
     for a, v in list(k.c.items()) + list(k.next.c.items()):
         if a.endswith('!') and 'shown pattern' not in a:
             c[a] += v
@@ -464,4 +479,5 @@ def negative_patches():
             'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),
             'old sprites are not hidden': poke(bytes.fromhex('0e57afed79'), b'\x18', -5),
             'the load forgets nothing': poke(bytes.fromhex('36ff1c10'), b'\x00\x00'),
-            'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'})}
+            'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'}),
+            'G and H pause the game': G.Patch(poke={('t_pause', 12): b'\x00'})}

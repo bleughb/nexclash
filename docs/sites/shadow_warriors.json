@@ -45,6 +45,30 @@
    "note": "end of the key reading, C = left right up down fire; patched: JP"
   },
   {
+   "name": "local.pause.call",
+   "addr": "0xFE74",
+   "bank": 0,
+   "bytes": "d479fe",
+   "mask": "ffffff",
+   "note": "H is down: CALL NC,the pause; patched: CALL NC"
+  },
+  {
+   "name": "local.pause.key",
+   "addr": "0xD158",
+   "bank": 0,
+   "bytes": "3e01c5",
+   "mask": "ffffff",
+   "note": "is H down (NC); called once an update and all through a pause: the place of the cheats menu's hook"
+  },
+  {
+   "name": "local.pause.wait",
+   "addr": "0xFE7E",
+   "bank": 0,
+   "bytes": "cd58d13002",
+   "mask": "ffffffffff",
+   "note": "the pause behind its first letting go of H"
+  },
+  {
    "name": "local.ink.table",
    "addr": "0xF318",
    "bank": 0,
