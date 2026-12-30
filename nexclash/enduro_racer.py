@@ -1387,8 +1387,11 @@ def auto(a, z80, name, out, say):
         build(z80, path, patch=line)
         ok &= told('Painted', path, boot_check(path, z80, line))[1]
         toggles[pp.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='every picture of the race in full colour, from the .nxb beside the patch')
+        moved = at + '_moved.nex'
+        build(z80, moved, patch=Patch((black,), pack=bank, music=off, move=True))
+        ok &= told('Movement', moved, boot_check(moved, z80, Patch((black,), pack=bank, music=off, move=True)))[1]
         if music:
-            both = ck.Painted((black, ay), pack=bank, music=music)      # all lines of the menu together boot, too
+            both = ck.Painted((black, ay), pack=bank, music=music, move=True)      # all lines of the menu together boot, too
             build(z80, at + '_all.nex', patch=both)
             ok &= told('All lines', at + '_all.nex', boot_check(at + '_all.nex', z80, both))[1]
             os.remove(at + '_all.nex')
@@ -1399,6 +1402,8 @@ def auto(a, z80, name, out, say):
         build(z80, path, patch=line)
         ok &= told('Music', path, boot_check(path, z80, line))[1]
         toggles[em.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='the tunes of the Atari ST version on the second AY chip: title and menu, race, lap table and names; every sound of the game stays')
+    if pack:                                # the last line of the menu
+        toggles[pp.MOVE_TOGGLE] = dict(default=os.path.basename(moved), loading=None, logic=False, colours={}, what='with "Painted scenery": pictures in between the game\'s own, 25 a second; the game itself and its pace stay')
     bare, path = recolour(base, {})[0], at + '_painted_test.nex'        # the first of these is the menu's "Figure outlines", which buildcore writes
     for rules in PAINT_TESTS:
         build(z80, path, rules=rules, pack=bank, music=off)
