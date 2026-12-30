@@ -12,6 +12,8 @@ One memory for both machines: M.mem is a live numpy view of 0x28000 bytes, bank 
 ROM 1) at 0x20000 and the 128K's ROM 0 at 0x24000. A 48K game has banks 5, 2 and 0 and its paging locked. Cost of a pass over
 2,000 frames: about 0.1 s with nothing watched, 2 s with stops, 5 s with a Cov.
 """
+import zlib
+
 import numpy as np
 from skoolkit import CCMIOSimulator, CSimulator, read_bin_file
 from skoolkit.pagingtracer import ROM128, ROMS, Memory
@@ -525,10 +527,12 @@ _FRAMES = {}
 
 
 def _blocks(path):
-    if path not in _FRAMES:
+    with open(path, 'rb') as f:
+        key = path, zlib.crc32(f.read())                 # the content too: a file name may be used again
+    if key not in _FRAMES:
         _FRAMES.clear()                                  # one recording at a time: they are large
-        _FRAMES[path] = [b.obj for b in parse_rzx(path)]
-    return _FRAMES[path]
+        _FRAMES[key] = [b.obj for b in parse_rzx(path)]
+    return _FRAMES[key]
 
 
 def openstart(path):

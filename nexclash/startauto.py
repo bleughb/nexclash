@@ -17,6 +17,7 @@ import hashlib
 import itertools
 import json
 import os
+import types
 import zlib
 
 from . import startfind, startpics, startrule
@@ -524,7 +525,7 @@ class _Maker:
         inside |= far if (far & ~plane).sum() * 3 < far.sum() else False                    # not-address: a third
         p.must = inside
         bad = inside & ~plane | (p.val == 0) & p.care & plane
-        if bad.any() and (len(reads) == 1 or not any('R' in r.side for r in reads)):
+        if reads and bad.any() and (len(reads) == 1 or not any('R' in r.side for r in reads)):
             reads = (self.alike(p, reads[0], d, flip) if len(reads) == 1 else self.cells(p, reads, bad, d, flip)) or reads
             plane = self.plane(reads, p.val.shape, flip)
         plane = plane & ~p.ink if way == 'beyond' else plane
@@ -556,7 +557,7 @@ class _Maker:
         x, y = r.x - 8 * max(0, -(-(r.x - int(cols[0])) // 8)), int(rows[0])
         wide, lines = (int(cols[-1]) - x) // 8 + 1, int(rows[-1]) - y + 1
         for byte, line in dict.fromkeys([(r.byte, r.line)] + [k[1:3] for k in sorted(self.finder.layouts, key=lambda k: -self.finder.layouts[k])]):
-            at = self.finder.locate(e, x + pad, y + pad, wide, lines, byte, line)
+            at = self.there(self.finder.locate(e, x + pad, y + pad, wide, lines, byte, line), d, (wide - 1) * byte, (lines - 1) * line)
             for i in range(wide):
                 for j in range(lines):
                     v = self.mem.m[np.clip(at + d + j * line + i * byte, 0, len(self.mem.m) - 1)] ^ np.uint8(255 * flip)
@@ -567,6 +568,11 @@ class _Maker:
                 p.reads = [startfind.Read(r.side, x, y, wide, lines, a, byte, line)]
                 return [startfind.Read(r.side, x, y, wide, lines, a + d, byte, line)]
         return None
+
+    def there(self, at, d, *spans):
+        """The places whose mask, d bytes on, lies whole in the game's memory"""
+        lo, hi = d + sum(min(0, s) for s in spans), d + sum(max(0, s) for s in spans)
+        return at[_np().any([(at + lo >= a) & (at + hi < b) for a, b, _base, _bank in self.mem.spans], axis=0)]
 
     def cells(self, p, reads, bad, d, flip):
         """A picture put together from cells of eight lines: the mask's cells, those that hold bad dots looked for again by the drawing's
@@ -594,7 +600,7 @@ class _Maker:
                 cell = (slice(y + pad, y + pad + 8), slice(x + pad, x + pad + 8))
                 if not (wrong[cell].any() or (x, y) not in have and black[cell].any()):
                     continue
-                at = self.finder.locate(e, x + pad, y + pad, 1, 8, 1, line)
+                at = self.there(self.finder.locate(e, x + pad, y + pad, 1, 8, 1, line), d, 7 * line)
                 for j in range(8):
                     if not len(at):
                         break
@@ -933,7 +939,17 @@ def selfcheck():
     tried('one dot of our own', game, {40: bytes(d)}, args, own=1)
     d[2 * 512:3 * 512] = rng.integers(0, 4, 512, np.uint8).tobytes()            # not-address: the third picture
     tried('a picture of noise', game, {40: bytes(d)}, args, own=1, unsolved=1)
-    r = auto(**args).worked(game, made)
+    a = auto(**args)
+    r = a.worked(game, made)
+    p = types.SimpleNamespace(beside=[], masks={}, inside=(1,), val=np.ones((8, 8), np.uint8), ink=np.zeros((8, 8), bool), care=np.ones((8, 8), bool))
+    try:                                                # a picture none of whose dots was found: no mask to look for beside it, and no stop
+        if a.masked(p, 8, 'set').any():
+            bad.append('startauto: a mask for a picture with no read')
+    except ValueError as e:
+        bad.append('startauto: a picture with no read stops the search: %s' % e)
+    z = a.mem.spans[0][1]
+    if a.there(np.array([0, 9, 10, z - 21, z - 20]), -3, -7).tolist() != [10, z - 21, z - 20] or a.there(np.array([0, z - 21, z - 20]), 6, 7, 7).tolist() != [0, z - 21]:
+        bad.append('startauto: a mask past the end of the game\'s memory is taken')
     other = {**game, 2: bytes(BANK)}                    # not-address: the bank the drawings lie in
     try:
         startpics.install(r, {**other, **made})

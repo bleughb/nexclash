@@ -164,6 +164,14 @@ def names_of(text):
     return out
 
 
+def stopped_at(e, design):
+    """Where an exception came from: the design's own model when it went through it, else the toolkit's line"""
+    at = traceback.extract_tb(e.__traceback__)
+    own = design.data.get('model') and [q for q in at if os.path.basename(q.filename) == os.path.basename(design.data['model'])]
+    q = (own or at)[-1]
+    return '%s%s line %d (%s)' % ('the design\'s model ' if own else '', os.path.basename(q.filename), q.lineno, q.name)
+
+
 def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, snapshot=None, anyway=False, begun=None):
     """-> (verdict 'OK' / 'FAULT' / 'CANNOT SAY' / 'NOT READY', [(step, True / False / None, text)], [missing facts])"""
     design = designfile.read(path, recordings)
@@ -193,7 +201,7 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told, 
             d.step(s, plant)
         except Exception as e:                           # noqa: BLE001 - said, never an OK, and the other steps still run
             d.detail(s, traceback.format_exc())
-            d.say(None, s, 'the step itself stopped with %s: %s (%s.txt)' % (type(e).__name__, e, s))
+            d.say(None, s, 'the step itself stopped with %s: %s, at %s (%s.txt)' % (type(e).__name__, e, stopped_at(e, design), s))
     got = {ok for _, ok, _ in d.results}
     verdict = 'NOT READY' if design.missing else 'FAULT' if False in got else 'CANNOT SAY' if None in got else 'OK'
     if False in got and design.missing:
@@ -219,6 +227,15 @@ def answered(notes, step):
     return m.group(1).strip() if m and not re.match(r'<.*>$', m.group(1).strip()) else ''
 
 
+def _tail_builds(path):
+    """The builds that prove a "tail_restored": another build, another answer"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return designsteps.tail_builds(json.load(f), os.path.dirname(path))[1]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
 def stage(folder, notes, recordings, tell, snapshot=None, begun=None):
     """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops. The result is kept: the same
 same
@@ -241,7 +258,7 @@ same
         return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
-    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + ([snapshot] if snapshot else []) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
+    for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + ([snapshot] if snapshot else []) + _tail_builds(path) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
         with open(f, 'rb') as g:
             key.update(hashlib.sha256(g.read()).digest())
     kept = os.path.join(folder, 'design', 'check.json')
@@ -421,6 +438,8 @@ def selfcheck():
         bad += _readers_check(folder, quiet['design'])
         bad += _strips_check(folder, quiet['design'])
         bad += _drawn_list_check(folder, quiet['design'])
+        bad += _lengths_check(folder, quiet['design'])
+        bad += _tail_back_check(folder)
         bad += _holes_check(folder, quiet['design'], rec, at)
         bad += _turned_check(folder, quiet['design'])
         bad += _repairs_check(folder, quiet['design'])
@@ -713,6 +732,76 @@ def _strips_check(folder, design):
     return bad
 
 
+def _lengths_check(folder, design):
+    """Step neighbours on strips of 16 lines that one entry lists with 8: with the draw's own `lines` no spot inside a strip is asked about and the
+    unlisted strip behind them still is; the sheet puts the two strips of a figure together."""
+    from skoolkit.z80 import Assembler
+    ram, a = bytearray(49152), 0x8000
+    for op in ['EI', 'HALT', 'LD HL,36864', 'LD BC,2120', 'CALL 33024', 'LD HL,36899', 'LD BC,2376', 'CALL 33024', 'JR 32769']:
+        b = Assembler().assemble(op, a)
+        ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+        a += len(b)
+    ram[0x4100] = 0xC9
+    for k in range(16):
+        for strip in (0x5000, 0x5023, 0x5043):           # mask and dots, line by line; the third one is in no entry
+            ram[strip + 2 * k:strip + 2 * k + 2] = bytes((0x81 ^ (k & 7), 0x18 + (strip + k) % 7))
+    rec = _play(folder, 'lengths', ram, 10, ['pc=32768', 'sp=65000'])
+    q = dict(design, player='man', figures=[{'name': 'man', 'kind': 'man', 'picture': ['0x9000', '0x9023'], 'width': 1, 'lines': 8, 'planes': ['mask', 'ink'],
+                                             'by': 'byte', 'colour': 'white'}], not_pictures=[], loop='0x8001')
+    draw, path, bad = {'at': 0x8100, 'x': 'b * 8', 'y': 'c', 'picture': 'hl'}, os.path.join(folder, 'lengths.json'), []
+    for draws, want in (([dict(draw, lines=16)], {0x9043}), ([draw], {0x9010, 0x9013, 0x9033})):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(q, draws=draws), f)
+        d = Run(designfile.read(path, [rec]), os.path.join(folder, 'lengths'), lambda s: None)
+        d.step('neighbours', False)
+        got = {a for _, a in designsteps.beside(d, designsteps.listed(d), sim.openstart(rec).mem[:0x20000], designsteps.long_ones(d))}
+        if got != want or d.results[-1][1] is not False or not os.path.isfile(d.OUT + 'neighbours.png'):
+            bad.append('designcheck: neighbours, strips longer than their entry (%s): %s, %s' % (draws[0].get('lines'), sorted(map(hex, got)), d.results[-1]))
+        whole = designsteps.together(d, {0x9023})
+        if 'lines' in draws[0] and (list(whole) != [0x9023] or whole[0x9023][0].shape != (16, 16, 3) or whole[0x9023][1] != (8, 0, 8, 16)):
+            bad.append('designcheck: neighbours, the figure of two strips: %s' % [(hex(k), v[0].shape, v[1]) for k, v in whole.items()])
+    return bad
+
+
+def _tail_back_check(folder):
+    """Step free, "tail_restored": a build that puts the tail's bytes back passes; one with a broken byte, one whose tail stands elsewhere, a program
+    whose interrupt reads them first, and no build at all do not."""
+    import copy
+    from . import tailplace, z80tonex as zt
+    bad, fill = [], lambda a: 0 if a < 0x5B00 else (a * 7 + (a >> 8) + 3) & 255
+    os.makedirs(os.path.join(folder, 'out'), exist_ok=True)
+    z80, nex, wrong = (os.path.join(folder, 'out', n) for n in ('back.z80', 'back.nex', 'wrong.nex'))
+    tailplace._z80(z80, 0xFFF0, 0x8000, 1, fill)
+    good, broken = tailplace.PlainAltrom(), copy.deepcopy(tailplace.PlainAltrom())
+    zt.convert(z80, nex, quiet=True, patch=good)
+
+    def apply_broken(snap, b=broken):
+        tailplace.PlainAltrom.apply(b, snap)
+        page = bytearray(b.page)
+        page[b.info['restore'][0] + 3 - 0x2000] ^= 0xFF                 # not-address: the page's own place in the 48K ROM
+        b.page = bytes(page)
+        b.extra_banks = {b.PAGE // 2: b.page + bytes(8192)}
+    broken.apply = apply_broken
+    zt.convert(z80, wrong, quiet=True, patch=broken)
+    start = sim.openstart(z80)
+    reads = start.copy()                                     # IM 2 with a routine that reads the tail's place
+    reads.reg('i', 0x90)
+    reads.poke(0x90FF, 0x00, 0x92)
+    reads.poke(0x9200, 0x3A, 0x10, 0x5B, 0xFB, 0xC9)
+    reads.R[27] = 2
+    place = '0x5B00-0x5B35'
+    for what, s, g, builds, ok, word in (('put back', start, place, [nex], True, 'every byte is back'), ('a byte broken', start, place, [nex, wrong], False, '0x5B03'),
+                                         ('another place', start, '0x6000-0x60FF', [nex], False, 'stands at 0x5B00'), ('no build', start, place, [], None, 'no build'),
+                                         ('read by the interrupt', reads, place, [nex], False, 'an interrupt before')):
+        got = designsteps.put_back(s, g, builds)
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: free, the tail\'s bytes %s: %s' % (what, got))
+    at = os.path.join(folder, 'design')
+    if designsteps.tail_builds({'tail_restored': place}, at) != (place, sorted(glob.glob(os.path.join(at, '..', 'out', '*.nex')))) or designsteps.tail_builds({}, at)[0]:
+        bad.append('designcheck: free, which builds prove the tail')
+    return bad
+
+
 def _drawn_list_check(folder, design):
     """Step list without "list": a figure drawn again in every pass stands for itself: OK, and the planted fault is caught."""
     from skoolkit.z80 import Assembler
@@ -736,6 +825,14 @@ def _drawn_list_check(folder, design):
         ok, text = check(path, [rec], 'list', plant, out=os.path.join(folder, 'drawnlist'), tell=lambda s: None)[1][-1][1:]
         if ok is not True or word not in text:
             bad.append('designcheck: list, the draws as the list%s: %s %s' % (', planted' if plant else '', ok, text))
+    # a model that breaks in a step: the answer names its line, not only the step
+    with open(os.path.join(folder, 'broken.py'), 'w', encoding='utf-8') as f:
+        f.write('def check(fault, sink=None):\n    return None[0]\n')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(dict(q, model='broken.py', proof={'model': True}), f)
+    said = check(path, [rec], 'faults', out=os.path.join(folder, 'broken'), tell=lambda s: None)[1][-1]
+    if said[1] is not None or 'the design\'s model broken.py line 2 (check)' not in said[2]:
+        bad.append('designcheck: a model that breaks: %s' % (said,))
     # a model's own proof that never reads the draws: a listed address 2 bytes off is still found
     with open(os.path.join(folder, 'blind.py'), 'w', encoding='utf-8') as f:
         f.write('import collections\n\n\ndef stops():\n    return sorted(design.draw_at)\n\n\ndef check(fault, sink=None):\n    return Blind()\n\n\nclass Blind:\n'
@@ -1033,6 +1130,11 @@ def _frame_end_check(folder):
     same = [q[:2] for q in got] == [q[:2] for q in want] and [q[2:] for q in got[:-1]] == [q[2:] for q in want[1:]]      # SkoolKit is asked before the interrupt
     if e or not same or len({q[2] for q in got}) < 2:
         bad.append('designsim: frames that end at a HALT: %s, SkoolKit %s (%s)' % (got[:4], want[:4], e))
+    n = len(sim.recframes(out))                          # the same file name with another recording in it
+    with open(z80, 'rb') as f:
+        rzx.write_rzx(out, [(f.read(), [(40, b'')] * 5)])
+    if (n, len(sim.recframes(out))) != (18, 5):
+        bad.append('designsim: a file name used again gives the recording before: %d frames, then %d' % (n, len(sim.recframes(out))))
     return bad
 
 
