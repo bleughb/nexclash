@@ -27,8 +27,7 @@ Layers - never mix their facts:
   `d.disassemble(a, a+1, 'd')[0]`. Scratch script names: LEARNINGS 2.6 (never dis.py).
 - SkoolKit Simulator: `Simulator(mem, {'PC':..,'SP':..,'A':..})`; `run(stop=addr)` runs to PC==addr;
   register list indices A0 F1 B2 C3 D4 E5 H6 L7 IXh8 IXl9 IYh10 IYl11 SP12 I14 R15 PC24 T25.
-  A variant that KEEPS writes below 0x4000: exec simulator.py source with '> 0x3FFF' -> '>= 0'
-  (all 32 guards are in simulator.py) - `dizzy6._rw_simulator()`.
+  It drops writes below 0x4000; `nexclash.sk.rw_simulator()` is the class that KEEPS them (LDIX and the like too).
 - `rzx info` still reports N segments after `rzx strip` (segments = input blocks); strip only
   drops the autosave snapshots.
 - The auto-recorder is deterministic (same seed -> same RZX MD5); .nex bytes do not depend on
@@ -292,7 +291,7 @@ WIPE_IX SOUND_TICK BOX_CONT BOX_VAR. The asm sources are in Dean's earlier zips
 - Lockstep replay cannot prove equivalence of patched code (timing shifts) -> per-routine tests.
 - The 2-byte difference of the old dizzy2_game.nex vs toolkit output is a stub SP change: fine.
 - SkoolKit's Simulator drops every write below 0x4000; a patched run that writes slot 0/1 (a mapped page,
-  alt ROM data) uses dizzy6._rw_simulator() (Fireman re-derived it, 2026-10-25).
+  alt ROM data) uses `nexclash.sk.rw_simulator()`. A hook page there that writes to one stops with LowWriteError (z80n.install).
 
 ### C2. Known limits (the backlog - the ONE list of open toolkit work)
 Open items only: a finished item is deleted (history lives in git), a new one goes in its group
@@ -347,8 +346,6 @@ Toolkit structure
 18. Engine registry: auto dispatches via engines.py/detectors.py; identify / patch do not yet, and
    `identify` says unknown for every dedicated engine (add signatures.json / identify entries). Any
    edit to buildcore.py (records ALWAYS) makes every game due; nexclash.py, devcli.py do not.
-19. Dependency smell: nextboot.py imports dizzy6._rw_simulator, so every game depends on dizzy6.py and
-   a Dizzy 6 change counts as shared. Move _rw_simulator into a shared module.
 20. Colour sheets / recolour on older engines: engines before Midnight Resistance have no sheet, Midnight
    Resistance no recolour; sheets before 2026-10-19 use unique=True and join pieces by touching boxes: bring
    each to docs/COLOURS.md at its next rework. Not done: a `nexclash.py sheet` command (today `python -m

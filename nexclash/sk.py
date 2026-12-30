@@ -5,6 +5,7 @@ A game module never patches SkoolKit itself and never takes these from another g
     replay_hook(hook)                    `with` block: hook(tracefile, context, fetch_count, pc) BEFORE each
                                          instruction of an rzxplay replay
     rw_simulator()                       Simulator class whose writes below 0x4000 are kept (slot 0/1 RAM pages)
+    guard_low_writes(sim)                a stock simulator that stops when a hook page's own store below 0x4000 is dropped
     contended_simulator(rw)              the same two classes with the ULA's waits told apart from the T count
     exec_frame(sim, n, exec_map, hook)   CSimulator.exec_frame with hook(fetch_count, pc) BEFORE each instruction
 
@@ -13,6 +14,7 @@ timestamp) AFTER each instruction; 10.1 called (fetch_count, pc) before it. Ever
 memory as they are before the instruction, so that meaning is the contract here. selfcheck() proves it.
 """
 import inspect
+import sys
 
 PC, T = 24, 25                         # skoolkit.simutils register indices
 _RW = []
@@ -49,10 +51,224 @@ def _rw_simulator_():
     mod = types.ModuleType('sim_rw')
     mod.__dict__['__name__'] = 'sim_rw'
     exec(compile(src, 'sim_rw', 'exec'), mod.__dict__)
+    mod.Simulator.low_writes = True     # nexclash/z80n.py: LDIX, LDIRX, LDWS ... keep theirs too
     return mod.Simulator
 
 
 _rw_simulator = rw_simulator           # the name engines import
+
+
+class LowWriteError(Exception):
+    """A hook's write below 0x4000 that this simulator drops."""
+
+
+LOW = 0x4000
+# engines from before this rule (2026-12-30) that use SkoolKit's own simulator: told once a run, not stopped. A new engine is never added
+LOW_LEGACY = frozenset("""
+    abadia_del_crimen alter_ego altered_beast arkanoid army_moves atic_atac atic_atac_v13 atic_atac_v14 atom_ant_enh avenger
+    barbarian_the_ultimate_warrior bomb_jack booty bounder bruce_lee bubble_bobble bubble_bobble_tape bubbler bubbler_verify carlos_sainz
+    cauldron cauldron_2_verify cauldron_v11 chuckie cisco_heat city_connection cobra cobra_enhanced comando_quatro commando complete_bastard
+    crystal_kingdom_dizzy_sprites cyclone dan_dare darkman_tape_rope dizzy1 dizzy5 dizzy6 dun_darach dustin dynamite_dan dynamite_dan_2_paint
+    dynamite_dan_enemies el_misterio_del_nilo elevator_action elite_std_verify enigma_force escape_from_the_planet_of_the_robot_monsters
+    fairlight fairlight_ii fantastic_voyage father_christmas flying_shark frank_n_stein_re_booted fred fwd128 game_over gauntlet
+    gauntlet_iii_the_final_quest gng green_beret green_beret_painted gryzor gryzor_cpc_verify gunfright gunrunner gyroscope hard_drivin herbert
+    highway_encounter hobgoblin hop_n_chop ik_plus ikari_warriors impossamole impossamole_verify incredible_shrinking_fireman_add_opus inferno
+    into_the_eagles_nest jack_the_nipper jack_the_nipper_2 jasons_gem jetpac jetpac_v11 jillys_farm_enh jsw knight_tyme la_corona_encantada
+    last_ninja_2_check lightforce lunar_jetman mad_mix_2 magicland128 magnetron manic_miner marauder martianoids match_day_2 matchday
+    matchday_v2 matchday_v21 matchday_v23 midres mikie nemesis nether_earth new_zealand_story_verify nightshade nightshade_paint_v2
+    nodes_of_yesod north_star operation_wolf pacmania page_pharaoh page_pharaoh_enh pang paperboy phantis quazatron rainbow_dma_check
+    rainbow_z80n rainbow_z80n_sky rambo ranarama renegade renegade_3 renegade_3_verify rick_dangerous rick_dangerous_2 road_runner
+    robin_of_the_wood robocop rod_land_art ruff_and_reddy ruff_and_reddy_enh samurai_warrior scooby_doo scuba_dive silkworm smashtv
+    soldier_of_fortune_1988_firebird spellbound_magic_knight starquake stock_car_3d stormbringer stormlord super_tank_simulator swiv
+    that_sinking_feeling the_curse_of_sherwood the_rocky_horror_show the_sacred_armour_of_antiriad the_sentinel three_weeks
+    three_weeks_in_paradise through_the_trap_door thunderbirds tid128 tid128_colour tid128_v11 tid_layer2 tir_na_nog turbo_the_tortoise turmoil
+    turrican_2 turrican_2_verify underground underwurlde uridium uridium_plus venturama wally2 wanted_monty_mole way_of_the_exploding_fist
+    way_of_the_tiger_1986_kixx yie_ar_kung_fu yolk128 zorro zynaps
+""".split())
+_ROM, _TOLD = [], set()
+_CC = tuple(range(0xC4, 0x100, 8))                              # CALL cc,nn
+_TO_HL = (0x34, 0x35, 0x36, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77)
+_TO_CB = tuple(op for op in range(256) if op % 8 == 6 and not 0x40 <= op < 0x80)       # RLC (HL) ... SET 7,(HL), without BIT
+_TO_STACK = (0xC5, 0xD5, 0xE5, 0xF5, 0xCD, 0xE3) + _CC + tuple(range(0xC7, 0x100, 8))
+
+
+def low_write(sim, at, pc):
+    """A write to address `at` below 0x4000 that the simulator is about to drop, by the instruction at pc: LowWriteError when a hook page
+    in slot 0 or 1 writes to itself or to another such page. Dropped in silence as before: what stands in the ROM or in RAM writes (a game
+    draws into the ROM and nothing happens, on the machine too), and what a hook writes into the ROM."""
+    if at >= LOW or pc >= LOW or getattr(sim, 'low_drop', ''):      # low_drop: the engine's reason why the drop is right
+        return
+    if _TOLD and _legacy() in _TOLD:
+        return
+    if not _ROM:
+        from skoolkit import ROM48
+        with open(ROM48, 'rb') as f:
+            _ROM.append(f.read())
+    m, rom = sim.memory, _ROM[0]
+    if all(m[a] == rom[a] for a in range(pc, min(pc + 16, LOW))):
+        return                                                      # the ROM's own code
+    slot = at & 0x2000
+    if slot != pc & 0x2000 and all(m[a] == rom[a] for a in range(slot, slot + 0x2000)):
+        return                                                      # into the ROM
+    said = ('the hook at 0x%04X writes to 0x%04X, and this simulator drops every write below 0x4000: run patched code on '
+            'nexclash.sk.rw_simulator()' % (pc, at))
+    old = _legacy()
+    if not old:
+        raise LowWriteError(said)
+    if old not in _TOLD:
+        _TOLD.add(old)
+        print('WARN %s (older than the rule, goes on; the check does not see what such a write does): %s' % (old, said), flush=True)
+
+
+def _legacy():
+    """The engine of LOW_LEGACY this call comes from, else None"""
+    f = sys._getframe(2)
+    while f:
+        name = str(f.f_globals.get('__name__', '')).rpartition('.')[2]
+        if name in LOW_LEGACY:
+            return name
+        f = f.f_back
+    return None
+
+
+def guard_low_writes(sim):
+    """SkoolKit's own Simulator with low_write() before each store that would be dropped (z80n.install calls it: that simulator runs hook
+    code). Another class, and an instruction somebody has replaced, stay as they are."""
+    from skoolkit.simulator import Simulator
+    if not isinstance(sim, Simulator):
+        return sim
+    R, m = sim.registers, sim.memory
+
+    def word(n):
+        return m[(R[PC] + n) % 65536] + 256 * m[(R[PC] + n + 1) % 65536]
+
+    def off(n):
+        d = m[(R[PC] + 2) % 65536]
+        return (R[n] + 256 * R[n - 1] + d - 2 * (d & 128)) % 65536
+
+    def before(table, op, at):
+        fn = table[op]
+        if getattr(fn, '__module__', '') != 'skoolkit.simulator':
+            return
+
+        def f():
+            if R[PC] < LOW:
+                low_write(sim, at(), R[PC])
+            fn()
+        table[op] = f
+
+    def stack(table, op):
+        fn = table[op]
+        if getattr(fn, '__module__', '') != 'skoolkit.simulator':
+            return
+
+        def f():
+            pc, sp = R[PC], R[12]
+            fn()
+            if pc < LOW and (R[12] != sp or op == 0xE3):            # a CALL cc not taken stores nothing
+                low_write(sim, R[12], pc)
+        table[op] = f
+
+    def hl():
+        return R[7] + 256 * R[6]
+
+    def de():
+        return R[5] + 256 * R[4]
+    for op in _TO_HL:
+        before(sim.opcodes, op, hl)
+    before(sim.opcodes, 0x02, lambda: R[3] + 256 * R[2])
+    before(sim.opcodes, 0x12, de)
+    for op in (0x22, 0x32):
+        before(sim.opcodes, op, lambda: word(1))
+    for op in _TO_STACK:
+        stack(sim.opcodes, op)
+    for op in _TO_CB:
+        before(sim.after_CB, op, hl)
+    for table, bits, n in ((sim.after_DD, sim.after_DDCB, 9), (sim.after_FD, sim.after_FDCB, 11)):
+        for op in _TO_HL:
+            before(table, op, lambda n=n: off(n))
+        before(table, 0x22, lambda: word(2))
+        for op in (0xE3, 0xE5):
+            stack(table, op)
+        for op in range(256):
+            if not 0x40 <= op < 0x80:
+                before(bits, op, lambda n=n: off(n))
+    for op in (0x43, 0x53, 0x63, 0x73):
+        before(sim.after_ED, op, lambda: word(2))
+    for op in (0x67, 0x6F, 0xA2, 0xAA, 0xB2, 0xBA):
+        before(sim.after_ED, op, hl)
+    for op in (0xA0, 0xA8, 0xB0, 0xB8):
+        before(sim.after_ED, op, de)
+    return sim
+
+
+def low_write_check():
+    """-> failures. Every store of a hook page in slot 1, on SkoolKit's own simulator: named when guarded, lost without the guard, kept
+    by rw_simulator(); and what must go on: the ROM's code, RAM's code, a hook's write into the ROM, a store above 0x4000."""
+    import contextlib
+    import io
+    from skoolkit import ROM48
+    from skoolkit.simulator import Simulator
+    from . import z80n
+    with open(ROM48, 'rb') as f:
+        rom = list(f.read())
+    bad, at, to = [], 0x2000, 0x2800
+    regs = {2: to >> 8, 3: to & 255, 4: to >> 8, 5: to & 255, 6: to >> 8, 7: to & 255, 8: to >> 8, 9: to & 255, 10: to >> 8, 11: to & 255}
+
+    def run(cls, code, guard=True, pc=at, r=regs, page=True, why='', z=False):
+        m = rom + [0] * 0xC000                                      # not-address: 48K of RAM
+        if page:
+            m[at:LOW] = [0x55] * 0x2000
+        m[pc:pc + len(code)] = code
+        sim = cls(m, {'PC': pc, 'SP': 0xFF00, 'A': 0x5A, 'F': 0})
+        for k, v in r.items():
+            sim.registers[k] = v
+        was = list(m)
+        if z:
+            z80n.install(sim)
+        elif guard:
+            guard_low_writes(sim)
+        if why:
+            sim.low_drop = why
+        try:
+            sim.opcodes[m[pc]]()
+        except LowWriteError as e:
+            return 'rw_simulator' in str(e) and '0x%04X' % pc in str(e) and 'stopped' or 'no name in: %s' % e
+        return 'kept' if m != was else 'lost'
+    lo, hi, stores = to & 255, to >> 8, []
+    stores += [[op, 0x12] for op in _TO_HL] + [[0x02], [0x12], [0x22, lo, hi], [0x32, lo, hi]] + [[0xCB, op] for op in _TO_CB]
+    for p in (0xDD, 0xFD):
+        stores += [[p, op, 5, 0x12] for op in _TO_HL] + [[p, 0x22, lo, hi]] + [[p, 0xCB, 5, op] for op in range(256) if not 0x40 <= op < 0x80]
+    stores += [[0xED, op, lo, hi] for op in (0x43, 0x53, 0x63, 0x73)] + [[0xED, op] for op in (0x67, 0x6F, 0xA0, 0xA8, 0xB0, 0xB8)]
+    for code in stores:                                             # some store the byte that is there: the first two runs only
+        name = ' '.join('%02X' % c for c in code)
+        if run(Simulator, code) != 'stopped' or run(Simulator, code, guard=False) != 'lost':
+            bad.append('sk.guard_low_writes: %s in a hook page: %s' % (name, run(Simulator, code)))
+    for code in [[op, 0, 0x90] for op in _TO_STACK] + [[p, op] for p in (0xDD, 0xFD) for op in (0xE3, 0xE5)]:
+        if run(Simulator, code, r={**regs, 12: to}) != 'stopped' and not (code[0] in _CC and code[0] & 8):
+            bad.append('sk.guard_low_writes: %02X with its stack in a hook page went on' % code[0])
+    for op in (0xA4, 0xA5, 0xAC, 0xB4, 0xBC):                       # the Next's own: z80n.py
+        got = run(Simulator, [0xED, op], z=True, r={**regs, 0: 1}), run(rw_simulator(), [0xED, op], z=True, r={**regs, 0: 1, 6: 0x90})
+        if got != ('stopped', 'kept'):
+            bad.append('z80n: ED %02X below 0x4000, SkoolKit\'s simulator and rw_simulator(): %s' % (op, got))
+    st = [0x32, lo, hi]
+    asked, told = {'run': run, 'c': Simulator, 'st': st, '__name__': 'nexclash.' + min(LOW_LEGACY)}, set(_TOLD)
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        exec('got = [run(c, st), run(c, st)]', asked)               # as an engine from before the rule calls it
+    _TOLD.clear()
+    _TOLD.update(told)
+    if asked['got'] != ['lost', 'lost'] or not told and out.getvalue().count('WARN') != 1:
+        bad.append('sk.guard_low_writes: an older engine: %s %r' % (asked['got'], out.getvalue()))
+    for what, want, got in (
+            ('rw_simulator()', 'kept', run(rw_simulator(), st)),
+            ('a store above 0x4000', 'kept', run(Simulator, [0x32, 0, 0x90])),
+            ('a reason in low_drop', 'lost', run(Simulator, st, why='alt ROM')),
+            ('code in RAM', 'lost', run(Simulator, st, pc=0x9000)),
+            ('a hook into the ROM', 'lost', run(Simulator, [0x32, 0, 0x10])),
+            ('the ROM\'s own code', 'lost', run(Simulator, [0x77], pc=rom.index(0x77), page=False))):
+        if got != want:
+            bad.append('sk.guard_low_writes: %s: %s, %s expected' % (what, got, want))
+    return bad
 
 
 _CONTENDED = {}
@@ -318,11 +534,12 @@ def selfcheck():
     sim.run(0x8000, 0x8005)
     if mem[0x1000] != 0x5A:
         bad.append('sk.rw_simulator dropped a write below 0x4000')
-    return bad
+    return bad + low_write_check()
 
 
 if __name__ == '__main__':
     import skoolkit
-    b = selfcheck()
+    from nexclash import sk
+    b = sk.selfcheck()
     print('sk selfcheck on SkoolKit %s: %s' % (skoolkit.VERSION, 'OK' if not b else b))
     raise SystemExit(1 if b else 0)
