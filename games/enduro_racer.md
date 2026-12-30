@@ -71,6 +71,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   the road's rows, the marks on the ground, every picture of 0x8F53 and 0x8F29 with its place, size and distance. The panel and the texts are sprites. Off, or without the pack: the build above.
 - The game goes on drawing its own picture below: its memory and registers are the original's after every update. The new view shows when its copy is on the screen.
 - The panel's digits are read back from the game's own screen once an update, by its two fonts: a digit that was printed by any other way, or before the menu in play, cannot stay old.
+- SCORE's last digit can be caught halfway through its change: the game prints it while the beam is there. The original does the same on its own screen, and the panel shows what is there.
 - Large pictures stand at the exact x: the game puts what it shifts by whole bytes up to 7 dots to the left. Its own places and collisions are untouched.
 - The road against the game's own dots, stages 1 to 4: 99,423 rows, 309 differ, for four reasons, all the game's:
   1. 204 rows of updates 2, 6 and 10 (the countdown at 13, 9 and 5): the game does not clear its buffer there and draws over the picture before.
