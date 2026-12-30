@@ -333,7 +333,7 @@
    "asm/lib/dzx0.inc": "3456462b66281fa8",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
    "asm/lib/nxb_reader.asm": "f42cca8d62a4ca24",
    "asm/rastan_hooks.asm": "157eb2dd995bb14d",
    "asm/rastan_pages.asm": "1176e49ab437ca51",
@@ -394,10 +394,10 @@
    "nexclash/rastan.py": "a59f40920f6983bb",
    "nexclash/rastan_scene.py": "bef6b688f55c5ec7",
    "nexclash/rastan_scene_check.py": "19446c2eba2f2a3c",
-   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/sdauto.py": "5cdb44952a9b465f",
@@ -406,9 +406,9 @@
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "132ee0eb04f01565",
-   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startpics.py": "10c0822096b1d23c",
    "nexclash/tailplace.py": "a33843be5d74926c",
    "nexclash/tapeset.py": "e6706b2d0a10e6f6",
    "nexclash/tid128.py": "79ab2984db563644",
@@ -418,7 +418,7 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
-   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80n.py": "dc9c158f0676527e",
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "nexclash/zx0pack.py": "b3bc0a383f9a25ad",
    "skoolkit": "10.2",
@@ -430,13 +430,6 @@
   },
   "date": "2026-12-30",
   "accepted": "rastan",
-  "via": "registered",
-  "visible_colour": {
-   "method": "all 512 colour cells of the view after every update of the recordings, the build's against the original's (cells with a small object left out: the original gives those black or red ink)",
-   "checked": 11374080,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the original draws its figures in the black ink of the scenery's cells and writes no colour cell for them"
-  }
+  "via": "registered"
  }
 }

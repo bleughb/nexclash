@@ -1,6 +1,6 @@
 """Rastan's twelve levels, complete, from the tape: every cell of every part, also where no recording went.
 
-    python tools/rastan_levels.py TAPE OUT [--part A ...] [--png] [--check RECORDING.rzx ...]
+    python nexclash/rastan_levels.py TAPE OUT [--part A ...] [--png] [--check RECORDING.rzx ...]
 
 OUT/levelA.json to levelL.json: {"part", "castle", "wide", "high" (cells), "top", "rows": [[cell pointer, ...], ...],
 "cells": {"pointer": [8 rows of dots, colour]}}. rows[0] is the level's row "top": 0 in a field, 64 in a castle (what stands above it is not level).

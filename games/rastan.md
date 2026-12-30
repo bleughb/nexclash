@@ -177,4 +177,4 @@ Build: the patch from the NexClash menu.
 - 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. "Enhanced colours" starts off (the owner: "default is no enhancements").
 - 2026-12-30: 1.3: the menu line Painted scenery: view, figures and panel from a pack beside the patch; its check with made-up pictures. Tried from the Browser with two loaders (26.12.29 and 26.12.30).
 - 2026-12-30: 1.4: the pages outside play painted: title and menu, after a castle, the end and the credits, the plate of GAME OVER. The pack's `fits` is rastan.parts.2 now, its codec @2: the menu line refuses a pack of 1.3. Tried from the Browser with both loaders.
-- 2026-12-30: tools/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
+- 2026-12-30: nexclash/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
