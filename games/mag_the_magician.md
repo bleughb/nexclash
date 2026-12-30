@@ -72,11 +72,24 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Design check list: the game has no list; a figure that stands is not drawn again (player 4,865 passes, creatures 2,024). The sprite stays on until its next drawing, a room's tile over it or the fade
 - Design asks: none
 - Not understood: none. LD A,R: none runs.
-- Blitter evaluation: not used: a drawing sets one record of 16 bytes; nothing is copied in play
+- Blitter evaluation: not used: a drawing sets one record of 16 bytes; nothing is copied in play, the ten pictures are loaded once at the start
 - Pace start: 60-70:SPACE; 300-310:SPACE
 - Pace keys: O, P, Q, A
 - Pace pass: 0x7E87
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+## Build (B1)
+- Files: `asm/mag_the_magician_hooks.asm`, `docs/profiles/mag_the_magician.json`, `docs/sites/mag_the_magician.json`, `nexclash/mag_the_magician.py`. Hooks: 286 bytes in the ROM image from 0x386E, one page in slot 6 while a hook runs; three bytes at 0x0038 of the ROM image jump to the interrupt hook, whose end runs what stood there (`rom_paths_known`)
+- Memory the build uses for itself in the game's: the start-up tail 0x5B00-0x5B34 (printer buffer), all zero in the file and never read
+
+## Results
+- MD5: plain 6a1494e2ea50a1b4d24828d19ac977bf, sprites 0ac73893a585706224767b51ae0e05ba, no outlines a330c2816011c6fb33ceb5c31faa3f66, original steps 5c06506defac52acc9e27a2d0b4fd997
+- Whole recording (14,718 frames, one game to its end, 3,151 passes), original and build whole and in step: registers, all memory, 6,239,359 figure dots and 4,095 whole pictures equal; 6,074 drawings held against the original's own screen
+- Visible colour cells: method: the finished picture after every interrupt; checked 30,200; cells still holding a figure's colour 0; in the original 30,200
+- Scenes the recording does not show: all 42 rooms, a life lost in each, three lost games with their fade (5,538 frames, 2,713 whole pictures): equal
+- Unit cases: 180 new figures, 1,296 steps frame by frame, 1,187 interrupts inside a hook, 288 fades. 16 of 16 planted faults caught
+- Pace: 0.9997 of the original in JNext (356 updates, worst third 0.9992); with two creatures on show a pass is 279,552 T in both, one interrupt a frame
+- MAME 0.289, this build and the plain one answered with the recording's keys: both play the whole game to the won page; 24 moments at the same pass side by side show the same rooms, figures, places and colours. MAME runs it slower (0.88 over the game): it loses interrupts at the hooks' speed switch (Lessons)
 
 ## Lessons
 - [kb lesson.screen-reading-loop-breaks-lock-step] failed: the first whole replay in step stopped at frame 14,275 of 14,718: the fade's loop skips an instruction for a black cell, and a figure's cells are black in the build. Cost: one run. Warning sign: the survey names 0x6C30 as a reader of the colours
