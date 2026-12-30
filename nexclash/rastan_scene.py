@@ -1,12 +1,13 @@
 """Rastan painted: the picture pack beside the patch (.nxb) from the painted levels, backdrops and figures.
 
-The pack is codec nxc.rastan-pages-zx0@1 (asm/rastan_scene.asm says what an entry is and what a part's pages hold): kind 0 the parts for a 1 MB Next, kind 2
-for a 2 MB one (finer walls and ground), number 16 * part + 0, 1, 2 ... The paintings are the owner's: they are never in this repository. The folder holds
+The pack is codec nxc.rastan-pages-zx0@2 (asm/rastan_scene.asm says what an entry is and what a part's pages hold): kind 0 the parts for a 1 MB Next, kind 2
+for a 2 MB one (finer walls and ground), number 16 * part + 0, 1, 2 ...; part 12 the panel, part 13 the pages outside play (asm/rastan_pages.asm). The paintings are the owner's: they are never in this repository. The folder holds
     levels/A.png ...        a part whole, a dot a dot, see-through dots (255, 0, 255); a field 8,192 by 512, a castle 2,048 by 1,536 from its row 64 on
     levels_small/A.png ...  the same with fewer different blocks
     backdrops/A.png ...     512 dots wide, joined at the sides
     figures.json            the painted figures, their colours, the colours to change by part
     panel/                  panel.png, parts.png with parts.json, letters.png: the panel round the view, in numbers from PANEL_FROM on
+    pages/                  title.png, castle.png, end.png: 256 by 192, at most 195 colours; gameover.png: 96 by 16, at most 15
     places.json             of each figure: the pictures of the game that show it (part, address, cells wide, where its box is in the picture); it may
                             lie beside the folder instead
 
@@ -23,13 +24,17 @@ import numpy as np
 
 from . import nxb, sitetable, zx0pack
 
-SYSTEM, GAME_ID, FITS, CODEC = 'spectrum-next', 'rastan-saga-1988', 'rastan.parts.1', 'nxc.rastan-pages-zx0@1'
+SYSTEM, GAME_ID, FITS, CODEC = 'spectrum-next', 'rastan-saga-1988', 'rastan.parts.2', 'nxc.rastan-pages-zx0@2'
 KIND_SMALL, KIND_FINE = 0, 2
 PAGE, HEAD, PER_ENTRY = 8192, 16, 6
 FIGS, VARS = 0x500, 0x400
 PAGES = {KIND_SMALL: 41, KIND_FINE: 96}         # 8K pages the reader has for a part
 RUN_FROM = 13                                   # on a 1 MB Next the pages from here on follow each other; the blocks must be among them
 PANEL_PART, PANEL_FROM, PANEL_BLACK = 12, 196, 196       # the panel's number in the pack; its colours' first number; its black
+PAGES_PART, OUTSIDE = 13, ('title', 'castle', 'end')     # the number of the pages outside play, and what they are
+SHOWN = 96                                      # in the reader's list of pages: Layer 2's first picture
+LONGEST = 0x8000                                # not-address: 32K, the reader's buffer
+PLATE = 16, 96                                  # GAME OVER, lines and dots
 END, ITEMS = 0x4000 - 13568, ('shield', 'cloak', "sheep's head", 'ring', 'rod', 'necklace')      # not-address: what a part leaves free of its bank
 SEE = 0xFF00FF
 COMMON = sitetable.load('rastan').site('local.part.base')     # below it the game's own pictures, in memory with every part; from here on the part's
@@ -262,8 +267,18 @@ def panel_picture(folder, name):
     return Image.open(os.path.join(folder, 'panel', name + '.png'))
 
 
+def plate_of(folder):
+    """The plate of GAME OVER, in the cells of the game's own words"""
+    a = picture(os.path.join(folder, 'pages', 'gameover.png'))
+    if a.shape != PLATE:
+        raise ValueError('gameover.png is not %d by %d' % (PLATE[1], PLATE[0]))
+    if (a < 0).any():
+        raise ValueError('gameover.png has holes')
+    return a
+
+
 def panel_colours(folder):
-    """The panel's colours, from number PANEL_FROM on; none without a panel"""
+    """The panel's colours, from number PANEL_FROM on, then those of the plate that it has not got; none without a panel"""
     if not os.path.exists(os.path.join(folder, 'panel', 'panel.png')):
         return b''
     images = [panel_picture(folder, n) for n in ('panel', 'parts', 'letters')]
@@ -271,7 +286,29 @@ def panel_colours(folder):
     pal = np.array(images[0].getpalette()[:3 * (last + 1)]).reshape(-1, 3)
     if any(im.getpalette()[:3 * (last + 1)] != images[0].getpalette()[:3 * (last + 1)] for im in images):
         raise ValueError('the panel\'s three pictures have different colours')
-    return b''.join(two(int(c)) for c in rgb333(pal[PANEL_FROM:]))
+    have = [int(c) for c in rgb333(pal[PANEL_FROM:])]
+    have += sorted(set(plate_of(folder).ravel().tolist()) - set(have))
+    if len(have) > 256 - PANEL_FROM:
+        raise ValueError('the panel, the letters and the plate have %d colours, %d at most' % (len(have), 256 - PANEL_FROM))
+    return b''.join(two(c) for c in have)
+
+
+def page_entry(folder, name, pack):
+    """A page outside play as asm/rastan_pages.asm has it: its colours, the panel's behind them, and six streams of 32 lines each"""
+    a = picture(os.path.join(folder, 'pages', name + '.png'))
+    if a.shape != (192, 256) or (a < 0).any():
+        raise ValueError('%s.png is not 256 by 192 without holes' % name)
+    used = sorted(set(a.ravel().tolist()))
+    if len(used) >= PANEL_FROM:
+        raise ValueError('%s.png has %d colours, %d at most' % (name, len(used), PANEL_FROM - 1))
+    number = {c: i + 1 for i, c in enumerate(used)}
+    dots = np.vectorize(number.get)(a).astype(np.uint8).tobytes()
+    streams = [pack(dots[i:i + PAGE]) for i in range(0, len(dots), PAGE)]
+    pal = (b'\xE3\x01' + b''.join(two(c) for c in used)).ljust(2 * PANEL_FROM, b'\0') + panel_colours(folder)
+    out = bytes([len(streams), 1, SHOWN, 0]) + b''.join(len(x).to_bytes(2, 'little') for x in streams) + pal.ljust(512, b'\0') + b''.join(streams)
+    if len(out) > LONGEST:
+        raise ValueError('%s.png is %d bytes packed, %d at most: fewer colours, larger faces' % (name, len(out), LONGEST))
+    return out
 
 
 def panel_pages(folder, pack):
@@ -305,9 +342,12 @@ def panel_pages(folder, pack):
            ('empty first', (0,)), ('empty middle', range(1, 16)), ('empty last', (16,)))
     glyphs = [letters[8 * (i // 32):8 * (i // 32) + 8, 8 * (i % 32):8 * (i % 32) + 8] for i in range(32 * 6)]
     row = lambda k: b''.join(g.astype(np.uint8).tobytes() for g in glyphs[64 * k:64 * k + 43])
+    colours = panel_colours(folder)
+    number = {colours[i:i + 2]: PANEL_FROM + i // 2 for i in reversed(range(0, len(colours), 2))}
+    plate = bytes(number[two(c)] for c in plate_of(folder).ravel().tolist())
     pieces = [pack(third[:32].tobytes()), pack(third[32:].tobytes()), on(at('heart at rest'), 8, 152) + on(at('heart beating'), 8, 152), places[0] + places[1],
               b''.join(alike(at(n), [56 + 8 * i for i in k], 176) for n, k in bar) + digits('digits round and lives', 0, 248),
-              digits('digits score', 0, *range(48, 104, 8)) + digits('digits high score', 0, *range(136, 192, 8)), digits('digits round and lives', 168, 224), row(0), row(1), row(2),
+              digits('digits score', 0, *range(48, 104, 8)) + digits('digits high score', 0, *range(136, 192, 8)), digits('digits round and lives', 168, 224) + plate, row(0), row(1), row(2),
               places[2] + places[3], places[4] + places[5]]
     if max(map(len, pieces)) > END:
         raise ValueError('a piece of the panel is too long: %s, %d at most' % ([len(p) for p in pieces], END))
@@ -357,12 +397,12 @@ def packer(quick, cache):
 
 
 def entries_of(pages, pack):
-    """A part's pages as entries of the pack: up to six each, 64K at most, each stream within two pages of the reader's buffer"""
+    """A part's pages as entries of the pack: up to six each, LONGEST at most, each stream within two pages of the reader's buffer"""
     out, k = [], 0
     streams = [pack(p) for p in pages]
     while k < len(streams):
         n, at = 0, HEAD
-        while n < PER_ENTRY and k + n < len(streams) and at + len(streams[k + n]) <= 0xFFFF and (at & 0x1FFF) + len(streams[k + n]) <= 2 * PAGE:      # not-address: 64K
+        while n < PER_ENTRY and k + n < len(streams) and at + len(streams[k + n]) <= LONGEST and (at & 0x1FFF) + len(streams[k + n]) <= 2 * PAGE:      # not-address: within two pages
             at += len(streams[k + n])
             n += 1
         out.append((k, streams[k:k + n]))
@@ -392,6 +432,11 @@ def make(folder, own, parts='ABCDEFGHIJKL', kinds=(KIND_SMALL, KIND_FINE), quick
         entries[k] = got[0]
         made.append(dict(key=k, kind=KIND_SMALL, number=16 * PANEL_PART, what='the panel, its digits and pictures, the letters'))
         log('the panel: packed %d' % len(got[0]))
+        for i, name in enumerate(OUTSIDE):
+            k = nxb.key(KIND_SMALL, 16 * PAGES_PART + i)
+            entries[k] = page_entry(folder, name, pack)
+            made.append(dict(key=k, kind=KIND_SMALL, number=16 * PAGES_PART + i, what='page: ' + name))
+            log('page %s: packed %d' % (name, len(entries[k])))
     return nxb.build(SYSTEM, GAME_ID, FITS, CODEC, entries, made)
 
 

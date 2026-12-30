@@ -2,9 +2,9 @@
 this repository.
 
 made_up() writes a folder as rastan_scene.make takes it, for the part a recording has in memory: every block of the level a picture of its own, some with
-see-through dots, a backdrop, a painted figure for two of three of the pictures the states show, a panel and letters. The build's own reader reads the pack
+see-through dots, a backdrop, a painted figure for two of three of the pictures the states show, a panel and letters, the pages outside play. The build's own reader reads the pack
 made of it from a simulated card, into the pages of a 1 MB or a 2 MB Next. Then the recorded updates go on in the original and in the painted build side by
-side. What has to be seen comes from the folder's pictures and the original's memory alone (class Seen), never from the pack or the hooks.
+side. Outside play the game's own code goes from page to page (walk). What has to be seen comes from the folder's pictures and the original's memory alone (class Seen), never from the pack or the hooks.
 
     python -m nexclash.rastan_scene_check RZX ... [--each 40] [--folder THE_PAINTINGS]"""
 import argparse
@@ -25,12 +25,14 @@ CARD = 'c:/games/rastan.nxb'
 ROM, SMALL_NEXT, BIG_NEXT = 255, 96, 224        # how many 8K pages a Next with 1 MB and with 2 MB has for programs
 PROBE = bytes([0x36, 0x5A, 0x7E, 0x36, 0xA5])   # the reader's look for the second megabyte: LD (HL),n / LD A,(HL) / LD (HL),n
 SMALL_PAGES = [*range(16, 24), *range(27, 32), *range(56, 84)]          # where a 1 MB Next holds a part's pictures
-LAYER2 = range(86, 96)                          # two pictures of the view and the panel between them; before, the reader's buffer
+LAYER2 = range(86, 96)                          # two pictures of the view and the panel between them; outside play a page's picture and the reader's buffer
 MENU_PAGES = (84, 85)                           # the menu in play (G+H) stands there: nothing of the hooks' may
 VIEW = slice(16, 144)
 CASTLES = 'BDFHJL'
 GOLD, STEEL, RED = 0, 64, 128                   # the letters' rows
 LETTERS = {4: GOLD, 6: GOLD, 5: STEEL, 7: RED}  # by the game's colour of a text
+MENU = {5: GOLD, 3: STEEL, 6: GOLD}             # on the menu the line in cyan is the one that is lit
+OUTSIDE = frozenset(scene.OUTSIDE)
 SPEED = 0.96                                    # of the original's, at least
 PARTS_AT = 2 * rastan.PART_BANK
 SAMPLE = 3                                      # states of a recording, and one more for each thing they do not show
@@ -102,7 +104,8 @@ def made_up(folder, letter, m, shown, seed=0, whole=()):
         json.dump(places, f)
     # the panel: colour numbers from PANEL_FROM on, the first of them black
     at = scene.PANEL_FROM
-    table = [0] * (3 * at) + [0, 0, 0] + [v for c in rng.permutation(511)[:255 - at] for v in rgb8(int(c) + (c >> 1 == 0xE3) * 2)]          # not-address: RRRGGGBB
+    many = [int(c) for c in rng.permutation(512) if c and c >> 1 != 0xE3]                       # not-address: RRRGGGBB
+    table = [0] * (3 * at) + [0, 0, 0] + [v for c in many[:44] for v in rgb8(c)]
 
     def paint(name, dots):
         im = Image.fromarray(dots.astype(np.uint8), 'P')
@@ -110,14 +113,14 @@ def made_up(folder, letter, m, shown, seed=0, whole=()):
         os.makedirs(os.path.join(folder, 'panel'), exist_ok=True)
         im.save(os.path.join(folder, 'panel', name + '.png'), compress_level=1)
     y, x = np.mgrid[0:192, 0:256]
-    dots = at + 1 + (x // 8 * 5 + y // 8 * 3 + (x % 16 == y % 16) * 11) % 58
+    dots = at + 1 + (x // 8 * 5 + y // 8 * 3 + (x % 16 == y % 16) * 11) % 43
     for lines, columns in ((slice(0, 16), slice(48, 104)), (slice(0, 16), slice(136, 192)), (slice(176, 184), slice(56, 192))):
-        dots[lines, columns] = at + 1 + (x % 8 * 3 + y * 5)[lines, columns] % 58            # the same under each digit and each cell of the bar
+        dots[lines, columns] = at + 1 + (x % 8 * 3 + y * 5)[lines, columns] % 43            # the same under each digit and each cell of the bar
     paint('panel', dots)
     names = {'heart at rest': (0, 0, 40, 32), 'heart beating': (40, 0, 40, 32), 'digits score': (0, 80, 80, 16), 'digits high score': (80, 80, 80, 16), 'digits round and lives': (160, 80, 80, 16)}
     names.update({n: (32 * i, 32, 32, 32) for i, n in enumerate(scene.ITEMS)})
     names.update({n: (8 * i, 64, 8, 8) for i, n in enumerate(('red first', 'red middle', 'red last', 'yellow middle', 'yellow last', 'empty first', 'empty middle', 'empty last'))})
-    dots = at + 1 + (x * 11 + y * 17 + x * y // 13) % 58
+    dots = at + 1 + (x * 11 + y * 17 + x * y // 13) % 43
     dots[(x * 3 + y) % 5 == 0] = 0
     outer = (y >= 32) & (y < 64) & ((x % 32 < 8) | (x % 32 >= 24))
     dots[outer] = 0
@@ -125,9 +128,15 @@ def made_up(folder, letter, m, shown, seed=0, whole=()):
     with open(os.path.join(folder, 'panel', 'parts.json'), 'w') as f:
         json.dump(dict(parts={n: dict(zip('xywh', q)) for n, q in names.items()}), f)
     y, x = np.mgrid[0:48, 0:256]
-    dots = at + 1 + (x // 8 * 7 + y // 8 * 5 + x * 3 + y * 2) % 58
+    dots = at + 1 + (x // 8 * 7 + y // 8 * 5 + x * 3 + y * 2) % 43
     dots[(x + 2 * y) % 4 == 0] = 0
     paint('letters', dots)
+    # the pages outside play, each with colours of its own, and the plate of GAME OVER, with most of its own too
+    y, x = np.mgrid[0:192, 0:256]
+    for i, name in enumerate(scene.OUTSIDE):
+        some = np.array([int(c) for c in rng.permutation(512) if c >> 1 != 0xE3][:190 - 20 * i])                      # not-address: RRRGGGBB
+        save('pages/%s.png' % name, some[(x * (3 + i) + y * 7 + x * y // 61 + (x % 32 == y % 32) * 5) % len(some)])
+    save('pages/gameover.png', np.array(many[41:56])[(x * 3 + y * 5)[:16, :96] % 15])
 
 
 # ---- what has to be seen
@@ -150,6 +159,8 @@ class Seen(object):
         with open(os.path.join(folder, 'panel', 'parts.json')) as f:
             self.names = json.load(f)['parts']
         self.digits, self.hearts = {}, {}
+        self.pages = {n: take('pages/%s.png' % n) for n in scene.OUTSIDE}
+        self.plate = take('pages/gameover.png')
 
     @staticmethod
     def two(a):
@@ -270,26 +281,20 @@ class Seen(object):
             out[16 + 8 * lines[0]:24 + 8 * lines[-1], 8 * columns[0]:8 * columns[-1] + 8] = -1
         return out
 
-    def text(self, out, m, at):
+    def text(self, out, m, at, colours=LETTERS):
         """A list of the game's texts in the painted letters: 8 lines, the middle of the game's 16"""
         while m[at] and self.framed:
-            row, to = LETTERS[m[at]], m[at + 1] | m[at + 2] << 8
+            row, to = colours[m[at]], m[at + 1] | m[at + 2] << 8
             x, y, at, last = 8 * (to & 31), 4 + 8 * (to >> 5 & 7) + 8 * (to >> 8 & 0x18), at + 3, 0
             while not last:
                 k, last = m[at] & 127, m[at] & 128
                 at += 1
                 if k != 32:
-                    n = row + (k - 48 if k < 58 else k - 55)
+                    n = row + (k if k < 10 else k - 48 if k < 58 else k - 55)    # the game has its digits as 0 to 9
                     a = self.letters[8 * (n // 32):8 * (n // 32) + 8, 8 * (n % 32):8 * (n % 32) + 8]
                     to = out[y:y + 8, x:x + 8]
                     to[a >= 0] = a[a >= 0]
                 x += 8
-        return out
-
-    def hero(self):
-        out = np.full((192, 256), -1)
-        for name, left, top, w in (('hero', 6, 13, 4), ('legs', 6, 16, 4), ('axe', 5, 10, 3)):
-            self.painted(out, self.uses[S('local.picture.' + name)], left, top, w, 0, (0, 192))
         return out
 
 
@@ -320,6 +325,7 @@ class Next(rastan.Next):
         self.slots, self.pals, self.l2_window, self.l2_at = dict(self.OWN), {}, [0, 255, 0, 191], 0
         self.card, self.big, self.watching = card, big, False
         self.files, self.calls, self.bad, self.m, self.R = {}, [], [], sim.memory, sim.registers
+        self.lit, self.dark = [], 0                                             # the pictures Layer 2 went on with, and how often it went off
         for slot, page in self.OWN.items():
             self.nr[0x50 + slot] = page
         self.nr[0x0A], self.nr[0x8C] = 1, 0x80
@@ -377,7 +383,12 @@ class Next(rastan.Next):
             self.l2_at = 0
         elif reg == 0x18:
             self.l2_window[self.l2_at], self.l2_at = v, (self.l2_at + 1) & 3
+        was = self.nr.get(0x69, 0) & 0x80
         rastan.Next.nextreg(self, reg, v)
+        if reg == 0x69:
+            self.dark += bool(was and not v & 0x80)
+            if v & 0x80 and not was:
+                self.lit.append(self.layer2())
 
     def _attr(self, n, k, v):
         self.beam()
@@ -451,12 +462,18 @@ class Build(object):
         self.was = {p: list(d) for p, d in pages.items()}
         at = patch.syms['reader_org'] + bytes(pages[rastan.READER_PAGE]).index(PROBE)
         self.c, esx = Counter(), {8: self.esx, at + 2: n.lose, at + 5: n.lose}
-        sim.memory[S('local.var.part')] = 0                                     # the title, before any part
-        sim.registers[12], sim.registers[24], sim.registers[26] = SP0, S('screen.clear'), 0
-        go(sim, (S('screen.clear') + 3,), esx, limit=60000000)
-        sim.memory[S('local.var.part')] = ord(letter)
-        sim.registers[12], sim.registers[24] = SP0, S('local.load.call')
-        go(sim, (S('local.load.back'),), esx, limit=60000000)
+        self.reads, self.titles = esx, []
+        sim.memory[S('local.var.part')] = 0                                     # the title, before any part; then the part is loaded behind it
+        sim.registers[26] = 0
+        for start, end in ((S('local.next.part'), S('local.next.part') + 3), (S('local.load.call'), S('local.load.back'))):
+            sim.registers[12], sim.registers[24] = SP0, start
+            go(sim, (end,), esx, limit=60000000)
+            sim.memory[S('local.var.part')] = ord(letter)
+            self.titles.append((n.layer2(), n.sprites(), bytes(sim.memory[hwaddr.SCREEN:hwaddr.PRINTER_BUFFER])))
+        self.dark, self.lit = n.dark, list(n.lit)
+        sim.memory[y['v_go']] = 1                                               # play begins
+        sim.registers[12], sim.registers[24] = SP0, S('local.part.end') + 8
+        go(sim, (S('local.part.end') + 11,), esx, limit=60000000)
         self.sim, self.sound = sim, True
         if {k: v for k, v in n.slots.items()} != Next.OWN or n.nr[7] & 3:
             self.c['loading: pages or speed left!'] += 1
@@ -468,8 +485,8 @@ class Build(object):
         self.painted = sim.memory[y['v_paint']]
         self.hooks, self.base = list(sim.memory[0x2000:hwaddr.SCREEN]), dict(n.pages)
 
-    def esx(self):
-        n = self.n
+    def esx(self, n=None):
+        n = n or self.n
         if not n.nr[0x0A] & 0x10:
             return
         part = lambda k: n.m[8192 * k:8192 * k + 8192]
@@ -560,7 +577,7 @@ def updates(build, seen, memory, registers, c, times=3, more=True):
 
 
 def over(build, seen, o, p, n, f, view, panel, c):
-    """GAME OVER now: its letters on black in the picture on show, no sprite in its cells; the machine is as before afterwards"""
+    """GAME OVER now: its plate in the picture on show, no sprite in its cells; the machine is as before afterwards"""
     keep = list(p.registers), list(p.memory), [list(a) for a in n.attrs], bytes(n.pattern), {k: list(v) for k, v in n.pages.items()}, dict(n.nr), n.watching
     n.watching = False
     p.registers[12], p.registers[24] = SP0, S('local.over.text')
@@ -568,8 +585,8 @@ def over(build, seen, o, p, n, f, view, panel, c):
     want = panel.copy()
     want[VIEW] = view
     columns, rows = rastan.TEXT
-    want[16 + 8 * rows[0]:24 + 8 * rows[-1], 8 * columns[0]:8 * columns[-1] + 8] = 0 if seen.framed else -1       # without them the game's own text is seen there
-    differ(c, 'painted GAME OVER', n.layer2(), seen.text(want, o.memory, S('local.text.over')))
+    want[16 + 8 * rows[0]:24 + 8 * rows[-1], 8 * columns[0]:8 * columns[-1] + 8] = seen.plate if seen.framed else -1       # without it the game's own text is seen there
+    differ(c, 'painted GAME OVER', n.layer2(), want)
     differ(c, 'painted figures at GAME OVER', n.sprites(), seen.figures(f, Counter(), over=True))
     c['painted ends of play'] += 1
     p.registers[:], p.memory[:] = keep[0], keep[1]
@@ -582,54 +599,140 @@ def less(a, k):
     return np.where(a < 0, a, np.maximum((a >> 6 & 7) - k, 0) << 6 | np.maximum((a >> 3 & 7) - k, 0) << 3 | np.maximum((a & 7) - k, 0))
 
 
-def screens(build, seen, memory, registers, c):
-    """Outside play: the texts after a castle, after the last one and at the end in painted letters, the hero with his axe, the fades, the title without
-    Layer 2, the start of play: the panel round a black view"""
-    y, back = build.patch.syms, hwaddr.PRINTER_BUFFER
-    black, m0, r0 = np.zeros((192, 256), int), bytearray(memory), list(registers)
-    r0[26] = 0
-    half, whole = hwaddr.ATTR_SIZE // 2, hwaddr.ATTR_SIZE                       # the cells of a fade: with half of them the hero stays
-    castle_done, credits = S('local.castle.done') + 3, S('local.credits.hero') + 3
-    for name, start, castle, text, cells in (('after a castle', castle_done, 2, 'castle', whole), ('after the last castle', castle_done, 6, 'quest', half),
-                                             ('after the last castle', castle_done, 6, 'quest', whole), ('the credits', credits, 6, 'credits', whole),
-                                             ('the title', S('local.menu.entry'), memory[S('local.part.castle') + 1], None, whole)):
-        m0[S('local.part.castle') + 1] = castle
-        p, n = build.at(m0, r0)
-        m, r = p.memory, p.registers
-        m[y['n_rec']] = 0
+def walk(build, memory, registers, lose=False):
+    """From a recorded state by the game's own code: the end of play, a castle done, the title, the part loaded again, the menu with each line lit, play begins and
+    ends, the last castle done, the credits, the title. -> [(name, step of a fade or None, Layer 2, sprites, the game's own screen)], the machine. lose: the card is
+    taken out before the credits"""
+    p, n = build.at(memory, registers)
+    m, r, y, out = p.memory, p.registers, build.patch.syms, []
+    n.card = dict(n.card)
+    n.files, reads = {k: list(v) for k, v in build.n.files.items()}, {8: lambda: build.esx(n)}
+    done, over, title, menu, fade = (S('local.' + k) for k in ('castle.done', 'play.end', 'next.part', 'menu.entry', 'fade'))
 
-        def call(at, ret):
-            r[12], r[24], m[SP0 - 2:SP0] = SP0 - 2, at, [ret & 255, ret >> 8]
-            go(p, (ret,), limit=9000000)
-        call(S('screen.clear'), back)
-        if (n.sprites() >= 0).any() or text and (n.layer2()[VIEW] >= 1).any():
-            c['painted: something left after the clear!'] += 1
-        call(S('local.title.hero'), start)
-        want = seen.text(black.copy(), memory, S('local.text.' + text)) if text and seen.framed else np.full((192, 256), -1)
-        differ(c, 'painted letters, %s' % name, n.layer2(), want)
-        differ(c, 'the painted hero, %s' % name, n.sprites(), seen.hero())
+    def run(start, end, at=None):
+        r[12], r[24] = SP0, start
+        go(p, (end,), {**reads, **(at or {})}, limit=60000000)
+
+    def see(name, step=None):
+        out.append((name, step, n.layer2(), n.sprites(), bytes(m[hwaddr.SCREEN:hwaddr.PRINTER_BUFFER])))
+
+    def fades(name, start, end):
         steps = []
-        m[S('local.fade.count')], m[S('local.fade.count') + 1] = cells & 255, cells >> 8
-        r[12], r[24], m[SP0 - 2:SP0] = SP0 - 2, S('local.fade'), [back & 255, back >> 8]
-        go(p, (back,), {S('local.fade') + 8: lambda: steps.append((n.layer2(), n.sprites()))}, limit=9000000)
-        for k, (a, b) in enumerate(steps):
-            k = min(7, k + 1)
-            differ(c, 'the painted fade', a, less(want, k))
-            differ(c, 'the painted hero in the fade', b, less(seen.hero(), k) if cells == whole else seen.hero())
-        c['steps of a painted fade'] += len(steps)
-        if text:                                                                    # after these the next part, or the first, is loaded
-            r[12], r[24] = SP0, S('local.load.call')
-            go(p, (S('local.load.back'),), limit=9000000)
-            m[BASE:BASE + PART] = memory[BASE:BASE + PART]
-        m[y['v_go']] = 1
-        call(S('screen.clear'), back)
-        want = seen.panel_of(started(memory), Counter())
-        want[VIEW] = 0 if seen.framed else -1
-        differ(c, 'the painted panel as play starts', n.layer2(), want)
-        if (n.sprites() >= 0).any() or n.slots != Next.OWN or n.nr[7] & 3:
-            c['painted: sprites, pages or speed left at the start of play!'] += 1
-        c['screens outside play, painted'] += 1
-        build.free(n, c)
+        run(start, end, {fade + 8: lambda: (steps.append(0), see(name, len(steps)))})
+    go(p, (DONE,), limit=9000000)
+    r[26] = 0
+    see('play')
+    fades('play', S('local.part.end') + 5, S('local.part.end') + 8)
+    castle, m[y['v_go']] = S('local.part.castle'), 0
+    m[S('local.menu.tune')] = 0
+    m[castle:castle + 2] = [1, 2]
+    n.lit, n.dark = [], 0
+    run(S('local.part.end') + 8, done)
+    run(done, over)
+    see('castle')
+    fades('castle', over + 3, title)
+    run(title, title + 3)
+    see('title')
+    own, dark = m[BASE:BASE + PART], n.dark
+    run(S('local.load.call'), S('local.load.back'))
+    m[BASE:BASE + PART], m[castle:castle + 2] = own, memory[castle:castle + 2]
+    see('title')
+    for k in (None, 1, 2, 0):                                                   # the menu comes; then its keys 2, 3, 1
+        if k is None:
+            run(menu, S('local.menu.start') + 5)
+        else:
+            r[3] = k
+            run(S('local.menu.line'), S('local.menu.start') + 5)
+        see('menu')
+    if n.dark != dark:
+        out.append(('dark', None, None, None, None))
+    fades('menu', S('local.menu.start') + 11, S('local.menu.start') + 14)
+    m[y['v_go']] = 1
+    run(S('local.part.end') + 8, S('local.part.end') + 11)                      # the clear before play
+    see('start')
+    m[castle:castle + 2] = [1, 6]
+    run(S('local.part.end') + 8, done)
+    run(done, done + 16)
+    see('quest')
+    n.lit, lit = [], n.lit
+    fades('quest', done + 19, done + 34)
+    if lose:
+        n.files.clear()
+        n.card.clear()
+    run(done + 34, done + 43)
+    see('credits')
+    n.lit += lit
+    fades('credits', over + 3, title)
+    run(title, title + 3)
+    see('title')
+    m[castle:castle + 2] = memory[castle:castle + 2]
+    return out, p, n
+
+
+def screens(build, seen, memory, registers, c, pages=OUTSIDE, part=True, plain=None, lose=False):
+    """Outside play: each page that is there is its picture, with the menu's lines and the texts of the end in painted letters, no sprite, the fades, and it is not on
+    show before it is whole; the title stays while a part is read. pages: those that are there; part: this part is painted. Any other is as `plain` has it: the
+    same way with a build without the line"""
+    got, p, n = walk(build, memory, registers, lose)
+    beside = walk(plain, memory, registers)[0] if plain else None
+    names = {'menu': 'title', 'quest': 'end', 'credits': 'end'}
+    here, base = {}, {}
+    for i, (name, step, layer, sprites, screen) in enumerate(got):
+        if name == 'dark':
+            c['the title goes off while a part is read!'] += 1
+            continue
+        there = names.get(name, name) in pages and not (lose and name in ('credits', 'title') and i > len(got) // 2)
+        where = 'the page %s%s' % (name, '' if step is None else ' in its fade')
+        if name in ('play', 'start') and not part or name not in ('play', 'start') and not there:
+            if plain:
+                _, _, layer2, sprites2, screen2 = beside[i]
+                if (layer >= 0).any() or (layer2 >= 0).any() or (sprites != sprites2).any():
+                    c['%s: not as without the line!' % where] += 1
+                c['pages like the plain build\'s'] += 1
+        elif name == 'play':                                                    # `updates` has looked at the picture itself
+            if step is None:
+                base[name] = layer, sprites
+            differ(c, where, layer, less(base[name][0], step or 0))
+            differ(c, where + ', the figures', sprites, less(base[name][1], step or 0))
+        elif name == 'start':
+            want = seen.panel_of(started(memory), Counter())
+            want[VIEW] = 0 if seen.framed else -1
+            differ(c, 'the painted panel as play starts', layer, want)
+            differ(c, 'no figures as play starts', sprites, np.full((192, 256), -1))
+        else:
+            if step is None:
+                picture, m = seen.pages[names.get(name, name)], bytearray(memory)
+                if name == 'menu':
+                    lit = here['menu'] = here.get('menu', -1) + 1
+                    lines = [S('local.text.menu') + 13 * k for k in range(3)]
+                    if lit:
+                        for k, at in enumerate(lines):
+                            m[at] = 5 if k == (None, 1, 2, 0)[lit] else 3
+                    here['lines'] = [m[at] for at in lines]
+                    want = seen.text(picture.copy(), m, S('local.text.menu'), MENU)
+                else:
+                    want = seen.text(picture.copy(), m, S('local.text.' + name)) if name in ('quest', 'credits') else picture
+                base[name] = want, picture
+            want, picture = base[name]
+            if name == 'quest' and step:                                        # the upper half: the letters go, the picture stays
+                over = seen.text(np.full((192, 256), -1), memory, S('local.text.quest'))
+                want = np.where(over >= 0, less(over, step), picture)
+            else:
+                want = less(want, step or 0)
+            differ(c, where, layer, want)
+            differ(c, where + ', no sprites', sprites, np.full((192, 256), -1))
+            c['painted pages'] += step is None
+            c['steps of a painted fade'] += step is not None
+        if beside and beside[i][4] != screen and name != 'play':                # in painted play the game's own is not drawn
+            c['%s: the game\'s own screen behind it!' % where] += 1
+    whole = [seen.pages[k] for k in ('castle', 'title')] + [seen.text(seen.pages['end'].copy(), memory, S('local.text.quest')), seen.pages['title']] if pages == OUTSIDE and part and not lose else []
+    lit = [q for q in n.lit if not any((q == w).all() for w in whole)]
+    if whole and len(lit) != 1:                                                 # the one is the panel as play starts
+        c['a page is shown before it is whole!'] += 1
+    if n.slots != Next.OWN or n.nr[7] & 3:
+        c['outside play: pages or speed left!'] += 1
+    c.update({'outside play: ' + k: v for k, v in n.c.items() if k.endswith('!')})
+    build.free(n, c)
 
 
 def started(memory):
@@ -657,28 +760,43 @@ def shown_by(states):
 
 
 class Pack(object):
-    """The pack of one part, and the same as part A: the title asks for that one"""
+    """The pack of one part, the panel and the pages outside play"""
 
     def __init__(self, folder, letter, kinds=(scene.KIND_SMALL, scene.KIND_FINE)):
         data, _ = scene.make(folder, scene.own_colours, letter, kinds, log=lambda s: None)
         self.letter, self.rows = letter, {x[0]: data[x[1]:x[1] + x[2]] for x in nxb.table(data)}
-        self.rows.update({k - 16 * (ord(letter) - 65): v for k, v in list(self.rows.items()) if self.part(k) == letter})
 
     @staticmethod
     def part(k):
         return chr(65 + ((k & 0xFFFF) >> 4))                    # not-address: 16 bits
 
-    def data(self, leave=lambda part, kind: False, fits=scene.FITS):
-        rows = {k: v for k, v in self.rows.items() if not leave(self.part(k), k >> 16)}
+    def data(self, leave=lambda part, kind: False, fits=scene.FITS, rows=None):
+        rows = {k: v for k, v in (rows or self.rows).items() if not leave(self.part(k), k >> 16)}
         made = [dict(key=k, kind=k >> 16, number=k & 0xFFFF, what='') for k in rows]          # not-address: 16 bits
         out = nxb.build(scene.SYSTEM, scene.GAME_ID, fits, scene.CODEC, rows, made)
         return out[0] if isinstance(out, tuple) else out
 
-    def damaged(self):
-        """One bit of the part's own entries is wrong"""
+    def long(self, name):
+        """The page is right but for its length: over 32K, with bytes nobody needs behind each stream"""
+        rows, k = dict(self.rows), nxb.key(scene.KIND_SMALL, 16 * scene.PAGES_PART + scene.OUTSIDE.index(name))
+        e, at, head, body = rows[k], 16 + 512, bytearray(rows[k][:4]), b''
+        for i in range(6):
+            n = e[4 + 2 * i] | e[5 + 2 * i] << 8
+            s = e[at:at + n]
+            at += n
+            s = s.ljust(min(2 * scene.PAGE - (528 + len(body)) % scene.PAGE, max(n, 6000)), b'\0')
+            head += len(s).to_bytes(2, 'little')
+            body += s
+        rows[k] = bytes(head) + e[16:528] + body
+        if len(rows[k]) <= scene.LONGEST:
+            raise ValueError('the page is not long')
+        return Pack.data(self, rows=rows)
+
+    def damaged(self, bad=None):
+        """One bit is wrong in the part's own entries, or in the page `bad`"""
         data = bytearray(self.data())
         for k, at, n, _ in nxb.table(bytes(data)):
-            if self.part(k) == self.letter:
+            if self.part(k) == self.letter if bad is None else k == nxb.key(scene.KIND_SMALL, 16 * scene.PAGES_PART + scene.OUTSIDE.index(bad)):
                 data[at + n // 2] ^= 4
         return bytes(data)
 
@@ -730,10 +848,25 @@ def part_test(job, make=patched, ends=4):
             updates(build, seen, memory, registers, c, more=i % ends == 0)
         except ValueError as e:
             c['painted: %s!' % e] += 1
+    titled(build, c, seen.pages['title'])
     screens(build, seen, *states[0], c)
     if c['T painted'] * SPEED > c['T original beside it']:
         c['part %s: slower than %.2f of the original!' % (letter, SPEED)] += 1
     return c
+
+
+def titled(build, c, title):
+    """The first title of all, before and after the part was loaded behind it. title: its picture, or a build without the line"""
+    for i, (layer, sprites, screen) in enumerate(build.titles):
+        when = 'the first title' if not i else 'the title behind which a part was loaded'
+        if isinstance(title, Build):
+            if (layer >= 0).any() or (sprites != title.titles[i][1]).any() or screen != title.titles[i][2]:
+                c['%s: not as without the line!' % when] += 1
+        else:
+            differ(c, when, layer, title)
+            differ(c, when + ', no sprites', sprites, np.full((192, 256), -1))
+    if not isinstance(title, Build) and (build.dark or len(build.lit) != 1 or (build.lit[0] != title).any()):
+        c['the first title is not steady!'] += 1
 
 
 def alike(a, b, memory, registers, c, name):
@@ -759,38 +892,52 @@ def alike(a, b, memory, registers, c, name):
 
 
 def without_test(job, make=patched):
-    """The line off with the pack there, no pack, a wrong one, one without the part or with a damaged part: the build as it is without the line, with the colours on and off,
-    and the card is not touched with the line off. A pack without the panel, or without the finer set, paints the rest. job: as part_test's, a part but the first"""
+    """The line off with the pack there, no pack, a wrong one, one without the part or with something damaged, with the colours on and off: what is not there is as in the
+    build without the line, in play and page by page outside it, the rest is painted; with the line off the card is not touched. A pack without the finer set paints with
+    the other one. job: as part_test's"""
     first, states, _, folder = job
     memory, registers = states[0]
     letter, small, fine, pack = ready(job)
     c, whole = Counter(), pack.data()
+    page = lambda k: k == chr(65 + scene.PAGES_PART)
+    panel = chr(65 + scene.PANEL_PART)
+    # name: the line, the pack, 2 MB, the painted pages, the part painted, what with
+    ways = {'the line off': (False, whole, True, (), False, fine), 'no pack': (True, None, True, (), False, fine),
+            'a pack for another build': (True, pack.data(fits='rastan.parts.0'), False, (), False, small),
+            'a pack without the part': (True, pack.data(lambda part, kind: part == letter), True, scene.OUTSIDE, False, fine),
+            'a damaged part': (True, pack.damaged(), False, scene.OUTSIDE, False, small), 'a damaged part, 2 MB': (True, pack.damaged(), True, scene.OUTSIDE, False, fine),
+            'a pack without the panel': (True, pack.data(lambda part, kind: part == panel), True, (), True, fine),
+            'a pack without the pages': (True, pack.data(lambda part, kind: page(part)), False, (), True, small),
+            'a page longer than the buffer': (True, pack.long('title'), True, ('castle', 'end'), True, fine),        # behind the buffer a part's pictures begin
+            'a pack without the finer set': (True, pack.data(lambda part, kind: kind == scene.KIND_FINE), True, scene.OUTSIDE, True, small),
+            **{'a damaged page, ' + k: (True, pack.damaged(k), k == 'castle', tuple(q for q in scene.OUTSIDE if q != k), True, fine if k == 'castle' else small) for k in scene.OUTSIDE}}
     for colours in (True, False):
         plain = Build(patched(False, colours), first, letter, {}, True)
-        for name, on, data, big in (('the line off', False, whole, True), ('no pack', True, None, True), ('a pack for another build', True, pack.data(fits='rastan.parts.0'), False),
-                                    ('a pack without the part', True, pack.data(lambda part, kind: part == letter), True), ('a damaged part', True, pack.damaged(), False),
-                                    ('a damaged part, 2 MB', True, pack.damaged(), True)):
+        for i, (name, (on, data, big, pages, part, seen)) in enumerate(ways.items()):
+            if part and i % 2 == colours:                                       # one with the colours on, the next with them off
+                continue
+            x, seen.framed = Counter(), 'panel' not in name
             build = Build(make(on, colours), first, letter, {CARD: data} if data else {}, big)
-            c.update({'%s: %s' % (name, k): v for k, v in build.c.items()})
-            if build.painted:
-                c['%s: painted!' % name] += 1
-            if not on and build.n.calls:
-                c['%s: the card is read!' % name] += 1
-            alike(plain, build, memory, registers, c, name)
-            c['builds without a painting'] += 1
-    for name, data, seen, big, colours in (('a pack without the panel', pack.data(lambda part, kind: part == chr(65 + scene.PANEL_PART)), fine, True, True),
-                                           ('a pack without the finer set', pack.data(lambda part, kind: kind == scene.KIND_FINE), small, True, False)):
-        x, seen.framed = Counter(), 'panel' not in name
-        build = Build(make(True, colours), first, letter, {CARD: data}, big)
-        x.update(build.c)
-        if not build.painted:
-            x['not painted!'] += 1
-        else:
-            updates(build, seen, memory, registers, x)
-            screens(build, seen, memory, registers, x)
-        seen.framed = True
-        c.update({'%s: %s' % (name, k): v for k, v in x.items() if '!' in k and v})
-        c['builds with a part of the painting'] += 1
+            x.update(build.c)
+            if bool(build.painted) != part:
+                x['painted!' if build.painted else 'not painted!'] += 1
+            else:
+                if not on and build.n.calls:
+                    x['the card is read!'] += 1
+                titled(build, x, seen.pages['title'] if 'title' in pages else plain)
+                screens(build, seen, memory, registers, x, frozenset(pages), part, plain)
+                if part:
+                    updates(build, seen, memory, registers, x, 2)
+                else:
+                    alike(plain, build, memory, registers, x, 'play')
+            seen.framed = True
+            c.update({'%s: %s' % (name, k): v for k, v in x.items() if '!' in k and v})
+            c.update({k: v for k, v in x.items() if k in ("updates like the plain build's", "pages like the plain build's")})
+            c['builds with a part of the painting' if part or pages else 'builds without a painting'] += 1
+    x = Counter()
+    build = Build(make(), first, letter, {CARD: whole}, True)
+    screens(build, fine, memory, registers, x, OUTSIDE, True, Build(patched(False), first, letter, {}, True), lose=True)
+    c.update({'the end not read again: ' + k: v for k, v in x.items() if '!' in k and v})
     return c
 
 
@@ -838,14 +985,24 @@ FAULTS = {
     'every value of the panel is the first': ([0xDD, 0xBE, 8, 0x38], [0xDD, 0xBE, 8, 0x30], 'any'),
     'the letters four lines higher': ([0xC6, 4, 0x4F, 6, 0], [0xC6, 0, 0x4F, 6, 0], 'any'),
     'letters in the wrong colour': ([0xFE, 7, 0x20, 4], [0xFE, 7, 0x18, 4], 'any'),
-    'the letters fade a step behind': ([0x34, 0x4E, 0x3E, 1], [0x4E, 0x34, 0x3E, 1], 'any'),
+    'the picture fades with the letters': ([0x16, scene.PANEL_FROM, 0x21], [0x16, 0, 0x21], 'any'),
+    'the pages fade a step behind': ([0xD0, 0x34, 0x4E, 0x3A], [0xD0, 0x4E, 0x34, 0x3A], 'any'),
+    'the menu keeps the line that was lit': ([0x3D, 0x21, None, None, 0xCC], [0xB7, 0x21, None, None, 0xCC], 'any'),
+    'the menu lights the other lines': ([0x3E, 6, 0x32], [0x3E, 0, 0x32], 'any'),
+    'the menu\'s lines while a part is read': ([0xED, 0x52, 0x20, None, 0x32], [0xED, 0x52, 0, 0, 0x32], 'any'),
+    'the title is read again for the menu': ([0x20, None, 0x3A, None, None, 0x3D, 0xC8], [0x20, None, 0x3A, None, None, 0x3D, 0xC0], 'any'),
+    'the hero\'s sprites on the painted pages': ([0xB7, 0xC0, 0x3A, 0, 0x20, 0xB7, 0xC8, 0xC3], [0xB7, 0, 0x3A, 0, 0x20, 0xB7, 0xC8, 0xC3], 'any'),
+    'the plate a line lower': ([0x11, 0x50, None, 0x3E, 16, 0xD5], [0x11, 0x51, None, 0x3E, 16, 0xD5], 'any'),
     'play starts with an empty bar': ([0x3E, 17, 0x32], [0x3E, 1, 0x32], 'any'),
     'play starts with the view not black': ([0x06, 4, 0xCD], [0x06, 1, 0xCD], 'any'),
-    'black over the menu in play': ([0x3E, LAYER2[0], 6, 6], [0x3E, MENU_PAGES[0], 6, 6], 'any'),
+    'the pages over the menu in play': ([*LAYER2[:6]], [*MENU_PAGES, *LAYER2[2:6]], 'any'),
     'a 1 MB Next is taken for a bigger one': ([0x20, 15, 0xFE, 0xA5, 0x20, 11], [0, 0, 0xFE, 0xA5, 0, 0], 'small'),
     'the pack is not checked': ([0x2F, 0xBE, 0x37, 0xC0], [0x2F, 0xBF, 0x37, 0xC0], 'pack'),
     'the pack is read with the line off': ([0xB7, 0xCA, None, None, 0x3A, None, None, 0xD6, 0x41], [0xB7, 0xDA, None, None, 0x3A, None, None, 0xD6, 0x41], 'pack'),
-    'the colours stay on in a part without paintings': ([0x20, 1, 0x77, 0x7E, 0x32], [0x20, 1, 0x77, 0x79, 0x32], 'pack'),
+    'the colours stay on where there is no painting': ([0x3A, None, None, 0x32, 0, 0x20, 0x1E, 143], [0x3A, None, None, 0x3A, 0, 0x20, 0x1E, 143], 'pack'),
+    'a page is shown that could not be read': ([0xBB, 0x20, None, 0xD5], [0xBF, 0x20, None, 0xD5], 'pack'),
+    'the end stays when it cannot be read again': ([0xB7, 0xC8, 0xAF, 0x32, None, None, 0x32, None, None, 0xC3], [0xB7, 0xC9, 0xAF, 0x32, None, None, 0x32, None, None, 0xC3], 'pack'),
+    'an entry longer than the buffer is read': ([0x07, 0xDA], [0xB7, 0xDA], 'pack'),
 }
 
 

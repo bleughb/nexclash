@@ -10,15 +10,20 @@
 ;   3       place 1 empty, its item; place 2
 ;   4       the 8 cells of the bar (red first, middle, last, yellow middle, last, empty first, middle, last), the round's digits
 ;   5       the score's digits, the high score's
-;   6       the lives' digits
+;   6       the lives' digits, the plate of GAME OVER
 ;   7 to 9  the letters in gold, steel-blue and red: 0-9 A-Z . , ! ? - : '
 ;   10, 11  places 3 and 4, 5 and 6
 PANEL   EQU 2 * L2BANK + 4
 PN_FREE EQU PART - 0x2000                       ; behind a part, in the second page of its bank
 PN_SIZE EQU 0x4000 - PART                      ; not-address: the size of a bank, less a part
 PN_AT   EQU PARTS + 1                           ; the first such page; the others two pages on each
+PN_PLATE EQU 6
+PN_PLATE_AT EQU 1280
+PN_STORE EQU 11                                 ; behind its two pictures the colours of the page on show
+PN_STORE_AT EQU 2048                            ; not-address: a place in the piece
 PN_PART EQU 12                                  ; the pack's number for them
-PN_BLACK EQU 196                                ; the panel's own black
+PANEL_FROM EQU 196                              ; the first colour of the panel and the letters
+PN_BLACK EQU PANEL_FROM                         ; the panel's own black
 
 ; pn_get: once: the pictures from the pack. All registers lost but IX, IY; slots 2 to 5 lost
 pn_get: ld a,(pn_there)
@@ -318,6 +323,7 @@ pn_list:
         inc hl
         or a
         ret z
+.turn:  xor 0                                   ; 6 on the menu: cyan and magenta change places
         ld c,PN_AT + 2 * 7                      ; yellow and green: gold
         cp 5
         jr c,.set
@@ -380,6 +386,7 @@ pn_list:
         and 0x7F
         cp ' '
         jr z,.gap
+        jr c,.at                                ; the game has its digits as 0 to 9
         sub '0'
         cp 10
         jr c,.at
@@ -420,46 +427,6 @@ pn_list:
 .next:  pop de                                  ; HL is behind the text
         jp pn_list
 
-; pn_screen: the texts that come after the last castle or any other, in painted letters on black. The hero's sprites are there already
-pn_screen:
-        ld a,(v_paint)
-        or a
-        ret z
-        ld a,(pn_there)
-        dec a
-        ret nz
-        ld hl,(v_from)                          ; who had him drawn: the title keeps its own letters
-        ld a,h
-        cp high SITE_LOCAL_CASTLE_DONE
-        ret nz
-        ld a,l
-        ld hl,SITE_LOCAL_TEXT_CREDITS
-        cp low (SITE_LOCAL_CREDITS_HERO + 3)
-        jr z,.is
-        ld hl,SITE_LOCAL_TEXT_QUEST
-        ld a,(SITE_LOCAL_PART_CASTLE + 1)
-        cp 6
-        jr z,.is
-        ld hl,SITE_LOCAL_TEXT_CASTLE
-.is:    push hl
-        nextreg 0x69,0
-        ld a,L2BANK
-        ld (v_l2),a
-        ld a,192 - 16
-        ld (v_l2y),a
-        ld a,2 * L2BANK
-        ld b,6
-        call pn_black
-        pop hl
-        call pn_list
-        nextreg 0x52,10
-        nextreg 0x54,4
-        xor a
-        ld (v_fade),a
-        ld c,a
-        call sc_colours
-        jr pn_on
-
 ; B pages from A on black. Slot 2 lost
 pn_black:
         nextreg 0x52,a
@@ -483,25 +450,4 @@ pn_on:  ld a,(v_l2)
         ld a,(v_l2y)
         nextreg 0x17,a
         nextreg 0x69,0x80
-        ret
-
-; pn_fade: a step of the fade of the upper half: the letters alone, the hero stays
-pn_fade:
-        ld a,(v_paint)
-        or a
-        ret z
-        ld a,(pn_there)
-        dec a
-        ret nz
-        ld hl,v_fade
-        ld a,(hl)
-        cp 7
-        ret nc
-        inc (hl)
-        ld c,(hl)
-        ld a,1
-        ld (sc_l2),a
-        call sc_colours
-        xor a
-        ld (sc_l2),a
         ret

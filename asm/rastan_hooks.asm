@@ -1063,6 +1063,12 @@ ink_object:
 ; ---- the screen is cleared
 h_clear:
         push af
+        ld hl,4
+        add hl,sp
+        ld e,(hl)                               ; who has it cleared
+        inc hl
+        ld d,(hl)
+        ld (v_from),de
         ld a,1
         ld (v_fire),a
         ld hl,s_clear
@@ -1076,7 +1082,13 @@ h_title:
         pop hl                                  ; which screen it is
         push hl
         ld (v_from),hl
-        ld hl,s_title                           ; the sprites first, or he would stand there grey while the original draws him
+        ld hl,2                                 ; and who asked for the title: only the menu has the lines with the keys. Not with POP: the stack may end here
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_for),de
+        ld hl,p_hero                            ; the picture or the sprites first, or he would stand there grey while the original draws him
         call coloured
         ld hl,SITE_LOCAL_PICTURE_HERO           ; the instruction this stands in for
         jp SITE_LOCAL_TITLE_BODY
@@ -1084,17 +1096,19 @@ h_title:
 ; ---- a step of the fade to black, of the whole screen: the sprites with it
 h_fade: ld a,(SITE_LOCAL_FADE_COUNT + 1)
         cp 3                                    ; 768 colour cells; else the upper half, and the hero stays
-        ld hl,s_fade
+        ld d,0
         jr z,.all
-        ld hl,pn_fade
-.all:   call coloured
+        ld d,PANEL_FROM                         ; the letters alone
+.all:   ld hl,s_fade
+        call coloured
         ld bc,4000                              ; the instruction this stands in for
         ret
 
-; coloured: the routine at HL in the colours' page, with the colours on only. paged: in any case. A, F, B, C, D, E, H, L lost
+; coloured: the routine at HL in the colours' page, with the colours or the painting on only. paged: in any case. A, F, B, C, D, E, H, L lost
 coloured:
-        ld a,(opt_colour)
-        or a
+        ld bc,(opt_colour)                      ; and opt_scene
+        ld a,b
+        or c
         ret z
 paged:  SPEED_IN
         nextreg 0x50,COLOURS
@@ -1165,6 +1179,10 @@ h_keys: call SITE_KEYS_READ
         ret
 ; the menu's look at 0: a button starts too. Carry: neither
 h_start:
+        ld a,(v_page)                           ; the painted title: the line that is lit may be another one now
+        dec a
+        ld hl,p_menu
+        call z,paged
         call .look
         ret c
         ld a,1                                  ; play begins at the next clear of the screen
@@ -1349,7 +1367,10 @@ n_comp:   db 0
 v_paint:  db 0                                  ; 1: this part is shown painted, from the pack (rastan_scene.asm)
 v_l2:     db 0                                  ; Layer 2's first 16K bank as it goes on show next
 v_l2y:    db 0                                  ; and the scroll value that goes with it
-v_from:   dw 0                                  ; where the hero's drawing was called from
+v_from:   dw 0                                  ; where the hero's drawing, or the clear of the screen, was called from
+v_for:    dw 0                                  ; and where that was
+v_was:    db 0                                  ; the colour option as the patch set it: a painted part is always in colour
+v_page:   db 0                                  ; the painted page on show: 1 the title, 2 after a castle, 3 the end; 0 none
 v_go:     db 0                                  ; 1: the next clear of the screen is the one before play
 v_panel:  db 0                                  ; 1: the panel's sword has its colour
 v_fade:   db 0                                  ; steps of the fade done
@@ -1665,11 +1686,16 @@ colours_less:
 s_clear:
         ld a,(v_ready)
         or a
-        call z,setup
-        ld a,(sc_first)
-        or a
-        call nz,sc_load                         ; the pack's first part now, not when the game starts: the title's hero is painted too
-        ld a,(opt_colour)
+        jr nz,.set
+        call setup
+        ld a,(opt_colour)                       ; the option as it was set
+        ld (v_was),a
+.set:   call .title
+        jr nz,.new
+        ld a,(v_page)                           ; the painted title is on show already: a part was loaded behind it
+        dec a
+        ret z
+.new:   ld a,(opt_colour)
         or a
         jr z,.off
         call s_black                            ; the picture goes with its sprites, the original takes two frames for it
@@ -1677,17 +1703,29 @@ s_clear:
         xor a
         ld (v_fade),a
         ld (v_panel),a
+        ld (v_page),a
+        ld (v_paint),a
+        ld a,(v_was)
+        ld (opt_colour),a
         ld e,143
         call s_window
         call part_colours
-        ld c,0
-        call sc_colours
         ld hl,v_go
         ld a,(hl)
         ld (hl),0
         or a
-        ret z
+        jr z,.page
+        call sc_show
         jp pn_start
+.page:  call .title
+        ret nz
+        ld e,a                                  ; 0
+        jp p_page
+.title: ld hl,(v_from)                          ; Z: the title comes
+        ld de,SITE_LOCAL_TITLE_ENTRY + 3
+        xor a
+        sbc hl,de
+        ret
 s_black:
         ld hl,HW_ATTR                           ; every colour cell black
         ld de,HW_ATTR + 1
@@ -1704,13 +1742,25 @@ s_window:
         nextreg 0x19,a
         ret
 
-; s_fade: the picture's colours have gone down one step
-s_fade: ld hl,v_fade
+; s_fade: the picture's colours have gone down one step; D the first of Layer 2's that go: 0, or the letters' with the upper half of the screen alone
+s_fade: ld a,(v_page)
+        or a
+        jr nz,.is
+        ld a,(opt_colour)
+        or a
+        ret z
+        ld a,d
+        or a
+        ret nz                                  ; the hero stays
+.is:    ld hl,v_fade
         ld a,(hl)
         cp 7
         ret nc
         inc (hl)
         ld c,(hl)
+        ld a,(v_page)
+        or a
+        jp nz,p_colours
         push bc
         call colours_less
         pop bc
@@ -1751,7 +1801,7 @@ s_title:
         call commit
         xor a
         ld (n_rec),a
-        jp pn_screen
+        ret
 s_how:  ld hl,0x002F                            ; CPL / NOP / AND C: what is neither clear nor ink
         ld a,0xA1
         jp one.code

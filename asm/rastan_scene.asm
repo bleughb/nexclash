@@ -29,30 +29,16 @@ STONE   EQU SITE_LOCAL_STONE_CELLS
 
         ORG screens_end                         ; behind the colours by part and the screens, at slot 0 in the hooks
 scene_org:
-; ---- a part's paintings: called when a part was loaded, its letter known. Everything but IX, IY lost
+; ---- a part's paintings: called when a part was loaded, its letter known. The title stays on show meanwhile. Everything but IX, IY lost
 sc_load:
         xor a
-        ld (v_paint),a
-        nextreg 0x69,a
-        ld hl,sc_was                            ; the option as it was set
-        ld a,(hl)
-        inc a
-        ld a,(opt_colour)
-        jr nz,.known
-        ld (hl),a
-.known: ld a,(hl)
-        ld (opt_colour),a
-        xor a
-        ld (sc_first),a
+        ld (sc_have),a
         ld a,(opt_scene)
         or a
         jp z,part_colours                       ; the line is off: the pack is not looked at
         ld a,(SITE_LOCAL_VAR_PART)
         sub 'A'
-        cp 12
-        jr c,.part
-        xor a                                   ; the title, before any part: the first one's, for the hero there
-.part:  ld e,a
+        ld e,a
         push de
         call pn_get
         pop de
@@ -62,14 +48,29 @@ sc_load:
         pop de
         ld a,(pk_held)
         cp e
-        jp nz,.no
+        jr nz,.no
         ld hl,pk_pages                          ; where its pages are
         ld de,sc_pages
         ld bc,96
         ldir
-        nextreg 0x53,11                         ; the game's own page again
-        call s_black                            ; the title's hero is on show, in the last part's colours; the title is drawn again after this
-        call none
+        ld a,1
+        ld (sc_have),a
+.no:    call sc_slots
+        jp part_colours
+
+; sc_slots: the game's own pages at slots 2 to 5. Nothing lost
+sc_slots:
+        nextreg 0x52,10
+        nextreg 0x53,11
+        nextreg 0x54,4
+        nextreg 0x55,5
+        ret
+
+; sc_show: play begins: the part painted, if the pack had it. Everything but IX, IY lost
+sc_show:
+        ld a,(sc_have)
+        or a
+        ret z
         ld a,(sc_pages)
         nextreg 0x52,a
         ld c,0
@@ -84,12 +85,6 @@ sc_load:
         ld a,(hl)
         dec a
         ld (sc_draw.first + 1),a
-        nextreg 0x70,0                          ; 256 by 192, 256 colours
-        nextreg 0x71,0
-        nextreg 0x16,0
-        nextreg 0x1C,1
-        nextreg 0x18,0
-        nextreg 0x18,255
         call pn_put
         ld a,(pn_there)                         ; its window: the view, or all of the screen
         dec a
@@ -97,27 +92,30 @@ sc_load:
         jr nz,.window
         ld hl,0xBF00                            ; not-address: lines 0 to 191
 .window:
-        ld a,l
-        nextreg 0x18,a
-        ld a,h
-        nextreg 0x18,a
-        nextreg 0x52,10
-        nextreg 0x53,11
-        nextreg 0x54,4
-        nextreg 0x55,5
-        ld a,L2BANK
-        ld (v_l2),a
+        call sc_layer
+        call sc_slots
         ld a,192 - 16
         ld (v_l2y),a
         ld a,1
         ld (v_paint),a
         ld (opt_colour),a
         ret
-.no:    nextreg 0x52,10                         ; the panel's reading leaves other pages there
-        nextreg 0x53,11
-        nextreg 0x54,4
-        nextreg 0x55,5
-        jp part_colours                         ; not painted. Not before it is known: the title's hero is on show here, in his painting's colours
+
+; sc_layer: Layer 2 of 256 by 192 in 256 colours, its first picture, shown from line L to H. AF lost
+sc_layer:
+        nextreg 0x70,0
+        nextreg 0x71,0
+        nextreg 0x16,0
+        nextreg 0x1C,1
+        nextreg 0x18,0
+        nextreg 0x18,255
+        ld a,l
+        nextreg 0x18,a
+        ld a,h
+        nextreg 0x18,a
+        ld a,L2BANK
+        ld (v_l2),a
+        ret
 
 ; sc_cut: the pattern at HL without the dots in the text's cells, for the sprite whose five bytes end at (v_attr) -> HL a copy of it. All else lost
 sc_cut: push ix
@@ -183,20 +181,24 @@ sc_colours:
 ; sc_both: the same with the part's page at slot 2. HL comes back behind the two palettes
 sc_both:
         ld hl,W2
+        ld d,0
         nextreg 0x43,0x10                       ; Layer 2's
-        call .pal
+        call sc_pal
         nextreg 0x40,0                          ; its colour 0 is the clear one, in the fade too
         nextreg 0x44,0xE3
         nextreg 0x44,1
-        ld a,(sc_l2)
-        or a
-        ret nz
+        ld d,0
         nextreg 0x43,0x20                       ; the sprites'
-        call .pal
+        call sc_pal
         nextreg 0x43,0
         ret
-.pal:   nextreg 0x40,0
-        ld b,0                                  ; 256 colours of 2 bytes
+; sc_pal: the colours from number D to 255 from those at HL, C off each of red, green and blue
+sc_pal: ld a,d
+        nextreg 0x40,a
+        add hl,a
+        add hl,a
+        neg
+        ld b,a                                  ; how many, 2 bytes each
         ld a,c
         or a
         jr nz,.l
@@ -251,8 +253,8 @@ sc_both:
         djnz .l
         ret
 
-; sc_hole: the cells of GAME OVER: the painted letters on black in the Layer 2 on show, or clear, so that the text behind it is seen; from here on not in the
-; painted figures either
+; sc_hole: the cells of GAME OVER: the painted plate in the Layer 2 on show, or clear, so that the text behind it is seen; from here on not in the painted
+; figures either
 sc_hole:
         ld a,(v_paint)
         or a
@@ -261,30 +263,30 @@ sc_hole:
         call sc_page                            ; lines 0 to 31 of the picture
         add a,S_ROW * 8 / 32
         nextreg 0x52,a
+        nextreg 0x54,PN_AT + 2 * PN_PLATE
+        ld hl,W4 + PN_FREE + PN_PLATE_AT
+        ld de,W2 + (S_ROW * 8 & 31) * 256 + S_COL * 8
+        ld a,S_ROWS * 8
+.y:     push de
+        ld bc,S_COLS * 8
+        push af
         ld a,(pn_there)
         dec a
         jr nz,.clear
-        ld a,PN_BLACK
-        call .fill
-        ld hl,SITE_LOCAL_TEXT_OVER
-        call pn_list
-        nextreg 0x54,4
-        jr .end
-.clear: xor a
-        call .fill
-.end:   nextreg 0x52,10
-        ret
-.fill:  ld hl,W2 + (S_ROW * 8 & 31) * 256 + S_COL * 8
-        ld c,S_ROWS * 8
-.y:     push hl
-        ld b,S_COLS * 8
-.x:     ld (hl),a
-        inc l
+        ldir
+        jr .next
+.clear: ld b,c
+.x:     xor a
+        ld (de),a
+        inc e
         djnz .x
-        pop hl
-        inc h
-        dec c
+.next:  pop af
+        pop de
+        inc d
+        dec a
         jr nz,.y
+        nextreg 0x54,4
+        nextreg 0x52,10
         ret
 
 ; ---- a painted figure: g_* is its record. Back to one.own when the pack does not have its picture
@@ -934,9 +936,8 @@ sc_ropes:
 
 ; ---- variables
 sc_holes:  db 0                                 ; 1: GAME OVER: its cells stay clear
-sc_first:  db 1                                 ; 1: no part was looked for yet
-sc_was:    db 255                               ; the colour option as the patch set it; 255: not looked at yet
-sc_l2:     db 0                                 ; 1: Layer 2's colours alone
+sc_have:   db 0                                 ; 1: the part in memory has its paintings, at sc_pages
+pm_was:    db 0                                 ; the menu's three colours as they are shown
 sc_r:      db 0
 sc_dh:     db 0
 sc_sh:     db 0
@@ -961,6 +962,7 @@ sc_own:    ds 16                                ; a kind -> the palette that has
 sc_vars_end:
 sc_pages:  ds 96                                ; the part's pages -> 8K pages
         INCLUDE "rastan_panel.asm"
+        INCLUDE "rastan_pages.asm"
 scene_end:
            ASSERT scene_end <= sc_cells
 sc_cells   EQU 0x1800                           ; not-address: its place in the hooks' page: 16 rows of 64 words
@@ -969,7 +971,7 @@ sc_cells   EQU 0x1800                           ; not-address: its place in the 
         ORG W3
 reader_org:
 NXB_MAXE  EQU 248
-NXB_BUF   EQU 2 * L2BANK
+NXB_BUF   EQU 2 * L2BANK + 6                      ; behind a page's picture, which may be on show: 32K to page 95, no entry is longer
 NXB_STACK EQU W3 + 0x2000
         INCLUDE "lib/nxb_reader.asm"
 RS_HEAD   EQU 16
@@ -987,9 +989,14 @@ pk_page:  db 0
 pk_at:    dw 0
 pk_lens:  ds 12
 pk_pages: ds 96
+          db 2 * L2BANK, 2 * L2BANK + 1, 2 * L2BANK + 2, 2 * L2BANK + 3, 2 * L2BANK + 4, 2 * L2BANK + 5  ; 96 to 101: Layer 2's first picture
+pg_held:  db 255                                ; the page that was read last; 255: it was not
 
-; nxb_job: E = the part. Its pages from the pack, unless they are there. pk_held says what is there
+; nxb_job: E = the part: its pages from the pack, unless they are there; pk_held says what is there. Or E = 128 + 0, 1, 2: a page outside play: its picture into
+; Layer 2, its 256 colours stay at NXB_BUF, RS_HEAD; pg_held says if it is there
 nxb_job:
+        bit 7,e
+        jr nz,.page
         ld a,(pk_held)
         cp e
         ret z
@@ -1026,12 +1033,9 @@ nxb_job:
         ret nz
         jr .kind
 .have:
-        ld de,RS_HEAD + 2
-        call nxb_load
+        ld hl,RS_HEAD
+        call rs_get
         ret c
-        call rs_check
-        jp c,nxb_fail
-        call rs_unpack
         nextreg 0x55,NXB_BUF
         ld a,(W5 + 1)
         ld b,a
@@ -1041,6 +1045,25 @@ nxb_job:
         jr nz,.e
         ld a,(pk_want)
         ld (pk_held),a
+        ret
+.page:  ld a,255
+        ld (pg_held),a
+        call nxb_avail
+        ret c
+        push de
+        ld a,e
+        and 3
+        or 16 * PG_PART
+        ld c,a
+        ld hl,0
+        ld b,h
+        call nxb_find
+        ld hl,RS_HEAD + 512
+        call nc,rs_get
+        pop de
+        ret c
+        ld a,e
+        ld (pg_held),a
         ret
 ; once: is there a second megabyte, and where the pages go
 .where: ld a,(pk_kind)
@@ -1078,6 +1101,20 @@ nxb_job:
         djnz .fill
         ret
 
+; the entry that was found, its streams from HL on in it: read, checked, unpacked. Carry: not, and it is marked
+rs_get: ld (pk_at),hl
+        ld a,(nxb_ent + 9)
+        rlca
+        jp c,nxb_fail                           ; over 32K
+        inc hl
+        inc hl
+        ex de,hl
+        call nxb_load
+        ret c
+        call rs_check
+        jp nc,rs_unpack
+        jp nxb_fail
+
 ; the entry in the buffer is as the codec has it: no carry
 rs_check:
         nextreg 0x55,NXB_BUF
@@ -1097,7 +1134,7 @@ rs_check:
         inc hl
         ld a,(hl)
         ld (pk_page),a
-        cp 96
+        cp 97
         ccf
         ret c
         inc hl
@@ -1105,7 +1142,7 @@ rs_check:
         ld de,pk_lens
         ld bc,12
         ldir
-        ld hl,RS_HEAD
+        ld hl,(pk_at)
         ld ix,pk_lens
         ld a,(pk_n)
         ld b,a
@@ -1145,8 +1182,6 @@ rs_check:
         ret
 
 rs_unpack:
-        ld hl,RS_HEAD
-        ld (pk_at),hl
         ld ix,pk_lens
 .s:     ld a,(pk_page)
         ld hl,pk_pages
@@ -1181,6 +1216,7 @@ rs_unpack:
         ld hl,pk_n
         dec (hl)
         jr nz,.s
+        or a
         ret
 
         INCLUDE "lib/dzx0.inc"

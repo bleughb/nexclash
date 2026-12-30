@@ -12,9 +12,10 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 - New feature: Enhanced colours: the title's hero, GAME OVER too
 - New feature: A pad works from the title on, its second button jumps
 - New feature: Painted scenery: view, panel, figures, from a pack
+- New feature: Painted scenery: title, menu and end pages too
 
 ## Next session
-Stage: built and verified against the twelve recordings, with the painted scenery; the patch and its picture pack made. Inputs: rastan.z80 (the state after the tape's main program), the tape, rastan01.rzx to rastan12.rzx (one part each).
+Stage: built and verified against the twelve recordings, with the painted scenery and the painted pages outside play; the patch and its picture pack made. Inputs: rastan.z80 (the state after the tape's main program), the tape, rastan01.rzx to rastan12.rzx (one part each).
 Start with: the hardware checklist below, on a real Next. Ideas for later rounds are under "Approved defaults".
 
 ## Snapshot and start (0b)
@@ -58,7 +59,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Outside play (1.2): the hero with the axe stands on four screens, all drawn by the routine at 9A18: the title, the praise after a castle, the end of the quest, the credits. `h_title` puts his sprites there and then lets the original draw him under them, so that he is never grey for a moment: his skin and the axe in
   the colours of play, every dot the original lights, without the black outline (the ground is black; an outline would take the axe's handle away). At the end of play the last update's sprites stay on over the original's own drawing until the screen is
   cleared: at GAME OVER without the text's cells (columns 10 to 21, rows 8 and 9), and in the fade (BF65) they go down to black with the picture, a step of 7 at a time. The panel's sword is the lives' sign, the same whatever weapon he holds: four cells
-  from the darker white to the blade's. There are no other figures on any screen, and no table of high scores.
+  from the darker white to the blade's.
 - The original waits for a key twice after the credits (BEE5, BEF0): a held key passes both, a pad's button had to be pressed twice. The jump at BEE8 now goes past the second wait.
 - A paint file's colour for a kind holds in every part; what it does not name keeps the arcade's by part.
 - Close to the scenery, by Lab distance to the paper round the figure in the recordings: the blade on the white sky of G and I (0, it reads by its black outline) and on the grey walls (18), the horned fighter on the grey wall in F and J (22), the hero's own
@@ -67,7 +68,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Figure outline: black, one dot: the rim of paper every picture has. No dot is added round a figure but for small objects.
 - Painting (docs/COLOURS.md, the "figures" section): 16 kinds: `hero`, `weapon`, `beast`, `four arms`, `soldier`, `bat`, `wizard`, `horned`, `snake`, `lizard`, `shield`, `boss`, `item`, `burst`, `own shot`, `shot`. A colour each for the
   body (the black lines, and the black dots inside a picture that is nearly all ink; 1), the inside (the coloured part; 2) and the outline (the black dots with a clear dot beside them; 3), or no outline (0). A shot has no body dots. The
-  pictures are made in play, so one picture of a kind cannot be painted by itself. No paint file is in use. "No figure outlines" is NexClash's own build option, made as a paint file with `outline` 0 does it.
+  pictures are made in play, so one picture of a kind cannot be painted by itself. No paint file is in use.
 - The painting's block (asm/rastan_paint.asm, 92 bytes in two gaps of the hooks' page) is put in by a paint file that leaves an outline out or asks for one; colours alone change only the table. A build without paint has none of it. The pattern table goes by
   two bits a dot, "not clear" and "coloured"; coloured and clear at once never came up, so it is free to mean the outline: no third plane.
 - The outline is the picture's own, so it is open where a picture touches the edge of its box (the hero's two halves meet there, a sword goes on): dots added there would draw a line between pictures that belong together.
@@ -79,11 +80,10 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Pace: the original's. Everything optional is off at the start (the owner, 2026-12-30): the game comes with the original's own drawing, untouched; "Enhanced colours" is a line of the menu.
 - Controls: the game's keys and its three modes; a pad (port 0x1F) always works beside them, from the title on: button 1 starts and strikes, button 2 jumps. G and H together are not a step down, so the menu in play opens.
 - Colours: the arcade's, by part (the owner, 2026-12-30). Version 1.0 had one colour a kind, chosen for contrast.
-- The menu between the parts stays: it is the game's own, and the controls can be changed there.
 - "Painted scenery" (off at the start): the view, the figures and the panel from a picture pack (.nxb) beside the patch; the pack is read, never copied into the patch. The line says what is wrong when the pack is missing or for another
-  build. A part the pack lacks, or whose data is damaged, is shown as without the line, in the colours the player chose. With the line off the pack is not opened and Layer 2 stays off.
+  build. A part or a page the pack lacks, or whose data is damaged, is shown as without the line; the others are painted. With the line off the pack is not opened and Layer 2 stays off.
 - Finer walls and ground on 2 MB, fewer different blocks on 1 MB: a part's pictures take up to 96 pages of 8K on the one, 41 on the other. The player is not asked.
-- Later, not built: pictures for the pages outside play (title and menu, the texts after a castle, the end); an "Enhanced speed" (the hooks wait most of the time the original draws).
+- With the painting on the title, the menu, the pages after a castle and at the end and GAME OVER are painted too (the owner, 2026-12-30: the title and the game's menu are to be improved with it).
 
 ## Painted scenery: how it is made
 - Layer 2 under the sprites, 256 by 192, 256 colours, two pictures of the view that take turns with the panel between them; the scroll value says which is on show. The view is drawn into the other one out of the level's own map (the painted block by its
@@ -92,7 +92,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - What the game changes itself is drawn over the level: the cells it writes into its list (stones, platforms, the portcullis: 16 cells) and the ropes that swing (their pieces, from the game's records). Everything else in the list is the level's own at every
   recorded update.
 - Figures: by the address of the original's picture, in the original's drawing order: a later one covers an earlier one. Nothing of the scenery is in front of a figure in the original, so nothing is here. A picture without a painting has its kind's one colour.
-- The panel: drawn once, then only what changed (score, lives, round, heart, the six places, the bar's cells); the letters of GAME OVER and of the texts between and after the parts.
+- The panel: drawn once, then only what changed (score, lives, round, heart, the six places, the bar's cells); the plate of GAME OVER. Its pictures stay in memory behind the tape's parts.
+- The pages outside play (asm/rastan_pages.asm): the title, the page after a castle and the end are whole pictures, the hero in them; his sprites are left out. A page is read when it comes, straight into Layer 2's first picture, 32 KB at most packed into the four pages behind it, so 1 MB is enough; only its colours are kept, for the fade. The original goes on drawing its own page behind it: a page that cannot be read shows that one.
+- The title stays on show while the next part is read behind it. The menu's lines are the game's own list in painted letters, the lit one in gold; they are drawn again when another is lit. The texts at the end the same, over the calm sky; the upper half's fade takes the letters alone, and the picture is read again over them for the credits.
 - Neither the DMA nor the blitter is used: with 28 MHz and LDIR an update takes 1.01 of the original's time on average and 1.07 at the worst (all 1,115 sampled updates of the recordings, both sets), so there is nothing to gain that would need a newer core.
 - Loading: a part's pictures are read when the part is, 0.9 to 1.5 s for the smaller set and 1.4 to 3 s for the finer one, in OverSpec.
 
@@ -121,10 +123,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Painted: two paint files (no outlines at all; mixed colours, some kinds without an outline): every colour, every dot of body, inside and outline where it has to be, everything else and the pace the original's. A paint file on the finished .nex gives
   the bytes the builder gives with it, and goes off again.
 - Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
-- The first full run found 4 updates in 22,215 that differed: spent bytes (see the dependency investigation), no fault of the build; the check now fills them with random values.
 - Painted scenery, in the check of this repository, with made-up pictures (the paintings are never here): the build's own reader reads the pack from a simulated card into a 1 MB and a 2 MB Next; the view, the figures, the panel, GAME OVER, the pages
-  outside play and their fades against a picture worked out apart from the hooks from the original's memory; memory, registers, pages and speed as the original's; no change while the beam is in the view; no page written that is not the hooks'. Packs that are
-  missing, for another build, without the part, damaged, without the panel, without the finer set; the line off with a pack there. 27 of 27 planted faults caught.
+  outside play with their texts, the menu's lit line and every step of the fades, by the game's own code from page to page, against a picture worked out apart from the hooks from the original's memory; a page is not on show before it is whole; memory, registers, pages and speed as the original's; no change while the beam is in the view; no page written that is not the hooks'. Packs that are
+  missing, for another build, without the part, the panel, the pages or the finer set, with a part or one page damaged, with a page too long for the reader; the end that cannot be read a second time; the line off with a pack there: what is not there is as in the build without the line. 37 of 37 planted faults caught.
 - OverSpec, the patch from the Next's Browser: title, all twelve parts one after another without a tape prompt, GAME OVER in part C and the way back to part A, the four cheats, the colours on and off, G+H in play, keyboard and pad.
 
 ## Hardware checklist
@@ -132,11 +133,11 @@ Build: the patch from the NexClash menu.
 1. Everything untouched in the menu: the plain original, black figures, the title's hero grey. With Enhanced colours on: the hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
 2. The pace, the clicks and the tune as in the original.
 3. A part's end: the next part without a word about the tape; the same after GAME OVER.
-4. Enhanced colours off again: black figures as in the original, the title's hero grey.
-5. G+H in play, each line on and off; the game goes on where it was.
-6. The title's hero and his axe in colour; GAME OVER readable over the figures, and the figures fading out with the picture.
-7. A pad from the title on: start, all directions, strike, jump with the second button.
-8. Painted scenery on, the .nxb beside the patch: the view moves without tears or old rows, the backdrop at half speed; the panel counts; G+H opens over it and goes again. A part's start takes up to 3 seconds more.
+4. G+H in play, each line on and off; the game goes on where it was.
+5. The title's hero and his axe in colour; GAME OVER readable over the figures, and the figures fading out with the picture.
+6. A pad from the title on: start, all directions, strike, jump with the second button.
+7. Painted scenery on, the .nxb beside the patch: the view moves without tears or old rows, the backdrop at half speed; the panel counts; G+H opens over it and goes again. A part's start takes up to 3 seconds more.
+8. The painted title: the menu's lit line changes with 1, 2, 3; it stays while a part is read; its fade; GAME OVER on its plate; after a castle the painted page.
 9. The same on a Next with 1 MB. Without the .nxb the line is grey and the game starts as without it.
 
 ## Lessons
@@ -153,6 +154,8 @@ Build: the patch from the NexClash menu.
 - [local: at the full check; cost not measured; another game's part load had lost a register: nothing was wrong here, but nothing had shown it either] worked: at every hook outside play run the original on with the registers the hook changes scrambled. The same memory, registers and clock at the next update prove them dead, which comparing the memory alone does not.
 - [local: at the comparison of the painted build's pictures with a beam in the model; cost not measured; 16 of 48 updates of one part changed the picture while the view was being shown, seen first as eight red dots of a half-changed sprite] failed: a change-over at the right time in the update is not one at the right time of the frame. Look at the beam, and put the beam into the model.
 - [local: at the planted faults of the painted check; cost 1 run; a comparison that began at the address it was to stop at compared nothing and passed] failed: an update has to be run to a place inside it first. A planted fault for every case showed it; the check now also fails when nothing was drawn.
+- [local: at the first painted menu in the check; cost 1 run; 1, 2, 3 and 0 were garbage while every other text was right] failed: the game's texts hold digits as the numbers 0 to 9, letters as characters; no text painted before had a digit. Print every list a routine will be given before writing it.
+- [local: at the old pack beside the new patch, from the Browser; cost 1 run; the menu said ON and the game stayed plain] failed: `fits` changes whenever the codec does (docs/formats/NXB.md): the loader's menu compares `fits`, the codec is read by the game alone.
 
 ## Friction
 - reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
@@ -170,7 +173,8 @@ Build: the patch from the NexClash menu.
 
 ## Stage log
 - 2026-12-29: engine, checks, patch. Painting support; the builds without paint are the same bytes.
-- 2026-12-30: 1.1: the arcade's colours, by part. Type 0x0B is the horned fighter's sword: it has the weapon's colour now, not a boss's.
-- 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. Checked whole and stamped: twelve recordings, 38 of 38 planted faults caught. "Enhanced colours" starts off (the owner: "default is no enhancements"); the builds are the same.
-- 2026-12-30: 1.3: the menu line Painted scenery: view, figures and panel from a pack beside the patch; its check with made-up pictures. Checked whole and stamped: twelve recordings, 65 of 65 planted faults caught (27 of them the painting's). Tried from the Browser with two loaders (26.12.29 and 26.12.30).
+- 2026-12-30: 1.1: the arcade's colours, by part.
+- 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. "Enhanced colours" starts off (the owner: "default is no enhancements").
+- 2026-12-30: 1.3: the menu line Painted scenery: view, figures and panel from a pack beside the patch; its check with made-up pictures. Tried from the Browser with two loaders (26.12.29 and 26.12.30).
+- 2026-12-30: 1.4: the pages outside play painted: title and menu, after a castle, the end and the credits, the plate of GAME OVER. The pack's `fits` is rastan.parts.2 now, its codec @2: the menu line refuses a pack of 1.3. Tried from the Browser with both loaders.
 - 2026-12-30: tools/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
