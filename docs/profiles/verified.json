@@ -7982,6 +7982,46 @@
     }
    ]
   },
+  "d4f9426ba659ff7619cc8ca327305e29": {
+   "game": "Last Ninja 2 (128K)",
+   "doc": "last_ninja_2.md",
+   "nex": {
+    "plain": "aebe549fde7696f0f9904cca5aad9247",
+    "sprites": "edb398dd275a52f50ed5d690018fd616",
+    "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9957 of the original's speed",
+    "pace": 0.9957,
+    "worst": 0.9952,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "last_ninja_2",
+     "game": "Last Ninja 2 (128K)",
+     "doc": "last_ninja_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "aebe549fde7696f0f9904cca5aad9247",
+      "sprites": "edb398dd275a52f50ed5d690018fd616",
+      "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9957 of the original's speed",
+      "pace": 0.9957,
+      "worst": 0.9952,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "4f104173417f5feeec3b5455caa8c276": {
    "game": "Lemmings (128K)",
    "doc": "lemmings.md",
@@ -11368,6 +11408,44 @@
       "text": "full speed",
       "pace": 1.0001,
       "date": "2026-12-27"
+     }
+    }
+   ]
+  },
+  "2c7b209bd96636e1e0395ad74f472978": {
+   "game": "Roller Coaster (128K)",
+   "doc": "roller_coaster.md",
+   "nex": {
+    "plain": "c00d82f10316266133d185ca3b99edc6",
+    "sprites": "7cca0002f17f3e00260caca3ad4be09b",
+    "nooutline": "4f951cd763ce9a1a1d59051ae90bc0d7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0212,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "roller_coaster",
+     "game": "Roller Coaster (128K)",
+     "doc": "roller_coaster.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c00d82f10316266133d185ca3b99edc6",
+      "sprites": "7cca0002f17f3e00260caca3ad4be09b",
+      "nooutline": "4f951cd763ce9a1a1d59051ae90bc0d7"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0212,
+      "date": "2026-12-30"
      }
     }
    ]

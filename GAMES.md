@@ -170,6 +170,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Kosmos (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Kosmos%20%281989%29%28Atlantis%20Software%29/Kosmos%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
 | Krakout (1987)(Gremlin Graphics) | not yet | Bronze | Dec 2026 |
 | Laser Squad (1988)(Target Games) | not yet | Beta | Dec 2026 |
+| Last Ninja 2 (128K) | not yet | Beta | Dec 2026 |
 | Lemmings (128K) | not yet | Beta | Dec 2026 |
 | Lightforce (1986)(Faster Than Light) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Light%20Force%20%281986%29%28Faster%20Than%20Light%29/Light%20Force.nxc) | Beta | Dec 2026 |
 | Lode Runner (1984)(Software Projects)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29.nxc) | Beta | Oct 2026 |
@@ -242,6 +243,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | RoboCop 2 (1990)(Ocean) | not yet | Beta | Dec 2026 |
 | Rocky Horror Show, The (1985)(CRL Group) | not yet | Beta | Dec 2026 |
 | Rod-Land (1991)(Storm) | not yet | Beta | Dec 2026 |
+| Roller Coaster (128K) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Saboteur II (48K) | not yet | Beta | Dec 2026 |
 | Saboteur! (1985)(Durell) | not yet | Beta | Dec 2026 |

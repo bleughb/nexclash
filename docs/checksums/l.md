@@ -11,5 +11,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - The Legend of Avalon (48K) (avalon): `avalon.nex` 93ef514a35ea97a967a9c99fcabcd53e, `avalon_sprites.nex` 2949e025da7c296b60bd77e48a9b1f6e, `avalon_nooutline.nex` 621cfb888b6befccf1cfdcdb173ecf4e; verified 2026-12-30
 - La Corona Encantada (48K) (la_corona_encantada): `la_corona_encantada.nex` 540032a301962bec2c2e06479cde357e, `la_corona_encantada_sprites.nex` d2d80102fe5fb8bee8742a48c911fc0c; verified never
 - Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` 6a2b5231dbd7dff73184569e698c65d9; verified never
+- Last Ninja 2 (128K) (last_ninja_2): `last_ninja_2.nex` aebe549fde7696f0f9904cca5aad9247, `last_ninja_2_sprites.nex` edb398dd275a52f50ed5d690018fd616, `last_ninja_2_nooutline.nex` e2074c1f8a606e2c61bd060eec237962; verified 2026-12-30
 - Lemmings (128K) (lemmings): `lemmings.nex` eeab9d400aef782be3e4e4fea6761187, `lemmings_sprites.nex` e24928d70e06fb0644cd1cf9b797829c, `lemmings_nooutline.nex` ca94004bb40688a42b60c06512eebcac; verified 2026-12-30
 <!-- end generated -->
