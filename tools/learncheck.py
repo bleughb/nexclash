@@ -207,9 +207,10 @@ def post_cutoff_problems(cs, cut=None):
         recs = new_game_records()
     finally:
         LEARN_RULES_FROM = old
+    late = alpha_docs()
     for n, r in recs:
         g = os.path.join(ROOT, 'games', r.get('doc', n + '.md'))
-        if not os.path.isfile(g):
+        if not os.path.isfile(g) or 'games/' + os.path.basename(g) in late:
             continue
         b, w = game_rules('games/' + os.path.basename(g), open(g, encoding='utf-8').read(), cs,
                           _json(os.path.join(ROOT, 'docs', 'kb', 'cost', n + '.json')),
