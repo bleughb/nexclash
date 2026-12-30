@@ -29,6 +29,7 @@
  "data": [
   "asm/frankie_goes_to_hollywood_hooks.asm",
   "docs/profiles/frankie_goes_to_hollywood.json",
+  "docs/profiles/frankie_goes_to_hollywood_colours.json",
   "docs/sites/frankie_goes_to_hollywood.json"
  ],
  "shared_data": [

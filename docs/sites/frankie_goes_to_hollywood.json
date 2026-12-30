@@ -109,6 +109,78 @@
    "note": "the four bars"
   },
   {
+   "name": "local.pictures.bomber",
+   "kind": "value",
+   "value": "0xD8DF",
+   "note": "the bombers of the air raid: its picture table"
+  },
+  {
+   "name": "local.pictures.missile",
+   "kind": "value",
+   "value": "0xD917",
+   "note": "their bombs and the blasts: its picture table"
+  },
+  {
+   "name": "local.pictures.gun",
+   "kind": "value",
+   "value": "0xD93B",
+   "note": "the gun the player moves: its picture table"
+  },
+  {
+   "name": "local.pictures.shots",
+   "kind": "value",
+   "value": "0xD97F",
+   "note": "the shots and their blasts: its picture table"
+  },
+  {
+   "name": "local.pictures.burst",
+   "kind": "value",
+   "value": "0xD897",
+   "note": "the burst in the corridors: its picture table"
+  },
+  {
+   "name": "local.pictures.bird",
+   "kind": "value",
+   "value": "0xD999",
+   "note": "the bird: its picture table"
+  },
+  {
+   "name": "local.pictures.symbols",
+   "kind": "value",
+   "value": "0xD98B",
+   "note": "the pleasure symbols: its picture table"
+  },
+  {
+   "name": "local.pictures.cross",
+   "kind": "value",
+   "value": "0xD9E6",
+   "note": "the small cross: its picture table"
+  },
+  {
+   "name": "local.pictures.heads",
+   "kind": "value",
+   "value": "0x5E9D",
+   "note": "the rising heads of the shooting gallery: its picture table"
+  },
+  {
+   "name": "local.pictures.sight",
+   "kind": "value",
+   "value": "0x5E8D",
+   "note": "its cross-hair: its picture table"
+  },
+  {
+   "name": "local.pictures.talker",
+   "kind": "value",
+   "value": "0xD781",
+   "note": "the first of the two talking heads: its picture table"
+  },
+  {
+   "name": "local.pictures.second_talker",
+   "kind": "value",
+   "value": "0xD783",
+   "note": "the second: its picture table"
+  },
+  {
    "name": "local.hero.lower",
    "kind": "value",
    "value": "0xDEF8",

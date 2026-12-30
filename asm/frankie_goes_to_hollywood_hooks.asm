@@ -7,6 +7,8 @@
 ; Interrupts stay on. The game's handler makes sound with timed loops, so i_wrap gives it the game's own speed when it lands in a hook.
 ; The hero and the cat get a dark edge, which takes longer to make than the plotter to draw: the patterns of each of their 24 pictures are
 ; made once, when it is first drawn, and kept (`store`, three pages, seen at 0 while a hook uses them; the ROM is there otherwise).
+; Painted builds alone (a paint file's figures, docs/COLOURS.md) have the block `paint` behind this code and go to it from the places pt_*:
+; every kind of figure then has its own colours for its dots, the dark ones inside it and its outline. No other build holds a byte of it.
 ; R is not kept: see the game notes. The page lies at 0x2000 all the time (the game never runs the ROM); nothing is put at 0x3D00.
         DEVICE ZXSPECTRUMNEXT
 SETN    EQU 64                                  ; not-address: sprites (and patterns) of a set
@@ -213,7 +215,7 @@ f_fig:  ld a,(v_next)
         add a,6
         ld l,a
         ld a,(hl)                               ; the picture table's high byte: the hero and the cat get the edge
-        cp high SITE_LOCAL_PICTURES_HERO
+pt_kind: cp high SITE_LOCAL_PICTURES_HERO       ; painted: CALL q_kind / NOP
         jr z,f_edge
         cp high SITE_LOCAL_PICTURES_CAT
         ld a,0
@@ -288,7 +290,7 @@ f_corner:
         ld a,(v_bx)
         and 7
         ld b,a
-        ld a,(v_bw)
+pt_wide: ld a,(v_bw)                            ; painted: CALL q_wide
         add a,b
         dec a
         rrca
@@ -512,7 +514,8 @@ k_next: dec b
         ld a,b
         or a
         jr nz,k_next
-k_make: ld a,(v_many)
+k_make:
+pt_room: ld a,(v_many)                          ; painted: CALL q_room
         ld b,a
         cp STORED
         jr nc,k_last
@@ -530,7 +533,7 @@ k_put:  ld a,b
         call k_hint
         call k_page
         call f_make
-        call f_pack
+pt_pack: call f_pack                            ; painted: CALL q_pack
         jp f_out
 k_old:  call k_hint
 k_found: call k_page
@@ -557,7 +560,7 @@ k_same: ld a,b                                  ; Z: place B holds DE, C. A, HL 
         cp d
         ret nz
         inc hl
-        ld a,(hl)
+pt_same: ld a,(hl)                              ; painted: JP q_same
 neg_key: cp c
         ret
 k_page: ld a,b                                  ; B = a place: its page to 0, v_blk = the high byte of its patterns
@@ -1317,6 +1320,299 @@ code_end:
         ASSERT code_end <= 0x3D00               ; not-address: DivMMC watches fetches from 0x3D00 on
         SAVEBIN "frankie_goes_to_hollywood_hooks.bin",hooks_org,code_end-hooks_org
 
+; ================= a painted build's block =================
+; Its data stand above 0x3D00, where nothing is run: the dots outside the figure, laid out as `ink`; then the tables and the working bytes.
+SEA     EQU 0x3D00                              ; not-address: in the hooks' page
+QMAP    EQU 0x3E00                              ; not-address: the same; two dots' codes (0 see-through, 1 the figure, 2 inside, 3 outline) -> their colours
+QTABS   EQU 0x3E80                              ; not-address: the same; picture table (2 bytes), low byte of its kind's place in QKINDS; then that of all others
+QKINDS  EQU 0x3F00                              ; not-address: the same; body, inside, outline, what they need (bit 0: the inside told apart, bit 1: QMAP)
+TABS    EQU 14                                  ; not-address: picture tables
+q_f     EQU 0x3FE0                              ; not-address: a row's free dots
+q_w     EQU 0x3FE4                              ; not-address: those reached from outside
+q_zero  EQU 0x3FE8                              ; not-address: 0, then the colours of the figure being drawn
+q_now   EQU q_zero + 1
+QOWNER  EQU 0x3FA0                              ; not-address: the kind each kept picture was made for: kinds share the pictures of the blasts
+q_id    EQU 0x3FEF                              ; not-address: the kind being drawn: the low byte of its place in QKINDS
+q_turn  EQU 0x3FF0                              ; not-address: the place given away next
+q_l     EQU 0x3FF1                              ; not-address: the row
+q_ch    EQU 0x3FF2                              ; not-address: not 0: the last sweep reached more
+        ORG 0x3400                              ; not-address: behind the hooks
+        ASSERT code_end <= 0x3400
+paint:
+; HL = the high byte of the figure's picture table, in A too; D, E = x, y. Every figure gets the edge's way: the cat's high byte goes back
+q_kind: push de
+        ld d,a
+        dec l
+        ld e,(hl)
+        ld hl,QTABS
+        ld b,TABS
+q_k1:   ld a,(hl)
+        inc l
+        xor e
+        ld c,a
+        ld a,(hl)
+        inc l
+        xor d
+        or c
+        jr z,q_k2
+        inc l
+        djnz q_k1
+q_k2:   ld a,(hl)
+        ld (q_id),a
+        ld l,a
+        ld h,high QKINDS
+        ld de,q_now
+        ldi
+        ldi
+        ldi
+        ldi
+        pop de
+        ld a,high SITE_LOCAL_PICTURES_CAT
+        ret
+; a place for a new picture: the free ones, then each in turn
+q_room: ld a,(v_many)
+        cp STORED
+        jr c,q_owns
+        pop hl
+        ld a,(q_turn)
+        cp STORED
+        jr c,q_r1
+        xor a
+q_r1:   ld b,a
+        inc a
+        ld (q_turn),a
+        ld a,b
+        call q_owns
+        jp k_put
+q_owns: ld h,high QOWNER                        ; A = the place, kept
+        add a,low QOWNER
+        ld l,a
+        ld a,(q_id)
+        ld (hl),a
+        ld a,l
+        sub low QOWNER
+        ret
+; the end of k_same: height and part, C, then the kind. Z: the same
+q_same: ld a,(hl)
+        cp c
+        ret nz
+        ld a,b
+        add a,low QOWNER
+        ld l,a
+        ld h,high QOWNER
+        ld a,(q_id)
+        cp (hl)
+        ret
+; the cells a figure can touch: a dot of the burst lies beyond its width, so its outline needs all of the bytes and the edge
+q_wide: ld a,(v_n)
+        add a,a
+        add a,a
+        add a,a
+        add a,2
+        ret
+; the finished patterns in the kind's colours
+q_pack: ld a,(q_now + 3)
+        rrca
+        jr nc,q_p1
+        call q_sea
+        ld l,0
+q_or:   ld h,high SEA                           ; a dark dot reached from outside is the outline: 3, not 2
+        ld a,(hl)
+        ld h,high dark
+        and (hl)
+        ld h,high ink
+        or (hl)
+        ld (hl),a
+        inc l
+        jr nz,q_or
+q_p1:   call f_pack
+        ld a,(q_now + 3)
+        and 2
+        ret z
+        ld de,QMAP
+        ld hl,q_zero
+q_m1:   ld a,(hl)
+        swapnib
+        ld c,a
+        push hl
+        ld hl,q_zero
+        ld b,4
+q_m2:   ld a,(hl)
+        or c
+        ld (de),a
+        inc l
+        inc e
+        djnz q_m2
+        pop hl
+        inc l
+        ld a,e
+        add a,12                                ; not-address: the next row of sixteen
+        ld e,a
+        cp 0x40                                 ; not-address: four of them
+        jr nz,q_m1
+        ld a,(v_bh)
+        add a,15
+        swapnib
+        and 15
+        ld b,a                                  ; B = its rows of sprites, 256 bytes each
+        ld a,(v_blk)
+        ld h,a
+        ld l,0
+        ld d,high QMAP
+q_a:    ld e,(hl)
+neg_q_map: ld a,(de)
+        ld (hl),a
+        inc l
+        jr nz,q_a
+        inc h
+        djnz q_a
+        ret
+; the dots outside the figure: from the box's rim, which holds none of it, through every dot that is not the figure's, up, down and across
+q_sea:  ld hl,SEA
+        xor a
+q_s1:   ld (hl),a
+        inc l
+        jr nz,q_s1
+        call q_rim
+        ld a,(v_bh)
+        inc a
+        ld l,a
+        call q_rim
+q_s2:   xor a
+        ld (q_ch),a
+        inc a
+        ld (q_l),a
+        ld a,(v_bh)
+        ld b,a
+q_down: push bc
+        ld a,(q_l)
+        ld l,a
+        dec a
+        ld c,a
+        call q_row
+        ld a,(q_l)
+        inc a
+        ld (q_l),a
+        pop bc
+        djnz q_down
+        ld a,(q_ch)
+        or a
+        ret z
+        xor a
+        ld (q_ch),a
+        ld a,(v_bh)
+        ld b,a
+        ld (q_l),a
+q_up:   push bc
+        ld a,(q_l)
+        ld l,a
+        inc a
+        ld c,a
+        call q_row
+        ld a,(q_l)
+        dec a
+        ld (q_l),a
+        pop bc
+        djnz q_up
+        ld a,(q_ch)
+        or a
+        ret z
+        jr q_s2
+q_rim:  ld a,0xFF                               ; not-address: every dot
+        ld (hl),a
+        set 6,l
+        ld (hl),a
+        set 7,l
+        ld (hl),a
+        res 6,l
+        ld (hl),a
+        ret
+; row L, reached from the row C beside it
+q_row:  ld b,high SEA
+        ld de,q_f
+        DUP 4
+        ld h,high ink
+        ld a,(hl)
+        cpl
+        ld (de),a
+        ld h,high SEA
+        ld a,(bc)
+        or (hl)
+        ex de,hl
+        and (hl)
+        set 2,l
+        ld (hl),a
+        res 2,l
+        inc l
+        ex de,hl
+        ld a,l
+        add a,64                                ; not-address: the next byte column
+        ld l,a
+        ld a,c
+        add a,64                                ; not-address: the same
+        ld c,a
+        EDUP
+        ld hl,q_w + 3                           ; a carry runs through free dots to the left
+        ld de,q_f + 3
+        ld c,0
+        DUP 4
+        ld a,(de)
+        ld b,a
+        rr c
+        adc a,(hl)
+        rl c
+        cpl
+        and b
+        or (hl)
+        ld (hl),a
+        dec l
+        dec e
+        EDUP
+        inc l
+        inc e
+        ld c,0
+        DUP 4                                   ; and, the row in a mirror, to the right
+        ld a,(de)
+        mirror a
+        ld b,a
+        ld a,(hl)
+        mirror a
+        rr c
+        adc a,b
+        rl c
+        cpl
+        and b
+        mirror a
+        or (hl)
+        ld (hl),a
+        inc l
+        inc e
+        EDUP
+        ld a,(q_l)
+        ld l,a
+        ld h,high SEA
+        ld de,q_w
+        ld c,0
+        DUP 4
+        ld a,(de)
+        ld b,a
+        xor (hl)
+        or c
+        ld c,a
+        ld (hl),b
+        inc e
+        ld a,l
+        add a,64                                ; not-address: the next byte column
+        ld l,a
+        EDUP
+        ld a,(q_ch)
+        or c
+        ld (q_ch),a
+        ret
+paint_end:
+        ASSERT paint_end <= SEA
+        SAVEBIN "frankie_goes_to_hollywood_paint.bin",paint,paint_end-paint
+
 ; ================= the loader stub's set-up =================
         ORG 0xD000                              ; not-address: the loader stub's bank, seen at 0xC000
 setup:  nextreg 0x15,0                          ; no sprites until they are all off
@@ -1351,7 +1647,7 @@ s_pal:  ld a,e
         ld e,a
         dec d
         jr nz,s_pal
-        nextreg 0x43,0
+pt_cols: nextreg 0x43,0                         ; painted: CALL q_cols / NOP
         nextreg 0x1C,2                          ; not-address: the sprites' window from its first value
         nextreg 0x19,0                          ; not-address: x 0
         nextreg 0x19,215                        ; not-address: to 215
@@ -1363,3 +1659,24 @@ s_pal:  ld a,e
 s_cols: DB 0x00,0, 0x02,1, 0xA0,0, 0xA2,1, 0x14,0, 0x16,1, 0xB4,0, 0xB6,1
 setup_end:
         SAVEBIN "frankie_goes_to_hollywood_setup.bin",setup,setup_end-setup
+; a painted build's: places 3 to 15 of the eight palettes, the same in each. 1 stays the game's colour, 2 black
+q_cols: ld e,3
+q_c1:   ld a,e
+        nextreg 0x40,a
+        ld hl,s_paints
+        ld b,13                                 ; not-address: places
+q_c2:   ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz q_c2
+        ld a,e
+        add a,16
+        ld e,a
+        cp 0x80                                 ; not-address: eight palettes
+        jr c,q_c1
+        nextreg 0x43,0
+        ret
+; black, white, dark white, dark red, red, orange, yellow, green, dark green, cyan, blue, dark magenta, magenta
+s_paints: DB 0x00, 0xFF, 0xB6, 0xA0, 0xE0, 0xF0, 0xFC, 0x1C, 0x14, 0x1F, 0x03, 0xA2, 0xE7
+q_cols_end:
+        SAVEBIN "frankie_goes_to_hollywood_paint_setup.bin",q_cols,q_cols_end-q_cols
