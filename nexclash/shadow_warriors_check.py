@@ -864,8 +864,12 @@ def kept_patterns(patch, states, c, done):
             ram, regs = states[turn % len(states)]
             n, new = lib[y['v_n']], lib[y['v_new']]
             R = k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})
-            if R[PC] == PLOT + 4:
+            if R[PC] == PLOT + 4 or any(a.endswith('!') for a in k.c):
                 break
+        faults = {a: v for a, v in k.c.items() if a.endswith('!')}
+        if faults:
+            c.update(faults)
+            return
         if R[PC] == PLOT + 4 and lib[y['v_n']] != n:            # a list of 128 may be full to the last place in one order of the figures, not in all
             c['a refused figure leaves something behind!'] += 1
         elif R[PC] == PLOT + 4 and lib[y['v_new']] != new:
@@ -909,10 +913,15 @@ def unit_tests(patch, states, places=None, enough=None):
         k.same('full list', bytearray(ram), regs[SP])
         if lib[y['v_n']] > 128 or lib[y['v_new']] > 64 or lib[y['v_new']] < new:
             c['a list runs over!'] += 1
+        faults = {a: v for a, v in k.c.items() if a.endswith('!')}
+        if enough and faults:                                   # a hook that does not end takes long, every time
+            c.update(faults)
+            return c
     c['figures taken'], c['figures handed to the game'] = taken, refused
     if not refused:
         c['the list never ran full!'] += 1
-    kept_patterns(patch, states, c, done)
+    if not done():
+        kept_patterns(patch, states, c, done)
     copy(k, *states[0])
     if sum(1 for a in k.next.attrs if a[3] & 0x80) != k.next.lib[G.HOOK_PAGE][y['v_was']]:
         c['sprites on show: not as many as listed!'] += 1
