@@ -1585,6 +1585,28 @@ def _cut_own(part, clip, own):
     return best
 
 
+CUT_GAP = 8                  # lines: scenery in front of a figure that cuts it into strips is no wider
+
+
+def _cut_rows(part, layer):
+    """The dots of a strip's top and bottom line where something in front cuts the figure: beyond the line, over the strip's whole width, no dot of
+    the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN of the line's dots. -> set of (x, y)"""
+    xs, ys, out = [p[0] for p in part], [p[1] for p in part], set()
+    for y, step in ((min(ys), -1), (max(ys), 1)):
+        row = {p for p in part if p[1] == y}
+        for k in range(1, CUT_GAP + 2):
+            if any((x, y + step * k) in layer for x in range(min(xs), max(xs) + 1)):
+                if k > 1 and sum((x, y + step * k) in layer for x, _ in row) >= CUT_SHOWN * len(row):
+                    out |= row
+                break
+    return out
+
+
+def _body_pics(shot):
+    """The engine's named pictures with the body in the mask's place: _edges_in() then gives the dots of the inside that are not the line's colour"""
+    return [(n, 0, 0, line, body, True) for n, _, body, line, _ in shot.get('pictures') or ()]
+
+
 def _whole_picture(part, pictures):
     """Is a figure one of the engine's named pictures (look_pictures()), either way round, dot for dot: the line's dots in one colour, every other
     dot of the picture in another, and no dot more or less? Then nothing in it is the build's: neither a corner of its ring nor a light dot of its
@@ -1675,6 +1697,19 @@ def outline_problems(layer, shot=None, own=None):
         seam = lambda p, part=part: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
         if len(s.colours) > 1:                                     # what the original draws there itself is no second outline; one colour stays
             s.colours = s.colours - _drawn_edges(shot, part, s) - (getattr(own, 'drawn', frozenset()) if ink is None else frozenset()) or s.colours
+        if len(s.colours) > 1 and s.kind == 'outline':             # nor is the inside where scenery in front cuts the figure (ring ropes)
+            cut = _cut_rows(part, layer)
+            edge = {p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))}
+            rest = frozenset(part[p] for p in edge - cut)          # (dots further in count as line only because their colour did)
+            if cut and len(rest) == 1:
+                inside = _edges_in(layer, part, _body_pics(shot), cut) if shot else set()
+                s.diagonal = s.diagonal - cut
+                if all(p in inside for p in edge & cut if part[p] not in rest):
+                    s.colours = rest
+                else:
+                    s.kind, s.colours = 'unsure', frozenset()
+                    s.why = ('a second colour only where scenery in front cuts the figure, and no picture of the engine says whether it is its '
+                             'inside: look')
         if len(s.colours) > 1:                                     # nor is the inside where the figure's next piece goes on (the neck between two sprites)
             s.colours = frozenset(c for c in s.colours if not all(seam(p) for p in s.line if part[p] == c)) or s.colours
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
@@ -6864,6 +6899,24 @@ def selfcheck():
     lay_h = Layer({(80 + x_, 40 + y_): c_ for (x_, y_), c_ in tone_h.items()})
     got = [len(missing_surround(bytes(bars_h), lay_h, before_scr=bytes(orig_h), pictures=p_)) for p_ in (named_, [])]
     want(got == [0, 1], 'a named picture\'s ring in the main paper\'s colour merges into itself, or an unknown one does not: %r' % got)
+    # a wrestler behind two ropes: where a rope cuts him, the dark shade inside him is no second outline colour when the engine's picture has it
+    # there; with no picture it is not judged; a ring that is really in two colours stays a fault, also behind ropes
+    tone_w, ring_w, lit_w, dark_w = {}, (0, 0, 0), (145, 182, 218), (72, 72, 145)
+    for x_, y_ in ((x_, y_) for x_ in range(16) for y_ in range(40) if x_ not in (0, 15) or y_ not in (0, 39)):
+        edge_ = x_ in (0, 15) or y_ in (0, 39)
+        shade_w = x_ in range(2, 10) and y_ in (11, 16, 25, 30) or (x_ + 2 * y_) % 11 == 0 and 2 < x_ < 13 and 2 < y_ < 37
+        tone_w[(x_, y_)] = ring_w if edge_ else dark_w if shade_w else lit_w
+    dots_w = lambda *cs_: frozenset(p_ for p_, c_ in tone_w.items() if c_ in cs_)      # noqa: E731
+    pic_w = [('wrestler', dots_w(lit_w), dots_w(lit_w, dark_w), dots_w(lit_w), dots_w(lit_w, dark_w, ring_w))]
+    got = []
+    for pics_w, right_w in ((pic_w, ring_w), ([], ring_w), (pic_w, (205, 0, 0)), ([], (205, 0, 0))):
+        lay_w = Layer({(100 + x_, 60 + y_): right_w if x_ == 15 else c_ for (x_, y_), c_ in tone_w.items()
+                       if y_ not in (12, 13, 14, 15, 26, 27, 28, 29)})
+        sh_w = dict(frame=300, before_scr=blank, after_scr=blank, comparable=True, layer=lay_w, pictures=pics_w,
+                    before_pic=looksbs.ula_picture(blank), after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), lay_w))
+        g_ = outline_problems(lay_w, sh_w)
+        got.append(([k_ for k_, _, _ in g_], sum('scenery in front cuts' in sp_.why for _, sp_, _ in g_.splits)))
+    want(got == [([], 0), ([], 3), (['colours'], 0), (['colours'], 0)], 'a figure behind ropes: %r' % got)
     # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
     # corner dot more than the original has, nor where the original has a dot of it in another colour
     got = []

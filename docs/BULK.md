@@ -489,4 +489,5 @@ at a moment the original shows another pose, when the game draws the picture mir
 An engine that puts its figures together at build time (tiles, several masks) names them itself: `look_pictures(snapshot)` -> [(name, ink, body,
 line, mask)], sets of pixels, one a pose, all from the game's bytes: the original's ink, the body, the build's dots in the line's colour, the game's own mask.
 The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's, and a
-figure that is such a picture dot for dot has no outline of the build's (item c).
+figure that is such a picture dot for dot has no outline of the build's (item c); a second outline colour only where
+scenery in front cuts a figure into strips (ring ropes) is its inside if such a picture says so, else not judged.
