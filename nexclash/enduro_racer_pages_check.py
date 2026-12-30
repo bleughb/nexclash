@@ -344,7 +344,7 @@ def pace(q, what, old, new, waits):
     """The time the page took; waits: T the screen's memory makes the original wait, which the simulator does not have but the patched game waits out"""
     late = 100 * (new - old - waits) / (old + waits)
     q.numbers[what] = '%.1f frames, %+.1f %%' % (new / FRAME, late)
-    q.count(abs(late) < 1.5, '%s takes %+.1f %%' % (what, late))
+    q.count(-1.5 < late < (4 if q.patch.music else 1.5), '%s takes %+.1f %%' % (what, late))         # nothing waits in the credits: the music's time comes on top
 
 
 def credits(q, each=1):

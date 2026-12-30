@@ -174,7 +174,7 @@ def hush_test(tpl, memory, registers):
         p.frames(frames)
         ok(n.heard[2] - was >= frames - 1 and n.heard['held'] == held if sounds else n.heard[2] == was and n.heard['held'] - held >= frames - 1, what)
         c['places of the pause and the keys'] += 1
-    p.frames(12)                            # the player's first look at the game is the first interrupt that is not in a hook
+    p.frames(40)                            # the player looks at the game in the interrupts that are not in a hook
     goes(20, (), True, 'no tune in the race')
     n.down = (PAUSE,)
     ok(p.run({S('local.pause.call')}, 5) is not None, 'no pause')
@@ -187,11 +187,11 @@ def hush_test(tpl, memory, registers):
     goes(10, ('G', 'H'), False, 'G and H')
     goes(10, (), True, 'no tune behind G and H')
     p.m[S('local.keys.rows') + 1], p.m[S('local.keys.rows') + 5] = 0xFD, 0x10
-    p.frames(12)
+    p.frames(40)
     goes(10, ('G',), True, 'G is a control, and silences')
     goes(10, ('G', 'H'), False, 'G and H, one a control')
     c.update(n.faults)
-    return c
+    return c, {k: (v, 0) for k, v in n.heard.items()}
 
 
 def plain_race(tpl, memory, registers):
@@ -325,8 +325,9 @@ def _part(work):
             for m, r in states[1:4]:
                 c.update(sound_test(tpls.get, m, r))
         elif what == 'keys':
-            for m, r in states[1:3]:
-                c.update(hush_test(template(), m, r))
+            for k, (m, r) in enumerate(states[1:3]):
+                x, numbers['music'] = hush_test(template(), m, r)
+                c.update(x)
         elif what.startswith('pace'):
             on, off, k = template(), template(m=False), int(what[5:])
             for name, tpl in (('on', on), ('off', off)):
@@ -338,7 +339,7 @@ def _part(work):
             q = pc.Pair.begin(ck.Painted((BLACK,), pack=pack, music=music), first, ck.paintings()[2].outside) if painted else plain_race(template(), *states[0])
             {'walk': plain_walk, 'demonstration': demonstration}[what](q)
             c, numbers = q.done(), q.numbers
-    except (ValueError, KeyError, IndexError) as e:
+    except (ValueError, KeyError, IndexError, er.low_z80n().Z80NError) as e:
         c['music, %s: %s: %s!' % (what, type(e).__name__, e)] += 1
     return ('painted, ' if painted else 'plain, ') + what, c, numbers
 
