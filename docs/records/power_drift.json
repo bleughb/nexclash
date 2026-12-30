@@ -109,7 +109,7 @@
  },
  "verified": {
   "deps": {
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
    "asm/power_drift_hooks.asm": "f45836944962379d",
    "docs/profiles/power_drift.json": "5021e10c41ed794c",
    "docs/sites/power_drift.json": "4d4aa4f6cc35fd79",
@@ -121,7 +121,7 @@
    "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/designsim.py": "496074352e7fa64c",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
    "nexclash/detectors.py": "a9529a5ff2c05fbf",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
@@ -148,25 +148,25 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/power_drift.py": "cce952ec3b92f30f",
+   "nexclash/power_drift.py": "66a04e2077d42291",
    "nexclash/power_drift_check.py": "7a1e621f1ae90e3f",
-   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "132ee0eb04f01565",
-   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startpics.py": "10c0822096b1d23c",
    "nexclash/tailplace.py": "a33843be5d74926c",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
-   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80n.py": "dc9c158f0676527e",
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
@@ -175,7 +175,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "760b690f05ba3d2d"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "accepted": "power_drift",
   "via": "registered",
   "visible_colour": {
@@ -255,7 +255,13 @@
   },
   "date": "2026-12-31",
   "accepted": "power_drift",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "set dots of a vehicle that stay on the game's own screen though no sprite covers them, the original beside it, at every copy",
+   "checked": 1623775,
+   "figure": 0,
+   "original": 1623775
+  }
  },
  "speed": {
   "build": "500d6496bfb560f8f786409d604dc3dd",
