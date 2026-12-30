@@ -3998,6 +3998,8 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         if problems and not play:
             problems = [problems[0] + _own_keys(ctx, snap, nex, at, start, keys, dry)] + problems[1:]
         return problems, ['Dry run: %s' % s for s in said] + lines
+    except pacerun.BadKey as e:
+        return ['the keys: %s' % e], []
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 

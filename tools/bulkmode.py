@@ -3555,8 +3555,10 @@ class RouteKeys:
             self.base = self.before
         if self.last is None or self.last[0] != passes:
             self.last = passes, f
+        from nexclash import pacerun
         i = 0 if self.base is None else max(passes - self.base - 1, 0)
         keys = self.holds.get(i, []) if f - self.last[1] < LET_GO else []     # no pass while a key is down: let go, as the player did
+        keys = pacerun.tapped(keys, f + 1 - opens)                            # a tapped held key (`- Play state:` look): by frames
         return self.start + ([(f + 1, f + 1, keys)] if f >= opens else [])
 
 
@@ -4003,10 +4005,10 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
     simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
-    runs, as the dry run holds them."""
+    runs, as the dry run holds them. A tapped key (`P/6:90`) goes into `tap`: pressed by frames from play_from, in no other list."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
-    from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
+    from nexclash.jnext import jnext_key as jn, tap_check     # the one key table (A224): SYM / CAPS alone are JNext matrix keys
     prof, last = {'start': []}, 0
     for a, b, ks in parse_keys(pacerun.start_keys(start)):
         for k in sorted(ks):
@@ -4014,8 +4016,17 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
         last = max(last, b if b is not None else a)
     if prof['start']:
         prof['play_from'] = last + 50
-    prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
-    prof['first'] = [jn(k) for k in pacerun.turns(pacerun.default_held(keys))[0]]       # opposite directions held together move nobody
+    held = pacerun.default_held(keys)
+    taps = [pacerun.tap(k) for k in held if '/' in k]
+    if taps:
+        tap_check(held)
+        if state:
+            raise ValueError('`Pace state` gives both runs the same keys at the same update; a tapped key goes by frames: '
+                             'the emulator meter cannot do both')
+        prof['tap'] = [[jn(k), d, e] for k, d, e in taps]
+    held = [k for k in held if '/' not in k]
+    prof['dirs'] = [jn(k) for k in held]
+    prof['first'] = [jn(k) for k in pacerun.turns(held)[0]]       # opposite directions held together move nobody
     prof.setdefault('play_from', last + 50)
     if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
         prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
@@ -4178,7 +4189,7 @@ def route_profile(prof, recording, start, at, state=''):
     if way.get('why'):
         return None, way['why']
     # `first` is pressed before pass 1: only a key the player already held there, never one pressed later in the route
-    return dict(prof, route=way, first=[jn(k) for k in way['first'][:1]]), way
+    return dict({k: v for k, v in prof.items() if k != 'tap'}, route=way, first=[jn(k) for k in way['first'][:1]]), way
 
 
 def emu_choose(random_, played):
@@ -6722,6 +6733,10 @@ def selfcheck():
     want(near == [True, True, False, False, False, False, True, False, False], 'a simulator figure near the minimum: %r' % near)
     want(emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'] == ['o', 'space'],
          'opposite directions held together before the first pass: %r' % emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'])
+    pr = emu_profile('5-9:2', ['SPACE', 'p/6:90'], '0x8950')
+    want(pr['tap'] == [['p', 6, 90]] and pr['dirs'] == pr['first'] == ['space'], 'emulator pace, a tapped key: %r' % pr)
+    rk = RouteKeys({'holds': [[0, ['A', 'P/1:3'], 9]]}, [])
+    want([rk.rows(f, 0, 0)[-1][2] for f in (0, 1, 2)] == [['A'], ['A'], ['A', 'P']], 'the look\'s held keys, one tapped')
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);

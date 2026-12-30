@@ -205,7 +205,7 @@ figure (start keys needed), or on an exception in the toolkit or the engine with
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
-(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time.
+(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time. `P/6:90` among them taps P (6 frames down in every 90, from the frame the held keys begin).
 A game that loads from tape, whose `.z80` sits in the ROM's loader and never plays: `- Pace original: plain: <why, five words or
 more, with the address it waits at>` makes FOLDER/out's plain build (NAME.nex: only the blocks' delivery added) the original of the
 dry run, the reach probe, the emulator meter, the look and the speed test. Honoured only when the tool sees the `.z80` miss the
