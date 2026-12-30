@@ -877,7 +877,8 @@ h_end:  ld a,(SITE_LOCAL_PASS_FLAG)
         ld hl,(v_owed)
         and a
         sbc hl,de
-        add hl,OWED_PASS
+        ld de,(v_owpass)
+        add hl,de
         bit 7,h
         jr nz,.done
         ld a,h
@@ -983,6 +984,9 @@ prepare: ld a,(v_ready)
 
 ; rivals, smoke and the driver's head into the sprites' memory
 residents: ld (hl),a
+        call clock_off                          ; the timed loop is counted on its own: together too long for one reading
+        call waits
+        call clock_on
         nextreg 0x52,PG_RES
         xor a
         ld hl,STORE
@@ -993,6 +997,29 @@ residents: ld (hl),a
         ld a,D_HEAD
         ld bc,N_HEAD * 128
         jp upload
+
+; ---- does this machine wait on a read at 28 MHz? A loop of the wait at the end of a pass is timed; the time is in the pass's own count ----
+waits:  call video
+        ld e,a
+        ld hl,CAL_TURNS
+.turn:  dec hl
+        ld a,h
+        or l
+        jr nz,.turn
+        call video
+        sub e
+        cp 201                                  ; not-address: as in clock_off
+        jr c,.a
+        sub 201                                 ; not-address: as above
+.a:     ld hl,(v_lines)
+        add hl,a
+        ld (v_lines),hl
+        cp CAL_LINES
+        ld hl,OWED_PASS
+        jr c,.set
+        ld hl,OWED_WAIT
+.set:   ld (v_owpass),hl
+        ret
 
 ; A = colours of a driver (16 times his number) -> HL = his heads, their page in slot 2
 head_store: swapnib
@@ -1329,7 +1356,10 @@ OWED_CALL EQU 70                                ; not-address: turns: a drawer's
 OWED_BEAM EQU 40                                ; not-address: turns: a line of a beam
 OWED_SCEN EQU 40                                ; not-address: turns: anything else that is drawn after a vehicle
 OWED_LINE EQU 70                                ; not-address: turns: a video line
-OWED_PASS EQU 3930                              ; not-address: turns: the faster clear of the view, less all other hooks
+OWED_PASS EQU 3930                              ; not-address: turns: the faster clear of the view, less all other hooks: no read wait at 28 MHz
+OWED_WAIT EQU 500                               ; not-address: turns: the same where 28 MHz reads wait and the hooks cost more
+CAL_TURNS EQU 2000                              ; not-address: turns timed to tell the two apart
+CAL_LINES EQU 31                                ; not-address: video lines they take: 28 without the wait, 34 with it
 
 npart_rival EQU 0
 npart_own EQU 1
@@ -1356,6 +1386,7 @@ v_owed: dw 0
 v_lines: dw 0                                   ; video lines the cuts and the sprites took
 v_from: db 0
 v_turns: dw 0                                   ; how long the last pass was held
+v_owpass: dw OWED_PASS                          ; the machine's own of the two, timed when a race begins
 v_free: dw MASKS
 v_ymin: db 0xFF                                 ; not-address: lines the noted pictures lie between
 v_ymax: db 0

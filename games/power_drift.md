@@ -38,7 +38,7 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Figure colours: twelve drivers red, slate, green, magenta, gold, coral, blue, brown, maroon, cream, dark green, white; tyres dark grey, for black ones vanish on the speckled track
 - Roles: 1 body, 2 light parts, 3 tyres, 4 their detail, 5 ring, 6 hair, 7 back of the head, 8 skin, 9 and 10 smoke; 11-15 free for painting, a palette of sixteen a driver.
 - The motorbike of the extra stage is drawn. The aeroplane is in the program and never loaded (0xB8C6 reads its choice from bank 3): it stays as the game would draw it.
-- Pace: the clear of the view runs at 28 MHz, and the pass is held at 0xBA12 for the time the original would have taken.
+- Pace: the clear of the view runs at 28 MHz, and the pass is held at 0xBA12 for the time the original would have taken (the constant timed on the machine: see Pacing measurement).
 - New feature: Twelve drivers, each with a car of his own colour
 - New feature: Grey tyres that stand out from the speckled track
 - New feature: Tyre smoke in two soft shades of its own
@@ -59,8 +59,11 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Not shown by the recording: the extra stage's motorbike and the turned smoke, both from made-up states only.
 
 ## Pacing measurement
-- Simulator, all 1,058 passes: even 1.0008 to 1.0014, busiest 1.0000, worst 50 passes 0.995.
-- The clear of the view runs at 28 MHz; each pass is held at 0xBA12 for the time the original would have taken.
+- Simulator (no read wait at 28 MHz, core 3.03), all 1,058 passes: even 1.0008 to 1.0014, busiest 1.0000.
+- The first build ran at 0.967 on JNext: busy updates took 6 frames where the original takes 5 (57 of 272 against 13). The simulator's model counts 28 MHz as 8 times 3.5 MHz; JNext makes a read wait there (core 3.02, about 6.5 times), so the hooks and the loop of the hold cost about a quarter more, which the model did not count.
+- The hold is now the machine's own: when a race begins 2,000 turns of the loop are timed (28 video lines without the wait, 34 with it) and the hold's constant is 3,930 turns or 500. One constant cannot serve both: with 500 the simulator has 271 of 1,058 passes end a frame early.
+- JNext speed test (car standing after the start): 0.9948, worst third 0.9893; no stretch of 20 updates over 1.000 or under 0.971; 170 updates with no rival at 5 frames in both.
+- With key 9 held the two games part (keys come by frame), so those updates are not alike and are not judged one by one: 1.0121 over all. Quiet passes while driving on a machine with the wait are not proved.
 
 ## Lessons
 - [local: at the first check; cost 0 runs; made-up drawer calls in both programs] worked: a pass run twice from one recorded state, its screen composed with the sprites and compared with the original's dot for dot, found nothing to argue about: want comes from the original's registers, never from the build's lists.
@@ -69,6 +72,8 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - [repair: at the design step for writers; cost 1 runs; printer 0xC42E found only by playing past the recording] failed: letters printed into the view after the rivals were not listed as writers; follow every writer of the view, past the recording's end.
 - [local: at planted faults; cost 1 runs; 3 of 22] failed: a fault counted as caught when the case only broke off; it now counts only when a check names it.
 - [local: at the start-up's place; cost 1 runs; a file saved in the tape's loader] worked: the tail in the bytes the game's own stack grows into (all zero, never read before written), refused where a file has something there.
+
+- [repair: at the design's pace model; cost 6 runs; 28 MHz read waits not counted] failed: a hold worked out with a model of 8 times speed ran at 0.967 on an emulator with read waits.
 
 ## Friction
 - reuse: [local: at hooks; the engine is its own; start-up pictures, figure outline option and painting file are the toolkit's]
