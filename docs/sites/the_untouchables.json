@@ -86,8 +86,9 @@
   },
   {
    "name": "local.p1.man.entry",
-   "kind": "value",
-   "value": "0xA948",
+   "addr": "0xA948",
+   "bytes": "f9eb010720dd7e03",
+   "mask": "ffffffffffffffff",
    "note": "the drawer of part 1, both ways a man faces, as it takes SP for the picture. Patched: JP to its hook"
   },
   {
@@ -110,8 +111,9 @@
   },
   {
    "name": "local.p1.shot.entry",
-   "kind": "value",
-   "value": "0xB219",
+   "addr": "0xB219",
+   "bytes": "318fb2d17ba6b277",
+   "mask": "ffffffffffffffff",
    "note": "bullets of part 1: LD SP. Patched: JP to its hook"
   },
   {
@@ -133,7 +135,7 @@
    "note": "part 1's twelve bullets, five bytes each, the first 0 = none"
   },
   {
-   "name": "local.p1.wipe",
+   "name": "local.p1.blot",
    "kind": "value",
    "value": "0xA406",
    "note": "part 1 ends: its view is blotted out dot by dot: LD IX,table. Patched: CALL h_wipe"

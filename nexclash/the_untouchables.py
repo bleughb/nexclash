@@ -262,7 +262,7 @@ class Patch:
                       (at_('tape.block'), T.expected('local.tape.block')[:3], call('h_block')),
                       (at_('fill.entry'), T.expected('local.fill.entry')[:3], b'\xc3' + y['h_fill'].to_bytes(2, 'little'))]
         self.first_part = {at_('p1.' + n): b + y[to].to_bytes(2, 'little')         # the start state holds part 1 loaded: patched and set up here
-                           for n, b, to in (('man.entry', b'\xc3', 'h1_man'), ('shot.entry', b'\xc3', 'h1_shot'), ('commit', b'\xcd', 'h1_commit'), ('wipe', b'\xcd', 'h_wipe'))}
+                           for n, b, to in (('man.entry', b'\xc3', 'h1_man'), ('shot.entry', b'\xc3', 'h1_shot'), ('commit', b'\xcd', 'h1_commit'), ('blot', b'\xcd', 'h_wipe'))}
         banks = {}
         for k in range(1, 6):
             for i, b in enumerate((bytes(FRONT) + self.parts[k][:BANK - FRONT], self.parts[k][BANK - FRONT:])):
@@ -469,7 +469,7 @@ SITES = {(s.part, s.pc): s for s in (
 COMMITS = {(1, at_('p1.commit')): 0, (2, at_('p2.commit')): 0, (3, at_('p3.commit')): 0, (4, at_('p4.commit.main')): 0, (4, at_('p4.commit.b')): 1,
            (5, at_('p5.commit.main')): 0, (5, at_('p5.commit.b')): 1}
 PORTRAIT = 2, at_('p2.portrait')
-WIPE = 1, at_('p1.wipe')
+WIPE = 1, at_('p1.blot')
 SIGN = {k: at_('p%d.sign' % k) for k in PARTS}
 BYTES = {1: b'\xdd\x21\x6f', 2: b'\xcd\x21\xb6', 3: b'\xcd\x9a\xb1', 4: b'\xf3\x0e\x30', 5: b'\xcd\x52\xba'}
 

@@ -1774,7 +1774,7 @@ t_parts:
         SITE SITE_LOCAL_P1_MAN_ENTRY,h1_man
         SITE SITE_LOCAL_P1_SHOT_ENTRY,h1_shot
         SITEC SITE_LOCAL_P1_COMMIT,h1_commit
-        SITEC SITE_LOCAL_P1_WIPE,h_wipe
+        SITEC SITE_LOCAL_P1_BLOT,h_wipe
         DW 0
         DB PG_PART+1
         DW SITE_LOCAL_P2_SIGN

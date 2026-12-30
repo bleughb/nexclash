@@ -50,6 +50,7 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - New feature: Figures in their own colours in all five parts
 - SD save: not added: the game saves nothing; the save calls at 0xF130 and 0xF141 (bank 0) are a rest of a tool: no byte pair of the 128K points at 0xF125-0xF12F, its file name at 0xCD03 holds picture data, and the recording never runs it (63,359 frames)
 - New feature: Parts 4 and 5 start with no wait for the tape
+- Later parts: served: parts 4 and 5, and 2 and 3 after a new game, stand in Next memory from the player's own tape and answer the game's loader (0x8200, called at 0x7623 for a block's name and at 0x7653 for the block); the recording plays through all five
 - New feature: Light ring round figures (option to switch off)
 - Player figure: frame 1500, 120,32-143,63: record 0xAA6F, the first of six: 0xAA70 line, 0xAA71 column in dots, picture at 0xAA73
 - Player colour: dark white: with a warm tint, soft cream (RGB 6,6,5), as the look settled for this game has it; the original gives the agents no colour of their own (black ink on the view's cyan)
