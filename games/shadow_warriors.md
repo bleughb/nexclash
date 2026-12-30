@@ -3,12 +3,17 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.2. The scenery comes right up to each figure; painting support in. Whole recording verified (91,559 frames, 16,305 updates); played in OverSpec. Next: a test on a board.
+Stage: 0.2.1. The scenery comes right up to each figure; painting support in. Next: a test on a board.
+- Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
+- Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
+- Now: behind every hook all registers, flags, the stack and the interrupts' state are compared with the game's own code from the same moment; what differs must be proved dead (both runs go on with the game's code until every register is the same, by the same way, with the same memory). All twelve loads are in it, and 0.2's fault is a planted fault.
+- Proved on the recording (91,559 frames, 16,305 updates): the pictures, the memory and the registers behind each hook, moment by moment. That is not the same as playing the build through.
+- Run in OverSpec from the Browser, with the fix on and with every line off: rounds 1 to 6 one after the other with their real loads, each last enemy, continue in the street and at the last enemy, game over in round 2, a new game, the ending. After each load the round's graphics in memory are those that the original's loader unpacks. Each round's end was reached by a poke inside the round, so the streets themselves were not walked from end to end.
 Not done: the record in docs/records; a painted set (the parts for it are in).
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts where the tape's loader starts the game, 0xFD97 (`python -m nexclash.tapestart TZX -o START --at 0xFD97 --machine 128`). A state taken at the title holds round 1 unpacked: 13,382 bytes that are not on the tape; at 0xFD97 it is 411.
-- The recording is of the same release: every patched place holds the same bytes.
+- The recording is of the same release: every patched place holds the same bytes. It begins behind round 1's load.
 - Start-up tail: 0xBC00, the tile pool, written by 0xFEC1 before anything reads it. NOT below the stack (0x5B71 and up): 0x5B6A-0x5BBF is the game's paging code, and with the tail there fire on the title does nothing.
 - After the start the game stands still until the player walks: the original does the same.
 
@@ -28,6 +33,7 @@ The original has no wrong colours, but it has holes: its figures stand on whole 
 - observed: the bit-reverse table has one wrong byte, 0xC990 = 0x33 for 0x09. The sprites mirror truly, so up to a few dots of a mirrored figure differ.
 - observed: once (frame 88,121) a figure runs past the table's right end and shows at the other side of the next row. The sprites do not.
 - observed: graphics change only behind 0xFEB5 (a round is unpacked).
+- observed: three callers of the load: 0xFDE4 (a game's start, always round 1), 0xFF63 (the next round), 0xFF15 (the last enemy, A + 0x80). A continue loads nothing.
 - observed: H pauses (0xFE71), polled by 0xD158 once an update and all through the pause.
 - observed: the game reads R (0xD50C, 0xDE68, 0xEFB5, 0xEFDD, 0xF0DE, 0xFD59 in bank 7): two runs with the same keys part.
 - observed: still objects (phone box, lamp post, bench, barrel, tree) have figures behind and before them, in 558 updates both at once at one bench: they are sprites too.
