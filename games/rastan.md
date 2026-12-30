@@ -8,7 +8,7 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 
 ## New features
 - New feature: All twelve parts in memory, no tape prompts
-- New feature: The hero and each kind of enemy in a colour of their own
+- New feature: The hero and each kind of enemy in a colour of their own, round by round as in the arcade
 - New feature: A pad works from the title on, its second button jumps
 
 ## Next session
@@ -50,14 +50,19 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Chosen: the hooks make the patterns from the game's own pictures in play. patch.pace-limiter, patch.restore-speed.
 - The hooks' page (24) is at 0x2000 throughout, Sinclair's ROM below it. Pages 32 to 55: the parts.
 - See-through effect: none in the original: the masks clear the background inside a figure.
-- Player colour: chosen ink 2, bright 1 and green 4 of 7 (skin): no landscape colour is nearer than 44 (Lab), no enemy's colour nearer than 47. The weapon light blue.
+- Player colour: chosen ink 2, bright 1 and green 5 of 7, the arcade's skin: no paper round him in the recordings is nearer than 37 (Lab; the grey walls). His weapon white; see "Colours by part".
+- Colours by part: the arcade has the same enemies in other colours round by round. `part_table` (asm/rastan_hooks.asm) has a row a part, in it the black, the colour and the outline's black of the 16 kinds, RGB333, 1,152 bytes in page 25, the second half of
+  the hooks' bank; `part_colours` puts a part's row into the sprites' palette when the part is copied, so also when the game goes back to part A. Where the arcade gives no colour for a kind in a round, the nearest round's stands, the earlier of two.
+- A paint file's colour for a kind holds in every part; what it does not name keeps the arcade's by part.
+- Close to the scenery, by Lab distance to the paper round the figure in the recordings: the blade on the white sky of G and I (0, it reads by its black outline) and on the grey walls (18), the horned fighter on the grey wall in F and J (22), the hero's own
+  shots on the yellow in C (18), things to pick up in C (33). All others over 37. Left as the arcade has them until the owner decides.
 - Player figure: not told: the first two of 13 records are the hero, the third his weapon.
 - Figure outline: black, one dot: the rim of paper every picture has. No dot is added round a figure but for small objects.
 - Painting (docs/COLOURS.md, the "figures" section): 16 kinds: `hero`, `weapon`, `beast`, `four arms`, `soldier`, `bat`, `wizard`, `horned`, `snake`, `lizard`, `shield`, `boss`, `item`, `burst`, `own shot`, `shot`. A colour each for the
   body (the black lines, and the black dots inside a picture that is nearly all ink; 1), the inside (the coloured part; 2) and the outline (the black dots with a clear dot beside them; 3), or no outline (0). A shot has no body dots. The
-  pictures are made in play, so one picture of a kind cannot be painted by itself. Nothing is painted yet. "No figure outlines" is NexClash's own build option, made as a paint file with `outline` 0 does it.
-- The painting's block (asm/rastan_paint.asm, 80 bytes at 0x2C91 and 113 at 0x2F60, two gaps of the hooks' page) is put in by a paint file and changes 18 bytes of the hooks: a build without paint has none of it and is the same bytes as
-  before. The pattern table goes by two bits a dot, "not clear" and "coloured"; coloured and clear at once never came up, so it is free to mean the outline: no third plane.
+  pictures are made in play, so one picture of a kind cannot be painted by itself. No paint file is in use. "No figure outlines" is NexClash's own build option, made as a paint file with `outline` 0 does it.
+- The painting's block (asm/rastan_paint.asm, 92 bytes in two gaps of the hooks' page) is put in by a paint file that leaves an outline out or asks for one; colours alone change only the table. A build without paint has none of it. The pattern table goes by
+  two bits a dot, "not clear" and "coloured"; coloured and clear at once never came up, so it is free to mean the outline: no third plane.
 - The outline is the picture's own, so it is open where a picture touches the edge of its box (the hero's two halves meet there, a sword goes on): dots added there would draw a line between pictures that belong together.
 - Clean scenery: not needed: the scenery has one ink and one paper a cell and no figure writes a colour cell.
 - Figure mask: none.
@@ -66,10 +71,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 ## Approved defaults
 - Pace: the original's. Colours: on, with the original's drawing, untouched, as the other choice of the menu's line.
 - Controls: the game's keys and its three modes; a pad (port 0x1F) always works beside them, from the title on: button 1 starts and strikes, button 2 jumps. G and H together are not a step down, so the menu in play opens.
-- Colours: hero orange skin, weapon light blue, beast brown, four-armed skeleton light green, soldier blue, bat violet, wizard green, horned fighter pink, snake dark green, lizard man lime, shield skeleton lilac, bosses indigo, things to pick up hot pink,
-  bursts and enemy shots crimson, the hero's shots light blue.
+- Colours: the arcade's, by part (the owner, 2026-12-30). Version 1.0 had one colour a kind, chosen for contrast.
 - The menu between the parts stays: it is the game's own, and the controls can be changed there.
-- Later, not built: the arcade's colours; painted figures; an "Enhanced speed" (the hooks wait most of the time the original draws).
+- Later, not built: painted figures and scenery from a pack beside the patch; an "Enhanced speed" (the hooks wait most of the time the original draws).
 
 ## Pacing measurement
 - Pace pass: 0xA1ED
@@ -91,7 +95,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   a sprite has to show are worked out apart from the hooks, from the original's records and pictures in the original's order.
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
 - The twelve parts: the game's own loader, fed with the tape's signal, against the tape's blocks: equal, byte for byte. In the build each part arrives as the original loads it.
-- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key. 17 of 17 planted faults caught.
+- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key, the 16 kinds' colours in each of the twelve parts. 22 of 22 planted faults caught.
 - Painted: two paint files (no outlines at all; mixed colours, some kinds without an outline): every colour, every dot of body, inside and outline where it has to be, everything else and the pace the original's. A paint file on the finished .nex gives
   the bytes the builder gives with it, and goes off again.
 - Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
@@ -130,3 +134,5 @@ Build: the patch from the NexClash menu.
 
 ## Stage log
 - 2026-12-29: engine, checks, patch. Painting support; the builds without paint are the same bytes.
+- 2026-12-30: 1.1: the arcade's colours, by part. Type 0x0B is the horned fighter's sword: it has the weapon's colour now, not a boss's.
+- 2026-12-30: tools/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).

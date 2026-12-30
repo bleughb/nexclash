@@ -142,7 +142,7 @@
   ],
   "auto_record": false,
   "minutes": 20,
-  "note": "auto: every update of the twelve recordings as the original and as built, from the recorded state on to the next update: registers, all memory, the screen against the original without its figures, every sprite dot worked out from the original's records and pictures, the end of play after each; the time of both; figures anywhere, no room for sprites, interrupts anywhere, the twelve parts, the next game after GAME OVER and after a part, the controls; painted builds: colours, every dot of body, inside and outline, a paint file on the finished build and off again; planted faults"
+  "note": "auto: every update of the twelve recordings as the original and as built, from the recorded state on to the next update: registers, all memory, the screen against the original without its figures, every sprite dot worked out from the original's records and pictures, the end of play after each; the time of both; figures anywhere, no room for sprites, interrupts anywhere, the twelve parts and their colours, the next game after GAME OVER and after a part, the controls; painted builds: colours, every dot of body, inside and outline, a paint file on the finished build and off again; planted faults"
  },
  "outputs": {
   "plain": {
@@ -151,18 +151,18 @@
   },
   "sprites": {
    "file": "rastan_sprites.nex",
-   "md5": "4e60c526715e1bdc42c2926f145091d4"
+   "md5": "115092ff7e234d848aa5f4a20dcd3331"
   },
   "colours_original": {
    "file": "rastan_original_colours.nex",
-   "md5": "d1f48092cdb48333246dce8090c8b88a"
+   "md5": "e583a02c8224c59f46f428661375f2f5"
   }
  },
  "repro": [],
  "status": {
   "title": "Rastan (48K)",
   "engine_col": "rastan (rastan.md)",
-  "build": "rastan_sprites.nex (the hero, his weapon, enemies and shots in colours of their own; all twelve parts in memory; the original's own pace)",
+  "build": "rastan_sprites.nex (the hero, his weapon, enemies and shots in colours of their own, the arcade's by part; all twelve parts in memory; the original's own pace)",
   "software": "Verified against the recordings",
   "hardware": "Not tested.",
   "next": "The hardware checklist."
@@ -209,8 +209,9 @@
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rastan_hooks.asm": "e88498c92c0eaa24",
-   "docs/profiles/rastan.json": "69ad04080c7e21d5",
+   "asm/rastan_hooks.asm": "e112d6581ffa738d",
+   "asm/rastan_paint.asm": "f3df1461875d3853",
+   "docs/profiles/rastan.json": "0b43b057bf597c6b",
    "docs/sites/rastan.json": "ee03cd80be9f1d21",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -245,12 +246,13 @@
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
-   "nexclash/rastan.py": "a9789562d82ef439",
+   "nexclash/rastan.py": "a3602725acc3e703",
    "nexclash/recolour.py": "a08c1023ad7a105a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "132ee0eb04f01565",
    "nexclash/sk.py": "93c1f30d71c05d3c",
@@ -264,12 +266,12 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "6e4f7e952b3536d9",
-   "proof": "0b1d7cfbc7669829",
-   "rom": "sinclair",
+   "recipe": "61361e5ff08b2fbb",
+   "proof": "7aa46da8c66058a2",
+   "rom": "8c34d957fb2cbbd0",
    "dispatch": "56308c6994b400b9"
   },
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "accepted": "rastan",
   "via": "registered",
   "visible_colour": {
@@ -285,8 +287,9 @@
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rastan_hooks.asm": "e88498c92c0eaa24",
-   "docs/profiles/rastan.json": "69ad04080c7e21d5",
+   "asm/rastan_hooks.asm": "e112d6581ffa738d",
+   "asm/rastan_paint.asm": "f3df1461875d3853",
+   "docs/profiles/rastan.json": "0b43b057bf597c6b",
    "docs/sites/rastan.json": "ee03cd80be9f1d21",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -321,12 +324,13 @@
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
-   "nexclash/rastan.py": "a9789562d82ef439",
+   "nexclash/rastan.py": "a3602725acc3e703",
    "nexclash/recolour.py": "a08c1023ad7a105a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "132ee0eb04f01565",
    "nexclash/sk.py": "93c1f30d71c05d3c",
@@ -340,12 +344,12 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "6e4f7e952b3536d9",
-   "proof": "0b1d7cfbc7669829",
-   "rom": "sinclair",
+   "recipe": "61361e5ff08b2fbb",
+   "proof": "7aa46da8c66058a2",
+   "rom": "8c34d957fb2cbbd0",
    "dispatch": "56308c6994b400b9"
   },
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "accepted": "rastan",
   "via": "registered",
   "visible_colour": {
