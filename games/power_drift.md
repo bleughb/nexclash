@@ -6,7 +6,7 @@ Techniques: none (no card applied: the road stays the game's own view, the vehic
 Stage: beta, version 1.0: built, verified against the recording in the simulator, emulator pictures and speed taken. Next: the counted checks and a board pass.
 
 ## Snapshot and start (0b)
-- 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the file a player has, `Power Drift (1989)(Activision)(128K).z80` (MD5 e009df1b25c804a6987408fd54160662), also the recording's start state; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A snapshot made from a tape (`python -m nexclash.tape2snap`, all 12 blocks read; tape SHA-256 2ab2510cfb2f4efad2191ac533f30e1b78e3c56c3222f51a884a8ed126228a98) stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all 26 hooked places hold the same bytes and the pictures made from the two are alike. Its full build is dba7b095a7af471215c3dc45aacd2a76; the recording start's is `5941aa6a` (without outlines `f0bb5e5a`).
+- 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the file a player has, `Power Drift (1989)(Activision)(128K).z80` (MD5 e009df1b25c804a6987408fd54160662), also the recording's start state; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A snapshot made from a tape (`python -m nexclash.tape2snap`, all 12 blocks read; tape SHA-256 2ab2510cfb2f4efad2191ac533f30e1b78e3c56c3222f51a884a8ed126228a98) stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all 26 hooked places hold the same bytes and the pictures made from the two are alike. Its full build is d7e8eab7d46168082ac1a646afd12a0e; the recording start's is `30a20829` (without outlines `4b27225c`).
 - The game has no LD A,R: R is not kept.
 - 0x5F40-0x5F7F: never read, written or run in the recording; the stub of the hooks lies there. The start-up's tail lies at 0x8119-0x814E, where the game's own stack (SP 0x8181 at 0x8108) grows down to: all zero in both start files, never read before it is written; a file with something there is refused.
 
@@ -56,6 +56,8 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - 592 unit cases (567 passes, 544 views and the race-end ones), 24 of 24 planted faults caught, the option's build too.
 - Most in a pass: 8 vehicle pictures, 35 sprites, 13 on a line.
 - A race played to its end with key 9 held (not in the recording): the same.
+- JNext, a race played to its end with key 9: the sprites were up 20 frames before the CONTINUE screen, no frame with vehicles missing was seen in steps of 10 to 20. The pictures of the first three at the finish are the game's own panel art and stay black.
+- The recording's car stands still from about frame 1,844 on: the driving is covered by the race played to its end, not by the recording.
 - Not shown by the recording: the extra stage's motorbike and the turned smoke, both from made-up states only.
 
 ## Pacing measurement
@@ -90,4 +92,4 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 
 ## Stage log
 - 2026-12-30: engine built from the checked design; the whole recording compared.
-- 2026-12-30: finished: record, start file and tape start state, emulator pictures, speed test.
+- 2026-12-30: finished: record, start file and tape start state, emulator pictures, speed test; the hold at the end of a pass timed on the machine.
