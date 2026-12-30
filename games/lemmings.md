@@ -3,7 +3,7 @@
 Techniques: patch.display-atomic-switch
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and OverSpec.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD with ROM 1, IM 2 (I = 0x80, handler 0x7F7F, which calls 0xCA90 in bank 0). The start file is made where the game's tape finishes loading: the card of level 1, keyboard chosen (the game's default). All 60 levels are in memory; nothing loads in play.
@@ -113,3 +113,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Stage log
 - 2026-12-30 B1: hooks, start-up pictures, verify, driven runs, unit cases, planted faults, painting, outline option.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
