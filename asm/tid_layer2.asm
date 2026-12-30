@@ -120,7 +120,7 @@ scope_exit:
         ex (sp),hl
         push hl
         push af
-        ld a,i
+        ld a,i                  ; IFF once: I as the vector page, P/V never used; this macro runs with interrupts off
         ld h,a
         ld l,0xFF
         ld a,(hl)

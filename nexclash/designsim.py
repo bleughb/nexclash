@@ -227,7 +227,7 @@ class M:
 
         def trace(fc, pc, t0):                           # after an instruction = before the next one
             self.last = pc
-            if fc > 0:
+            if 0 < fc <= n:                              # a last instruction of two fetches with one left wraps the count: the next frame asks
                 pc = R[PC]
                 if step or stops is None or pc in stops:
                     self.left = fc
@@ -374,6 +374,8 @@ class Cov:
     def __init__(self, n=0):
         self._ex, self._rd, self._wr = bytearray(SIZE), bytearray(SIZE), bytearray(SIZE)
         self.ex, self.rd, self.wr = (np.frombuffer(x, np.uint8) for x in (self._ex, self._rd, self._wr))
+        self._early = bytearray(SIZE)                   # read or run before any write
+        self.early = np.frombuffer(self._early, np.uint8)
         self.nch, self.wpc, self.rpc = [0] * SIZE, [0] * SIZE, [0] * SIZE
         self.rom_reads, self.rom_entries, self.rom_writes = {}, {}, {}      # {address of the instruction: {place in the ROM, for writes CPU address}}
         self.watch, self.passed, self.waits, self.after, self.woke = frozenset(), set(), {}, {}, (None, 0)       # woken()
@@ -429,6 +431,8 @@ class Cov:
 
     def read(self, m, p, pc):
         self._rd[p], self.rpc[p] = 1, pc
+        if not self._wr[p]:
+            self._early[p] = 1
         if p >= 0x20000 and pc >= 0x4000:
             self.rom_reads.setdefault(pc, set()).add(p - 0x20000)
 
@@ -437,7 +441,7 @@ class Cov:
         R, block, cache, pend, code = m.R, m.block, self.cache, self.pend, self.code
         ex, rd, wr, wpc, rpc, settle = self._ex, self._rd, self._wr, self.wpc, self.rpc, self.settle
         watch, passed = self.watch, self.passed
-        hot, readers, wrote_off = self.hot, self.readers, self.wrote_off
+        hot, readers, wrote_off, early = self.hot, self.readers, self.wrote_off, self._early
         banks = {int(a): a.bank * 0x4000 for a in watch if hasattr(a, 'bank')}
 
         def f(pc):
@@ -451,6 +455,8 @@ class Cov:
                 n, r, w = access([block[k] for k in q])
                 for k in q[:n]:
                     ex[k] = 1
+                    if not wr[k]:
+                        early[k] = 1
                 for k in q:
                     code[k] = 1
                 got = cache[p] = (r, w) if r or w else False
@@ -471,6 +477,8 @@ class Cov:
                         for _ in range(v[1]):
                             k = slots[a >> 14] + (a & 0x3FFF)
                             rd[k], rpc[k] = 1, pc
+                            if not wr[k]:
+                                early[k] = 1
                             if hot is not None and hot[k]:
                                 readers.add(p)
                             if a < 0x4000 and pc >= 0x4000:
@@ -656,3 +664,18 @@ def cpu(p):
     if p >= 0x20000:
         return p & 0x3FFF
     return {5: 0x4000, 2: 0x8000}.get(p >> 14, 0xC000) + (p & 0x3FFF)
+
+
+def selfcheck():
+    """run() asks once at a stop, also when the frame's last instruction needs one fetch more than is left. -> [problem]"""
+    bad = []
+    for n, want in ((1, ['8004']), (2, ['8004', '8005']), (3, ['8004', '8005', '8006'])):
+        m, got = M(bytearray(0x28000), [0] * 28, 0, False), []
+        m.poke(0x8000, 0xDD, 0x21, 0, 0)                 # LD IX,nn: two fetches; NOPs behind it
+        m.reg('pc', 0x8000)
+        m.keys_idle()
+        for _ in range(2):
+            m.run(n, {0x8004, 0x8005, 0x8006}, lambda _m, pc: got.append('%04X' % pc))
+        if got != want:
+            bad.append('two frames of %d fetches: asked at %s, want %s' % (n, got, want))
+    return bad

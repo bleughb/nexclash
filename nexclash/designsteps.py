@@ -10,7 +10,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, liveness
+from . import designsim as sim, liveness, rom48, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -131,6 +131,54 @@ def step_proof(d, plant):
             d.span = [max(b[0] for b, _ in spanned), max(b[1] for b, _ in spanned)], [max((b[k], at[k]) for b, at in spanned)[1] for k in (0, 1)], proven
 
 
+def order_search(d):
+    """For a swapped order that no picture showed: every pair of figures that lie on each other, over the whole of each recording, drawn
+    in both orders -> (the first pair for which the order matters: (frame, unexplained dots) or None, pairs tried, pictures, why the
+    search proves nothing or None)"""
+    pairs, pictures, found, seen, box = set(), [0], [None], {}, [None]
+    for r in d.recs[:len(d.conf.RECS)]:
+        def sink(n, m, rows, own, dots):
+            pictures[0] += 1
+            if found[0] or box[0].S['un'] or len(rows) < 2:
+                return
+            compose = box[0].compose
+            masks = []
+            for q in rows:
+                key = (q[1], q[2], q[3], id(q[0]))
+                if key not in seen:
+                    if len(seen) > 4000:
+                        seen.clear()
+                    seen[key] = np.nonzero(compose([q])[1].ravel())[0]
+                masks.append(seen[key])
+            for j in range(1, len(rows)):
+                for i in range(j):
+                    if not np.intersect1d(masks[i], masks[j], assume_unique=True).size:
+                        continue
+                    a, b = rows[i], rows[j]
+                    pairs.add((a[1], a[2], a[3], b[1], b[2], b[3]))
+                    if not (compose([a, b])[0] != compose([b, a])[0]).any():
+                        continue
+                    swapped = list(rows)
+                    swapped[i], swapped[j] = b, a
+                    un = int((compose(swapped)[0] != dots).sum())
+                    if un:
+                        found[0] = n, un
+                        return
+        box[0] = d.conf.check(Fault(), sink)
+        if not hasattr(box[0], 'compose'):
+            return None, 0, 0, 'the model draws by no "compose", so no pair can be drawn both ways'
+        frame = getattr(box[0], 'frame', None)
+
+        def each(n, m):                                  # found, or wrong: the replay ends there
+            return found[0] is not None or box[0].S['un'] > 0 or bool(frame and frame(n, m))
+        _, _, e = sim.walk(r, d.conf.stops(), box[0].hit, each=each)
+        if found[0]:
+            break
+        if e or box[0].S['un']:
+            return None, len(pairs), pictures[0], e or 'the list does not explain %d dots further on in %s' % (box[0].S['un'], os.path.basename(r))
+    return found[0], len(pairs), pictures[0], None
+
+
 def step_faults(d, plant):
     """Six faults planted in the list; the proof must see each."""
     if not d.conf.window and 'check' not in vars(d.conf):
@@ -151,6 +199,19 @@ def step_faults(d, plant):
             unsure.append(mode)
         elif not un:
             bad.append(mode)
+    order = None
+    if 'd' in bad or 'd' in unsure:                      # no picture showed the swap: is there an order at all?
+        pair, tried, pictures, why = order_search(d)
+        if pair:
+            out[3] = 'd %d (swapped where the order matters, frame %d)' % (pair[1], pair[0])
+        elif not why and tried:
+            order = 'd: no order to prove (draw: %s): each of %d overlapping pairs in %d pictures of the whole recording gives the same dots both ways' % (
+                getattr(d.conf.window, 'draw', 'the model\'s'), tried, pictures)
+            out[3] = order
+        else:
+            out[3] += ' (%s)' % (why or 'no two figures ever lie on each other')
+        if pair or order:
+            bad, unsure = [x for x in bad if x != 'd'], [x for x in unsure if x != 'd']
     g = Fault('e', kinds[0], kinds[-1])
     if hasattr(d.conf, 'check_e'):
         k, g.done = d.conf.check_e(), 1
@@ -198,6 +259,8 @@ def step_free(d, plant):
     def judged(g):
         lo, hi, p = spans(g)
         k = hi - lo + 1
+        if g == c_.TAIL and g not in c_.FREE and lo >= 0x4000 and any(used(c, p, k).any() for _, c, _ in runs) and written_first(runs, p, k):
+            return False, g + ' free for the tail: the game writes it before it reads or runs it'
         q = np.nonzero(np.any([used(c, p, k) for _, c, _ in runs], axis=0))[0]
         if len(q):
             return True, g + ' USED %d bytes from %s (in %s)' % (len(q), hx(lo + int(q[0])), ', '.join(n for n, c, _ in runs if used(c, p, k).any()))
@@ -222,8 +285,51 @@ def step_free(d, plant):
     if c_.TAIL and spans(c_.TAIL)[1] >= 0xC000:
         bad = True
         out.append(c_.TAIL + ' CANNOT hold the start-up tail: it must end below 0xC000')
+    from . import pictables                              # a WARNING: pictures of moves no recording holds are never touched either
+    m, claims = runs[0][2], [spans(g)[:2] + (g,) for g in claim if spans(g)[0] >= 0x4000]
+    for b in sorted({p >> 14 for g in claim for p in [spans(g)[2]] if p < 0x20000 and p >> 14 not in (5, 2)} or {None}, key=str):
+        view = bytes(m.view()) if b is None else bytes(m.view())[:0xC000] + bytes(m.mem[b << 14:(b + 1) << 14])
+        here = [(lo, hi) for lo, hi, g in claims if lo < 0xC000 or b is None or spans(g)[2] >> 14 == b]
+        out += [x for x in ('WARNING ' + w for w in pictables.warn(view, here)) if x not in out]
+    for line in saved(c_, runs[0][2]):
+        bad = True
+        out.append(line)
+    low = [a for g in claim for lo, hi, _ in (spans(g),) if hi < 0x4000 for a in range(lo, hi + 1)]
+    if low and rom48.paged_as_48k(runs[0][2]):          # a 128K recording of a 48K game: ask a 48K run too
+        for line in rom48.hits(rom48.reads(runs[0][2]), low, 'free ROM byte'):
+            bad = True
+            out.append(line)
     return d.say(not bad, 'free', '; '.join(out) + ' | %d frames of %d recording(s): %s' % (frames, len(runs), ', '.join(n for n, _, _ in runs))
                  + (' | NOT WHOLE: ' + '; '.join(cut) if cut else ''))
+
+
+def written_first(runs, p, k):
+    """No byte of the place is read or run in any recording before the game has written it: the start-up tail, which runs once
+    before the game, may lie there."""
+    return not any(c.early[p:p + k].any() for _, c, _ in runs)
+
+
+def written_first_check():
+    """Planted: a place written and then read passes, one read first does not. -> list of failures"""
+    bad = []
+    for first, want in ((0x32, True), (0x3A, False)):    # LD (nn),A or LD A,(nn) first, then the other
+        m, c = sim.M(bytearray(sim.SIZE), [0] * 29, 0, False), sim.Cov()
+        m.poke(0x8000, first, 0x00, 0xB0, first ^ 0x08, 0x00, 0xB0, 0x18, 0xFE)
+        m.R[sim.PC] = 0x8000
+        m.runT(60, c)
+        if written_first([('', c, m)], m.ph(0xB000), 1) != want:
+            bad.append('free: a tail place %s first is judged wrong' % ('written' if want else 'read'))
+    return bad
+
+
+def saved(c_, m):
+    """Claims and hooked places inside a block the game loads or saves itself (saveblocks.py): a recording that never loads shows
+    nothing. The start-up tail is not asked: it has run before anything can be loaded."""
+    if len(str(c_.data.get('save_blocks', '')).split()) >= 4:       # looked at by hand, with a reason
+        return []
+    found = saveblocks.saved(saveblocks.blocks(bytes(0x4000) + bytes(m.peek(a) for a in range(0x4000, 0x10000))))
+    ranges = [spans(g)[:2] + ('free',) for g in c_.FREE if g != c_.TAIL] + [(int(a), int(a) + 2, 'the hook at') for a in c_.HOOKS]
+    return saveblocks.overlaps(found, ranges)[:8] if found else []
 
 
 def step_find(d, plant, least=60):

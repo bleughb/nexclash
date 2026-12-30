@@ -804,7 +804,7 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
 
 - **Which builds.** SD: only `auto`'s generic path, for a program no dedicated engine takes and for which it makes no
   sprite build (text adventures, utilities, ...). Dedicated engines are not touched by auto (an engine adds SD itself:
-  "A dedicated engine's own tape code" below). A generic sprite build gets a
+  "A game with an engine of its own" below). A generic sprite build gets a
   report line only (`SD : ...; not added to the sprite build`): SD with sprites is not built yet.
 - **Detection decides.** No option turns SD on. The scan's sure finds that the module takes over (ROM tape calls,
   the program's own tape-routine copies, a changed channel P, COPY), or a manual check manualskip finds, make the
@@ -1002,17 +1002,38 @@ the game's own start. Batman Demo Music, the Doom demo and Time Cop (demo) are p
 data, which is not there: nothing to save. Best Demo Music Part 4 has no call that this finds. `trdos_check` in
 `python -m nexclash.sdsave check` covers it, with a negative control.
 
-## A dedicated engine's own tape code (2026-12-22, A227)
+## A game with an engine of its own (2026-12-30, A227)
 
-A game whose save is its own tape code (no ROM call, no copy the scan finds) and that a dedicated engine builds gets
-the card from the engine: `sdsave.add_to_engine(patch, entries, tape_name(z80))` on the engine's Patch, with one
-`EngineTape(kind, site, start, length, orig, flag, ei, then, name, buf)` per save and load. The entries are the
-engine's (its own file); nothing shared knows a game.
+One call at the end of the engine's `Patch.__init__` (`nexclash/sdengine.py`, `asm/sdengine.asm`):
+
+```
+sdengine.install(self, 'GAME.TAP')                                  the game calls the ROM's tape routines
+sdengine.install(self, 'GAME.TAP', copies=True)                     ... through its own copies of them (found as for every SD build)
+sdengine.install(self, 'GAME.TAP', entries=[...], tape=False)       its tape code is its own: one EngineTape per save and load
+```
+Then the module does what it does in every SD build (above): the program's file, `<NAME>.TAP` for a named header, loads newest first, and
+on to the tape when the card cannot answer. Prompts ("start the tape") stay the game's; no tape sound; a level tape the engine serves itself
+never gets here. Nothing shared knows a game or an address.
+- **ROM calls** need no entry: the jumps go over the ROM's own tape code in the low half of the engine's alternate ROM image, its own low half
+  included (`tailplace.bring_rom128`); the rest of the image stays the engine's. An engine without an alternate ROM gets Sinclair's as one.
+- **Sprites** are off during the card call and as they were after it. **BC** comes back as the tape routines leave it (0x000E, 0xB001):
+  Dragonia pages with an OUT (C),A right after a save, which a tape has always sent to another port. The CPU speed stays the caller's.
+- **Banks**: the module in page 90, the ROM's low half in page 26 if the engine has none: `page`, `low_page` choose others. A bank the engine
+  pages at run time and does not carry in `extra_banks` cannot be seen: the engine says so with these two.
+- **Proof, for the engine's unit tests**: `sdengine.proof(nex, z80, patch, save, load)`: the game's own two routines in the finished build, IM 1
+  and 2, every card call against the hardware layout; each saved byte changed, loaded, the whole memory as before; a load of nothing. It
+  fails when a saved block holds the build's own code: such a game needs the engine to put its bytes back for the save (as Tir Na Nog's tape hook).
+- **The check**: `selftest.py --game` fails an engine whose start state holds a save routine (a ROM call, a copy, a saver's shape) and that neither
+  installs this nor has `- SD save: not added: <why>` in its notes. Engines from before: docs/audit_open.json "sd", shrink-only.
+- Per game: the call, `proof` in the unit tests, a `- New feature:` line, `asm/sdengine.asm`, `asm/sdsave.asm` and both profiles in the record's `shared_data`.
+
+**Tape code of its own**: `EngineTape(kind, site, start, length, orig, flag, ei, then, name, buf)`, the engine's facts, in its own file.
 - **The entry.** At `site`, over the game's own bytes `orig` (checked in the snapshot): `LD IX,start / LD DE,length /
   LD A,flag` (a load: `SCF / EX AF,AF'`), `CALL 04C6` or `CALL 0562`, then RET (or `JP then`, EI first with `ei`).
   Those are the module's entries after the ROM's pushes, so no SA/LD-RET runs: no border from BORDCR, no BREAK
   report inside the game. Carry set: saved / loaded; clear: the card refused. A load the card cannot answer goes on to
-  the ROM's tape loader (SPACE gives up), as every SD build's does.
+  the ROM's tape loader (SPACE gives up), as every SD build's does; a tape format of the game's own is not the ROM's: `tape=False`, and
+  the game shows its own error.
 - **The block** is what the game's load reads, where it reads it: the save writes exactly those bytes, so the
   headerless load (newest block of that flag and length) finds it. A tape save that sends more (a leader inside its
   data) keeps its own set-up in game memory: put the save entry after it.
@@ -1020,19 +1041,29 @@ engine's (its own file); nothing shared knows a game.
   until they match. The save writes a CODE header with those bytes, then the block; the load reads headers newest
   first (each search the next older) until the name matches, then the block after it. Without it such a retry would
   get the same newest block for ever. `buf`: the 17-byte header buffer, inside any entry's `orig` bytes.
-- **The paging.** The module's call cell is the trampoline (ROM in slots 0 / 1, alt ROM off, automap on for the call
-  only, then the game's NR 0x0A / 0x8C / MMU 0, 1, 7 back). The engine keeps its alt ROM image (`altrom`, `slot1`): its
-  low half becomes Sinclair's with only the two tape jumps and SA-BYTES's body stubs (page 26, `low_page`), and the
-  module's page 90 is added. The module's boot copy runs, then the engine's own setup.
-- **Refused:** an engine with no alt ROM image or with its own low half, a bank of the engine's at page 26 or 90, an
-  entry longer than its `orig`, a block over an entry or buffer, entries over each other or over the engine's own
-  sites, a load no save answers (another length or name), other bytes at a site, a 128K snapshot with ROM 0 paged.
-- **Proof.** `engine_check` in `sdsave check` (an engine and a game made here): save to `<name>.TAP` as a tape image,
-  load back byte for byte, IM 1 and IM 2, the engine's setup and alt ROM bytes kept, a refusing card gives NC, no file
-  goes to the tape; named saves under two keys load each its own, an unsaved key goes to the tape; the build boots.
-  Negative controls: the engine without the entries saves nothing; each refusal above.
-- **Not yet:** on hardware, and in an engine's own verify. Slots 2-6 must be the game's standard ones when its tape
-  code runs (the cell restores slot 7 and 0 / 1 only).
+- **The paging.** The module's call cell is the trampoline (ROM in slots 0 / 1, alt ROM off, automap on for the call only, then the
+  game's NR 0x0A / 0x8C / MMU 0, 1, 7 back). The module's boot copy runs, then the engine's own setup.
+- **A disk game** (nothing behind the card to load from): `sdengine.install(..., tape=False)`. A load the card cannot answer
+  then comes back with carry clear instead of waiting for a tape. Its saves are entries as above, put where the game has the
+  whole record ready; the sectors it reads while it is played come from Next pages (`nexclash/diskset.py` `reader`), in
+  the place of its own sector routine, whether that called 0x3D13 or went through 0x3D2F (`scan` names both).
+- **Raw sectors, or a disk that does not fit** (`nexclash/diskcard.py`, `asm/diskcard.asm`): the module page with one entry more, 435
+  bytes behind the module. The game's sector routines become a stub of 42 bytes; levels are read from the player's disk image on the card,
+  saves are written to a second file laid out as a disk is (made at the first save). No alternate ROM entry is needed, so the ROM image
+  stays the game's own. `python -m nexclash.diskcard` holds every card call against the same model; not yet on a board.
+  Lesson from a run under NextZXOS: a first save cut off while a big file of zeros was being made left a file too short, and a seek behind the end of
+  a file gives no error: the next save landed at the start. So a write measures the file (F_FSTAT) and lengthens it itself, only as far as it needs,
+  and saves that are not there yet read as zeros. The model answers such a seek with an error; the system does not.
+- **Refused, with the reason:** a page of the engine's in slot 1 without an alternate ROM, an alternate ROM that changes the tape code itself, a
+  bank both want, pictures made from the printer buffer at start-up, ROM 0 paged at the start, +3 all-RAM paging; for entries: one longer than
+  its `orig`, a block over an entry or buffer, entries over each other or over the engine's sites, a load no save answers (another length
+  or name), other bytes at a site.
+- **Not told apart:** two blocks of one flag and length in one save without headers (a load gets the newer one twice; `proof` fails).
+- **Proof.** `python -m nexclash.sdengine` (made-up engines of four kinds, 48K and 128K, seven planted faults) and `engine_check` in `sdsave check`.
+  Two real games, 2026-12-30, each on the model and under NextZXOS in an emulator booting from a card: Dragonia (128K, ROM calls, IM 2, its own
+  alternate ROM, one block after a paging write) and Mercenary (tape code of its own, four numbered saves): saved at the game's own prompt, moved
+  on, loaded: the place saved is back, and the file's blocks equal the memory. A number never saved: "TAPE ERROR". Not yet on a board.
+- Slots 2-6 must be the game's standard ones when its tape code runs (the cell restores slot 7 and 0 / 1 only).
 
 ## Stages still to come
 

@@ -170,7 +170,8 @@ def _tapes(rec, d, k=0):
     sets = rec['inputs'].get('tapes', [])
     if k >= len(sets) or any(it['name'] in rec.get('_gone', []) for it in sets[k]['files']):
         return []
-    return [a for it in sets[k]['files'] for a in ('--tape', os.path.join(d, it['name']))]
+    from nexclash import diskset
+    return diskset.arguments([os.path.join(d, it['name']) for it in sets[k]['files']])
 
 
 QUICK = None        # --quick N: the verify recipes replay only the first N frames (no stamp)
@@ -360,7 +361,7 @@ def rebuild(rec, d, lines):
             lines.append('SKIP %s tape set %s (a file the record marks missing)' % (rec['name'], ts['set']))
             rec.setdefault('_incomplete', []).append('tape set %s not rebuilt (missing)' % ts['set'])    # no stamp (Codex T5)
             continue
-        base = [c for i, c in enumerate(cmd) if c != '--tape' and (i == 0 or cmd[i - 1] != '--tape')]
+        base = [c for i, c in enumerate(cmd) if c not in ('--tape', '--disk') and (i == 0 or cmd[i - 1] not in ('--tape', '--disk'))]
         to = os.path.join(d, 'rebuild_tapes_' + ts['set'])
         bad += _run(base + targs + ['-o', to], env, lines)
         bad += _check_outputs(rec, to, lines, stage_='rebuild (tape set %s)' % ts['set'])
@@ -842,11 +843,25 @@ def run_one(rec, action, src, work, human):
         return rec, action, 1, lines, None
 
 
+def saves_owed(rec, d, lines):
+    """The game's saves go to the SD card, or its notes say why not (nexclash/sdengine.py owed()). -> failures"""
+    from nexclash import sdengine
+    snap, engine = os.path.join(d, rec['inputs']['snapshot']['name']), rec.get('engine')
+    if not engine or not os.path.isfile(snap):
+        return 0
+    text = lambda *p: open(os.path.join(HERE, *p), encoding='utf-8', errors='replace').read() if os.path.isfile(os.path.join(HERE, *p)) else ''  # noqa: E731
+    source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
+    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), json.loads(text('docs', 'audit_open.json'))['sd'])
+    if fault or line:
+        lines.append('%s %s: %s' % ('FAIL' if fault else 'OPEN', rec['name'], fault or line))
+    return 1 if fault else 0
+
+
 def _run_one(rec, action, src, work, human, lines):
     d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
-    bad = rebuild(rec, d, lines)
+    bad = rebuild(rec, d, lines) + saves_owed(rec, d, lines)
     if any(x.startswith('FAIL') and ' rebuild' in x and '(got ' in x for x in lines):
         # records.py rule 2a: other bytes than the verified ones - the verified stamp does not cover this build
         lines.append('DUE  %s: the rebuilt outputs differ from the verified MD5s, so the verified stamp does not cover '
@@ -1052,8 +1067,9 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import lookcheck, runchecks, setupcheck, spritecheck, visiblecheck, windows, zx0pack
+    from nexclash import hiddendots, lookcheck, roomshown, runchecks, setupcheck, shownrun, spritecheck, visiblecheck, windows, zx0pack
     bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
+    bad += shownrun.selfcheck() + roomshown.selfcheck() + hiddendots.selfcheck()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
                                   ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
@@ -1510,6 +1526,42 @@ def dispatch_gate(flags, src, check=None):
         print('FAIL ' + b)
     print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
     return 1 if bad else 0
+
+
+def z80_machines_check():
+    """z80tonex.Z80Snapshot on made-up .z80 files (no game data) of every machine number, versions 2 and 3: eight banks, each
+    its own page, with the paging port, for a 128K, +2, +2A, +3 or Pentagon; three for a 48K. A version 2 file of a Pentagon,
+    +3, +2 or +2A was read as a 48K: its pages 4, 5 and 8 as the 48K's memory, and a tape or build made from them was
+    wrong with no message. Negatives: 3 is a 128K in version 2 only; a 128K file without a page is refused. -> failures"""
+    from nexclash import z80tonex as zt
+    bad = []
+
+    def made(ext, hw, pages=range(3, 11)):
+        h = bytearray(32 + ext)
+        h[8:10], h[30:32], h[32:34] = b'\x00\xBF', ext.to_bytes(2, 'little'), b'\x00\x80'
+        h[34], h[35] = hw, 0x13
+        return bytes(h) + b''.join(b'\xff\xff' + bytes([p]) + bytes([p]) * 16384 for p in pages)
+
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, 'm.z80')
+
+        def read(data):
+            open(path, 'wb').write(data)
+            return zt.Z80Snapshot(path)
+        for version, ext, big in ((2, 23, (3, 4, 7, 9, 12, 13)), (3, 54, (4, 5, 6, 7, 9, 12, 13))):
+            for hw in range(16):
+                s = read(made(ext, hw))
+                want = {b: b + 3 for b in range(8)} if hw in big else {5: 8, 2: 4, 0: 5}
+                got = {b: v[0] for b, v in s.banks.items() if len(set(v)) == 1}
+                if (s.version, s.is128, s.port7ffd, got) != (version, hw in big, 0x13 if hw in big else 0, want):
+                    bad.append('.z80 version %d, machine %d: read as version %d, %s, 7FFD %02X, banks %s' % (
+                        version, hw, s.version, '128K' if s.is128 else '48K', s.port7ffd, got))
+            try:
+                read(made(ext, big[-1], range(3, 10)))
+                bad.append('.z80 version %d: a 128K state without its last page was read' % version)
+            except ValueError:
+                pass
+    return bad
 
 
 def snapshot_types_check():
@@ -2020,7 +2072,7 @@ def tools_check(src, ci=False):
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
     bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
-    for mod in ('startpics', 'derived'):        # pictures made at start-up: the Z80 code against its twin, a fault a step; what a patch carries
+    for mod in ('startpics', 'startauto', 'derived'):        # pictures made at start-up: the Z80 code against its twin, a fault a step; what a patch carries
         bad += [] if side.run([sys.executable, '-W', 'ignore', '-m', 'nexclash.' + mod], cwd=HERE).returncode == 0 else [mod + ' selfcheck']
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
@@ -2061,9 +2113,11 @@ def tools_check(src, ci=False):
     bad += [b for r in R.all_records() for b in R.blocked_problems(r)] + blocked_check()
     print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults, the blocked flag), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
-    from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
-    tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
-    print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
+    from nexclash import betadisk, diskcard, diskset, sdengine, tapeset      # tape and disk inputs: reader, set matching, the records' inputs.tapes
+    tb = tapeset.selfcheck() + betadisk.selfcheck() + diskset.selfcheck() + diskcard.selfcheck() + sdengine.selfcheck() + [b for r in R.all_records() for b in diskset.check_record(r)] + [
+        '%s: %s' % (n, b) for n, t in diskset.tables().items() for b in diskset.table_problems(t)]
+    print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file); TR-DOS '
+          'disks known by the sectors used, the disk answered from memory as the disk answers; '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
     gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
@@ -2267,6 +2321,13 @@ def tools_check(src, ci=False):
     print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
           'wrong trackers fail%s' % ('OK' if not cl else 'FAIL', '' if not cl else ' (%s)' % cl[:3]))
     bad = list(bad) + cl
+    ql = []
+    for name, what in (('pictables', 'picture lists found by their sizes'), ('startkeys', 'press, release, press again, a second menu'),
+                       ('quicklook', 'dis and cut')):
+        r = side.run([sys.executable, '-m', 'nexclash.' + name, '--selfcheck'], cwd=HERE)
+        ql += [] if r.returncode == 0 else ['%s (%s)' % (name, what)]
+    print('%-4s tools: picture lists, start keys, dis / cut: made-up games, planted faults found%s' % ('OK' if not ql else 'FAIL', '' if not ql else ' (%s)' % ql))
+    bad = list(bad) + ql
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
@@ -2356,6 +2417,14 @@ def tools_check(src, ci=False):
           'part is made anew, the random sections follow the builds, episodes are played whole%s' % (
               'OK' if not lrbad else 'FAIL', '' if not lrbad else ' (%s)' % str(lrbad)[:200]))
     cbad += len(lrbad)
+    from nexclash import designsim, playstate
+    psbad = side.call(playstate.selfcheck)
+    print('%-4s tools: a state in play goes into finished builds on made-up 48K and 128K games - registers and RAM as in the state, a wrong byte and a '
+          'hook the state has not are told, a line without evidence is refused%s' % ('OK' if not psbad else 'FAIL', '' if not psbad else ' (%s)' % str(psbad)[:200]))
+    dsbad = side.call(designsim.selfcheck)
+    print('%-4s tools: the replay walker asks once at a stop, also when a frame ends inside an instruction of two fetches%s' % (
+        'OK' if not dsbad else 'FAIL', '' if not dsbad else ' (%s)' % str(dsbad)[:200]))
+    cbad += len(psbad) + len(dsbad)
     from nexclash import finproof
     fpbad = finproof.selfcheck()
     print('%-4s tools: finish proof (nexclash/finproof.py) on a made-up game: sites from a build, keys decoded from a '
@@ -2464,6 +2533,11 @@ def tools_check(src, ci=False):
           'one, two accept nothing, a row wins, an unflagged table is not taken, machine +2 reads as 128K%s' % (
               'OK' if not rgbad else 'FAIL', '' if not rgbad else ' (%s)' % str(rgbad)[:300]))
     cbad += len(rgbad)
+    mbad = z80_machines_check()
+    print('%-4s tools: a made-up .z80 of every machine number, versions 2 and 3, reads as the 128K or 48K it is, banks and paging '
+          'port with it (z80tonex.Z80Snapshot); a 128K one without a page is refused%s' % (
+              'OK' if not mbad else 'FAIL', '' if not mbad else ' (%s)' % str(mbad)[:300]))
+    cbad += len(mbad)
     sbad = snapshot_types_check()
     print('%-4s tools: a made-up .szx start state (48K and 128K) reads as its .z80 twin in the ROM path check and the hook '
           'spans (z80tonex.load_snapshot); the .z80 reader still refuses it, another file type is a clear error%s' % (
@@ -2493,6 +2567,11 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import bankednext             # the Next with its memory banks, for hooks that page
+    kbad = bankednext.selfcheck()
+    print('%-4s tools: banked Next model - a hook page at slot 0 keeps its variables, 7FFD and 1FFD put the ROM back in slots 0 and 1, a lock '
+          'stops both; a ROM write, a page at two slots and code gone astray fail%s' % ('OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:200]))
+    cbad += len(kbad)
     from nexclash import steady                 # the option "No busy-scene slowdown" (asm/lib/hlib_steady.asm)
     for name, sbad in steady.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not sbad else 'FAIL', name, '' if not sbad else ' (%s)' % str(sbad)[:200]))
@@ -2505,6 +2584,22 @@ def tools_check(src, ci=False):
     lbad = side.call(looppace.selfcheck)
     print('%-4s tools: loop pace from a recording%s' % ('OK' if not lbad else 'FAIL', '' if not lbad else ' (%s)' % str(lbad)[:200]))
     cbad += len(lbad)
+    from nexclash import saveblocks             # nothing of a build in a block the game loads or saves
+    vbad = side.call(saveblocks.selfcheck)
+    print('%-4s tools: the game\'s own load and save blocks%s' % ('OK' if not vbad else 'FAIL', '' if not vbad else ' (%s)' % str(vbad)[:200]))
+    cbad += len(vbad)
+    from nexclash import laterparts             # a start state that lacks parts the game loads later
+    pbad = side.call(laterparts.selfcheck)
+    print('%-4s tools: parts of a game loaded later%s' % ('OK' if not pbad else 'FAIL', '' if not pbad else ' (%s)' % str(pbad)[:300]))
+    cbad += len(pbad)
+    from nexclash import rom48                  # nothing of a build on a ROM byte a 48K reads
+    mbad = side.call(rom48.selfcheck)
+    print('%-4s tools: ROM reads of a 48K run%s' % ('OK' if not mbad else 'FAIL', '' if not mbad else ' (%s)' % str(mbad)[:200]))
+    cbad += len(mbad)
+    from nexclash import startshift             # start keys that reach play by luck of the frame
+    kbad = side.call(startshift.selfcheck)
+    print('%-4s tools: start keys shifted%s' % ('OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:200]))
+    cbad += len(kbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

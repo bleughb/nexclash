@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'the_curse_of_sherwood'
 T = sitetable.load(GAME)
@@ -384,6 +384,14 @@ class Patch:
         at = y['colours'] - y['SETUP_ORG']
         setup[at:at + 256] = palette(self.colours)
         self.stub_extra = bytes(setup)
+        game = bytes(ram)
+        self.start_pictures = startauto.auto(art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(game)))
+
+    def unpainted(self, ram):
+        """{bank: bytes} of the pictures without the colour map (startauto.py)"""
+        p = Patch(self.prof, outline=self.outline)
+        p.set_art(ram)
+        return {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
 
     def apply(self, snap):
         if snap.is128:
@@ -496,6 +504,7 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+    good = startpics.told(path, patch, say) and good
     bare = Patch(cmap=cmap, outline=False)          # the option `No figure outlines`: pattern data and one byte, the same code
     path = os.path.join(out, name + '_nooutline.nex')
     conv = zt.convert(z80, path, None, True, quiet=True, patch=bare, keep_printer_buffer=True)
@@ -504,7 +513,7 @@ def build(z80, out, name, say=print):
     with open(path, 'rb') as f:
         md5 = hashlib.md5(f.read()).hexdigest()
     say('%-10s: %s  %s  boot %s' % (figoutline.MENU, os.path.basename(path), md5, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    return good and not bad, patch
+    return startpics.told(path, bare, say) and good and not bad, patch
 
 
 # ---- what the original draws, from its registers and graphics ------------------------------------------------------------------
