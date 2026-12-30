@@ -21,6 +21,7 @@ import collections
 import copy
 import os
 
+from . import barbarian_painted as bp
 from . import hwaddr, runchecks, sitetable
 from .detectors import is_barbarian_the_ultimate_warrior      # noqa: F401  (the registry's detector)
 from .hooklib import CMP
@@ -32,7 +33,7 @@ PLOT, COPY = S('plotter.entry'), S('copier.entry')
 BASE, ROWTAB, SPSAVE = S('buffer.base'), S('local.copier.row_table'), S('local.copier.sp_save')
 SCRATCH = S('local.plot.scratch')
 ACTOR_CALL, RECS, RECSZ = S('local.actor.plot_call'), S('local.actor.records'), S('local.actor.record_size')
-PAGE = 24                   # Next page at MMU slot 1 for the whole game (bank 12's first half)
+PAGE = 24                   # Next page at MMU slot 1 for the whole game (bank 12's first half); bank 12's second half: slot 0 while a hook runs
 CODE_ORG = 0x3800           # hook code in the page
 NIBTAB = 0x3D00             # not-address: the page's layout (asm: PLANE0 ... REGBLOCK)
 STATE = 0x3D20
@@ -40,9 +41,12 @@ OWNER = 0x3D40
 V_N, V_SHOWN, V_ENTRY = 0x3D27, 0x3D28, 0x3D21
 RESTORE = 0x3E00
 REGBLOCK = 0x3F00
+FIGCODE = 0x0400            # not-address: in the page of slot 0: "Enhanced colours" (asm: shared)
+F_FIG, F_PNT = 0x3DFD, 0x3DFE       # the flags of the menu's lines in the slot-1 page
+Y_WAYS = 0x3400             # and "Painted scenery"'s ways in (asm: shared: Y_WIPE)
 PLANE0, PLANE1, PSIZE = 0x2000, 0x2C00, 0xC00
-NOWNER = 84                 # not-address: 6 tile rows x 14 tile columns
-FIRSTROW, ROWSHOWN = 4, 89  # not-address: the buffer rows the copier shows
+NOWNER = 70                 # not-address: 5 tile rows x 14 tile columns
+FIRSTROW, ROWSHOWN = 4, 80  # not-address: the buffer rows the copier shows
 TAIL_ADDR = hwaddr.PRINTER_BUFFER
 PLOT_SPAN = (0x8FB5, 0x9172)    # not-address: the plotter and its helpers (writers of the buffer that are figures)
 DEAD = 200                  # not-address: stack bytes below SP a hook may leave different
@@ -83,6 +87,7 @@ class _PagePatch:
     setup_call = None
     hook_page_data = b''
     uses_printer_buffer = True
+    started = False                         # the boot checks set it: memory as the game finds it, not as the build has it
     keep_printer_buffer = True              # the game reads 253 bytes of the printer buffer
     tail_addr = TAIL_ADDR
 
@@ -92,8 +97,7 @@ class _PagePatch:
         page[CODE_ORG - 0x2000:CODE_ORG - 0x2000 + len(code)] = code
         self.page = bytes(page)
         self.slot1 = (PAGE, REGBLOCK)
-        self.sites = []
-        self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
+        self.sites, self.low, self.more = [], bytes(8192), {}       # the sites, bank 12's second half, the banks of the lines that are on
 
     def apply(self, snap):
         if snap.is128:
@@ -107,7 +111,7 @@ class _PagePatch:
             ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:hwaddr.BANK_SIZE]), bytes(ram[hwaddr.BANK_SIZE:2 * hwaddr.BANK_SIZE]), bytes(ram[2 * hwaddr.BANK_SIZE:])
         restore_tail(self, snap)
-        self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
+        self.extra_banks = {PAGE // 2: self.page + self.low, **self.more}
 
 
 class PlainPatch(_PagePatch):
@@ -116,20 +120,97 @@ class PlainPatch(_PagePatch):
 
 
 class Patch(_PagePatch):
+    """The clash fix; figures: the painted ones (barbarian_painted.Figures), "Enhanced colours"; painted: "Painted scenery", which goes with them;
+    pack_path: a test build's, for a loader that does not write it; room: banks of the lines that are off, listed empty: a line cannot add banks"""
     name = 'Barbarian figures -> hardware sprites (slot-1 page, two-plane scratch redirect)'
 
-    def __init__(self, prof=None):
-        self.prof = prof or load_profile()
+    def apply(self, snap):
+        if self.painted:            # the opening screen's colours: with the start-up, which writes them; the build has that screen black
+            at, o = hwaddr.ATTR - hwaddr.SCREEN, int(self.prof['pack_hooks']['syms']['j_cells'], 16) - 0xE000        # not-address: slot 7
+            bank = bytearray(snap.banks[5])
+            self.reader[o:o + hwaddr.ATTR_SIZE] = bank[at:at + hwaddr.ATTR_SIZE]
+            if self.started:        # what the start-up leaves when there is no pack
+                self.page = self.page[:F_PNT - 0x2000] + b'\0' + self.page[F_PNT - 0x1FFF:]
+            else:
+                bank[at:at + hwaddr.ATTR_SIZE] = bytes(hwaddr.ATTR_SIZE)
+                snap.banks[5] = bytes(bank)
+            self.more[bp.PACK_BANK] = bytes(self.reader) + self.paint
+        super().apply(snap)
+
+    def __init__(self, prof=None, figures=None, painted=False, pack_path=None, room=()):
+        self.prof, self.figures, self.painted = prof or load_profile(), figures, painted
+        if painted and not figures:
+            raise ValueError('the painted scenery goes with the painted figures')
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         if self.syms['h_plot'] != CODE_ORG:
             raise ValueError('hook code assembled at 0x%04X, not 0x%04X' % (self.syms['h_plot'], CODE_ORG))
         self.code = bytes.fromhex(h['page'])
         super().__init__(self.code)
+        self.more = {k: bytes(hwaddr.BANK_SIZE) for k in room}
         self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = self.syms['setup']
-        self.sites = [(a, T.expected(n)[:3], bytes((op,)) + self.syms[sym].to_bytes(2, 'little'))
-                      for a, (op, sym, _r, _k), n in ((PLOT, SITES[PLOT], 'plotter.entry'), (COPY, SITES[COPY], 'copier.entry'))]
+        self.low = bytes.fromhex(h['low']).ljust(8192, b'\0')
+        jump = lambda site, op, at: (S(site), T.expected(site)[:3], bytes((op,)) + at.to_bytes(2, 'little'))
+        self.sites = [jump('plotter.entry', 0xC3, self.syms['h_plot']), jump('copier.entry', 0xC3, self.syms['h_copy'])]
+        wipes = [jump('local.clear.line', 0xC3, self.syms['b_line']), jump('local.clear.short', 0xC3, self.syms['b_short']),
+                 jump('local.scene.colours', 0xC3, self.syms['b_row'])]
+        self.sites += wipes
+        if figures:
+            g = self.prof['figures_hooks']
+            y = self.fig_syms = figure_syms(self.prof)
+            ways, code = bytes.fromhex(g['ways']), bytes.fromhex(g['figs'])[:y['packs'] - FIGCODE]
+            page, low = bytearray(self.page), bytearray(self.low)
+            page[:len(ways)] = ways
+            state = bytes.fromhex(g['state'])
+            page[y['state'] - 0x2000:y['state'] - 0x2000 + len(state)] = state
+            page[F_FIG - 0x2000] = 1
+            low[FIGCODE:FIGCODE + len(code)] = code
+            low[y['packs']:y['packs'] + len(figures.tables)] = figures.tables
+            self.page, self.low = bytes(page), bytes(low)
+            self.more.update({bp.FIG_PAGE // 2 + k: figures.packed[k * hwaddr.BANK_SIZE:(k + 1) * hwaddr.BANK_SIZE].ljust(hwaddr.BANK_SIZE, b'\0')
+                              for k in range(bp.FIG_PAGES // 2)})
+            # the plotter is the game's own again: the figures go on being drawn into its buffer, which this line never shows
+            self.sites = [jump('copier.entry', 0xC3, y['x_copy']), jump('local.actor.picture', 0xC3, y['x_act']),
+                          jump('local.actor.pieces', 0xCD, y['x_draw']),
+                          jump('local.object.draw', 0xC3, y['x_obj']), jump('local.star.print', 0xCD, y['x_star'])] + wipes
+        if painted:
+            g = self.prof['painted_hooks']
+            y = {k: int(v, 16) for k, v in g['syms'].items()}
+            page, ways = bytearray(self.page), bytes.fromhex(g['yways'])
+            page[Y_WAYS - 0x2000:Y_WAYS - 0x2000 + len(ways)] = ways
+            page[F_PNT - 0x2000] = 1
+            self.page = bytes(page)
+            self.reader = bp.reader_page(self.prof['pack_hooks'], pack_path)
+            self.paint = bytes.fromhex(g['paint']).ljust(8192, b'\0')
+            self.sites += [jump(n, 0xC3, y[e]) for n, e in (
+                ('local.text.print', 'y_text'), ('local.clear.cells', 'y_cells'), ('local.fade.in', 'y_in'), ('local.fade.out', 'y_out'),
+                ('local.windows', 'y_windows'), ('local.serpent.picture', 'y_serpent'))]
+
+
+def figure_syms(prof=None):
+    return {k: int(v, 16) for k, v in (prof or load_profile())['figures_hooks']['syms'].items()}
+
+
+def painted_pack():
+    """The picture pack from the paintings ($NEXCLASH_PAINTINGS) -> (its bytes, its entries, the Scenery), or None"""
+    from . import nxc, nxcout
+    paint = bp.folder()
+    if not paint:
+        return None
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    return bp.picture_pack(paint, nxc.zx0)
+
+
+def painted_figures(z80, prof=None):
+    """The painted figures ($NEXCLASH_PAINTINGS) for "Enhanced colours", or None"""
+    from . import nxc, nxcout
+    from .z80tonex import Z80Snapshot
+    paint = bp.folder()
+    if not paint:
+        return None
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    return bp.Figures(paint, Z80Snapshot(str(z80)).read, figure_syms(prof), nxc.zx0)
 
 
 def build(z80, out, name, say=print):
@@ -141,16 +222,29 @@ def build(z80, out, name, say=print):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     bad = []
     patch = None
-    for label, p, suffix in (('Plain', PlainPatch(), ''), ('Sprites', Patch(), '_sprites')):
+    figures, pack, room = painted_figures(z80), painted_pack(), ()
+    if figures:
+        room = (bp.PACK_BANK, *range(bp.FIG_PAGE // 2, (bp.FIG_PAGE + bp.FIG_PAGES) // 2))
+        with open(os.path.join(out, name + '.nxb'), 'wb') as f:
+            f.write(pack[0])
+        say('Figures   : %d different tiles, %d bytes packed, at most %d a figure' % (len(figures.tiles.at), len(figures.packed), figures.most))
+        say('Pack      : %s.nxb  %d bytes, %d entries' % (name, len(pack[0]), len(pack[1])))
+    path = os.environ.get('NEXCLASH_PACK_PATH') or None
+    builds = [('Plain', PlainPatch(), ''), ('Sprites', Patch(room=room), '_sprites')]
+    if figures:
+        builds += [('Enhanced', Patch(figures=figures, room=room), '_enhanced'),
+                   ('Painted', Patch(figures=figures, painted=True, pack_path=path, room=room), '_painted')]
+    for label, p, suffix in builds:
         path = os.path.join(out, name + suffix + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=p, keep_printer_buffer=True)
+        p.started = True
         b = check(path, z80, p, (conv[1], conv[1] + len(conv[2])))
         b += restored_boot_check(path, z80, p) + restored_boot_check(path, z80, p, nexload=True)
         say('%-10s: %s  %s  boot %s  (tail 0x%04X, %d bytes, put back)' % (
             label, os.path.basename(path), md5(path), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200],
             conv[1], len(conv[2])))
         bad += b
-        patch = p
+        patch = p if label == 'Sprites' else patch
     return not bad, patch
 
 
