@@ -74,4 +74,4 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - scratch: [none: the helper scripts only call the toolkit's own functions]
 
 ## Lesson use
-- [none: no lesson of the knowledge store was read for this build; the design brief carried the shared rules]
+- [none: the list of lessons was read at the design; which of them changed it was not noted]
