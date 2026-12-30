@@ -5,6 +5,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "ValueError: this game builds from its tapes"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "registers: deadcheck"
   }
  ]
