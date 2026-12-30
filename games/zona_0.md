@@ -95,9 +95,10 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Event menu: no figures; the clear has put the sprites off.
 - Event zone end: OK over the field, the last figures stand behind it; then the clear.
 - Event game over: a clear, then the text: no sprite.
-- Pace start: 104-109:SPACE; 248-253:SPACE; 400-430:SPACE
-- Pace keys: Q, A, O, P, SPACE
+- Pace start: 104-109:SPACE; 248-253:SPACE; 400-430:SPACE; 470-480:P
+- Pace keys: SPACE
 - Pace pass: 0x79A5
+- Pace measured (JNext, 1,049 frames): 1.0000, worst third 0.9974, slowest stretch 0.9712. Steering keys at random crash the car after 10 to 19 passes, too few to measure: one turn, then SPACE alone
 - Look frames: 300: the random numbers (0x995F) read R and step with every pass, so plain and sprite build part when their keys come at other passes
 - New feature: Coloured cars, enemies and blasts
 - New feature: Light trails in a faint hue of their vehicle (option: plain)
