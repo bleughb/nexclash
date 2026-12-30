@@ -1,0 +1,413 @@
+{
+ "name": "last_ninja_2",
+ "plain_rom": "128",
+ "game": "Last Ninja 2 (128K)",
+ "doc": "last_ninja_2.md",
+ "engine": "last_ninja_2",
+ "reference": "last_ninja_2",
+ "inputs": {
+  "snapshot": {
+   "name": "last_ninja_2.z80",
+   "md5": "d4f9426ba659ff7619cc8ca327305e29",
+   "path": "last_ninja_2/last_ninja_2.z80",
+   "note": "level 1 loaded and waiting for a key, made from the tape most files share (that tape has its own fast loader)"
+  },
+  "recordings": [
+   {
+    "name": "level1.rzx",
+    "md5": "5d2e43526f778f12754bbe421478b1d3",
+    "path": "last_ninja_2/level1.rzx",
+    "role": "verify: level 1"
+   },
+   {
+    "name": "level2.rzx",
+    "md5": "d43cf61a6a3644cbc29d101192df3166",
+    "path": "last_ninja_2/level2.rzx",
+    "role": "verify: level 2"
+   },
+   {
+    "name": "level3.rzx",
+    "md5": "2d06f3b40c46afb34e397eb0ca2f3c39",
+    "path": "last_ninja_2/level3.rzx",
+    "role": "verify: level 3"
+   },
+   {
+    "name": "level4.rzx",
+    "md5": "50aea2acc3c0adc6fea0a187960b882f",
+    "path": "last_ninja_2/level4.rzx",
+    "role": "verify: level 4"
+   },
+   {
+    "name": "level5.rzx",
+    "md5": "57dc650baab41f60ba626290be046898",
+    "path": "last_ninja_2/level5.rzx",
+    "role": "verify: level 5"
+   },
+   {
+    "name": "level6.rzx",
+    "md5": "74e139ee83d9014ddfea03c233ac1f83",
+    "path": "last_ninja_2/level6.rzx",
+    "role": "verify: level 6"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "all six level blocks (TAP)",
+    "files": [
+     {
+      "name": "last_ninja_2_levels.tap",
+      "md5": "505bf33336a3ddf237be23898fa70698",
+      "path": "last_ninja_2/last_ninja_2_levels.tap"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "last_ninja_2"
+ ],
+ "own_modules": [
+  "last_ninja_2"
+ ],
+ "data": [
+  "asm/last_ninja_2_hooks.asm",
+  "docs/profiles/last_ninja_2.json",
+  "docs/sites/last_ninja_2.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "level1.rzx",
+   "level2.rzx",
+   "level3.rzx",
+   "level4.rzx",
+   "level5.rzx",
+   "level6.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the level changes from the tape; original and build side by side over the six recordings (registers with R, memory, every dot of the window with the sprites, against a model read from the original); unit cases for every picture both ways round over the edges; 22 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "last_ninja_2.nex",
+   "md5": "aebe549fde7696f0f9904cca5aad9247"
+  },
+  "sprites": {
+   "file": "last_ninja_2_sprites.nex",
+   "md5": "edb398dd275a52f50ed5d690018fd616"
+  },
+  "nooutline": {
+   "file": "last_ninja_2_nooutline.nex",
+   "md5": "e2074c1f8a606e2c61bd060eec237962"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Last Ninja 2 (128K)",
+  "engine_col": "last_ninja_2 (last_ninja_2.md)",
+  "build": "last_ninja_2_sprites.nex (the figures as solid sprites in their own colours, all six levels served from memory; option: no outlines); built from the level tape as well as the snapshot",
+  "software": "The six whole level recordings are identical and stamped, with unit cases, planted faults and the levels loaded from the tape; looked at on two emulators.",
+  "hardware": "Not tested.",
+  "next": "The owner's look, a board round."
+ },
+ "checks": [
+  "asm2profile:last_ninja_2"
+ ],
+ "techniques": [
+  {
+   "application": "last_ninja_2.clean-buffer",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the two part plotters leave the buffer clean (36 bytes), the screen gets the bare scenery",
+   "phases": []
+  },
+  {
+   "application": "last_ninja_2.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites change before the beam reaches the window or behind the copy",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/last_ninja_2.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the six level recordings",
+   "result": "every third of every recording at 0.983 or more; the added time comes from the game's own wait"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/last_ninja_2.md#the-game"
+   ],
+   "coverage": "the two plotters, scenery pieces, text, copy, dissolve, lives page, level loader; R read by the game",
+   "result": "the buffer without figures is what the game restores anyway; no code reads figure dots back"
+  },
+  "decision": "solid sprites, one composed figure a record, clean buffer, levels from the build's pages",
+  "next_experiment": "hardware: play level 1 to its end, level 2 starts, figures at their places"
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0556",
+   "to": "0x0559",
+   "why": "the ROM's tape routine entry: the build puts its own way in there, which gives the game the next level from the level blocks in memory instead of reading the tape; it is run only for that, and no recording reads these four bytes as data"
+  },
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the build holds the 128K ROM 1's own bytes here (6E 38, its interrupt's call of the keypad code), which is what the original 128K gives the game when it copies ROM bytes into a picture; the check compares these two with the 48K ROM's bytes only because the hooks stand in the tail of the keypad code, which no recording reads. The check 'ROM image' holds every byte of image 1 outside the tape entry and the hooks against the 128K ROM 1, and a planted fault with the 48K bytes there is caught"
+  }
+ ],
+ "built_from": {
+  "sources": "9f44bb3976999069",
+  "outputs": {
+   "sprites": "edb398dd275a52f50ed5d690018fd616",
+   "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+  }
+ },
+ "results": [
+  {
+   "application": "last_ninja_2.clean-buffer",
+   "check": "state.rzx-differential",
+   "scope": "2,000 frames of each of the six level recordings, unit cases, 22 planted faults, the level changes from the tape; no hardware",
+   "evidence": "games/last_ninja_2.md#verify",
+   "status": "pass",
+   "build": "edb398dd"
+  }
+ ],
+ "speed": {
+  "build": "edb398dd275a52f50ed5d690018fd616",
+  "pace": 0.9957,
+  "worst": 0.9952,
+  "how": "emulator (JNext), start + speed test against last_ninja_2.nex",
+  "frames": 1053,
+  "updates": 237,
+  "date": "2026-12-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/last_ninja_2_hooks.asm": "ff181386915af40a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/last_ninja_2.json": "f74c0ee7e7aaf121",
+   "docs/sites/last_ninja_2.json": "36a061a1f50a7bda",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "5c0aeab2d787eec5",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/last_ninja_2.py": "daaaf6c837877195",
+   "nexclash/last_ninja_2_check.py": "f6935397f9e73962",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "108a465a1bf8a273",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7ac7df29952a8d25",
+   "proof": "849486d6ff7e9d25",
+   "rom": "sinclair",
+   "dispatch": "a909f156338dc9a7"
+  },
+  "date": "2026-12-30",
+  "accepted": "last_ninja_2",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells of the window at every copy: the build's screen memory against the original's, the two side by side",
+   "checked": 7361952,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the window has one colour (black ink on white paper): the game never colours a cell for a figure"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/last_ninja_2_hooks.asm": "ff181386915af40a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/last_ninja_2.json": "f74c0ee7e7aaf121",
+   "docs/sites/last_ninja_2.json": "36a061a1f50a7bda",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "61e4f3c6e96bf97c",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/last_ninja_2.py": "daaaf6c837877195",
+   "nexclash/last_ninja_2_check.py": "f6935397f9e73962",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7ac7df29952a8d25",
+   "proof": "849486d6ff7e9d25",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "a909f156338dc9a7"
+  },
+  "date": "2026-12-30",
+  "accepted": "last_ninja_2",
+  "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "edb398dd275a52f50ed5d690018fd616",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9964,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "edb398dd275a52f50ed5d690018fd616",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
