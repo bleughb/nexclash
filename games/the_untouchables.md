@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery, patch.isr-deferral
 
 ## Next session
-Stage: B1 written, all five parts converted, quick verify passed; all parts looked at and timed in JNext. Next: the whole recording, OverSpec, the counted check.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 128K, IM 2 (I changes from part to part; vector byte 0xFF reaches 0x5B5B, JP 0x72F5), DI at the start state, ROM 1 selected (0x7FFD = 0x10).
@@ -91,6 +91,8 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Pace loop: 0xB5FA: 1.0001 worked out over the recording: 6911 waits, 323 with hook work, 0 end a frame late, part 4
 - Pace loop: 0xB13A: 1.0000 worked out over the recording: 469 waits, 35 with hook work, 0 end a frame late, part 5
 - Pace loop: 0xB254: 1.0000 worked out over the recording: 3934 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop), part 5
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 11 figure(s), never read at any moment (first frame 1181 (build frame 1188) at (169, 85)); h not judged: the gaps of 7 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 881 (build frame 880) at (235, 91)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Exits
 IX, IY, the other register set (but A and F of it behind part 1's men), SP, I and R are the original's at every exit; so are IFF and, at 0xC7B6, the flags (its caller reads them). The rest is left as

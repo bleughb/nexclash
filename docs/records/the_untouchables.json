@@ -308,5 +308,63 @@
    "figure": 0,
    "original": 67381
   }
+ },
+ "speed": {
+  "build": "31f3b001391222b61b4a2e180d00636b",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "31f3b001391222b61b4a2e180d00636b",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "4 of 27 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 11 figure(s), never read at any moment (first frame 1181 (build frame 1188) at (169, 85))",
+    "figure-holes-see-through": "look item h: the gaps of 7 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 881 (build frame 880) at (235, 91))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 11 figure(s), never read at any moment (first frame 1181 (build frame 1188) at (169, 85))",
+    "h": "the gaps of 7 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 881 (build frame 880) at (235, 91))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "31f3b001391222b61b4a2e180d00636b",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
