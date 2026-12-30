@@ -5185,7 +5185,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "fe006e6033625f8a63e13a11a526f305",
-    "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
+    "sprites": "c2ef4774d98cfdb6a5fefa8ad77bc96b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5202,7 +5202,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "fe006e6033625f8a63e13a11a526f305",
-      "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
+      "sprites": "c2ef4774d98cfdb6a5fefa8ad77bc96b"
      },
      "grade": "none",
      "mark": "beta",
@@ -5218,7 +5218,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-    "sprites": "327b363e639870bda819199bd45122fa"
+    "sprites": "5ee8514ee4ac4295bd7789df15bac9f7"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5235,7 +5235,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-      "sprites": "327b363e639870bda819199bd45122fa"
+      "sprites": "5ee8514ee4ac4295bd7789df15bac9f7"
      },
      "grade": "none",
      "mark": "beta",
