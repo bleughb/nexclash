@@ -30,6 +30,7 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Figure plotters: none: the hooks stand at the calls (0xE7B4, 0xDAEC, 0xE425) and the masked drawer at 0xC620 is then not called for a figure; the three draws are every draw of a figure in the recording (151,388)
 - Drawn over figures: 0xE72C-0xE74B: an 8 x 8 marker cell printed after the shots; a shot's sprite is cut in that cell
 - Drawn over figures: 0xC58E-0xC5C1: the text at the end of the game; the sprites in the sky are off while it stands
+- Stand check: 4 `left over` in the sky (frames 6132, 32871, 56244, 60461) are a false alarm: the original draws a figure at that place in each of those frames (0xC620) and wipes lines 0-47 behind the beam in the same frame (0xC5D3); the check looks after the wipe.
 - Joystick: none: the game reads Kempston itself (0xC3EE IN A,(0x1F), item 2 of its own menu)
 - Hooks: 0xE7B4 (player), 0xDAEC (enemies, birds, bursts), 0xE425 (shots), 0xE705 (end of the pass: the sprites are shown), the other draw places outside the interrupt (pause, ending, the travel map) and the screen clears and changes (sprites off).
 - Pace: the interrupt waits by the lines drawn, so a pass is paced by processor time: the hooks burn the time of the drawing they leave out.
