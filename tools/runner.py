@@ -7093,6 +7093,8 @@ def cmd_precheck(a, stages):
             except (Exception, SystemExit) as e:        # noqa: BLE001
                 got = ('WARN', 'could not be measured: %s' % str(e)[:200])
             put('sprites left on or off', *got)
+            if stage == 'B1':                       # minutes; plotters that draw into a buffer were told only by the counted check
+                early('window gate', _b1_window, 'FAIL', 'B1 stops on it')
     if stopped():
         print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
               '(--anyway runs the rest now)')
