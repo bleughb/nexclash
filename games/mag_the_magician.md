@@ -1,5 +1,7 @@
 # Mag the Magician (48K, maze adventure of 42 rooms, Radastan, 2017)
 
+Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
+
 ## Next session
 Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2snap`), mag_the_magician.rzx (14,718 frames, one game to its end). Start with: `check`.
 
@@ -65,7 +67,7 @@ Stage: B1. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2
 - Design asks: none
 - Not understood: none. LD A,R: none runs.
 - Blitter evaluation: not used: a drawing sets one record of 16 bytes; nothing is copied in play
-- Pace start: 60-70:SPACE
+- Pace start: 60-70:SPACE; 300-310:SPACE
 - Pace keys: O, P, Q, A
 - Pace pass: 0x7E87
 
