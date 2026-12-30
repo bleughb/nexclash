@@ -114,6 +114,7 @@ x_show: ld sp,(v_sp)
         nextreg 0x50,0xFF
         ret
 t_load: nextreg 0x15,0                          ; no sprites till the first copy
+        push af                                 ; A = the round, + 0x80 its second part: the site's next instructions keep it for the unpacker
         di
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
@@ -124,6 +125,7 @@ x_load: ld sp,(v_sp)
         ei
         call colours
         ld hl,SITE_LOCAL_ROUND_SOURCE
+        pop af
         ret
 t_fade: ld e,b                                  ; the site's own three instructions; the PUSH under this call's return
         dec e
