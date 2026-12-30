@@ -46,6 +46,10 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Pace start: 50-89:Q; 250-289:1; 350-389:SPACE
 - Pace keys: SPACE, M
 - Pace pass: 0xC833
+- Pace loop: 0xD411: 0.9967 worked out over the recording: 236 waits, 236 with hook work, 3 end a frame late
+- Pace loop: 0xD5F8: 1.0000 worked out over the recording: 145 waits, 145 with hook work, 0 end a frame late
+- Pace loop: 0xD817: 1.0000 worked out over the recording: 68 waits, 35 with hook work, 0 end a frame late
+- Pace loop: 0xD868: 1.0000 worked out over the recording: 34 waits, 34 with hook work, 0 end a frame late
 - New feature: You and enemies keep their colour rising and sinking
 - New feature: No smeared second arrow or old figure image
 - New feature: No old picture for a frame while you turn
