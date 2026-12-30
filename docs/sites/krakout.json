@@ -84,6 +84,12 @@
    "note": "the figure graphics: 16 x 16 images of 32 bytes (two bytes a row, the second byte the left eight pixels), 0x5C00 up; read only"
   },
   {
+   "name": "local.gfx.start",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "where the figure graphics lie in the released files: the game's first lines move 0x0B20 bytes from here to 0x5C00 (LDIR at 0x8BB8)"
+  },
+  {
    "name": "buffer.base",
    "kind": "value",
    "value": "0xE000",
