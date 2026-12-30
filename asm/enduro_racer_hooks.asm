@@ -8,6 +8,7 @@
 ;   h_r29 h_r53 h_p29 h_p53 h_x53   a figure's plot: the game's own plotter draws it into a copy of the page at 0xE000 (its buffer empty), once
 ;                                   as it is and once from its filled shape; both are kept, a bit a dot
 ;   h_scn                           a piece of scenery: drawn as always, and noted
+;   h_text                          the two texts the game prints over the picture (a lap's end) are noted: they cover every figure
 ;   h_show                          before the game's copy: what nearer scenery covers is cut out of the figures (the piece is drawn again into
 ;                                   the empty page), the sprites are made in the pattern half that is not on show, the time the original took
 ;                                   for its plots is waited out, the game copies its buffer, the new sprites are switched on
@@ -36,6 +37,7 @@ SHOW_COST  EQU 47                               ; and the show's
 MAXFIG     EQU 12                               ; figures an update (measured: 9)
 MAXSCN     EQU 32                               ; pieces of scenery (24)
 WIDE       EQU 32                               ; bytes: a piece of scenery can be as wide as the picture (25)
+MAXTXT     EQU 4                                ; texts (2)
 MAXTILE    EQU 64                               ; sprites: half of the patterns (54 on the starting grid, 36 in play)
 
 PLOT53     EQU SITE_PLOTTER_ENTRY
@@ -232,6 +234,7 @@ begin:  ld a,(v_fresh)
         ld (v_fresh),a
         ld (n_fig),a
         ld (n_scn),a
+        ld (n_txt),a
         ld (n_tile),a
         ld hl,STORE
         ld (v_store),hl
@@ -529,6 +532,36 @@ h_scn:  ld a,(ix+3)                             ; the instruction this stands in
         call keep
         jp leave
 
+; ---- a text over the picture: B its column, C its row, D its characters, 8 x 8 dots each, all of the cell written
+h_text: push af
+        push bc
+        push de
+        push hl
+        ld a,(v_fresh)
+        or a
+        jr nz,.no                               ; no figure in this update
+        ld a,(n_txt)
+        cp MAXTXT
+        jr nc,.no
+        inc a
+        ld (n_txt),a
+        add a,a
+        add a,a
+        ld hl,txts - 4
+        add hl,a
+        ld (hl),b
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),c
+        inc hl
+        ld (hl),8
+.no:    pop hl
+        pop de
+        pop bc
+        pop af
+        jp SITE_LOCAL_TEXT_ENTRY
+
 ; ---- the picture is ready: CALL h_show stands for the CALL of the copier
 h_show: push af
         push bc
@@ -650,11 +683,52 @@ cover:  ld a,(n_fig)
 .ns:    ld a,SCN
         add hl,a
         djnz .s
-.nf:    pop hl
+.nf:    ld a,(n_txt)
+        or a
+        jr z,.nt
+        ld b,a
+        ld (v_text),a                           ; cover1 draws a block
+        ld hl,txts
+.t:     push bc
+        ld de,f_col
+        ld bc,4
+        ldir
+        push hl
+        call cover1
+        pop hl
+        pop bc
+        djnz .t
+        xor a
+        ld (v_text),a
+.nt:    pop hl
         ld a,FIG
         add hl,a
         pop bc
         djnz .f
+        ret
+
+; block: the cells at f_* full
+block:  ld a,(f_row)
+        ld l,a
+        ld h,ROWS / 512
+        add hl,hl
+        ld a,(f_rows)
+        ld b,a
+.r:     ld a,(f_col)
+        add a,(hl)
+        ld e,a
+        inc hl
+        ld d,(hl)
+        inc hl
+        push bc
+        ld a,(f_w)
+        ld b,a
+        ld a,0xFF
+.b:     ld (de),a
+        inc de
+        djnz .b
+        pop bc
+        djnz .r
         ret
 
 ; cover1: the piece in s_* at f_* over the figure at g_*
@@ -717,7 +791,12 @@ cover1: ld a,(f_col)                            ; the columns both have: B from,
         add hl,a
         ld (.at + 1),hl
         nextreg 0x57,INK7
-        call do_plot
+        ld a,(v_text)
+        or a
+        call nz,block
+        ld a,(v_text)
+        or a
+        call z,do_plot
         nextreg 0x56,STORE6
 .first: ld l,0
         ld h,ROWS / 512
@@ -1541,6 +1620,8 @@ v_pace:  ds 26
 n_fig:   db 0
 n_scn:   db 0
 n_tile:  db 0
+n_txt:   db 0
+v_text:  db 0
 ; a plot: its distance, entry and registers. SCN bytes, in this order in scns
 s_dist:  db 0
 s_ent:   dw 0
@@ -1583,6 +1664,7 @@ g_cols:  db 0
 DONE     EQU 0xFF
 figs:    ds MAXFIG * FIG
 scns:    ds MAXSCN * SCN
+txts:    ds MAXTXT * 4                          ; f_col, f_w, f_row, f_rows
          ALIGN 256
 PIX:     ds 512
 attrs:   ds MAXTILE * 5                         ; and 256 bytes of the start's copying

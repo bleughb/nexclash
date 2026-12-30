@@ -44,7 +44,7 @@ def is_enduro_racer(snap):
 # site, the opcode, the hook
 SITES = (('local.riders.bytes', 0xCD, 'h_r29'), ('local.riders.dots', 0xCD, 'h_r53'), ('local.player.bytes', 0xC2, 'h_p29'),
          ('local.player.dots', 0xC3, 'h_p53'), ('local.extras.dots', 0xC3, 'h_x53'), ('local.scenery.call', 0xCD, 'h_sdist'),
-         ('local.scenery.plot', 0xC3, 'h_scn'), ('local.copy.call', 0xCD, 'h_show'), ('local.stage.call', 0xCD, 'h_stage'),
+         ('local.scenery.plot', 0xC3, 'h_scn'), ('local.text.a', 0xCD, 'h_text'), ('local.text.b', 0xCD, 'h_text'), ('local.copy.call', 0xCD, 'h_show'), ('local.stage.call', 0xCD, 'h_stage'),
          ('local.over.entry', 0xC3, 'h_over'), ('screen.clear', 0xC3, 'h_clear'), ('local.irq.in', 0xCD, 'h_isr_in'),
          ('local.irq.out', 0xCD, 'h_isr_out'))
 NOP_AFTER = {'local.irq.out': 1}        # POP IY / POP IX are four bytes
@@ -299,11 +299,18 @@ class Plots(object):
 
     def __init__(self, sim, first):
         self.sim, self.first, self.figures, self.scenery = sim, first, [], []
-        self.dist = 0
+        self.dist, self.texts = 0, []
         self.time, self.began = [], None
         self.at = {S('local.riders.bytes'): lambda: self.figure('r'), S('local.riders.dots'): lambda: self.figure('r'),
                    S('local.player.bytes'): lambda: self.figure('p', not sim.registers[1] & 0x40), S('local.player.dots'): lambda: self.figure('p'),
-                   S('local.extras.dots'): lambda: self.figure('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): self.scene}
+                   S('local.extras.dots'): lambda: self.figure('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): self.scene,
+                   S('local.text.a'): self.text, S('local.text.b'): self.text}
+
+    def text(self):
+        """Characters over the picture: whole cells, on top of everything."""
+        r = self.sim.registers
+        cells = ((1 << 8 * r[4]) - 1) << 8 * (32 - r[2] - r[4])
+        self.texts.append({y: cells for y in range(r[3], r[3] + 8)})
 
     def noted(self):
         self.dist = self.sim.registers[0]
@@ -342,7 +349,7 @@ class Plots(object):
         out = {}
         for dist, kind, ink, body in sorted(self.figures, key=lambda f: -f[0]):     # sorted() keeps the plots' order at one distance
             cut = {}
-            for d, dots in self.scenery:
+            for d, dots in self.scenery + [(-1, t) for t in self.texts]:
                 if d < dist:
                     for y, v in dots.items():
                         cut[y] = cut.get(y, 0) | v
@@ -367,8 +374,20 @@ PLOTTER = (S('local.plotter.bytes'), S('local.plotter.end') + 5)         # its c
 SCRATCH = tuple(range(S('local.var.stack'), S('local.var.stack') + 2)) + tuple(range(S('local.picture.copy'), S('local.picture.copy') + 256))
 
 
-def compare(c, o, p, n, plots, before, tpl, tag, colour=True, irq=False):
-    """The two machines after one update."""
+def without(memory, registers, chance):
+    """The original's update with its figures' plots taken out: what the buffer and the screen of the patched one have to be."""
+    m = list(memory)
+    for name in ('local.riders.bytes', 'local.riders.dots'):
+        m[S(name):S(name) + 3] = [0, 0, 0]
+    for name in ('local.player.bytes', 'local.player.dots', 'local.extras.dots'):
+        m[S(name)] = 0xC9
+    q, draw = machine(m, registers), iter(chance)
+    go(q, (SHOWN,), {S('local.chance'): lambda: q.registers.__setitem__(15, next(draw, 0))})
+    return q
+
+
+def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
+    """The two machines after one update. want: the one of without()."""
     a, b, sp = o.memory, p.memory, o.registers[12]
     for i in CMP:
         if o.registers[i] != p.registers[i]:
@@ -382,6 +401,7 @@ def compare(c, o, p, n, plots, before, tpl, tag, colour=True, irq=False):
     for at, _, new in tpl.patch.sites:
         skip.update(range(at, at + len(new)))
     covered = any(d < f[0] for f in plots.figures for d, _ in plots.scenery)
+    c['updates with a text over the picture'] += bool(plots.texts)
     skip.update(SCRATCH)
     if covered:                         # a piece drawn again leaves the plotter's own operands as that piece's
         skip.update(range(*PLOTTER))
@@ -391,21 +411,10 @@ def compare(c, o, p, n, plots, before, tpl, tag, colour=True, irq=False):
         for at in list(range(0x5800, BUFFER)) + list(range(ROWS, 0x10000)):
             if a[at] != b[at] and at not in skip and not sp - 120 <= at < sp:
                 c['%s: memory %04X!' % (tag, at)] += 1
-    ink, scene = plots.ink(), {}
-    for _, dots in plots.scenery:
-        for y, v in dots.items():
-            scene[y] = scene.get(y, 0) | v
-    for y in range(40, 192):
-        was, got, orig = row_of(before, y), row_of(b, y), row_of(a, y)
-        if got != was | scene.get(y, 0):
-            c['%s: buffer row!' % tag] += 1
-        if orig != got | ink.get(y, 0):
-            c['%s: buffer row and figures are not the original\'s!' % tag] += 1
-    for y in range(192):
-        at = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
-        orig, got = (int.from_bytes(bytes(m[at:at + 32]), 'big') for m in (a, b))
-        if orig != got | ink.get(y, 0) & orig or got & ~orig or (y >= 40 and orig & ~got & ~ink.get(y, 0)):
-            c['%s: screen row!' % tag] += 1
+    if b[BUFFER:ROWS] != want.memory[BUFFER:ROWS]:
+        c['%s: buffer!' % tag] += 1
+    if b[0x4000:0x5800] != want.memory[0x4000:0x5800]:
+        c['%s: screen!' % tag] += 1
     want, got = plots.picture(colour), n.picture()
     if want != got:
         c['%s: sprites!' % tag] += 1
@@ -421,15 +430,18 @@ def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
     c, rng = Counter(updates=1), random.Random(seed)
     o = machine(memory, registers)
     plots = Plots(o, tpl.first)
-    plots_at = plots.at
+    chance = []                         # the game's one random number, from R: the same in both
+    plots.at[S('local.chance')] = lambda: chance.append(o.registers[15])
     t0 = o.registers[25]
-    go(o, (SHOWN,), plots_at)
+    go(o, (SHOWN,), plots.at)
     p, n = next_from(tpl, memory, registers, rng)
     start = n.now()
-    go(p, (SHOWN,), irq=irq)
+    draw = iter(chance)
+    go(p, (SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, irq=irq)
+    c['falls'] += len(chance)
     if irq:
         c['with interrupts'] += 1
-    compare(c, o, p, n, plots, memory, tpl, 'update', colour, bool(irq))
+    compare(c, o, p, n, plots, without(memory, registers, chance), tpl, 'update', colour, bool(irq))
     if not irq:
         c['T original'] += o.registers[25] - t0
         c['T patched'] += round(n.now() - start)
