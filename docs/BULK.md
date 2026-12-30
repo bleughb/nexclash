@@ -143,6 +143,9 @@ The line proves nothing. The check does, on the original, over its own run and o
 `FOLDER/pace/figure_buffer_reads.json`): every read of the bytes comes from the routines named, and what they read goes only onto the screen or
 back into the buffers. A jump, a loop count, an address, a port or a store made from it is a counted fault with its address, in a named routine too,
 and also when the game reads its picture back from the screen (`nexclash/valueflow.py`). All other memory is compared as before.
+- A routine that decides by the picture (a death that eats the man on the screen until no dot of him is left) passes when a hook at its first
+  instruction draws the figures back into the picture: `- Picture made whole: 0xA-0xB, with the control "<name>": <what the hook puts back>`. The name is that of
+  the engine's own negative control for it (the build that does not put it back, caught over the recording). Only jumps in that routine go through.
 - A save area (what lay under a figure) and a work area (a graphic shifted into place) need a line too when they differ. A width, a count or an address between
   the pixels is no picture: leave it out (`N times 0xSTEP apart`).
 - One range a line: a store's pixels and its colours are two lines. The build is compared only in the passes the run reaches with the pace keys (the report's COVERED line): a build that
