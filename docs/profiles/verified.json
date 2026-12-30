@@ -14628,38 +14628,6 @@
     }
    ]
   },
-  "5408496100cbc5b7031984838d630090": {
-   "game": "WWF WrestleMania (128K)",
-   "doc": "wwf_wrestlemania.md",
-   "nex": {
-    "plain": "201e448bd9247ecbb3c25b3e8528274f",
-    "sprites": "f20ab40aac1be8f770b1b1461121c73f",
-    "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
-   },
-   "proof": "differential",
-   "grade": "human-played",
-   "speed": {
-    "text": "speed not measured"
-   },
-   "variants": [
-    {
-     "record": "wwf_wrestlemania",
-     "game": "WWF WrestleMania (128K)",
-     "doc": "wwf_wrestlemania.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "201e448bd9247ecbb3c25b3e8528274f",
-      "sprites": "f20ab40aac1be8f770b1b1461121c73f",
-      "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
-     },
-     "grade": "human-played",
-     "speed": {
-      "text": "speed not measured"
-     }
-    }
-   ]
-  },
   "954472db58451ab0183075154cd70169": {
    "game": "Yie Ar Kung-Fu (128K)",
    "doc": "yie_ar_kung_fu.md",
