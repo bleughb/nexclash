@@ -5719,6 +5719,44 @@
     }
    ]
   },
+  "8c8276c2799b49faf1d44209a8c24b2d": {
+   "game": "Ghouls'n'Ghosts (128K)",
+   "doc": "ghouls_n_ghosts.md",
+   "nex": {
+    "plain": "d8496293de9f357f09c4f581d773ca8e",
+    "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+    "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.998 of the original's speed",
+    "pace": 0.998,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ghouls_n_ghosts",
+     "game": "Ghouls'n'Ghosts (128K)",
+     "doc": "ghouls_n_ghosts.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d8496293de9f357f09c4f581d773ca8e",
+      "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+      "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.998 of the original's speed",
+      "pace": 0.998,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "ff5eae3b61188cb5095a6177c3c34a06": {
    "game": "The Great Escape",
    "doc": "great_escape.md",
