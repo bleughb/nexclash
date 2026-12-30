@@ -10017,6 +10017,44 @@
     }
    ]
   },
+  "a94e65829e9553be6667a25ff104558b": {
+   "game": "Outcast",
+   "doc": "outcast.md",
+   "nex": {
+    "plain": "43c52d38d5407f4881ea15d60883c7d8",
+    "sprites": "7f7416d4f970194f668f5d9784d68456",
+    "nooutline": "c549476bf72893f7b66fda08f5219b7b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.996 of the original's speed",
+    "pace": 0.996,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "outcast",
+     "game": "Outcast",
+     "doc": "outcast.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "43c52d38d5407f4881ea15d60883c7d8",
+      "sprites": "7f7416d4f970194f668f5d9784d68456",
+      "nooutline": "c549476bf72893f7b66fda08f5219b7b"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.996 of the original's speed",
+      "pace": 0.996,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "e9cb908bc86661ff81732665741393cc": {
    "game": "Pac-Mania (128K)",
    "doc": "pac_mania.md",
