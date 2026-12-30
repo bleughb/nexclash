@@ -33,11 +33,14 @@ KIND_Z80 = 1; KIND_SNA = 2; KIND_TAP = 3; KIND_TZX = 4
 KIND_NAMES = {KIND_Z80: 'z80', KIND_SNA: 'sna', KIND_TAP: 'tap', KIND_TZX: 'tzx'}
 SNAPSHOT_KINDS = (KIND_Z80, KIND_SNA); TAPE_KINDS = (KIND_TAP, KIND_TZX)
 LOADER_LEVEL = 3                                   # this tool does all there is; the Z80 loader is level 2
+DOT_LEVEL = 2                                      # the level of that loader, firmware/nexclash.asm
+SNA_ALONE = 'with a .sna as its only snapshot, the loader on the Next would refuse this patch, its tapes too: add a .z80 before it, or add it with add-dump --pc-only'
 OPT_TAPE = 1; OPT_TAPE_SET = 2; OPT_RULES = 4; OPT_TAPE_MAPS = 8   # OPT1 byte 1: what a patch needs besides its level
 LOADER_FLAGS = OPT_TAPE | OPT_TAPE_SET | OPT_RULES | OPT_TAPE_MAPS   # this tool reads tapes and sets of them, keeps to OPR1, and reads byte maps
 MAP_XOR = 1; MAP_ADD = 2; MAP_ROTATE = 3; MAP_STEPS_MAX = 8      # a byte map's steps: XOR, ADD, rotate left; at most 8 of them
 MAP_NAMES = {MAP_XOR: 'xor', MAP_ADD: 'add', MAP_ROTATE: 'rol'}
 KIND_SET = 0x80; SET_FILES_MAX = 8; FILE_SHIFT = 12; BLOCK_MASK = 0x03FF   # a target of several tape files; a copy's file index, above its block
+FIX_ONLY = 'that cheat needs the colour clash fix: it POKEs a bank the game itself does not have'
 TAPE_TAG = b'TAP1'; TAPE_TABLE_MAX = 24576; RESIDUAL_MAX = 8192; TAPE_BLOCKS_MAX = 1024   # a tape table, and the data blocks it may name
 START_SIZE = 55; COPY_SIZE = 10; TAPE_FIXED = 2; MIN_RUN = 16        # a .z80 v2 header; one copy; a TAP1's clear head
 SCREEN_SIZES = ((1, 49152), (2, 6912), (4, 12288), (8, 12288), (16, 12288)); SCREEN_MAX = 92928; SCREEN_CHUNK = BANK
@@ -56,7 +59,7 @@ BIG_TAG = b'SET3'; BIG_CARRIER_INDEX = 254; BIG_TABLE_INDEX = 253   # an option 
 BIG_KINDS = (KIND_COLOURS, KIND_LANGUAGE); NEXT_1MB = 47; NEXT_2MB = 111   # what a SET3 may be, in this version; the highest 16K bank of each Next
 NEEDS_HELP = 'Needs a 2MB Next'                     # the help a reader shows on the line of an option the machine has too little memory for
 TEXT_READ = 252; CREDIT_NAME = 32  # what a loader reads of INF1, and keeps of a name
-FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'stock_graphics', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4')   # the main line's name without INF1's fix_label
+FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'stock_graphics', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4', 'mark')   # the main line's name without INF1's fix_label
 VERSION_MAX = 8; DESC_FIXED = 1; DESC_VERSION = 2; DESC_RULES = 4; DESC_LANG = 8   # INF1's version, shown as v and it; the description's flags
 LANGUAGE_NAME_MAX = 12   # INF1's game_language_name: the Language line's value with no language set chosen, as a set's name is cut
 RULES_TAG = b'OPR1'; RULES_MAX = 32; RULE_SIZE = 5; RULE_EXCLUDES = 1; RULE_NEEDS = 2; RULE_MENU_ONLY = 0x80   # OPR1: which options go together
@@ -233,7 +236,7 @@ class Z80Snapshot:
         ext_len = data[30] | data[31] << 8; ext = data[32:32 + ext_len]
         if len(ext) < 23: raise ValueError('the extended header is cut off')
         self.version = 2 if ext_len == 23 else 3; self.pc = ext[0] | ext[1] << 8; hw = ext[2]
-        self.is128 = hw in (3, 4) if self.version == 2 else hw in (4, 5, 6, 7, 9, 12, 13)
+        self.is128 = hw in ((3, 4, 7, 9, 12, 13) if self.version == 2 else (4, 5, 6, 7, 9, 12, 13))
         if self.version == 3 and hw in (7, 12, 13) and ext_len >= 55: self.port1ffd = ext[54]
         if self.is128: self.port7ffd = ext[3]; self.ay_last = ext[6]; self.ay_regs = list(ext[7:23])
         j = 32 + ext_len
@@ -362,7 +365,7 @@ def start_snapshot(header, banks, pokes=()):
     whole pages, with the POKEs in place."""
     is128 = header[34] == 3; out = bytearray(header)
     for b, o, v in pokes:
-        if b not in machine_banks(is128): raise Wrong('a trainer POKE is in a bank the game does not have')
+        if b not in machine_banks(is128): raise Wrong(FIX_ONLY)
     pages = ((3 + b, b) for b in range(8)) if is128 else ((8, 5), (4, 2), (5, 0))
     for page, b in pages:
         data = bytearray(banks[b])
@@ -414,7 +417,7 @@ def plain_nex(header, banks, pokes=(), top=NEXT_2MB):
     bank from 8 that banks does not use if that one is taken. top: the highest bank it may list, OPT1 byte 2. Wrong if
     the tail has no place, or the stub no bank up to top."""
     for b, o, v in pokes:
-        if b not in banks: raise Wrong('a trainer POKE is in a bank the game does not have')
+        if b not in banks: raise Wrong(FIX_ONLY)
     if max(banks) > top: raise Wrong('the options block says less memory than the tape table makes')
     out = {b: bytearray(banks[b]) for b in banks}
     for b, o, v in pokes: out[b][o] = v
@@ -903,7 +906,7 @@ def original_with_pokes(f, game, chosen, path=None, checked=False, ram_top=None,
     banks = {k: bytearray(v) for k, v in snap.banks.items()}
     pokes = chosen_pokes(f, chosen)
     for b, o, v in pokes:
-        if b not in banks: raise Wrong('a trainer POKE is in a bank the game does not have')
+        if b not in banks: raise Wrong(FIX_ONLY)
         banks[b][o] = v
     if kind == KIND_SNA: return sna_with(game, snap, pokes)
     if snap.version == 1:
@@ -1275,8 +1278,9 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
             raise Wrong('the patch does not rebuild the build with %s' % name)
     for path, fields in more_dumps:
         fields = dict(fields); maps = fields.pop('tape_maps', None)
-        if isinstance(path, (list, tuple)): f = add_target(f, game, FileSet([read_file(x) for x in path], [kind_of_name(x) for x in path]), kind_of_name(path[0]), fields, tape_maps=maps)
-        else: f = add_target(f, game, read_file(path), kind_of_name(path), fields, tape_maps=maps)
+        if isinstance(path, (list, tuple)): f = add_target(f, game, FileSet([read_file(x) for x in path], [kind_of_name(x) for x in path]), kind_of_name(path[0]), fields, tape_maps=maps, pc_only=True)
+        else: f = add_target(f, game, read_file(path), kind_of_name(path), fields, tape_maps=maps, pc_only=True)
+    if dict(blocks(f)[1])[b'OPT1'][0] > DOT_LEVEL >= wanted: raise Wrong(SNA_ALONE)      # once all are in: a .z80 may follow the .sna
     if rules is not None: f = set_rules(f, game, rules)
     if rejects: f = set_rejects(f, game, [(read_file(p_) if isinstance(p_, str) else p_, k_, t_) for p_, k_, t_ in rejects])
     return f, dict(sites=count, site_bytes=len(sites), whole=[b for b, _ in whole], whole_bytes=sum(len(d) for _, d in whole), sets=sizes)
@@ -1301,13 +1305,14 @@ def options_for(kinds, screen=False):
     flags = (0 if snaps else OPT_TAPE) | (OPT_TAPE_SET if all(k & KIND_SET for k in kinds) else 0)
     return (3 if snaps and KIND_Z80 not in snaps else 2 if screen else 1), flags
 
-def add_target(f, known_game, new_game, kind, fields, residual_max=None, tape_maps=None):
+def add_target(f, known_game, new_game, kind, fields, residual_max=None, tape_maps=None, pc_only=False):
     """The patch accepting one more dump. known_game unlocks it. Refused unless the new dump rebuilds the same .nex, byte
     for byte; only the banks matter, as the .nex carries its own start-up state.
     A tape joins the TAP1 of a tape it rebuilds the same banks with, which changes only that block's clear head. Otherwise
     it gets a TAP1 of its own, under the next stream index, made from the known dump's banks and start state: its extra
     banks must be wholly on the new tape. tape_maps: the new tape's byte maps, as make takes them; a table that uses one
-    sets OPT1's byte-map flag, which stays set."""
+    sets OPT1's byte-map flag, which stays set. Refused too if the loader on the Next takes the patch and would no longer:
+    one .sna beside tapes alone makes it level 3, and that loader then refuses its tapes as well; pc_only allows it."""
     opened = check_key(f, known_game); st, bl = opened[:2]
     have = targets(f)
     if len(have) >= TARGETS_MAX: raise Wrong('a patch can accept at most %d dumps' % TARGETS_MAX)
@@ -1347,6 +1352,8 @@ def add_target(f, known_game, new_game, kind, fields, residual_max=None, tape_ma
     for e in out:
         if e[0] == b'OPT1':
             level, flags = options_for(kinds, any(t == b'SCR1' for t, _ in bl))
+            if level > DOT_LEVEL >= e[1][0] and not pc_only:
+                raise Wrong(SNA_ALONE)
             # the targets decide the tape flags; the byte-map and rules flags are the tables' and OPR1's, and stay
             e[1] = bytes((level, flags | (e[1][1] & (OPT_TAPE_MAPS | OPT_RULES)) | (OPT_TAPE_MAPS if mapped else 0))) + e[1][2:3]
     made = seal(f[:CHECK_AT], out, st)
@@ -2757,8 +2764,9 @@ def check_pack_key(f, game, value):
     if any(bare[at:at + PACK_AREA]): raise Wrong('nxb\'s %d bytes at %d:%d are not zero in the build' % (PACK_AREA, bank, off))
     if set_or_poke_touches(f, check_key(f, game)[0], bank, off, off + PACK_AREA): raise Wrong('a trainer, set or toggle changes nxb\'s bytes at %d:%d' % (bank, off))
 
+MARKS = ('beta', 'bronze', 'silver', 'gold')   # INF1 mark: how well the patch was checked, lowest first
 NOTE_MAX = 1024     # INF1's notes, enhanced_N, changes and tested: one line each, for the .nfo
-INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4', 'build', 'nex_md5', 'nexclash', 'credit',
+INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4', 'mark', 'build', 'nex_md5', 'nexclash', 'credit',
              'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested', 'colours_default', PACK_KEY)   # and enhanced_N
 NOTE_KEYS = ('notes', 'changes', 'tested')
 PACE_TARGETS = {'ORIGINAL': 'original', 'SLOWDOWN REMOVED': 'slowdown removed', 'TURBO': 'turbo'}
@@ -2809,6 +2817,7 @@ def check_field(key, value):
     elif key in ('colours_label', 'colours_on'): check_fix_label(value, key.replace('_', ' '), COLOURS_LABEL_MAX)
     elif re.fullmatch(r'toggle_on_[1-4]', key): check_fix_label(value, 'toggle on', COLOURS_LABEL_MAX)
     elif key == 'version': check_version(value)
+    elif key == 'mark' and value not in MARKS: raise Wrong('mark is one of %s' % ', '.join(MARKS))
     elif key == 'build_screen' and value != 'nex' and not (value.isdigit() and len(value) <= 5 and int(value) < 65536): raise Wrong('build_screen is the offset in the game file of a 6912-byte screen, 0 to 65535, or nex (the patch holds a ULA loading screen)')
     elif key == 'game_language_name': check_language_name(value)
     elif key == 'nex_md5' and not re.fullmatch(r'[0-9a-f]{32}', value): raise Wrong('nex_md5 is 32 lower-case hexadecimal digits')
@@ -3265,12 +3274,13 @@ def run(argv):
         ap.add_argument('--known-also', action='append', default=[], metavar='TAPE', help='a further file of the known release; repeatable, in order')
         ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the new release; repeatable, in order')
         ap.add_argument('--tape-map', action='append', default=[], metavar='BLOCK=STEPS', help='for a tape: as for make')
+        ap.add_argument('--pc-only', action='store_true', help='allow a .sna that makes the loader on the Next refuse the whole patch')
         a = ap.parse_args(argv[1:])
         refuse_same(a.output, a.known, a.new, *a.known_also, *a.also)
         fields = dict(file=a.file or os.path.basename(a.new), zxdb_entry=a.zxdb, title=a.title, source=a.source)
         if a.also: fields['file'] = [fields['file']] + [os.path.basename(x) for x in a.also]
         f = add_target(read_file(a.patch), game_arg(a.known, a.known_also), game_arg(a.new, a.also), kind_of_name(a.new), fields, a.residual_max,
-                       dict(parse_tape_map(x) for x in a.tape_map) or None)
+                       dict(parse_tape_map(x) for x in a.tape_map) or None, a.pc_only)
         with open(a.output, 'wb') as g: g.write(f)
         print('accepts', len(targets(f)), 'dumps; wrote', a.output, len(f), 'bytes')
         return
