@@ -66,9 +66,9 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Open calls: none: the part drawer is hooked at its entry 0x8AAF, so every caller reaches the hook; no A0 machine run was made for this game.
 - Pace loop: 0x8301: not measured by looppace (interrupts are off in play and the hook counts interrupt lines at the flip); the engine's own run, by thirds of each recording with the first pass left out, build against original: match1 1.0006, 1.0000, 1.0000; match2 1.0003, 1.0003, 1.0000; match3 1.0005, 1.0000, 1.0005; match4 1.0002, 1.0000, 1.0000; match5 1.0004, 1.0000, 1.0000.
 - Pace start: 800-810:ENTER; 1100-1110:1; 2000-2010:SPACE; 2500-2510:SPACE; 3000-3010:ENTER
-- Pace keys: O, P, Q, A, SPACE
+- Pace keys: O
+- Keys of the comparison: only O: the build starts about 65 frames later (it makes its pictures first); pressed by frame, the other keys meet the fight at another moment and it goes another way.
 - Pace pass: 0x8301
-- Look frames: 200: the opponent's moves are drawn from the R register at 0xD599 and 0xD5A2, so the two fights part; by frame 144 the original shows the signs of a hold and the build's fight has none
 - Pace original: plain: the .z80 has no tape and waits at the loader's block routine 0xBBA0, 0xBC25, for the match program
 - Registers left out of the comparison, with the instruction that overwrites each before it is read. Behind the part drawer: A and F by 0x8A98 and 0x8A9B
   (next part) or 0x81BC and 0x81BF (end); B and C by 0x81BA and 0x81C0; H and L by 0x8AB3 and 0x8AB6, 0x9023 or 0x830D; D and E by 0x8AB8, 0x9026 or 0x91EB;

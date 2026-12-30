@@ -8,14 +8,14 @@
    "stop": "look: look fault, item c"
   },
   {
-   "n": 1,
+   "n": 4,
    "stage": "B1",
-   "stop": "`- Pace original:` reads `plain"
+   "stop": "look: look fault, item g"
   },
   {
    "n": 1,
    "stage": "B1",
-   "stop": "look: look fault, item g"
+   "stop": "`- Pace original:` reads `plain"
   },
   {
    "n": 1,
