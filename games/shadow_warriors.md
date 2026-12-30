@@ -3,8 +3,8 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: first playable version, 0.1. Whole recording verified (91,559 frames); played in OverSpec. Next: a test on a board; the owner's word on what the sprites are to be used for (below, "Clash").
-Not done: the painting parts of the engine contract (`RECOLOUR`, `COLOURS`, `scenery_map`), the record in docs/records, round 6 looked at in an emulator (replay only).
+Stage: 0.2. The scenery comes right up to each figure; painting support in. Whole recording verified (91,559 frames, 16,305 updates); played in OverSpec. Next: a test on a board.
+Not done: the record in docs/records; a painted set (the parts for it are in).
 
 ## Snapshot and start (0b)
 128K, interrupt mode 2. The build starts where the tape's loader starts the game, 0xFD97 (`python -m nexclash.tapestart TZX -o START --at 0xFD97 --machine 128`). A state taken at the title holds round 1 unpacked: 13,382 bytes that are not on the tape; at 0xFD97 it is 411.
@@ -13,8 +13,12 @@ Not done: the painting parts of the engine contract (`RECOLOUR`, `COLOURS`, `sce
 - After the start the game stands still until the player walks: the original does the same.
 
 ## Clash
-The original has next to none. Its figures stand on whole character cells; a cell with a colour of its own replaces the scenery's cell, and an edge cell only cuts black out of the scenery, whose colour stays. All papers are black. Each figure in its own cell colours over the scenery in its own IS the original's picture: 16,305 of 16,305 updates.
-So the patch has no "Colour clash fix" line. The sprites are the ground for movement between the 8-dot steps, painted figures or the arcade's colours.
+The original has no wrong colours, but it has holes: its figures stand on whole character cells. A cell with a colour of its own replaces the scenery's cell, and an edge cell cuts black out of the scenery. So black squares go with every figure: of the cells a figure shares with scenery the original changes scenery dots in 69% (539,964 of 777,834 counted; the proof's parts overlap, so 1,273 of 17,578 updates count twice), this build in none.
+- Figure outline: shape: one dot of black round the ink, on the whole graphic, not cell by cell; black that is open to the outside is scenery, black enclosed in a figure stays. "No figure outlines" (off) takes the one dot away.
+- Rule: ink = the lit dots of the graphic's own cells; wall = ink and its 8 neighbours; sea = what a 4-connected flood from the graphic's edge reaches outside the wall. The sea is transparent.
+- Kept by hand: round 6, the last enemy's flame smoke (0x8182, 0x8186: cells from column 8 on, column 7 from row 3) and the platform on chains (0x8192): their black at the edge is their own.
+- Left as they are: tables 0x84C8 (phone box, its wreck, car, smoke, tree trunk) and 0x8CC8 (bench, barrel, wrecks, things to pick up, explosions, pole, sign): the black at their edges is their own shade or shadow, cut to shape already.
+- Made while the game runs, at each round's load, from the player's copy: nothing of the game is in the patch or here. The unpacker runs at 14 MHz, the silhouettes at 28 MHz take 27 to 36 frames (33 to 45 without outlines) of at least 78 that this frees, and the rest of the original's time is waited out: a load ends 1 to 3 lines after the original's.
 
 ## Observations (basis; scope: this recording)
 - observed: one loop an update: 0xF906 draws the map into a cell table (0xC470), the plotter (0xF358, all calls from 0xF212) puts the figures in it back to front, 0xF73B copies it to the screen.
@@ -31,9 +35,10 @@ So the patch has no "Colour clash fix" line. The sprites are the ground for move
 ## Patch plan (STANDARD 4-5)
 - 0xF3E6 plot: the figure becomes sprites of 16x16 in a list, patterns by the stream address of their first cell, 64 new ones an update at most. What does not fit goes to the game's own plotter (never in the recording).
 - 0xF7E5 row 5 of the copy: patterns and attributes go out behind the beam.
-- 0xFEB5 round load: patterns forgotten, palette from the game's table 0xF318. 0xF2DC fade: the sprites fade with the view.
+- 0xFECA round load: unpack, silhouettes, wait (above); patterns forgotten, palette from the game's table 0xF318. 0xF2DC fade: the sprites fade with the view.
 - 0xD1AE keys: Kempston added to the chosen key set; left and right, or up and down, at once = no pad there. 0xFE74: G with H is no pause (G + H opens the cheats).
-- Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: -152 to +96 T.
+- Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: median -46 T, from -3,002 to +1,466 (33 states of the replay). The upload in the copy, the rows' calls and the five looks at the pad are a debt that the next update's plots repay; without the pad's share every update was 670 T late.
+- Pace measured in OverSpec, same keys in both: an update's last plot begins 66 T later than the original's (mean of 59 updates with the same steps); 5.90 frames an update against 5.88 (the game reads R, so the runs part after a while); fire on the title to round 1's first picture 322 frames against 321. Over an update the hooks' own work never passed the original's plots (910 updates of round 2: at least 1,743 T to spare).
 
 ## Cheats (each run in OverSpec against a run without it)
 - Infinite lives: 0xD76A and 0xDA99 = 0xB6. Immunity: 0xDFB4 = 0xC9. Infinite credits: 0xF2BD and 0xFE21 = 0. Published, but for 0xFE21.

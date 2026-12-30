@@ -1043,7 +1043,7 @@ hk_show: push de
         nextreg 0x19,191
         nextreg 0x15,1
         call next_pass
-        ld a,56                                 ; the rows' own calls
+        ld a,56 + 47                            ; the rows' own calls and the update's five looks at the pad
         call hlib_debt_close
         HLIB_SPEED_OUT_A v_spd
         pop de
