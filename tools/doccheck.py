@@ -893,7 +893,7 @@ def main():
     import learncheck                     # lessons dispositioned, technique use, probes, new cards (docs/LEARNING.md)
     lb = learncheck.check({'heads': heads, 'c2': c2, 'mods': mods, 'cli': fl, 'has_section': has_section})
     if lb:
-        fail['learning loop (python tools/learncheck.py)'].extend(lb)
+        fail['learning loop (python tools/learncheck.py)'].extend(lb + learncheck.example(lb))
     for f, cap in BUDGET.items():
         if os.path.exists(f) and lf_size(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))

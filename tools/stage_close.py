@@ -381,6 +381,8 @@ def main(argv):
         bad = notes_problems(a.game)
         for b in bad:
             print('FAIL ' + b)
+        import learncheck
+        print(''.join(x + '\n' for x in learncheck.example(bad)), end='')
         print('stage_close --dry-run %s: %s (nothing written)' % (a.game, 'FAIL' if bad else 'PASS'))
         return 1 if bad else 0
     if not (a.stage and a.note):
