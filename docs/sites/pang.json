@@ -391,6 +391,128 @@
    "note": "24 balls of 8 bytes, bit 7 of the first: in use; none in use ends the stage"
   },
   {
+   "name": "local.tune.place",
+   "addr": "0xC1B7",
+   "bank": 4,
+   "bytes": "32c86411a770",
+   "mask": "ffffffffffff",
+   "note": "a stage begins: LD (tune),A: from the table of the places behind it, looked up by the stage within its part of the tape"
+  },
+  {
+   "name": "local.tune.places",
+   "addr": "0xC1C2",
+   "bank": 4,
+   "bytes": "0102030405080c0d0e0f10110205090f11",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the table of the 17 places' tunes; the original looks up entries 0 to 3 alone. \"Atari ST music\" plays all of it, but at MAYA (9, the jingle of GAME OVER) tune 6: OURS in nexclash/pang_music.py"
+  },
+  {
+   "name": "local.tune.map",
+   "addr": "0xC67F",
+   "bank": 1,
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "the world map: LD (tune),A: 7"
+  },
+  {
+   "name": "local.tune.bonus",
+   "addr": "0xC7F2",
+   "bank": 1,
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "a bonus page: LD (tune),A: 11"
+  },
+  {
+   "name": "local.tune.title",
+   "addr": "0xCBBA",
+   "bank": 1,
+   "bytes": "32c864011072",
+   "mask": "ffffffffffff",
+   "note": "the title: LD (tune),A: 10"
+  },
+  {
+   "name": "local.tune.over",
+   "addr": "0x63F9",
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "GAME OVER: LD (tune),A: 9"
+  },
+  {
+   "name": "local.tune.hurry",
+   "addr": "0x6E6E",
+   "bytes": "32c86408e60f",
+   "mask": "ffffffffffff",
+   "note": "50 seconds left: LD (tune),A: 5"
+  },
+  {
+   "name": "local.tune.silent",
+   "addr": "0x68CC",
+   "bytes": "32c8640608d9",
+   "mask": "ffffffffffff",
+   "note": "both players are in play: LD (tune),A: 255: the driver falls silent"
+  },
+  {
+   "name": "local.tune.begin",
+   "addr": "0x64C7",
+   "bytes": "3e003200c0af",
+   "mask": "ff00ffffffff",
+   "note": "the sound service: LD A,the tune / LD (the driver's request),A"
+  },
+  {
+   "name": "local.tune.stop",
+   "addr": "0x64D7",
+   "bytes": "af3201c03203",
+   "mask": "ffffffffffff",
+   "note": "the sound service: the driver is silenced: XOR A"
+  },
+  {
+   "name": "local.tune.fade",
+   "addr": "0x64AB",
+   "bytes": "af321f5e3e05",
+   "mask": "ffffffffffff",
+   "note": "the sound service: the driver's tune begins to fade: XOR A"
+  },
+  {
+   "name": "local.tune.number",
+   "kind": "value",
+   "value": "0x64C8",
+   "note": "the operand of local.tune.begin: the tune to begin"
+  },
+  {
+   "name": "local.sound.call",
+   "addr": "0x64EE",
+   "bytes": "cd07c03a2768",
+   "mask": "ffffffffffff",
+   "note": "the sound service, once a frame, page 3 at 0xC000, interrupts off: CALL the driver. \"Atari ST music\" only: CALL mu_tick, which calls it"
+  },
+  {
+   "name": "local.sound.look",
+   "addr": "0x5EB7",
+   "bytes": "cd4368cd9464",
+   "mask": "ffffffffffff",
+   "note": "a pass of play: CALL the players' drawing, where the menu in play (G + H) looks at the keys. \"Atari ST music\" only: CALL mu_look: with H down the second AY is silent before the menu can come"
+  },
+  {
+   "name": "local.sound.look.go",
+   "kind": "value",
+   "value": "0x6843",
+   "note": "the players' drawing"
+  },
+  {
+   "name": "local.sound.loud",
+   "addr": "0xC2FA",
+   "bank": 3,
+   "bytes": "26c5eda3e1c9",
+   "mask": "ffffffffffff",
+   "note": "the driver writes the volume of a channel of its tune: LD H,0xC5: the table's page, L = 16 times the master volume and the channel's; OUTI. \"Atari ST music\" only: LD H,the page of the ROM copy that is all noughts. An effect's channel is written at 0xC300"
+  },
+  {
+   "name": "local.sound.stop",
+   "kind": "value",
+   "value": "0x5E20",
+   "note": "not 0: the service silences the driver: a page is over, a life is lost, a stage begins"
+  },
+  {
    "name": "local.score.new",
    "kind": "value",
    "value": "0x72E5",

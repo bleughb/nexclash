@@ -22,14 +22,19 @@
  },
  "modules": [
   "pang",
-  "pang_painted"
+  "pang_painted",
+  "pang_music",
+  "pang_music_check"
  ],
  "own_modules": [
   "pang",
-  "pang_painted"
+  "pang_painted",
+  "pang_music",
+  "pang_music_check"
  ],
  "data": [
   "asm/pang_hooks.asm",
+  "asm/pang_music.asm",
   "asm/pang_pack.asm",
   "docs/profiles/pang.json",
   "docs/sites/pang.json"
@@ -37,7 +42,8 @@
  "shared_data": [
   "asm/lib/dzx0.inc",
   "asm/lib/hlib_speed.asm",
-  "asm/lib/nxb_reader.asm"
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/ymplay.asm"
  ],
  "rebuild": {
   "args": [
@@ -55,7 +61,7 @@
   ],
   "auto_record": false,
   "minutes": 8,
-  "note": "auto: at every hook the original's code and the build's from one state (registers with R, all memory); at every flip, text, step of the wipe and drawing of the aeroplane the sprite layer against a model made from the original's own calls, and every pixel and colour cell of the shown screen; forced scenes (lost life, game over, time over, pause, two players); 14 negative controls. \"Painted scenery\" (1.1, 1.2): with $NEXCLASH_PAINTINGS set auto proves the painted build too, the same way and every dot of Layer 2 and the sprites against the paintings, the pages outside the stages with it; its builds hang on the paintings, which are not in the repository, so their MD5s are not pinned here. Run by hand on 2026-12-30 over four further recordings of the owner, clash fix alone and painted: pang1 (26,028 frames, MD5 0809dd6857f429011b45cf642c9e3f78), pang3 (35,753, fe0ed69220e1d2fe2f50fa241b0e9573), pang4 (36,023, a2c99bfe3aa23c1a916fe0a9994262f7), pang5 (9,086, fa8bd7794790fbe59927f1cb80c747cb): stages 1 to 51 and the ending. Found there: the painted panel kept the last score digits or the last second for two seconds at a stage's end, because the game prints them in its last pass and does not flip again; whole recordings showed it, play alone did not; two forced scenes hold it now"
+  "note": "auto: at every hook the original's code and the build's from one state (registers with R, all memory); at every flip, text, step of the wipe and drawing of the aeroplane the sprite layer against a model made from the original's own calls, and every pixel and colour cell of the shown screen; forced scenes (lost life, game over, time over, pause, two players); 14 negative controls. \"Painted scenery\" (1.1, 1.2): with $NEXCLASH_PAINTINGS set auto proves the painted build too, the same way and every dot of Layer 2 and the sprites against the paintings, the pages outside the stages with it; its builds hang on the paintings, which are not in the repository, so their MD5s are not pinned here. Run by hand on 2026-12-30 over four further recordings of the owner, clash fix alone and painted: pang1 (26,028 frames, MD5 0809dd6857f429011b45cf642c9e3f78), pang3 (35,753, fe0ed69220e1d2fe2f50fa241b0e9573), pang4 (36,023, a2c99bfe3aa23c1a916fe0a9994262f7), pang5 (9,086, fa8bd7794790fbe59927f1cb80c747cb): stages 1 to 51 and the ending. Found there: the painted panel kept the last score digits or the last second for two seconds at a stage's end, because the game prints them in its last pass and does not flip again; whole recordings showed it, play alone did not; two forced scenes hold it now. \"Atari ST music\" (1.3): with $NEXCLASH_MUSIC set auto proves that line too (pang_music_check.py): its bytes the same beside every other line; every frame of the 17 tunes; at each call of the driver both codes from one state (registers with R, all memory, slots, speed, the first AY without its tune, the second against the tune that is due); 27 forced scenes, 21 planted faults. By hand on 2026-12-30 over the owner's four further recordings as well. The table of the places' tunes is the game's own; its entry for Maya (9) is the jingle of GAME OVER, which would leave the place silent after 5 seconds: tune 6 there is our choice (OURS in nexclash/pang_music.py)"
  },
  "outputs": {
   "plain": {
@@ -83,7 +89,7 @@
  "status": {
   "title": "Pang (128K)",
   "engine_col": "pang (pang.md)",
-  "build": "pang_sprites.nex (balls, players, ropes, shots, items and the aeroplane as sprites in fixed colours with a 1-pixel outline); 1.1, 1.2: a menu line for painted places, panel, figures and pages, the opening picture too, from a pack",
+  "build": "pang_sprites.nex (balls, players, ropes, shots, items and the aeroplane as sprites in fixed colours with a 1-pixel outline); 1.1, 1.2: a menu line for painted places, panel, figures and pages, the opening picture too, from a pack; 1.3: a menu line for the Atari ST version's tunes on the second AY",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "A hardware round, then B3."

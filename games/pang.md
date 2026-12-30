@@ -17,7 +17,6 @@ Moving figures: yes (the player, the balls, monsters over a painted backdrop). G
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: banks 1, 3, 4 and others share addresses at 0xC000+ (495 addresses ran different code by bank); the draw data and level code are banked.
 - observed: keys: Kempston left, right, up, down, fire (recording); the snapshot waits at STOP TAPE AND PRESS FIRE and Kempston fire starts level 5-13 (tested in the simulator, fire held at frames 45-60).
 
 ## Patch plan (STANDARD 4-5)
@@ -38,14 +37,11 @@ Moving figures: yes (the player, the balls, monsters over a painted backdrop). G
 - Design, hook 1 (0x683F, 22 D6 73, just after the OUT that shows the finished screen): do the store, then show the sprites noted in the pass that drew this screen, then note the four ropes (0x6B02, 0x6B0C, 0x6B16, 0x6B20) and use that note at the next show. Shots are read here from 0x662A (nothing changes them between their drawing and here). SP is the game's own stack. All callers: 0x5E99, 0x6340, 0x7248.
 - Design, hook 2 (the four words at 0x8449, 0x8451, 0x8459, 0x8461, where 0x8523 JP (HL) goes): note size, line (0x850B) and pixel column (0x8513) of a ball, go on to 0x8528, 0x85A2, 0x8627 or 0x86D0. Here SP points into the picture: no CALL, no PUSH; free are A, BC, DE, HL and IY; IX, HL' stay. A ball that blinks (0x84D5) does not come here, so it has no sprite in that pass: right by itself.
 - Design, hook 3 (0x68E8 and 0x6627, both JP 0x8B52, become JP to one stub): note picture (SP), column (0x8B55) and line (E'); picture below 0x8000: a tag, 0xFC00 up: an item, else a player. B, HL', SP stay. A player that blinks after a hit is not drawn (0x6890) and has no sprite then.
-- Rope from its record: byte 0 low 6 bits less 1 = cells drawn, address at +4 less 0x5F00 = line cell * 32 + column of the top cell, 8 pixels right and down of the window's corner less one cell; one picture of 8 x 8 again and again.
-- Proved by drawing them (A1): clean view plus figures is the original's window in 15,292 of 15,297 pictures; the other five are the first change of a stage (0x5E52).
 - Which display lines: 0x683D runs 260 T after the interrupt, 63 lines above the picture, in every pass; sprites set there at 28 MHz are ready before the first line. The one other place is 0x6340 (start of a stage), wherever the beam stands, once, as the original's own change of screen.
 - Pace: figures drawn into the ROM have no memory waits: a pass is up to 2,100 T shorter; the hooks take 2,000 to 3,300 T at the flip and 333 T a player, tag or item, and win 354 T back a ball. A pass still ends in its second frame: 1.00.
 - Sprite memory: 4-bit patterns: 65 of 128 as built; 63 are left for own copies (below). Most sprites: under 90 of 128.
 - Hook memory: stubs and the table of equal addresses in the ROM copy (constants only; its characters at 0x3D00 are used by the game's texts, 0x7185 ADD A,0x3C), the hook page at slot 0 while a hook runs. Nothing in the game's RAM. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: no: the recording run twice, with and without figures: all 128 KB equal at the end but the patched bytes.
-- Bytes the build changes in the game: the operands, words and calls named in patches 1 to 3 and hooks 1 to 11; the scenery screens hold no figures (read by nobody).
 - Memory the build uses: in the game's own RAM only the start-up tail 0x5C20-0x5C9F: over the whole recording never run, read or written. Hooks, line table: ROM copy 0x2800-0x3AFF (the game runs no ROM code and reads only the character set, 0x3D00-0x3ECF); variables, notes, stack: Next page 21; patterns: Next pages 40 and 41.
 - LD A,R: 0x5EC6 (kept at 0x5E14, used at 0xC098 for a bonus), 0x89FD (which item falls), 0xC957: R must be as in the original at the end of every hook.
 - Default 1: met: balls, players, tags, items, shots, ropes and the plane are sprites, solid; 0x8463 has one caller (0x8434), 0x8B52 is reached from 0x68E8 and 0x6627 only.
@@ -124,30 +120,39 @@ Moving figures: yes (the player, the balls, monsters over a painted backdrop). G
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator)); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Stages without the tape
-After the main program the tape has five blocks of stages (0x3000 bytes, twelve stages each; the last 0x1400), and the game asks for them on its journey. The patch brings them along from the player's own tape:
-- `nexclash.pang.stage_banks(tape)` puts the five blocks into banks 16 to 19, one per half bank, from a .tap or a .tzx (the original tape gives each block its own flag byte, the .tap copies 0xFF).
-- `nexclash.pang.fed_start(start)` puts a short routine in place of the call to the tape routine: slots 0 and 1 show the block, LDIR takes it to 0xC600, the ROM comes back. The prompts go. Three places of the game (docs/sites/pang.json, `local.tape.*`), each checked against the original's bytes first.
-- `nexclash.pang.delivery_tests(start, tape)`: the five blocks delivered by the routine equal the ones the original loads from the tape, registers and stack as after a load; two broken routines are caught.
-- The start itself: `python -m nexclash.tapestart "Pang (1990)(Ocean)(128K).tzx" --machine 128 --at 0x5D6B --clear 5B00-5B57 -o START.z80`. 0x5B00 to 0x5B57, what the loader leaves, has to be zero, or the start-up tail goes onto the game's own code at 0x5E96.
+Behind the main program the tape has five blocks of stages (0x3000 bytes, twelve stages each; the last 0x1400), which the game asks for on its journey. The patch brings them along from the player's own tape:
+- `stage_banks(tape)` puts them into banks 16 to 19, one per half bank, from a .tap or a .tzx (the .tzx gives each block its own flag byte, the .tap copies 0xFF).
+- `fed_start(start)` puts a short routine in place of the call to the tape routine: slots 0 and 1 show the block, LDIR takes it to 0xC600, the ROM comes back; no prompts. Three places (docs/sites/pang.json, `local.tape.*`).
+- `delivery_tests(start, tape)`: the blocks equal the ones the original loads, registers and stack as after a load; two broken routines are caught.
+- The start itself: `python -m nexclash.tapestart "Pang (1990)(Ocean)(128K).tzx" --machine 128 --at 0x5D6B --clear 5B00-5B57 -o START.z80`. 0x5B00 to 0x5B57 has to be zero, or the start-up tail goes onto the game's own code at 0x5E96.
 - `auto --tape TAPE` builds with the stages in; without it the build is what it was.
 
 ## Build (B1)
 - Engine `pang`: hooks in the ROM copy, one page for variables at slot 0 while a hook runs (the game's OUTs to 0x7FFD put slots 0 and 1 back).
-- Whole recording, 36,352 frames: 16,240 pictures, 101,758 figures: no difference; registers with R and all memory equal at every hook, inside the ball plotter too (a ball that is hit takes its item from R at 0x89FD). Only the aeroplane's last column at the right edge, which the original shows at the left edge a row lower for two passes, is gone.
+- Whole recording, 36,352 frames: 16,240 pictures, 101,758 figures: no difference; registers with R and all memory equal at every hook, inside the ball plotter too. Only the aeroplane's last column at the right edge, which the original shows at the left edge a row lower for two passes, is gone.
 - Forced: lost life, game over, time over, pause, two players, random keys, the aeroplane at 142 places, a clear with 128 sprites on, a stage's start with the pattern memory spoilt; 14 broken builds caught.
-- Time: a flip +2,000 to +4,000 T, a player, tag or item +333, a ball -354 (its sums at 28 MHz), a step of the wipe +3,000 of about 280,000. A pass is one of two frames before and after.
 - Sprites are ready 37 lines after the interrupt at the latest (figures' first line: 71).
-- Black boxes round shots and items are gone.
-- NXC options: `No figure outlines`, `Balls yellow`, `Balls magenta` (white rim and shine).
 
 ## Painted scenery (1.1, 1.2)
 A menu line, off at the start; the paintings (`NEXCLASH_PAINTINGS`) go into a pack. How: the heads of `nexclash/pang_painted.py`, `asm/pang_pack.asm` and `asm/pang_hooks.asm` (PAINTED); docs/formats/NXB.md. Without the line the hooks are 1.0's bytes.
 - Layer 2 lies between ULA and sprites; the game draws on underneath, so its memory, registers and time stay its own.
 - Outside the stages: title, map, bonus page (three) and ending have pictures of their own, known by the colours the game clears with (A at 0x72B7: 0x45 title, 0x0E map or bonus page, 0x47 stage, 0x33 ending). The border, blue in the game there, is black; with the line off it stays blue.
-- Proof: five recordings whole (stages 1 to 51 and the ending, 143,242 frames), clash fix alone and painted: every picture, every dot of Layer 2 against the paintings: no difference. Forced: a second player (joining, either one's last life), title and map after GAME OVER, three bonus pages, the ending to its end, the last digits of a stage, the start with a whole and a damaged pack; 26 broken builds caught. From the Browser: all 51 stages without figures, no dot wrong; every page; a second game; with the line off, or no pack, the game's pages with their blue border.
-- 1.2: the opening picture (Ocean, PANG, Arc Developments), which the game shows once, before its title. The start-up reads it first and shows it while it reads the rest, until the painted title is there: 75 frames. The build has the game's own picture black, without its colours; the start-up brings them back under the painted one, or to be seen if that does not come. Before it the screen is black for 1.3 s, as long as the loader writes the banks; the loader's own picture while it patches is there before the pack can be read.
-- Every page of the game is painted: opening picture, title, map, bonus page, 51 stages with GET READY, TIME OVER and GAME OVER, ending with its thank-you. There is no page for controls, high scores, names or going on.
-- Time: a pass still takes two frames (stages 14 and 42, two players: one picture in two frames, as the original); the hooks of a pass 8,900 T at most. A stage starts 6 frames later than the original's 80, a page's picture is there in a quarter of a second at most (without the card's own time).
+- Proof: five recordings whole (stages 1 to 51 and the ending, 143,242 frames), clash fix alone and painted: every picture, every dot of Layer 2: no difference. Forced: a second player (joining, either one's last life), title and map after GAME OVER, three bonus pages, the ending to its end, the last digits of a stage, the start with a whole and a damaged pack; 26 broken builds caught. From the Browser: all 51 stages, every page, a second game.
+- 1.2: the opening picture (Ocean, PANG, Arc Developments), shown once, before the title: the start-up reads it first and shows it until the painted title is there, 75 frames. The build has the game's own black, without its colours; the start-up brings them back under the painted one, or to be seen if that does not come.
+- There are no pages for controls, high scores, names or going on.
+- Time: a pass still takes two frames (two players too); its hooks 8,900 T at most. A stage starts 6 frames later than the original's 80, a page's picture is there in a quarter of a second at most (without the card's own time).
+
+## Atari ST music (1.3)
+A line of its own, off at the start: the ST version's tunes (Tony Williams; the SNDH archive's Pang.sndh) on the second AY, the game's own silent, its effects on the first. How: the heads of `asm/pang_music.asm` and `nexclash/pang_music.py` (`NEXCLASH_MUSIC`: the kept trace).
+- Tune k there is tune k of the 128K game. The game's own order: title 10, map 7 (the very first one silent), bonus page 11, last 50 seconds 5, GAME OVER 9, ending silent. Its places (0xC1C2 in bank 4): MT FUJI 1, MT KEIRIN 2, EMERALD TEMPLE 3, ANKOR WATT 4, AUTRALIA 5, TAJ MAHAL 8, LENINGRAD 12, PARIS 13, LONDON 14, BARCELONA 15, ATHENS 16, EGYPT 17, KENYA 2, NEW YORK 5, MAYA 9, ANTARTICA 15, EASTER ISLAND 17.
+- Quirk of the original: it looks the place up by the stage's number in its block of the tape (0x6FDA, 0 to 11), so only 1 to 4 are heard (stages 48 to 50: 1), and with two players it asks for silence. Ours: every place has its tune, with two players too.
+- Ours too: MAYA has 6. The table's 9 there is the jingle of GAME OVER: it ends after 4.8 s (in the game's own driver too) and would leave the place silent up to the last 50 seconds; 6 has no place in the game and goes round every 10.2 s. One entry: `OURS`.
+- Number 51: hit as the last balls go, the game (the original too) does not end but plays EASTER ISLAND again up to GAME OVER. The tune stays 17; the painted line shows the game's own picture there.
+- Pause: the game goes on calling its driver: the tune plays on as the original's does. G + H: that menu knows the first AY only, so the second falls silent right before it (0x5EB7); the tune goes on behind it.
+- 10 and 16 begin anew after 9,216 and 7,987 frames.
+- Proof (`pang_music_check.py`): every frame of the 17 tunes through the player; at each call of the driver both codes from one state: registers with R, all memory, slots, speed, the first AY without its tune, the second against the tune the place is due; five recordings, 29 forced scenes, 22 planted faults caught; its bytes the same beside every other line.
+- In the patch: a patch has four lines besides the clash fix at most, so the two ball colours are one line, "Ball colour" (off, yellow, magenta); a line cannot add banks, so every build of the set lists 41 to 43, empty.
+- Room: pages 81 to 87; the hook and 256 noughts over the ROM copy's keypad code, 0x3B00-0x3CFF (the five recordings play the same with other bytes there).
 
 ## Lessons
 - [local: the outline option as a second build] worked: made from the first build's patterns; one picture table for both.
@@ -164,6 +169,11 @@ A menu line, off at the start; the paintings (`NEXCLASH_PAINTINGS`) go into a pa
 - [local: a stage ends without a flip] failed: the last two score digits (or the clock's) stayed old for two seconds, 100 frames and the wipe: the game prints them in its last pass and flips no more. Only whole recordings showed it (1, 3 and 4 of five; not the one the engine was made with, nor any forced scene). Now drawn at 0x63E2 and, after a lost life, at the wipe's first step; two forced scenes hold it. A painted panel is to be checked at a stage's end, at a text and at a lost life, not in play alone.
 - [local: one recording for the verifier] failed: its model drew the aeroplane's last column wrong when it leaves a third of the screen's last row; seen in another recording, 2 pictures; the patch was right
 
+- [local: which page has which tune] failed: the title was taken for silent and the ending for the page with tune 10, from the code alone; the running game says the reverse. A table of scenes is read off the running game.
+- [kb lesson.negative-control-must-reach-path] failed: the fault "the game's own music is heard" was not caught: the check's AY took the port 0xFFFD only, the game's OUTI writes with B one less. A model decodes ports as the machine does.
+- [local: a table that the game never reaches] failed: its entry for MAYA is a jingle that ends; seen only in a recording's count of silent calls. Such data was never heard by its makers: play all of it through
+- [local: a table read by the stage's number] failed: the number goes to 51, one place past the table, and noise came from the second AY; found in the emulator by a script that took the balls away late, not by the five recordings. Such an index is held to the table's length, with a scene of its own
+- [local: a scene for the 50 second tune had stage 14, whose own tune is 5] failed: the fault could not show; the scene now has a place with another tune
 - [local: a page can be on show while the start-up writes the frame's colours] worked: the opening picture has pages and a palette the start-up leaves alone until the first stage; the frame's colours come then, as after every page
 
 ## Friction

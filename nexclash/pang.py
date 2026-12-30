@@ -22,7 +22,7 @@ import random
 import zlib
 
 from . import esxsim, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
-from . import pang_painted as pp, recolour as rc
+from . import pang_music as pm, pang_painted as pp, recolour as rc
 
 NAME = 'pang'
 T = sitetable.load(NAME)
@@ -73,6 +73,8 @@ FRAME_T, LINE_T, TOP = 70908, 228, 63                # not-address: a 128K frame
 SAY, MOUTH, SUMS, RIDE, TELL = (S('local.' + n) for n in ('title.say', 'title.mouth', 'bonus.print', 'ending.pass', 'ending.tell'))
 OUT = {SAY, MOUTH, SUMS, RIDE, TELL}                 # sites of the painted build only: the pages outside the stages
 CLEARED = {0x45: pp.TITLE, 0x33: pp.ENDING}          # not-address: the colours a page's screen is cleared with; 0x0E: map or bonus page
+TUNE_CALL, TUNE_LOOK, TUNE_LOUD = (S('local.sound.' + n) for n in ('call', 'look', 'loud'))      # sites of "Atari ST music" only; the last in page 3
+MUSIC_BANKS = 41, 42, 43                             # its player, tunes and three of its rings
 COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', NAME + '_colours.json')
 RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True, note='the figures\' patterns: key kind:picture:line:byte',
                 roles=dict(banks=(PAT_BANK,), body=INK, inside=INSIDE, outline=RING, bare={'rope': 'pieces of one line: open above and below'}))
@@ -474,10 +476,11 @@ class Patch:
     uses_printer_buffer = False
     keep_printer_buffer = True                       # the game reads 38 bytes of it
 
-    def __init__(self, prof=None, sprites=True, outline=True, look=None, cmap=None, stages=None, painted=False, pack_page=None, pack=None):
+    def __init__(self, prof=None, sprites=True, outline=True, look=None, cmap=None, stages=None, painted=False, pack_page=None, pack=None, music=None, music_room=False):
         self.sprites, self.outline, self.look, self.stages = sprites, outline, look, stages or {}
         self.painted, self.pack_page = painted, pack_page       # "Painted scenery"; the pack reader's page, in every build of a set
         self.pack, self._model = pack, None                     # the pack's bytes: the verifier's card
+        self.music, self.music_sites = music, []                # "Atari ST music": pang_music.Music
         self.prof = prof or load_profile()
         h = self.prof['painted_hooks' if painted else 'hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -497,6 +500,24 @@ class Patch:
                 page[a - 0x2000:a - 0x2000 + len(b)] = b                                 # not-address: the ROM's upper half
             if ROM_ORG + len(self.code) > REGS:
                 raise ValueError('the hooks run into the line table')
+        self.music_banks = {k: bytes(BANK) for k in MUSIC_BANKS} if music_room and sprites else {}      # a line cannot add banks: every build of its set has them, empty
+        if music:                                    # its own places only: it goes with every other line
+            m = self.prof['music_hooks']
+            self.music_syms = z = {k: int(v, 16) for k, v in m['syms'].items()}
+            code = bytes.fromhex(m['mus_rom'])
+            if not sprites or z['MU_NIL'] < DEADTAB + 512:       # not-address: the line table
+                raise ValueError('no room for the music\'s hook')
+            for a, b in ((z['MU_NIL'], bytes(256)), (z['MU_ROM'], code)):        # over the ROM's own keypad code: the game runs none of it
+                page[a - 0x2000:a - 0x2000 + len(b)] = b         # not-address: the ROM's upper half
+            self.music_banks = {}
+            pages, self.music_report = music.pages(z, bytes.fromhex(m['mus']))
+            for n, b in enumerate(pages, z['PG_MUS']):
+                self.music_banks[n // 2] = self.music_banks.get(n // 2, b'') + b
+            self.music_banks = {k: b.ljust(BANK, b'\0') for k, b in self.music_banks.items()}
+            if tuple(self.music_banks) != MUSIC_BANKS:
+                raise ValueError('the music has other banks: %s' % sorted(self.music_banks))
+            self.music_sites = [(a, b'\xCD' + z[e].to_bytes(2, 'little')) for a, e in ((TUNE_CALL, 'mu_tick'), (TUNE_LOOK, 'mu_look'))]
+            self.music_sites.append((TUNE_LOUD, bytes((0x26, z['MU_NIL'] >> 8))))      # LD H,n: noughts for the tune's volumes
         self.page, self.altrom, self.altrom_low = bytes(page), (0x2000, 0x4000), (ALT_PAGE + 1, rom[:0x2000])      # not-address: halves of it
         self.slot1 = (ALT_PAGE, REGS)
         self.sites, self.extra_banks = [], {}
@@ -533,17 +554,20 @@ class Patch:
         bad = T.check(snap)
         if bad:
             raise ValueError('not the Pang dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1], **self.stages}
+        self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1], **self.stages, **self.music_banks}
         if self.pack_page:
             self.extra_banks[pp.PACK_BANK] = self.pack_page.ljust(BANK, b'\0')
         if not self.sprites:
             return
         self.make(_peeker(snap))
-        banks = {k: bytearray(snap.banks[k]) for k in (1, 2, 5)}
+        banks = {k: bytearray(snap.banks[k]) for k in (1, 2, 3, 5)}
         self.sites = []
         for a, b in self.new:
             k, o = (5, a - SCREEN) if a < 2 * BANK else (2, a - 2 * BANK) if a < 3 * BANK else (1, a - 3 * BANK)
             self.sites.append((a, bytes(banks[k][o:o + len(b)]), b))
+            banks[k][o:o + len(b)] = b
+        for a, b in self.music_sites:
+            k, o = (3, a - 3 * BANK) if a >= 3 * BANK else (5, a - SCREEN)
             banks[k][o:o + len(b)] = b
         if self.painted:                             # the opening picture's colours: with the start-up, which writes them; the build has it black
             at, o = ATTR - SCREEN, self.syms['p_colours'] - self.syms['setup']
@@ -1382,7 +1406,7 @@ class Player:
             self.M.out7ffd(value)
 
 
-def play(state, pokes, sched, frames, on_pc, prepare=None, frame=None):
+def play(state, pokes, sched, frames, on_pc, prepare=None, frame=None, watch=WATCH):
     """Run a state for so many frames, 128K timing without memory waits; on_pc(pc, simulator) before the watched instructions."""
     from skoolkit import CSimulator
     from skoolkit.pagingtracer import Memory
@@ -1403,7 +1427,7 @@ def play(state, pokes, sched, frames, on_pc, prepare=None, frame=None):
         prepare(sim)
 
     def hook(_n, pc):
-        if pc in WATCH:
+        if pc in watch:
             on_pc(pc, sim)
     end = FRAME_T
     for n in range(frames):
@@ -1844,6 +1868,12 @@ BUILDS = (('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}
           ('Yellow', '_yellow.nex', dict(look=YELLOW)), ('Magenta', '_magenta.nex', dict(look=MAGENTA)))
 
 
+def st_music():
+    """The Atari ST version's tunes ($NEXCLASH_MUSIC), or None"""
+    at = pm.folder()
+    return pm.Music(os.path.join(at, pm.FILE)) if at else None
+
+
 def painted_pack(z80):
     """The picture pack from the paintings ($NEXCLASH_PAINTINGS) -> (its bytes, its entries, the painted Layout), or None"""
     from .z80tonex import Z80Snapshot
@@ -1858,7 +1888,7 @@ def painted_pack(z80):
 def build(z80, out, name, say=print, stages=None):
     """-> (all well, the default build's Patch, the picture pack or None)"""
     from . import z80tonex as zt
-    ok, first, pack, builds, page = True, None, painted_pack(z80), BUILDS, None
+    ok, first, pack, builds, page, music = True, None, painted_pack(z80), BUILDS, None, st_music()
     if pack:
         page = pp.reader_page(load_profile()['pack_hooks'], os.environ.get('NEXCLASH_PACK_PATH') or None)
         builds += (('Painted', '_painted.nex', dict(painted=True)),)
@@ -1867,8 +1897,10 @@ def build(z80, out, name, say=print, stages=None):
         say('Pack      : %s.nxb  %d bytes, %d entries, places of %d to %d bytes, %d patterns' % (
             name, len(pack[0]), len(pack[1]), min(m['length'] for m in pack[1] if m['kind'] == 0), max(m['length'] for m in pack[1] if m['kind'] == 0),
             pack[2].used))
+    if music:
+        builds += (('Music', '_music.nex', dict(music=music)),)
     for label, end, how in builds:
-        how = dict(how, stages=stages, pack_page=page if label != 'Plain' else None, pack=pack and pack[0])
+        how = dict(how, stages=stages, pack_page=page if label != 'Plain' else None, pack=pack and pack[0], music_room=bool(music))
         p = Patch(**how)
         path = os.path.join(str(out), name + end)
         zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p, keep_printer_buffer=True)
@@ -1883,8 +1915,12 @@ def build(z80, out, name, say=print, stages=None):
     if pack:
         toggles[pp.TOGGLE] = {'logic': False, 'what': 'the places, bars, ladders and figures painted, from the .nxb beside the patch',
                               'default': name + '_painted.nex', 'loading': None, 'colours': {}}
+    if music:
+        toggles[pm.TOGGLE] = {'logic': False, 'what': 'the tunes of the Atari ST version on the second AY in place of the game\'s own; its effects stay',
+                              'default': name + '_music.nex', 'loading': None, 'colours': {}}
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    build.music = music
     return ok, first, pack
 
 
@@ -1943,6 +1979,27 @@ def _proof(patch, r, which, peek, stop, first, controls, say):
     return not fails
 
 
+def auto_music(music, z80, recordings, stop, stages, page, say):
+    """"Atari ST music": its bytes beside every other line, then the recordings (pang_music_check.py)"""
+    from . import pang_music_check as mc
+    from .z80tonex import Z80Snapshot
+
+    def banks(**how):
+        s, p = Z80Snapshot(str(z80)), Patch(stages=stages, pack_page=page, music_room=True, **how)
+        p.apply(s)
+        return {**s.banks, **p.extra_banks}
+    table = S('local.tune.places')
+    if bytes(Z80Snapshot(str(z80)).banks[4][table - 3 * BANK:][:len(pm.PLACES)]) != bytes(pm.PLACES):
+        raise ValueError('the game has another table of places')
+    kinds = [('the default', {}), ('Balls yellow', dict(look=YELLOW)), ('Balls magenta', dict(look=MAGENTA)), ('No figure outlines', dict(outline=False))]
+    kinds += [(pp.TOGGLE, dict(painted=True))] if page else []
+    bad = mc.apart([(n, banks(**how), banks(music=music, **how)) for n, how in kinds])
+    say('Music     : its bytes beside %d other lines -> %s' % (len(kinds) - 1, bad or 'the same, and none of theirs'))
+    p = Patch(music=music, stages=stages, pack_page=page)
+    p.apply(Z80Snapshot(str(z80)))
+    return all([mc.report(p, r, say, stop, not i) for i, r in enumerate(recordings)]) and not bad
+
+
 def auto(a, z80, name, out, say):
     from .z80tonex import Z80Snapshot
     say('Game      : %s' % name)
@@ -1971,6 +2028,8 @@ def auto(a, z80, name, out, say):
     for i, r in enumerate(list(a.rzx or [])):
         for which, q in proofs:
             ok = _proof(q, r, which, peek, getattr(a, 'quick', None), i == 0 and not which, controls, say) and ok
+    if build.music:
+        ok = auto_music(build.music, z80, list(a.rzx or []), getattr(a, 'quick', None), stages, patch.pack_page, say) and ok
     if a.rzx:
         runchecks.negatives(runchecks.RUN, controls)
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
