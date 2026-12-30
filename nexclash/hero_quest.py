@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, nextboot, scenerypaint, sitetable, startpics, tailplace
+from . import enginekit, hooklib, hwaddr, nextboot, scenerypaint, sdengine, sdsave, sitetable, startpics, tailplace
 
 GAME = 'hero_quest'
 CMP = hooklib.CMP_R             # every register at every hook's exit
@@ -22,6 +22,7 @@ RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                   # not-address: a Next memory page
 ALT_PAGE, HOOK_PAGE, PIC_PAGE = 24, 26, 28      # not-address: Next pages (the asm's)
 A_PAGE, SETLEN = 10, 768        # not-address: pictures a page, bytes a picture
+CARD_FILE = 'HEROQST.TAP'     # a quest tape's blocks; a hero's go to SIGMAR-1.TAP and so on (card_name, asm)
 TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1
 KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K's ROM 1 has its keypad code, which this game never runs
 INK, BODY, PART, OUTLINE = 1, 2, 3, 4    # entries of a kind's sixteen
@@ -320,6 +321,7 @@ class Patch:
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.setup = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'setup'))
+        self.unhook = tuple(unhook)
         self.sites = [(S(n), T.expected(n)[:size], (b'\xcd' + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for n, (label, size) in SITES.items() if n not in unhook]
         self.extra_banks, self.art, self.start_pictures = {}, None, None
@@ -333,6 +335,22 @@ class Patch:
             if a >= PAGE:
                 high[a - PAGE:a - PAGE + len(v)] = v
         self.page = bytes(high)
+        self.card(outline)
+
+    def card(self, outline):
+        """Saves go to the SD card (games/hero_quest.md "SD save"): the module, and the game's two tape calls through card_sv / card_ld,
+        which give each hero, by name and number, a file of its own."""
+        y = self.syms
+        self.stub_extra = self.setup                            # the module's own set-up goes behind this one (set_art fills the colours)
+        sdengine.install(self, CARD_FILE)
+        at = 0xC000 + int(sdsave.profile()['syms']['cfg_name'], 16) - 0xE000       # not-address: the module's page in slot 6
+        high = bytearray(self.page)
+        for label, v in (('card_at', at.to_bytes(2, 'little')), ('card_page', bytes((self.sd.page,)))):
+            high[y[label] - PAGE:y[label] - PAGE + len(v)] = v
+        self.page = bytes(high)
+        for name, op, label in (('local.card.save', 0xCD, 'card_sv'), ('local.card.load', 0xC3, 'card_ld')):
+            if label not in self.unhook:
+                self.sites.append((S(name), T.expected(name)[:3], bytes((op,)) + y[label].to_bytes(2, 'little')))
 
     def set_art(self, get):
         y, pics = self.syms, pictures(self.prof)
@@ -350,7 +368,7 @@ class Patch:
         setup = bytearray(self.setup)
         at = y['colours'] - y['SETUP_ORG']
         setup[at:at + 512] = palettes()                         # not-address: 256 colours of two bytes
-        self.stub_extra = bytes(setup)
+        self.stub_extra = bytes(setup) + self.stub_extra[len(setup):]
         self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE), **self.art.banks()}
         self.start_pictures = recipe(get, pics, self.outline, self.cmap)
 
@@ -527,6 +545,12 @@ def auto(a, z80, name, out, say):
     painted_bad = paint_cases(nexes)
     say('Unit      : paint: both sprite builds repainted -> %s' % ('PASS' if not painted_bad else 'FAIL %s' % painted_bad))
     ok = ok and not painted_bad
+    card = ck.card_cases(os.path.join(out, name + '_sprites.nex'), patch)
+    say('Unit      : SD save: two heroes saved and loaded by the game\'s own code, one twice, one never saved, a quest block -> %s' % (
+        'PASS' if not card else 'FAIL %s' % card))
+    caught = ck.card_fault(z80)
+    say('Negative  : a save does not name its file -> %s' % ('caught' if caught else 'MISSED'))
+    ok = ok and not card and caught
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=quick, collect=2)
         chk = ck.verify.last
