@@ -95,6 +95,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Event menu: no figures; the clear has put the sprites off.
 - Event zone end: OK over the field, the last figures stand behind it; then the clear.
 - Event game over: a clear, then the text: no sprite.
+- Later parts: held: the maps of all 15 zones are in the 128K's RAM (swapped in at 0x5D5C); all 15 zones and the map changes run in the simulator, nothing loads
 - Pace start: 104-109:SPACE; 248-253:SPACE; 400-430:SPACE; 470-480:P
 - Pace keys: SPACE
 - Pace pass: 0x79A5
