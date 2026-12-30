@@ -130,7 +130,7 @@
    "nexclash/controls.py": "9cf8c8b6bb54457b",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/derived.py": "33dd21b90ba96272",
-   "nexclash/designsim.py": "496074352e7fa64c",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
    "nexclash/detectors.py": "a9529a5ff2c05fbf",
    "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
    "nexclash/dizzy1.py": "a195c34a881e1534",
@@ -208,13 +208,7 @@
   },
   "date": "2026-12-30",
   "accepted": "zona_0",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every figure draw of the recording: the back buffer after the build's hook against the bare field before it",
-   "checked": 1216,
-   "figure": 0,
-   "original": 1216
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "87c4a4aad3b3798695bfadf31dd60b54",
