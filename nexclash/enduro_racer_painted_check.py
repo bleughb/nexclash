@@ -12,7 +12,11 @@ from .dma import SimDMA
 S, T = er.S, er.T
 # site, the opcode, the hook, bytes of NOP behind it
 OWN = (('local.marks.call', 0xCD, 'h_road', 0), ('local.glyph.entry', 0xCD, 'h_glyph', 0), ('local.big.entry', 0xCD, 'h_big', 1),
-       ('local.wipe.step', 0xCD, 'h_wipe', 1), ('local.panel.clear', 0xCD, 'h_panel', 0))
+       ('local.wipe.step', 0xCD, 'h_wipe', 1), ('local.panel.clear', 0xCD, 'h_panel', 0),
+       # the pages outside the race
+       ('local.wipe.next', 0xC3, 'h_next', 0), ('local.rise.call', 0xCD, 'h_rise', 0), ('local.menu.lines', 0xCD, 'h_menu', 0),
+       ('local.box.a', 0xCD, 'h_box', 0), ('local.box.b', 0xCD, 'h_box', 0), ('local.bar.on', 0xCD, 'h_bar', 0),
+       ('local.bar.off.a', 0xCD, 'h_unbar', 0), ('local.bar.off.b', 0xCD, 'h_unbar', 0))
 JUMPS = ('local.irq.in', 'local.irq.out')  # jumped to, not called: the game's interrupt stack stays the original's below its pointer too
 LEFT_OUT = ('local.text.a', 'local.text.b', 'local.over.entry')         # sites of the build without the line
 START = S('local.marks.call')           # an update here begins with the marks on the ground: all of the road is worked out
@@ -116,7 +120,7 @@ class Machine(hooklib.NextModel):
         if not self.l2:
             return None
         b = np.concatenate([np.array(self.page(2 * self.nr[0x12] + i), np.int16) for i in range(6)]).reshape(192, 256)
-        b = np.roll(b, -self.nr.get(0x16, 0), 1)
+        b = np.roll(np.roll(b, -self.nr.get(0x16, 0), 1), -self.nr.get(0x17, 0), 0)
         x1, x2, y1, y2 = self.clip
         out = np.full((192, 256), -1, np.int16)
         out[y1:y2 + 1, x1:x2 + 1] = b[y1:y2 + 1, x1:x2 + 1]
@@ -243,7 +247,7 @@ class Card(Machine):
 
 def rest(patch, pages=None):
     """Every page but those of the game. pages: the paintings in memory (picture_pack), None: only the reader's bank."""
-    out = {p: [0xA5] * pp.PAGE for p in range(pp.L2A, pp.LAST + 1)}
+    out = {p: [0xA5] * pp.PAGE for p in list(range(er.HOOK_PAGE, er.HOOK_PAGE + 6)) + list(range(pp.L2A, pp.LAST + 1))}
     out.update({pp.SKY + i: list(b) for i, b in enumerate(pages or ())})
     out[pp.READ] = list(patch.pack[:pp.PAGE])
     return out
@@ -255,12 +259,15 @@ def paintings():
     return pp.picture_pack(pp.folder())
 
 
-def boot(patch, first, card=None, line=0):
-    """The game's first clear of the screen on a machine with this card: the pack read, everything set up. -> the simulator, the machine"""
+def boot(patch, first, card=None, line=0, start=None):
+    """The game's first clear of the screen on a machine with this card: the pack read, everything set up. start: another stack and place that lead
+    there. -> the simulator, the machine"""
     sim = er.machine(er.image(patch, first, patch.code), patched=True)
     n = Card(sim, rest(patch), {NXB: paintings()[0]} if card is None else card, line=line)
     r, m = sim.registers, sim.memory
     r[12], r[14], r[24], r[27], ops, k = 0xFFF0, 0xB2, S('screen.clear'), 2, sim.opcodes, 0      # not-address: I; IM 2, as the game has them
+    if start:
+        r[12], r[24] = start
     while r[24] != S('local.clear.go'):
         if r[24] == 8 and n.nr[0x0A] & 0x10:
             n.esx()
@@ -277,13 +284,15 @@ class Template(object):
 
     def __init__(self, patch, first):
         self.patch, self.first, self.art = patch, bytes(first), paintings()[2]
-        sim, n = boot(patch, first)
+        go = S('local.race.begin')
+        sim, n = boot(patch, first, start=(0xFFF0, go))     # not-address: a stack
         self.on, self.bad, self.booted = sim.memory[patch.syms['v_on']], list(n.bad), {p: bytes(n.page(p)) for p in range(pp.SKY, pp.LAST + 1)}
         self.files = list(n.files)
         self.cleared = not any(sim.memory[S('start.tail'):S('start.tail') + 168])
-        sim.registers[24] = S('local.panel.clear')
         n.slots.pop(5)
         n.__class__ = Machine
+        er.go(sim, (go + 3,), limit=20000000)               # what was on show slides out
+        sim.registers[24] = S('local.panel.clear')
         er.go(sim, (S('local.panel.clear') + 3,), limit=9000000)
         interrupt(sim)
         self.start = sim, n
@@ -297,6 +306,7 @@ class Template(object):
         n = Machine(sim, {k: list(v) for k, v in self.pages.items()}, line=line if line is not None else rng.randrange(312) if rng else 0)
         for k, v in self.state.items():
             setattr(n, k, copy.deepcopy(v))
+        n.copier.st['nr'] = n.nr
         sim.memory[self.patch.syms['v_turn']] = memory[S('local.var.turn')]
         regs = list(sim.registers)              # the panel with the numbers it has by now, as in play
         sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0
@@ -623,8 +633,8 @@ def start_test(tpl):
 def card_test(patch, first, memory, registers):
     """No pack, another game's, a damaged one, one cut short: nothing is painted, the game shows its own picture, all of it the original's."""
     c, good = Counter(), paintings()[0]
-    hurt = bytearray(good)
-    hurt[-100] ^= 1
+    hurt, at = bytearray(good), {k: off for k, off, _, _ in nxb.table(good)}
+    hurt[at[max(k for k in at if k >> 16 == 1)] + 60] ^= 1          # the last of the race's; what comes behind it are the pages (pages_check.pack_test)
     head = bytearray(good)
     head[40] ^= 1
     for what, card in (('no pack', {}), ('a damaged entry', {NXB: bytes(hurt)}), ('a damaged header', {NXB: bytes(head)}), ('a pack cut short', {NXB: good[:len(good) // 2]}),
@@ -824,7 +834,19 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     units = unit_tests(patch, first, states)
     worse = [k for k in units if k.endswith('!')]
     say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
-    caught = negatives(pack, first, states)
+    outside = {}
+    if getattr(paintings()[2], 'outside', None):
+        from . import enduro_racer_pages_check as pc
+        last = er.recorded(rzx_path, None, 1, (0, 1), where=START)[1][-2][1:] if quick is None else states[-1]
+        c, _, numbers = pc.verify(patch, first, last)
+        wrong = [k for k in c if k.endswith('!')]
+        say('Pages     : %s (%d pictures, %d slides, %d packs with something missing; every dot, the game\'s memory; %s)' % ('OK' if not wrong else 'FAILED',
+            c['pages: pictures compared'], c['pages: slides'], c['pages: packs'], ', '.join('%s %s' % (k, v) for n in numbers.values() for k, v in n.items() if 'stack' not in k)))
+        for k in wrong[:12]:
+            say('  %s' % k)
+        worse += wrong
+        outside = pc.negatives(pack, first, last)
+    caught = dict(negatives(pack, first, states), **outside)
     missed = [k for k, v in caught.items() if not v]
     from . import runchecks
     runchecks.negatives(runchecks.RUN, {'painted: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})

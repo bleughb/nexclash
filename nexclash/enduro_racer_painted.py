@@ -9,11 +9,14 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
     skies/s1.png to s5.png     256 x 112, a ring, numbers 96 to 223
     hud/panel.png 256 x 40, thin.png (rows of 32 cells: 0 to 9, A to Z, eight signs, per cent; twice, the second in other colours), big.png (ten digits of 16 x 16),
                     countdown.png (3, 2, 1, each 64 x 80), go.png (128 x 64); one palette, 0, 16 and 32 see-through
+    pages/          the title, the credits, the menu, the names (nexclash/enduro_racer_pages.py); without it these stay the game's own
 Without them the engine builds what it built before.
 
 Codec nxc.enduro-racer-painted-zx0@1:
     kind 0, number 0: a byte, how many pages there are
     kind 1, number n: pages 6 n to 6 n + 5 at most: a u16 length each, then as many ZX0 streams of 8,192 bytes, in the order of memory (PG_SKY on)
+    kind 2, number 0: the pages outside the race, in the same way: their shared art and their pictures (PG_ART on); number 1: the title's picture
+        (Layer 2 itself). A pack without kind 2, and a patch that does not know it, go together: those pages are then the game's own
 """
 import json
 import os
@@ -209,17 +212,28 @@ def picture_pack(paint):
     from . import nxb, nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
     art = Art(paint)
-    pages = art.pages()
+    pages, others = art.pages(), []
+    if os.path.isdir(os.path.join(paint, 'pages')):
+        from . import enduro_racer_pages as pg
+        art.outside = pg.Pages(os.path.join(paint, 'pages'))
+        art.outside.store, title = art.outside.memory(nxc.zx0)
+        others = [(art.outside.store, 'the letters, the credits, the menu, its boxes, the names'), (title, 'the title')]
     with ThreadPoolExecutor(3) as pool:
         s = list(pool.map(nxc.zx0, pages))
+        more = [list(pool.map(nxc.zx0, p)) for p, _ in others]
+    def entry(part):
+        data = struct.pack('<%dH' % len(part), *map(len, part)) + b''.join(part)
+        if len(data) > MAX_ENTRY or max(map(len, part)) > PAGE:
+            raise ValueError('an entry of %d bytes, %d at most' % (len(data), MAX_ENTRY))
+        return data
     e, made = {nxb.key(0, 0): bytes((len(pages),))}, [{'key': nxb.key(0, 0), 'kind': 0, 'number': 0, 'from': ['objects.json'], 'what': 'the number of pages'}]
     for n, i in enumerate(range(0, len(pages), PART)):
         part = s[i:i + PART]
-        data = struct.pack('<%dH' % len(part), *map(len, part)) + b''.join(part)
-        if len(data) > MAX_ENTRY:
-            raise ValueError('an entry of %d bytes, %d at most' % (len(data), MAX_ENTRY))
-        e[nxb.key(1, n)] = data
+        e[nxb.key(1, n)] = entry(part)
         made.append({'key': nxb.key(1, n), 'kind': 1, 'number': n, 'from': ['objects.json', 'road.json', 'skies', 'hud'], 'what': 'pages %d to %d' % (SKY + i, SKY + i + len(part) - 1)})
+    for n, (part, (_, what)) in enumerate(zip(more, others)):
+        e[nxb.key(2, n)] = entry(part)
+        made.append({'key': nxb.key(2, n), 'kind': 2, 'number': n, 'from': ['pages'], 'what': what})
     data, rows = nxb.build(SYSTEM, GAME_ID, FITS, CODEC, e, made)
     return data, rows, art, pages
 

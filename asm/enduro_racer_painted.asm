@@ -54,6 +54,10 @@ ROAD_COST  EQU 20
 SHOW_COST  EQU 43
 GLYPH_COST EQU 14
 ISR_COST   EQU 29
+PAGE_COST  EQU 14
+STEP_T     EQU (146640 + 26954) / 14 - 80       ; a step of the slide in the original, sixteenths of a line: T, and what the screen's memory makes it wait;
+                                                ; less what the interrupts take longer here
+START_T    EQU 8870                             ; what a page's start behind it and its longest sixths take (measured): the last step is shorter by that
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
 MAXTEXT    EQU 48                               ; letters over the view (32)
 MARKS_T    EQU 250                              ; the game's marks: T that do not go by the list
@@ -388,7 +392,7 @@ palette:
         add a,high T_PAL
         ld h,a
         ld l,0
-        ld a,(v_43)
+.at:    ld a,(v_43)
         and 0x04
         ld a,0x50                               ; the first is on show: write the second
         jr z,.w
@@ -413,8 +417,13 @@ pairs:  ld b,0                                  ; 256 colours of two bytes at HL
         ret
 
 ; flip: the new picture on show. In the interrupt routine, so in the frame's edge. AF, BC, HL lost
-flip:   xor a
-        ld (v_flip),a
+flip:   ld hl,v_flip                           ; bit 0 the picture, bit 1 the credits have risen
+        ld a,(hl)
+        ld (hl),0
+        rra
+        jr nc,.rise
+        rra
+        call c,.rise
         ld a,(v_dst)
         ld (v_show),a
         srl a
@@ -437,7 +446,20 @@ flip:   xor a
         ld bc,0x123B
         ld a,2
         out (c),a
-        nextreg 0x15,1                          ; the panel's sprites
+        ld a,(v_page)
+        sub 1
+        sbc a,a
+        and 1                                   ; the panel's sprites: not over a page
+        nextreg 0x15,a
+        ret
+.rise:  ld a,(v_rise)
+        nextreg 0x17,a
+        nextreg 0x1C,1
+        nextreg 0x18,0
+        nextreg 0x18,255
+        ld a,(v_y1)
+        nextreg 0x18,a
+        nextreg 0x18,191
         ret
 
 ; ---- DMA. The program in dm: port A's address, how many, port B's address
@@ -1248,6 +1270,7 @@ h_glyph:
         push af
         push bc
         push de
+        ld (v_de),de
         ld h,a
         ld a,(v_on)
         or a
@@ -1269,7 +1292,13 @@ h_glyph:
         pop af
         ld hl,(g_hl)
         ret
-glyph:  sub 0x20
+glyph:  ld l,a
+        ld a,(v_page)
+        or a
+        ld a,l
+        ld hl,p_char
+        jp nz,far
+        sub 0x20
         ld e,a                                  ; its number: 0 to 9, A to Z, nine signs; 0xFF nothing
         ld a,0xFF
         jr c,.k
@@ -2547,7 +2576,7 @@ h_stage:                                        ; a stage is set up: what was no
         pop hl
         jp SITE_LOCAL_STAGE_ENTRY
 
-; a race begins: CALL h_panel stands for LD HL,0x4000 before the panel is printed. The painted place at once, empty
+; a race begins: CALL h_panel stands for LD HL,0x4000 before the panel is printed
 h_panel: push af
         push bc
         push de
@@ -2555,48 +2584,10 @@ h_panel: push af
         push iy
         ld a,(v_on)
         or a
-        jp z,.out
+        jr z,.out
         SPEED_IN
-        ld a,(v_off)
-        or a
-        call nz,off
-        ld hl,cells                             ; no number in the panel
-        ld de,cells + 1
-        ld bc,32 * 4 - 1
-        ld (hl),0xFF
-        ldir
-        call panel
-        call hlib_pace_open
-        ld hl,roads                             ; no road yet
-        ld de,ROAD
-        ld bc,80 * 256
-.r:     ld (hl),0x40
-        inc hl
-        inc hl
-        ld (hl),0
-        inc hl
-        ld (hl),1
-        dec hl
-        dec hl
-        dec hl
-        add hl,de
-        djnz .r
-        xor a
-        ld (n_note),a
-        ld (n_text),a
-        nextreg 0x54,PG_TAB
-        ld a,0xFF
-        ld (marklist),a
-        ld a,(SITE_LOCAL_VAR_TURN)
-        ld (v_turn),a
-        ld a,1
-        ld (v_quiet),a                          ; and no count
-        call render
-        xor a
-        ld (v_quiet),a
-        inc a
-        ld (v_fresh),a
-        ld (v_flip),a
+        ld hl,p_panel
+        call far
         SPEED_OUT
         xor a
         ld (v_busy),a
@@ -2609,83 +2600,30 @@ h_panel: push af
         ld hl,0x4000                            ; not-address: the instruction this stands in for
         ret
 
-; panel: the 48 patterns of the empty panel, and the sprites in their places
-panel:  ld bc,0x303B
-        xor a
-        out (c),a
-        nextreg 0x54,PG_HUD
-        ld hl,0x8000                            ; not-address: slot 4
-        ld d,48
-.p:     ld bc,0x005B
-        otir
-        ld a,h
-        cp 0xA0                                 ; not-address: slot 4's end
-        jr nz,.q
-        nextreg 0x54,PG_HUD + 1
-        ld h,0x80                               ; not-address: slot 4
-.q:     dec d
-        jr nz,.p
+; far: CALL HL in the reader's page (enduro_racer_pages.asm) at slot 7, on the hooks' own stack. A, BC, DE are handed over
+far:    ld (v_sp),sp
+        ld sp,stack
+        nextreg 0x57,PG_READ
+        call .go
         nextreg 0x54,GAME4
-        ld b,0
-; sprites: the 48 of the panel, B dots further left
-sprites:
-        ld e,b
-        ld bc,0x303B
-        xor a
-        out (c),a
-        ld d,0                                  ; the pattern
-.s:     ld bc,0x0057
-        ld a,d                                  ; x: 32 + 16 * column
-        and 15
-        swapnib
-        add a,32
-        ld l,a
-        ld a,0
-        adc a,a
-        ld h,a
-        ld a,l
-        sub e
-        ld l,a
-        ld a,h
-        sbc a,0
-        ld h,a                                  ; carry: left of everything
-        push af
-        out (c),l
-        ld a,d
-        and 0x30
-        add a,32
-        out (c),a
-        ld a,h
-        and 1
-        out (c),a
-        pop af
-        ld a,d
-        jr c,.no
-        or 0x80
-.no:    out (c),a
-        inc d
-        ld a,d
-        cp 48
-        jr nz,.s
+        nextreg 0x56,GAME6
+        nextreg 0x57,GAME7
+        ld sp,(v_sp)
         ret
+.go:    jp (hl)
 
-h_clear:                                        ; the screen is about to be cleared
+h_clear:                                        ; the screen is about to be pushed out to the left
         push bc
         push de
         push hl
         SPEED_IN
-        ld a,(v_ready)
-        or a
-        call z,setup
-        ld a,(v_off)
-        or a
-        call nz,off
-        ld a,(v_l2)
-        or a
-        ld a,0
-        jr z,.n
-        ld a,32                                 ; the steps to come
-.n:     ld (v_wipe),a
+        ld hl,6                                 ; the way back tells what comes next
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,p_clear
+        call far
         SPEED_OUT
         xor a
         ld (v_busy),a
@@ -2697,56 +2635,140 @@ h_clear:                                        ; the screen is about to be clea
         out (0xFE),a
         jp SITE_LOCAL_CLEAR_GO
 
-; a step of it: CALL h_wipe, NOP stand for LD IX,0xFE00. The picture goes a step behind the screen, so nothing of the game's own shows beside it,
-; and is off a moment after the last step
+; a step of it: CALL h_wipe, NOP stand for LD IX,0xFE00
 h_wipe: ld ix,ROWS
         push af
-        ld a,(v_wipe)
+        ld a,(v_on)
         or a
         jr z,.out
-        dec a
         push bc
         push de
         push hl
+        ld hl,p_wipe
+        call slide
+        pop hl
+        pop de
+        pop bc
+.out:   pop af
+        ret
+; and its end: JP h_next stands for DEC A, JR NZ
+h_next: dec a
+        jp nz,SITE_LOCAL_WIPE_LOOP
         push af
+        ld a,(v_on)
+        or a
+        jr z,h_wipe.out
+        push bc
+        push de
+        push hl
+        ld a,(v_next)
+        or a
+        ld hl,START_T
+        call nz,hlib_debt_add
+        call stepped
         SPEED_IN
-        pop af
-        ld (v_wipe),a
-        jr nz,.on
-        ld hl,v_off                             ; frames: a step takes two
-        ld (hl),4
-.on:    cpl                                     ; 31 - A: how many steps the screen has gone
-        add a,32
-        add a,a
-        add a,a
-        add a,a
-        nextreg 0x16,a
-        ld e,a
-        nextreg 0x1C,1
-        nextreg 0x18,0
-        ld a,255
-        sub e
-        nextreg 0x18,a
-        nextreg 0x18,0
-        nextreg 0x18,191
-        ld b,e
-        call sprites
+        ld hl,p_start
+        call far
         SPEED_OUT
         xor a
         ld (v_busy),a
         pop hl
         pop de
         pop bc
-.out:   pop af
+        jr h_wipe.out
+; slide: FAR HL, then the game's own part of the step at 28 MHz too. The time the original takes for it is waited out at the next one, so a page can
+; be unpacked in between
+slide:  push hl
+        call stepped
+        SPEED_IN
+        ld a,1
+        ld (v_win),a
+        call hlib_pace_open
+        pop hl
+        call far
+        jp hlib_pace_tick
+stepped: ld a,(v_win)
+        or a
+        ret z
+        xor a
+        ld (v_win),a
+        call hlib_pace_tick
+        SPEED_OUT
+        ld hl,STEP_T
+        ld a,(v_speed)
+        call hlib_pace_wait
+        xor a
+        ld (v_busy),a
         ret
+debts:  call hlib_debt_close
+        SPEED_OUT
+        xor a
+        ld (v_busy),a
+        ret
+
+; ---- the pages outside the race (enduro_racer_pages.asm)
+; pages: FAR HL when one is on show. BC and DE are handed over in V_BC, V_DE; all registers kept but HL
+page:   push af
+        push bc
+        push de
+        ld a,(v_page)
+        or a
+        jr z,.out
+        ld (v_bc),bc
+        ld (v_de),de
+        push hl
+        SPEED_IN
+        call hlib_debt_open
+        pop hl
+        call far
+        ld a,PAGE_COST
+        call debts
+.out:   pop de
+        pop bc
+        pop af
+        ret
+h_menu: ld hl,p_menu                            ; CALL h_menu stands for LD HL,0x5880: all lines are printed again
+        call page
+        ld hl,0x5880                            ; not-address: the instruction this stands in for
+        ret
+h_box:  push hl                                 ; for CALL 83C5: a box
+        ld hl,p_box
+        call page
+        pop hl
+        jp SITE_LOCAL_BOX_ENTRY
+h_bar:  push hl                                 ; for CALL 865E: the bar behind a line
+        ld hl,p_bar
+        call page
+        pop hl
+        jp SITE_LOCAL_BAR_ENTRY
+h_unbar: push hl                                ; for CALL 8658: away with it
+        push de
+        push bc
+        ld bc,(SITE_LOCAL_BAR_PLACE)
+        ld de,(SITE_LOCAL_BAR_SIZE)
+        ld hl,p_unbar
+        call page
+        pop bc
+        pop de
+        pop hl
+        jp SITE_LOCAL_BAR_AWAY
+h_rise: call SITE_LOCAL_RISE_ENTRY              ; for CALL 84B2: the credits, a dot up
+        push hl
+        ld hl,p_rise
+        call page
+        pop hl
+        ret
+
 ; off: Layer 2 and the panel's sprites off. AF, BC lost
 off:    ld bc,0x123B
         xor a
         ld (v_off),a
         ld (v_l2),a
+        ld (v_y1),a
         out (c),a
         nextreg 0x15,a
         nextreg 0x16,a
+        nextreg 0x17,a
         nextreg 0x1C,1
         nextreg 0x18,a
         nextreg 0x18,255
@@ -2776,56 +2798,6 @@ HLIB_PACE_NL EQU 312
 HLIB_V_PACE  EQU v_pace
         INCLUDE "lib/hlib_iff.asm"
         INCLUDE "lib/hlib_pace.asm"
-
-; ---- once, at the game's first clear of the screen: everything from the card
-setup:  push ix
-        ld a,1
-        ld (v_ready),a
-        ld hl,SITE_START_TAIL                   ; where the start-up code stood: zeros again
-        ld de,SITE_START_TAIL + 1
-        ld bc,168 - 1
-        ld (hl),0
-        ldir
-        ld (v_sp),sp                            ; the pack's reader takes slot 7
-        ld sp,stack
-        nextreg 0x57,PG_READ
-        call PACKRUN
-        ld a,(j_ok)
-        ld (v_on),a
-        nextreg 0x57,GAME7
-        ld sp,(v_sp)
-        or a
-        jr z,.out
-        nextreg 0x54,PG_TAB
-        nextreg 0x43,0x20                       ; the sprites' first palette
-        nextreg 0x40,0
-        ld hl,T_SPR
-        call pairs
-        nextreg 0x54,GAME4
-        nextreg 0x43,0
-        nextreg 0x4B,0                          ; the see-through number
-        ld bc,0x303B                            ; no sprite from before
-        xor a
-        out (c),a
-        ld h,2                                  ; 128 of 4 bytes
-        ld bc,0x0057
-.sp:    out (c),a
-        djnz .sp
-        dec h
-        jr nz,.sp
-        ld bc,0x243B                            ; the interrupt's line: 248, at 60 Hz 224
-        ld a,5
-        out (c),a
-        inc b
-        in a,(c)
-        and 4
-        jr z,.out
-        ld a,222
-        ld (guard_a + 1),a
-        ld a,220
-        ld (guard_b + 1),a
-.out:   pop ix
-        ret
 
 codes:  db 0xFF,40,39,0xFF,0xFF,0xFF,0xFF,38,0xFF,0xFF,0xFF,0xFF,36,42,35,0xFF  ; space ! " ' , - .
         db 0,1,2,3,4,5,6,7,8,9,37,0xFF,0xFF,43,0xFF,41                          ; 0 to 9 : = ?
@@ -2868,6 +2840,15 @@ v_quiet: db 0
 v_wipe:  db 0
 v_off:   db 0                                   ; frames until the picture that was pushed out goes off
 v_sp:    dw 0
+v_art:   db 0                                   ; the pages outside the race are in memory
+v_page:  db 0                                   ; the one on show: 1 the credits, 2 the menu, 3 the names; 0 none, or a race
+v_next:  db 0                                   ; the one that comes behind the slide
+v_jobs:  db 0                                   ; sixths of it that are not unpacked yet
+v_win:   db 0                                   ; the clock runs for a step of the slide
+v_y1:    db 0                                   ; the first row of Layer 2 on show
+v_rise:  db 0                                   ; and which row of the picture is at the top
+v_bc:    dw 0
+v_de:    dw 0
 g_hl:    dw 0
 g_d:     db 0
 g_page:  db 0
@@ -2943,7 +2924,7 @@ page_end:
         ASSERT page_end <= 0x4000               ; not-address: one page
         DISPLAY "painted hooks' page ends at ",/H,page_end
 
-        INCLUDE "enduro_racer_pack.asm"
+        INCLUDE "enduro_racer_pack.asm"         ; and enduro_racer_pages.asm in it
 
         MMU 1,PG_HOOK
         SAVEBIN "enduro_racer_painted.bin",hooks_org,page_end - hooks_org

@@ -35,6 +35,7 @@ job:    xor a
         ld (j_ok),a
         call nxb_avail
         ret c
+        call j_art
         ld hl,0                                 ; kind 0: how many pages, a byte
         ld b,h
         ld c,l
@@ -253,6 +254,7 @@ lengths: ld ix,j_lens
         ret
 
         INCLUDE "lib/dzx0.inc"
+        INCLUDE "enduro_racer_pages.asm"
 pack_end:
         ASSERT pack_end <= 0xFF40               ; not-address: the reader's stack
         DISPLAY "the pack's reader ends at ",/H,pack_end
