@@ -645,7 +645,8 @@ class Rig:
                 setattr(self.nm, k, copy.deepcopy(getattr(like.nm, k)))
             self.page[:] = like.page                    # (the set-up writes the balls' patterns into it)
         self.psite = {a + k: b for a, old, new in patch.sites for k, b in enumerate(new)}
-        self.model, self.worn, self.own, self.passes, self.due = Model(), set(), lookcheck.Own(), spritecheck.Passes(), None
+        self.model, self.worn, self.own, self.passes = Model(), set(), lookcheck.Own(), spritecheck.Passes()
+        self.due, self.pending = None, False
 
     def run(self, get, regs, pc, stops, sp, speed=None, at=None, line=None):
         from . import simpool
@@ -778,11 +779,16 @@ def seen(get, want):
 
 
 def on_stage(rig):
-    """The Next's own sprites, not the model's, for the figures of the finished pass: the hook at the loop's top moves them, right after the
-    picture; a figure under the beam a hook later."""
-    if rig.due and not rig.waiting():
-        (frame, due), rig.due, real = rig.due, None, rig.shown()
-        rig.passes.add(frame, [i for i, _, _ in due], [i for i, pal, area in due if any(q in real and real[q] & 0xF0 == pal for q in area)])
+    """The Next's own sprites, not the model's, for the figures of the finished pass: looked for when the picture is finished and behind every hook
+    until none waits for the beam (the hook at the loop's top moves them right after the picture, those under the beam come a hook later)."""
+    if rig.due:
+        frame, due, there = rig.due
+        real = rig.shown()
+        there |= {i for i, pal, area in due if i not in there and any(q in real and real[q] & 0xF0 == pal for q in area)}
+        if there >= {i for i, _, _ in due} or rig.pending and not rig.waiting():
+            rig.passes.add(frame, [i for i, _, _ in due], sorted(there))
+            rig.due = None
+        rig.pending = True
 
 
 def _sprites(rig, kind, get, c):
@@ -942,7 +948,10 @@ def look(rig, oview, mem, c, frame=0):
         c['figure dots under the outline of a figure in front'] += len((ring & ringed - later) & o & set().union(*(
             masks[j] for j in want if j < i)))
         later |= masks[i] | ring & ringed
-    rig.due = (frame, due)
+    if rig.due:                                       # figures that no hook brought: told
+        rig.passes.add(rig.due[0], [i for i, _, _ in rig.due[1]], sorted(rig.due[2]))
+    rig.due, rig.pending = (frame, due, set()), False
+    on_stage(rig)
     for i in sorted(want):
         for k, x, y in places(rig.patch, i, want[i]):
             here = {(x + u, y + v) for u, v in art.mask[k]}
