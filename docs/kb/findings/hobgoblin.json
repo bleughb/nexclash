@@ -1,0 +1,49 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/hobgoblin.md Lessons L113",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "wait/pace targets from assumed contention, line rounding, interrupt-counted passes, simulator free time (brian, hobgoblin, nether, nosferatu, robocop_2)",
+   "state": "counted",
+   "evidence": "games/hobgoblin.md Lessons L111",
+   "cause": "timing taken from simulator or estimate, not measured in emulator",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "outline differs per picture; lying/moved pictures differ from file or table; black hand in one moved tile",
+   "state": "counted",
+   "evidence": "games/hobgoblin.md Lessons L109",
+   "cause": "design read pictures from one table/file",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "hero dark white because scenery shares colour (hobgoblin 1.0 to 1.1); underground bright white read wrong",
+   "state": "counted",
+   "evidence": "games/hobgoblin.md Lessons L108",
+   "cause": "own colour dropped / byte not read",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the first build read the slot number after popping it (sprite numbers 61, 10, 11 and toggle writes past the table, memory differs at 0x6442). The whole-recording event checker found it at event 1.",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "what": "closing a game kept the old Stage line \"one counted check failed\"",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "B1 left R unkept because the game never reads R; B2's divergence check compares R at every hook return and failed the first check (attempt 1, 376 hook side effects). Fixed with rin / rout (constant delta 120). Warning sign: the notes said 'R is not kept'.",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "running the ROM's IM 1 handler at once from inside the hook (RST 0x38 with the ROM switched back) kept every interrupt but lost its M1s from R (the exit sets R absolutely): the free divergence run parked as unknown at the one interrupt that came inside a hook (R 0x10 against 0x17). Fixed by the pending flag and the run at the exit (s_pend).",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "plain and sprite build stopped in the simulator at the first BEEPER call (0x03C5) once the boot model held the Next's ROM. Cured by Sinclair's ROM in every build.",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "fixed sprite numbers per figure type and calling site (XOR pair lowest, 32 x 16 highest); fixed sprite numbers failed the depth check in the first whole-recording run (first at event 324, a 16 x 16 figure behind one drawn earlier), because the 16 x 16 and 32 x 16 figures are drawn in either order. Cost: one build. Warning sign: the probe showed per-frame draw orders \"X A\" and \"B C\" both ",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "SPRITE-BUDGET",
+   "what": "one sprite slot per calling site. The man has one record and ten callers, so old men stood beside him in every room, and the lander over the bonus text. The verify had passed because a model with the same slot rule passes. Found by asking the original's screen at the frames' ends whether each figure's ink is still there; that look is part of the verify now.",
+   "state": "counted",
+   "evidence": "games/jasons_gem.md Lessons",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  }
+ ]
+}

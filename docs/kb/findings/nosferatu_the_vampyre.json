@@ -1,0 +1,103 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L124",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "wait/pace targets from assumed contention, line rounding, interrupt-counted passes, simulator free time (brian, hobgoblin, nether, nosferatu, robocop_2)",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L126",
+   "cause": "timing taken from simulator or estimate, not measured in emulator",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "sprites written while beam is in the picture: border assumed after HALT; before copy; room colour wipe (gyroscope, impossaball, nosferatu 14 of 53 room changes)",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L131",
+   "cause": "beam position assumed; check at hook return never sees beam",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "figures told apart by kind/number: 102 of 337 moments missing figures; picture numbers differ per scene (nosferatu, operation_wolf)",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L120",
+   "cause": "kind byte changes meaning",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "part-1 lists do not see unpushed builds in batch clones (engine at 780101c8)",
+   "state": "counted",
+   "cause": "lists do not read batch clones",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "1 counted attempt lost to own unit cases",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Friction L136",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases asked wrong point after switch moved",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L130",
+   "cause": "changed verify code not rerun by hand",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "planned hook at every node not needed",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L125",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "pace wait counted 57 lines twice (1 in 64)",
+   "state": "counted",
+   "evidence": "games/nosferatu_the_vampyre.md Lessons L128",
+   "cause": "race between two writes",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,393 @@
+{
+ "game": "UFO: Enemy Unknown (1995)(TR-DOS disk, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.loader.store",
+   "addr": "0x82F5",
+   "bytes": "c9378a187f0e3fca21dd4093cd2fc321dda43ec9e1d1c1000031784093cd3f3321dd01165cc32240f02140f273edc5d5e5c9b7ca102400405bcd14011e063811fe7b1cdd1843282ddd06287fe640c8c2e1c1e1dd77cb40dacd40f8cd4089cd7b5f0ee5ddc5e5032edd405bcd005cc232c33ef33d2fc3e5dd3ef521dd04182a5321dd0a18209021dd017f01c5407c01c9f3408fcd4089cd1f0e183e4089cd7f0e1fa77a4089cdff0ea7cb022842cb3c3ec9afc8102400405bcd14011e063811fe7b1c08e1c1de18084109cae1c12ddd770b28e1ddbe085cd621f3407ccd4089cd7b5f0ee5ddc5e5042edd085cd63a405bcdf3",
+   "note": "the sector reader of the loader, 0x4019-0x410A, last byte first (0xBF0A copies 0xC3FF down to 0x4000 up). Patched: the reader from memory",
+   "bank": 0
+  },
+  {
+   "name": "local.loader.table",
+   "addr": "0x82BF",
+   "bytes": "6204600a5d0e5c065b06590056045502530e5206510450004c004800440c400c3d083a023700330a310a2e0a2c082a0c270632073002",
+   "note": "the loader's table 0x410B-0x4140, last byte first: sector and logical track of the blocks 0-26",
+   "bank": 0
+  },
+  {
+   "name": "local.reader.main",
+   "kind": "value",
+   "value": "0x4019",
+   "note": "where the reader runs: B sectors from track D, sector E (1-16) to HL"
+  },
+  {
+   "name": "local.reader.end",
+   "kind": "value",
+   "value": "0x410B",
+   "note": "behind the reader: the table of blocks"
+  },
+  {
+   "name": "local.save.main",
+   "addr": "0xAE86",
+   "bytes": "cdb369cd2b693e03cd22692100c11147710609c501c700edb001390009c110f31180703e06cd226901ff06dd2167eb681add860012856f13dd230b79b020f17d12110a000607218070cd19ae38fbc3b369",
+   "note": "the save: puts the record together (over game code at 0x7147), adds the key, writes 7 sectors at track 0, sector 10. Patched: built in the screen, to the card"
+  },
+  {
+   "name": "local.load.home",
+   "addr": "0xAEDA",
+   "bytes": "cd72af210040",
+   "note": "CALL 0xAF72: the drive to track 0. Patched: nothing"
+  },
+  {
+   "name": "local.load.read",
+   "addr": "0xAEDD",
+   "bytes": "210040110a000607c50601cd255d38fb25c110f4",
+   "note": "the load: 7 sectors to 0x4000. Patched: from the card"
+  },
+  {
+   "name": "local.load.rest",
+   "kind": "value",
+   "value": "0xAEF1",
+   "note": "the load goes on: takes the key off, checks the sum, puts the record back"
+  },
+  {
+   "name": "local.save.prompt",
+   "addr": "0xB611",
+   "bytes": "cd616ddd2196b6cdd979cd09ad01febfed48cb4120f7",
+   "note": "the box \"insert the disk\", waits for ENTER. Patched: JR over it; the build's piece behind the JR"
+  },
+  {
+   "name": "local.after",
+   "addr": "0xB62A",
+   "bytes": "cd9665dd210000cd04ae",
+   "note": "behind a save: CALL 0x6596, then a jump to the disk system's start: the game ends. Patched: JP to the build's piece in the place of the box; the game goes on"
+  },
+  {
+   "name": "local.load.prompt",
+   "addr": "0xB5F8",
+   "bytes": "dd219ab6cdd97901febfed40cb4020f7c3d7ae",
+   "note": "the box \"insert the disk\", waits for ENTER, JP 0xAED7. Patched: JP 0xAED7"
+  },
+  {
+   "name": "local.load.main",
+   "kind": "value",
+   "value": "0xAED7",
+   "note": "the load"
+  },
+  {
+   "name": "local.disk2.prompt",
+   "addr": "0xACDB",
+   "bytes": "cd84bdcda9bf",
+   "note": "CALL 0xBD84: the box \"insert disk 2\", waits for ENTER. Patched: CALL 0x69B3, with which it ends"
+  },
+  {
+   "name": "local.blank",
+   "kind": "value",
+   "value": "0x69B3",
+   "note": "the screen of bank 5 black on black; keeps the carry"
+  },
+  {
+   "name": "local.page.own",
+   "kind": "value",
+   "value": "0x6917",
+   "note": "the bank of the game's own copy of 7FFD (0x6649) to 0xC000; keeps the carry"
+  },
+  {
+   "name": "local.page.main",
+   "kind": "value",
+   "value": "0x6922",
+   "note": "bank A to 0xC000"
+  },
+  {
+   "name": "local.state",
+   "kind": "value",
+   "value": "0x7080",
+   "note": "the first 0xC7 bytes of a saved game"
+  },
+  {
+   "name": "local.tables",
+   "kind": "value",
+   "value": "0xC100",
+   "note": "the rest: 9 x 0xC7 bytes, 256 apart (bank 3)"
+  },
+  {
+   "name": "local.key",
+   "kind": "value",
+   "value": "0xEB67",
+   "note": "0x6FF bytes added to the record (bank 6)"
+  },
+  {
+   "name": "local.world",
+   "kind": "value",
+   "value": "0xB404",
+   "note": "the world map's loop; sets its own stack"
+  },
+  {
+   "name": "local.tile.full",
+   "addr": "0x6715",
+   "bytes": "1a13b64f1a13a977231a13b64f1a13a9773e1f856f30012410e6",
+   "note": "a tile drawn in front, both columns: B lines from DE to HL. Patched"
+  },
+  {
+   "name": "local.exit.tile.full",
+   "kind": "value",
+   "value": "0x672F",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.tile.left",
+   "addr": "0x6738",
+   "bytes": "1a13b64f1a13a97713133e20856f30012410ed",
+   "note": "the same, its left column. Patched"
+  },
+  {
+   "name": "local.exit.tile.left",
+   "kind": "value",
+   "value": "0x674B",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.tile.right",
+   "addr": "0x6754",
+   "bytes": "13131a13b64f1a13a9773e20856f30012410ed",
+   "note": "the same, its right column. Patched"
+  },
+  {
+   "name": "local.exit.tile.right",
+   "kind": "value",
+   "value": "0x6767",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.figure.plot",
+   "addr": "0x8A88",
+   "bytes": "0618e1cd133d",
+   "note": "a figure of 16 x 24 dots, mask and picture byte by turns, from DE; its place is on the stack. Patched"
+  },
+  {
+   "name": "local.exit.figure.plot",
+   "kind": "value",
+   "value": "0x8A9A",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.view.restore",
+   "addr": "0x8D8A",
+   "bytes": "af32898d1100442100dbcd2069010010edb0",
+   "note": "the clean view comes back: a pass begins. Patched"
+  },
+  {
+   "name": "local.exit.view.restore",
+   "kind": "value",
+   "value": "0x8D9C",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.copy.wide",
+   "addr": "0x682A",
+   "bytes": "0608d5c5d513132323011c00edb023231313d114c110ecd13e20835f0d20e1",
+   "note": "the view to the screen, C character rows of 28 bytes. Patched"
+  },
+  {
+   "name": "local.exit.copy.wide",
+   "kind": "value",
+   "value": "0x6849",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.copy.small",
+   "addr": "0x694F",
+   "bytes": "0608d5c5d5011600edb0010a0009eb09ebd114c110edd13e20835f0d20e2",
+   "note": "the small view, 22 bytes a line. Patched"
+  },
+  {
+   "name": "local.exit.copy.small",
+   "kind": "value",
+   "value": "0x696D",
+   "note": "where it goes on"
+  },
+  {
+   "name": "local.layer2.off",
+   "addr": "0x692B",
+   "bytes": "3a4966cb9f",
+   "note": "the other screen is shown. Patched"
+  },
+  {
+   "name": "local.scan.start",
+   "addr": "0xA47D",
+   "bytes": "22f86dfd2141",
+   "note": "the scan map begins: 28 x 16 cells over the whole view. Patched"
+  },
+  {
+   "name": "local.box.pause",
+   "addr": "0xA52A",
+   "bytes": "cd2069cd6b6d",
+   "note": "the pause box over the view. Patched"
+  },
+  {
+   "name": "local.box.leave",
+   "addr": "0xA55B",
+   "bytes": "cd6b6d3e2fcd",
+   "note": "the box that asks to leave the battle. Patched"
+  },
+  {
+   "name": "local.cursor.draw",
+   "addr": "0x8718",
+   "bytes": "117886018186",
+   "note": "the cursor over the view; HL = its cell. Patched"
+  },
+  {
+   "name": "local.cursor.rest",
+   "addr": "0x8697",
+   "bytes": "11788606081a",
+   "note": "what stood under it comes back. Patched"
+  },
+  {
+   "name": "local.entries",
+   "kind": "value",
+   "value": "0x3882",
+   "note": "the hooks' entries: unused bytes of ROM 1"
+  },
+  {
+   "name": "local.room.end",
+   "kind": "value",
+   "value": "0x3D00",
+   "note": "behind them: the letters"
+  },
+  {
+   "name": "local.figure.call",
+   "kind": "value",
+   "value": "0x8A8C",
+   "note": "the shift routine of this figure (self-modified)"
+  },
+  {
+   "name": "local.figure.shift0",
+   "kind": "value",
+   "value": "0x8B01",
+   "note": "shift by 0 dots"
+  },
+  {
+   "name": "local.figure.shift2",
+   "kind": "value",
+   "value": "0x8AC1",
+   "note": "by 2"
+  },
+  {
+   "name": "local.figure.shift4",
+   "kind": "value",
+   "value": "0x8A9D",
+   "note": "by 4"
+  },
+  {
+   "name": "local.figure.shift6",
+   "kind": "value",
+   "value": "0x8AE1",
+   "note": "by 6"
+  },
+  {
+   "name": "local.pictures.walks",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "63 pictures in bank 1"
+  },
+  {
+   "name": "local.pictures.more",
+   "kind": "value",
+   "value": "0xE820",
+   "note": "63 in bank 6"
+  },
+  {
+   "name": "local.pictures.blast",
+   "kind": "value",
+   "value": "0xFB00",
+   "note": "8 blasts in bank 3"
+  },
+  {
+   "name": "local.view.changed",
+   "kind": "value",
+   "value": "0x8D89",
+   "note": "the clean view must be kept anew"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0x4400",
+   "note": "the view is composed here: 128 lines of 32 bytes"
+  },
+  {
+   "name": "local.clean.view",
+   "kind": "value",
+   "value": "0xDB00",
+   "note": "the clean view, bank 7"
+  },
+  {
+   "name": "local.page.view",
+   "kind": "value",
+   "value": "0x6920",
+   "note": "bank 7 at 0xC000"
+  },
+  {
+   "name": "local.filled.message",
+   "kind": "value",
+   "value": "0x69B2",
+   "note": "who asks for a copy of a view filled with a pattern"
+  },
+  {
+   "name": "local.filled.other",
+   "kind": "value",
+   "value": "0xA431",
+   "note": "the same, at a change of the view's size"
+  },
+  {
+   "name": "local.scan.place",
+   "kind": "value",
+   "value": "0x6DF8",
+   "note": "the map's first place"
+  },
+  {
+   "name": "local.box.clear",
+   "kind": "value",
+   "value": "0x6D6B",
+   "note": "clears the message line"
+  },
+  {
+   "name": "local.shadow",
+   "kind": "value",
+   "value": "0x6649",
+   "note": "what the game last sent to port 0x7FFD"
+  },
+  {
+   "name": "local.cursor.saved",
+   "kind": "value",
+   "value": "0x8678",
+   "note": "the 8 bytes under the cursor"
+  },
+  {
+   "name": "local.battle.pass",
+   "kind": "value",
+   "value": "0x8E01",
+   "note": "run once a pass of the battle, before the view is drawn"
+  }
+ ],
+ "disks": [
+  {
+   "name": "UFO: Enemy Unknown, TR-DOS disk (2 menus, files boot and ufo_data)",
+   "parts": [
+    [
+     630,
+     1008
+    ]
+   ],
+   "md5": "388e85536ec7143ef4ee4ce6e9a30c67",
+   "start": {
+    "machine": "128",
+    "keys": "150:4/20 620:1/20",
+    "pc": "0xB5EF"
+   }
+  }
+ ]
+}

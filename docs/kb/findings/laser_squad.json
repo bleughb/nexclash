@@ -1,0 +1,73 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a solid sprite in front of a tile hides what the game XORs over that tile (sparks over standing and lying soldiers, 24,000 pixels in the recording); no check compared the picture between two draws of a tile. Worked: a trace of every pixel plot against the cells that hold a figure, then a hook that takes the sprite away under a spark; the tile below has the same colour, so nothing changes",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "the converter's 128K tail just below SP (0x5DEE) held 2 bytes read first; worked: a read-before-write scan over the whole recording gave the deep stack 0x5DA3 (patch.tail_addr).",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "fatal": true,
+   "what": "the first intake took the start state and the recording of another entry (a packed copy of the game) for the original's, because they lay under its name. The early sign: banks 1, 3, 4, 6 and 7 full of data in a game of the 48K era. Worked: the recording kept its use, its start memory replaced by the original's (62 bytes) and replayed to the same memory.",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "wrong start file or recording, or recording dropped",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the first design knew the soldiers by scenario 2's tile numbers and made the patterns once from it; each of the seven scenarios has other tiles, other numbers and other colours. The recording never leaves scenario 2, so every check passed. Worked: the figure set, the patterns and the colour read from the game's own unit tables per scenario; all seven then compared hook by hook in scripte",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "the setup sent the patterns from one mapped 8K page, so pattern 64 and up came from the next slot's memory; the replay model takes the patterns from the build's list, not from the upload. Worked: two pages sent one after the other, checked in an emulator with a soldier of a high pattern number.",
+   "state": "counted",
+   "evidence": "games/laser_squad.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  }
+ ]
+}

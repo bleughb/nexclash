@@ -1,0 +1,106 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "unpark reset the attempt counter / hand-stopped check left runner waiting, 1 attempt lost",
+   "state": "counted",
+   "evidence": "games/bounder.md Friction L115",
+   "cause": "runner state",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "ground drawn by figure plotter made sprite without outline",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L107",
+   "cause": "ground treated as figure",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look picture of ORIGINAL taken mid-copy, 87% scenery",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L108",
+   "cause": "fixed frame moment on slow copy",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "planned to skip plots; save-under makes plots-then-undo cheaper",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L102",
+   "cause": "missed restore right after copy",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "empty restore record wrote 96 bytes over hook page at slot 0",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L103",
+   "cause": "original writes to ROM",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "12 of 7000 copies differ in F' (LDI flags)",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L109",
+   "cause": "undocumented flag bits",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "fatal": true,
+   "what": "hook entry also called from options menu with interrupts on, page at slot 0; wild write 0xB892",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L104",
+   "cause": "callers outside play not read; recording menu had DI",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/bounder.md Friction L116",
+   "cause": "missing later-level pictures",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "no player box in scrolling one-colour view",
+   "state": "counted",
+   "evidence": "games/bounder.md Lessons L99",
+   "cause": "tool cannot separate scenery",
+   "despite": "none"
+  }
+ ]
+}

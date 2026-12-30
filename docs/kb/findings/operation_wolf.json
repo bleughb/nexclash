@@ -1,0 +1,132 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail/hook place on title picture, tune, menu text, key-definition code, loaded-and-read bytes (gauntlet3, gyroscope, impossaball, operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Lessons L163",
+   "cause": "untouched in the looked-at window or front end only; bytes not looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "paint assumes one sprite set a figure (272 FAULT)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "proof reads a buffer window as linear lines only",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "proof has one \"shown\" test by address",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "by_picture keyed by CPU address only",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "designsim.STOPS is global: a model's in_play empties the replay's stops",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "exits has one register list for all places (EXX)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "thin crosshair counted as double outline; mask black edge called inside so No-outline option did nothing (operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Lessons L169",
+   "cause": "outline rule; no replay sees paint option",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Friction L173",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "figures told apart by kind/number: 102 of 337 moments missing figures; picture numbers differ per scene (nosferatu, operation_wolf)",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Lessons L161",
+   "cause": "kind byte changes meaning",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "turned/large figures' own extra time made passes late (gauntlet3, operation_wolf, saboteur)",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Lessons L166",
+   "cause": "one wait number / average not per pass",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start key pressed too early / keys never reached play",
+   "state": "counted",
+   "evidence": "games/operation_wolf.md Friction L173",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -502,6 +502,7 @@ class Design:
                 raise Bad('draws[%d] lacks %s' % (i, ', '.join(lack)))
             d = types.SimpleNamespace(when=expression(q.get('when', 1)), mirror=expression(q.get('mirror', 0)), **{k: expression(q[k]) for k in ('x', 'y', 'picture')})
             size = [expression(q[k]) if k in q else None for k in ('dots', 'lines')]
+            d.lines = size[1]
             at = num(q['at'])
             self.draw_at[at].append(d)
 

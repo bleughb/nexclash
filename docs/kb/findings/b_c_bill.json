@@ -1,0 +1,128 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L117",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "B1/B2 build fixes: start tail place, table room, RLE return, rom path, walker reads below SP, code overflow",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L106",
+   "cause": "various build faults",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "fatal": true,
+   "what": "sprite placement past id 127 at frame 13041",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L110",
+   "cause": "pool bound missing",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "full XOR figure table blamed on other writers",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Lessons L87",
+   "cause": "plots from interrupts inside hook span skipped by verifier; table too small; entry without shape",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "verify of a HALTing learning event never ended",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L113",
+   "cause": "unit start state",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "AF' changed by hook",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Lessons L99",
+   "cause": "verifier compares AF'",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "fatal": true,
+   "what": "hook call to game step popped hook return",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Lessons L88",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "bcbill pace 0.81-0.85: speed switch cost, table room, debt cap, window overhead",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Lessons L89",
+   "cause": "hook overhead on 40 T routine",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "record sprite MD5 not restamped before check (1 counted attempt)",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L110",
+   "cause": "order of work",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "unpark reset the attempt counter / hand-stopped check left runner waiting, 1 attempt lost",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L112",
+   "cause": "runner state",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand scripts: caller/frame-bucket census, reader census, plot box per call, dry run does not say which screen, pace gives one ratio (hyper_sports, bcbill, mikie)",
+   "state": "counted",
+   "evidence": "games/b_c_bill.md Friction L119",
+   "cause": "missing command",
+   "despite": "none"
+  }
+ ]
+}

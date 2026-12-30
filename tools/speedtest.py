@@ -391,7 +391,7 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
     whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
     others = None
     while True:
-        rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
+        rows = go('idle', orig, dict({k: v for k, v in prof.items() if k not in ('first', 'tap')}, update_holds=[]), [])[0]
         first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
         if note == 'given' or len(rows) - first + 1 >= 20 and bursts(rows[first - 1:])[0] <= BURST or others is None and len(rows) - first + 1 < 20:
             break
@@ -404,7 +404,7 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
     most = len(rows) + n // 2 + 50                          # updates: more than the frames of a run hold
     pic = lambda tag, u, ext='png': os.path.join(out, tag, 'u%05d.%s' % (u, ext))
     take = lambda tag: {u: scene(pic(tag, u)) for u in at if os.path.isfile(pic(tag, u))}
-    go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), at, most=most)
+    go('idle', orig, dict({k: v for k, v in prof.items() if k not in ('first', 'tap')}, update_holds=[]), at, most=most)
     idle, runs = take('idle'), []
     for seed in range(1, SEEDS + 1):
         keyed = dict(prof, update_holds=[[t + first, ks, h] for t, ks, h in J.schedule(prof, most, seed, unit='update')])

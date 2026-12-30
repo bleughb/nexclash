@@ -1,0 +1,72 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the shadow's dots were thinned while they were being counted, so a turned picture got another look than its mirror image; counting first and thinning after cured it. The dot-for-dot layer check showed it in the first 105 frames.",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "13 of 7,560 views differed because two made-up interrupts fell into each other, which a machine cannot do (a frame lies between them): the handler keeps one bank only. The original's own picture was wrong too: the sign to look at the test first.",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "a creature far outside the view (its place kept in cells, up to 127 away) would come in again at the other side, because a sprite's place is 9 bits; such tiles are left out now and the unit cases hold two such places.",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "x read as a signed place gave whole figures at the left edge; the original drops every strip left of column 0. Only the whole recording showed it (232 of 7,560 pictures).",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "the design put the hook's pages into slots 0 and 1 with interrupts on and missed that the handler's 7FFD write takes them away; found at B1 before the first run by reading the handler.",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "the code comparison dropped the person's recording for 2 bytes the game writes itself (0x6153 operand, 0xA0A9 frame count); cost one survey run of about 25 minutes; `refs` shows the writers.",
+   "state": "counted",
+   "evidence": "games/barbarian_ii_the_dungeon_of_drax.md Lessons",
+   "cause": "wrong start file or recording, or recording dropped",
+   "despite": "check"
+  }
+ ]
+}
