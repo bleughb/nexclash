@@ -37,6 +37,7 @@ SAMPLES = 200               # arrivals measured at each site
 SECONDS = 240               # the measuring replay stops after this (what was measured is reported)
 RUN_LIMIT = 150000          # instructions one hooked routine may run
 WATCH_LIMIT = 20000         # instructions a changed register is followed
+NEAR = 0x20                 # bytes the stack can stand above a routine's entry when it has returned
 GIVE_UP = 8                 # arrivals in a row without an exit: the site is not sampled further
 GAP = 16                    # bytes equal by chance inside the build's own code
 MAX_ENTRIES = 80
@@ -515,6 +516,18 @@ class Build:
             pass
         return None
 
+    def onward(self, sp0):
+        """From where run() stopped to the caller: the game's own code with the stack above the entry's -> (registers, pc, sp) or None."""
+        R, mem, ops = self.sim.registers, self.sim.memory, self.sim.opcodes
+        try:
+            for _ in range(RUN_LIMIT):
+                if 0 < (R[12] - sp0) & 0xFFFF < NEAR and self.in_game(R[24]):
+                    return list(R), R[24], R[12]
+                ops[mem[R[24]]]()
+        except Exception:           # noqa: BLE001 - as run()
+            pass
+        return None
+
 
 class Original:
     """A spare original: runs a state to a given PC and SP."""
@@ -545,12 +558,16 @@ class Original:
             self.mem[:] = flat(mem)[0:0x10000]
         self.sim.registers[:] = regs
 
+    left = False                    # run(): the routine had returned (the stack above xsp) before it met the place
+
     def run(self, xpc, xsp, again=False):
-        R, mem, ops = self.sim.registers, self.sim.memory, self.sim.opcodes
+        R, mem, ops, self.left = self.sim.registers, self.sim.memory, self.sim.opcodes, False
         for n in range(RUN_LIMIT):
             pc = R[24]
             if (n or again) and pc == xpc and R[12] == xsp:
                 return list(R)
+            if 0 < (R[12] - xsp) & 0xFFFF < NEAR:
+                self.left = True
             if mem[pc] == 0x76:
                 R[24] = (pc + 1) & 0xFFFF
                 continue
@@ -752,6 +769,16 @@ class Measure:
             o = self.spare.run(xpc, xsp)
         except Exception:           # noqa: BLE001
             o = None
+        if self.spare.left:         # the hook left by another routine's way out: the original gets there in some later call. Both at the caller
+            got = self.build.onward(regs[12])
+            if got is not None:
+                self.spare.state(mem, regs)
+                try:
+                    o2 = self.spare.run(*got[1:])
+                except Exception:           # noqa: BLE001
+                    o2 = None
+                if o2 is not None:
+                    o, (c, xpc, xsp) = o2, got
         if o is None:
             st['no match'] += 1
             st['row'] += 1
@@ -1016,7 +1043,7 @@ def legacy(name):
 
 # ------------------------------------------------------------------ self-check
 
-def made_up(clobber_ix, carry='', wrapper=False, later=False):
+def made_up(clobber_ix, carry='', wrapper=False, later=False, twin=False):
     """A game whose loop reads IX after its routine at 0x8100, and a build whose hook at 0xF000 does the routine's work, leaves BC
     changed (the loop loads BC before it reads it) and, `clobber_ix`, loses IX."""
     mem = [0] * 65536
@@ -1039,6 +1066,12 @@ def made_up(clobber_ix, carry='', wrapper=False, later=False):
         build = list(mem)
         build[0x8007:0x800A] = [0xC3, 0x00, 0xF2]
         build[0xF200:0xF207] = [0xDD, 0x21, 0x00, 0x90, 0xC3, 0x0A, 0x80]        # LD IX,0x9000 : JP 0x800A
+    if twin:        # the hook leaves by the RET of a second routine, which the loop calls later; the code behind either call reads the C loaded for it
+        put(0x800D, 0x01, 0x11, 0x11, 0xCD, 0x10, 0x82,                # LD BC,0x1111 : CALL 0x8210
+            0x01, 0x22, 0x22, 0xCD, 0x00, 0x82, 0xCD, 0x10, 0x82, 0xC3, 0x04, 0x80)      # LD BC,0x2222 : CALL 0x8200 : CALL 0x8210 : JP loop
+        put(0x8200, 0x78, 0x32, 0x01, 0x91, 0xC9)                      # LD A,B : LD (0x9101),A : RET
+        put(0x8210, 0x79, 0x32, 0x02, 0x91, 0xC9)                      # LD A,C : LD (0x9102),A : RET
+        build = list(mem)
     build[0x8100:0x8103] = [0xC3, 0x00, 0xF0]                          # JP 0xF000
     hook = [0x3A, 0x00, 0x92, 0x3C, 0x32, 0x00, 0x92, 0x01, 0x34, 0x12]    # the work, LD BC,0x1234
     if clobber_ix:
@@ -1050,7 +1083,7 @@ def made_up(clobber_ix, carry='', wrapper=False, later=False):
         build[0xF100:0xF108] = [0xDD, 0x21, 0x00, 0x00 if clobber_ix else 0x90] + [0x01, 0x34, 0x12, 0xC9]
         build[0xF000:0xF000 + len(hook)] = hook
     else:
-        build[0xF000:0xF000 + len(hook) + 1] = hook + [0xC9]
+        build[0xF000:0xF000 + len(hook) + 3] = hook + ([0xC3, 0x04, 0x82] if twin else [0xC9, 0, 0])
     return mem, build
 
 
@@ -1100,6 +1133,12 @@ def selfcheck():
     r = made_up_run(True, wrapper=True)
     if 'IXh' not in {reg for _, reg, _, _ in r['faults']}:
         bad.append('a hook round a routine that loses IX in its second half: %s' % r['verdict'])
+    r = made_up_run(False, twin=True)
+    if r['verdict'] != 'PASS' or not any(s['measured'] for s in r['stat'].values()):
+        bad.append('a hook that leaves by another routine\'s RET: %s %s' % (r['verdict'], r['faults']))
+    r = made_up_run(True, twin=True)
+    if 'IXh' not in {reg for _, reg, _, _ in r['faults']}:
+        bad.append('a hook that leaves by another routine\'s RET and loses IX: %s' % r['verdict'])
     r = made_up_run(False, carry='masked')
     if r['verdict'] != 'PASS':
         bad.append('a carry rotated in and masked off: %s %s' % (r['verdict'], r['faults']))
