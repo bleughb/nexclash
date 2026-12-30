@@ -214,6 +214,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Olli & Lissa II - Halloween (1987)(Silverbird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29.nxc) | Silver | Nov 2026 |
 | Olli & Lissa III - The Candlelight Adventure (1989)(Codemasters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29.nxc) | Silver | Nov 2026 |
 | Operation Wolf (1988)(Ocean) | not yet | Beta | Dec 2026 |
+| Outcast | not yet | Beta | Dec 2026 |
 | Pac-Mania (1988)(Grandslam)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29.nxc) | Beta | Nov 2026 |
 | Pang (1990)(Ocean)(128K) | not yet | Beta | Dec 2026 |
