@@ -329,5 +329,66 @@
   "date": "2026-12-30",
   "accepted": "ufo_enemy_unknown",
   "via": "registered"
+ },
+ "speed": {
+  "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+  "pace": 0.9972,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+   "date": "2026-12-30",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "player-colour": "no player figure (notes)",
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (12 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (12 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.9972,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "7c4ba277ac3e694d7dabf56ddcc0c750",
+    "note": "not recorded",
+    "builds": {
+     "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

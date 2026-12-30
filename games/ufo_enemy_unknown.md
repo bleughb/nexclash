@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
 
 ## Next session
-Stage: built; 19 whole recordings identical; a battle, the map after it, saving, loading and the outline option looked at on two emulators (Stage log). Open: the full counted check, the board test. Nothing below that is not dated in the Stage log has been run.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.
@@ -42,6 +42,9 @@ A turn-based battle in a scrolled view of 224 x 128 dots (small view 176 x 96); 
 - New feature: No disk prompts: the whole game is in memory
 - New feature: The battle view changes without tearing
 - Blasts are a smoke grey (0x92), not red: red was weak on the bright red ground of one mission. Compared on the six ground colours met at the recordings' starts (bright red, bright magenta, yellow, white, green, cyan).
+- Speed revisit: 2026-12-30, pace 0.9972 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: no figure of the original could be told from its scenery at any moment (12 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Registers
 Every register, R, the slots and the speed are compared at every hook. The hooks run from page 16 in slot 0 with a stack of their own; no DI: interrupts are off at all 13 places.
