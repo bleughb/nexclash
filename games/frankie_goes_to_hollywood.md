@@ -23,7 +23,10 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 - Hero colour: the game's own, by room (0x5E00 from 0x8028), and its flashing. Mostly red, yellow, green, blue or magenta; black in 108 draws of rooms 0x02 and 0x17. Kept.
 - Kept pictures: 24 (hero and cat, all in the tables from the start), made when first seen, 8K pages 23 to 25, mapped at 0x0000 only inside the hook.
 - Budget: at most 29 sprites a pass, 64 in a half. With fewer than 8 free, or a picture over 60 lines, the game's own plotter draws the figure (never in the recording; unit cases).
-- Option: See-through (off): the hero and the cat without the dark dots.
+- Option: Original see-through (off): the hero and the cat without the dark dots.
+- New feature: Solid figures, each in a colour of its own
+- New feature: Original see-through (option)
+- New feature: A pad's FIRE starts the game
 - Blitter evaluation: not used: the hooks end before the original's drawing would and wait for the rest, so a quicker upload would only make the wait longer
 - Joystick: the game reads Kempston itself; the build adds the start by FIRE
 
@@ -38,8 +41,8 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 
 ## Results
 - Whole recording, every figure and copy (192,555 and 112,642), in compiled code: game memory, notes and stack the same, no sprite picture wrong, no upload into a shown pattern.
-- The engine's own check: every different pass of the recording, its picture against one made from the game's data, and every dot against the original's buffer; unit cases with all 24 kept pictures, the fallbacks, interrupts inside the hooks at two speeds, the pad; ten planted faults.
-- OverSpec, from the Next's Browser, beside the original with the same keys: start menu, the first screens, walking, doors.
+- The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 320 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); ten of ten planted faults caught.
+- OverSpec, from the Next's Browser, beside the original: start menu, first screens, walking, doors, the pad; ten moments inside the mini-games and rooms (air raid, shooting gallery, talking heads, WAR windows, text boxes).
 - Hardware: not tested.
 
 ## Lessons
@@ -47,7 +50,11 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 - [local: at the design; cost 1 trace; mini-games with drawing code of their own] worked: a list of callers over the whole recording showed one plotter for all, where the code looked like many.
 
 ## Friction
+- reuse: [local: the shared libraries hlib_speed and hlib_pace taken as they are]
+- retries: [local: at the pace; cost 2 rounds; the wait ran at 3.5 MHz first, too coarse]
+- environment: [none: nothing cost time]
 - hand-rolled: [local: at the verify; cost 1 round; the stock simulator drops writes below 0x4000, rw_simulator does not]
+- scratch: [none: scratch scripts stay out of the repo]
 
 ## Technique use
 - [none: no card applied]
