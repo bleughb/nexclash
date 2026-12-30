@@ -50,6 +50,10 @@ hand:   DW 0x8182                               ; round 6, the last enemy breath
 
 ; ---- the round's unpacking begins: the clock
 mk_open: HLIB_SPEED_IN_ABC s_spd
+        IFDEF PAINTED
+        ld d,3                                  ; the first time: the panel and the title's picture, before the game's own unpacker
+        call mk_job
+        ENDIF
         call s_line
         ld (s_last),hl
         nextreg 0x07,2                          ; speed: inside the hook: mk_load sets 28 MHz again and gives the caller's back
@@ -102,21 +106,26 @@ mk_load: nextreg 0x07,3
 ; the round's painted pictures, from the pack or in memory already (shadow_warriors_pack.asm, at slot 7). Not there: the silhouettes
 s_round: DB 0                                   ; 0-5, + 8 its second part
 s_slot7: DB 0
-pictures: ld bc,0x243B
+mk_job: ld hl,0                                 ; no time to fill
+        ld (s_left),hl
+; the reader's job D, E -> E = J_OK
+s_run:  ld bc,0x243B
         ld a,0x57
         out (c),a
         inc b
         in a,(c)
         ld (s_slot7),a
-        ld a,(s_round)
-        ld e,a
-        ld d,0
         nextreg 0x57,PG_READ
         call PACKRUN
         ld a,(j_ok)
         ld e,a
         ld a,(s_slot7)
         nextreg 0x57,a
+        ret
+pictures: ld a,(s_round)
+        ld e,a
+        ld d,0
+        call s_run
         ld a,e
         or a
         ret nz
@@ -133,6 +142,8 @@ pictures: ld bc,0x243B
         ld (p_pan + 0x8000),a                   ; not-address
         ld (p_text + 0x8000),a                  ; not-address
         ld (p_show + 0x8000),a                  ; not-address
+        ld (p_page + 0x8000),a                  ; not-address
+        ld (p_full + 0x8000),a                  ; not-address
         call colours
 .never: nextreg 0x54,4                          ; not-address: the game's own page there
         jp shapes

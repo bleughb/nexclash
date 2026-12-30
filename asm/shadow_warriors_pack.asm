@@ -2,6 +2,7 @@
 ; nxc.shadow-warriors-painted-zx0@1). Page 16, bank 8's lower page, at slot 7; the shared reader and this game's job.
 ; Called from the silhouettes' page while a round loads (PICTURES, shadow_warriors_shapes.asm) with E = the round, + 8 its last enemy's part.
 ; The street of the round and the patterns of both parts come from the card once and stay: the last enemy's part and a new life read nothing.
+; D = 3: only the panel and the title's picture, if they are not there yet. D = 1: the picture E - 1 behind a text, D = 2: the street's last pages again (a Next with 1 MB only: with 2 MB all pictures stay in memory).
 ; J_OK = 1: the round's pictures are in memory and its colours are set. 0 (no pack, a bad one, the card's error): the round is not painted.
 ; All of it runs in the time the round's own unpacking leaves (s_tick, called more than once a frame).
 PACKRUN EQU 0xFFFD                              ; not-address: the way in
@@ -9,11 +10,12 @@ j_ok    EQU 0xFFFC                              ; not-address
 NBUF    EQU 5                                   ; pages of the buffer
 JPAGES  EQU 6                                   ; pages of the street in an entry
 JSTREET EQU 62
+JPARTS  EQU 11                                  ; entries of a street; the last two are the 8 pages from PG_PIC1 on
 JOPEN   EQU 46                                  ; from here on a page of the street has the panel in its other 64 lines
 
         MMU 7,PG_READ
         ORG 0xE000                              ; not-address: slot 7
-NXB_MAXE  EQU 80
+NXB_MAXE  EQU 88
 NXB_BUF   EQU PG_BUF
 NXB_STACK EQU 0xFFF0                            ; not-address
         INCLUDE "lib/nxb_reader.asm"
@@ -23,13 +25,49 @@ j_round: DB 0
 j_page: DB 0                                    ; where the entry's pages go
 j_n:    DB 0                                    ; how many
 j_part: DB 0
-j_panel: DB 0                                   ; 1: the panel's entry
+j_kind: DB 0                                    ; what the entry's streams are: 0 whole pages or the street's, 1 the panel, 2 the title, 3 a smaller picture
+j_base: DB 0                                    ; a picture's first page
+j_line: DB 0                                    ; its first line there
+j_pic:  DB 0
+j_big:  DB 0                                    ; 1: 2 MB
+j_title: DB 0                                   ; 1: the title's picture is there
+j_got:  DB 0                                    ; a bit for each picture
+j_end:  DB 0                                    ; parts of the street to read
+j_seen: DB 0                                    ; 1: the game's own panel has its colours back
 j_to:   DB 0                                    ; the page a stream goes to
 j_at:   DW 0
 j_left: DW 0
-j_lens: DS 2 * JPAGES
+j_lens: DS 2 * 8
 
-nxb_job: xor a
+nxb_job: ld a,d
+        dec a
+        jp z,one
+        dec a
+        jp z,restore
+        dec a
+        jr z,.front
+        call load
+        jr .cells
+.front: call nxb_avail
+        jr c,.cells
+        nextreg 0x54,PG_PNT
+        ld a,(p_pan + 0x8000)                   ; not-address: slot 4
+        or a
+        ret nz
+        call panel
+.cells:
+        ld a,(j_seen)
+        or a
+        ret nz
+        inc a
+        ld (j_seen),a
+        ld hl,j_attrs                           ; the start has the cells of the game's own panel black: it is not to be seen before the painted one
+        ld de,PANEL_ATTRS
+        ld bc,PANEL_CELLS
+        ldir
+        ret
+
+load:   xor a
         ld (j_ok),a
         call nxb_avail
         ret c
@@ -51,6 +89,7 @@ nxb_job: xor a
         ld a,(j_round)
         and 7
         ld (j_have),a
+        call rest
 .have:  nextreg 0x54,PG_PNT                     ; the hooks' page: which part, and no pattern in a slot yet
         ld a,(j_round)
         and 8
@@ -85,13 +124,14 @@ panel:  ld hl,1
         call nxb_find
         ret c
         ld a,1
-        ld (j_panel),a
+        ld (j_kind),a
         xor a
         ld b,4
         call pages
         ld a,0
-        ld (j_panel),a
+        ld (j_kind),a
         ret c
+        call opening
         nextreg 0x55,PG_ART
         ld bc,0x243B                            ; the beam behind the view: nothing of the panel is half there
         ld de,0
@@ -126,6 +166,9 @@ panel:  ld hl,1
         nextreg 0x60,a
         djnz .l
         nextreg 0x70,0x10                       ; 320 x 256
+        ld a,(j_title)
+        or a
+        jr nz,.title
         nextreg 0x12,PG_PAN / 2
         nextreg 0x16,288 - 256
         nextreg 0x71,1
@@ -136,13 +179,56 @@ panel:  ld hl,1
         nextreg 0x18,32
         nextreg 0x18,111
         nextreg 0x62,0xC0                       ; from the top in every frame
-        ld bc,0x123B
+        jr .on
+.title: nextreg 0x55,PG_PAL                     ; the game's first page is on show before its text comes; the Copper stands
+        nextreg 0x43,0x10
+        nextreg 0x40,0
+        ld hl,0xA000                            ; not-address: slot 5
+        ld b,224
+.tc:    ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .tc
+        ld a,(j_big)
+        or a
+        ld a,PG_PIC1 / 2
+        jr z,.tb
+        ld a,PG_PIC / 2
+.tb:    nextreg 0x12,a
+        nextreg 0x16,288 - 256
+        nextreg 0x71,1
+        nextreg 0x17,256 - 32
+        nextreg 0x1C,1
+        nextreg 0x18,16
+        nextreg 0x18,143
+        nextreg 0x18,32
+        nextreg 0x18,223
+.on:    ld bc,0x123B
         ld a,L2_ON
         out (c),a
         nextreg 0x54,PG_PNT
         ld a,1
         ld (p_pan + 0x8000),a                   ; not-address
         ld (p_all + 0x8000),a                   ; not-address: lives and energy all to be drawn
+        ld a,(j_big)
+        ld (p_big + 0x8000),a                   ; not-address
+        ld a,(j_got)
+        ld (p_pics + 0x8000),a                  ; not-address
+        ld a,(j_title)
+        or a
+        jr z,.nt
+        ld (p_full + 0x8000),a                  ; not-address
+        ld (p_page + 0x8000),a                  ; not-address
+        ld (p_back + 0x8000),a                  ; not-address
+        xor a
+        ld (p_shown + 0x8000),a                 ; not-address
+        ld a,(j_big)
+        xor 1
+        ld (p_in + 0x8000),a                    ; not-address
+.nt:
         ld hl,p_dig + 0x8000                    ; not-address
         ld b,32
 .d:     ld (hl),0
@@ -163,8 +249,175 @@ copper_end:
 C_VIEW  EQU c_view - copper
 C_LAST  EQU c_viewe - copper - 1                ; the street's last line
 
+; ---- the pictures behind the texts: their colours, how much memory there is, the title's. Without them the texts stand on black
+opening: ld hl,3
+        ld bc,8
+        call nxb_find
+        ret c
+        ld a,PG_PAL
+        ld b,1
+        call pages
+        ret c
+        ld hl,0x8000                            ; not-address: slot 4
+        nextreg 0x54,PG_PIC
+        ld (hl),0x5A
+        nextreg 0x54,PG_PIC + 39
+        ld (hl),0xA5
+        nextreg 0x54,PG_PIC
+        ld a,(hl)
+        cp 0x5A
+        jr nz,.small
+        nextreg 0x54,PG_PIC + 39
+        ld a,(hl)
+        cp 0xA5
+        jr nz,.small
+        ld a,1
+        ld (j_big),a
+        ld e,0
+        call pict
+        ret c
+        ld a,1
+        ld (j_title),a
+        ld (j_got),a
+        ret
+.small: ld a,0xFF                               ; each is looked for when it is wanted
+        ld (j_got),a
+        ld e,0
+        call pict
+        ret c
+        ld a,1
+        ld (j_title),a
+        ret
+; 2 MB, behind the first round: the others
+rest:   ld a,(j_big)
+        or a
+        ret z
+        ld a,(j_got)
+        cp 2
+        ret nc                                  ; there already
+        ld e,1
+.l:     push de
+        call pict
+        pop de
+        jr c,.n
+        ld a,1
+        ld b,e
+.b:     add a,a
+        djnz .b
+        ld hl,j_got
+        or (hl)
+        ld (hl),a
+.n:     inc e
+        bit 3,e
+        jr z,.l
+        nextreg 0x54,PG_PNT
+        ld a,(j_got)
+        ld (p_pics + 0x8000),a                  ; not-address
+        ret
+; the picture E to its place. Carry: it is not there
+pict:   ld a,e
+        ld (j_pic),a
+        ld c,a
+        ld b,0
+        ld hl,3
+        call nxb_find
+        ret c
+        ld de,PG_PIC1 << 8                      ; not-address: D = its first page, E = its first line there
+        ld a,(j_big)
+        or a
+        jr z,.at
+        ld d,PG_PIC
+        ld a,(j_pic)
+        or a
+        jr z,.at
+        dec a
+        srl a
+        jr nc,.up
+        ld e,112
+.up:    add a,a
+        add a,a
+        add a,a
+        add a,PG_PIC + 8
+        ld d,a
+.at:    ld a,e
+        ld (j_line),a
+        ld a,d
+        ld (j_base),a
+        ld a,(j_pic)
+        or a
+        ld bc,8 << 8 | 2                        ; not-address
+        jr z,.k
+        ld bc,4 << 8 | 3                        ; not-address
+.k:     ld a,c
+        ld (j_kind),a
+        ld a,d
+        call pages
+        ld a,0
+        ld (j_kind),a
+        ret
+; 1 MB: the picture E - 1 over the street's last pages
+one:    call nxb_avail
+        ret c
+        ld a,e
+        push af
+        dec e
+        call pict
+        pop de
+        ld a,0xFF                               ; neither it nor the street
+        jr c,.s
+        ld a,d
+.s:     nextreg 0x54,PG_PNT
+        ld (p_in + 0x8000),a                    ; not-address
+        ret
+; and the street there again
+restore: call nxb_avail
+        jr c,.lost
+        ld a,JPARTS
+        ld (j_end),a
+        ld a,JPARTS - 2
+        call round.p
+        jr nc,.ok
+.lost:  ld a,0xFF                               ; the card is gone: black there, and the next round has to be read
+        ld (j_have),a
+        ld a,PG_PIC1
+.g:     nextreg 0x54,a
+        push af
+        ld d,0x80                               ; not-address: slot 4
+        ld c,32
+.c:     ld e,0
+        ld b,192
+        xor a
+.z:     ld (de),a
+        inc e
+        djnz .z
+        inc d
+        dec c
+        jr nz,.c
+        pop af
+        inc a
+        cp PG_PIC1 + 8
+        jr c,.g
+.ok:    nextreg 0x54,PG_PNT
+        xor a
+        ld (p_in + 0x8000),a                    ; not-address
+        ret
+
 ; the round's tables and its street. Carry: not all of it is there
-round:  ld a,(j_round)
+round:  nextreg 0x54,PG_PNT
+        ld b,JPARTS
+        ld hl,p_in + 0x8000                     ; not-address: slot 4
+        ld a,(hl)
+        or a
+        jr z,.all
+        ld a,(p_page + 0x8000)                  ; not-address
+        or a
+        jr z,.over
+        ld b,JPARTS - 2                         ; 1 MB, and a picture is on show there: the rest before the street's first picture
+        jr .all
+.over:  ld (hl),0
+.all:   ld a,b
+        ld (j_end),a
+        ld a,(j_round)
         and 7
         ld c,a
         ld b,0
@@ -203,7 +456,8 @@ round:  ld a,(j_round)
         ret c
         ld a,(j_part)
         inc a
-        cp (JSTREET + JPAGES - 1) / JPAGES
+        ld hl,j_end
+        cp (hl)
         jr c,.p
         or a
         ret
@@ -278,14 +532,18 @@ pages:  ld (j_page),a
         ex af,af'
         call unzx
         call s_tick
-        ld a,(j_panel)
-        or a
+        ld a,(j_kind)
+        dec a
         ld bc,0xA000                            ; not-address: the end of slot 4
-        jr nz,.whole
+        jr z,.whole
         ld a,(j_to)
         cp PG_UNP
         jr nz,.whole
         ld bc,0x8000 + 32 * 192                 ; not-address
+        ld a,(j_kind)
+        cp 3
+        jr nz,.whole
+        ld bc,0x8000 + 64 * 112                 ; not-address
 .whole: ex de,hl
         or a
         sbc hl,bc
@@ -309,7 +567,7 @@ pages:  ld (j_page),a
 .what:  DB 0
 
 ; the page that the stream for J_PAGE is unpacked into -> A
-target: ld a,(j_panel)
+target: ld a,(j_kind)
         or a
         ld a,(j_page)
         jr z,.r
@@ -326,12 +584,24 @@ spread: ld a,(j_to)
         cp PG_UNP
         ret nz
         ld hl,0x8000                            ; not-address: slot 4
-        ld a,(j_panel)
-        or a
+        ld a,(j_kind)
+        dec a
+        jr z,.pan
+        cp 2
         ld a,(j_page)
         ld bc,1 * 256 + 192                     ; pages, lines
         ld e,0
-        jr z,.p
+        jr nz,.p
+        add a,a                                 ; a stream is two pages of a smaller picture
+        ld bc,(j_base - 1)                      ; B = J_BASE
+        sub b
+        ld bc,2 * 256 + 112
+        push af
+        ld a,(j_line)
+        ld e,a
+        pop af
+        jr .p
+.pan:   ld a,(j_page)
         ld bc,4 * 256 + 64
         ld e,192
         cp 1
@@ -496,7 +766,11 @@ unzx:   ld bc,0xFFFF
         ld a,NTOK
         ret
 pack_end:
-        ASSERT pack_end <= 0xFF40               ; not-address: the reader's stack
+PANEL_ATTRS EQU 0x5800                          ; not-address: the screen's first cells
+PANEL_CELLS EQU 320
+j_attrs: DS PANEL_CELLS                         ; the build writes the start's own
+pack_all:
+        ASSERT pack_all <= 0xFF40               ; not-address: the reader's stack
         DISPLAY "the pack's reader ends at ",/H,pack_end
         ORG PACKRUN
         jp nxb_run

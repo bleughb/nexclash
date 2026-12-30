@@ -1,7 +1,8 @@
 """The proof of "Painted scenery" (nexclash/shadow_warriors_painted.py): beside the replay of the original the hooks run on a model of the Next with the
 picture pack on a model of its card. Every picture shown must be, dot for dot, the painted street at the game's own place with the painted figures on it in
 the game's own order, worked out here from the paintings (picture()); the panel's digits and icons and the letters of the texts must say what the game's own
-screen says at that moment; nothing of the game's memory may change; each figure's time is the original's."""
+screen says at that moment, each text over the picture that belongs to it; nothing of the game's memory may change; each figure's time is the original's. Once
+with the 2 MB of a Next and once with 1 MB."""
 import collections
 
 from . import nxb, rzx, shadow_warriors as G, shadow_warriors_check as ck, shadow_warriors_painted as pp
@@ -15,13 +16,16 @@ CHAR, BOXES, FONT = S('local.char.entry'), S('local.boxes.call'), 0xF9FF        
 DIGITS = [(3, c) for c in (*range(2, 7), *range(24, 29))]                       # not-address: the panel's cells: row, column
 ICONS = [(5, c) for c in range(2, 6)] + [(7, c) for c in range(2, 6)]           # not-address
 LETTERING = {2: 2, 4: 0, 5: 1, 6: 1, 7: 2}, {2: 0, 4: 0, 6: 1, 7: 1}            # by the ink; in the title's and the ending's texts
+TEXTS = {'SHADOWWARRIORS': 0, 'M.TALBOT': 0, 'GETREADY': 1, 'GUARDIAN': 2, 'DEMON': 3, 'ROUNDCLEAR': 4, 'CONTINUE': 5, 'GAMEOVER': 6, 'YOU': 7}     # words of a text: its picture
 TITLES = range(S('local.title.texts'), S('local.title.texts') + 0x77)           # not-address: a length
 
 
 class Next(ck.Next):
     """The checker's Next with slots 4 to 7, Layer 2 and its palette, and a card"""
 
-    def __init__(self, sim, patch, rom, card, **k):
+    def __init__(self, sim, patch, rom, card, big=True, **k):
+        self.last_page = 223 if big else 95             # not-address: 2 MB or 1 MB
+        self.copying = False                            # the game has begun to copy its picture to the screen
         self.card, self.files, self.calls, self.l2pal, self.l2on, self.l2clip, self.sprclip = card, {}, collections.Counter(), [0] * 256, 0, [], []
         self.panpal, self.list, self.list_at, self.list_on, self.aimed = [0] * 256, bytearray(2048), 0, None, None
         ck.Next.__init__(self, sim, patch, rom, **k)
@@ -34,6 +38,9 @@ class Next(ck.Next):
     def slot_to(self, s, v):
         if self.slots[s] == v:
             return
+        if v != 0xFF and v > 95:                        # not-address: memory that is there with 2 MB, or that is nowhere
+            if v > self.last_page or v not in self.lib:
+                self.lib[v] = bytearray((b'\x55' if v <= self.last_page else b'\xFF') * PAGE)
         m, old = self.sim.memory, self.slots[s]
         for q, p in self.slots.items():                 # a page in two slots is one memory
             if p == old != 0xFF and q != s:
@@ -124,7 +131,7 @@ class Next(ck.Next):
         got = np.full((len(ys), len(xs)), -1, np.int32)
         for p in sorted(set((x // 32).tolist())):
             q = 2 * r[0x12] + p
-            if q not in self.lib or q > 95:             # not-address: the last page of 1 MB
+            if q not in self.lib or q > self.last_page:
                 self.c['Layer 2 shows memory that is not there!'] += 1
                 continue
             at = np.flatnonzero(x // 32 == p)
@@ -144,11 +151,41 @@ class Next(ck.Next):
         xs = np.arange(32, 288)
         return np.concatenate([self.layer2(b[191], xs, np.arange(32, 96), self.panpal), self.layer2(b[63], xs, np.arange(96, 112), self.panpal)])
 
+    def shows(self):
+        """What Layer 2 shows beside the panel: 0 nothing, 'title' the whole screen, 'street', 'picture'"""
+        if not self.l2on:
+            return 0
+        if self.list_on is None:
+            if len(self.l2clip) != 4 or not self.l2clip[3]:
+                return 0
+            clip, kind = tuple(self.l2clip), 'title'
+            if self.nr.get(0x43, 0) & 4 or self.nr.get(0x70) != 0x10:
+                self.c['the title\'s colours are set otherwise!'] += 1
+        else:
+            clip = self.bands()[79]['clip']
+            if not clip[3]:
+                return 0
+            kind = 'street' if clip == (24, 131, 112, 223) else 'picture'
+        if clip != {'title': (16, 143, 32, 223), 'street': (24, 131, 112, 223), 'picture': (16, 143, 112, 223)}[kind]:
+            self.c['Layer 2 has another window!'] += 1
+        return kind
+
     def street_shown(self):
-        return bool(self.l2on) and self.list_on is not None and self.bands()[79]['clip'][3] > 0
+        return self.shows() == 'street'
+
+    def backdrop(self):
+        """The picture behind a text: the lines of the screen's 192 it has, its first line"""
+        np, title = ck._np(), self.shows() == 'title'
+        y = 0 if title else 80
+        r = {k: self.nr.get(k, 0) for k in (0x12, 0x16, 0x71, 0x17)} if title else self.bands()[79]
+        if self.nr.get(0x15, 0) & 0x1C:
+            self.c['the letters lie behind the picture!'] += 1
+        return self.layer2(r, np.arange(32, 288), np.arange(32 + y, 224), self.l2pal), y
 
     def esx(self):
         """A card call as NextZXOS answers it: the ROM in slots 0 and 1, the automap on, interrupts off"""
+        if self.copying and (self.shows() != 'street' or any(self.l2pal[:pp.COLOURS])):
+            self.c['the game\'s own picture is bare while the card is read!'] += 1
         R, m = self.sim.registers, self.sim.memory
         sp = R[ck.SP]
         ret = m[sp] | m[sp + 1] << 8
@@ -171,6 +208,11 @@ class Next(ck.Next):
             if ix < 0x4000 or ix + bc > 0x10000:
                 self.c['F_READ to a place a call cannot write!'] += 1
             m[ix:ix + len(part)] = part
+            for q, p in self.slots.items():             # a page in two slots is one memory: what was read shows in the other one, too
+                for o in {ix // PAGE, (ix + len(part) - 1) // PAGE} - {q} if part else ():
+                    if p != 0xFF and self.slots.get(o) == p:
+                        a, b = max(ix, o * PAGE), min(ix + len(part), (o + 1) * PAGE)
+                        m[a + (q - o) * PAGE:b + (q - o) * PAGE] = m[a:b]
             f[1] += len(part)
             R[2], R[3] = len(part) >> 8, len(part) & 255
         elif fn == 0x9B:                                # not-address: F_CLOSE
@@ -207,6 +249,7 @@ class Paintings:
         self.figs, self.paint, self.streets, self.cache = pp.Figures(paint), paint, {}, {}
         self.of = {(r, last): self.figs.graphics(r, last) for r in range(pp.ROUNDS) for last in (False, True)}
         self.dots, self.font, self.art = {}, {}, pp.Panel(paint)
+        self.pages = pp.Pages(paint) if pp.Pages.there(paint) else None
         self.pal, self.base = np.array([nine(c) for c in self.art.colours], np.int32), np.array([list(r) for r in self.art.rows])
         for e in self.of_all():
             self.dots[e['id']] = np.array([[int(c, 16) for c in r] for r in e['dots']], np.uint8)
@@ -230,13 +273,28 @@ class Paintings:
             out[8 * row:8 * row + 8, 8 * col:8 * col + 8] = self.art.icons[2 * (k // 4) + (not lit)]
         return self.pal[out], odd
 
+    def page(self, n):
+        np = ck._np()
+        return np.array([nine(c) for c in self.pages.colours[n]], np.int32)[np.frombuffer(b''.join(self.pages.rows[n]), np.uint8).reshape(-1, 256)]
+
+    def which(self, letters):
+        """The picture that belongs to a text: by its words. None: no text, or none that has one"""
+        said = ''.join(letters[k][1] for k in sorted(letters))
+        got = {n for w, n in TEXTS.items() if w in said}
+        return got.pop() if len(got) == 1 and self.pages else None if not got else -1
+
     def char(self, mem, row, col):
         if not self.font:
             self.font.update({bytes(mem[FONT + 8 * k + i] for i in range(8)): chr(32 + k) for k in range(1, 64)})
         a = 0x4000 + (row & 0x18) * 256 + (row & 7) * 32 + col
         return self.font.get(bytes(mem[a + 256 * i] for i in range(8)))
 
-    def text(self, mem, letters):
+    def score(self, mem, cells):
+        """The best score on the title, as the panel would have it, at its place there"""
+        said = [(k, self.char(mem, 3, 24 + k)) for k in range(5) if (3, 24 + k) in cells]             # not-address: the panel's cells
+        return {(0, 27): (1, 'H'), (0, 28): (1, 'I'), **{(1, 27 + k): (1, c) for k, c in said}} if said else {}
+
+    def text(self, mem, letters, title=None):
         """The letters that stand on the game's screen below the panel -> their dots in 256 x 320, -1 beside them. letters: {(row, column): (lettering, character)}"""
         np, odd = ck._np(), []
         out = np.full((256, 320), -1, np.int32)
@@ -255,8 +313,12 @@ class Paintings:
                 of, said = letters[row, col]
                 if c != said and {c, said} != {'0', 'O'}:       # the game's letter O is its 0
                     odd.append((row, col, c, said))
+                if title is not None and row == 12:             # not-address: the game's name is in the picture
+                    continue
                 q = self.art.letters[of, said]
                 out[32 + 8 * row:40 + 8 * row, 32 + 8 * col:40 + 8 * col] = [[nine(v) for v in r] for r in q]
+        for (row, col), (of, c) in (title or {}).items():
+            out[32 + 8 * row:40 + 8 * row, 32 + 8 * col:40 + 8 * col] = [[nine(v) for v in r] for r in self.art.letters[of, c]]
         return out, odd
 
     def of_all(self):
@@ -299,9 +361,9 @@ class Paintings:
 
 
 class Checker(ck.Checker):
-    def __init__(self, patch, pack, collect=0):
+    def __init__(self, patch, pack, collect=0, big=True):
         ck.Checker.__init__(self, patch, collect)
-        self.next = Next(self.sim, patch, self.rom, {PATH: pack}, t_line=228, lines=311)
+        self.next = Next(self.sim, patch, self.rom, {PATH: pack}, big, t_line=228, lines=311)
         self.wait = patch.syms['pnt.hlib_pace_wait']
         page = self.next.lib[pp.PACK_PAGE]
         page[nxb.READER_PATH:nxb.READER_PATH + len(PATH) + 1] = PATH.encode() + b'\0'
@@ -369,11 +431,11 @@ class Checker(ck.Checker):
 PC, SP = ck.PC, ck.SP
 
 
-def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, collect=0, real_waits=False, enough=False):
+def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, collect=0, real_waits=False, enough=False, big=True):
     """The whole of it over a recording. first: the frame from which the hooks run (from the round's load before it on). enough: nothing more behind the first
-    fault. -> (Counter, examples)"""
+    fault. big: a Next with 2 MB, or with 1 MB. -> (Counter, examples)"""
     np = ck._np()
-    k = Checker(patch, pack, collect)
+    k = Checker(patch, pack, collect, big)
     want_of, y, c, fr, call = Paintings(paint), patch.syms, k.c, [0], [None]
     sig = {ck.PLOT: G.T.expected('plotter.entry')[:3], ck.ROW: G.T.expected('local.copy.row')[:3], ck.KEYS: G.T.expected('keys.read')[:3],
            ck.PAUSE: G.T.expected('local.pause.call')[:3], ck.LOAD: G.T.expected('local.round.load')[:3],
@@ -382,7 +444,13 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
     cells, letters, moments = set(), {}, collections.defaultdict(list)
     k.moments, k.regs = moments, collections.Counter()
 
+    title, early, best = [False], [False], [None]               # the title's picture is on show, or was the last one; there is no text of it yet; the best score
+
     def panel(mem, what):
+        if title[0]:
+            if k.next.list_on is not None:
+                k.fail(what + ': the Copper runs on the title', fr[0])
+            return
         got = k.next.panel()
         if got is None:
             return k.fail(what + ': no painted panel', fr[0])
@@ -395,23 +463,57 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
             k.fail(what + ': the panel differs', fr[0], len(ys), (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())))
             verify.badpanel = got, want
 
+    def dark(what):
+        """Behind a fade or before a load: nothing there but the panel; the title stays, black, for the game's own panel lies below it"""
+        if k.next.nr.get(0x15, 0) & 1 or k.next.shows() != ('title' if title[0] else 0) or title[0] and any(k.next.l2pal[:pp.COLOURS]):
+            k.fail(what, fr[0], k.next.shows(), title[0])
+
+    def backdrop(n, what):
+        shows = k.next.shows()
+        if shows != ('title' if n == 0 else 'picture' if n is not None else 0):
+            return k.fail(what + ': the picture behind it', fr[0], n, shows)
+        if n is not None:
+            (got, y), want = k.next.backdrop(), want_of.page(n)
+            c['pictures behind texts compared'] += 1
+            c['picture ' + pp.PICTURES[n]] += 1
+            if got.shape != want.shape or (got != want).any():
+                k.fail(what + ': the picture behind it differs', fr[0], n, int((got != want).sum()) if got.shape == want.shape else got.shape)
+                verify.badpage = got, want
+
     def text(mem, what):
-        want, odd = want_of.text(mem, letters)
+        n = want_of.which(letters)
+        title[0] = n == 0
+        backdrop(n, what)
+        want, odd = want_of.text(mem, letters, best[0] if n == 0 else None)
         got = k.next.area()
         c['texts compared'] += 1
         if odd:
             k.fail('a letter of the game cannot be read', fr[0], what, odd[:3])
-        if (got != want).any() or k.next.sprclip != [0, 255, 0, 191] or k.next.street_shown():
+        if (got != want).any() or k.next.sprclip != [0, 255, 0, 191]:
             ys, xs = np.nonzero(got != want)
             k.fail(what + ': the text differs', fr[0], len(ys), sorted(letters)[:4])
             verify.badtext = got, want
+    def street(r, what, but=False):
+        """The street in memory, a column after the other; but: on a Next with 1 MB a picture lies over its last 8 pages"""
+        rows = np.frombuffer(b''.join(pp.street(pp.street_file(paint, r))[1]), np.uint8).reshape(192, 2048)
+        n = 32 * (int(patch.syms['PG_PIC1']) - STREET if but else pp.PAGES)
+        got = np.concatenate([np.frombuffer(bytes(k.next.lib[STREET + p]), np.uint8).reshape(32, 256)[:, :192] for p in range(pp.PAGES)])
+        c['streets in memory compared'] += 1
+        if (got[:n] != rows.T[:n]).any():
+            k.fail(what + ': the street in memory differs', fr[0], r)
     k.on, k.late, k.drawn, k.states, load = first == 0, [], [], collections.defaultdict(list), [None]
     k.skip_wait = not real_waits
-    k.pass_t, k.passes = 0, []
+    k.pass_t, k.passes, k.lastrow = 0, [], 0
 
     def behind(name, ram, regs, ours, go):
         its, mem = ck.to(bytes(ram), list(regs), next(a for a, n in ck.HOOKS.items() if n == name), {go})
         ck.look(k.regs, name, mem, its, list(ours), go)
+
+    def begin(ram):
+        """The reader's first job in the middle of the game: the panel's cells it puts back are the recording's of that moment; the title's picture is on show"""
+        at, n, to = y['PANEL_ATTRS'] - 0x4000, y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
+        k.next.lib[pp.PACK_PAGE][to:to + n] = ram[at:at + n]
+        title[0] = early[0] = want_of.pages is not None
 
     def on(pc, sim):
         m, r = sim.memory, sim.registers
@@ -435,30 +537,39 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         if pc == ck.LOAD:
             R = k.run(y['t_load'], [v if i != SP else r[SP] - 2 for i, v in enumerate(r)], stopped(ram, r[SP] - 2, pc + 3), {pc + 3})
             k.same('load', ram, r[SP])
-            if k.next.street_shown() or k.next.nr.get(0x15, 0) & 1 != bool(letters) or k.var('p_on'):
-                k.fail('the load leaves a picture on show', fr[0])
+            if not letters:
+                dark('the load leaves a picture on show')
+            elif k.next.shows() not in (0, 'picture') or not k.next.nr.get(0x15, 0) & 1:
+                k.fail('the load takes a text away', fr[0])
+            if k.var('p_on'):
+                k.fail('the load leaves the round on', fr[0])
             c['load'] += 1
             if chosen:
                 behind('load', ram, r, R, pc + 3)
             return
         if pc == ck.UNPACKED:
             k.clock(*k.since)
+            if not c['unpack']:
+                begin(ram)
             took = k.unpack(call[0][0], ram)
             late = (took - (fr[0] * ck.FRAME + r[ck.TT] - call[0][1])) / 228
             k.late.append(round(late))
             if not k.var('p_on'):
                 k.fail('a round without its pictures', fr[0], load[0])
             ck.look(k.regs, 'unpack', bytes(ram), list(r), k.left[:8] + list(r)[8:], pc)
-            panel(m, 'behind a load')
             if letters:
                 text(m, 'behind a load')
+            elif early[0]:
+                backdrop(0, 'the start')
+            panel(m, 'behind a load')
+            street(load[0] & 7, 'behind a load', bool(k.var('p_in')))
             return
         if load[0] is None:
             if not c['load at the start']:              # the recording begins behind the load
                 load[0] = 0
                 rg = list(r)
                 rg[0] = 0
-                src, pool = S('local.round.source') - 0x4000, S('local.tile.pool') - 0x4000
+                begin(ram)
                 k.unpack(rg, ram)
                 c['load at the start'] += 1
                 k.clock(fr[0], r[ck.TT])
@@ -470,6 +581,8 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
                 if row < 10:
                     cells.add((row, col))
                 elif r[0] != 32:
+                    if not letters:                     # the title has it from its first letter on: a new game's 00000 before it fades is not for it
+                        best[0] = want_of.score(m, cells)
                     letters[row, col] = LETTERING[(r[6] << 8 | r[7]) in TITLES][m[S('local.char.colour')] & 7], chr(r[0])
             R = k.run(y['t_char' if pc == CHAR else 't_box'], list(r), ram, {e})
             c['characters' if pc == CHAR else 'lives and energy'] += 1
@@ -494,6 +607,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
             if step == 7 and letters:
                 text(m, 'a text')
                 panel(m, 'a text')
+            page = want_of.which(letters)
             R = k.run(y['t_fade'], [v if i != SP else sp - 2 for i, v in enumerate(r)], stopped(ram, sp - 2, pc + 3), {pc + 3})
             if chosen:
                 behind('fade', ram, r, R, pc + 3)
@@ -501,11 +615,14 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
             c['of them, with the street on show'] += bool(shown)
             c['of them, with a text'] += bool(letters)
             if step and (shown or letters):
-                faded(k, load[0], step, bool(letters))
-            elif k.next.street_shown() or k.next.nr.get(0x15, 0) & 1:
-                k.fail('behind the fade a picture is on show', fr[0], step)
+                faded(k, load[0], step, bool(letters), want_of.pages.colours[page] if letters and page is not None else None)
+            elif early[0]:                                      # the recording begins with a title that the hooks have not seen printed
+                backdrop(0, 'the start')
+            else:
+                dark('behind the fade a picture is on show')
             if not step:
                 letters.clear()
+                early[0] = False
             return
         if pc == ck.PLOT:
             k.drawn.append(ck.figure(ram, r))
@@ -528,13 +645,21 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         if five:
             k.next.set_clock(256 * 228)                         # row 5 of the copy comes there on the machine
         t0, n, new, l0 = k.next.now(), k.var('p_n'), k.var('p_new'), k.next.line()
+        k.next.copying = five
         R = k.run(y['t_row'], regs, stopped(ram, sp, pc + 6), {pc + 6})
+        k.next.copying = False
         k.same('copy', ram, sp + 2)
         if chosen:
             behind('row', ram, r, R, pc + 6)
         if not five:
             return
         letters.clear()
+        title[0] = early[0] = False
+        if k.var('p_page'):
+            k.fail('a text\'s picture is still there in play', fr[0])
+        if not c['pictures compared'] or fr[0] - k.lastrow > 60:
+            street(load[0] & 7, 'the first picture')
+        k.lastrow = fr[0]
         k.most['sprites'], k.most['patterns'] = max(k.most['sprites'], n), max(k.most['patterns'], new)
         k.rows = getattr(k, 'rows', [])
         k.rows.append((k.next.now() - t0, n, new, fr[0]))
@@ -562,7 +687,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
             progress(fr[0], c, k.ex)
     n, err = rzx.trace(rzx_path, sig, on, stop=stop, on_frame_end=frame)
     c['frames'] = n
-    k.regs.update(ck.exits(patch, moments, make=lambda q: Checker(q, pack), hooks={ck.KEYS: 'keys', ck.PAUSE: 'pause'}))
+    k.regs.update(ck.exits(patch, moments, make=lambda q: Checker(q, pack, big=big), hooks={ck.KEYS: 'keys', ck.PAUSE: 'pause'}))
     c.update({'registers: ' + a: v for a, v in k.regs.items() if a.endswith('!') or a.endswith('exits')})
     if any(a.endswith('!') for a in k.regs):
         k.ex['registers'] = getattr(ck.exits, 'ex', '')
@@ -583,13 +708,15 @@ def stopped(ram, sp, at):
     return ram
 
 
-def faded(k, load, step, text):
+def faded(k, load, step, text, page=None):
     """The palettes at a step of the fade: every colour x step / 7, from the paintings' tables"""
     dim = lambda v: tuple(((v >> s & 7) * step + 3) // 7 for s in (6, 3, 0))     # noqa: E731
     t = k.next.lib[G.PAT_PAGE]
     what = [('street', t, pp.T_L2, pp.COLOURS, k.next.l2pal), ('figures', t, pp.T_SPR[bool(load & 0x80)], 256, k.next.colour)]
     if text:
         what = [('letters', k.next.lib[ART], pp.A_TPAL, 48, k.next.colour)]
+        if page is not None:
+            what.append(('picture', b''.join(bytes(pp.pair(q)) for q in page), 0, len(page), k.next.l2pal))
     for name, t, at, n, pal in what:
         want = [dim(t[at + 2 * i] << 1 | t[at + 2 * i + 1]) for i in range(n)]
         if [(v >> 6 & 7, v >> 3 & 7, v & 7) for v in pal[:n]] != want:
@@ -645,6 +772,24 @@ def cut_figures(patch, paint, pack, states):
     return c
 
 
+def start(patch, pack, ram, regs):
+    """The first job of all: the start has the cells of the game's own panel black, and they are back behind it, with the title on show or, with no pack on the
+    card, with nothing of ours -> [faults]"""
+    bad, y = [], patch.syms
+    at, n, to = y['PANEL_ATTRS'], y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
+    cells = bytes(i * 7 + 1 & 0x7F for i in range(n))
+    for what, there, shows in ('with the pack', True, 'title'), ('without it', False, 0):
+        k, m = Checker(patch, pack), bytearray(ram)
+        if not there:
+            k.next.card.clear()
+        k.next.lib[pp.PACK_PAGE][to:to + n], m[at - 0x4000:at - 0x4000 + n] = cells, bytes(n)
+        k.same = lambda *a: None                        # the cells change here
+        k.unpack([0, *regs[1:]], m)
+        if bytes(k.mem[at:at + n]) != cells or k.next.shows() != shows or bool(k.next.l2on) != there:
+            bad.append('the start ' + what)
+    return bad
+
+
 def negative_patches():
     """Planted faults, each to be caught in the recording's first part: name -> patch"""
     p = G.Patch(scenery=True)
@@ -655,7 +800,14 @@ def negative_patches():
         if page.count(find) != 1:
             raise ValueError('a planted fault has %d places: %s' % (page.count(find), find.hex()))
         return G.Patch(scenery=True, paint_poke={('pk_show', page.index(find) + at - y['pk_show']): bytes.fromhex(new)})
-    return {'a digit stays as it was': poke('be280b', '18', 1),
+    var = lambda name: y[name].to_bytes(2, 'little').hex()       # noqa: E731
+    return {'a text over another picture': poke('0f4702', '03', 2),
+            'a picture in half its colours': poke('ed9140003e1c', '0e', 5),
+            'the title keeps the whole screen': poke('3a%sb7c8' % var('p_full'), 'c9', 4),
+            'the title does not go black': poke('06e0ed914400ed91440010', '10', 1),
+            '1 MB: the street is not read again': poke('3a%sb7c8cd' % var('p_in'), 'c9', 4),
+            '1 MB: the view is bare while the street is read': poke('3a%sb7c8cd' % var('p_in'), '210000', 5),
+            'a digit stays as it was': poke('be280b', '18', 1),
             'an icon is lit that is not': poke('cb11380114', '00', 4),
             'a text in the other lettering': poke('0000020000010102', '01', 4),
             'the street is another place\'s': poke('c611ed9161', '12', 1),
@@ -667,8 +819,8 @@ def negative_patches():
 def negatives(paint, pack, rzx_path, say):
     out = {}
     for name, p in negative_patches().items():
-        c, _ex = verify(p, paint, pack, rzx_path, stop=900, enough=True)
-        bad = sorted(a for a in c if a.endswith('!'))
+        c, _ex = verify(p, paint, pack, rzx_path, stop=900, enough=True, big=not name.startswith('1 MB'))
+        bad = sorted(a for a in c if a.endswith('!') and 'never looked at' not in a)         # it stops at the first fault, before every hook has run
         say('Negative  : %s -> %s' % (name, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
         out[name] = bool(bad)
     return out

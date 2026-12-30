@@ -133,6 +133,9 @@ class Patch:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[0] = bytes(ram[2 * RAM:])
+        if pp.PACK_BANK in self.extra_banks:
+            y = {k: int(v, 16) for k, v in self.prof['painted_hooks']['syms'].items()}
+            snap.banks[5], self.extra_banks[pp.PACK_BANK] = pp.start_panel(y, snap.banks[5], self.extra_banks[pp.PACK_BANK], self.scenery)
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -257,8 +260,15 @@ def auto_painted(a, rec, pack, say, plant):
         c['frames'], c['plot'], c['most sprites'], c['most new patterns'], c['pictures compared'], c['panels compared'], c['texts compared'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:300]))
-    u = pc.cut_figures(patch, paint, pack, pc.verify.last.states)
+    states = pc.verify.last.states
+    fails.update({k: 1 for k in pc.start(patch, pack, *next(iter(states.values()))[0])})
+    say('Painted   : the start with the pack and without it: %s' % ('PASS' if not any(k.startswith('the start') for k in fails) else 'FAILED'))
+    one = pc.verify(patch, paint, pack, rec, stop=min(getattr(a, 'quick', None) or 3000, 3000), big=False)[0]           # the pictures behind the texts from the card
+    small = {k: v for k, v in one.items() if k.endswith('!')}
+    say('Painted   : a Next with 1 MB: %d frames, %d pictures, %d texts -> %s' % (one['frames'], one['pictures compared'], one['texts compared'], 'IDENTICAL' if not small else 'FAILED %s' % small))
+    u = pc.cut_figures(patch, paint, pack, states)
     bad = {k: v for k, v in u.items() if k.endswith('!')}
+    bad.update(small)
     say('Painted   : %d cut figures, %d lists of more than fit -> %s' % (u['figures at the edges'], u['more figures than fit'], 'PASS' if not bad else 'FAIL %s' % bad))
     return not fails and not bad and (not plant or all(pc.negatives(paint, pack, rec, say).values()))
 

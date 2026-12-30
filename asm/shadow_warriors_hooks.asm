@@ -107,6 +107,16 @@ x_made: ld sp,(s_sp)
         ld (v_ready),a
         nextreg 0x50,0xFF
         ret
+        IFDEF PAINTED
+; from the painted page: a job D, E of the pack's reader (nxb_job)
+x_job:  ld (p_jsp),sp
+        nextreg 0x50,PG_SHP
+        ld sp,SSTACK
+        call mk_job
+        nextreg 0x50,PG_PNT
+        ld sp,(p_jsp)
+        ret
+        ENDIF
 x_game: ld sp,(v_sp)                            ; the game's own plot of this figure: the site's own instructions
         nextreg 0x50,0xFF
         ld a,(ix+3)

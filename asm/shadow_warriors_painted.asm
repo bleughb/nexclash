@@ -20,6 +20,9 @@ PG_ART  EQU 20                                  ; not-address: the small picture
 PG_UNP  EQU 21                                  ; not-address: the reader's, for a page of the street that shares its place with the panel
 PG_ST   EQU 34                                  ; not-address: the street, 62 pages: to page 95, the last of a Next with 1 MB
 PG_PAN  EQU 80                                  ; not-address: the panel's first page
+PG_PAL  EQU 22                                  ; not-address: the colours of the pictures behind the texts, 448 bytes each, at slot 1
+PG_PIC  EQU 96                                  ; not-address: 2 MB: the pictures: the title's 8 pages, then two of the others in 8, one below the other
+PG_PIC1 EQU 88                                  ; not-address: 1 MB: one at a time, over the street's last 8 pages, which are read again
 ; ---- the small pictures (one page, from the pack) ----
 A_FONT  EQU 0                                   ; three letterings of 64 cells, 4 bits a dot
 A_DIGIT EQU 0x1800                              ; not-address: ten digits, then the four icons: 64 bytes, a column after the other
@@ -70,6 +73,16 @@ p_box:  DB 0                                    ; the icons lit: energy, lives
 @p_new: DB 0                                    ; new patterns
 p_was:  DB 0                                    ; sprites on show
 @p_show: DB 0                                   ; 1: the street is on show
+@p_page: DB 0                                   ; the picture behind the text, + 1; 0: none
+@p_full: DB 0                                   ; 1: the title's has the whole screen, or had it last: the panel is off, the Copper stands
+@p_shown: DB 4                                  ; bit 2 of NEXTREG 0x43: Layer 2's palette on show while the hooks write
+@p_back: DB 0                                   ; 1: the street's window, the panel or the street's last pages are to be put back
+@p_big: DB 0                                    ; 1: 2 MB: the pictures stay in memory
+@p_pics: DB 0                                   ; a bit for each picture that is there
+@p_in:  DB 0                                    ; 1 MB: the picture in the street's last pages, + 1; 0: the street
+@p_jsp: DW 0
+p_first: DB 0                                   ; a text's first letter
+p_at:   DW 0                                    ; a letter's column, row
 p_gen:  DB 1                                    ; this pass
 p_rr:   DB 0                                    ; the last slot given
 @p_lost: DB 0                                   ; blocks for which there was no room, and figures without a picture (for the checks)
@@ -478,6 +491,9 @@ walk:   ld iy,(p_t)
 ; ---- behind row 5 of the copy: DE, IX and the other set are the copier's
 @pk_show: push de
         HLIB_SPEED_IN_ABC p_spd
+        ld a,(p_back)
+        or a
+        call nz,again
         call hlib_debt_open
         ld a,(p_pals)
         or a
@@ -630,7 +646,13 @@ unused: ld a,(p_n)
         ret
 
 ; ---- a round's load begins: no street, and no pictures till the pack's reader has them. A text stays
-@pk_load: call hide
+@pk_load: ld a,(p_text)
+        or a
+        ld a,(p_page)
+        jr nz,.s
+        xor a
+.s:     or a
+        call z,hide                             ; a text's picture stays, too
         ld a,(p_text)
         or a
         jr nz,.t
@@ -645,9 +667,23 @@ hide:   xor a
         ld a,(p_pan)
         or a
         ret z
+        ld a,(p_full)
+        or a
+        jr nz,.full
         nextreg 0x61,C_LAST
         nextreg 0x62,0xC0
         nextreg 0x60,0                          ; its last line before its first
+        ret
+.full:  ; the title stays there, black: the game's own panel lies below it
+black:  call away                               ; every colour of the first palette
+        ld a,(p_shown)
+        or 0x10
+        nextreg 0x43,a
+        nextreg 0x40,0
+        ld b,224
+.z:     nextreg 0x44,0
+        nextreg 0x44,0
+        djnz .z
         ret
 
 ; ---- a step of the view's fade: every colour x E / 7. The last one (0): the street and the sprites off
@@ -668,13 +704,21 @@ hide:   xor a
         call z,next_pass
         xor a
         ld (p_text),a
+        ld (p_page),a
         jr .out
 .s:     call paint
 .out:   HLIB_SPEED_OUT_A p_spd
         jp x_fade
 
-; waits till the beam is behind the view, or far enough before it: the Copper writes to NEXTREG 0x43 beside lines 79 and 191. DE, HL kept
-away:   push de
+; waits till the beam is behind the view, or far enough before it: the Copper writes to NEXTREG 0x43 beside lines 79 and 191. The title's
+; picture begins at line 0: behind it only. DE, HL kept
+away:   ld a,(p_full)
+        or a
+        ld a,60
+        jr z,behind.s
+behind: xor a                                   ; behind the view, not before it
+.s:     ld (.lim + 1),a
+        push de
         ld de,0
 .w:     dec de
         ld a,d
@@ -692,7 +736,7 @@ away:   push de
         out (c),a
         inc b
         in a,(c)
-        cp 60
+.lim:   cp 60
         jr c,.go
         cp 193
         jr c,.w
@@ -709,15 +753,19 @@ colour: xor a
         ret
 ; 224 colours of the street from HL, 256 of the sprites from DE
 both:   push de
-        call away
-        nextreg 0x43,0x14                       ; to write: Layer 2's first palette, the sprites'; on show: its second, the panel's
-        nextreg 0x40,0
-        ld a,2 * 224 / 16
-        call blast
+        call l2cols
         pop hl
         nextreg 0x43,0x24
         nextreg 0x40,0
         ld a,2 * 256 / 16
+        jr blast
+; 224 colours from HL into Layer 2's first palette; on show in the panel: its second. HL behind them
+l2cols: call away
+.now:   ld a,(p_shown)
+        or 0x10
+        nextreg 0x43,a
+        nextreg 0x40,0
+        ld a,2 * 224 / 16
 ; A x 16 bytes from HL to NEXTREG 0x44
 blast:  ld bc,0x243B
         ld d,a
@@ -769,10 +817,14 @@ blast:  ld bc,0x243B
         call icons
         jr .end
 .letter: push de
+        ld a,e
+        ld (p_first),a
         ld a,(p_text)
         or a
         call z,texts
         pop de
+        ld hl,(SITE_LOCAL_CHAR_COLUMN)          ; L = column, H = row
+        ld (p_at),hl
         call letter
 .out:   HLIB_SPEED_OUT_A p_spd
         jp x_gate
@@ -897,9 +949,12 @@ texts:  ld a,1
         ld bc,NSPR - 1
         ld (hl),0xFF
         ldir
+        call backdrop
         call away
         nextreg 0x51,PG_ART
-        nextreg 0x43,0x24
+        ld a,(p_shown)
+        or 0x20
+        nextreg 0x43,a
         nextreg 0x40,0
         ld hl,A_TPAL + 0x2000                   ; not-address: slot 1
         ld a,2 * 48 / 16
@@ -913,10 +968,52 @@ texts:  ld a,1
         nextreg 0x15,1
         ld a,1
         ld (p_all),a
-        jp icons
+        call icons
+        ld a,(p_page)                           ; no panel with the title: the best score, if there is one, at the picture's upper right
+        dec a
+        ret nz
+        ld a,(p_dig + HICOL)
+        or a
+        ret z
+        ld hl,HIAT
+        ld e,'H'
+        call .put
+        ld hl,HIAT + 1
+        ld e,'I'
+        call .put
+        ld hl,HICOL
+.d:     ld a,l
+        add a,p_dig & 255
+        ld e,a
+        ld d,p_dig >> 8
+        ld a,(de)
+        or a
+        ret z
+        ld e,a
+        push hl
+        ld bc,0x0100 + HIAT - HICOL             ; not-address: a row lower
+        add hl,bc
+        call .put
+        pop hl
+        inc l
+        ld a,l
+        cp HICOL + 5
+        jr c,.d
+        ret
+.put:   ld (p_at),hl
+        ld b,1                                  ; ice blue
+        jr glyph
+HICOL   EQU 24                                  ; the panel's column of its first digit
+HIAT    EQU 27                                  ; the title's
 
 ; the character E at the game's place, D: the high byte of its address
-letter: ld a,(SITE_LOCAL_CHAR_COLOUR)           ; the lettering: 0 gold, 1 ice blue, 2 crimson
+letter: ld a,(p_page)                           ; the title's picture has the name in it
+        dec a
+        jr nz,.all
+        ld a,(p_at + 1)
+        cp 12                                   ; not-address: the name's row
+        ret z
+.all:   ld a,(SITE_LOCAL_CHAR_COLOUR)           ; the lettering: 0 gold, 1 ice blue, 2 crimson
         and 7
         ld c,a
         ld a,d
@@ -927,7 +1024,11 @@ letter: ld a,(SITE_LOCAL_CHAR_COLOUR)           ; the lettering: 0 gold, 1 ice b
 .t:     ld b,0
         add hl,bc
         ld b,(hl)
-        nextreg 0x51,PG_ART
+        jr glyph
+.own:   DB 0, 0, 2, 0, 0, 1, 1, 2               ; by the ink: red CONTINUE and ROUND CLEAR, white GAME OVER, green, cyan, yellow
+.title: DB 0, 0, 0, 0, 0, 1, 1, 1               ; the title and the ending: red the game's name, white the line at the bottom
+; the character E in the lettering B at P_AT
+glyph:  nextreg 0x51,PG_ART
         ld d,0
         ld hl,A_MAP + 0x2000 - 32               ; not-address: slot 1
         add hl,de
@@ -946,7 +1047,7 @@ letter: ld a,(SITE_LOCAL_CHAR_COLOUR)           ; the lettering: 0 gold, 1 ice b
         add hl,de
         push hl                                 ; its picture
         push bc                                 ; B = the lettering
-        ld de,(SITE_LOCAL_CHAR_COLUMN)          ; E = column, D = row
+        ld de,(p_at)                            ; E = column, D = row
         ld hl,PTEXT
         ld a,(p_tn)
         ld c,a
@@ -1043,8 +1144,173 @@ letter: ld a,(SITE_LOCAL_CHAR_COLOUR)           ; the lettering: 0 gold, 1 ice b
 .full:  pop bc
         pop hl
         jr .none
-.own:   DB 0, 0, 2, 0, 0, 1, 1, 2               ; by the ink: red CONTINUE and ROUND CLEAR, white GAME OVER, green, cyan, yellow
-.title: DB 0, 0, 0, 0, 0, 1, 1, 1               ; the title and the ending: red the game's name, white the line at the bottom
+
+; ---- the pictures behind the texts ----
+; the text's first letter says which one: its row, the character, the picture + 1 (THE DEMON is printed before its PREPARE TO MEET)
+firsts: DB 12, 'S', 1, 14, 'M', 1, 15, 'G', 2, 12, 'P', 3, 13, 'T', 4, 15, 'R', 5, 23, 'C', 6, 16, 'G', 7, 12, 'Y', 8, 0       ; not-address
+c_pic:  DB 0x12, 0, 0x16, 288 - 256, 0x71, 1, 0x17, 0, 0x1C, 1, 0x18, 16, 0x18, 143, 0x18, 112, 0x18, 223            ; not-address
+backdrop: ld de,(p_first)
+        ld a,(SITE_LOCAL_CHAR_COLUMN + 1)
+        ld d,a
+        ld hl,firsts
+.f:     ld a,(hl)
+        inc hl
+        or a
+        jr z,.is                                ; no picture
+        cp d
+        ld a,(hl)
+        inc hl
+        jr nz,.n
+        cp e
+        jr z,.got
+.n:     inc hl
+        jr .f
+.got:   ld a,(hl)
+.is:    ld (p_page),a
+        or a
+        jr z,.no
+        ld b,a
+        ld a,(p_pics)
+.b:     rrca
+        djnz .b
+        jr nc,.no
+        ld a,(p_big)
+        or a
+        jr nz,.here
+        ld a,(p_page)
+        ld hl,p_in
+        cp (hl)
+        jr z,.here
+        ld e,a
+        ld d,1
+        call x_job                              ; from the card
+        ld a,(p_page)
+        ld hl,p_in
+        cp (hl)
+        jr z,.here
+.no:    xor a
+        ld (p_page),a
+        jp panel_on
+.here:  ld a,1
+        ld (p_back),a
+        nextreg 0x51,PG_PAL
+        call palat
+        ld a,(p_page)
+        dec a
+        jr z,big_one
+        push hl
+        call panel_on
+        pop hl
+        call l2cols
+        ld de,(PG_PIC1 / 2) << 8 | (256 - 112)  ; not-address: D = the 16K bank, E = Layer 2's lines from 112 on: the picture's first
+        ld a,(p_big)
+        or a
+        jr z,.set
+        ld a,(p_page)
+        sub 2
+        srl a
+        jr nc,.up
+        ld e,0                                  ; the lower one of two
+.up:    add a,a
+        add a,a
+        add a,PG_PIC / 2 + 4
+        ld d,a
+.set:   ld bc,16 << 8 | 143                     ; not-address: the window's first and last column, halves
+; the view onto the bank D from its line E on, columns B to C
+look:   ld a,d
+        ld (c_pic + 1),a
+        ld a,e
+        ld (c_pic + 7),a
+        ld a,b
+        ld (c_pic + 11),a
+        ld a,c
+        ld (c_pic + 13),a
+        nextreg 0x61,C_VIEW
+        nextreg 0x62,0xC0
+        ld hl,c_pic
+        ld b,18
+.c:     ld a,(hl)
+        inc hl
+        nextreg 0x60,a
+        djnz .c
+        ret
+big_one: ld a,1                                  ; the title's: the whole screen
+        ld (p_full),a
+        call away
+        nextreg 0x62,0                          ; the Copper stands
+        xor a
+        ld (p_shown),a
+        call l2cols.now
+        nextreg 0x43,0x10
+        ld a,(p_big)
+        or a
+        ld a,PG_PIC1 / 2
+        jr z,.t
+        ld a,PG_PIC / 2
+.t:     nextreg 0x12,a
+        nextreg 0x16,288 - 256
+        nextreg 0x71,1
+        nextreg 0x17,256 - 32
+        nextreg 0x1C,1
+        nextreg 0x18,16
+        nextreg 0x18,143
+        nextreg 0x18,32
+        nextreg 0x18,223
+        ret
+; the colours of the picture P_PAGE -> HL, at slot 1
+palat:  ld a,(p_page)
+        dec a
+        ld d,a
+        ld e,56
+        mul d,e
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,0x2000                            ; not-address: slot 1
+        add hl,de
+        ret
+; behind the title: the panel and the Copper again, the view dark
+panel_on: ld a,(p_full)
+        or a
+        ret z
+        call away
+        xor a
+        ld (p_full),a
+        ld a,4
+        ld (p_shown),a
+        nextreg 0x43,0x14
+        nextreg 0x12,PG_PAN / 2
+        nextreg 0x17,160
+        nextreg 0x1C,1
+        nextreg 0x18,16
+        nextreg 0x18,143
+        nextreg 0x18,32
+        nextreg 0x18,111
+        jp hide
+; before the first picture of the street
+again:  xor a
+        ld (p_back),a
+        ld (p_page),a
+        call panel_on
+        call away
+        nextreg 0x61,C_VIEW + 10
+        nextreg 0x62,0xC0
+        nextreg 0x60,0x18
+        nextreg 0x60,24
+        nextreg 0x60,0x18
+        nextreg 0x60,131
+        ld a,(p_in)
+        or a
+        ret z
+        call black                              ; the game has its first rows on its own screen by now: something black over them meanwhile
+        ld de,(PG_PIC1 / 2) << 8 | (256 - 112)  ; not-address
+        ld bc,24 << 8 | 131                     ; not-address
+        call look
+        ld d,2
+        call x_job                              ; the street's last pages
+        call behind
+        jp hide
 
 ; the round's colours x E / 7 into the palettes
 paint:  ld a,e
@@ -1079,14 +1345,27 @@ paint:  ld a,e
         ld hl,A_TPAL + 0x2000                   ; not-address: slot 1
         ld b,48
         call .c
-        nextreg 0x51,0xFF
+        ld a,(p_page)
+        or a
+        jr z,.dark
+        nextreg 0x51,PG_PAL
+        call palat
+        ld b,224
+        call .c
+.dark:  nextreg 0x51,0xFF
         pop iy
         call away
-        nextreg 0x43,0x24
+        ld a,(p_shown)
+        or 0x20
+        nextreg 0x43,a
         nextreg 0x40,0
         ld hl,PCOL
         ld a,2 * 48 / 16
-        jp blast
+        call blast
+        ld a,(p_page)
+        or a
+        ret z
+        jp l2cols.now                           ; HL = the picture's
 .c:     ld a,(hl)                               ; RRRGGGBB, B
         inc hl
         ld c,(hl)
