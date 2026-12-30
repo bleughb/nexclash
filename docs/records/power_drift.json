@@ -62,11 +62,11 @@
   },
   "sprites": {
    "file": "power_drift_sprites.nex",
-   "md5": "5941aa6a44d98b64d605a280e54e123c"
+   "md5": "30a208292d4176b71d9a97ad12f65397"
   },
   "nooutline": {
    "file": "power_drift_nooutline.nex",
-   "md5": "f0bb5e5ad6ddc9521691fd71ad04be12"
+   "md5": "4b27225ce32b011e965efb4c0fc464a4"
   }
  },
  "repro": [],
@@ -101,10 +101,10 @@
   "next_experiment": "hardware: a whole race with rivals, smoke and a crash"
  },
  "built_from": {
-  "sources": "2b7abee9f4b4caa2",
+  "sources": "b366378659ad3b71",
   "outputs": {
-   "sprites": "5941aa6a44d98b64d605a280e54e123c",
-   "nooutline": "f0bb5e5ad6ddc9521691fd71ad04be12"
+   "sprites": "30a208292d4176b71d9a97ad12f65397",
+   "nooutline": "4b27225ce32b011e965efb4c0fc464a4"
   }
  }
 }
