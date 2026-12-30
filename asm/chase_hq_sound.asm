@@ -140,8 +140,9 @@ noise_poll: ld de,(n_time)
 
 ; ---- a noise. The game was about to jump to one of its five routines: A = the address' low byte, D and E its numbers. While it is worked through:
 ; IX = the next sample, HL = T states of this sample so far, B = those of them that were high, C = what a sample full of them is / 188 * 256
-LOUD    EQU 218                                 ; not-address: EAR and MIC: 640 in the mixer, where a step of the DAC is 4: 160
-SOFT    EQU 174                                 ; not-address: EAR alone: 512: 128
+NZ_LEVEL EQU 160                                ; not-address: how loud: what the DAC gets for EAR and MIC, 640 in the core's mixer, where a step of the DAC is 4. 255 at most
+LOUD    EQU (NZ_LEVEL * 256 + SAMPLE / 2) / SAMPLE            ; not-address
+SOFT    EQU LOUD * 4 / 5                        ; not-address: EAR alone: 512
 noise_go: call advance
         call due
         ld hl,(a_delay)
@@ -492,7 +493,7 @@ n_skid: ld hl,(0x9618)
         ld hl,NZ_BUF
         exx
         ld hl,0                                 ; the clicks
-        ld de,0x0438                            ; D = 4 rows, E = a click's sample: (13 D + 14) * 218 / 256
+        ld de,4 << 8 | (13 * 4 + 14) * LOUD / 256 ; D = 4 rows, E = a click's sample
         exx
         ld ixl,0                                ; the place between the samples
 .row:   ld ixh,120
@@ -524,7 +525,7 @@ n_skid: ld hl,(0x9618)
         call poll
         exx
         ld a,e
-        sub 11
+        sub 13 * LOUD / 256
         ld e,a
         dec d
         exx
