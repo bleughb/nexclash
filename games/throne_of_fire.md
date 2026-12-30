@@ -58,6 +58,8 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   game's pictures carry their own black lines elsewhere); NXC option `No figure outlines` (pattern data only).
 - Masks: the composer's own mask and tile streams
 - Figure plotters: none: 0x9F89 and 0xA035 write the room buffer 0xE000, which 0x988F copies to the screen
+- Build's own bytes: 0x6C83-0x6C84: written by 0x3900-0x39FF; read by 0x6C82-0x6C82: the operand of the jump back to the composer's caller, in the build's own call code in free bytes; the hook fills it in at each call
+- Build's own bytes: 0x6C86-0x6C87: written by 0x3900-0x39FF; read by 0x6C85-0x6C85: the same for the jump back to the copy's caller; the game never touches these bytes
 - Figure buffer: 0xE040-0xE0FF, 8 times 0x100 apart: drawn by 0x72CB-0x72E5, 0x7400-0x7415, 0x77C6-0x7909, 0x7ABD-0x7ABD, 0x83E4-0x83E4, 0x8C50-0x8C50, 0x9B2E-0x9B2E, 0x9D34-0xA1DF; copied by 0x988F-0x98E2: the view buffer (laid out as the screen, upper part) holds the room without its men, they are sprites
 - Figure buffer: 0xE800-0xE89F, 8 times 0x100 apart: drawn by 0x72CB-0x72E5, 0x7400-0x7415, 0x77C6-0x7909, 0x7ABD-0x7ABD, 0x83E4-0x83E4, 0x8C50-0x8C50, 0x9B2E-0x9B2E, 0x9D34-0xA1DF; copied by 0x988F-0x98E2: the same, lower part (the music keeps its bytes between the rows, 0xE8FE-0xEDFF)
 - Drawn over figures: 0x7AA6-0x7AC4: small pictures in front, shown as sprites above the men
