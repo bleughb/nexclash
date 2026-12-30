@@ -13,6 +13,7 @@ FOLDER: the run folder of `runner.py init --grade alpha` (stage AL runs this sam
              refuse); the engine takes this snapshot and has its required parts
   card       the game's own code never calls the card (the toolkit's save module may)
   no better  no beta or better version of this game is replaced
+  build      a plain and a sprite build are made, and the record with their checksums
   same game  the build is made again with the recorded checksums, and 2,000 frames of play are compared: no change to the game
   plays      an emulator of the Next starts the build and plays it for 3,000 frames and more, the original beside it
   figures    sprites are on show in play
@@ -247,8 +248,8 @@ def unguarded(ctx, plain, sprites, build=None):
             'name the place with its original bytes' % (len(loose), ctx['slug'], a) for a, t in zip(tried, took) if t]
 
 
-def item_same(ctx):
-    """The build, its record, then selftest's own rebuild and short verify."""
+def item_build(ctx):
+    """The build and its record; both kept while the snapshot and the game's own files stay the same."""
     import marks
     import mkrecord
     import runner
@@ -288,10 +289,16 @@ def item_same(ctx):
                           run=lambda *a, **k: argparse.Namespace(stdout=seen, returncode=0))
         rec = marks.load(s)
     if not files_of(ctx, rec):
-        return ['FOLDER/out does not hold the build with the recorded checksums: the build is not the same twice']
+        return ['FOLDER/out does not hold the build with the recorded checksums']
+    return []
+
+
+def item_same(ctx):
+    """selftest's own rebuild (the recorded checksums again) and its short verify."""
+    s = ctx['slug']
     code, text = run(ctx, ['selftest.py', '--game', s, '--verify', '--quick', QUICK], 'compare.txt')
     if code or 'SELFTEST PASSED' not in text or 'no verify recipe' in text:
-        return said(text, log % 'compare')
+        return said(text, os.path.join(ctx['alpha'], 'compare.txt'))
     ctx['say']['same game'] = 'made again with the same checksums; %s frames compared, no change to the game' % format(int(QUICK), ',')
     return []
 
@@ -425,7 +432,7 @@ def item_plays(ctx, made=None):
         return [go]
     got = files_of(ctx, ctx['record']())
     if not got:
-        return ['no build to start: the item "same game" comes first']
+        return ['no build to start: the item "build" comes first']
     start, keys, _ = runner._pace_inputs(ctx)
     why = ''
     for again in (0, AGAIN):
@@ -502,10 +509,10 @@ def check(ctx, fast=False, out=lambda x: print(x, flush=True), items=FAST, slow=
     for name, fn in items:
         tell(*ask(name, fn))
     if not bad and not fast:
-        same, rest = (slow or SLOW)[0], (slow or SLOW)[1:]
-        tell(*ask(*same))
+        first, rest = (slow or SLOW)[0], (slow or SLOW)[1:]
+        tell(*ask(*first))
         if not bad:
-            with ThreadPoolExecutor(2) as pool:                                          # an emulator run each
+            with ThreadPoolExecutor(3) as pool:                                          # a comparison and two emulator runs, side by side
                 for r in [f.result() for f in [pool.submit(ask, *x) for x in rest]]:
                     tell(*r)
             if not bad:
@@ -523,7 +530,7 @@ def check(ctx, fast=False, out=lambda x: print(x, flush=True), items=FAST, slow=
     return 1 if bad else 0
 
 
-SLOW = (('same game', item_same), ('plays', item_plays), ('speed', item_speed))
+SLOW = (('build', item_build), ('same game', item_same), ('plays', item_plays), ('speed', item_speed))
 
 
 def context(folder, want=None):
@@ -640,11 +647,12 @@ def selfcheck():
         fine = lambda name: (name, lambda c: calls.append(name) or [])
         said_ = []
         go = lambda items, slow, fast=False: (calls.clear(), said_.clear(), check(ctx(), fast, said_.append, items, slow))[2]
-        slow = [fine('same game'), fine('plays'), fine('speed')]
+        slow = [fine('build'), fine('same game'), fine('plays'), fine('speed')]
         want(go([fine('notes')], slow) == 0 and calls[-1] == 'mark' and any('OPEN FOR BETA' in x and all(w in x for w in alpha.OPEN.values()) for x in said_), 'a good alpha: %s' % said_)
         want(go([('notes', lambda c: ['no']), fine('files')], slow) == 1 and calls == ['files'], 'a quick fail must show all quick items and start nothing slow')
-        want(go([fine('notes')], [('same game', lambda c: ['changed'])] + slow[1:]) == 1 and 'mark' not in calls and 'plays' not in calls, 'a changed game got its mark')
-        want(go([fine('notes')], [slow[0], ('plays', lambda c: 1 / 0), slow[2]]) == 1 and 'mark' not in calls, 'an item that crashed passed')
+        want(go([fine('notes')], [('build', lambda c: ['no'])] + slow[1:]) == 1 and 'mark' not in calls and 'plays' not in calls, 'no build, and it went on')
+        want(go([fine('notes')], [slow[0], ('same game', lambda c: ['changed'])] + slow[2:]) == 1 and 'mark' not in calls, 'a changed game got its mark')
+        want(go([fine('notes')], [slow[0], ('plays', lambda c: 1 / 0), slow[3]]) == 1 and 'mark' not in calls, 'an item that crashed passed')
         want(go([fine('notes')], slow, True) == 0 and 'mark' not in calls, '--fast gave a mark')
 
         # the mark: only from here, raised by B2 alone, kept by a fault, gone from the rules at beta
