@@ -1604,6 +1604,7 @@ def _cut_own(part, clip, own):
     return best
 
 
+CUT_NARROW = 0.15            # of a cut line's dots that go on at least, where the engine's picture has to prove the rest
 CUT_GAP = 8                  # lines: scenery in front of a figure that cuts it into strips is no wider
 
 
@@ -1657,15 +1658,15 @@ def _apart(part, sp):
     return len(pieces) > 1 and all(len({part[p] for p in one & rim}) < 2 for one in pieces)
 
 
-def _cut_rows(part, layer):
+def _cut_rows(part, layer, shown=None):
     """The dots of a strip's top and bottom line where something in front cuts the figure: beyond the line, over the strip's whole width, no dot of
-    the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN of the line's dots. -> set of (x, y)"""
+    the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN (or `shown`) of the line's dots. -> set of (x, y)"""
     xs, ys, out = [p[0] for p in part], [p[1] for p in part], set()
     for y, step in ((min(ys), -1), (max(ys), 1)):
         row = {p for p in part if p[1] == y}
         for k in range(1, CUT_GAP + 2):
             if any((x, y + step * k) in layer for x in range(min(xs), max(xs) + 1)):
-                if k > 1 and sum((x, y + step * k) in layer for x, _ in row) >= CUT_SHOWN * len(row):
+                if k > 1 and sum((x, y + step * k) in layer for x, _ in row) >= (shown or CUT_SHOWN) * len(row):
                     out |= row
                 break
     return out
@@ -1771,6 +1772,11 @@ def outline_problems(layer, shot=None, own=None):
         if len(s.colours) > 1 and s.kind == 'outline':             # nor is the inside where scenery in front cuts the figure (ring ropes)
             cut = _cut_rows(part, layer)
             edge = {p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))}
+            narrow = edge & _cut_rows(part, layer, CUT_NARROW) - cut            # one leg goes on below the rope: only the engine's picture proves the cut
+            line = {part[p] for p in edge - cut - narrow}
+            if narrow and shot and len(line) == 1:
+                body = {p for p in narrow if part[p] not in line}
+                cut = cut | narrow if body and body <= _edges_in(layer, part, _body_pics(shot), body) else cut
             rest = frozenset(part[p] for p in edge - cut)          # (dots further in count as line only because their colour did)
             if cut and len(rest) == 1:
                 inside = _edges_in(layer, part, _body_pics(shot), cut) if shot else set()
@@ -7045,6 +7051,15 @@ def selfcheck():
         g_ = outline_problems(lay_w, sh_w)
         got.append(([k_ for k_, _, _ in g_], sum('scenery in front cuts' in sp_.why for _, sp_, _ in g_.splits)))
     want(got == [([], 0), ([], 3), (['colours'], 0), (['colours'], 0)], 'a figure behind ropes: %r' % got)
+    # below the second rope only one leg goes on (5 of 16 dots): the picture proves the cut; with none, or a ring in two colours, it is a fault
+    got = []
+    leg_w = [(n_, *({p_ for p_ in set_ if p_[1] < 26 or p_[0] > 10} for set_ in sets_)) for n_, *sets_ in pic_w]
+    for pics_w, right_w in ((leg_w, ring_w), ([], ring_w), (leg_w, (205, 0, 0))):
+        lay_w = Layer({(100 + x_, 60 + y_): right_w if x_ == 15 else c_ for (x_, y_), c_ in tone_w.items()
+                       if y_ not in (12, 13, 14, 15, 26, 27, 28, 29) and (y_ < 26 or x_ > 10)})
+        sh_w = dict(sh_w, layer=lay_w, pictures=pics_w, after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), lay_w))
+        got.append('colours' in [k_ for k_, _, _ in outline_problems(lay_w, sh_w)])
+    want(got == [False, True, True], 'a figure behind ropes, one leg below: %r' % got)
     # a figure cut on a slant by a post: the post's own black line closes it; a post without that line, or a corner dot of the build's own, is a fault
     cut_p, got = {(100 + x_, 60 + y_): ring_w if x_ in (0, 15) or y_ in (0, 23) else (lit_w, dark_w)[(x_ + y_) % 2] for x_ in range(16) for y_ in range(24) if x_ + y_ < 26
                   and (x_ in (0, 15)) + (y_ in (0, 23)) < 2}, []
