@@ -19,8 +19,6 @@ KEYPAD = 0x386E                                         # not-address: from here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
          'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3), 'local.pause.call': (0xD4, 't_pause', 3)}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The published POKEs that were seen to work (games/shadow_warriors.md): name -> [(address, original, new)], bank 0 at 0xC000
-CHEATS = {}
 
 
 def load_profile():
@@ -113,3 +111,53 @@ def build(z80, out, name, say=print):
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         good, main = good and not bad, patch
     return good, main
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """The hooks against the original over a recording (shadow_warriors_check.py)"""
+    from . import shadow_warriors_check as ck
+    return ck.verify(patch, rzx_path, stop, collect, progress)
+
+
+def unit_tests(patch, states):
+    """The cases no recording reaches"""
+    from . import shadow_warriors_check as ck
+    return ck.unit_tests(patch, states)
+
+
+def auto(a, z80, name, out, say):
+    """Build and prove (nexclash.py)"""
+    from . import runchecks
+    from . import shadow_warriors_check as ck
+    say('Game      : %s' % name)
+    say('Engine    : %s (everything the figure plotter draws as sprites; the scenery stays the game\'s)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}, f, indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = ck.verify(patch, r, stop=getattr(a, 'quick', None), collect=400)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['plot'] or not c['pictures compared'] or not c['sprite dots']:
+            fails['nothing checked'] = 1
+        say('Verify    : %s  %d frames; %d figures, at most %d sprites and %d new patterns an update; %d pictures dot for dot -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['plot'], c['most sprites'], c['most new patterns'], c['pictures compared'],
+            'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+        states = ck.pick(states)
+        u = ck.unit_tests(patch, states) if states else {'no state for the unit cases!': 1}
+        bad = {k: v for k, v in u.items() if k.endswith('!')}
+        say('Unit      : %d cut figures, %d more than fit, %d fade steps, %d pad and %d pause cases -> %s' % (
+            u.get('figures at the edges', 0), u.get('figures handed to the game', 0), u.get('fade steps', 0), u.get('pad cases', 0), u.get('pause cases', 0),
+            'PASS' if not bad else 'FAIL %s' % bad))
+        ok = ok and not fails and not bad
+        if not i and states:
+            outcomes = {}
+            for n, p in ck.negative_patches().items():
+                bad = sorted(k for k in ck.unit_tests(p, states[:4], enough=1) if k.endswith('!'))
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-1] if bad else 'MISSED'))
+                outcomes[n] = bool(bad)
+            runchecks.negatives(runchecks.RUN, outcomes)
+            ok = ok and all(outcomes.values())
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

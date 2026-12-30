@@ -171,7 +171,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
     k = Checker(patch, collect)
     y, c = patch.syms, k.c
     fr = [0]
-    back = PLOT + (0xF4CB - 0xF3E6)     # not-address: the plotter's own RET; a hook that hands over jumps to PLOT + 4
     sig = {PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3]}
     np = _np()
     rev = S('local.mirror.table') + 0x90
@@ -340,7 +339,7 @@ def pick(states, n=10):
 
 def unit_tests(patch, states, places=None, enough=None):
     """-> Counter; keys that end in ! are faults"""
-    np, c, y, W = _np(), collections.Counter(), patch.syms, S('local.tile.pool')
+    np, c, y = _np(), collections.Counter(), patch.syms
     done = lambda: enough and sum(v for a, v in c.items() if a.endswith('!')) >= enough     # noqa: E731
     # figures at every edge, both ways round, against the game's own plotter
     for n, (ram, regs) in enumerate(states):
