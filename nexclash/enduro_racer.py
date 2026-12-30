@@ -1200,15 +1200,17 @@ def auto(a, z80, name, out, say):
     build(z80, at + '_sprites.nex')
     base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch()))
     ok &= booted
-    sets = {}
-    for line in OPTIONS:
-        path = '%s_%s.nex' % (at, line.lower().replace(' ', '_'))
-        build(z80, path, [line])
-        data, booted = told('Colours', path, boot_check(path, z80, Patch([line])))
-        changed = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1
-        ok &= booted and changed == CHANGED[line]
-        say('Colours   : "%s": the build with %d byte(s) changed%s' % (line, changed, '' if changed == CHANGED[line] else ', NOT %d' % CHANGED[line]))
-        sets[line] = os.path.basename(path)
+    black, ay, made = 'Original colours', 'AY sound', {}
+    for lines in ([black], [ay], [ay, black]):
+        path = '%s_%s.nex' % (at, '_'.join(lines).lower().replace(' ', '_'))
+        build(z80, path, lines)
+        data, booted = told('Option', path, boot_check(path, z80, Patch(lines)))
+        changed, want = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1, sum(CHANGED[x] for x in lines)
+        ok &= booted and changed == want
+        say('Option    : "%s": the build with %d byte(s) changed%s' % ('", "'.join(lines), changed, '' if changed == want else ', NOT %d' % want))
+        made[tuple(lines)] = dict(default=os.path.basename(path), loading=None)
+    sets = {black: made[black, ]}
+    toggles = {ay: dict(made[ay, ], logic=False, what='the tunes, the engine and the crashes by the AY chip, as on a 128K, where the game also runs a little faster', colours={black: made[ay, black]})}
     bare, path = recolour(base, {})[0], at + '_painted_test.nex'        # the first of these is the menu's "Figure outlines", which buildcore writes
     for rules in PAINT_TESTS:
         build(z80, path, rules=rules)
@@ -1219,7 +1221,7 @@ def auto(a, z80, name, out, say):
         say('Painting  : a paint file on the finished build %s, %d bytes; and off again' % (
             'gives the same .nex as building with it' if same else 'does NOT give the .nex building with it gives', sum(x != y for x, y in zip(bare, data))))
     with open(at + '_outputs.json', 'w') as f:
-        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
+        json.dump(dict(default=name + '_sprites.nex', loading=None, plain=name + '.nex', colours=sets, toggles=toggles, other=[]), f, indent=1)
     for r in a.rzx or []:
         ok &= prove(r, say, getattr(a, 'quick', None))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
