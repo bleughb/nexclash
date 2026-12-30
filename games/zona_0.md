@@ -106,6 +106,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - New feature: Black outlines round figures (option: none)
 - Joystick: Kempston and others by the game's own menu (0x6000).
 - Look in the simulator, 7 moments of the recording, original beside build: car, enemies, all blast sizes, orb and the OK text stand on the original's dots; the car reads clearly on the white lattice; no figure lacks a part. The owner has seen these moments (Colours kept).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: a map cell that names its maker] worked: the owner in the cell's upper bits is the tilemap's palette offset as it stands: one AND and one shift a piece.
