@@ -1,0 +1,39 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "HOOK-REGS",
+   "what": "majikazo: R not preserved; game RNG reads it, play differs from original random sequence",
+   "state": "open",
+   "evidence": "games/majikazo.md Lessons L65",
+   "cause": "documented exception at release",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "partial plotter path missing bounds check, 224 events",
+   "state": "counted",
+   "evidence": "games/majikazo.md Lessons L64",
+   "cause": "second entry lacks first's refusal rules; only full recording reaches",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hook or plot mode on self-modified bytes (majikazo, pang, quadrax, mikie)",
+   "state": "counted",
+   "evidence": "games/majikazo.md Lessons L63",
+   "cause": "patched operands not listed at design",
+   "despite": "rule"
+  }
+ ]
+}

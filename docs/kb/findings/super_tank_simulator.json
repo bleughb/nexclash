@@ -1,0 +1,22 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "later repair",
+   "class": "MULTILOAD-PLAN",
+   "version": "1.3",
+   "stage": "released",
+   "fatal": true,
+   "what": "clash fix off stopped at a black screen (1.3 as packed 2026-12-16, in no release)",
+   "state": "counted",
+   "evidence": "games/super_tank_simulator.md 1.3",
+   "cause": "tape_start was a 48K state; nxc writes banks above 7 only for a 128K start; 1.2 start had been patched by hand",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "the engine never made the published start; boot check did not run fix off"
+   }
+  }
+ ]
+}

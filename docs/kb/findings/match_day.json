@@ -1,0 +1,54 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-10-20",
+   "by": "board",
+   "class": "FREE-IN-SAVE-BLOCK",
+   "version": "2.0",
+   "stage": "released",
+   "what": "title picture, menu icons, team names lost: kept in printer buffer 0x5B00 which NEXLOAD overwrites (round 1, pre-2.0)",
+   "state": "counted",
+   "evidence": "games/match_day.md Hardware round 1",
+   "cause": "loader page not put back",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "boot check did not model NEXLOAD buffer"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-04",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "version": "2.0",
+   "stage": "released",
+   "fatal": true,
+   "what": "IM 1 handler CALLs 0x386E holding 0xFF on a ROM other than DivMMC trapped; tail at 0xBE00 moved off trophy screen attributes 0xBD40-0xBDBB",
+   "state": "counted",
+   "evidence": "games/match_day.md Rework 2.0",
+   "cause": "partial alt ROM fill; converter default tail on data read at frame 140",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "NextZXOS DivMMC trap hid the ROM fault"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-05",
+   "by": "check",
+   "class": "PACE-TOO-FAST",
+   "version": "2.1",
+   "stage": "released",
+   "what": "v2.0 ran +2.4 to +4.1% fast (fastest third +11%) and left 3.5 MHz",
+   "state": "counted",
+   "evidence": "games/match_day.md Rework v2.1",
+   "cause": "game drawing run at 28 MHz unpaid; fixed speed on exit",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no pace gate on 2.0"
+   }
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/swiv.md Lessons L133",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/swiv.md Lessons L132",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "notes-only test refused only at the end of B2 after 40 min",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "OR-only figures: lines only taken as cover",
+   "state": "counted",
+   "evidence": "games/swiv.md Lessons L130",
+   "cause": "check assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "R constant per row off by 4-19 on longer path",
+   "state": "counted",
+   "evidence": "games/swiv.md Lessons L136",
+   "cause": "per-path R",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "mkrecord SPEC has no tape-set field, rerun drops it",
+   "state": "counted",
+   "evidence": "games/swiv.md Friction L142",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

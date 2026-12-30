@@ -72,7 +72,19 @@ PACE_ORIGINAL = 'Pace original'
 TAPE_LOADER = 0x0556, 0x05FF                     # not-address: the 48K ROM's LD-BYTES and LD-EDGE
 TRDOS_ENTRY = 0x3D00, 0x3DFF                    # not-address: code run here pages a disk interface's TR-DOS in; the 48K ROM holds its letters there
 TAPE_LOADER_CODE = bytes((0x14, 0x08, 0x15, 0xF3))     # not-address: its first four bytes, so the 48K ROM is the one paged
+EDGE = re.compile(rb'\xDB\xFE.{0,4}\xA9\xE6[\x20\x40]', re.S)      # IN A,(0xFE) .. XOR C / AND the tape's bit: a loader looks for the next edge; no key test does
+OWN_LOADER = 0x80                               # not-address: bytes each side of it that are still the loader
 _tape_waits = {}
+
+
+def own_loader(mem, pcs):
+    """The addresses (from, to) of a game's own tape loader that all the PCs lie in or beside, else None. mem: 64K as the Z80 sees it."""
+    lo, hi = TAPE_LOADER
+    pcs = [p for p in pcs if not lo <= p <= hi]
+    for m in EDGE.finditer(mem, 0x4000) if pcs else ():
+        if all(abs(p - m.start()) <= OWN_LOADER for p in pcs):
+            return max(0, m.start() - OWN_LOADER), min(0xFFFF, m.start() + OWN_LOADER)
+    return None
 
 
 def plain_builds(out):
@@ -93,8 +105,8 @@ def plain_builds(out):
 
 def tape_wait(snapshot, start='', at=None):
     """The .z80 alone in the simulator, the start keys and then none -> {waits, passes, pc, disk}: waits when it never runs `at`
-    after them and sits in the ROM's tape loader, the 48K ROM paged, through the last quarter of the frames; or (disk: the
-    entry it called) asked TR-DOS for its disk, which no .z80 has. None: it could not be run."""
+    after them and sits in the ROM's tape loader, the 48K ROM paged, or in one of its own (own: its addresses), through the last quarter of
+    the frames; or (disk: the entry it called) asked TR-DOS for its disk, which no .z80 has. None: it could not be run."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
     key = _md5(str(snapshot)), start, at
@@ -121,7 +133,8 @@ def tape_wait(snapshot, start='', at=None):
         calls, passes = [a for a, _n in asked], asked[0][1] if asked else r['counts'].get(at, 0)
         outside = [p for p in pcs if not lo <= p <= hi]
         rom = bytes(sim.memory[lo + i] for i in range(len(TAPE_LOADER_CODE))) == TAPE_LOADER_CODE     # a paged 128K memory takes no slice
-        got = {'waits': bool(pcs) and not passes and (not outside and rom or bool(calls)), 'passes': passes, 'disk': calls,
+        own = own_loader(bytes(sim.memory[a] for a in range(0x10000)), pcs) if outside else None
+        got = {'waits': bool(pcs) and not passes and (not outside and rom or bool(own) or bool(calls)), 'passes': passes, 'disk': calls, 'own': own,
                'pc': (outside or pcs or [sim.registers[24]])[-1]}
     except Exception:       # noqa: BLE001 - no snapshot, or one the simulator cannot run: nothing is claimed about it
         pass
@@ -148,8 +161,8 @@ def pace_original_hint(snapshot, start='', at=None):
     if w['disk']:
         return ('. The .z80 asks TR-DOS for its disk (0x%04X) and has none: where the build serves the disk from memory, the original is the plain '
                 'build: write `- %s: plain: <why, five words or more, with that address>`' % (w['disk'][0], PACE_ORIGINAL))
-    return ('. The .z80 waits in the ROM\'s tape loader (at 0x%04X): where the build brings the tape\'s blocks from memory, the original '
-            'is the plain build: write `- %s: plain: <why, five words or more, with that address>`' % (w['pc'], PACE_ORIGINAL))
+    return ('. The .z80 waits in %s tape loader (at 0x%04X): where the build brings the tape\'s blocks from memory, the original '
+            'is the plain build: write `- %s: plain: <why, five words or more, with that address>`' % ('its own' if w['own'] else 'the ROM\'s', w['pc'], PACE_ORIGINAL))
 
 
 def pace_original_line(notes):
@@ -168,9 +181,9 @@ def pace_original(out, notes, snapshot, start='', at=None):
     lo, hi = TAPE_LOADER
     named = [int(a, 16) for a in re.findall(r'0x([0-9A-Fa-f]{4})\b', m.group(1))] if m else []
     disk = [a for a in named if TRDOS_ENTRY[0] <= a <= TRDOS_ENTRY[1]]
-    if not m or len(m.group(1).split()) < 5 or not (disk or any(lo <= a <= hi for a in named)):
-        return None, ('`- %s:` reads `plain: <why, five words or more, with the address in the ROM tape loader (0x%04X-0x%04X) at which the '
-                      '.z80 waits, or the TR-DOS entry (0x%04X-0x%04X) it calls for its disk>`, not %r' % ((PACE_ORIGINAL, lo, hi) + TRDOS_ENTRY + (said,)))
+    if not m or len(m.group(1).split()) < 5 or not named:
+        return None, ('`- %s:` reads `plain: <why, five words or more, with the address in the ROM tape loader (0x%04X-0x%04X) or in the game\'s own at '
+                      'which the .z80 waits, or the TR-DOS entry (0x%04X-0x%04X) it calls for its disk>`, not %r' % ((PACE_ORIGINAL, lo, hi) + TRDOS_ENTRY + (said,)))
     at = _pass_addr(at)
     if at is None:
         return None, '`- %s:` needs a `- Pace pass:` address: without one nobody can see that the .z80 never reaches play' % PACE_ORIGINAL
@@ -183,7 +196,10 @@ def pace_original(out, notes, snapshot, start='', at=None):
     if not w['waits']:
         return None, ('`- %s:` is not honoured: the .z80 %s. Take the line out: the .z80 is the original'
                       % (PACE_ORIGINAL, 'does run 0x%04X after the start keys (%d passes)' % (at, w['passes']) if w['passes'] else
-                         'does not end in the ROM\'s tape loader (PC 0x%04X)' % w['pc']))
+                         'does not end in the ROM\'s tape loader or one of its own (PC 0x%04X)' % w['pc']))
+    lo, hi = w['own'] or (lo, hi)
+    if not disk and not w['disk'] and not any(lo <= a <= hi for a in named):
+        return None, '`- %s:` is not honoured: the .z80 waits in the tape loader at 0x%04X: name that address' % (PACE_ORIGINAL, w['pc'])
     if bool(disk) != bool(w['disk']) or disk and not set(disk) & set(w['disk']):
         return None, '`- %s:` is not honoured: the .z80 %s' % (PACE_ORIGINAL, 'calls TR-DOS at %s: name that address' % ', '.join(
             '0x%04X' % a for a in w['disk']) if w['disk'] else 'never calls TR-DOS at the address named: it waits for a tape')
@@ -2319,15 +2335,22 @@ def _edges_in(layer, part, pics, dots):
     out = _game_edges(part, pics)
     if pics and dots - out:
         out |= _game_edges({p: layer[p] for q in _parts(layer) if any(p in part for p in q) for p in q}, pics) & part.keys()
+    if pics and dots - out:                            # behind scenery (ring ropes, a fence): strips of a figure; or behind another known picture (two blasts)
+        front = set()
+        _game_edges(dict(layer), pics, seen=front)
+        out |= _game_edges(dict(layer), pics, cut=True, front=front) & part.keys()
     return out
 
 
-def _game_edges(part, pics):
+def _game_edges(part, pics, cut=False, front=frozenset(), seen=None):
     """The dots round a sprite figure's ink that the game's own artwork has: of every named picture with a mask (game_masks()) that stands in the
     figure, straight or turned round, the mask's dots that are not its ink. A figure in front may hide some of it (SHOWN of its ink at least
-    shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. -> set of pixels"""
+    shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. With `cut` the rest may also lie where
+    `part` (then the whole layer) has no dot at all, scenery in front of the figure hides it, or in `front`, another picture's place (CUT_SHOWN).
+    `seen` gets the places of all pictures found. -> set of pixels"""
     import numpy as np
     by, out = {}, set()
+    least = lambda ink: min(SHOWN * len(ink), max(CUT_SHOWN * len(ink), CUT_DOTS)) if cut else SHOWN * len(ink)        # noqa: E731
     for p, c in part.items():
         by.setdefault(c, set()).add(p)
     x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
@@ -2341,7 +2364,7 @@ def _game_edges(part, pics):
                 continue
             ends = np.array([q for q in ink if (q[0] - 1, q[1]) not in ink or (q[0] + 1, q[1]) not in ink])
             for c, has in by.items():
-                if len(has) < SHOWN * len(ink):
+                if len(has) < least(ink):
                     continue
                 by_x, by_y = ((sides[c][:, None, k] - ends[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
                 ok = (by_x >= 0) & (by_x < nx) & (by_y >= 0) & (by_y < ny)
@@ -2349,13 +2372,18 @@ def _game_edges(part, pics):
                 for k in np.argsort(-votes, kind='stable')[:3]:
                     dx, dy = int(k) % nx + ax, int(k) // nx + ay
                     at = {(x + dx, y + dy) for x, y in ink}
-                    if len(at & has) >= SHOWN * len(at) and at <= part.keys():
+                    n = len(at & has)
+                    if n >= SHOWN * len(at) and at <= part.keys() or cut and n >= least(ink) and all(
+                            p in has or p not in part or p in front for p in at):
                         out |= {(x + dx, y + dy) for x, y in own} - at
+                        if seen is not None:
+                            seen |= at | {(x + dx, y + dy) for x, y in own}
                         break
     return out & part.keys()
 
 
 SHOWN = 0.7                  # of a picture's ink that must show for its mask's dots to be known as the game's own
+CUT_SHOWN, CUT_DOTS = 0.5, 40    # behind scenery: this part of it is enough when so many dots show, each in its place and in one colour
 
 
 CUT_LEAST = 1 / 3            # of a picture's ink that must lie inside the clip window for a cut figure to be known by it
@@ -3555,8 +3583,10 @@ class RouteKeys:
             self.base = self.before
         if self.last is None or self.last[0] != passes:
             self.last = passes, f
+        from nexclash import pacerun
         i = 0 if self.base is None else max(passes - self.base - 1, 0)
         keys = self.holds.get(i, []) if f - self.last[1] < LET_GO else []     # no pass while a key is down: let go, as the player did
+        keys = pacerun.tapped(keys, f + 1 - opens)                            # a tapped held key (`- Play state:` look): by frames
         return self.start + ([(f + 1, f + 1, keys)] if f >= opens else [])
 
 
@@ -4003,10 +4033,10 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
     simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
-    runs, as the dry run holds them."""
+    runs, as the dry run holds them. A tapped key (`P/6:90`) goes into `tap`: pressed by frames from play_from, in no other list."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
-    from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
+    from nexclash.jnext import jnext_key as jn, tap_check     # the one key table (A224): SYM / CAPS alone are JNext matrix keys
     prof, last = {'start': []}, 0
     for a, b, ks in parse_keys(pacerun.start_keys(start)):
         for k in sorted(ks):
@@ -4014,8 +4044,17 @@ def emu_profile(start='', keys=None, at='', state='', constant=''):
         last = max(last, b if b is not None else a)
     if prof['start']:
         prof['play_from'] = last + 50
-    prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
-    prof['first'] = [jn(k) for k in pacerun.turns(pacerun.default_held(keys))[0]]       # opposite directions held together move nobody
+    held = pacerun.default_held(keys)
+    taps = [pacerun.tap(k) for k in held if '/' in k]
+    if taps:
+        tap_check(held)
+        if state:
+            raise ValueError('`Pace state` gives both runs the same keys at the same update; a tapped key goes by frames: '
+                             'the emulator meter cannot do both')
+        prof['tap'] = [[jn(k), d, e] for k, d, e in taps]
+    held = [k for k in held if '/' not in k]
+    prof['dirs'] = [jn(k) for k in held]
+    prof['first'] = [jn(k) for k in pacerun.turns(held)[0]]       # opposite directions held together move nobody
     prof.setdefault('play_from', last + 50)
     if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
         prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
@@ -4178,7 +4217,7 @@ def route_profile(prof, recording, start, at, state=''):
     if way.get('why'):
         return None, way['why']
     # `first` is pressed before pass 1: only a key the player already held there, never one pressed later in the route
-    return dict(prof, route=way, first=[jn(k) for k in way['first'][:1]]), way
+    return dict({k: v for k, v in prof.items() if k != 'tap'}, route=way, first=[jn(k) for k in way['first'][:1]]), way
 
 
 def emu_choose(random_, played):
@@ -4939,6 +4978,23 @@ def _corner_cases(want):
     top_ = {p_: c_ for p_, c_ in lay_.items() if p_[1] < sorted(q_[1] for q_ in lay_)[len(lay_) // 2]}           # half the drawing on sprites of its own
     got = [_edges_in(lay_, top_, q_, ring_ & top_.keys()) & ring_ for q_ in (pics_, [])]
     want(got == [ring_ & top_.keys(), set()] and not _game_edges(top_, pics_), 'the edge dots of half a drawing: %r' % [len(g_) for g_ in got])
+    # behind scenery: strips of the figure show between bars that hide it; the picture is known by them. Too much hidden, or other dots beside it: not
+    bars_ = [Layer({p_: c_ for p_, c_ in lay_.items() if p_[1] % 8 >= n_}) for n_ in (1, 5)]
+    ring3_ = [ring_ & b_.keys() for b_ in bars_]
+    got = [set().union(*(_edges_in(b_, {p_: b_[p_] for p_ in q_}, pics_, r_) for q_ in _parts(b_))) & r_ for b_, r_ in zip(bars_, ring3_)]
+    want(got == [ring3_[0], set()] and ring3_[0] and ring3_[1], 'the edge dots of a figure behind bars: %r of %r' % ([len(g_) for g_ in got], [len(r_) for r_ in ring3_]))
+    # a second picture, blue, lies over 4 of 10 dots of the first: the first is known only while the second is a picture of the game too
+    disc_ = {(x_, y_) for x_ in range(20) for y_ in range(20)}
+    rim_ = {(x_, y_) for x_ in range(-1, 21) for y_ in range(-1, 21)} - disc_
+    over_ = {(x_, y_) for x_ in range(12, 26) for y_ in range(4, 24)}
+    pile_ = Layer({**dict.fromkeys(rim_, (0, 0, 0)), **dict.fromkeys(disc_, (205, 0, 0)), **dict.fromkeys(over_, (0, 0, 205))})
+    two_ = [('back', 0, 0, disc_, disc_ | rim_, True), ('front', 0, 0, over_, over_, True)]
+    got = [_edges_in(pile_, dict(pile_), q_, {(-1, -1)}) & rim_ for q_ in (two_, two_[:1])]
+    want(got == [rim_, set()], 'the edge dots of a figure behind another: %r of %d' % ([len(g_) for g_ in got], len(rim_)))
+    odd_ = next(p_ for p_ in sorted(body_) if p_ in bars_[0])                 # one dot of the drawing in another colour: another figure, not known
+    wrong_ = Layer({**bars_[0], odd_: (0, 0, 0)})
+    got = _game_edges(wrong_, pics_, cut=True)
+    want(not got and _game_edges(bars_[0], pics_, cut=True), 'a figure behind bars with a wrong dot is taken for the picture: %d' % len(got))
 
 
 def _look_window_cases(want):
@@ -5050,6 +5106,15 @@ def _pace_original_cases(want, folder):
     want(got[0] is None and 'does run 0x8000' in got[1], 'the line on a game that reaches play was honoured: %r' % (got,))
     got = pace_original(out, line, plays, '', '0x9000')          # not-address: never run, and no loader either
     want(got[0] is None and 'does not end' in got[1], 'the line on a game that is stuck elsewhere was honoured: %r' % (got,))
+    # an own loader: loop: LD A,0x7F / IN A,(0xFE) / RRA / XOR C / AND 0x20 / JR Z,loop; the same without the edge test is a wait for a key
+    own = z80('own.z80', bytes((0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0xA9, 0xE6, 0x20, 0x28, 0xF6, 0x18, 0xF4)), at + 0x100)      # not-address: code off the pass
+    key_ = z80('key.z80', bytes((0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0x38, 0xF9, 0x18, 0xF7)), at + 0x100)                      # not-address: code off the pass
+    said = '- Pace original: plain: the .z80 waits in its own tape loader at 0x8102'
+    want('its own tape loader' in pace_original_hint(own, '', hex_) and pace_original_hint(key_, '', hex_) == '', 'the hint for an own loader, none for a wait for a key')
+    want(pace_original(out, said, own, '', hex_) == (os.path.join(out, 'g.nex'), None), 'an own loader: %r' % (pace_original(out, said, own, '', hex_),))
+    for snap, line_, words_ in ((key_, said, 'does not end'), (own, line, 'name that address'), (tape, said, 'name that address')):
+        got = pace_original(out, line_, snap, '', hex_)
+        want(got[0] is None and words_ in got[1], 'an own loader\'s line on another wait: %r' % (got,))
     for said in ('- Pace original: plain: tape at 0x05E9', '- Pace original: plain: the game loads its worlds from tape', '- Pace original: the sprites'):
         got = pace_original(out, said, tape, '', hex_)
         want(got[0] is None and 'reads' in got[1], 'a short or addressless line: %r' % (got,))
@@ -6722,6 +6787,10 @@ def selfcheck():
     want(near == [True, True, False, False, False, False, True, False, False], 'a simulator figure near the minimum: %r' % near)
     want(emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'] == ['o', 'space'],
          'opposite directions held together before the first pass: %r' % emu_profile('5-9:2', ['O', 'P', 'SPACE'])['first'])
+    pr = emu_profile('5-9:2', ['SPACE', 'p/6:90'], '0x8950')
+    want(pr['tap'] == [['p', 6, 90]] and pr['dirs'] == pr['first'] == ['space'], 'emulator pace, a tapped key: %r' % pr)
+    rk = RouteKeys({'holds': [[0, ['A', 'P/1:3'], 9]]}, [])
+    want([rk.rows(f, 0, 0)[-1][2] for f in (0, 1, 2)] == [['A'], ['A'], ['A', 'P']], 'the look\'s held keys, one tapped')
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);

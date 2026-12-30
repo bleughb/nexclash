@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/thanatos.md Lessons L68",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "two runs differ because game reads R: poses, placement, shots (thanatos, rocky, video_pool)",
+   "state": "counted",
+   "evidence": "games/thanatos.md Lessons L73",
+   "cause": "compare runs not aligned on R",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "time of skipped routine taken from replay with interrupts / contention, 4-7% off",
+   "state": "counted",
+   "evidence": "games/thanatos.md Lessons L66",
+   "cause": "timing source",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "FRONT-SCENERY",
+   "what": "thanatos: seams, waves over figures, rubble, patches cut late (68 of 2400 passes; 2000-frame check clean), rare cyan frame",
+   "state": "counted",
+   "evidence": "games/thanatos.md Lessons L65",
+   "cause": "layering/colour from short window",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "HOOK-PAGE",
+   "what": "interrupt variable below 0x4000 written into Layer 2 (stray dots)",
+   "state": "counted",
+   "evidence": "games/thanatos.md Lessons L75",
+   "cause": "simulator has no write map",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "avalon 7 of 13 stops, halls 5, saboteur 2, thanatos 3 on notes wording/template text",
+   "state": "counted",
+   "evidence": "games/thanatos.md Friction L81",
+   "cause": "official check names one notes error at a time",
+   "despite": "none"
+  }
+ ]
+}

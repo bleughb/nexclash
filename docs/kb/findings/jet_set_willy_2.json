@@ -1,0 +1,83 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "per-hook verify passed while free-running build reads cells differently (0x8BC9)",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L106",
+   "cause": "hook checks start from original state",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "python hash() randomised, 898 false differences",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L104",
+   "cause": "own probe",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L100",
+   "cause": "short survey window",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "hooks in title text and in ROM the game reads",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L107",
+   "cause": "ROM reads not scanned first",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "second entry to copier/clear missed: JP at 0x8117, 0x7603, 0x79F9, 0x7A5D (dun_darach, jsw2)",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L108",
+   "cause": "callers not listed; short run does not reach them",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-14",
+   "by": "builder",
+   "class": "HOOK-SITE-WRONG",
+   "what": "JP on DJNZ would enter hook 128 times",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L95",
+   "cause": "commit point inside loop",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/jet_set_willy_2.md Lessons L102",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  }
+ ]
+}

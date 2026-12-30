@@ -1,0 +1,48 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-12",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "version": "1.1",
+   "stage": "released",
+   "what": "detector stopped other games (version attribution: not certain)",
+   "state": "counted",
+   "cause": "detector too broad/raised",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-21",
+   "by": "board",
+   "class": "L2-TRANSPARENT",
+   "version": "1.2",
+   "stage": "released",
+   "what": "opaque palette entry 0xE3 let the ULA show through on a Next",
+   "state": "counted",
+   "cause": "Next compares colour, not index",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "emulators did not show it"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-27",
+   "by": "board",
+   "class": "HOOK-PAGE",
+   "version": "1.3",
+   "stage": "released",
+   "what": "32-row band of noise in Enhanced (1.0-1.2)",
+   "state": "counted",
+   "evidence": "games/highway_encounter.md Lessons",
+   "cause": "Layer 2 banks 6-8; CPU writes to page 14 go to block RAM, Layer 2 scans SRAM",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "emulators keep one copy; no board test before release"
+   }
+  }
+ ]
+}

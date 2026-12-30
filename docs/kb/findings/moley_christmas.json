@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "owner",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "fatal": true,
+   "what": "sprite updates lead the screen copy by about 1 frame: 2-4 px at an edge",
+   "state": "counted",
+   "cause": "sprite update not at screen-copy time",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "FRONT-SCENERY",
+   "fatal": true,
+   "what": "mole lies in front of signposts in rooms 0-4",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

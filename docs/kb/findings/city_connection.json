@@ -1,0 +1,49 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design called the figures black lines filled with the cell's paper; they are solid ink with details of paper. The mask was drawn in light blue where it KEEPS the scenery. Cost: the whole exchange of cells was planned for nothing; warning sign: the lost car's pieces are plainly solid. Draw ink, blanked and kept pixels as three marks before a figure is described",
+   "state": "counted",
+   "evidence": "games/city_connection.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "the site is reached at every turn of the wait in the original, 463 times a copy; the replay compared the copy 463 times until it asked for the loop's first count",
+   "state": "counted",
+   "evidence": "games/city_connection.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the design's random play held O, P, Z and M; the jump is SPACE, so no run ever jumped. Press every key alone from a state in play and look at the player's own place, not at any changed byte",
+   "state": "counted",
+   "evidence": "games/city_connection.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/city_connection.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  }
+ ]
+}

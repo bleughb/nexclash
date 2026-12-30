@@ -1,0 +1,105 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "(1) the hook's memory image lacked its own code, so the hook run started in nothing; (2) a hook that clobbers DE at the level start differed only in registers D/E; (3) SkoolKit's 128K paged memory cannot be sliced (a TypeError in the replay's frame hook); (4) a Python text-mode write turned an LF file into CRLF (engines.py, a 417-line diff), and the opposite for the CRLF sites table; (5)",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "a debug script that took the window length from an optional argument set the 400-frame window to the whole recording when the argument was absent, so it compared every event; its failures (24548, 24585) were a stricter condition than the real verify and cost three long runs before this was noticed. Signal: the run's own event counts (plots 123,466 compared against 28,440 in the real run)",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first whole-recording verify failed 6103 times (\"screen differs outside the sprites\", first frame 59214) and the debugging runs then found FOUR causes one after the other, each only visible in a long run: (1) the skull dissolve drew the record's current frame/anim, the screen held the last-drawn one (hook fix, `look` table); (2) a dissolve outside a window left carried hook state ali",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the unit-case corner (column 31, row 23, steps 3) makes the game's own plotter write attribute bytes past 0x5AFF into 0x5B00, which the hook rightly does not; cases keep to the play area. A mover type was also found at record index 128 or more (drawn on the screen by design), which crashed the sprite model until the check allowed it.",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first windows were fixed at frame % 4000 and never reached a plot (the first level starts at frame 901): \"plots 0\" in a 4,500-frame run; windows count from the loop start now. Signal: a verify line reading 0 events must fail, not pass.",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "a zero run in the snapshot is not free: 0x5D71-0x6167 is 1,015 zero bytes and the game reads 849 distinct addresses in it within 20,000 frames (variables written at level start, e.g. a store at 0xB6DE to 0x5F32). Only the survey's \"untouched\" runs (0x6168-0x6543, 0x6768-0x6977) were safe; the analyst's note that they are zero was wrong too (91 nonzero leftover bytes at 0x6176), so the ho",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "the survey's tail at 0x6544 is 79 bytes in the build, not 70, so it overwrote 7 live stack bytes at the initial SP; the boot check showed it only once its compare stopped excluding the tail. Moved to 0x653B (end at SP). Signal: a tail address from the survey must be checked against the built tail's length and the snapshot's SP.",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/snare.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "environment: [kb lesson.hook-verify-harness-128k-pitfalls: Python text-mode writes changed line endings of engines.py and the sites table; background jobs moved by the 180 s tool limit]",
+   "state": "counted",
+   "evidence": "games/snare.md Friction",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

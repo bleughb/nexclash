@@ -1,0 +1,93 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/zynaps.md Friction L92",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L76",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "cache and ink-0 optimisations not worth it",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L82",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "claimed same-length stores keep timing; R/T differ per frame",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L75",
+   "cause": "drawer branches on attribute it wrote",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "AF' differs after 74 renders (frame 5895); 2000-frame verify passed",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L79",
+   "cause": "short quick run",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "zynaps first build 0.91 simulator, 0.835 emulator",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L81",
+   "cause": "simulator ratio quantised; hook under a pass looks free",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys never reached play on emulator or survey (denizen, hudson_hawk, terramex, zombie, zynaps)",
+   "state": "counted",
+   "evidence": "games/zynaps.md Friction L91",
+   "cause": "menu polls between notes / waits release / simulator holds default keys",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "stale generated views failed B2 (rebelstar 12-22, zynaps 12-20), counted attempt each",
+   "state": "counted",
+   "evidence": "games/zynaps.md Lessons L80",
+   "cause": "views not run after mkrecord",
+   "despite": "rule"
+  }
+ ]
+}

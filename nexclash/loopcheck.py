@@ -7,7 +7,8 @@
     python -m nexclash.loopcheck tape                                       every tape-start engine has delivery_tests
     python -m nexclash.loopcheck release PATCH.nxc [--folder F] | --nxc NXC_CHECKOUT
     python -m nexclash.loopcheck merge-guard [--base REF] [--head REF]      the branch holds current main
-    python -m nexclash.loopcheck rules                                      the CI part (tape, parity on recorded hashes, workflow)
+    python -m nexclash.loopcheck findings [looked | add | answer | check]   what was found wrong, a file a game; the overview by class (nexclash/findings.py)
+    python -m nexclash.loopcheck rules                                      the CI part (tape, parity on recorded hashes, findings, workflow)
     python -m nexclash.loopcheck --selfcheck                                each check FAILS a planted fault, PASSES a clean case
 
 A check never passes for lack of data: what no run or table covers is listed as UNPROVEN, never as "nothing found".
@@ -751,6 +752,26 @@ def merge_guard(base='origin/main', head='HEAD', cwd=ROOT):
     return 'git merge-base failed (%s): fetch the base first (fetch-depth: 0)' % (r.stderr.strip()[:120])
 
 
+def eol_flipped(base='origin/main', cwd=ROOT):
+    """Files whose line ends an editor turned (LF to CRLF or back) against the merge base: every line is a change, so every open branch conflicts, and the
+    real change cannot be read. -> [file (changed lines, real ones)]; nothing when the base is not here."""
+    def git(*a):
+        return subprocess.run(['git', '-C', cwd, *a], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    top = git('merge-base', base, 'HEAD')
+    if top.returncode:
+        return []
+
+    def lines(*more):
+        got = {}
+        for ln in git('diff', '--numstat', *more, top.stdout.strip()).stdout.splitlines():
+            a, b, f = (ln.split('\t') + ['', ''])[:3]
+            if a.isdigit():
+                got[f] = int(a) + int(b)
+        return got
+    every, real = lines(), lines('--ignore-space-at-eol')
+    return ['%s (%d changed lines, %d real)' % (f, n, real.get(f, 0)) for f, n in sorted(every.items()) if n > 20 and n > 4 * real.get(f, 0)]
+
+
 def _github(path):
     import urllib.request
     q = urllib.request.Request('%s/repos/%s%s' % (os.environ.get('GITHUB_API_URL') or 'https://api.github.com', os.environ['GITHUB_REPOSITORY'], path),
@@ -879,10 +900,18 @@ def rules(root=ROOT):
             'OK' if not pb else 'FAIL', len(m), len(o), len(f), len(st)))
     else:
         bad.append('parity: docs/nxc_shipped.json is missing (UNPROVEN, never a pass)')
+    from . import findings
+    fb = findings.problems(root)
+    bad += fb
+    lines.append('%-4s loop: findings settled, a later version names what was wrong, a class of fault has a check or a task (%d games)' % (
+        'OK' if not fb else 'FAIL', len(findings.files(root))))
     wf = os.path.join(root, '.github', 'workflows', 'checks.yml')
     wb = workflow_problems(open(wf, encoding='utf-8').read()) if os.path.exists(wf) else ['no .github/workflows/checks.yml']
     bad += wb
     lines.append('%-4s loop: workflow merge guard + windows job' % ('OK' if not wb else 'FAIL'))
+    ef = ['line ends turned: %s: put the file\'s own back' % x for x in eol_flipped(cwd=root)]
+    bad += ef
+    lines.append('%-4s loop: no file with its line ends turned against the merge base' % ('OK' if not ef else 'FAIL'))
     return lines, bad
 
 
@@ -1052,6 +1081,21 @@ def selfcheck():
     want(not workflow_problems(good_wf), 'workflow: a good workflow failed: %s' % workflow_problems(good_wf))
     want(len(workflow_problems(good_wf.replace('merge_group', 'x').replace('windows-latest', 'ubuntu-latest'))) == 2,
          'workflow: a missing merge queue / windows job passed')
+    with tempfile.TemporaryDirectory() as t:                # an editor that turns the line ends
+        def put(name, text):
+            with open(os.path.join(t, name), 'wb') as f:
+                f.write(text)
+        body = b''.join(b'line %d\n' % i for i in range(60))
+        for name in ('turned.py', 'edited.py'):
+            put(name, body)
+        for c in (['init', '-q', '-b', 'main'], ['add', '.'], ['-c', 'user.name=x', '-c', 'user.email=x@y', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'a']):
+            subprocess.run(['git', '-C', t, '-c', 'core.autocrlf=false', *c], capture_output=True)
+        subprocess.run(['git', '-C', t, 'config', 'core.autocrlf', 'false'], capture_output=True)
+        put('turned.py', body.replace(b'\n', b'\r\n') + b'one more\r\n')
+        put('edited.py', body.replace(b'line', b'word'))
+        got = eol_flipped('main', t)
+        if len(got) != 1 or not got[0].startswith('turned.py (121 changed'):
+            bad.append('line ends turned: %s' % got)
     return bad
 
 
@@ -1067,9 +1111,12 @@ def _executed(paths):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    from . import findings
+    if argv[:1] == ['findings']:
+        return findings.main(argv[1:])
     if argv[:1] == ['--selfcheck']:
-        b = selfcheck()
-        print('\n'.join(b) or 'loopcheck selfcheck: OK (7 checks: planted faults fail, clean cases pass)')
+        b = selfcheck() + findings.selfcheck()
+        print('\n'.join(b) or 'loopcheck selfcheck: OK (8 checks: planted faults fail, clean cases pass)')
         return 1 if b else 0
     ap = argparse.ArgumentParser(prog='python -m nexclash.loopcheck', description=__doc__.split('\n')[0])
     sp = ap.add_subparsers(dest='cmd', required=True)

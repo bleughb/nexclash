@@ -1,0 +1,39 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hook or plot mode on self-modified bytes (majikazo, pang, quadrax, mikie)",
+   "state": "counted",
+   "evidence": "games/pang.md Lessons L137",
+   "cause": "patched operands not listed at design",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "item taken from R inside the plotter; wrong inside hooked call",
+   "state": "counted",
+   "evidence": "games/pang.md Lessons L138",
+   "cause": "seen only when every call checked",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "rope written into compiled picture operands, not among plotters",
+   "state": "counted",
+   "evidence": "games/pang.md Lessons L142",
+   "cause": "no plotter call explains it",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-10-12",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "retries: [tool dizzy_series.kinds] the first Enhanced replays failed every plot: the verifiers read ink as palette index 2",
+   "state": "counted",
+   "evidence": "games/prince_of_the_yolkfolk.md Friction",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-10-12",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/prince_of_the_yolkfolk.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "part of Dizzy in the gap beside the box is missing (T_BOX hides all)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}
