@@ -327,5 +327,62 @@
   "date": "2026-12-31",
   "accepted": "wwf_wrestlemania",
   "via": "registered"
+ },
+ "speed": {
+  "build": "f20ab40aac1be8f770b1b1461121c73f",
+  "pace": 0.9974,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f20ab40aac1be8f770b1b1461121c73f",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 6, bright 0, chosen for this game), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 6 of 21 figure(s), never told from the scenery in the sprite's place and pose (first frame 3311 (build frame 3377) at (100, 90))"
+   },
+   "look_open": {
+    "h": "the gaps of 6 of 21 figure(s), never told from the scenery in the sprite's place and pose (first frame 3311 (build frame 3377) at (100, 90))"
+   },
+   "pace": 0.9974,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f20ab40aac1be8f770b1b1461121c73f",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
