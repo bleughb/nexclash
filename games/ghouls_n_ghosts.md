@@ -50,11 +50,15 @@ Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of
 - Pace start: 200-208:0
 - Pace keys: 7,9
 - Pace pass: 0x8A9C
-- Pace loop: none: a pass runs inside the interrupt routine and no loop waits at a HALT, so looppace hears nothing; the verify counts each pass's frames (see Results)
+- Pace loop: 0xAC7A: not measured: the title and score pages wait there for a key (recording: frames 40 to 467 and 80,567 to the end); letters only, no figure moves
+- Pace loop: 0x8B32: not measured: waits once in the recording (frame 471), when a level is set up; nothing moves
+- Pace loop: 0x8A27: not measured: no wait there in the whole recording; it stands before a level's first pass
+- Pace, how a pass waits: a pass runs inside the interrupt routine and no loop of play waits at a HALT, so looppace hears nothing; the verify counts each pass's frames (see Results)
+- Later parts: held: the recording plays through all levels (80,802 frames) and loads nothing: every level is in the 128K's RAM. The text at 0x84DA says PLEASE STOP THE TAPE AND RESET TAPE COUNTER; it asks for no loading
 - Load and save blocks: none: the recording loads and saves nothing, every level is in the 128K's RAM
-- Build's own bytes: 0x5C11 (how many sprites are on show: the letters' hook asks it at 3.5 MHz). No code reads or writes 0x5C11-0x5C50. The start-up's tail and registers stand in zeros of the 128K's ROM 1, so 0x5C51-0x5CD0 is not touched.
 
 ## Observations (basis; scope: this recording)
+- observed: the build writes one byte of its own into the game's memory, 0x5C11 (how many sprites are on show; nothing reads it now). No code of the game reads or writes 0x5C11-0x5C50. The start-up's tail and registers stand in zeros of the 128K's ROM 1, so 0x5C51-0x5CD0 is not touched.
 - observed: figures 40 dots and wider are drawn on even lines; the game writes that back to 0xAC04, and from 48 dots on to the record's own line too (0xAA81 RES 0,(IY+8)). The hook does the same.
 - observed: the blitters loop for ever at sizes the game does not have (unit cases use the 25 it has).
 - observed: the logic 0x9173 always comes back (33,700 of 33,700) and uses no port but the key rows and the bank switch.
