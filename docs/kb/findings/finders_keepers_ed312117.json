@@ -1,0 +1,23 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-30",
+   "state": "repaired",
+   "by": "check",
+   "stage": "B2",
+   "version": "1.2",
+   "class": "A-WINDOW",
+   "what": "figure left over the get, trade and list windows (the game's 1.2 repair of 2026-12-26 had not reached this dump's record, still at 1.1)",
+   "evidence": "the 1.1 build rebuilt from f9e126f7~1 gives the recorded MD5, from f9e126f7 the MD5 built today; hooked bytes at 0x84F0 the same as the main dump's",
+   "fatal": true,
+   "repair": "record moved to 1.2 (the shared engine's window hook at 0x84F0)",
+   "cause": "the shared engine change f9e126f7 updated the main record only; the edition records kept their 1.1 MD5s",
+   "why_missed": "windowcheck needs a recording that opens a window and there is none for this dump; the outputs were first built again by the full rebuild of every record before 1.6.0",
+   "why_not_caught": {
+    "B2": "no recording of this dump, so no replay and no window check"
+   }
+  }
+ ]
+}
