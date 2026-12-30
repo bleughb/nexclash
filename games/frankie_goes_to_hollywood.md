@@ -3,7 +3,7 @@
 Techniques: none (no card applied: one hook in the place of the game's plotters, one behind its copy to the screen).
 
 ## Next session
-Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, then the colour round (nothing is painted yet: no RECOLOUR half).
+Stage: first playable build, 2026-12-29; paintable, nothing painted yet. Next: a look by the owner on a board, then the colour round.
 
 ## Snapshot and start (0b)
 - 48K tape, no paging. Start state: the game's first instruction behind its loader, 0xEC00 (DI / LD SP,0xDB00 / I = 0xDF, IM 2). `python -m nexclash.frankie_goes_to_hollywood --start TAPE.z80 START.z80` makes it from what tap2sna.py leaves.
@@ -24,6 +24,10 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 - Kept pictures: 24 (hero and cat, all in the tables from the start), made when first seen, 8K pages 23 to 25, mapped at 0x0000 only inside the hook.
 - Budget: at most 29 sprites a pass, 64 in a half. With fewer than 8 free, or a picture over 60 lines, the game's own plotter draws the figure (never in the recording; unit cases).
 - Option: Original see-through (off): the hero and the cat without the dark dots.
+- Painting: 13 kinds (hero, cat, bomber, bomb, gun, shots, burst, bird, symbols, cross, heads, sight, talkers), each with body, inside and outline. Body 1 is the game's own colour (the hero's by room), so an unpainted kind stays as it is; 4 to 15 are fixed colours. Outline 0 means none: the hero and the cat are then see-through again.
+- Painting: the enclosed dark dots go with the outline; a figure without an outline shows them only in an `inside` colour of its own.
+- Painting: a block of its own (`paint`, 625 bytes at 0x3400, with a set-up of 44) is put in only when a paint file needs it, and six places in the hooks are changed to call it. Without one the build has the same bytes as before the painting support.
+- Known limit, unpainted: the burst's second picture has a dot at column 11, beyond its own width of 10. At x & 7 = 5 or 6 that dot would show over a covered cell. The recording has the burst at x & 7 = 2 and 4 alone. Painted builds look that cell up.
 - New feature: Solid figures, each in a colour of its own
 - New feature: Original see-through (option)
 - New feature: A pad's FIRE starts the game
@@ -38,11 +42,13 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 
 ## Pacing measurement
 - The loop 0x81FE has no wait in it: its speed is the time of its work. Each hook waits until the original's time has passed; the time of what it adds is taken from the next wait.
-- Whole recording beside the original: -0.05 % at the memory speed of an emulator, +0.05 % with a board's wait states; per room between -0.78 % and +0.81 %.
+- Whole recording beside the original: -0.05 % at the memory speed of an emulator, +0.06 % with a board's wait states; per room between -0.77 % and +0.82 %. Measured again on the final hooks.
+- Painted, whole recording: every kind in three colours -0.02 %, a black outline round every figure -0.03 % (+0.09 % with wait states; one room +1.05 %).
 
 ## Results
 - Whole recording, every figure and copy (192,555 and 112,642), in compiled code: game memory, notes and stack the same, no sprite picture wrong, no upload into a shown pattern.
-- The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 320 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); ten of ten planted faults caught.
+- The engine's own check, whole recording: 33,238 different passes of 110,733, 11,033,962 dots, each picture the one made from the game's data and each dot lit in the original's buffer; 320 unit cases (all 24 kept pictures, the fallbacks, 130 interrupts inside the hooks at two speeds, the pad); every planted fault caught.
+- Painted: two paint files over the whole recording in compiled code, no picture wrong, 29 sprites a pass at most; three through the unit cases; one beside the verify at every tenth different pass; six planted faults of their own, all caught.
 - OverSpec, from the Next's Browser, beside the original: start menu, first screens, walking, doors, the pad; ten moments inside the mini-games and rooms (air raid, shooting gallery, talking heads, WAR windows, text boxes).
 - Hardware: not tested.
 
@@ -50,6 +56,9 @@ Stage: first playable build, 2026-12-29. Next: a look by the owner on a board, t
 - [local: at the full check; cost 1 full run; ROM bytes read as tiles at frame 32,580] failed: the short run (3,000 frames) showed no such read. The ROM-path check is worth a run past the first windows before the full one.
 - [local: at the pace; cost 1 rework; edges made at every draw] failed: about 10,000 T a figure, slower than the original's plotter; finished pictures kept in bank memory cost a tenth.
 - [local: at the design; cost 1 trace; mini-games with drawing code of their own] worked: a list of callers over the whole recording showed one plotter for all, where the code looked like many.
+
+- [local: at the painting; cost 2 reworks; pictures kept by address alone] failed: bomb, shots and burst share the two blast pictures, so a kept one came back in another kind's colours. The kind is part of the key now. Only the whole recording showed it; unit cases hold it since.
+- [local: at the painting; cost 1 rework; cells to look up counted from a figure's width] failed: the burst has a dot beyond its width, and its outline reached a cell that was not looked up. Count from the picture's bytes.
 
 ## Friction
 - reuse: [local: the shared libraries hlib_speed and hlib_pace taken as they are]

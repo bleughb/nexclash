@@ -72,7 +72,7 @@
  "status": {
   "title": "Frankie Goes to Hollywood (48K)",
   "engine_col": "frankie_goes_to_hollywood (frankie_goes_to_hollywood.md)",
-  "build": "frankie_goes_to_hollywood_sprites.nex (every figure of the rooms and the mini-games as sprites, hero and cat with a dark edge; option: see-through)",
+  "build": "frankie_goes_to_hollywood_sprites.nex (every figure of the rooms and the mini-games as sprites, hero and cat with a dark edge; option: see-through; 13 kinds paintable, none painted)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "A look on a board, then the colour round."
@@ -87,7 +87,7 @@
     "games/frankie_goes_to_hollywood.md#pacing-measurement"
    ],
    "coverage": "the whole recording",
-   "result": "-0.05 % to +0.05 % of the original's time; per room within 0.81 %"
+   "result": "-0.05 % to +0.06 % of the original's time; per room within 0.82 %"
   },
   "dependencies": {
    "evidence": [
