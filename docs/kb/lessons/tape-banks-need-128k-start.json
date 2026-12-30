@@ -1,0 +1,37 @@
+{
+ "id": "lesson.tape-banks-need-128k-start",
+ "kind": "pitfall",
+ "claim": "A tape patch whose table makes banks above 7 needs a 128K start: with the clash fix off nxc.py writes those banks only then. From a 48K start the file lacks them, and a feeder that reads the game there stops at a black screen.",
+ "limit": "A 48K game keeps finding a 48K: 7FFD 0x30 in the start (48K ROM, paging locked). A start with no room for the stub's tail still gets a .z80 (docs/NXC_PATCHES.md).",
+ "evidence": [
+  {
+   "game": "games/super_tank_simulator.md",
+   "text": "Super Tank Simulator 1.3: tape_start was a 48K state, so the fix-off file had no banks 16-18 and the feeder read empty memory. delivery_tests passed: it took the two blocks from the tape, not from the file.",
+   "quote": "was a 48K state, and with the fix off nxc writes banks above 7 for a 128K start only, so the file had no banks 16-18",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "facts": {
+  "tape": "loads"
+ },
+ "next_check": "What original_with_pokes returns for a tape patch with banks above 7 is a plain .nex that holds them.",
+ "enforced_by": [
+  "nexclash.super_tank_simulator._fix_off"
+ ],
+ "stage": [
+  "B3"
+ ],
+ "words": [
+  "fix off",
+  "tape-bank",
+  "128K start",
+  "plain nex",
+  "black screen",
+  "TAP1",
+  "feeder"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}

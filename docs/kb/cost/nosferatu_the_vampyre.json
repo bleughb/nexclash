@@ -1,0 +1,80 @@
+{
+ "game": "nosferatu_the_vampyre",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-23",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B2",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names LOCAL_BOX and LOCAL_BOX_COPY"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "SELFTEST FAILED: N problem"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "a 128K game's pace is measured in JNext"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "build: part1_start.nex f66b9f28, part1_start_nooutline.nex 6a94ed57, p"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "interrupts lost: over N frames of one scene the original took N of N f"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: look fault, item h"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "look: the measured checklist passed (LOOK CHECKLIST"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "own bytes lines"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "paintable engine: nexclash/GAME.py figure parts"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "the checks themselves changed since the last passing precheck . Run `p"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "verify: selftest --verify --quick N"
+  }
+ ]
+}
