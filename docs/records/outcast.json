@@ -167,13 +167,7 @@
   },
   "date": "2026-12-30",
   "accepted": "outcast",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the screen behind every figure draw: what the original's draw changes there, and that the build's changes nothing",
-   "checked": 151388,
-   "figure": 0,
-   "original": 129842
-  }
+  "via": "registered"
  },
  "verified": {
   "deps": {
