@@ -30,11 +30,12 @@ GAME48 = {0x4000: 5, 0x8000: 2, 0xC000: 0}      # not-address: the banks a 48K g
 PRINTER = (5, 0x1B00, 0x1C00)                   # not-address: NEXLOAD writes here; the stub puts it back only after the pictures
 SPEED = 23.6e6                                  # T a second at 28 MHz with the memory's waits, the slower core's
 AIM, MOST = 1.0, 3.0                            # seconds; a key pressed and let go meanwhile is lost: as short as can be
-END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL, MORE, NEXT, TURN, SPOTS, BESIDE, BOX, RECT, SPAN, FLIP = range(26)
-FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4, 1, 1, 7, 3, 6, 5, 6, 6, 0)       # bytes behind an op
+END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL, MORE, NEXT, TURN, SPOTS, BESIDE, BOX, RECT, SPAN, FLIP, PAIRS = range(27)
+FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4, 1, 1, 7, 3, 6, 5, 6, 6, 0, 10)   # bytes behind an op
 LIST = {MAP: lambda p: 2 * p[2], CELLS: lambda p: 2 * p[10], CUT: lambda p: 2 * p[1], FILL: lambda p: 2 * p[3], PUT: lambda p: (6 if p[0] else 3) * p[1],
         MORE: lambda p: 7 * p[0], TURN: lambda p: 2 * p[1], SPOTS: lambda p: (10 if p[0] & 1 else 6) * p[1], RECT: lambda p: 2 * p[5]}      # bytes of the list behind them
 SMALL = 16                                      # the last op of the small maker (asm/startpics.asm); a recipe with others gets the whole one
+WHOLE = 25                                      # the last op of the whole maker; one with PAIRS gets the third
 AROUND = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))         # beside()'s neighbours: line, dot; bit 0 the first
 
 
@@ -44,8 +45,9 @@ def _np():
 
 
 def profile(whole=False):
+    """0 the small maker, 1 the whole one, 2 the one with PAIRS"""
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(here, 'docs', 'profiles', 'startpics_more.json' if whole else 'startpics.json'), encoding='utf-8') as f:
+    with open(os.path.join(here, 'docs', 'profiles', ('startpics.json', 'startpics_more.json', 'startpics_pairs.json')[int(whole)]), encoding='utf-8') as f:
         h = json.load(f)['hooks']
     return bytes.fromhex(h['code']), {k: int(v, 16) for k, v in h['syms'].items()}
 
@@ -102,7 +104,7 @@ class Recipe:
     def _op(self, op, fixed=b''):
         if len(fixed) != FIXED[op]:
             raise ValueError('startpics: op %d takes %d bytes, not %d' % (op, FIXED[op], len(fixed)))
-        self.whole = self.whole or op > SMALL
+        self.whole = max(int(self.whole), (op > SMALL) + (op > WHOLE))
         self.out += bytes([op]) + fixed
 
     # ---- the canvas
@@ -134,7 +136,7 @@ class Recipe:
                 raise ValueError('startpics: a picture reaches dot %d,%d of a canvas of %d x %d' % (px, py, self.w, self.h))
         dot = spots[1] - spots[0]
         eight = spots[2] - spots[0] if wide > 1 else 8 * dot
-        self.whole = self.whole or keep != 0xFF
+        self.whole = max(int(self.whole), keep != 0xFF)
         if flip and wide > 1 and eight != 8 * dot:
             if again or keep != 0xFF:
                 raise ValueError('startpics: read(): flip with keep or again: read a byte wide')
@@ -151,6 +153,20 @@ class Recipe:
             for a2, x2, y2, keep2 in again[i:i + 255]:
                 page, behind, at = self._reach(a2, ends, 'a picture')
                 self.out += w16(spot(*where(0, 0, x2, y2))) + bytes([page, behind]) + w16(at) + bytes([~keep2 & 255])
+
+    def pairs(self, a, wide, lines, light, dark, body, inside):
+        """A figure of byte pairs (mask, ink), line behind line, to the canvas's first dot in one step (read, near and map take four times as
+        long): its edge gets `light`, or `dark` where the ink is set, the rest `body` or `inside`. Solid: the mask is clear or the ink set, or
+        one open dot between four of those. The edge: a solid dot with an open one above, below, left or right"""
+        if not (0 < wide <= 14 and 8 * wide <= self.w and 0 < lines <= self.h):         # not-address: bytes a line it has room for
+            raise ValueError('startpics: pairs() of %d x %d on a canvas of %d x %d' % (8 * wide, lines, self.w, self.h))
+        size = 2 * wide * lines
+        if isinstance(a, tuple) and (a[1] & PAGE - 1) + size > PAGE:            # on into the next page, the next bank's too
+            page, at = 2 * a[0] + (a[1] >> 13), WINDOW + (a[1] & PAGE - 1)
+            behind = page + 1
+        else:
+            page, behind, at = self._reach(a, [0, size - 1], 'a picture')
+        self._op(PAIRS, bytes([wide, lines, page, behind]) + w16(at) + bytes([light, dark, body, inside]))
 
     def map(self, table, other=None):
         """Every dot through a table {value: value}; the values not named stay, or all become `other`"""
@@ -463,6 +479,14 @@ def run(recipe, origin, pages, wrote=None, canvas=None):
             part[free & ~ok] &= ~p[4] & 255
             if not p[5]:
                 part[free & ok] |= p[4]
+        elif op == PAIRS:
+            both = np.frombuffer(bytes(get(p[2])) + bytes(get(p[3])), np.uint8)[word(4) - WINDOW:][:2 * p[0] * p[1]].reshape(p[1], p[0], 2)
+            ink = np.unpackbits(both[:, :, 1], axis=1) == 1
+            shut = np.pad((np.unpackbits(both[:, :, 0], axis=1) == 0) | ink, 1)
+            four = lambda v: v[:-2, 1:-1] & v[2:, 1:-1] & v[1:-1, :-2] & v[1:-1, 2:]        # noqa: E731
+            solid = np.pad(shut[1:-1, 1:-1] | four(shut), 1)
+            inner, solid = four(solid), solid[1:-1, 1:-1]
+            cv[1:1 + p[1], 1:1 + 8 * p[0]][solid] = np.where(inner, np.where(ink, p[9], p[8]), np.where(ink, p[7], p[6]))[solid]
         elif op == FLIP:
             body[...] = body[:, ::-1].copy()
         elif op == BOX:
@@ -602,7 +626,7 @@ def layout(recipe, bank):
             head = _headed(code, syms, 0 if long else len(code), page + bool(long), canvas)
             first = (bytes(head).ljust(PAGE, b'\0') + data if long else bytes(head) + data).ljust(BANK, b'\0')
             return {bank: first, **({bank + 1: bytes(BANK)} if tall or long else {})}, page
-    code, syms = profile(True)
+    code, syms = profile(max(1, int(recipe.whole)))
     canvas = (page + 2, page + 3) if tall else (page + 1, page + 1)
     rest = [page + 1] * tall + list(range(page + 4 if tall else page + 2, 224))        # not-address: the format's last page
     parts = recipe.paged(len(code), rest)
@@ -765,8 +789,9 @@ def recipe_of(banks, bare=False):
     r = Recipe(bank=n // 2)
     at = MAGIC_AT + len(MAGIC)
     r.lines = 0 if pages[n][at + 3] == pages[n][at + 4] else LINE       # a tall canvas stays one
-    r.whole = pages[n][at + 5] | pages[n][at + 6] << 8 == CODE + len(profile(True)[0])         # where its code ends
-    r.whole = r.whole and not bare                              # bare: as far as the steps need it
+    ends = pages[n][at + 5] | pages[n][at + 6] << 8             # where its code ends
+    r.whole = next((k for k in (1, 2) if ends == CODE + len(profile(k)[0])), 0)
+    r.whole = 0 if bare else r.whole                              # bare: as far as the steps need it
     r.target = [0, 0]
     pack = lambda steps: b''.join(bytes([op]) + p + more for op, p, more in steps if op not in (END, NEXT))        # noqa: E731
     for _page, main, pieces in _parts(pages, n):
@@ -777,7 +802,7 @@ def recipe_of(banks, bare=False):
                 r.pieces.setdefault(name, name + bytes([END]))
                 r.calls.append((len(r.out) + 1, name))
             if bare:
-                r.whole = r.whole or op == READ and p[-1] != 0
+                r.whole = max(r.whole, op == READ and p[-1] != 0)
             if op not in (END, NEXT) and not (bare and op in (TURN, SPOTS)):
                 r._op(op, p)
                 r.out += more
@@ -1086,6 +1111,15 @@ def _sample(whole=False):
     r.spots(15, [(0x1F10, (0, 2, 0, 4, 5, 6, 0, 8))], 4, anywhere=True)
     r.spots(15, [(0x2300, (100, 0, 102, 103, 104, 105, 106, 107)), (0x2380, (77,) * 8)], 8)
     r.spots(15, [(0x2308, (0, 101, 102, 103, 104, 105, 106, 0))], 8, anywhere=True)
+    if whole == 2:
+        for n, (wide, lines) in enumerate(((1, 1), (1, 9), (3, 40), (14, 21), (6, 100))):
+            r.mark()
+            r.size(8 * wide, lines)
+            for i in range(0, 2 * wide * lines, 2):             # figures with open places, not noise
+                ram[2][0x2F00 + 0x40 * n + i] &= ram[2][0x700 + i]
+            r.pairs(0xAF00 + 0x40 * n, wide, lines, *((2, 1, 3, 4) if n & 1 else (0, 9, 14, 7)))
+            r.dest(15, 0x3000 + 0x300 * n)                      # a line of the canvas takes 48 bytes at most
+            r.rect([(0, 0)], min(8 * wide + 8, 96) // 2 * 2, min(lines + 1, 16), bits=4)
     return ram, r
 
 
@@ -1138,14 +1172,14 @@ def z80_run(banks, page, plant=None):
 
 def selfcheck(slow=True):
     """Every step on made-up data: the Z80 code against the twin, and one planted fault a step that must show"""
-    return _selfcheck(slow, False) + ['whole maker: ' + b for b in _selfcheck(slow, True) + _check_paged() + _check_restate()]
+    return _selfcheck(slow, False) + ['whole maker: ' + b for b in _selfcheck(slow, True) + _selfcheck(slow, 2) + _check_paged() + _check_restate()]
 
 
 def _selfcheck(slow, whole):
     bad = []
     ram, r = _sample(whole)
     code, syms = profile(whole)
-    steps = len(FIXED) if whole else SMALL + 1
+    steps = (SMALL + 1, WHOLE + 1, len(FIXED))[int(whole)]
     more, page = layout(r, r.bank)
     banks = {**{b: bytes(d) for b, d in ram.items()}, 13: bytes(BANK), 14: bytes(BANK), 15: bytes(BANK), **more}
     wrote = {}
@@ -1179,7 +1213,7 @@ def _selfcheck(slow, whole):
     except ValueError:
         pass
     if slow:
-        for op in range(SMALL + 1 if whole else 1, steps):         # a fault in each step's own code
+        for op in range((1, SMALL + 1, WHOLE + 1)[int(whole)], steps):         # a fault in each step's own code
             if op == NEXT:
                 continue                        # _check_paged()
             at = syms['op_table'] - CODE + 3 * op + 1

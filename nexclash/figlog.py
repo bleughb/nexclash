@@ -87,10 +87,12 @@ def _alike(a, b):
 class View(object):
     """What a figure looks like: .art; .colours (the body's, the outline left out); .main (its main colours); .shape."""
     def __init__(self, pixels, split=None):
+        from nexclash import figsplit
         s = split(pixels) if split else None
         body = {p: pixels[p] for p in s[0]} if s else pixels
         self.line = frozenset(s[2]) if s else frozenset()       # the outline's colours, and the picture inside it
         self.inner = art(body) if s and body else None
+        self.several = len(self.line) > 1 and figsplit.apart(pixels, s[1])           # figures that only their sprites' boxes join
         n = {}
         for c in body.values():
             n[c] = n.get(c, 0) + 1
@@ -326,7 +328,7 @@ class FigureLog(object):
         seen, out = {}, []
         for t in self.figures():
             for f, _, at, v, _ in t.seen:
-                if v.inner is None or v.line & v.colours:      # a rim in the figure's own colour: its colours are verdict()'s
+                if v.inner is None or v.several or v.line & v.colours:      # a rim in the figure's own colour: its colours are verdict()'s
                     continue
                 was = seen.setdefault(v.inner, (v.line, f, at))
                 if was[0] != v.line and v.inner not in out:
