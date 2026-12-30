@@ -7,6 +7,7 @@ import json
 import os
 
 from . import figoutline, figpaint, hooklib, hwaddr, nextboot, scenerypaint, sitetable, tailplace
+from . import shadow_warriors_painted as pp
 
 GAME = 'shadow_warriors'
 CMP = tuple(r for r in hooklib.CMP_R if r != 15)        # R: read by the game behind a HALT or a wait only (games/shadow_warriors.md)
@@ -63,11 +64,13 @@ class Patch:
     tail_addr = S('local.tile.pool')    # the start-up's tail: the plotter writes there before it reads; the bytes under the stack are code
     max_tail = 128
 
-    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False, rules=None):
+    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False, rules=None, scenery=False, pack_bank=None, paint_poke=None):
         """thin: the figures without their outlines. rules: a paint file's "figures" section. poke: {(label, offset): bytes}, shape_poke: the same in the silhouettes' page, unhook: sites left
-        alone (planted faults)"""
+        alone (planted faults). scenery: "Painted scenery" on; pack_bank: the pack reader's and the painted hooks' pages, in every build of a set that
+        has the line (True: made here, without a pack's path); paint_poke: poke in them"""
         self.prof = prof or load_profile()
-        h = self.prof['hooks']
+        self.scenery = scenery
+        h = self.prof['painted_hooks' if scenery else 'hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.shapes = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'shapes'))
         self.rules = figpaint.check_rules(rules or {})
@@ -106,6 +109,12 @@ class Patch:
         self.page, self.hook_page, self.shape_page = bytes(high), bytes(page), bytes(shapes)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE),
                             SHAPE_PAGE // 2: self.shape_page + bytes(PAGE), MASK_PAGE // 2: bytes(2 * PAGE), RING_PAGE // 2: bytes(2 * PAGE)}
+        if scenery or pack_bank:
+            both = bytearray(pack_bank if isinstance(pack_bank, bytes) else pp.reader_bank(self.prof['painted_hooks']))
+            for (label, off), v in dict(paint_poke or {}).items():
+                a = y[label] % PAGE + (0 if y[label] >= pp.PACK_BASE else PAGE) + off
+                both[a:a + len(v)] = v
+            self.extra_banks[pp.PACK_BANK] = bytes(both)
 
     def apply(self, snap):
         if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
@@ -190,12 +199,21 @@ class Plain(tailplace.Plain128):
         tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
 
 
-def build(z80, out, name, say=print):
-    """The plain build, the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
+def build(z80, out, name, say=print, pack_path=None):
+    """The plain build, the sprite build, the one without outlines and, where the paintings are, the one with "Painted scenery" and its pack, with their
+    boot checks -> (ok, the sprite patch, (the pack, what is in it) or None). pack_path: a test build's, for a start without a loader"""
     from . import z80tonex as zt
-    good, main = True, None
-    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules())),
-                                 ('No outline', '_nooutline', Patch(rules=figure_rules(), thin=True))):
+    good, main, pack = True, None, None
+    look = {}
+    if pp.folder():
+        pack = pp.picture_pack(pp.folder())[:2]
+        look = {'pack_bank': pp.reader_bank(load_profile()['painted_hooks'], pack_path)}
+        with open(os.path.join(out, name + '.nxb'), 'wb') as f:
+            f.write(pack[0])
+    kinds = [('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules(), **look)), ('No outline', '_nooutline', Patch(rules=figure_rules(), thin=True, **look))]
+    if pack:
+        kinds.append(('Painted', '_painted', Patch(rules=figure_rules(), scenery=True, **look)))
+    for label, ending, patch in kinds:
         path = os.path.join(out, name + ending + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         tail = conv[1], conv[1] + len(conv[2])
@@ -206,8 +224,12 @@ def build(z80, out, name, say=print):
         good = good and not bad
         main = patch if ending == '_sprites' else main
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
-    return good, main
+        toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
+        if pack:
+            toggles[pp.TOGGLE] = {'logic': False, 'what': 'the streets and the figures painted, from the picture pack beside the patch', 'default': name + '_painted.nex',
+                                  'loading': None, 'colours': {}}
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    return good, main, pack
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -228,7 +250,11 @@ def auto(a, z80, name, out, say):
     from . import shadow_warriors_check as ck
     say('Game      : %s' % name)
     say('Engine    : %s (everything the figure plotter draws as sprites; the scenery stays the game\'s)' % GAME)
-    ok, patch = build(z80, out, name, say)
+    ok, patch, pack = build(z80, out, name, say)
+    if pack:
+        from . import nxb
+        a.nxc_pack = nxb.declare(pack[0], pack[1], pp.TOGGLE, pp.PACK_BANK, 'NEXCLASH_PAINTINGS=FOLDER python3 nexclash.py auto SHADOW.z80 (games/shadow_warriors.md)')
+        say('Pictures  : %d bytes, %d entries: "%s"' % (len(pack[0]), len(pack[1]), pp.TOGGLE))
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=getattr(a, 'quick', None), collect=400)
         fails = {k: v for k, v in c.items() if k.endswith('!')}

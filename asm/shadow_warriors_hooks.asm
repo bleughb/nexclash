@@ -12,6 +12,7 @@
 ;   pad   (end of the key reading)   the Kempston pad's directions and buttons join the keys
 ;   unpack (inside the load)   the figures' silhouettes are worked out (shadow_warriors_shapes.asm): the black round a figure is left out
 ;         of its sprites, so that the scenery comes up to its outline
+; PAINTED: assembled by shadow_warriors_painted.asm ("Painted scenery"): each hook looks first whether the round's pictures are there (P_ON).
 ; Entries and exits: in the 128K ROM 1's keypad code (alt ROM image), which the game never runs. The rest: a page at slot 0 with its own
 ; stack, interrupts off (the game has them off in the plot and the copy, too; its handler's paging writes set slots 0 and 1 back).
 ; R: interrupts off: the game reads R after a HALT and after waits only (games/shadow_warriors.md); the verify leaves R out.
@@ -44,7 +45,11 @@ MAXW    EQU 17                                  ; cells of the widest figure
 CLEAR   EQU 8                                   ; the entry no cell uses: bright black
 FIRST   EQU 9                                   ; table column of the first block seen
 COLS    EQU 28                                  ; columns a block can stand in
+        IFNDEF PAINTED
 OWN     EQU 23                                  ; the hook's own way in and out, in sixteenths of a line (measured)
+        ELSE
+OWN     EQU 30                                  ; and by way of the painted build's page
+        ENDIF
 CROW    EQU 0xE2 + 2 * 5                        ; not-address: IX low behind row 5 of the copy
 ; the original's time, in units of 4 T: a figure, a row, a skip, a skipped cell, a cell of the edge, an own cell
         MACRO TIMES a, b, c, d, e, f
@@ -55,6 +60,15 @@ CROW    EQU 0xE2 + 2 * 5                        ; not-address: IX low behind row
 
         ORG ROM_ORG
 t_plot: di
+        IFDEF PAINTED
+        nextreg 0x50,PG_PNT
+        ld (p_sp),sp
+        ld sp,PSTACK
+        ld a,(p_on)
+        or a
+        jp nz,pk_plot
+        ld sp,(p_sp)
+        ENDIF
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
         ld sp,HSTACK
@@ -106,6 +120,15 @@ t_row:  ld e,(ix+0)
         ld a,ixl
         cp CROW
         ret nz
+        IFDEF PAINTED
+        nextreg 0x50,PG_PNT
+        ld (p_sp),sp
+        ld sp,PSTACK
+        ld a,(p_on)
+        or a
+        jp nz,pk_show
+        ld sp,(p_sp)
+        ENDIF
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
         ld sp,HSTACK
@@ -115,6 +138,13 @@ x_show: ld sp,(v_sp)
         ret
 t_load: nextreg 0x15,0                          ; no sprites till the first copy
         di
+        IFDEF PAINTED
+        nextreg 0x50,PG_PNT
+        ld (p_sp),sp
+        ld sp,PSTACK
+        jp pk_load
+x_pload: ld sp,(p_sp)
+        ENDIF
         nextreg 0x50,PG_HOOK
         ld (v_sp),sp
         ld sp,HSTACK
@@ -132,6 +162,19 @@ t_fade: ld e,b                                  ; the site's own three instructi
         push bc
         push hl
         push de
+        IFDEF PAINTED
+        call quiet
+        di
+        nextreg 0x50,PG_PNT
+        ld (p_sp),sp
+        ld sp,PSTACK
+        ld a,(p_on)
+        or a
+        jp nz,pk_fade                           ; E = the view's colour, 0 the last step
+        ld sp,(p_sp)
+        nextreg 0x50,0xFF
+        ei
+        ENDIF
         ld a,e
         or a
         jr z,.off
@@ -142,6 +185,35 @@ t_fade: ld e,b                                  ; the site's own three instructi
 .on:    pop de
         pop hl
         jp SITE_LOCAL_VIEW_FADE + 3
+        IFDEF PAINTED
+x_fade: ld sp,(p_sp)
+        nextreg 0x50,0xFF
+        ei
+        jr t_fade.on
+; the frame's interrupt comes at line 248: with less than 64 lines to it, it is waited for, so that the DI behind this loses none. DE kept
+quiet:  push de
+        ld d,0
+.w:     dec d
+        jr z,.go                                ; a machine without a line counter
+        ld bc,0x243B
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        rrca
+        jr c,.go
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in a,(c)
+        cp 248 - 64
+        jr c,.go
+        cp 250
+        jr c,.w
+.go:    pop de
+        ret
+        ENDIF
 ; every drawn colour of the sprites = the view's colour E
 faded:  ld a,e
         call rgb
@@ -260,6 +332,9 @@ t_pause: push de
         jp SITE_LOCAL_PAUSE_WAIT
 rom_end:
 
+        IFDEF PAINTED
+        MMU 0,PG_HOOK                           ; the assembler's memory: the pages at slot 0 are kept apart
+        ENDIF
         ORG 0x0080                              ; not-address: the hooks' page
 v_sp:   DW 0
 v_spd:  DB 0
@@ -1088,10 +1163,17 @@ code_end:
         DISPLAY "code ends at ",/H,code_end," ROM part at ",/H,rom_end
         ASSERT code_end <= SLOTOF
 
+        IFNDEF PAINTED
         SAVEBIN "shadow_warriors_rom.bin",ROM_ORG,rom_end - ROM_ORG
         SAVEBIN "shadow_warriors_code.bin",0x0080,code_end - 0x0080
+        ENDIF
 
+        IFDEF PAINTED
+        MMU 0,PG_SHP
+        ENDIF
         INCLUDE "shadow_warriors_shapes.asm"
         ASSERT shp_end <= SSTACK - 0x100
         DISPLAY "silhouettes end at ",/H,shp_end
+        IFNDEF PAINTED
         SAVEBIN "shadow_warriors_shapes.bin",0x0080,shp_end - 0x0080
+        ENDIF

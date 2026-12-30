@@ -149,6 +149,18 @@
    "kind": "value",
    "value": "0xC900",
    "note": "a byte's dots in the other order; entry 0x90 is wrong in the game"
+  },
+  {
+   "name": "local.view.column",
+   "kind": "value",
+   "value": "0xC8C5",
+   "note": "the map's column at the view's left edge (a word); read by the painted build"
+  },
+  {
+   "name": "local.view.line",
+   "kind": "value",
+   "value": "0xC8C7",
+   "note": "the map's row at the view's upper edge; read by the painted build"
   }
  ]
 }

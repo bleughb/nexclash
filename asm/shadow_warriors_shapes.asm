@@ -60,6 +60,9 @@ mk_load: nextreg 0x07,3
         jr z,.r
         or 8
 .r:     and 15
+        IFDEF PAINTED
+        ld (s_round),a
+        ENDIF
         ld hl,s_times
         add hl,a
         add hl,a
@@ -73,7 +76,11 @@ mk_load: nextreg 0x07,3
         ld de,SITE_LOCAL_ROUND_SOURCE
         ld bc,0x00C8                            ; not-address: a length
         ldir
+        IFDEF PAINTED
+        call pictures
+        ELSE
         call shapes
+        ENDIF
         ld b,0
 .w:     ld de,(s_left)
         ld a,d
@@ -91,6 +98,30 @@ mk_load: nextreg 0x07,3
 .same:  djnz .w                                 ; a machine without a line counter: no wait
 .out:   HLIB_SPEED_OUT_A s_spd
         jp x_made
+        IFDEF PAINTED
+; the round's painted pictures, from the pack or in memory already (shadow_warriors_pack.asm, at slot 7). Not there: the silhouettes
+s_round: DB 0                                   ; 0-5, + 8 its second part
+s_slot7: DB 0
+pictures: ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld (s_slot7),a
+        ld a,(s_round)
+        ld e,a
+        ld d,0
+        nextreg 0x57,PG_READ
+        call PACKRUN
+        ld a,(j_ok)
+        ld e,a
+        ld a,(s_slot7)
+        nextreg 0x57,a
+        ld a,e
+        or a
+        ret nz
+        jp shapes
+        ENDIF
 ; ---- a start behind a round's load: at the first figure, no time to fill
 mk_now: HLIB_SPEED_IN_ABC s_spd
         ld hl,0
