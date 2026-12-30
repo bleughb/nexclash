@@ -172,9 +172,9 @@ FAST = (('notes', item_notes), ('files', item_files), ('code', item_code), ('car
 
 # ------------------------------------------------------------------------------------------- the record and the short comparison
 
-def run(ctx, argv, log):
-    """A toolkit command with the run's own reference folder; its whole output goes to FOLDER/alpha/LOG. -> (exit status, text)"""
-    env = dict(os.environ, NEXCLASH_REFERENCE=reference(ctx))
+def run(ctx, argv, log, **env):
+    """A toolkit command with the run's own reference folder (env: more settings for it); its whole output goes to FOLDER/alpha/LOG. -> (exit status, text)"""
+    env = dict(os.environ, NEXCLASH_REFERENCE=reference(ctx), **env)
     p = subprocess.run([sys.executable] + argv, cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
     text = p.stdout + p.stderr
     with open(os.path.join(ctx['alpha'], log), 'w', encoding='utf-8') as f:
@@ -225,8 +225,7 @@ def item_same(ctx):
         mkrecord.stage({'name': s, 'snapshot': [r['snapshot'], ''], 'recordings': [[r['rzx'], s + '.rzx', '']]}, reference(ctx))
         for p in glob.glob(os.path.join(glob.escape(out), '*.nex')):
             os.remove(p)
-        code, text = run(ctx, ['nexclash.py', 'auto', snap, '--rzx', os.path.join(reference(ctx), s, s + '.rzx'), '--quick', QUICK, '--no-record',
-                               '--nex', '-o', out], 'build.txt')
+        code, text = run(ctx, ['nexclash.py', 'auto', '--no-nxc', snap, '--no-record', '-o', out], 'build.txt', NEXCLASH_BUILD_ONLY='1')    # as selftest rebuilds
         if code or 'MISMATCH' in text or 'boot simulation error' in text:
             return said(text, log % 'build')
         try:
