@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the road stays the game's own view, the vehicles stand over it as sprites).
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Pace 0.997 of the original's speed on the emulator, a little under 1.00.
 
 ## Snapshot and start (0b)
 - 128K, IM 2 (table to 0x8100, stack from 0x8181). Start file: the file a player has, `Power Drift (1989)(Activision)(128K).z80` (MD5 e009df1b25c804a6987408fd54160662), also the recording's start state; it stands in the tape loader (PC 0x1F3E in ROM 1) with everything loaded, frame 21 goes to 0x8101. The build brings both ROMs of the 128K for that loader. A snapshot made from a tape (`python -m nexclash.tape2snap`, all 12 blocks read; tape SHA-256 2ab2510cfb2f4efad2191ac533f30e1b78e3c56c3222f51a884a8ed126228a98) stands in the menu: there the race's pictures (0x8206-0xB884) lie in bank 1, and the start-up reads them there: both starts build and boot, all 27 hooked places hold the same bytes and the pictures made from the two are alike. Its full build is e3f175ae43023d98e4d52e6da1003867; the recording start's is `500d6496` (without outlines `9ebe7b31`).
@@ -116,3 +116,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-30: engine built from the checked design; the whole recording compared.
 - 2026-12-30: finished: record, start file and tape start state, emulator pictures, speed test; the hold at the end of a pass timed on the machine.
 - 2026-12-30: speed while driving: every hook charged by machine, the hold before the game's rules; verify measures both machines and a driven race.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
