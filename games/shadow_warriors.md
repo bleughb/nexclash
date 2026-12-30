@@ -3,7 +3,8 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.5. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). Next: a test on a board.
+Stage: 0.6. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). 0.6: with the clash fix the lowest rows no longer follow a frame late, and any lines can be on together. Next: a test on a board.
+- Fixed in 0.6: 0.5's menu refused a third option line without a word (found on a real Next): a loader before 26.12.31 lets two be on at once unless the patch has an OPR1 block. Package with `nxc.py make --no-cap`, and press the lines in the menu itself: `--toggle` does not ask the menu.
 - Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
 - Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
 - Now: behind every hook all registers, flags, the stack and the interrupts' state are compared with the game's own code from the same moment; what differs must be proved dead (both runs go on with the game's code until every register is the same, by the same way, with the same memory). All twelve loads are in it, and 0.2's fault is a planted fault.
@@ -20,7 +21,7 @@ Not done: the record in docs/records.
 
 ## Clash
 The original has no wrong colours, but it has holes: its figures stand on whole character cells. A cell with a colour of its own replaces the scenery's cell, and an edge cell cuts black out of the scenery. So black squares go with every figure: of the cells a figure shares with scenery the original changes scenery dots in 69% (539,964 of 777,834 counted; the proof's parts overlap, so 1,273 of 17,578 updates count twice), this build in none.
-- Figure outline: shape: one dot of black round the ink, on the whole graphic, not cell by cell; black that is open to the outside is scenery, black enclosed in a figure stays. "No figure outlines" (off) takes the one dot away.
+- Figure outline: shape: one dot of black round the ink, on the whole graphic, not cell by cell; black that is open to the outside is scenery, black enclosed in a figure stays. "No figure outlines" (off) takes the one dot away. It has no effect on the painted figures, which bring their own outlines.
 - Rule: ink = the lit dots of the graphic's own cells; wall = ink and its 8 neighbours; sea = what a 4-connected flood from the graphic's edge reaches outside the wall. The sea is transparent.
 - Kept by hand: round 6, the last enemy's flame smoke (0x8182, 0x8186: cells from column 8 on, column 7 from row 3) and the platform on chains (0x8192): their black at the edge is their own.
 - Left as they are: tables 0x84C8 (phone box, its wreck, car, smoke, tree trunk) and 0x8CC8 (bench, barrel, wrecks, things to pick up, explosions, pole, sign): the black at their edges is their own shade or shadow, cut to shape already.
@@ -41,11 +42,13 @@ The original has no wrong colours, but it has holes: its figures stand on whole 
 
 ## Patch plan (STANDARD 4-5)
 - 0xF3E6 plot: the figure becomes sprites of 16x16 in a list, patterns by the stream address of their first cell, 64 new ones an update at most. What does not fit goes to the game's own plotter (never in the recording).
-- 0xF7E5 row 5 of the copy: patterns and attributes go out behind the beam.
+- 0xF7E5 row 5 of the copy: patterns and attributes go out behind the beam, up to 60 lines of it. The original's copy ends 8 lines before the beam comes back to its last row, so until 0.5 the last one or two rows of a scrolling update showed a frame late. Since 0.6 the rows behind row 5 catch up: the hook leaves the machine at 28 MHz and puts its own address into the CALL; each of the eight rows then takes 4 lines and waits for the rest of its 29 (a pace window), and the last one puts speed and CALL back. What row 5 took, a tick of the music and what the figures owe goes off those waits. Every row is now there 32 lines or more before the beam, and the copy ends when the original's does.
+- Sending each pattern at its plot, into a slot that is not on show, was built and measured first: attributes and list alone keep row 5 waiting up to 9 lines, and the copy has 8.
 - 0xFECA round load: unpack, silhouettes, wait (above); patterns forgotten, palette from the game's table 0xF318. 0xF2DC fade: the sprites fade with the view.
 - 0xD1AE keys: Kempston added to the chosen key set; left and right, or up and down, at once = no pad there. 0xFE74: G with H is no pause (G + H opens the cheats).
-- Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: median -46 T, from -3,002 to +1,466 (33 states of the replay). The upload in the copy, the rows' calls and the five looks at the pad are a debt that the next update's plots repay; without the pad's share every update was 670 T late.
+- Pace: each plot waits for the original's own time, worked out from rows, skips and cells (fit: 6.9 T at worst over 13,121 plots). One plot against the original: median -46 T, from -3,002 to +1,466 (33 states of the replay). The upload in the copy, the rows' calls and the five looks at the pad are a debt that the copy's own rows repay since 0.6 (before: the next update's plots); without the pad's share every update was 670 T late.
 - Pace measured in OverSpec, same keys in both: an update's last plot begins 66 T later than the original's (mean of 59 updates with the same steps); 5.90 frames an update against 5.88 (the game reads R, so the runs part after a while); fire on the title to round 1's first picture 322 frames against 321. Over an update the hooks' own work never passed the original's plots (910 updates of round 2: at least 1,743 T to spare).
+- Pace of 0.6 in OverSpec, 119 updates from the same moment of the recording, every line off against the clash fix: round 2 from frame 12,000: 717 frames and 716, from 18,000: 681 and 680; round 5 from 58,780: 951 and 951, from 58,820: 931 and 927. With no outlines, the painting or the music: from 716 to 717, 680 to 681, 951, 927 to 935. Late rows, 300 frames a round one after the other: 0.5 had them in 2 to 23 updates of each round (with the music in up to 57 of 57), 0.6 in none.
 
 ## Painted scenery (0.3, pictures behind the texts 0.4)
 The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of 2048 x 192, the figures, the panel with its letters, digits and icons, and `pages`: the title (256 x 192) and seven pictures of 256 x 112, each with a palette of its own. Without the folder only the 0.2.1 builds are made; without `pages` the texts stand on black.
@@ -72,7 +75,7 @@ A line of its own, off by default. The ST version's tunes (Matt Furniss; the SND
 - A page's tune begins 10 frames behind the page's sound: with 1 MB the page's picture is read 7 frames behind it, and that cut the tune off.
 - observed: an interrupt between the game's two writes for an effect (0xE11D, 0xE12C) finds sound number 0, the title tune: the original then plays its title tune in the street up to the next effect (once in the recording, frame 17,170). With the line on the title is believed only when two interrupts in a row ask for it.
 - In the pause (H) the tune stands, and goes on behind it; so it does under the G+H menu, which knows the first AY only.
-- A tick takes about 6 lines. It is a debt that the figures' waits give back. Frames for 120 updates in OverSpec from the same moment, with the line and every line off: 723 and 723, 687 and 687, 959 and 959.
+- A tick takes about 6 lines. It is a debt that the figures' waits give back, but inside a row's window behind row 5 (0.6) that window's wait has seen it already. Frames for 120 updates in OverSpec from the same moment, with the line and every line off: 723 and 723, 687 and 687, 959 and 959.
 - Proof (shadow_warriors_music_check.py): every frame of every tune and its way round through the player; along the recording each place the line changes, by the recording's clock: the tune is the scene's, in time to a frame, and the game's memory and registers are as without the line.
 
 ## Cheats (each run in OverSpec against a run without it)
@@ -85,10 +88,12 @@ A line of its own, off by default. The ST version's tunes (Matt Furniss; the SND
 - [tool nexclash/ymtune.py] Another version's tunes: trace, conversion, exact loops, streams and packing are shared; a game brings its table of scenes and its player.
 - [local: Shadow Warriors clock] A CTC channel that goes round just when the interrupt comes was read between its two states: one look lost a frame now and then, and only a model of the CTC with its phase showed it. Read it, its counter, and it again.
 - [local: Shadow Warriors sound number] A game's "no sound" and its title tune can be the same number: ask twice before believing it.
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing] Sprites sent in the middle of a copy that runs just ahead of the beam make its last rows late: let the rest of the copy catch up at 28 MHz, each row in a window of its own time.
 
 ## Technique use
-- patch.pace-limiter: used (lib/hlib_pace.asm: each figure waits the original's own time; since 0.5 the music's ticks are part of the debt).
+- patch.pace-limiter: used (lib/hlib_pace.asm: each figure waits the original's own time; since 0.5 the music's ticks are part of the debt; since 0.6 the copy's rows behind row 5 are windows, too).
 - patch.display-atomic-switch: used (painted street and figures change at the same line).
 
 ## Lesson use
+- lesson.back-buffer-copy-and-sprite-commit-timing: helped (the copy behind the switch at 28 MHz).
 - lesson.negative-control-must-reach-path: helped (each planted fault run once by itself: one was not caught).

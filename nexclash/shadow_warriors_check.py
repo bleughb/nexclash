@@ -27,6 +27,10 @@ HAND = {0x8182: (11, lambda x, y: x >= 8 or x == 7 and y >= 3), 0x8186: (11, lam
         0x8192: (20, lambda x, y: True)}        # not-address: the platform on chains; graphic: its height, the cells whose black stays
 UNPACK_T = {0: 12357535, 1: 11395730, 2: 11638913, 3: 12385536, 4: 12620436, 5: 12315945, 0x80: 5635184, 0x81: 5951038, 0x82: 5938016,
             0x83: 5635246, 0x84: 5951110, 0x85: 6188793}        # not-address: T of the game's unpacker without the 128K's memory waits, by round
+COPY_LEFT, COPY_END = 0xF7F0, 0xF7F6     # not-address: in the copier: an operand it writes, the rows left; behind its last row
+ROW5 = 320                              # not-address: the copy's step behind row 5, in video lines from the interrupt it waits for (OverSpec, 0.5 and 0.6 alike)
+REST = 231                              # not-address: and the original's time from there to the copy's end
+SHOWN = 77                              # not-address: sixteenths of a line: what the hooks take of an update beside it (the engine's SHOWN)
 UNPACK_LINES = {1: 61142, 5: 66119, 0x80: 30324}                # not-address: and with them, in video lines, as the recording shows it
 
 
@@ -121,6 +125,8 @@ class Next(hooklib.NextModel):
         self.rom, self.slots = rom, dict(HOME)
         self.lib[HOME[5]] = bytearray(PAGE)
         self.colour, self.at, self.half = [0] * 256, 0, None
+        self.interrupt = None                   # when the frame's interrupt came (line 248), if the beam's place is known: behind row 5 of the copy
+        self.watch = False                      # writes to what is on show are looked at
         hooklib.NextModel.__init__(self, sim, **k)
 
     def slot_to(self, s, v):
@@ -155,10 +161,18 @@ class Next(hooklib.NextModel):
         if port & 255 == 0x5B:                  # not-address: sprite patterns
             if self.pidx % 128 == 0:
                 self.c['patterns'] += 1
+                if self.watch and self.pidx >> 7 in self.on_show():
+                    self.c['a pattern of the picture on show is changed!' if self.in_view() else 'patterns of the picture before, changed behind the view'] += 1
             self.pattern[self.pidx] = value
             self.pidx = (self.pidx + 1) & 0x3FFF
         else:
+            if port & 255 == 0x57 and self.watch and self.nr.get(0x15, 0) & 1 and self.in_view():
+                self.c['a sprite is changed while the beam is in the view!'] += 1
             hooklib.NextModel.write_port(self, regs, port, value, *x)
+
+    def in_view(self):
+        """Is the beam in lines 80 to 191, or can it be? It is known behind row 5 of the copy only"""
+        return self.interrupt is None or 80 <= (248 + (self.now() - self.interrupt) / 228) % 311 < 192          # not-address
 
     def read_port(self, regs, port):
         keys = getattr(self, 'keys', None)
@@ -166,6 +180,10 @@ class Next(hooklib.NextModel):
             now = keys[0] if len(keys) == 1 else keys.pop(0)
             return 0xFF & ~sum(v for row, v in now.items() if not port >> 8 & (row ^ 0xFF))
         return getattr(self, 'pad', 0) if port & 255 == 0x1F else hooklib.NextModel.read_port(self, regs, port)
+
+    def on_show(self):
+        """The halves of the patterns that the sprites have which are seen now"""
+        return {(a[3] & 63) * 2 + (a[4] >> 6 & 1) for a in self.attrs if a[3] & 0x80} if self.nr.get(0x15, 0) & 1 else set()
 
     def layer(self):
         """The view's 112 x 216 dots: 9-bit colours of the sprites, -1 where none is"""
@@ -232,6 +250,8 @@ class Checker:
         self.shapes, self.where, self.drawn = {}, None, []
         self.seen, self.own_dots = spritecheck.Passes(), lookcheck.Own()
         self.skip_wait, self.waits, self.wrapped = True, [], set()
+        self.next.watch, self.owes, self.margin, self.longest = type(self) is Checker, 0, [], 0
+        self.times = []                                 # each figure's own time and the time asked for, in sixteenths of a line
 
     def fail(self, k, *info):
         self.c[k + '!'] += 1
@@ -325,7 +345,7 @@ class Checker:
     def run(self, pc, regs, mem, stops, limit=4000000):
         """The build's code from pc on the game's memory -> its registers and where it stopped"""
         m, sim, R = self.mem, self.sim, self.sim.registers
-        self.next.real = self.next.now()
+        self.next.real = begun = self.next.now()
         m[0x4000:] = mem
         for i in range(min(len(regs), 28)):             # with IFF and IM
             R[i] = regs[i]
@@ -336,6 +356,7 @@ class Checker:
             p = R[PC]
             if p == wait and self.skip_wait and self.next.slots[0] == G.HOOK_PAGE:         # the wait itself: noted and left out
                 self.waits.append(R[6] << 8 | R[7])
+                self.times.append(((self.next.now() - begun) / 228 * 16, R[6] << 8 | R[7]))
                 R[PC] = m[R[SP]] | m[R[SP] + 1] << 8
                 R[SP] += 2
                 continue
@@ -369,6 +390,56 @@ class Checker:
             if bad:
                 self.fail(what + ': the game\'s memory changed', [hex(a) for a in bad[:6]])
 
+    def show(self, regs, ram, stops, *info):
+        """The copy's step behind row 5 -> the registers. The two bytes it writes into the copier are looked at and taken back in self.mem"""
+        debt, at = self.patch.syms['v_pace'] + 4, S('local.copy.row') + 1                                   # lib/hlib_pace.asm: + 4 is the debt; the runs leave the waits out
+        self.next.lib[G.HOOK_PAGE][debt:debt + 2] = bytes(2)
+        self.next.interrupt = self.next.now() - ROW5 * 228
+        R = self.run(self.patch.syms['t_row'], regs, ram, stops)
+        self.next.interrupt = None
+        if self.mem[at:at + 2] != self.patch.syms['t_fast'].to_bytes(2, 'little'):
+            self.fail('the rows behind row 5 do not go to the hook', *info)
+        self.mem[at:at + 2] = ram[at - 0x4000:at - 0x3FFE]
+        self.speed = self.next.nr[7]                                                                        # rest() goes on with it
+        self.next.set_speed(0)
+        return R
+
+    def rest(self, regs, ram, sp, begun, *info):
+        """The copy from its step behind row 5 to its end, the build's and the original's own code on the same table: the beam does not come to a row before
+        it is there, the end is when the original's is, memory and registers are the original's"""
+        site, end = S('local.copy.row'), COPY_END
+        its, regs = bytearray(ram), list(regs)
+        regs[SP], regs[22], regs[23], regs[20], regs[21] = sp, *(S('local.view.attrs') - 12 + 6 * 42).to_bytes(2, 'big'), *(0x5940 + 6 * 32).to_bytes(2, 'big')
+        its[COPY_LEFT - 0x4000:COPY_LEFT - 0x3FFE] = b'\0\x09'
+        mine = bytearray(its)
+        new = dict((a, n) for a, _old, n in self.patch.sites)[site]
+        mine[site - 0x4000:site - 0x4000 + len(new)] = new
+        want = bytearray(mine)
+        mine[site - 0x3FFF:site - 0x3FFD] = self.patch.syms['t_fast'].to_bytes(2, 'little')
+        waits, self.skip_wait, pc, R, left = self.skip_wait, False, site + 3, regs, []
+        self.next.set_speed(self.speed)
+        for row in range(6, 15):
+            R = self.run(pc, list(R), mine, {site, end})
+            mine, pc = bytes(self.mem[0x4000:]), R[PC]
+            if row < 14:
+                left.append(311 - 248 + 80 + 311 + 8 * row - ROW5 - (self.next.now() - begun) / 228)          # not-address: the beam at the row's first line
+        self.skip_wait, took = waits, (self.next.now() - begun) / 228
+        self.margin.append((min(left), took, *info))
+        if pc != end or R[SP] != sp + 8 * 74:
+            self.fail('the copy does not come to its end', *info, hex(pc), hex(R[SP]))
+        if min(left) < 20:
+            self.fail('the beam overtakes the copy', *info, [round(v) for v in left])
+        if not REST - 4 < took < REST + 1:              # a little sooner: what the hooks take beside the copy (SHOWN) goes off its time
+            self.fail('the copy ends at another time than the original\'s', *info, '%.1f lines' % (took - REST))
+        self.same('the copy\'s end', mine, 0)                   # the speed and the pages
+        self.run(site, regs, its, {end})
+        got = bytearray(self.mem[0x4000:])
+        got[site - 0x4000:site - 0x4000 + len(new)] = want[site - 0x4000:site - 0x4000 + len(new)]
+        bad = [a + 0x4000 for a in range(len(got)) if got[a] != mine[a] and not sp - 8 <= a + 0x4000 < sp + 8 * 74]
+        if bad:
+            self.fail('the copy\'s end is not the original\'s', *info, [hex(a) for a in bad[:6]], len(bad))
+        self.c['copies followed to their end'] += 1
+
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=False):
     """first: the frame from which pictures are compared (the hooks run from the round's load before it on)"""
@@ -382,7 +453,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
     call = [None]
     np = _np()
     rev = S('local.mirror.table') + 0x90
-    k.on, k.late = first == 0, []
+    k.on, k.late, k.rows = first == 0, [], []
 
     def on(pc, sim):
         m, r = sim.memory, sim.registers
@@ -450,13 +521,21 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
             at = sp - 2 - 0x4000
             ram[at:at + 2] = STOP.to_bytes(2, 'little')
             n = k.next.lib[G.HOOK_PAGE][y['v_n']]
-            before = dict(k.next.c)
-            R = k.run(y['t_row'], regs, ram, {STOP})
-            new = k.next.c['patterns'] - before.get('patterns', 0)
+            before, t0 = k.next.c['patterns'], k.next.now()
+            R = k.show(regs, ram, {STOP}, fr[0])
+            new, took = k.next.c['patterns'] - before, (k.next.now() - t0) / 228
+            spare = sum(b - a for a, b in k.times) / 16     # of the figures' time
+            for own, asked in k.times:                      # a wait is shorter by what is owed
+                k.owes = max(k.owes + own - asked, 0)
+            k.rows.append((took, n, new, k.owes / 16, spare, fr[0]))
+            k.owes, k.times = max(k.owes + (took + 8 * 4.6 - REST) * 16 + SHOWN, 0), []
             k.most['sprites'], k.most['patterns'] = max(k.most['sprites'], n), max(k.most['patterns'], new)
             if R[SP] != sp or (R[8], R[9]) != (0xC8, 0xEC) or R[4] << 8 | R[5] != (m[0xC8EC] | m[0xC8ED] << 8) or list(R[16:24]) != list(regs[16:24]):
                 k.fail('copy: registers', fr[0])
             k.same('copy', ram, sp)
+            if c['copy'] % 16 == 3 or took > k.longest:
+                k.longest = max(k.longest, took)
+                k.rest(R, ram, sp, t0, fr[0])
             c['copy'] += 1
             if k.clean is not None and fr[0] >= first:
                 lay = k.next.layer()
@@ -484,6 +563,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
         if a.endswith('!') and 'shown pattern' not in a:
             c[a] += v
     c['most sprites'], c['most new patterns'] = k.most['sprites'], k.most['patterns']
+    if k.margin:
+        c['lines the copy is ahead of the beam, at least'] = round(min(k.margin)[0])
     if k.late:
         k.ex['loads: lines later than the original'] = [round(v) for v in k.late]
     verify.last = k
@@ -779,12 +860,14 @@ def shape_cases(patch, ram, regs, c, done):
             c[a] += v
 
 
-def copy(k, ram, regs):
-    sp, m = 0xC4BA + 5 * 74, bytearray(ram)             # not-address
+def copy(k, ram, regs, end=False):
+    sp, m, t0 = 0xC4BA + 5 * 74, bytearray(ram), k.next.now()           # not-address
     m[sp - 2 - 0x4000:sp - 0x4000] = STOP.to_bytes(2, 'little')
     r = list(regs)
     r[SP], r[8], r[9] = sp - 2, 0xC8, 0xEC
-    k.run(k.patch.syms['t_row'], r, m, {STOP})
+    R = k.show(r, m, {STOP}, 'a made-up update')
+    if end:
+        k.rest(R, m, sp, t0, 'a made-up update')
 
 
 def pick(states, n=10):
@@ -896,7 +979,7 @@ def unit_tests(patch, states, places=None, enough=None):
     ram, regs = states[0]
     k = begin(patch, ram, regs)
     lib = k.next.lib[G.HOOK_PAGE]
-    refused = taken = 0
+    refused, taken, place = 0, 0, lib[y['v_rr']]
     for turn in range(90):
         ram, regs = states[turn % len(states)]
         n, new = lib[y['v_n']], lib[y['v_new']]
@@ -922,7 +1005,18 @@ def unit_tests(patch, states, places=None, enough=None):
         c['the list never ran full!'] += 1
     if not done():
         kept_patterns(patch, states, c, done)
-    copy(k, *states[0])
+    n, new = lib[y['v_n']], lib[y['v_new']]
+    copy(k, *states[0], end=True)                               # the most that can wait behind row 5
+    c['made-up update: sprites'], c['made-up update: new patterns'] = n, new
+    # and once more, into the very patterns that are on show: nothing in play does that so far, but it may
+    lib[y['SLOTOF']:y['KEYLO']], lib[y['KEYHI']:y['KEYHI'] + 128], lib[y['v_rr']] = b'\xff' * (y['KEYLO'] - y['SLOTOF']), bytes(128), place
+    for turn in range(90):
+        ram, regs = states[turn % len(states)]
+        if k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})[PC] == PLOT + 4:
+            break
+    copy(k, *states[0], end=True)
+    if k.next.c['patterns of the picture before, changed behind the view'] + k.next.c['a pattern of the picture on show is changed!'] < 16:
+        c['no pattern on show was changed: this looks at nothing!'] += 1
     if sum(1 for a in k.next.attrs if a[3] & 0x80) != k.next.lib[G.HOOK_PAGE][y['v_was']]:
         c['sprites on show: not as many as listed!'] += 1
     copy(k, *states[0])
@@ -1008,6 +1102,9 @@ def negative_patches():
             'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),
             'old sprites are not hidden': poke(bytes.fromhex('0e57afed79'), b'\x18', -5),
             'a refused figure stays in the list': poke(b'\x32' + p.syms['v_n'].to_bytes(2, 'little') + b'\x21\0\0', b'\0\0\0'),
+            'the sprites go up at 3.5 MHz': G.Patch(poke={('hk_show', page.index(b'\xED\x91\x07\x03', p.syms['hk_show']) + 3 - p.syms['hk_show']): b'\0'}),
+            'the rows behind row 5 take longer': poke(bytes.fromhex('21d001'), b'\x02', 2),
+            'the last row leaves the hook in the copier': poke(b'\x21' + p.syms['t_row'].to_bytes(2, 'little'), p.syms['t_fast'].to_bytes(2, 'little'), 1),
             'the load loses the round': G.Patch(poke={('t_load', 4): b'\x00', ('t_fade', -2): b'\x00'}),      # 0.2: every load unpacked round 1; only exits() sees it
             'the load forgets nothing': poke(bytes.fromhex('36ff1c10'), b'\x00\x00'),
             'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'}),

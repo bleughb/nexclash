@@ -522,6 +522,11 @@ def cases(patch):
     go(3)
     if owed() != 7 + 3 * z['MU_COST']:
         k.fail('the ticks\' time is not owed to the figures', owed())
+    debt[0][debt[1] + 6] = 1                            # lib/hlib_pace.asm: + 10 is the window: open in the copy's rows behind row 5, whose waits see the ticks
+    go(3)
+    debt[0][debt[1] + 6] = 0
+    if owed() != 7 + 3 * z['MU_COST']:
+        k.fail('the ticks\' time is owed twice', owed())
     for a in (3, 7, 40, 255):
         ask(k, ram, regs, a, None)                      # the game's effects are its driver's
     site('behind GET READY', 'mu_next', 3)
@@ -627,6 +632,7 @@ def negative_patches(music):
         'a page\'s tune begins at once': (P(at(bytes([0x3E, y['MU_LAG'], 0x32]) + y['mu_lag'].to_bytes(2, 'little'), b'\x01', 1)), 'cases'),
         'no number is taken for the title\'s': (P(at(b'\xBE\x36\x02\xC8', b'\0', 3)), 'cases'),
         'the time is not owed': (P({('mu_debt', 0): b'\0\x5F'}), 'cases'),
+        'a tick in a row\'s window is owed, too': (P(at(b'\x09\x7E\xB7\xC0', b'\0', 3)), 'cases'),
         'the channel is read once': (P(at(b'\xBA\x28\x02\x30', b'\x18', 3 - 2)), 'tunes'),
         'the last enemy keeps the street\'s tune': (P({('mu_foe', 0): b'\x03'}), 'replay'),
         'the copier does not look': (P(unhook=('row poll',)), 'replay'),

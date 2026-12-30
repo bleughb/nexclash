@@ -52,6 +52,9 @@ OWN     EQU 23                                  ; the hook's own way in and out,
 OWN     EQU 30                                  ; and by way of the painted build's page
         ENDIF
 CROW    EQU 0xE2 + 2 * 5                        ; not-address: IX low behind row 5 of the copy
+CLAST   EQU 0xE2 + 2 * 13                       ; not-address: and behind its last one
+CTIME   EQU 29 * 16                             ; a row's time there, in sixteenths of a line: 231 lines for the eight (measured). Whole ones: a wait drops the rest
+SHOWN   EQU 77                                  ; what row 5's clock does not see: the calls of rows 0 to 5, the last one's way out, the five looks at the pad
 ; the original's time, in units of 4 T: a figure, a row, a skip, a skipped cell, a cell of the edge, an own cell
         MACRO TIMES a, b, c, d, e, f
         DW a, b, c, d, e, f
@@ -141,7 +144,7 @@ t_row:  ld e,(ix+0)
         jp nz,pk_show
         ld sp,(p_sp)
         ENDIF
-        nextreg 0x50,PG_HOOK
+t_fast: nextreg 0x50,PG_HOOK                    ; the rows behind row 5 come here
         ld (v_sp),sp
         ld sp,HSTACK
         jp hk_show
@@ -1114,8 +1117,10 @@ cell:   ld a,(ix+1)
         djnz .n
         ret
 
-; ---- behind row 5 of the copy: DE, IX and the other set are the copier's
-hk_show: push de
+; ---- behind row 5 of the copy: IX and the other set are the copier's; DE is the next row's place
+hk_show: ld a,ixl
+        cp CROW
+        jp nz,.late
         HLIB_SPEED_IN_ABC v_spd
         call hlib_debt_open
         nextreg 0x51,PG_PAT
@@ -1132,8 +1137,8 @@ hk_show: push de
         ld bc,0x303B
         out (c),a
         ld bc,0x005B                            ; not-address: port, B = 0
-        ld a,4
-.o:     DUP 32
+        ld a,8
+.o:     DUP 16
         outi
         EDUP
         dec a
@@ -1183,11 +1188,27 @@ hk_show: push de
         nextreg 0x19,191
         nextreg 0x15,1
         call next_pass
-        ld a,56 + 47                            ; the rows' own calls and the update's five looks at the pad
+        ld a,SHOWN
         call hlib_debt_close
-        HLIB_SPEED_OUT_A v_spd
-        pop de
+        ld hl,t_fast                            ; the copy catches up with the beam: the rows behind this one at 28 MHz, each in a window of its own.
+.site:  ld (SITE_LOCAL_COPY_ROW + 1),hl         ; What is owed goes off their time, and the last one ends when the original's does
+        ld a,ixl
+        cp CLAST
+        jr z,.out
+.open:  call hlib_pace_open
+.back:  ld e,(ix+0)
+        ld d,(ix+1)
         jp x_show
+.late:  ld hl,CTIME
+        ld a,(v_spd)
+        call hlib_pace_wait
+        ld a,ixl
+        cp CLAST
+        jr nz,.open
+        ld hl,t_row
+        jr .site
+.out:   HLIB_SPEED_OUT_A v_spd
+        jr .back
 next_pass: xor a
         ld (v_n),a
         ld (v_new),a

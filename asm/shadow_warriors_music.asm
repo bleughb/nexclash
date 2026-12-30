@@ -390,7 +390,13 @@ tick:   ld e,0x57                               ; channel 2: a counter, a consta
         jr .out
 
 ; the time a tick takes is no time of the original's: the hooks' next waits (lib/hlib_pace.asm: the debt, at HL) are shorter by it: DE sixteenths of a line
-owed:   ld a,(hl)
+owed:   ld bc,6                                 ; its window is open (the copy's rows behind row 5): that wait sees the tick itself
+        add hl,bc
+        ld a,(hl)
+        or a
+        ret nz
+        sbc hl,bc
+        ld a,(hl)
         add a,e
         ld c,a
         inc hl
