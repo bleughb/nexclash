@@ -8,10 +8,11 @@ of memory shows it, and added hook time, another CPU speed or missing contention
 - TIMED: the program writes to the border port on the same lines as in the picture before, whatever the colours (bars whose colours
   scroll are timed too), or its colour changes stay on their lines although other writes move (a beeper tune beside a split).
   The picture before may be up to GAP frames old: a game that draws once in two to four frames draws its border then. Two pictures that
-  take turns count too: each is like the last but one, all the time.
+  take turns count too: each is like the last but one, all the time. An older picture is weaker evidence than the frame before: only
+  the lines where the colour changes count then, not the writes (a sound's thousand writes a frame fall on the same lines by chance).
 - MOVING: two or more changes come back within NEAR lines with the same colours: star fields, moving pictures, but also the stripes a
-  beeper routine leaves. A reason to look, not an alarm. In a frame of more than DENSE changes half of them must come back: a sound
-  effect that writes hundreds of random colours has two alike by chance (star fields: 100 to 250 changes, few alike).
+  beeper routine leaves. A reason to look, not an alarm. In a frame of more than DENSE changes, and against an older picture, half of
+  them must come back: a sound effect in random colours has two alike by chance (star fields: 100 to 250 changes, few alike).
 Either needs RUN such frames in a row; a share of all frames would miss an effect of one screen. Left out: a tape loader, the ROM's
 SAVE, and frames whose changes all fall above or below the visible picture. A loader is known by READS port reads in a frame, or by
 the tape's signal in what it reads: one port over and over, only the EAR bit changing. What it drew while it waited for the signal is
@@ -106,8 +107,8 @@ class Tracker:
         got = {}
         for k, like in (('timed', self.steady), ('moving', self.near)):
             r = self.runs[k]
-            hits = [drawn and not tape and len(self.past) > i and self.n - self.past[i][0] <= GAP and like(now, outs, *self.past[i][1:])
-                    for i in (0, 1)]
+            hits = [drawn and not tape and len(self.past) > i and self.n - self.past[i][0] <= GAP
+                    and like(now, outs, *self.past[i][1:], self.n - self.past[i][0] == 1) for i in (0, 1)]
             if drawn or not self.past:                      # a frame without a picture ends nothing before GAP frames are over
                 r[0] = [n0 + 1 if yes else 0 for n0, yes in zip(r[0], hits)]
             got[k] = any(hits)
@@ -121,16 +122,16 @@ class Tracker:
             self.rows.update(c[0] for c in now if TOP <= c[0] < BOTTOM)
 
     @staticmethod
-    def steady(now, outs, last, old):
-        return steady(outs, old) or steady([c[0] for c in now], [c[0] for c in last])
+    def steady(now, outs, last, old, fresh):
+        return fresh and steady(outs, old) or steady([c[0] for c in now], [c[0] for c in last])
 
     @staticmethod
-    def near(now, outs, last, old):
+    def near(now, outs, last, old, fresh):
         was = collections.defaultdict(list)
         for c in last:
             was[c[1:3]].append(c[0])
         same = sum(any(abs(c[0] - o) <= NEAR for o in was[c[1:3]]) for c in now)
-        return same >= 2 and (len(now) <= DENSE or 2 * same >= len(now))
+        return same >= 2 and (fresh and len(now) <= DENSE or 2 * same >= len(now))
 
     def verdict(self):
         return next((k for k in ('timed', 'moving') if self.runs[k][1] >= RUN), None)
@@ -235,7 +236,7 @@ def selfcheck():
          dict(frame=lambda f: [(0, 1), (100, 2)] + [(110 + far(f) + 9 * i, 2) for i in range(4)])),
         ('stars, 2 lines a frame', 'moving', dict(frame=lambda f: [(2 * f, 7), (2 * f + 1, 0), (2 * f + 60, 7), (2 * f + 61, 0)])),
         ('noise', None, dict(frame=lambda f: [(far(f) + 11 * i * i, i & 7) for i in range(4)])),
-        ('a sound of 900 random colours', None, dict(frame=lambda f: [(i / 3, rng.randrange(8)) for i in range(900 + f % 7)])),
+        ('a sound of 900 random colours', None, dict(frame=lambda f: [(i / 3, rng.randrange(8)) for i in range(900 + f % 2)])),
         ('a scroller of 500 changes', 'moving', dict(frame=lambda f: [((i >> 1) + 2 * f % 60, (i >> 1) + i * 3 & 7) for i in range(500)])),
         ('one change a frame', None, dict(frame=lambda f: [(50, f & 1)])),
         ('nine frames in a row, then none', None, dict(frame=lambda f: split(f) if f % 15 < 10 else [], frames=60)),
