@@ -4870,7 +4870,7 @@ def alpha_a1(ctx):
 def alpha_al(ctx):
     _need_inputs(ctx)
     s, nxc = ctx['slug'], os.path.join(ctx['rundir'], 'nxc')
-    steps = [Step('%s tools/alphacheck.py -d <FOLDER>   (every item of an alpha, about five minutes; `--fast` alone: seconds)' % PY,
+    steps = [Step('%s tools/alphacheck.py -d <FOLDER>   (every item of an alpha, about five minutes; `--fast` alone: under a minute)' % PY,
                   argv=['tools/alphacheck.py', '-d', ctx['rundir']], need=['ALPHA CHECK: PASS'], echo=40, free=True),
              Step('%s nexclash.py patch <SNAPSHOT> --rzx <RECORDING> --quick %s -o <FOLDER>/nxc   (the .nxc, named [ALPHA], and its report)' % (PY, ALPHA_QUICK),
                   argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx', '--quick', ALPHA_QUICK, '-o', nxc], free=True),
@@ -4898,7 +4898,7 @@ def page_part(text, name):
 def beta_notes(notes, template):
     """An alpha's notes with what the full template has more: sections it lacks, and in those it has the lines it lacks. What the alpha was
     not asked is asked now, and its answer was to another question: `Approved:` is kept under another name, for the beta's design needs its own."""
-    notes = re.sub(r'(?m)^## [^\n]*\n+- %s\n*(?=^## |\Z)' % re.escape(NOT_ASKED), '', notes.replace('\r\n', '\n'))
+    notes = re.sub(r'(?m)^## [^\n]*\n+(?:- (?:[a-z-]+: )?%s\n*)+(?=^## |\Z)' % re.escape(NOT_ASKED), '', notes.replace('\r\n', '\n'))
     notes = re.sub(r'(?m)^- Approved:', '- Approved for the alpha:', notes)
     key = lambda line: re.match(r'- (?:\[none: )?([A-Z][A-Za-z0-9 -]*?)(?= <|:)', line)
     split = lambda t: re.split(r'(?m)^(?=## )', t.replace('\r\n', '\n'))

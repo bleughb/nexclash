@@ -27,7 +27,7 @@ def drawers(js):
         if a not in seen:
             seen.add(a)
             out.append((a, text))
-    calls = lambda r: ', '.join(_hex(int(x)) for x in list(r)[:4]) or 'nothing seen'
+    calls = lambda r: ', '.join(_hex(int(x)) if str(x).isdigit() else 'the top level' for x in list(r)[:4]) or 'nothing seen'
     find = js.get('findings') or {}
     for w in find.get('back_buffer_writers') or []:
         add(w['routine'], 'writes %d bytes into the off-screen picture %s-%s that %s copies to the screen; called from %s' % (
@@ -131,7 +131,7 @@ def write(folder, z80, js=None):
 
 def selfcheck():
     """Made-up findings: a long list is cut to LIMIT with the questions whole, the likeliest routine first; an empty survey still asks. -> failures"""
-    row = lambda i, role: {'routine': 0x8000 + i, 'role': role, 'pixel_bytes': 9, 'calls': 3, 'called_from_routines': {str(0x9000 + k): 1 for k in range(9)}}
+    row = lambda i, role: {'routine': 0x8000 + i, 'role': role, 'pixel_bytes': 9, 'calls': 3, 'called_from_routines': {'top': 1, **{str(0x9000 + k): 1 for k in range(9)}}}
     js = {'machine': '48K', 'mode': 'full', 'frames': 50, 'play': {'kinds': ['machine']}, 'measured': {'pace': {'halt': 40, 'poll': 1}},
           'findings': {'model': 'm' * 3000, 'back_buffer_writers': [{'routine': 0xA000, 'bytes': 5, 'span': [0x6000, 0x6FFF], 'copier': 0x8000}]},
           'routines': [row(0, 'screen copier')] + [row(i, 'figure plotter' if i == 7 else 'unknown') for i in range(1, 40)],

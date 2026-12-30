@@ -16,7 +16,7 @@ FOLDER: the run folder of `runner.py init --grade alpha` (stage AL runs this sam
   plays      an emulator of the Next starts the build and plays it for 3,000 frames and more, the original beside it
   figures    sprites are on show in play
   speed      measured against the original, whatever it is, or "not measured" with the reason
-The record docs/records/<game>.json is written by this command. --fast: the first five items alone (seconds; no mark). What an alpha is not
+The record docs/records/<game>.json is written by this command. --fast: the first five items alone (under a minute; no mark). What an alpha is not
 asked is printed once as open for beta. Every rule here is the function another check uses; this file only runs them. Exit 0: alpha; 1: an
 item failed (nothing is counted or parked); 2: it could not run.
 """

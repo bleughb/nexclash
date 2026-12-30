@@ -20,7 +20,7 @@ Write only these files, after the nearest engine of the same kind (`docs/ENGINE_
 - The player and the main enemies are sprites, one fixed colour each; the game's own code, picture and speed stay as they are.
 - Saving only through the toolkit's module. No game file and no game bytes in the repository.
 - Fill "## Not tested".
-Try as often as you like: `python tools/alphacheck.py -d FOLDER --fast` (seconds), without `--fast` the whole check (about five minutes).
+Try as often as you like: `python tools/alphacheck.py -d FOLDER --fast` (under a minute), without `--fast` the whole check (about five minutes).
 Nothing is counted against you. Then `check --timeout 540` runs it once more and makes the .nxc.
 
 ## EXIT line

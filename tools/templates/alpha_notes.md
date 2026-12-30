@@ -21,7 +21,11 @@ Stage: alpha: EXPERIMENTAL, not fully checked. Start with: `python tools/runner.
 - [none: alpha, not asked]
 
 ## Friction
-- [none: alpha, not asked]
+- reuse: [none: alpha, not asked]
+- retries: [none: alpha, not asked]
+- environment: [none: alpha, not asked]
+- hand-rolled: [none: alpha, not asked]
+- scratch: [none: alpha, not asked]
 
 ## Technique use
 - [none: alpha, not asked]
