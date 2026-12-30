@@ -463,6 +463,8 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
+    if not mod and not rec.get('edition') and getattr(rc.engine_of(rec), 'RECOLOUR', None):        # an edition's pictures are its main game's
+        lines.append('OPEN %s recolour: not checked: RECOLOUR names neither this record as its game nor one of its builds as its output' % rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
         return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')

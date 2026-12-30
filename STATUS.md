@@ -6,7 +6,7 @@ checklists: games/<game>.md (named like the game's folder in the private repo; s
 facts: games/tid_engine.md). MD5s: the records; docs/checksums/ lists them (generated).
 
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-404 records: 28 silver, 112 bronze, 263 beta, 1 no mark.
+405 records: 28 silver, 112 bronze, 264 beta, 1 no mark.
 
 | Page | Records |
 |---|---|
@@ -30,7 +30,7 @@ facts: games/tid_engine.md). MD5s: the records; docs/checksums/ lists them (gene
 | [Q](docs/status/q.md) | 3 |
 | [R](docs/status/r.md) | 19 |
 | [S](docs/status/s.md) | 41 |
-| [T](docs/status/t.md) | 27 |
+| [T](docs/status/t.md) | 28 |
 | [U](docs/status/u.md) | 5 |
 | [V](docs/status/v.md) | 2 |
 | [W](docs/status/w.md) | 10 |
