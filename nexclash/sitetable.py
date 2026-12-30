@@ -10,8 +10,9 @@
                                             hooks section has "sites": "<game>")
 
 Engine module, hook assembly and verify module read this one table. Names are the shared vocabulary
-(docs/sites/vocabulary.json) or start with `local.`. Format (JSON): {"game", "machine": "48K"|"128K", "edition_of" and
-"address_map" (reserved, ignored), "sites": [{"name", "kind": "code" (default) | "data" | "field" | "value", "addr" (int
+(docs/sites/vocabulary.json) or start with `local.`. Format (JSON): {"game", "machine": "48K"|"128K", "also_machines": ["48K"]
+(optional: 48K code whose first dump was saved on a 128K machine; dumps of it from a 48K one are the same game), "edition_of"
+and "address_map" (reserved, ignored), "sites": [{"name", "kind": "code" (default) | "data" | "field" | "value", "addr" (int
 or "0x.." string; field: "offset"; value: "value"), "bank" (128K), "bytes" (hex expected at addr in the UNPATCHED game),
 "mask" (hex, same length: ff = compare, 00 = may vary, e.g. an absolute operand), "note"}]}.
 A table is data and a dependency of its game (records `data`); the vocabulary is shared data.
@@ -67,6 +68,7 @@ class Table:
         self.data = data
         self.game = data.get('game', '?')
         self.machine = data.get('machine')
+        self.also = tuple(data.get('also_machines', ()))      # dumps of the same code saved on another machine type
         self.sites = {}
         for s in data.get('sites', []):
             self.sites[s['name']] = s
@@ -117,7 +119,7 @@ class Table:
         sm = machine_of(snap)
         if self.machine not in ('48K', '128K'):
             out.append(('machine', 'table declares none', str(sm)))
-        elif sm != self.machine:
+        elif sm != self.machine and sm not in self.also:
             out.append(('machine', self.machine, str(sm)))
         if self.effective_total() < MIN_TABLE_BYTES:
             out.append(('table', '>=%d compared bytes' % MIN_TABLE_BYTES, str(self.effective_total())))
@@ -126,7 +128,8 @@ class Table:
             if not exp:
                 continue
             mask = bytes.fromhex(s['mask']) if s.get('mask') else b'\xff' * len(exp)
-            got = read(snap, self.site(name), len(exp), self.bank(name))
+            flat = sm == '48K' and self.machine == '128K'     # one address space: the address alone names the byte
+            got = read(snap, self.site(name), len(exp), None if flat else self.bank(name))
             if got is None or len(got) < len(exp) or any((g ^ e) & m for g, e, m in zip(got, exp, mask)):
                 out.append((name, exp.hex(), '' if got is None else bytes(got).hex()))
         return out

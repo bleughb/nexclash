@@ -1,0 +1,31 @@
+{
+ "game": "ufo_enemy_unknown",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "build: no *_sprites.nex in <folder>\\out"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own files only"
+  }
+ ]
+}

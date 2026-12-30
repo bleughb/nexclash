@@ -75,7 +75,7 @@ def credit_hits(files):
         for n, line in enumerate(text.split('\n'), 1):
             for m in _LINK.finditer(line):
                 if m.group(1) and m.group(1) not in ALLOWED_OWNERS:
-                    out.append(('credit', rel, n, 'a link to %r: name sources in %s only' % (m.group(0)[:60], CREDITS)))
+                    out.append(('credit', rel, n, 'a link to %r: name sources in %s only (a game\'s pull request may add its line there)' % (m.group(0)[:60], CREDITS)))
             m = _ATTR.search(line)
             if m:
                 out.append(('credit', rel, n, 'an attribution (%r): name sources in %s only' % (m.group(0)[:40], CREDITS)))

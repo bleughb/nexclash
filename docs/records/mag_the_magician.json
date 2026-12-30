@@ -1,0 +1,212 @@
+{
+ "name": "mag_the_magician",
+ "game": "Mag the Magician (48K)",
+ "doc": "mag_the_magician.md",
+ "engine": "mag_the_magician",
+ "reference": "mag_the_magician",
+ "inputs": {
+  "snapshot": {
+   "name": "mag_the_magician.z80",
+   "md5": "41e7ceac1646b87534c31bdcae27dc18",
+   "path": "mag_the_magician/mag_the_magician.z80",
+   "note": "made from the tape with nexclash.tape2snap; waits for a key"
+  },
+  "recordings": [
+   {
+    "name": "mag_the_magician.rzx",
+    "md5": "26a88f014d8462b4b3156daddbc90f6f",
+    "path": "mag_the_magician/mag_the_magician.rzx",
+    "role": "verify: one game to its end, 14,718 frames"
+   }
+  ]
+ },
+ "modules": [
+  "mag_the_magician"
+ ],
+ "own_modules": [
+  "mag_the_magician"
+ ],
+ "data": [
+  "asm/mag_the_magician_hooks.asm",
+  "docs/profiles/mag_the_magician.json",
+  "docs/sites/mag_the_magician.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "mag_the_magician.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the original and the build whole and in step: registers, all memory, the screen and every sprite against the original's own picture; all 42 rooms, three lost games, unit cases for new figures, steps, fades and interrupts inside the hooks, 16 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "mag_the_magician.nex",
+   "md5": "6a1494e2ea50a1b4d24828d19ac977bf"
+  },
+  "sprites": {
+   "file": "mag_the_magician_sprites.nex",
+   "md5": "0ac73893a585706224767b51ae0e05ba"
+  },
+  "nooutline": {
+   "file": "mag_the_magician_nooutline.nex",
+   "md5": "a330c2816011c6fb33ceb5c31faa3f66"
+  },
+  "steps": {
+   "file": "mag_the_magician_steps.nex",
+   "md5": "5c06506defac52acc9e27a2d0b4fd997"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Mag the Magician (48K)",
+  "engine_col": "mag_the_magician (mag_the_magician.md)",
+  "build": "mag_the_magician_sprites.nex (the player and the creatures as gliding sprites; options: original steps, no figure outlines)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:mag_the_magician"
+ ],
+ "techniques": [
+  {
+   "application": "mag_the_magician.glide",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "steps of 8 dots every 4 frames shown 2 dots a frame, moved in the frame interrupt",
+   "phases": []
+  },
+  {
+   "application": "mag_the_magician.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the game runs the ROM's interrupt routine: the whole ROM stays, hooks in its spare bytes, a JP at the interrupt handler",
+   "phases": []
+  },
+  {
+   "application": "mag_the_magician.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/mag_the_magician.md#results"
+   ],
+   "coverage": "356 updates of play in JNext, plain build against sprite build with the same keys",
+   "result": "0.9997 of the original, worst third 0.9992 (JNext); every pass is locked to four frames by the game's own waits"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/mag_the_magician.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "the recording",
+   "result": "only the fade reads colours, to change them; no figure dot is read"
+  },
+  "decision": "sprites set as goals by the drawing calls and moved by the interrupt",
+  "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
+ },
+ "built_from": {
+  "sources": "f2d22a874129ddeb",
+  "outputs": {
+   "sprites": "0ac73893a585706224767b51ae0e05ba",
+   "nooutline": "a330c2816011c6fb33ceb5c31faa3f66",
+   "steps": "5c06506defac52acc9e27a2d0b4fd997"
+  }
+ },
+ "results": [
+  {
+   "application": "mag_the_magician.glide",
+   "check": "registers, memory, the screen and every sprite of the build against the original",
+   "scope": "the recording",
+   "evidence": "games/mag_the_magician.md#results",
+   "status": "pass",
+   "build": "0ac73893"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump to the IM 1 hook (e_isr) in the alt ROM image 1; the verify follows it at every recorded interrupt, and the displaced instructions run at its end"
+  }
+ ],
+ "speed": {
+  "build": "0ac73893a585706224767b51ae0e05ba",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0008)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "0ac73893a585706224767b51ae0e05ba",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 599, (104, 134): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of player, troll, knight, skeleton: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at frame 371 (136, 104), #00B6B6 at frame 1040 (104, 112))",
+    "player-colour": "3 of 5 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 611 (build frame 605) at (146, 70))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 599, (104, 134): look there)",
+    "f": "the notes say the game sets the colours of player, troll, knight, skeleton: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at ",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 611 (build frame 605) at (146, 70))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0ac73893a585706224767b51ae0e05ba",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "a330c2816011c6fb33ceb5c31faa3f66",
+     "steps": "5c06506defac52acc9e27a2d0b4fd997"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

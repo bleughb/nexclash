@@ -52,6 +52,27 @@ def _stretches(pts):
     return len(pts) / float(n) if n else 0.0
 
 
+PIECE_GAP = 4                # empty dots between two pieces that need not be one figure
+
+
+def apart(part, line):
+    """A part ({(x, y): colour}) is several pieces, every two of them more than PIECE_GAP dots apart, and none has an outline (dots of `line` at an
+    edge) in two colours: a helicopter and its shots whose sprites' boxes touch (rampage)"""
+    left, pieces = set(part), []
+    while left:
+        todo, one = [left.pop()], set()
+        while todo:
+            x, y = todo.pop()
+            one.add((x, y))
+            for q in [(x + i, y + j) for i in range(-PIECE_GAP - 1, PIECE_GAP + 2) for j in range(-PIECE_GAP - 1, PIECE_GAP + 2)]:
+                if q in left:
+                    left.discard(q)
+                    todo.append(q)
+        pieces.append(one)
+    rim = {p for p in line if any(q not in part for q in _near([p], N4))}
+    return len(pieces) > 1 and all(len({part[p] for p in one & rim}) < 2 for one in pieces)
+
+
 class Split(object):
     def __init__(self, kind, pixels, why=''):
         self.kind, self.why, self.body, self.line = kind, why, set(pixels), set()

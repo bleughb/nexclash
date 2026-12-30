@@ -1,0 +1,356 @@
+{
+ "name": "arkanoid_revenge_of_doh",
+ "game": "Arkanoid - Revenge of Doh (128K)",
+ "doc": "arkanoid_revenge_of_doh.md",
+ "engine": "arkanoid_revenge_of_doh",
+ "reference": "arkanoid_revenge_of_doh",
+ "inputs": {
+  "snapshot": {
+   "name": "arkanoid_revenge_of_doh.z80",
+   "md5": "c2209def0f4d1df000df4a32f76bdb84",
+   "path": "arkanoid_revenge_of_doh/arkanoid_revenge_of_doh.z80",
+   "note": "the state at the recording's start (the started game), as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "arkanoid_revenge_of_doh.rzx",
+    "md5": "87b4ee67119b528fe652ad70453fcf78",
+    "path": "arkanoid_revenge_of_doh/arkanoid_revenge_of_doh.rzx",
+    "role": "verify: the whole game played by a person, 33 rounds with both boss rounds (111,625 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "arkanoid_revenge_of_doh"
+ ],
+ "own_modules": [
+  "arkanoid_revenge_of_doh"
+ ],
+ "data": [
+  "asm/arkanoid_revenge_of_doh_hooks.asm",
+  "docs/profiles/arkanoid_revenge_of_doh.json",
+  "docs/sites/arkanoid_revenge_of_doh.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "arkanoid_revenge_of_doh.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "auto: the recording played on the original and on the game with its figures' pictures emptied, memory and picture compared behind the last figure of every pass; every hook beside the original's code on a model of the beam; made-up passes with every kind of figure; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "arkanoid_revenge_of_doh.nex",
+   "md5": "17b38a28a1806e59630a308b61538c60"
+  },
+  "sprites": {
+   "file": "arkanoid_revenge_of_doh_sprites.nex",
+   "md5": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+  },
+  "nooutline": {
+   "file": "arkanoid_revenge_of_doh_no_outline.nex",
+   "md5": "06593ea41342e81ca4821f79b1b5ddb2"
+  },
+  "joystick": {
+   "file": "arkanoid_revenge_of_doh_joystick.nex",
+   "md5": "13391566132be91d1291317278c0f223"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Arkanoid - Revenge of Doh (128K)",
+  "engine_col": "arkanoid_revenge_of_doh (arkanoid_revenge_of_doh.md)",
+  "build": "arkanoid_revenge_of_doh_sprites.nex (bat, balls, creatures, capsules, lasers and sliding bricks as sprites over the unchanged field, 50 steps a second)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:arkanoid_revenge_of_doh"
+ ],
+ "techniques": [
+  {
+   "application": "arkanoid_revenge_of_doh.steps",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "every figure: half its step at the plot, half behind the next pass's wait",
+   "phases": []
+  },
+  {
+   "application": "arkanoid_revenge_of_doh.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "arkanoid_revenge_of_doh.r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R given back exactly by every hook: the game times its tune with it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every pass of the verify",
+   "result": "a pass ends its drawing at 23,000 T of its second frame (median); the hooks add under 800 T a figure"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording with the figures' pictures emptied",
+   "result": "every byte of memory outside the screen and the pictures stays the original's at every pass: nothing reads figure pixels"
+  },
+  "decision": "sprites from the plotters' own arguments, the plotters kept running on emptied pictures",
+  "next_experiment": "hardware: even steps, nothing left behind between rounds"
+ },
+ "built_from": {
+  "sources": "a79696d2351e49ef",
+  "outputs": {
+   "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+  }
+ },
+ "results": [
+  {
+   "application": "arkanoid_revenge_of_doh.steps",
+   "check": "the composed picture (screen and sprites) against the original's screen behind the last figure of every pass; no sprite changed under the beam",
+   "scope": "the recording",
+   "evidence": "games/arkanoid_revenge_of_doh.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "12b5dbed"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/arkanoid_revenge_of_doh_hooks.asm": "ba273d428231263f",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/arkanoid_revenge_of_doh.json": "9e96e79ed7be939c",
+   "docs/sites/arkanoid_revenge_of_doh.json": "dda26d488c737f54",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/arkanoid_revenge_of_doh.py": "30e7b7bca340e478",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "260c7b11a88e866b",
+   "proof": "1e507a1604e709ae",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "b6d696141e210e52"
+  },
+  "date": "2026-12-30",
+  "accepted": "arkanoid_revenge_of_doh",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+  "pace": 0.9962,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+   "date": "2026-12-30",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "player-colour": "8 of 22 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "h": "the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "pace": 0.9962,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+     "joystick": "13391566132be91d1291317278c0f223"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/arkanoid_revenge_of_doh_hooks.asm": "ba273d428231263f",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/arkanoid_revenge_of_doh.json": "9e96e79ed7be939c",
+   "docs/sites/arkanoid_revenge_of_doh.json": "dda26d488c737f54",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/arkanoid_revenge_of_doh.py": "30e7b7bca340e478",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "1108b6f10b4db6fe",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "260c7b11a88e866b",
+   "proof": "1e507a1604e709ae",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "b6d696141e210e52"
+  },
+  "date": "2026-12-30",
+  "accepted": "arkanoid_revenge_of_doh",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every figure plot of the replay the game's own plotter runs to its end on the emptied picture: a cell it changes on the build's own screen would hold a figure; behind the last figure of every pass the composed picture (screen and sprites) is compared with the original's screen, and the cells under its figures counted",
+   "checked": 1993123,
+   "figure": 0,
+   "original": 1623105
+  }
+ }
+}

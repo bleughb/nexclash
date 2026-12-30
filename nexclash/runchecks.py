@@ -73,8 +73,13 @@ def over_windows(per_window):
     return out
 
 
-def rom_paths(res, rzxs, nexes):
-    """nextboot.rom_paths' result -> (status, why, coverage) for the check over every build and recording."""
+NO_ROM = ("NO NEXT ROM GIVEN (set NEXCLASH_NEXT_ROM to enNextZX.rom, on the SD card in /machines/next): this ran on Sinclair's ROM, so look at the "
+          "game only after a run with it: ")
+
+
+def rom_paths(res, rzxs, nexes, rom=None):
+    """nextboot.rom_paths' result -> (status, why, coverage) for the check over every build and recording. rom: the Next's ROM file
+    of this run ('' = none, None = nextboot's own answer); a failure without one says so before anything else."""
     fails, probs, cov = [], [], {}
     for nex in nexes:
         b = os.path.basename(nex)
@@ -102,7 +107,10 @@ def rom_paths(res, rzxs, nexes):
             if c.get('unmodelled'):
                 probs.append('%s: %s ROM select %s not modelled' % (b, n, ','.join(map(str, c['unmodelled']))))
     status = 'fail' if fails else 'incomplete' if probs else 'pass'
-    return status, '; '.join(fails + probs), cov
+    if fails and rom is None:
+        from . import nextboot
+        rom = nextboot.next_rom()
+    return status, (NO_ROM if fails and not rom else '') + '; '.join(fails + probs), cov
 
 
 def complete(checks):
@@ -149,6 +157,10 @@ def selfcheck():
         bad.append('not applicable without a reason')
     except ValueError:
         pass
+    for rom, faults, said in (('', {'g.rzx': 1}, True), ('x.rom', {'g.rzx': 1}, False), ('', {}, False)):
+        st, why, _ = rom_paths({'a.nex': ('ok', [], faults, {'g.rzx': dict(frames=5, of=5, how='whole')})}, ['g.rzx'], ['a.nex'], rom)
+        if (st, NO_ROM in why) != ('fail' if faults else 'pass', said):
+            bad.append('rom_paths, Next ROM %r, faults %r: %s %r' % (rom, faults, st, why))
     if exit_code([]) != 2:
         bad.append('no checks at all')
     c = []

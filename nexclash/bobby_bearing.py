@@ -100,9 +100,7 @@ def is_bobby_bearing(snap):
     """The unpatched game's bytes at every named site, in a SkoolKit snapshot or a z80tonex one."""
     if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
         from types import SimpleNamespace
-        if not getattr(snap, 'is128', False):
-            return False
-        snap = SimpleNamespace(machine='128K', memory=bytes(hwaddr.BANK_SIZE) + bytes(snap.banks[5])
+        snap = SimpleNamespace(machine='128K' if getattr(snap, 'is128', False) else '48K', memory=bytes(hwaddr.BANK_SIZE) + bytes(snap.banks[5])
                                + bytes(snap.banks[2]) + bytes(snap.banks[0]), banks=snap.banks)
     return T.accepts(snap)
 

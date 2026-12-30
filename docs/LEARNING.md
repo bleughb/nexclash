@@ -22,7 +22,7 @@ indented) count. Nothing reusable:
 ## 2b. Friction sweep (stage end; learncheck)
 games/<game>.md "## Friction": five bullets, each `- <key>: [tag] <answer>` (tags as below,
 `[none: why]` allowed): `reuse` (written from scratch, reusable elsewhere?), `retries` (what
-cost more than one attempt; count and `--cause` go to stage_close; `tools/stoplog.py RUNFOLDER`: the run's stops), `environment` (a git / harness /
+cost a second attempt; count and `--cause` go to stage_close; `tools/stoplog.py RUNFOLDER`, or `--game GAME`: stops), `environment` (a git / harness /
 network workaround), `hand-rolled` (a missing command done by hand), `scratch` (scratchpad
 scripts: kept in tools/probes/ or dropped, why).
 A `[local]` lesson naming shared code (simpool, rzx, z80tonex, ...) fails: it is tool / doc / backlog / kb.
