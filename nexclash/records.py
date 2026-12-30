@@ -131,7 +131,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
             'isrinfo', 'drawcost', 'beamlog', 'tape2snap', 'records', 'dma_check', 'dma_simcheck', 'hookprofile', 'sites', 'editions',
             'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate', 'pulses', 'disks', 'diskboot',
-            'quicklook', 'pictables', 'startkeys', 'walkers')
+            'quicklook', 'pictables', 'startkeys', 'walkers', 'borders', 'ulacheck')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
