@@ -48,6 +48,12 @@ hook runs the game's own address helper at 28 MHz, and the commit hook does the 
 reaches; the restore goes on from the last clear flag; R as the original's). On the same 1,500 frames: +1.8 % of the time before, -0.5 % now.
 JNext reads 0.979 (worst third 0.934; the aliens are random, so no two runs are quite alike). Still open: the last 2 %.
 
+## The released files (2026-12-29)
+The released .z80 and the tapes hold the figure graphics at 0xE000; the game's first lines (LDIR at 0x8BB8) move them to 0x5C00. A build made from such
+a state took its patterns from 0x5C00 before the move, and the bat, the ball and the effects were rubbish on the screen. `krakout.moved_in()` now
+takes them from where they are. The published build, made from a state in play, is the same bytes.
+The pictures 41, 42 and 72 to 78 differ between the reference snapshot and the released files (another edition); each build has its own file's.
+
 ## Lessons
 - [kb lesson.pace-repay-places: a scan the game always makes over empty cells] worked (1.1): exact, one branch, and R by a count of the flags.
 - [local: this engine's cell map and tile restore pairing] Dirty-flag cell map plus tile restore means figures vanish from the buffer after each copy, so hooks must read the object table, not the buffer.
