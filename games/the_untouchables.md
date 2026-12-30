@@ -44,6 +44,7 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Figure plotters: 0xA8BB-0xAA57: part 1's men and things; 0xB1EF-0xB23E: part 1's bullets; 0xC84B-0xC961: part 2; 0xC499-0xC671: part 3; 0xC88C-0xCB71: part 4; 0xC685-0xC871: part 5
 - Drawn over figures: 0xB186-0xB236: part 2's portrait, drawn after the figures; the build cuts the sprites where it stands
 - New feature: Figures in their own colours in all five parts
+- SD save: not added: the game saves nothing; the save calls at 0xF130 and 0xF141 (bank 0) are a rest of a tool: no byte pair of the 128K points at 0xF125-0xF12F, its file name at 0xCD03 holds picture data, and the recording never runs it (63,359 frames)
 - New feature: Parts 4 and 5 start with no wait for the tape
 - New feature: Light ring round figures (option to switch off)
 - Player figure: frame 1500, 120,32-143,63: record 0xAA6F, the first of six: 0xAA70 line, 0xAA71 column in dots, picture at 0xAA73
