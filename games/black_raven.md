@@ -11,7 +11,7 @@ The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` make
 - Pace start: 100-105:1
 - Pace keys: O, P
 - Pace pass: 0x6E47
-- Play state: frame 5000: start 0x501F: every level is loaded from disk 2, which the start snapshot does not hold
+- Play state: frame 5600: start 0x501F: every level is loaded from disk 2, which the start snapshot does not hold
 - The level's main loop begins at 0x6E47, one picture a pass. No key reaches it from the menu without disk 2: in the simulator SPACE, 1, 1 lead to the box that asks for disk 2 and its drive, and no level comes. The start-up is judged by 0x501F, the figure plotter of the menu's own battle (about once a frame there; the menu's whole picture, 0x693C, comes every 8.1 frames, just too rare for that test). Key 1 does nothing on the menu.
 - The recording starts inside level 2 and stays there (90,901 frames); it holds no disk call and no big battle. All patched places and all 631 pictures hold the same bytes there and in the start state.
 - The player copies disk 2 to the card beside the build as BRAVEN2.TRD; saved games go to BRAVSAVE.TRD. Without the disk the game shows its own message.

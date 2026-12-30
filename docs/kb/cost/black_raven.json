@@ -15,6 +15,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "own rules: `python selftest.py --rules` names N line of your files, e"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "reach, JNext, GAME.nex"
   },
   {

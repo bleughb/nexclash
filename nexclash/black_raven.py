@@ -202,7 +202,7 @@ def look_pictures(snapshot):
     the artist's own, corners too: the game's mask holds it."""
     from skoolkit.snapshot import Snapshot
     ram, out = Snapshot.get(snapshot).ram(-1), []
-    banks = [bytes(ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)]                   # not-address: banks
+    banks = [bytes(ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)]                   # not-address: a bank of the memory
     pick = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
     for r in pictures(banks[5]):
         for i in range(r.n):
