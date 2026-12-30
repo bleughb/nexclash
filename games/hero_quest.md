@@ -130,6 +130,8 @@ The figures are written into the view buffer alone and the next pass builds it a
 - [local: at the pace work; cost not measured; no room left to wait] worked: the copy's first lines, done by the hook at 28 MHz, pay the time the hooks owe.
 
 - [local: at the pictures; cost not measured; the game's mask and a size rule decided what is see-through] failed: narrow slots beside weapons and between legs stayed filled and bent thighs opened; judge every closed place of every picture enlarged and keep the answers as a table.
+- [local: at the SD save; cost not measured; more than one saved hero of the same block length] failed: a load takes the newest block of its flag and length, so with one file for all a second hero would be handed out for the first; a file per hero, named from the name in memory, keeps them apart.
+- [local: at the SD save; cost not measured; an engine that sets stub_extra itself] failed: set after `sdengine.install` it throws away the card's own start-up copy; set it before, or change only its own first bytes afterwards.
 
 ## Friction
 - reuse: [none: the shared loader, recipe and hook library served]
