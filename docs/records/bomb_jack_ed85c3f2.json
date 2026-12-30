@@ -33,7 +33,10 @@
   "asm/bomb_jack_shared.asm",
   "docs/profiles/bomb_jack.json"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_reader.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
