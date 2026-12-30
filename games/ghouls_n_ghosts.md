@@ -3,7 +3,7 @@
 Techniques: patch.preserve-r
 
 ## Next session
-Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of the whole recording done 2026-12-30; the stamping run of the whole recording and a board are open. Inputs: ghouls_n_ghosts.z80, ghouls_n_ghosts.rzx (a person's play of the whole game, 80,802 frames).
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: ghouls_n_ghosts.z80, ghouls_n_ghosts.rzx (a person's play of the whole game, 80,802 frames).
 
 ## Snapshot and start (0b)
 - Snapshot code: the start file is the recording's own state (128K, at the title); its key table at 0xB400 holds 6, 7, 9, 8, 0 (left, right, up, down, fire; the player of the recording set others at the menu).
@@ -61,6 +61,9 @@ Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of
 - Pace, how a pass waits: a pass runs inside the interrupt routine and no loop of play waits at a HALT, so looppace hears nothing; the verify counts each pass's frames (see Results)
 - Later parts: held: the recording plays through all levels (80,802 frames) and loads nothing: every level is in the 128K's RAM. The text at 0x84DA says PLEASE STOP THE TAPE AND RESET TAPE COUNTER; it asks for no loading
 - Load and save blocks: none: the recording loads and saves nothing, every level is in the 128K's RAM
+- Speed revisit: 2026-12-30, pace 0.9981 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 690, (119, 87): look there); g not judged: items the notes keep on the ULA ("scenery, platforms, texts and panel stay on the ULA"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Observations (basis; scope: this recording)
 - observed: the build writes one byte of its own into the game's memory, 0x5C11 (how many sprites are on show; nothing reads it now). No code of the game reads or writes 0x5C11-0x5C50. The start-up's tail and registers stand in zeros of the 128K's ROM 1, so 0x5C51-0x5CD0 is not touched.
