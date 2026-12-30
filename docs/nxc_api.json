@@ -2,7 +2,7 @@
  "functions": {
   "absorb": "state, data",
   "add_tape_table": "out, st, opened, known_game, new_game, kind, index, residual_max=None, maps=None",
-  "add_target": "f, known_game, new_game, kind, fields, residual_max=None, tape_maps=None",
+  "add_target": "f, known_game, new_game, kind, fields, residual_max=None, tape_maps=None, pc_only=False",
   "apply": "f, z80=None, game=None, banks=None, colours=None, chosen=None, language=None, toggles=(), ram_top=None, carrier=False, info=None",
   "apply_enter": "f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=NEXT_2MB, pack_path=None",
   "apply_menu": "f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=None, pack_path=None, pack_why=None",
