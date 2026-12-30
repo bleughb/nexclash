@@ -49,7 +49,13 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Player colour: chosen ink 2, bright 1: red shows against every sky and ground of the five stages; the other riders bright magenta, the vehicles bright blue, dust white, as
   sprites have to be told from black mountains and from each other. The distances in colour to the nearest landscape: 98.8, 130.4, 137.6; white 50.9.
 - Player figure: not told: ten pictures at 0x9127, drawn by 0x9FBE.
-- Figure outline: none: the lines of the pictures are the figure's own.
+- Figure outline: none by default: the lines of the pictures are the figure's own. "Figure outlines" (NexClash's own build option, off) gives every kind a black one, as a paint file with `outline` 3 does.
+- Painting (docs/COLOURS.md, the "figures" section): `player`, `rider`, `vehicle`, `dust`, each with a colour for its body (the picture's own dots, 1), its inside (2) and its outline (3). The pictures are
+  made in play, so one picture of a kind cannot be painted by itself. Nothing is painted yet.
+- The painting block (asm/enduro_racer_paint.asm, 825 bytes at 0x3680, the empty end of the hooks' page) is put in by a paint file and turns five calls of the hooks over to itself: a build without
+  paint has none of it and is the same bytes as before. A dot of a picture always lies inside its filled shape, so a dot outside it is free to mean the outline: no third plane, and what covers the figure
+  covers its outline too. The figure's box grows by a byte or a row only where the outline needs it.
+- Room for outlines: 64 patterns an update (half of 128). In play all fit; three updates on the starting grid would take 72: the figures drawn first go back to the box their picture needs, and lose outline dots outside it (over the whole recording none that shows).
 - Clean scenery: not needed: the scenery is one ink on one paper a band.
 - Figure mask: none.
 - Blitter evaluation: not used because the hooks have 75,000 T of an update to spare (median) at 28 MHz without it, and need no second path for older cores.
@@ -80,7 +86,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - The whole recording (23,209 frames, 2,626 updates, 7,675 figures, 22,871 pieces of scenery): registers, memory, buffer, screen and every sprite dot as they have to be. The dots a sprite has to show
   are worked out apart from the hooks: the game's plotter alone on an empty buffer, a flood fill, the distances.
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
-- Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, the original's colours, runs of updates in a row. 10 of 10 planted faults caught.
+- Painted: two paint files (all kinds with a black outline; mixed colours, the dust without an outline) over the whole recording: every dot of body, inside and outline where it has to be, 699,636 outline
+  dots, none lost; everything else the original's; the first plot to the end of the copy +0.6 % of the original's time. A paint file on the finished .nex gives the bytes the builder gives with it, and goes off again.
+- Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, the original's colours, runs of updates in a row. 12 of 12 planted faults caught.
 - Sound: the interrupt routine's loop always ran at the game's speed. 24 interrupts in a row at each of 12 updates, in both tunes from their start and with a crash:
   "AY sound" sends the values the original sends on a 128K to the same ports; without it the same but for the volumes, and in 5,000 interrupts of each tune nothing raises one.
 - Heard in OverSpec, 38 seconds of play with crashes, each source by itself, against the original with the same keys: the beeper's pitch the same in every 2 seconds, its level within 2 %, the
@@ -125,3 +133,4 @@ Build: the patch from the NexClash menu.
 
 ## Stage log
 - 2026-12-29: engine, checks, patch.
+- 2026-12-29: painting support; the builds without paint are the same bytes.

@@ -25,6 +25,7 @@
 ; in the page at 0xE000 as well: a CALL made after that page is changed returns before it is changed back.
 ;
 ; This page is at 0x2000 throughout, over the ROM: the game reads the ROM below 0x0400 only, for its noise.
+; asm/enduro_racer_paint.asm is what a paint file adds (a colour for each part, outlines): it turns the calls at the labels .c_* over to itself.
 ; R is read once by the game (0xADA6, which way a fall goes): chance, so the hooks do not keep it.
         DEVICE ZXSPECTRUMNEXT
 HOOK_PAGE  EQU 24                               ; 8K pages: this one
@@ -120,7 +121,7 @@ figure: ld (f_kind),a
         call do_plot
         nextreg 0x56,STORE6
         ld de,(f_ptr)
-        call grab
+.c_grab1: call grab
         nextreg 0x56,GAME6
         nextreg 0x57,INK7                       ; the picture last: what the plotter leaves behind it is the original's
         ld (v_store),de
@@ -128,7 +129,7 @@ figure: ld (f_kind),a
         call keep
         nextreg 0x56,STORE6
         ld de,(v_store)
-        call grab
+.c_grab2: call grab
         nextreg 0x56,GAME6
         nextreg 0x57,GAME7
         ld (v_store),de
@@ -584,7 +585,7 @@ h_show: push af
         call cover
         call hlib_pace_tick
         nextreg 0x56,STORE6
-        call sprites
+.c_sprites: call sprites
         nextreg 0x56,GAME6
         call hlib_pace_tick
         call owed14
@@ -1293,7 +1294,7 @@ away:   push af
         SPEED_IN
         call ready
         nextreg 0x56,STORE6
-        call flush
+.c_flush: call flush
         nextreg 0x56,GAME6
         SPEED_OUT
         xor a
@@ -1458,7 +1459,7 @@ setup:  push ix
         call shape
         nextreg 0x56,GAME6
         nextreg 0x57,GAME7
-        call tables
+.c_tables: call tables
         ld b,128                                ; no sprite from before
         xor a
 .off:   nextreg 0x34,a
