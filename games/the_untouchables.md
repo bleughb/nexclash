@@ -54,6 +54,8 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - New feature: Light ring round figures (option to switch off)
 - Player figure: frame 1500, 120,32-143,63: record 0xAA6F, the first of six: 0xAA70 line, 0xAA71 column in dots, picture at 0xAA73
 - Player colour: dark white: with a warm tint, soft cream (RGB 6,6,5), as the look settled for this game has it; the original gives the agents no colour of their own (black ink on the view's cyan)
+- Colours kept: #482400, #484848, #DA9148: owner 2026-12-31, "only muted / pastel single colours are acceptable for monochrome / low colour games to help differntiate the sprites"
+- Why that rule fits here: the original draws every figure in black ink on the view's one colour; a kind has one muted colour, and a dark shade of it for his black dots.
 - Figure colours: by type: agents soft cream with dark grey for their black dots, gangsters soft tan with dark brown, flashes pale; things (bullets, crates, barrels, bottles, every car, the evidence, the arrow, the gun sight of parts 3 and 5) black
   on cyan as in the original in every part; the white star on a gangster is his gun's flash, not the sight; dark dots inside a body are a dark shade of its colour. One fixed colour a kind, never read from the screen.
 - Figure outline: mask: the artist's own ring of light dots at the edge of a figure stays, in the scenery's cyan with a palette entry of its own; no
