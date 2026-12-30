@@ -30,6 +30,7 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - See-through effect: no: the mask at 0xD71D clears a figure's whole body
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Figure outline: shape: the artist's own black line; where the body reaches the edge with no line that dot is black; the paper ring outside the line is not shown. The option `No figure outlines` takes away only what the build adds (147 of 6,037 line dots over the 104 pictures): those dots show as body, the artist's line stays.
+- Colours kept: #004800, #480000, #484800, #484848, #6D6D48: owner 2026-12-31, "I like them all, and if no one else does, they can ask their agent to change it easily and cheaply with the sprite sheets !"
 - Figure colours: George red, Lizzy green (the game's own energy bars), Ralph dark white; people, vehicles, explosions, shots yellow; the shrunk person bright white; helicopters dark white, far ones black. One colour a figure everywhere: in front of an energy bar a far helicopter stays black and a shot yellow (the original prints them in the bar's ink, a colour clash of its cells; not copied).
 - Player figure: frame 5765, 96,144-135,175: George by the game's own draws at that frame (pictures 5, 15 and 21 at column 12-13, row 18-19); he stands in front of the trees
 - Player colour: game ink 2, bright 0: George's energy bar is red; in the original he takes the colour of the cells he stands on
