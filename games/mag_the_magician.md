@@ -136,3 +136,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inp
 
 ## Stage log
 - 2026-12-30 stage 0 (intake: survey, gate, notes).
+- 2026-12-30 stage B2 (full verify, look, pace; JNext, MAME and CSpect on the exact build; beta).
