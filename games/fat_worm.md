@@ -153,9 +153,9 @@ Build: the released patch, from the NexClash menu.
 
 ## Friction
 - reuse: [none: `stretch` (two machines, one with the Next's video line, pages, speed and DMA, a pass at a time from a list of controls) is general, but its stops and its picture model are this game's]
-- retries: [none: no counted run was lost; the notes above name what the checks found]
-- environment: [none: a machine under other load; the checks ran in parts]
-- hand-rolled: [none: the pace of every picture was logged in OverSpec, as the toolkit's meter reads one pass address and not each copy to the screen]
+- retries: [local: found and cured in this build] no counted run was lost, but the check of this page refused the form of the lessons and of this section several times: five faults at first, four new ones at its next check.
+- environment: [local: the variable is named in the start-up notes] a rehearsal of the stamp failed as if the ROM paths were wrong; the cause was `NEXCLASH_NEXT_ROM` not set. The machine was under other load; the checks ran in parts.
+- hand-rolled: [local: this game's passes are uneven] the pace of every picture was logged by hand in OverSpec: the toolkit's meter reads one pass address and not each copy to the screen.
 - scratch: [none: the scripts of the emulator checks stay with the project's intake folder; no other game's question is in them]
 
 ## Technique use
