@@ -27,7 +27,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - Routine 0x86E9: erase. Evidence: 0x86F7 PUSH DE
 - Chosen: patch.clean-scenery, patch.display-atomic-switch
 - Render model: each pass restores the ground in the buffer, draws the figure parts, then the pieces in front of them, and copies the window to the screen.
-- Figure plotters: 0x9806-0x98E4, 0x98E5-0x997F
+- Figure plotters: none: 0x9806 and 0x98E5 draw them into the buffer 0xEA20 (the build leaves them out), which 0x9333 copies to the screen
 - Drawn over figures: 0x952C-0x9805: front scenery pieces; the build takes their dots off the sprites
 - Design: 36 bytes in the two plotters (OR becomes CP, one bit each, same time, same R) keep the figures out of the buffer; the screen gets the bare
   scenery; CALLs at the plotters, the pieces, the text, the list's begin and clear note what is drawn; at the copy the figures are put together, one for
