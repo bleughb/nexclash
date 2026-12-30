@@ -75,6 +75,7 @@ v_list  EQU FREE+0x300                          ; not-address: a place in the pa
 v_slotof EQU FREE+0x600                         ; pattern -> slot, 0xFF none
 v_stack EQU FREE+0x900
 v_ix    EQU FREE+66
+v_keep  EQU FREE+70                             ; T/2 not waited for: the bullets drawn behind the men need them (part 1)
 v_cr    EQU FREE+69                             ; the lines that may end in a crossing
 v_wrap  EQU FREE+68                             ; drawn upwards: the first tile lies more than 255 biased lines down
 t_pics  EQU FREE+0x900                          ; +0 pictures, +1 first pattern page, +2 the view's width, +3 the line behind its last one, biased; then 9 bytes each
@@ -372,7 +373,11 @@ settle_only:                                    ; the hook's own time is owed th
 settle:                                         ; give the drawer's time back: wait line by line until less than one is owed
         call settle_only
 .neg_wait:
-        ld de,(v_owed)
+        ld hl,(v_owed)
+        ld de,(v_keep)
+        or a
+        sbc hl,de
+        ex de,hl
         bit 7,d
         ret nz
         ld a,d
@@ -1111,6 +1116,22 @@ h1_man: IN_OFF 1                                ; the warehouse: one drawer for 
         mul d,e
         add ix,de
         call cost_1
+        ld hl,SITE_LOCAL_P1_SHOTS               ; a bullet's hook takes longer than its four lines did, and nothing drawn behind
+        ld de,5                                 ; it in this pass can give that back: the men leave it over
+        ld bc,0x0C00                            ; not-address: records, none counted
+.shots: ld a,(hl)
+        or a
+        jr z,.none
+        inc c
+.none:  add hl,de
+        djnz .shots
+        ld d,c
+        ld e,200                                ; not-address: T/4 a bullet
+        mul d,e
+        ex de,hl
+        add hl,hl
+        add hl,350                              ; not-address: T/2: a pass ends close before a frame does, and one frame late is a frame lost
+        ld (v_keep),hl
         OUT_OFF SITE_LOCAL_P1_MAN_EXIT
 .game:  GIVE_BACK R_BACK+1
         ld sp,hl
@@ -1483,8 +1504,18 @@ show:   HLIB_SPEED_IN_ABC v_spd
         call fresh
         ld hl,v_pass
         inc (hl)
-        nextreg 0x15,0x03                       ; not-address: sprites on, over the border
-        ld hl,120                               ; not-address: T of the site beyond the beam's looks, the other way
+        nextreg 0x15,0x01                       ; not-address: sprites on, inside the window (over the border it would not cut)
+        ld hl,(v_keep)                          ; what the bullets left over of it is not the next pass's
+        ld a,h
+        or l
+        jr z,.kept
+        ld hl,0
+        ld (v_keep),hl
+        ld a,(v_owed+1)
+        rla
+        jr c,.kept
+        ld (v_owed),hl
+.kept:  ld hl,120                               ; not-address: T of the site beyond the beam's looks, the other way
         ld de,(v_owed)
         ex de,hl
         or a
@@ -1517,15 +1548,22 @@ h_fill: ld de,32
         cp 0x1C
         jr c,.no
 .neg_fill:
-        nextreg 0x15,0x02                       ; not-address: sprites off until the next list
+        nextreg 0x15,0x00                       ; not-address: sprites off until the next list
 .no:    pop af
         jp SITE_LOCAL_FILL_ENTRY+3
+
+; CALL from part 1's end, in place of LD IX,nn (its fourth byte stays: LD A,H, and A is dead there): the view is blotted out dot by dot
+h_wipe:
+.neg_wipe:
+        nextreg 0x15,0x00                       ; not-address: sprites off
+        ld ix,SITE_LOCAL_P1_WIPE_TABLE
+        ret
 
 ; ================= a part begins =================
 h_part: push af
         push bc
         push hl
-        nextreg 0x15,0x02                       ; not-address: sprites off
+        nextreg 0x15,0x00                       ; not-address: sprites off
         ld hl,t_parts
 .next:  ld a,(hl)                               ; page
         or a
@@ -1646,6 +1684,7 @@ t_parts:
         SITE SITE_LOCAL_P1_MAN_ENTRY,h1_man
         SITE SITE_LOCAL_P1_SHOT_ENTRY,h1_shot
         SITEC SITE_LOCAL_P1_COMMIT,h1_commit
+        SITEC SITE_LOCAL_P1_WIPE,h_wipe
         DW 0
         DB PG_PART+1
         DW SITE_LOCAL_P2_SIGN
@@ -1728,7 +1767,7 @@ code_end:
 
 ; ================= the loader stub's set-up =================
         ORG SETUP_ORG
-setup:  nextreg 0x15,0x02                       ; not-address: sprites off, over the border
+setup:  nextreg 0x15,0x00                       ; not-address: sprites off
         nextreg 0x4B,0x00                       ; not-address: index 0 see-through
         nextreg 0x43,0x20                       ; not-address: the sprites' first palette
         ld hl,colours

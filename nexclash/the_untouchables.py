@@ -260,7 +260,7 @@ class Patch:
                       (at_('tape.block'), T.expected('local.tape.block')[:3], call('h_block')),
                       (at_('fill.entry'), T.expected('local.fill.entry')[:3], b'\xc3' + y['h_fill'].to_bytes(2, 'little'))]
         self.first_part = {at_('p1.' + n): b + y[to].to_bytes(2, 'little')         # the start state holds part 1 loaded: patched and set up here
-                           for n, b, to in (('man.entry', b'\xc3', 'h1_man'), ('shot.entry', b'\xc3', 'h1_shot'), ('commit', b'\xcd', 'h1_commit'))}
+                           for n, b, to in (('man.entry', b'\xc3', 'h1_man'), ('shot.entry', b'\xc3', 'h1_shot'), ('commit', b'\xcd', 'h1_commit'), ('wipe', b'\xcd', 'h_wipe'))}
         banks = {}
         for k in range(1, 6):
             for i, b in enumerate((bytes(FRONT) + self.parts[k][:BANK - FRONT], self.parts[k][BANK - FRONT:])):
@@ -323,9 +323,8 @@ class Patch:
             b5[a - SCREEN:a - SCREEN + len(new)] = new
         snap.banks[5] = self.bank5 = bytes(b5)
         b2 = bytearray(snap.banks[2])
-        if self.first_part and bytes(b2[at_('p1.sign') - LIFT:][:3]) != BYTES[1]:
-            raise ValueError('not The Untouchables: part 1 is not in memory')
-        for a, new in self.first_part.items():
+        here = bytes(b2[at_('p1.sign') - LIFT:][:3]) == BYTES[1]        # another part in memory: h_part patches it when it begins
+        for a, new in self.first_part.items() if here else ():
             b2[a - LIFT:a - LIFT + 3] = new
         snap.banks[2] = bytes(b2)
 
@@ -468,6 +467,7 @@ SITES = {(s.part, s.pc): s for s in (
 COMMITS = {(1, at_('p1.commit')): 0, (2, at_('p2.commit')): 0, (3, at_('p3.commit')): 0, (4, at_('p4.commit.main')): 0, (4, at_('p4.commit.b')): 1,
            (5, at_('p5.commit.main')): 0, (5, at_('p5.commit.b')): 1}
 PORTRAIT = 2, at_('p2.portrait')
+WIPE = 1, at_('p1.wipe')
 SIGN = {k: at_('p%d.sign' % k) for k in PARTS}
 BYTES = {1: b'\xdd\x21\x6f', 2: b'\xcd\x21\xb6', 3: b'\xcd\x9a\xb1', 4: b'\xf3\x0e\x30', 5: b'\xcd\x52\xba'}
 
@@ -526,6 +526,8 @@ class Next(hooklib.NextModel):
                 d = d[:spot.shape[0], :spot.shape[1]]
                 spot[:] = np.where(d > 0, d + (a[2] & 0xF0), spot)
         x0, x1, y0, y1 = self.window
+        if self.nr.get(0x15, 0) & 0x22 == 2:    # not-address: over the border, not cut there: the window does nothing
+            return out[40:40 + LINES, 32:288]   # not-address: as below
         out[:32 + y0], out[33 + y1:], out[:, :32 + x0], out[:, 33 + x1:] = 0, 0, 0, 0
         return out[40:40 + LINES, 32:288]       # not-address: the view's place among the sprites
 
@@ -630,6 +632,8 @@ class Checker:
             self.lean = (4 if mem[at_('p2.side')] == 0xA5 else 20) if mem[at_('p2.leaning')] else None      # not-address: the columns it begins at
             self.c['passes with the portrait'] += self.lean is not None
             return None
+        if (self.part, pc) == WIPE:
+            return self.wipe(R, mem)
         if (self.part, pc) in COMMITS:
             return self.commit(pc, R, mem)
         if (self.part, pc) in SITES:
@@ -644,7 +648,7 @@ class Checker:
         self.part, self.items, self.shown, self.want, self.lean = k, [], [], None, None
         self.sites = {}
         if k:
-            for a in [q for n, q in SITES if n == k] + [q for n, q in COMMITS if n == k]:
+            for a in [q for n, q in [*SITES, *COMMITS, WIPE] if n == k]:
                 self.sites[a] = p[0][a:a + 3]
                 if p[0][a] not in (0xC3, 0xCD):
                     self.fail('a place of the part is not patched', (k, '%04X' % a))
@@ -680,6 +684,26 @@ class Checker:
         self.c['the view is filled'] += whole
         if whole and self.nx.nr.get(0x15, 0) & 1:       # not-address: a NextReg number
             self.fail('the figures stay when the view is filled')
+
+    last_copy, still = 0, None
+
+    def idle(self, n, m):
+        """Each frame: figures on show and no copy for half a second: the view under them must stand still (a wipe or a text would show them on it)"""
+        if n - self.last_copy < 25 or n % 5 or not self.last_copy or not self.nx.nr.get(0x15, 0) & 1 or not any(a[3] & 0x80 for a in self.nx.attrs):       # not-address: frames, NextReg
+            return
+        y1, v = VIEW[self.part][2] // 8, m.view()
+        now = bytes(v[0x5820:0x5820 + 32 * y1]) + bytes(v[0x4020:0x4040])      # not-address: the view's attributes and a line of its dots
+        if self.still and self.still[0] == self.last_copy and self.still[1] != now:
+            self.fail('the figures stay on a view that is no longer theirs', (self.part, n - self.last_copy))
+        self.still = self.last_copy, now
+
+    def wipe(self, R, mem):
+        flat = bytes(mem)
+        o, p = self.go(R, flat, R[24] + 4), self.go(R, flat, R[24] + 4, self.sites)
+        self.same('wipe', R, flat, o, p, (0, 15), [(R[12] - 10, R[12])])
+        self.c['the view is wiped'] += 1
+        if self.nx.nr.get(0x15, 0) & 1:         # not-address: a NextReg number
+            self.fail('the figures stay when the view is wiped')
 
     def draw(self, site, R, mem):
         flat, k = bytes(mem), self.part
@@ -775,7 +799,7 @@ class Checker:
         return out, who
 
     def commit(self, pc, R, mem):
-        np, flat = _np(), bytes(mem)
+        np, flat, self.last_copy = _np(), bytes(mem), self.frame
         self.put('v_owed', -16000, 2)
         o, p = self.go(R, flat, pc + 3), self.go(R, flat, pc + 3, self.sites)
         self.same('commit', R, flat, o, p, (), [(R[12] - 4, R[12])])
@@ -818,14 +842,14 @@ class Checker:
 
 
 COMMON = {at_('part.start'), at_('tape.header'), at_('tape.block'), at_('fill.entry')}
-PCS = sorted({a for _k, a in list(SITES) + list(COMMITS) + [PORTRAIT]} | COMMON)
+PCS = sorted({a for _k, a in list(SITES) + list(COMMITS) + [PORTRAIT, WIPE]} | COMMON)
 
 
 def _hit(chk, limits=None):
     def hit(n, m):
         chk.frame = n
         pc = m.reg('pc')
-        if (limits is None or limits(n)) and (pc < 3 * BANK or not m.out7ffd & 7) and (pc in COMMON or (chk.part, pc) in SITES or (chk.part, pc) in COMMITS or (chk.part, pc) == PORTRAIT):
+        if (limits is None or limits(n)) and (pc < 3 * BANK or not m.out7ffd & 7) and (pc in COMMON or (chk.part, pc) in SITES or (chk.part, pc) in COMMITS or (chk.part, pc) in (PORTRAIT, WIPE)):
             chk.place(pc, [int(v) for v in m.R], m.view()[:0x10000])       # not-address: the whole memory
         return False
     return hit
@@ -839,6 +863,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     def each(n, m):
         if progress and not n % 2000:           # not-address: frames between progress lines
             progress(n, chk.c)
+        chk.idle(n, m)
     _m, n, err = designsim.walk(rzx_path, PCS, _hit(chk), each=each, last=stop)
     chk.c['frames'] = n
     if err:
@@ -862,7 +887,7 @@ def free_run(patch, z80, part, frames=300, collect=0, chk=None):
     m.reg('sp', 0xFFFF)                         # not-address: the game's own stack
     m.R[26] = 0
     keys = lambda f: (KEYS[f // 25 % 5], '67890'[f // 40 % 5]) if chk.c['passes'] else ('0',) if f % 40 > 34 else ()        # noqa: E731
-    designsim.play(m, frames, PCS, _hit(chk), keys=keys)
+    designsim.play(m, frames, PCS, _hit(chk), keys=keys, each=chk.idle)
     return chk
 
 
@@ -1000,6 +1025,9 @@ def unit_tests(patch, states, neg=False, enough=None):
                 return chk.c
         if chk.n:
             fill_case(chk, k)
+        if k == 1:
+            chk.nx.nr[0x15] = 1                 # not-address: a NextReg number
+            chk.wipe([*lent[0][:12], 0xFFF0, *lent[0][13:24], WIPE[1], *lent[0][25:]], _np().frombuffer(lent[1], _np().uint8))       # not-address: the game's stack
         if not neg and not chk.c['interrupts taken late'] and k > 2:
             chk.fail('no interrupt was taken late', (k,))
     unit_tests.ex, unit_tests.last = dict(chk.ex), chk
@@ -1008,7 +1036,7 @@ def unit_tests(patch, states, neg=False, enough=None):
 
 def fill_case(chk, k):
     """The view filled with the figures on show: they go"""
-    chk.nx.nr[0x15] = 3                         # not-address: a NextReg number
+    chk.nx.nr[0x15] = 1                         # not-address: a NextReg number
     mem = bytearray(0x10000)                    # not-address: the whole memory
     mem[SCREEN:LIFT] = bytes(chk.patch.bank5)
     R = [0] * 29
@@ -1024,7 +1052,7 @@ def negative_patches(tape):
     return [('a drawer adds no sprite', p(poke={'figure': b'\xb7\xc9'})), ('cuts are not made', p(poke={'cut.turn': ret, 'cut.four': b'\x3e\x04\xed\x31\xc9'})),
             ('upside down is not seen', p(poke={'upwards': ret})), ('the list is not reset', p(poke={'fresh': ret})),
             ('the last list\'s sprites stay', p(poke={'show.neg_left': b'\x18\x08'})), ('the figures stay on a filled view', p(poke={'h_fill.neg_fill': bytes(4)})),
-            ('a part is not patched', p(poke={'h_part.neg_patch': b'\x09\x00'})), ('IX is lost', p(poke={('leave', 7): bytes(4)})),
+            ('a part is not patched', p(poke={'h_part.neg_patch': b'\x09\x00'})), ('the figures stay on a wiped view', p(poke={'h_wipe.neg_wipe': bytes(4)})), ('IX is lost', p(poke={('leave', 7): bytes(4)})),
             ('no time is given back', p(poke={'settle': ret})), ('the window ends at the same line in every part', p(poke={('begin.rows', 4): b'\x3e\xe8\x00'})),
             ('part 1: the way a man faces is not seen', p(poke={'h1_man.way': bytes(3)}))]
 

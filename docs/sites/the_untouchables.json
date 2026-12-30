@@ -127,6 +127,24 @@
    "note": "the bullet's picture: that LD SP's operand"
   },
   {
+   "name": "local.p1.shots",
+   "kind": "value",
+   "value": "0xB23F",
+   "note": "part 1's twelve bullets, five bytes each, the first 0 = none"
+  },
+  {
+   "name": "local.p1.wipe",
+   "kind": "value",
+   "value": "0xA406",
+   "note": "part 1 ends: its view is blotted out dot by dot: LD IX,table. Patched: CALL h_wipe"
+  },
+  {
+   "name": "local.p1.wipe.table",
+   "kind": "value",
+   "value": "0x7C36",
+   "note": "that LD IX's operand"
+  },
+  {
    "name": "local.p1.commit",
    "kind": "value",
    "value": "0xA2AC",
