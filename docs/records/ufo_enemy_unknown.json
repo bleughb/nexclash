@@ -69,21 +69,21 @@
    "ufo_enemy_unknown.rzx"
   ],
   "auto_record": false,
-  "minutes": 330,
+  "minutes": 20,
   "note": "auto: every hook on original and build from the same state, registers with R, 48 KB of memory, slots, speed, Layer 2 dot by dot against the original's own drawing order; unit cases; planted faults"
  },
  "outputs": {
   "plain": {
    "file": "ufo_enemy_unknown.nex",
-   "md5": "003423f809ca8998403f929af17e0771"
+   "md5": "ffcdecd917bf96b0799c754a5aae6b8f"
   },
   "sprites": {
    "file": "ufo_enemy_unknown_sprites.nex",
-   "md5": "0c247aeaa705505950e6830c4f4149db"
+   "md5": "7c4ba277ac3e694d7dabf56ddcc0c750"
   },
   "outline": {
    "file": "ufo_enemy_unknown_outline.nex",
-   "md5": "32ab1bf0ab3a53282562ee1f3122b8b1"
+   "md5": "23f9437c2f5ef58c8fff0ca1bd200595"
   }
  },
  "repro": [],
