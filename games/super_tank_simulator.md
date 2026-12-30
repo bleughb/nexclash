@@ -203,6 +203,13 @@ at start-up by the shared reader in bank 36: about 367 ms (18.3 frames), never i
 0, the painted sites are cut, the game plays as the default build (verified: missing_view). The rest:
 evidence/2026-12-16-nxb-super-tank-simulator/README.md.
 
+The fix off, 2026-12-29: 1.3 as first packed (2026-12-16, in no release) stopped at a black screen with the clash fix off. tape_start
+was a 48K state, and with the fix off nxc writes banks above 7 for a 128K start only, so the file had no banks 16-18 and the feeder
+read empty memory. 1.2 as published had a 128K start, put in by hand; the engine never made one. tape_start is now that start
+(machine 3, 7FFD 0x30: the 48K ROM, paging locked, so the game still finds a 48K), byte for byte the published patch's, and
+make_nxc refuses a patch whose fix-off file lacks the two blocks. The builds are unchanged. In OverSpec, from the patch menu: title and
+play with the fix off and on.
+
 ## Hardware checklist
 1.1 Painted scenery (option 3): the painted panel from the title on; the window see-through on the title, LEVEL,
 GAME OVER and high-score screens; the desert, the front view's hills and woodland and the blue fortress scrolling with
@@ -232,6 +239,8 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   LD A,I window (observed: 3 of 12,942 plots).
 - [kb lesson.interrupt-pulse-in-original-di-window: the show after the blit] Hook time moves a CPU-paced game's long
   DI windows; two can meet (observed in JNext: one more lost interrupt in 200 updates).
+- [kb lesson.tape-banks-need-128k-start: 1.3's fix off, and a delivery test that took the blocks from the tape] The start must be a
+  128K one when the tape table makes banks above 7; the check reads the banks from the file itself (demonstrated).
 - [local: the menu holds 4 toggles] A colour set is the colours line, not a toggle (observed: nxc make refused 7).
 - [local: a tape target's cheats are installer options] The installer applies them after the load (observed).
 - [doc docs/NXC_PATCHES.md §2. A tape target] A feeder that installs: the start has t_feed less speed, installer

@@ -24,7 +24,7 @@ ALT_PAGE, HOOK_PAGE, PIC_PAGE = 24, 26, 28      # not-address: Next pages (the a
 A_PAGE, SETLEN = 10, 768        # not-address: pictures a page, bytes a picture
 TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1
 KEYPAD = 0x386E                 # not-address: from here to those zeros the 128K's ROM 1 has its keypad code, which this game never runs
-INK, BODY, OUTLINE = 1, 2, 4    # entries of a kind's sixteen
+INK, BODY, PART, OUTLINE = 1, 2, 3, 4    # entries of a kind's sixteen
 WIDE, HIGH = 32, 48             # not-address: dots of a picture's six patterns
 SPOTS = [(x, y) for y in (0, 16, 32) for x in (0, 16)]          # not-address: its patterns
 # one colour a kind, for good: the lines are the game's black
@@ -32,10 +32,38 @@ COLOUR = {'sigmar': (146, 109, 219), 'grugni': (109, 146, 255), 'ladril': (219, 
           'monster_0': (146, 182, 109), 'monster_1': (182, 109, 73), 'monster_2': (182, 109, 73), 'monster_3': (73, 109, 182),
           'monster_4': (219, 182, 146), 'monster_5': (146, 146, 182), 'monster_6': (182, 146, 109), 'monster_7': (146, 146, 182)}
 KINDS = tuple(COLOUR) + ('pointer',)
+# A part with a colour of its own: picture -> a dot of each such place, as in OPEN; kind -> the colour
+PARTS = {0xE1D3: [(18, 28)]}     # not-address: the axe's blade
+PART_COLOUR = {'monster_3': (182, 182, 182)}
 FREE = ((255, 255, 255), (219, 219, 219), (255, 219, 146), (219, 146, 73), (146, 73, 36), (255, 255, 73), (255, 146, 36), (255, 109, 219),
         (73, 219, 219), (36, 73, 146), (109, 109, 109))         # entries 5 to 15, for paint files
-SHUT = {0xD3DB: [(8, 18)], 0xD4FB: [(11, 18)]}  # not-address: pictures with a slit that is body, though it looks like a gap; one of its dots
-MASK_SHIFTS = ((-1, 0x7F), (-2, 0x3F), (1, 0xFE), (2, 0xFC))    # a byte's dots moved, and the ones that stay in the byte
+# The places the room shows through, judged picture by picture (every picture stands here, also with none): one dot of each, (x, y)
+# in the picture. A place is all the dots that hang together with it inside the drawing's black lines; all other places are body.
+OPEN = {  # not-address: pictures and dots
+    0xCB9B: [(17, 3), (12, 24), (17, 16), (6, 35)], 0xCC13: [(17, 4), (12, 30), (17, 17), (16, 18)],  # not-address: pictures, dots
+    0xCC8B: [(17, 3), (17, 16), (16, 17), (14, 38)], 0xCD03: [(6, 3), (11, 24), (6, 16), (17, 35)],  # not-address: pictures, dots
+    0xCD7B: [(6, 4), (11, 30), (6, 17), (7, 18)], 0xCDF3: [(6, 3), (6, 16), (7, 17), (9, 38)],  # not-address: pictures, dots
+    0xCE6B: [(12, 26), (15, 4)], 0xCEE3: [(11, 26), (15, 4)], 0xCF5B: [(15, 3)], 0xCFD3: [(11, 26), (8, 4)],  # not-address: pictures, dots
+    0xD04B: [(12, 26), (8, 4)], 0xD0C3: [(8, 3)], 0xD13B: [(15, 21), (21, 18)], 0xD19B: [(14, 23)], 0xD1FB: [],  # not-address: pictures, dots
+    0xD25B: [(8, 21), (2, 18)], 0xD2BB: [(9, 23)], 0xD31B: [], 0xD37B: [(20, 20)], 0xD3DB: [(20, 21), (14, 24)],  # not-address: pictures, dots
+    0xD43B: [(13, 21), (20, 20)], 0xD49B: [(3, 20)], 0xD4FB: [(3, 21), (9, 24)], 0xD55B: [(10, 21), (3, 20)],  # not-address: pictures, dots
+    0xD5BB: [(18, 5), (12, 22), (5, 16), (4, 35)], 0xD630: [(19, 5), (12, 29), (6, 17)],  # not-address: pictures, dots
+    0xD6A5: [(18, 5), (5, 17), (17, 16), (14, 37)], 0xD71A: [(16, 3), (11, 22), (18, 18), (17, 35)],  # not-address: pictures, dots
+    0xD78F: [(15, 3), (11, 29)], 0xD804: [(16, 3), (6, 17), (9, 37)], 0xD879: [(12, 22), (7, 3), (17, 14), (6, 15)],  # not-address: pictures, dots
+    0xD8EB: [(11, 23), (7, 3), (17, 14), (6, 15)], 0xD95D: [(7, 3), (6, 15)],  # not-address: pictures, dots
+    0xD9CF: [(11, 22), (16, 3), (6, 14), (17, 15)], 0xDA41: [(12, 23), (16, 3), (6, 14), (17, 15)],  # not-address: pictures, dots
+    0xDAB3: [(16, 3), (17, 15)], 0xDB25: [(8, 28), (19, 16), (18, 8), (3, 34)], 0xDB9A: [(19, 9), (7, 33)],  # not-address: pictures, dots
+    0xDEBE: [(17, 6), (18, 3), (6, 5)], 0xDC0F: [(18, 9), (19, 17), (7, 34), (14, 38)],  # not-address: pictures, dots
+    0xDC87: [(8, 25), (17, 12), (16, 5), (17, 33)], 0xDCF9: [(16, 12), (15, 5), (16, 31)],  # not-address: pictures, dots
+    0xDD6B: [(16, 12), (15, 5), (16, 32), (9, 36)],  # not-address: pictures, dots
+    0xDE4C: [(8, 30), (11, 29), (6, 30), (17, 6), (18, 3), (5, 6), (4, 30)],  # not-address: pictures, dots
+    0xDF33: [(9, 28), (6, 15), (17, 5), (5, 6)],  # not-address: pictures, dots
+    0xDFA5: [(13, 30), (6, 15), (12, 29), (17, 30), (17, 5), (5, 6), (19, 30)], 0xE017: [(6, 15), (17, 4), (5, 5)],  # not-address: pictures, dots
+    0xDDDD: [(14, 27), (17, 5), (5, 5)], 0xE089: [(9, 23), (8, 8), (18, 10), (19, 27)],  # not-address: pictures, dots
+    0xE0E9: [(9, 29), (15, 5), (18, 19), (17, 22)], 0xE15B: [(8, 22), (18, 4), (4, 36)], 0xE1D3: [],  # not-address: pictures, dots
+    0xE24B: [(9, 27), (17, 4), (7, 4)], 0xE2C3: [(12, 31), (19, 20)],  # not-address: pictures, dots
+    0xE33B: [(11, 22), (3, 20), (13, 21), (18, 15)], 0xE3B3: [],  # not-address: pictures, dots
+}
 POINTER = S('local.pointer.picture')
 POINTER_LINES, POINTER_MASK = 8, 48     # not-address: lines; from its drawing to its mask
 
@@ -72,14 +100,6 @@ def dots(get, a, wide, lines):
     return np.unpackbits(raw, axis=1).astype(bool)
 
 
-def halo(get, a, lines):
-    """The dots the game's mask covers: up to 2 beside a drawn one in the same byte"""
-    np = _np()
-    raw = np.frombuffer(bytes(get(a + i) for i in range(3 * lines)), np.uint8).reshape(lines, 3).astype(int)
-    m = (raw | raw << 1 | raw << 2 | raw >> 1 | raw >> 2) & 255
-    return np.unpackbits(m.astype(np.uint8), axis=1).astype(bool)
-
-
 def grow(a, diag=False):
     b = a.copy()
     b[1:] |= a[:-1]
@@ -110,24 +130,21 @@ def outside(ink):
     return out | grow(out) & ~ink
 
 
-def gaps(get, a, lines):
-    """One dot of each gap the scenery shows through (between legs): what the game's mask leaves open there, 6 dots or more in 2 lines or
-    more, from a bit below the middle down"""
+def gaps(get, a, lines, table=None):
+    """The dots of a picture the scenery shows through, with a margin of 4 dots: the places OPEN names, no other (table: another table's).
+    A dot of the table that is drawn or outside the figure is a fault"""
     np = _np()
+    if a not in OPEN:
+        raise ValueError('picture %04X is not in the table of open places' % a)
     ink = np.pad(dots(get, a, 3, lines), 4)
-    left = ~np.pad(halo(get, a, lines), 4) & ~outside(ink)
-    left[:4] = left[4 + lines:] = False
-    left[:, :4] = left[:, 28:] = False                          # not-address: the picture's 24 dots
-    shut, got = {(y + 4, x + 4) for x, y in SHUT.get(a, [])}, []
-    while left.any():
-        y, x = (int(v) for v in np.argwhere(left)[0])
-        seed = np.zeros(left.shape, bool)
-        seed[y, x] = True
-        seed = flood(seed, left)
-        left &= ~seed
-        ys = np.nonzero(seed)[0]
-        if ys.min() - 4 >= 0.55 * lines and seed.sum() >= 6 and len(set(ys)) >= 2 and not any(seed[p] for p in shut):
-            got.append((x, y))
+    inside = ~ink & ~outside(ink)
+    got = np.zeros(ink.shape, bool)
+    for x, y in (OPEN if table is None else table).get(a, ()):
+        if not (0 <= x < 24 and 0 <= y < lines and inside[y + 4, x + 4]):        # not-address: the picture's 24 dots
+            raise ValueError('picture %04X: (%d, %d) is no dot inside the figure' % (a, x, y))
+        seed = np.zeros(ink.shape, bool)
+        seed[y + 4, x + 4] = True
+        got |= flood(seed, inside)
     return got
 
 
@@ -135,17 +152,13 @@ def look(get, a, lines, outline=True):
     """A figure's picture with its margin: palette entries, WIDE x HIGH"""
     np = _np()
     ink = np.pad(dots(get, a, 3, lines), 4)
-    gap = np.zeros(ink.shape, bool)
-    for x, y in gaps(get, a, lines):
-        gap[y, x] = True
-    if gap.any():
-        gap = flood(gap, ~np.pad(halo(get, a, lines), 4) & ~outside(ink))
-        gap = grow(grow(gap, True) & ~ink) & ~ink
+    gap = gaps(get, a, lines)
     body = ~ink & ~outside(ink) & ~gap
     solid = ink | body
     pic = np.where(ink, INK, np.where(body, BODY, 0)).astype(np.uint8)
+    pic[gaps(get, a, lines, PARTS)] = PART
     if outline:
-        pic[grow(solid) & ~solid] = OUTLINE
+        pic[grow(solid) & ~solid & ~gap] = OUTLINE              # none in an open place: the floor's lines stay whole there
     out = np.zeros((HIGH, WIDE), np.uint8)
     pic = pic[3:3 + HIGH, 3:3 + WIDE]
     out[:pic.shape[0], :pic.shape[1]] = pic
@@ -216,7 +229,8 @@ def mirrored(get, pics):
     return out
 
 
-R_INK, R_NEAR, R_OUT, R_OUT2, R_GAP, R_GAP2, R_HALO = 1, 2, 4, 8, 16, 32, 64         # the recipe's bits on its canvas
+R_INK, R_NEAR, R_OUT, R_OUT2, R_GAP = 1, 2, 4, 8, 16       # the recipe's bits on its canvas
+SEE = 8                                                     # an entry for a while: an open place's dot, which gets no outline
 
 
 def recipe(get, pics, outline=True, cmap=None):
@@ -230,16 +244,14 @@ def recipe(get, pics, outline=True, cmap=None):
         r.beside(R_OUT, all8, 1, 0, R_OUT2)
         r.near(R_OUT2, R_INK | R_OUT2, R_OUT)
 
-    def gap(r):
-        r.beside(R_GAP, all8, 1, R_INK, R_GAP2)
-        r.near(R_GAP2, R_INK, R_GAP)
-    for v in range(128):                                        # not-address: seven bits
-        masks[v] = INK if v & R_INK else 0 if v & (R_OUT | R_OUT2 | R_GAP | R_GAP2) else BODY
+    for v in range(32):                                         # not-address: five bits
+        masks[v] = INK if v & R_INK else SEE if v & R_GAP else 0 if v & (R_OUT | R_OUT2) else BODY
 
     def finish(r):
         r.map(masks)
         if outline:
-            r.near(INK | BODY, INK | BODY | OUTLINE, OUTLINE)
+            r.near(INK | BODY, INK | BODY | OUTLINE | SEE, OUTLINE)
+        r.map({SEE: 0})
     dest = lambda n: r.dest(PIC_PAGE // 2 + n // (2 * A_PAGE), n // A_PAGE % 2 * PAGE + n % A_PAGE * SETLEN)       # noqa: E731
     own = {q for q, _y, _b in cmap or {}}
     twin, done = mirrored(get, [q for q in pics if '%04X' % q[0] not in own]), set()
@@ -252,15 +264,12 @@ def recipe(get, pics, outline=True, cmap=None):
         for x, y, w, h in ((0, 0, 30, 1), (0, lines + 5, 30, 1), (0, 1, 1, lines + 4), (29, 1, 1, lines + 4)):      # not-address: a wall at the edge
             r.box(x, y, w, h, R_NEAR)
         r.piece('shape', shape)
-        holes = [(x - 1, y - 1) for x, y in gaps(get, a, lines)]
+        holes = [(int(x) - 1, int(y) - 1) for y, x in _np().argwhere(gaps(get, a, lines))]
         if holes:
-            top = min(y for _x, y in holes) - 3                 # the gaps' first line in the picture
-            r.read(R_HALO, a + 3 * top, 3, lines - top, x=2, y=3 + top, keep=0x7F,         # not-address: MASK_SHIFTS[0]
-                   again=[(a + 3 * top, 3 + x, 3 + top, keep) for x, keep in MASK_SHIFTS[1:]])
-            r.box(3, 2 + top, 24, 1, R_HALO)                    # not-address: 24 dots: no gap reaches above its first line
-            r.fill(holes, R_INK | R_HALO | R_OUT | R_OUT2 | R_GAP, 0, R_GAP)
-            r.piece('gap', gap)
+            r.fill(holes, R_INK | R_OUT | R_OUT2 | R_GAP, 0, R_GAP)
         r.piece('finish', finish)
+        if PARTS.get(a):
+            r.fill([(x + 3, y + 3) for x, y in PARTS[a]], INK | OUTLINE, 0, PART)      # not-address: the 3 dots round the picture
         rows = [(2 + 8 * b, 2 + y, v) for (q, y, b), v in (cmap or {}).items() if q == '%04X' % a and any(v)]
         if rows:
             r.paint(rows)
@@ -290,7 +299,7 @@ def palettes():
     """The sprites' 256 colours, 9 bits each: sixteen a kind: the lines, the body, the outline (the hooks give it the room's floor colour)"""
     out = bytearray()
     for k in KINDS:
-        own = [(0, 0, 0), (0, 0, 0), COLOUR.get(k, (255, 255, 255)), FREE[0], (255, 255, 255)] + list(FREE)
+        own = [(0, 0, 0), (0, 0, 0), COLOUR.get(k, (255, 255, 255)), PART_COLOUR.get(k, FREE[0]), (255, 255, 255)] + list(FREE)
         for r, g, b in own:
             v = [round(c * 7 / 255) for c in (r, g, b)]
             out += bytes((v[0] << 5 | v[1] << 2 | v[2] >> 1, v[2] & 1))

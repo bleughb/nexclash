@@ -114,6 +114,11 @@ def main():
         from nexclash import records
         for r in records.blocked_for_input(a.z80):  # a record marked "blocked": its reference files are missing
             print(records.blocked_line(r), flush=True)
+    if a.cmd in ('auto', 'convert') and isinstance(getattr(a, 'z80', None), str):     # a warning, never a stop
+        from nexclash import laterparts
+        said = laterparts.player_line(a.z80, a.cmd, bool(getattr(a, 'tape', None) or getattr(a, 'disk', None)))
+        if said:
+            print(said, flush=True)
     if a.cmd == 'contribute':                 # its hand-back checks live in nexclash/handback.py (no record depends on it)
         from nexclash import handback
         return handback.run(a, buildcore.run)
