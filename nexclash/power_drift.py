@@ -18,6 +18,7 @@ S = T.site
 PAGE, BANK = 0x2000, hwaddr.BANK_SIZE           # not-address: a Next page, a bank
 PAT = 128                                       # not-address: bytes of a 16 x 16 pattern of 4 bits
 PG_CODE, PG_RES, PG_CAR, PG_BIKE, PG_HEAD, PG_ROM = 24, 26, 27, 28, 29, 32      # not-address: as in the asm; the 128K's ROM 1
+RESIDENT = 57                                   # not-address: patterns, as the asm's N_RES
 PIC_BANKS = (13, 14, 15)                        # not-address: the pictures' banks
 SWAPPED, SWAP_END = S('local.pictures'), S('local.pictures') + 0x367F           # not-address: bytes that change places with the menu
 MENU_BANK = 1                                   # they lie there while the menu runs
@@ -78,6 +79,8 @@ def pictures(prof):
         q['first'] = count.get(q['page'], 0)
         count[q['page']] = q['first'] + q['cols'] * q['rows']
         out.append(q)
+    if count[PG_RES] != RESIDENT:
+        raise ValueError('rivals and smoke take %d patterns, the hooks load %d' % (count[PG_RES], RESIDENT))
     h = prof['heads']
     size = 2 * h['wide'] * h['lines']
     for d in range(12):
@@ -157,6 +160,9 @@ class Art:
         np = _np()
         self.pictures, self.boxes, self.at, self.pages = pictures(prof), {}, {}, {}
         for p in self.pictures:
+            place = p['place'] or game.home(p['at'])
+            if p['kind'] != 'head' and game.at((place[0], place[1] - 2), 2) != bytes((p['lines'], p['wide'])):         # not-address: its record
+                raise ValueError('Power Drift: %s is not %d lines of %d bytes in the game' % (p['name'], p['lines'], p['wide']))
             pic = look(prof, game, p, outline)
             for (name, y, b), v in (cmap or {}).items():
                 if name == p['name'] and y < p['lines'] and b < p['wide']:

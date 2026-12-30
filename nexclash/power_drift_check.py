@@ -345,7 +345,8 @@ class Checker:
         self.c, self.ex, self.frame = collections.Counter(), collections.defaultdict(list), 0
         self.seen, self.own, self.passes, self.kinds, self.moments = spritecheck.Passes(), lookcheck.Own(), [], collections.Counter(), {}
         self.keep = lambda n: False
-        self.view, self.shown, self.pending, self.states, self.beams = None, None, None, [], []
+        self.view, self.shown, self.pending, self.states, self.beams, self.full, self.held = None, None, None, [], [], False, 0
+        self.dirt = _np().zeros(256, bool)
         stub = patch.syms['STUB_ORG']
         self.changed = [(patch.bank_of(a) * BANK + (a & BANK - 1), new) for a, _old, new in patch.sites] + [
             (5 * BANK + (stub & BANK - 1), bytes(patch.stub).ljust(64, b'\0'))]       # not-address: the free bytes there
@@ -380,9 +381,6 @@ class Checker:
         entry = m.reg('pc')
         for s in (1, 2, 3):
             mem[s * BANK:(s + 1) * BANK] = m.block[m.slots[s]:m.slots[s] + BANK]
-        if entry == self.patch.syms['s_slow']:
-            at = self.patch.syms['v_owed']
-            self.owed = int.from_bytes(nx.lib[G.PG_CODE][at:at + 2], 'little', signed=True)
         nx.real = nx.now()
         for i in range(29):
             r[i] = m.R[i]
@@ -411,6 +409,9 @@ class Checker:
             self.fail('speed not given back', (hex(back), nx.nr[7]))
             nx.set_speed(speed)
         spent = nx.now() - t0
+        if back == END:                         # how long this pass was held, in turns of the hook's loop
+            at = self.patch.syms['v_turns']
+            self.held = int.from_bytes(nx.lib[G.PG_CODE][at:at + 2], 'little')
         self.cost[back - 3 & 0xFFFF] += spent
         self.count[back - 3 & 0xFFFF] += 1
         for s in (1, 2, 3):
@@ -471,6 +472,7 @@ class Checker:
         self.beams = drawn.beams or self.beams
         if drawn.any:
             self.pending = drawn
+        self.full = self.nx.lib[G.PG_CODE][self.patch.syms['v_cuts']] >= 16         # not-address: copies there are
         return o, b, drawn
 
     def compare_state(self, o, b, got, mine):
@@ -512,6 +514,10 @@ class Checker:
             self.shown, self.pending = self.pending, None
         if fresh or self.shown is None:
             c['copies not compared: what they show began before'] += 1
+            self.dirt = theirs[LINES - 1] & ~ula[LINES - 1] if not fresh else theirs[LINES - 1].copy()
+            return
+        if self.full:                           # the cut copies of the pass now shown ran out: the design's limit
+            c['passes with more cut sprites than copies: not compared'] += 1
             return
         want, own = self.shown.wanted()
         c['views compared'] += 1
@@ -527,14 +533,18 @@ class Checker:
         both = np.where(layer > 0, dark, ula)
         gap = both != theirs
         gap[:, :8] = gap[:, 248:] = False                       # not-address: the dark columns
+        self.dirt &= gap[LINES - 1]             # the original's clear does not reach the last line: a car that stood there leaves its
+        left = gap[LINES - 1] & self.dirt       # dots, set and cleared, until the road is drawn over them; the build has none of it
+        c['dots a gone car leaves on the last line, in the original only'] += int(left.sum())
+        gap[LINES - 1] &= ~left
+        for q in self.shown.cars:
+            self.dirt |= q['body'][LINES - 1]
         if not self.patch.outline:
             for q in self.shown.cars:
                 gap &= ~(q['body'] & (q['roles'] == 0))
         if gap.any():
             y, x = [int(v[0]) for v in np.nonzero(gap)]
             self.fail('the picture is not the original\'s', (int(gap.sum()), 'x %d line %d' % (x, y + VIEW_TOP), [(q['name'], q['x'], q['y']) for q in self.shown.cars]))
-        left = (ula != theirs) & (own == 0)
-        left[:, :8] = left[:, 248:] = False                     # not-address: the dark columns
         need, have = [], []
         for k, q in enumerate(self.shown.cars):
             self.kinds[q['name']] += 1
@@ -630,8 +640,7 @@ def segment(chk, q, log, end, n):
         t, b = chk.times
         chk.c['T original'] += t
         chk.c['T build'] += b
-        chk.passes.append((q['n'], n, q['regs'][25], t, b, dict(chk.cost), dict(chk.count), len(got[2].cars), chk.owed,
-                           chk.nx.lib[G.PG_CODE][chk.patch.syms['v_cuts']]))     # not-address: the clock's place
+        chk.passes.append((q['n'], n, q['regs'][25], t, b, dict(chk.cost), dict(chk.count), len(got[2].cars), chk.held))     # not-address: the clock's place
     elif q['at'] in (L('race.over'), L('menu.in')):
         chk.off(hex(q['at']))
 
@@ -785,6 +794,8 @@ def unit_tests(patch, states=(), enough=None):
         for d in range(12):
             for h in (d, d + 5, d + 10):
                 if not full():
+                    if h == d:                  # another driver is chosen in the menu only
+                        sc.over('menu.in')
                     sc.driver(d)
                     sc.go(h % 16)
         sc.poke(L('smoke.time'), 0)
@@ -846,6 +857,7 @@ NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={'h_rival.neg
              ('sprites no longer used stay', dict(poke={('prepare.neg_hide', 3): b'\x35'})),
              ('sprites stay when the race ends', dict(poke={('off.neg_off', 1): b'\x01'})),
              ('IY is lost', dict(poke={'hk_in.neg_iy': b'\xdd'})),
+             ('IXL is not counted down', dict(poke={('note.neg_ixl', 1): b'\x01'})),
              ('a colour is another', dict(poke={'palette': {33: b'\x1c\0'}})),
              ('the pass is not held', dict(unhook=('pass.end',))),
              ('the view is not cleared faster', dict(unhook=('view.clear',))),

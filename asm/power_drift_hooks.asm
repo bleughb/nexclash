@@ -101,6 +101,7 @@ S_DE    EQU hstack - 6
 S_L     EQU hstack - 8
 S_H     EQU hstack - 7
 S_HL    EQU hstack - 8
+S_IXL   EQU hstack - 10
 hk_exit: pop iy
         pop ix
         pop hl
@@ -224,7 +225,7 @@ find:   ld a,c
         jr nz,.no
         ld a,e
         cp (hl)
-        jr c,note
+        jp c,note
 .no:    ex de,hl
         add hl,bc
         ex de,hl
@@ -237,6 +238,9 @@ h_scen: ld a,(v_n)
         or a
         jp z,hk_exit
 .neg_scen: ld (w_parts),a
+        ld hl,(v_owed)
+        add hl,-OWED_SCEN
+        ld (v_owed),hl
         ld hl,(S_HL)
         ld (w_src),hl
         ld de,(S_DE)
@@ -269,8 +273,11 @@ h_scen: ld a,(v_n)
 .h1:    ld (w_y1),a
         ld iy,parts
 .part:  call crosses
-        call c,cut_picture
-        ld de,PSZ
+        jr nc,.next
+        call clock_on
+        call cut_picture
+        call clock_off
+.next:  ld de,PSZ
         add iy,de
         ld hl,w_parts
         dec (hl)
@@ -308,7 +315,11 @@ note:   ld a,(v_n)
         ld a,(n_kind)
         ld (iy+P_KIND),a
         ld a,(ix+3)
-        ld b,a
+        or a
+        jr z,.notturned
+        ld hl,S_IXL                             ; a turned drawer counts its lines in IXL down to 0
+.neg_ixl: ld (hl),0
+.notturned: ld b,a
         ld a,(v_who)
         or b
         ld (iy+P_ATTR),a
@@ -335,7 +346,15 @@ note:   ld a,(v_n)
         ld (hl),a
 .hi:    ; the time the drawer would have taken goes to the wait at the end of the pass
         ld a,(ix+4)
-        ld e,a
+        or a
+        jr nz,.time
+        ld a,(SITE_LOCAL_CLIP_WIDTH)            ; the cut drawer: 22 turns a line and 11 a byte
+        ld d,a
+        ld e,11
+        mul d,e
+        ld a,e
+        add a,22
+.time:  ld e,a
         ld a,(S_B)
         ld d,a
         mul d,e
@@ -565,7 +584,12 @@ h_road: ld a,(v_n)
         cp (iy+P_Y1)
         jr nc,.no
         push bc
+        call clock_on
+        pop bc
+        push bc
+        ld a,c
 .neg_road: call road_cut
+        call clock_off
         pop bc
 .no:    ld de,PSZ
         add iy,de
@@ -661,6 +685,27 @@ road_cut: ld (o_y),a
         djnz .col
         ret
 
+; ---- how long the work took that differs from pass to pass: video lines (228 T), added up for the wait at the end of the pass ----
+video:  ld bc,0x243B
+        ld a,0x1F                               ; not-address: NextReg: the video line's low byte
+        out (c),a
+        inc b
+        in a,(c)
+        ret
+clock_on: call video
+        ld (v_from),a
+        ret
+clock_off: call video
+        ld hl,v_from
+        sub (hl)
+        cp 201                                  ; not-address: from line 310 to 0 the byte goes on 201 too far
+        jr c,.a
+        sub 201                                 ; not-address: as above
+.a:     ld hl,(v_lines)
+        add hl,a
+        ld (v_lines),hl
+        ret
+
 ; ---- the gear box: columns 2 and 3 of lines 96 to 119 ----
 h_gear: ld a,(v_n)
         or a
@@ -726,8 +771,9 @@ h_beam: ld a,(v_n)
 fill_all: ld iy,parts
 .part:  call crosses
         jr nc,.no
+        call clock_on
         call need_mask
-        jr c,.no
+        jr c,.full
         call overlap
         ld hl,(o_dst)
         ld a,(o_rows)
@@ -761,6 +807,7 @@ fill_all: ld iy,parts
         ld a,16
         add hl,a
         djnz .row
+.full:  call clock_off
 .no:    ld de,PSZ
         add iy,de
         ld hl,w_parts
@@ -774,8 +821,14 @@ h_copy: ld hl,0x4811                            ; not-address: the site's own
         ld a,(v_drawn)
         or a
         jp z,hk_exit
-        call prepare
-        nextreg 0x62,0x40                       ; not-address: the list once, from its start
+        ld a,(v_ready)
+        or a
+        jr nz,.arm
+        call prepare                            ; a stage's first view: no pass has ended, none is held for it
+        ld hl,0
+        ld (v_owed),hl
+        ld (v_lines),hl
+.arm:   nextreg 0x62,0x40                       ; not-address: the list once, from its start
         xor a
         ld (v_drawn),a
         ld (v_ready),a
@@ -786,20 +839,31 @@ h_end:  ld a,(SITE_LOCAL_PASS_FLAG)
         ld (S_A),a
         ld a,(v_drawn)
         or a
-        call nz,prepare
+        jr z,.idle
+        call clock_on
+        call prepare
+        call clock_off
+.idle:  ld a,(v_lines)
+        ld d,a
+        ld e,OWED_LINE
+        mul d,e
         ld hl,(v_owed)
+        and a
+        sbc hl,de
         add hl,OWED_PASS
         bit 7,h
         jr nz,.done
         ld a,h
         or l
         jr z,.done
+        ld (v_turns),hl
 .burn:  dec hl
         ld a,h
         or l
         jr nz,.burn
 .done:  ld hl,0
         ld (v_owed),hl
+        ld (v_lines),hl
         jp hk_exit
 
 ; ---- the race is over, or the menu begins: no sprite stays ----
@@ -817,6 +881,10 @@ off:    nextreg 0x62,0                          ; the Copper stops
         ld (v_last),a
         ld (v_drawn),a
         ld (v_ready),a
+        ld h,a
+        ld l,a
+        ld (v_owed),hl
+        ld (v_lines),hl
         call empty
         jp redirect
 
@@ -855,6 +923,8 @@ prepare: ld a,(v_ready)
         ld (w_parts),a
         ld iy,parts
 .part:  call emit
+        call clock_off                          ; a stretch of more than 55 lines could not be told from a shorter one
+        call clock_on
         ld de,PSZ
         add iy,de
         ld hl,w_parts
@@ -1227,9 +1297,11 @@ dma_len: dw 0
 dma_patl EQU $ - dma_pat
 
 ; ---- times, 3.5 MHz T turned into turns of the wait's loop where they are used (one turn: 26 T at 28 MHz, 3.25 T) ----
-OWED_CALL EQU 1065                              ; not-address: turns: a drawer's call that is left out costs the hook so much
-OWED_BEAM EQU 88                                ; not-address: turns
-OWED_PASS EQU 4620                              ; not-address: turns
+OWED_CALL EQU 70                                ; not-address: turns: a drawer's call that is left out costs the hook so much more than the drawer's own frame
+OWED_BEAM EQU 40                                ; not-address: turns: a line of a beam
+OWED_SCEN EQU 40                                ; not-address: turns: anything else that is drawn after a vehicle
+OWED_LINE EQU 70                                ; not-address: turns: a video line
+OWED_PASS EQU 4600                              ; not-address: turns: the faster clear of the view, less all other hooks
 
 npart_rival EQU 0
 npart_own EQU 1
@@ -1253,6 +1325,9 @@ v_ready: db 0
 v_slot: db 0
 v_last: db 0
 v_owed: dw 0
+v_lines: dw 0                                   ; video lines the cuts and the sprites took
+v_from: db 0
+v_turns: dw 0                                   ; how long the last pass was held
 v_free: dw MASKS
 v_ymin: db 0xFF                                 ; not-address: lines the noted pictures lie between
 v_ymax: db 0
@@ -1291,21 +1366,21 @@ hstack:
 ; ---- the places ----
         ALIGN 8
 sites:                                          ; where the drawer keeps SP (stored by the build), bytes wide, turned, turns a line
-        db 0,0,1,0,25,0,0,0
-        db 0,0,2,0,38,0,0,0
-        db 0,0,3,0,51,0,0,0
-        db 0,0,4,0,68,0,0,0
-        db 0,0,5,0,79,0,0,0
-        db 0,0,6,0,93,0,0,0
-        db 0,0,7,0,106,0,0,0
-        db 0,0,9,0,176,0,0,0
-        db 0,0,8,0,160,0,0,0
-        db 0,0,7,8,151,0,0,0
-        db 0,0,9,8,166,0,0,0
-        db 0,0,8,8,161,0,0,0
-        db 0,0,6,8,136,0,0,0
-        db 0,0,4,8,96,0,0,0
-        db 0,0,0,0,68,0,0,0
+        db 0,0,1,0,19,0,0,0
+        db 0,0,2,0,31,0,0,0
+        db 0,0,3,0,43,0,0,0
+        db 0,0,4,0,56,0,0,0
+        db 0,0,5,0,68,0,0,0
+        db 0,0,6,0,79,0,0,0
+        db 0,0,7,0,90,0,0,0
+        db 0,0,9,0,150,0,0,0
+        db 0,0,8,0,135,0,0,0
+        db 0,0,7,8,121,0,0,0
+        db 0,0,9,8,154,0,0,0
+        db 0,0,8,8,137,0,0,0
+        db 0,0,6,8,106,0,0,0
+        db 0,0,4,8,75,0,0,0
+        db 0,0,0,0,0,0,0,0
 N_SITES EQU ($ - sites) / 8
 thunks:
 .n = 0
