@@ -85,6 +85,10 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - The 128K's own ROM 1 stands in the alternate ROM; the hooks lie in its keypad code, the start-up tail in its zeros at 0x3C98.
 
 ## For the look
+- Look moment 1: frame 3311: one wrestler alone in front of the big emblem, solid pale blue with dark blue hair, arm and boots, the same pose and place as the original's white one; ring, ropes, clock 4:50 the same.
+- Look moment 2: frame 3611: the two locked together at the front, tan left and pale blue right, each whole; in the original they take white, yellow and green from the cells. Between the blue one's legs the board shows, as in the original.
+- Look moment 3: frame 3911: the tan one stands and holds the pale blue one on his knee; which arm is in front is clear; the joystick pictures and energy bars the same.
+- Look moment 4: frame 4211: the tan one lies on the mat in front of the feet of the pale blue one; the mat, the board and the picture of the hand at the left the same.
 - Front scenery: the wrestler lying on the mat, frame 3569 near x 176 y 176: his own bare thigh, set dots in the original too; the mat behind it is plain as well, so the two look alike. Nothing hides him there.
 - look_pictures (engine): the parts of the three wrestlers and five opponents, read from the tape beside the start state (or in the reference folder), name the
   game's own shape and black inside, so that they are not taken for filled gaps.
