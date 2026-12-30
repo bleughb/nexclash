@@ -112,9 +112,9 @@
  "verified": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rampage_hooks.asm": "2ec66d2f1d718440",
-   "docs/profiles/rampage.json": "763128c1c80092e3",
-   "docs/sites/rampage.json": "4a677f4c4cea78b4",
+   "asm/rampage_hooks.asm": "3c59bf19a51cae99",
+   "docs/profiles/rampage.json": "e1a7643ecc24f557",
+   "docs/sites/rampage.json": "499b6dc1ee50d5f0",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -164,8 +164,8 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/rampage.py": "5f8dc60d8b4fe8dd",
-   "nexclash/rampage_check.py": "00844c3121c3e288",
+   "nexclash/rampage.py": "5b9f494f39c317c8",
+   "nexclash/rampage_check.py": "24828eafaa29ef2f",
    "nexclash/recolour.py": "a08c1023ad7a105a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -198,12 +198,12 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a807d72cead81eb5",
-   "proof": "cb432b0f23d5a6d7",
+   "recipe": "87062dc6cef06de8",
+   "proof": "19407db955e6c1c3",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "c2329980f36dea0c"
+   "dispatch": "2d753b63fcfc8eb3"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "accepted": "rampage",
   "via": "registered",
   "visible_colour": {
@@ -303,11 +303,18 @@
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "87062dc6cef06de8",
+   "proof": "19407db955e6c1c3",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "2d753b63fcfc8eb3"
   },
   "date": "2026-12-31",
   "accepted": "rampage",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "figure dots in the game's back buffer at every draw: how many the build leaves there, the original beside it",
+   "checked": 480997,
+   "figure": 0,
+   "original": 427882
+  }
  }
 }
