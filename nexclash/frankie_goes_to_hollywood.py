@@ -570,7 +570,7 @@ def paced(patch, state):
 def build(z80, out, patch, browser=False):
     """The .nex. browser: it can be started from the Next's Browser too, whose NEXLOAD writes over 0x5B00-0x5BFF, where the game has data."""
     from . import z80tonex
-    z80tonex.convert(z80, out, patch=copy.deepcopy(patch), quiet=True, keep_printer_buffer=browser)
+    z80tonex.convert(z80, out, None if patch else TAIL_ADDR, patch=copy.deepcopy(patch), quiet=True, keep_printer_buffer=browser)      # the plain build's own choice of place is used by the game at frame 24,131
     with open(out, 'rb') as f:
         nex = z80tonex.automap_off(f.read())
     with open(out, 'wb') as f:

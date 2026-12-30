@@ -1,0 +1,108 @@
+{
+ "name": "frankie_goes_to_hollywood",
+ "game": "Frankie Goes to Hollywood (48K)",
+ "doc": "frankie_goes_to_hollywood.md",
+ "engine": "frankie_goes_to_hollywood",
+ "reference": "frankie_goes_to_hollywood",
+ "inputs": {
+  "snapshot": {
+   "name": "frankie_goes_to_hollywood.z80",
+   "md5": "5c1e2d95a9356d2b4bc31b51579fe7dc",
+   "path": "frankie_goes_to_hollywood/frankie_goes_to_hollywood.z80",
+   "note": "the tape's loader run to the game's first instruction (--start)"
+  },
+  "recordings": [
+   {
+    "name": "frankie_goes_to_hollywood.rzx",
+    "md5": "1188ebefb83159d4369166255345bfe4",
+    "path": "frankie_goes_to_hollywood/frankie_goes_to_hollywood.rzx",
+    "role": "verify: 232,112 frames, the whole game to its end"
+   }
+  ]
+ },
+ "modules": [
+  "frankie_goes_to_hollywood"
+ ],
+ "own_modules": [
+  "frankie_goes_to_hollywood"
+ ],
+ "data": [
+  "asm/frankie_goes_to_hollywood_hooks.asm",
+  "docs/profiles/frankie_goes_to_hollywood.json",
+  "docs/sites/frankie_goes_to_hollywood.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "frankie_goes_to_hollywood.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every different pass of the recording through the hooks: the game's memory and stack, the sprites against a picture made from the game's data, the figures' dots against the original's buffer; unit cases with interrupts inside the hooks; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "frankie_goes_to_hollywood.nex",
+   "md5": "12a90536643b612d3422178e2a252a53"
+  },
+  "sprites": {
+   "file": "frankie_goes_to_hollywood_sprites.nex",
+   "md5": "c3091fb0b2cba5e8ed00c57f4d03f4d1"
+  },
+  "seethrough": {
+   "file": "frankie_goes_to_hollywood_seethrough.nex",
+   "md5": "23da644cfbe8a4dadd1615a77fadb189"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Frankie Goes to Hollywood (48K)",
+  "engine_col": "frankie_goes_to_hollywood (frankie_goes_to_hollywood.md)",
+  "build": "frankie_goes_to_hollywood_sprites.nex (every figure of the rooms and the mini-games as sprites, hero and cat with a dark edge; option: see-through)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A look on a board, then the colour round."
+ },
+ "checks": [
+  "asm2profile:frankie_goes_to_hollywood"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/frankie_goes_to_hollywood.md#pacing-measurement"
+   ],
+   "coverage": "the whole recording",
+   "result": "-0.05 % to +0.05 % of the original's time; per room within 0.81 %"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/frankie_goes_to_hollywood.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording",
+   "result": "only the copier reads a figure back"
+  },
+  "decision": "one hook in the plotters' place, sprites over the game's own screen",
+  "next_experiment": "a test on a board"
+ },
+ "built_from": {
+  "sources": "fc3f18bc520eec1b",
+  "outputs": {
+   "sprites": "c3091fb0b2cba5e8ed00c57f4d03f4d1",
+   "seethrough": "23da644cfbe8a4dadd1615a77fadb189"
+  }
+ }
+}
