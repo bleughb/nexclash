@@ -141,7 +141,7 @@
    "name": "local.enemy.paper",
    "addr": "0xDB44",
    "bytes": "c808417ee6c7f67877",
-   "mask": "ffffffffffffffffff",
+   "mask": "ffffffffffffff00ff",
    "note": "an enemy's cells: the operand of OR n takes the kind's paper, stored at 0xDB05 before every use"
   },
   {

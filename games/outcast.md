@@ -1,0 +1,90 @@
+# Outcast (48K, CRL 1987, flip-screen; figures as sprites, pictures made at start-up)
+
+Techniques: none (no card applied: the screen stays the game's own, sprites stand where its figure drawers would have drawn).
+
+## Next session
+Stage: built and checked, not released. Next: the counted stage checks, then a test on a board. The whole recording (67,063 frames) replays with no fault; JNext and OverSpec looked at.
+
+## Snapshot and start (0b)
+- 48K, IM 2 with I = 0xFE; the snapshot stands at PC 0xC11E, SP 0xFFF9, interrupts off.
+- Start file: the state a person's recording begins with (the loaded game). No tape of it has been tried.
+- A snapshot taken later in play is accepted too: tried with 12 states from frames 4,300 to 66,500 of the recording.
+- Keys: a key ends the title tune, then 1 (keyboard), then SPACE; play with O, P, Q, M, SPACE; 9 pauses (again: go on), 0 restarts.
+- Single load: no tape routine is entered in the recording.
+- Start-up tail 0xB600-0xB67F, inside the window buffer 0xB540 that the game composes before it reads it.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes: the player, up to 3 enemies or birds, their bursts and the shots; at most 8 figures at once in the recording.
+- Recording: a person's, 67,063 frames; it reaches the end of the game (100 %).
+- Decision: suitable
+- The knowledge entry's survey (docs/kb/games/outcast.json) ran on the first 3,000 frames of the recording.
+
+## Patch plan (STANDARD 4-5)
+- Chosen: none: own design (the three figure draws are left out; each notes a sprite, and the end of the pass shows them). Rejected: a change of the scenery copy at 0xC459: the figures are not drawn there.
+- Routine 0xC620: figure plotter. Evidence: masked, 3 bytes wide, 24 or 32 lines; called from the draws at 0xE7B4 and 0xDAEC
+- Routine 0xE425: figure plotter. Evidence: the shot's 8 x 8 picture
+- Routine 0xC459: screen copier. Evidence: LDI from the window buffer 0xB540 to screen lines 48-127, once a main-loop pass
+- Routine 0xC5D3: screen filler. Evidence: clears lines 0-47 behind the beam, by the stack
+- Render model: the figures are drawn by the interrupt (0xE6D1) straight onto the screen, every frame: shots, player, enemies; the scenery behind them is copied in by the main loop.
+- Figure plotters: none: the hooks stand at the calls (0xE7B4, 0xDAEC, 0xE425) and the masked drawer at 0xC620 is then not called for a figure; the three draws are every draw of a figure in the recording (151,388)
+- Drawn over figures: 0xE72C: an 8 x 8 marker cell printed after the shots (a shot's sprite is cut in that cell); 0xC58E: the text at the end of the game
+- Hooks: 0xE7B4 (player), 0xDAEC (enemies, birds, bursts), 0xE425 (shots), 0xE705 (end of the pass: the sprites are shown), the other draw places outside the interrupt (pause, ending, the travel map) and the screen clears and changes (sprites off).
+- Pace: the interrupt waits by the lines drawn, so a pass is paced by processor time: the hooks burn the time of the drawing they leave out.
+- Registers: left out of the compare behind the draws: A F BC DE HL A'F' (tools/deadcheck.py: PASS over 8,000 frames); 0xDB4B is an operand stored before each use (0xDB05).
+- R: read at 0xCA4D, 0xDBCD, 0xE471 and 0xE643 for random numbers: every hook counts the fetches it replaces.
+- Pictures: 58 (8 of the player, 6 of a bird, 4 bursts, 30 of four enemy kinds, 10 shots), made at start-up from the player's own memory in 0.56 s. A cache of patterns is filled by DMA in play; at most 3 pictures are new in one pass.
+- The eight pictures of the player are turned in place by the game; the sprite's mirror bit follows the game's own byte for each.
+- Figure outline: the artist's own black line; none is added. The NXC option `No figure outlines` (made from the patterns alone) leaves that line out.
+- Room for an outline: one dot round every figure but the player's. The player's 32 lines fill two rows of patterns: a margin above and below needs a third row (two more patterns, six sprites instead of four, 768 bytes a picture instead of 512).
+- Figure colours: by kind, the paper the game writes for it: player white; kinds 1-5 white, yellow, cyan, yellow, green (table 0xC7D9); shots white; lines black.
+- Palettes: entry 1 body, 2 lines inside, 3 lines round it, 4-15 free for painting.
+- Difference in look: when the player falls into a pit the original writes no colour for his cells (0xE7BB), so he shows in the pit's colours; the build keeps him white.
+- Time: the main loop's pace over the captured passes 1.0003 (worst second 0.9974); in the whole verify 0.9967 (worst second 0.9854); without the burn 1.215.
+- Speed on JNext (frames a pass, plain over build, keys by frame, no key in play): start area 0.998 (423 passes); with enemies about, from a state at frame 21,500, 0.993 by the usual passes (914; the two plays differ).
+- SD save: not added: no tape routine is saved through: no CALL or JP to the ROM's save or load routines stands in its memory and none is entered in the recording; the high score table is lost at power off as in the original.
+- Look frames: 300: the random numbers are read from R (0xCA4D, 0xDBCD, 0xE471, 0xE643), so the plain and the sprite build show other enemies after some seconds
+- Pace start: 50-89:Q; 250-289:1; 350-389:SPACE
+- Pace keys: SPACE, M
+- Pace pass: 0xC833
+- New feature: You and enemies keep their colour rising and sinking
+- New feature: No smeared second arrow or old figure image
+- New feature: No old picture for a frame while you turn
+- New feature: End-of-game text is never covered by a bird
+
+## Looked at
+- JNext, plain beside build: menu, start, walking, shots of birds and enemies, a death in a pit, game over, the high score table, a name typed in and listed. Sprites stand where the original's figures do in the same pose; the table and the name are the same.
+- At the game over reached from frame 21,500 the original leaves a bird's dots across the second and third text lines; the build's text is clean (the two plays had their birds in other places).
+- JNext: the build without outlines, at the start and walking: figures show their fill alone, the artist's black edge gone.
+- OverSpec: menu, pause and go on, deaths, game over, the table, a second game.
+- Simulator: all pictures on a patterned floor, and 8 moments of the recording.
+- Not seen: an enemy kill's burst on an emulator, the end of the game played through on an emulator, a board.
+
+## Checks
+- Whole recording: 67,063 frames, 151,388 figure draws, 62,210 sprite layers, 33,958,878 dots compared, no fault; 96 pictures caught while the game was turning them are shown turned; 1 text at the end, no figure left behind it.
+- The recording replayed with the screen put back after every figure draw stays in step: the game never needs its figures on the screen.
+- Unit cases and 30 planted faults: all caught (4,600 frames).
+- Paint: the 58 figures' colours are changed on the finished file (check of nexclash/figpaint.py passed).
+
+## Lessons
+- [local: the first speed test of two builds] failed: the two runs part after 111 frames (random numbers go by timing), so the pair meter cannot measure it; the step meter's frames a pass gave the figure.
+- [local: mid-game states for the emulator] worked: states cut from the recording, built plain and sprite, reach a game over with a high score in two minutes instead of a long played run.
+- [local: a site over an operand the game rewrites] failed: the whole instruction run was compared as fixed bytes, so every state taken in play was refused; the operand's byte is masked now.
+- [local: time left out at the draws] worked: a hook burns what the drawer would have cost, counted from the lines and the flags; the pass keeps its pace.
+
+## Friction
+- reuse: [local: start-up pictures and sprite check] the shared recipe and checks served as they are
+- retries: [local: at the speed test; cost 2 runs; the pair meter] random play, then the step meter
+- environment: [none: nothing of the machine or the tools' set-up stood in the way]
+- hand-rolled: [local: at the pictures on an emulator; cost 1 script; states from the recording]
+- scratch: [none: no script is needed again]
+
+## Technique use
+- [none: no card chosen; own design]
+
+## Lesson use
+- [none: no shared lesson changed the design]
+
+## Stage log
+- 2026-12-29 survey and design begun.
+- 2026-12-30 design checked by an independent reader and repaired; engine built; whole recording verified.
+- 2026-12-30 finish: OverSpec and JNext looked at, speed measured, a state taken in play accepted.
