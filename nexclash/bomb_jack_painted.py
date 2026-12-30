@@ -11,6 +11,7 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
     figures.json    sets: colours; blocks: {address in the game: {set, dots: 16 rows of 24 digits}}; labels.json: the four score labels
     pages/          menu.png, scores.png, name.png, bonus.png: 208 x 192, over.png: 128 x 40, all six times as large, over.png's surround one
                     colour; player_lit.png: 46 x 16, the panel's two names lit, one above the other, six times as large. name.png, bonus.png and player_lit.png may be missing
+    opening.png     256 x 192, a palette, at most 256 colours: the opening picture; it may be missing
 Without them the engine builds what it built before.
 
 Codec nxc.bomb-jack-painted-zx0@1, colours as NEXTREG 0x44 takes them (RRRGGGBB, then the lowest bit of blue; bit 7: in front of the sprites):
@@ -20,6 +21,7 @@ Codec nxc.bomb-jack-painted-zx0@1, colours as NEXTREG 0x44 takes them (RRRGGGBB,
         four pages of parts (asm/bomb_jack_shared.asm A_*)
     kind 3, 0: 256 colours of the sprites, the hooks' tables (98 blocks of 4 bytes, 15 tiles, 4 labels of 4), two u16 lengths, two ZX0 streams: the
         patterns
+    kind 4, 0: the opening picture: 256 colours, six u16 lengths, six ZX0 streams: Layer 2 at 256 x 192
 """
 import json
 import os
@@ -33,6 +35,7 @@ NPLACE, NFIXAT, NFIX, NTILE, NLETTER, NLIT, NCURSOR, NPANEL, NPANELS, FRONT = 80
 PAGES = ('menu', 'scores', 'name', 'bonus')
 SETS = ('jack', 'walkers', 'flyers', 'birds', 'saucers', 'balls', 'coins', 'bombs', 'stars')
 S_LABELS, S_TILES = 9, 10                             # not-address: palette offsets behind the figures'
+A_CELLS = 0x1A00                                      # not-address: page 27: the colour cells of the game's own opening picture
 A_DIGIT, A_DGRND, A_LIFE, A_LGRND, A_TILE, A_NAME = 0x1800, 0x1D00, 0x1800, 0x1A00, 0x1400, 0x16D0
 PAINTED = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,!?-:\''
 # the characters the paintings do not have, in their letters' six lines: a bit a dot, columns 1 to 6
@@ -281,6 +284,18 @@ class Figures:
         return self.colours + self.table + self.tiles + self.labels + struct.pack('<2H', *map(len, s)) + b''.join(s)
 
 
+def opening(paint):
+    """The opening picture -> (its colours, 192 rows of 256 numbers), or None"""
+    if not os.path.exists(os.path.join(paint, 'opening.png')):
+        return None
+    im = _open(paint, 'opening.png', size=(256, 192))
+    px, pal = im.tobytes(), im.getpalette()
+    col = [next_colour(pal[3 * k:3 * k + 3]) for k in range(max(px) + 1)]
+    if any(r << 5 | g << 2 | b >> 1 == KEYCOL for r, g, b in col):
+        raise ValueError('opening.png has the colour Layer 2 shows as see-through')
+    return col, px
+
+
 def _packed(pages, zx0):
     """{page: its stream}, three at a time: packing is most of a build's time"""
     from concurrent.futures import ThreadPoolExecutor
@@ -296,7 +311,9 @@ def picture_pack(paint, ranges):
     parts, figs, e, made = Parts(paint), Figures(paint, ranges), {}, []
     pics = [(0, n) + place(paint, n) for n in range(5)] + [(1, n) + page(paint, n) for n in range(len(PAGES))]
     pats = b''.join(figs.pats).ljust(2 * PAGE, b'\0')
-    pack = _packed([q for p in pics for q in screen(p[3])] + parts.pages() + [pats[:PAGE], pats[PAGE:]], nxc.zx0).__getitem__
+    first = opening(paint)
+    whole = [first[1][k:k + PAGE] for k in range(0, 6 * PAGE, PAGE)] if first else []
+    pack = _packed(whole + [q for p in pics for q in screen(p[3])] + parts.pages() + [pats[:PAGE], pats[PAGE:]], nxc.zx0).__getitem__
 
     def add(kind, number, data, what, source):
         k = nxb.key(kind, number)
@@ -314,6 +331,9 @@ def picture_pack(paint, ranges):
     add(2, 0, parts.colours() + struct.pack('<10H', *map(len, s)) + b''.join(s), 'panel, digits, lives, letters, platforms, the plate GAME OVER',
         'panel.png, fonts.png, icons.png, letters.png, platforms.json, pages/over.png' + lit)
     add(3, 0, figs.entry(pack), 'the figures: patterns and colours', 'figures.json, labels.json, platforms.json')
+    if first:
+        s = [pack(q) for q in whole]
+        add(4, 0, _colours(first[0], 256) + struct.pack('<6H', *map(len, s)) + b''.join(s), 'the opening picture', 'opening.png')
     return nxb.build(SYSTEM, GAME_ID, FITS, CODEC, e, made)
 
 

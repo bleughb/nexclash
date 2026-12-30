@@ -4,7 +4,7 @@ Interrupts on at the game's main loop, off at every site: the game draws in its 
 import collections
 import os
 
-from . import bomb_jack_painted as pp
+from . import bomb_jack_music as mu, bomb_jack_painted as pp
 from . import enginekit
 from .detectors import bomb_jack_load_profile as load_profile
 
@@ -189,11 +189,12 @@ def build_patterns(peek, cmap=None):
 class BombJackPatch:
     name = 'Bomb Jack figures and bombs -> hardware sprites (altrom, plots on a blank figure)'
 
-    def __init__(self, prof=None, rom_code=None, colours=None, painted=False, figures=None, pack_page=None):
+    def __init__(self, prof=None, rom_code=None, colours=None, painted=False, figures=None, pack_page=None, tunes=None, music=False):
         """painted: "Painted scenery", its hooks; figures: painted ones in this build (bomb_jack_painted.Figures: "Enhanced colours");
-        pack_page: the pack reader's page, in every build of a set that has a pack"""
+        pack_page: the pack reader's page, in every build of a set that has a pack; tunes: "Atari ST music", its player's page, in every build of a
+        set that has it; music: this one plays them"""
         self.colours = load_colours() if colours is None else colours
-        self.painted, self.figures, self.pack_page = painted, figures, pack_page
+        self.painted, self.figures, self.pack_page, self.tunes, self.music, self.dark = painted, figures, pack_page, tunes, music, True
         self.prof = prof or load_profile()
         h = self.prof['painted_hooks' if painted else 'hooks']
         self.rom_code = rom_code or bytes.fromhex(h['rom'])
@@ -220,6 +221,14 @@ class BombJackPatch:
         self.sites = []
         for a, (old, sym, op) in sorted({**{a: v[:3] for a, v in SITES.items()}, **(PAINT_SITES if painted else {})}.items()):
             self.sites.append((a, bytes.fromhex(old), (bytes([op]) + self.syms[sym].to_bytes(2, 'little')).ljust(len(old) // 2, b'\0')))
+        if music:                                    # sites and ROM bytes of its own: it goes with every other line
+            m = self.prof['music_hooks']
+            self.ways = z = {k: int(v, 16) for k, v in m['syms'].items()}
+            a, code = mu.INT[0], bytes.fromhex(mu.INT[1])
+            if rom[a:a + 5] != code or z['rom_end'] > ROM_ORG or not tunes:
+                raise ValueError('no place for the music\'s ways in')
+            self.sites += [(a, bytes.fromhex(old), (bytes([op]) + z[sym].to_bytes(2, 'little')).ljust(len(old) // 2, b'\0'))
+                           for a, (old, sym, op) in sorted(mu.SITES.items())]
         self.extra_banks = {}
         self.pats = None
         self.page = None
@@ -243,6 +252,9 @@ class BombJackPatch:
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(code)] = code
         if page[0x39FF - 0x2000] != 0xFF or page[0x3A00 - 0x2000] != 0xFF:
             raise ValueError('the IM 2 vector at 0x39FF must stay 0xFFFF')
+        if self.music:
+            code, o = bytes.fromhex(self.prof['music_hooks']['mrom']), self.ways['rom'] - 0x2000
+            page[o:o + len(code)] = code
         self.page = bytes(page)
 
     def apply(self, snap):
@@ -261,8 +273,15 @@ class BombJackPatch:
         snap.banks[0] = bytes(ram[32768:49152])
         low = self.altrom_low[1] if self.altrom_low else bytes(8192)
         self.extra_banks = {11: self.pats.ljust(16384, b'\0'), 12: self.page + low}
-        if self.pack_page:
-            self.extra_banks[pp.PACK_BANK] = self.pack_page + bytes.fromhex(self.prof['painted_hooks']['page']).ljust(8192, b'\0')
+        if self.pack_page:                               # the build with the painting has the game's opening picture black until the start-up brings its colours back
+            page, cells = bytearray(bytes.fromhex(self.prof['painted_hooks']['page']).ljust(8192, b'\0')), slice(0x1800, 0x1B00)
+            page[pp.A_CELLS:pp.A_CELLS + 768] = ram[cells]
+            self.extra_banks[pp.PACK_BANK] = self.pack_page + bytes(page)
+            if self.painted and self.dark:
+                ram[cells] = bytes(768)
+                snap.banks[5] = bytes(ram[:16384])
+        if self.tunes:
+            self.extra_banks[mu.BANK] = self.tunes.ljust(16384, b'\0')
 
 
 class BombJackPlain:
@@ -1407,11 +1426,15 @@ def rom3_independent(nex, z80, patch, conv):
     """Boot checks with NEXLOAD's printer buffer, on Sinclair's ROM3 and on one that differs in every byte: slots 0-1
     must show Sinclair's ROM + the hooks either way. The recordings replay on Sinclair's ROM and this snapshot is
     in the middle of a BASIC line, so the replays alone cannot show what ROM the .nex really runs."""
+    import copy
     from .build import rom48
     from .nextboot import boot, check
     from . import z80tonex as zt
     tail = (conv[1], conv[1] + len(conv[2]))
     foreign = bytes(b ^ 0x5A for b in rom48())
+    if getattr(patch, 'painted', False):              # behind the start-up the opening picture has its colours again
+        patch = copy.copy(patch)
+        patch.dark = False
     bad = check(nex, z80, patch, tail, nexload=True) + check(nex, z80, patch, tail, nexload=True, sysrom=foreign)
     st = boot(nex, zt.Z80Snapshot(z80).pc, nexload=True, sysrom=foreign)
     img = bytearray(rom48())
@@ -1424,7 +1447,7 @@ def rom3_independent(nex, z80, patch, conv):
     return bad
 
 
-def painted_builds(z80, name, out, say):
+def painted_builds(z80, name, out, say, tunes=None):
     """The builds and the pack from the paintings ($NEXCLASH_PAINTINGS). -> None without them, or a dict: page (the reader's), enhanced, painted
     (Patches), pack (its bytes), made, ok"""
     from . import z80tonex as zt
@@ -1439,13 +1462,22 @@ def painted_builds(z80, name, out, say):
         name, len(data), len(made), min(m['length'] for m in made if m['kind'] < 2), max(m['length'] for m in made if m['kind'] < 2)))
     got = dict(page=page, pack=data, made=made, ok=True)
     for key, end, how in (('enhanced', '_enhanced.nex', dict(figures=pp.Figures(paint, RANGES, labels=False))), ('painted', '_painted.nex', dict(painted=True))):
-        p = got[key] = BombJackPatch(pack_page=page, **how)
+        p = got[key] = BombJackPatch(pack_page=page, tunes=tunes, **how)
         path = os.path.join(out, name + end)
         conv = zt.convert(z80, path, None, True, quiet=True, patch=p)
         bad = rom3_independent(path, z80, p, conv)
         got['ok'] = got['ok'] and not bad
         say('%-10s: %s%s  %s  %d patterns  boot %s' % (key.capitalize(), name, end, _md5(path), p.npat, 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     return got
+
+
+def music_page():
+    """The page of "Atari ST music" from the kept trace ($NEXCLASH_MUSIC); None without it"""
+    d = mu.folder()
+    if not d:
+        return None
+    m = load_profile()['music_hooks']
+    return mu.Music(os.path.join(d, mu.FILE)).page({k: int(v, 16) for k, v in m['syms'].items()}, bytes.fromhex(m['mus']))
 
 
 def _md5(path):
@@ -1467,17 +1499,27 @@ def auto(a, z80, name, out, say):
     bad = rom3_independent(plain, z80, own, conv)
     say('Plain     : %s  %s  boot %s  (tail 0x%04X)' % (os.path.basename(plain), md5(plain),
                                                        'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
-    art = painted_builds(z80, name, out, say)
+    tunes = music_page()
+    art = painted_builds(z80, name, out, say, tunes)
+    page, toggles = art and art['page'], {}
+    if tunes:
+        q = BombJackPatch(pack_page=page, tunes=tunes, music=True)
+        path = os.path.join(out, name + '_music.nex')
+        bad = bad + rom3_independent(path, z80, q, zt.convert(z80, path, None, True, quiet=True, patch=q))
+        say('Music     : %s  %s  boot %s' % (os.path.basename(path), md5(path), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+        toggles[mu.TOGGLE] = {'logic': False, 'what': 'the tunes of the Atari ST version on the AY; the game\'s own effects stay on the beeper',
+                              'default': name + '_music.nex', 'loading': None, 'colours': {}}
     if art:
-        import json
         from . import nxb
-        with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-            json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {pp.TOGGLE: {
-                'logic': False, 'what': 'places, platforms, figures, panel and pages painted, from the .nxb beside the patch',
-                'default': name + '_painted.nex', 'loading': None, 'colours': {}}}}, f, indent=1)
+        toggles[pp.TOGGLE] = {'logic': False, 'what': 'places, platforms, figures, panel and pages painted, from the .nxb beside the patch',
+                              'default': name + '_painted.nex', 'loading': None, 'colours': {}}
         a.nxc_pack = nxb.declare(art['pack'], art['made'], pp.TOGGLE, pp.PACK_BANK, path=os.environ.get('NEXCLASH_PACK_PATH') or None,
                                  rebuild='NEXCLASH_PAINTINGS=<folder of the paintings> python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds')
-    patch = BombJackPatch(pack_page=art and art['page'])
+    if toggles:
+        import json
+        with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+            json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    patch = BombJackPatch(pack_page=page, tunes=tunes)
     spr = os.path.join(out, name + '_sprites.nex')
     conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch)
     bad2 = rom3_independent(spr, z80, patch, conv)

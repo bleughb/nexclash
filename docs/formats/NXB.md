@@ -76,7 +76,7 @@ palette (`params.palette`, a bank span; `params.fill`, the number an empty strip
 
 ### `nxc.bomb-jack-painted-zx0@1`
 
-Everything "Painted scenery" of Bomb Jack shows, 11 entries. Colours are two bytes each, as NEXTREG 0x44 takes them (bit 7 of the second:
+Everything "Painted scenery" of Bomb Jack shows, 12 entries (11 without the opening picture, as in 1.5). Colours are two bytes each, as NEXTREG 0x44 takes them (bit 7 of the second:
 in front of the sprites); lengths are u16 little-endian; every stream is ZX0 (v2, standard) and unpacks to exactly 8,192 bytes; streams
 stand one after another, their lengths add up to the entry less its head. Layer 2 is 256 x 192: 0 to 79 the place or the page, 80 to 145
 the fixed colours, 190 to 222 the panel, 255 see-through; columns 0 to 207 are the window, 208 to 255 the panel.
@@ -87,6 +87,7 @@ the fixed colours, 190 to 222 the panel, 255 see-through; columns 0 to 207 are t
 | 1, 0 menu, 1 high scores, 2 name entry, 3 bonus | as a place; the platforms' four are 0 | as a place |
 | 2, 0: panel, letters, platforms | 218 bytes: colours 80 to 145, colours 190 to 222, ten lengths | ten: the six pages of a 256 x 192 picture with the panel, 255 in the window; four pages of parts |
 | 3, 0: the figures | 939 bytes: 256 sprite colours, the hooks' table of 98 blocks (4 bytes: left pattern, its column, right pattern or 255, palette offset), 15 platform patterns, 4 score labels as blocks, two lengths | two: 128 patterns of 4 bits |
+| 4, 0: the opening picture | 524 bytes: 256 colours, six lengths | six: 256 x 192, 32 lines a page, with colours of its own in Layer 2's second palette |
 
 The pages of parts: three alphabets (yellow, ice blue, pink) of 96 glyphs of 64 bytes for the codes 32 to 127; behind the first the
 digits of both players and the panel without them, behind the second a life of each player and the panel without them; the fourth
@@ -179,10 +180,12 @@ pack lacks, or one that fails its CRC, shows the game's own tiles.
 
 The reader's page is page 26 (bank 13's lower half), the drawing page 27, the reader's buffer pages 60 to 67, Layer 2 pages 48 to 53, the
 picture on show without its texts 54 to 59, the parts 68 to 71. INF1 `nxb=bomb-jack-1986 bombjack.places.1 1 13:1024` (Painted scenery is
-choice 1). The start-up reads the whole pack once and closes the file: the nine pictures stay packed in pages 72 to 89, two each, and
+choice 1). The start-up reads the whole pack once and closes the file, the opening picture first:
+it is on show from pages 54 to 59 while the rest is read, and until the game's first clear; the nine pictures stay packed in pages 72 to 89, two each, and
 are unpacked from there at a level's start or when a page comes up; nothing is read from the card after the start. All pages are below
 90, so a 1MB Next holds them. An entry that cannot be read leaves its part the game's own: a place or a page: the game's picture in the
-painted panel's window, the figures over it; the figures: those of the clash fix; the parts: no painting at all.
+painted panel's window, the figures over it; the figures: those of the clash fix; the opening picture: the game's own;
+the parts: no painting at all but the opening picture.
 
 ## Recipes
 

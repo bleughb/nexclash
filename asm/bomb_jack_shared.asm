@@ -7,7 +7,9 @@ V_SAVED EQU 0x0003      ; not-address: 1: the painting under PLAYER n START! is 
 V_LAB   EQU 0x0005      ; not-address: 1: the score labels have patterns
 V_SP    EQU 0x0006      ; not-address: 2 bytes
 V_BEAT  EQU 0x0008      ; not-address: calls of the game's colour cycle
+V_OPEN  EQU 0x0009      ; not-address: 1: the painted opening picture is on show, with Layer 2's second palette
 V_LABS  EQU 0x0010      ; not-address: 4 score labels x 4: left pattern, column, right pattern, palette offset * 16
+A_CELLS EQU 0x1A00      ; not-address: the colour cells of the game's own opening picture, 768: bomb_jack.py puts them there; the build has it black
 V_FIX   EQU 0x1D00      ; not-address: colours NFIXAT to NFIXAT + NFIX - 1, two bytes each
 V_STACK EQU 0x2000      ; not-address: the top of the page's own stack
 ; ---- Layer 2's palette ----
@@ -25,7 +27,7 @@ CLEAR   EQU 255         ; not-address: see-through
 KEYCOL  EQU 0xE3        ; not-address: and its colour
 ; ---- pages ----
 LSHOW   EQU 48          ; not-address: Layer 2, 256 x 192, six pages
-LPLACE  EQU 54          ; not-address: the picture on show without texts, platforms, plate, six
+LPLACE  EQU 54          ; not-address: the picture on show without texts, platforms, plate, six; before the first one the opening picture
 PACKBUF EQU 60          ; not-address: the reader's buffer, eight
 PARTS   EQU 68          ; not-address: four: letters of 64 bytes for the characters 32 to 127, yellow, ice blue, pink; the plate
 STORE   EQU 72          ; not-address: the pack's nine pictures as they are packed, two pages each: to 89

@@ -3,15 +3,19 @@
   build side by side on the same keys and the same changes to the game's memory, interrupts at random places inside the menu's hooks;
 - packs with one wrong byte, no pack, another game's: what the pack cannot give is the game's own again, the rest is painted, the file is closed;
 - "Enhanced colours", the painted figures without a pack;
+- "Atari ST music" beside the painting and beside the clash fix alone, with bomb_jack_music_check's account of the tunes;
 - broken builds, a fault each: every one must be seen.
 
     python -m nexclash.bomb_jack_painted_scenes FOLDER-OF-RECORDINGS [NAME ...]    with $NEXCLASH_PAINTINGS; bomb_jack.z80 is in the folder
 """
 import os
 import random
+import struct
 import sys
 
 from . import bomb_jack as bj
+from . import bomb_jack_music as mu
+from . import bomb_jack_music_check as mc
 from . import bomb_jack_painted as pp
 from . import bomb_jack_painted_check as ck
 
@@ -177,6 +181,34 @@ def places(new, n=5, **k):
     return s.r
 
 
+def over(new):
+    """One player's GAME OVER, the menu behind it until its tune has gone round"""
+    s = new(seed=4, irq=True)
+    s.run(10)
+    s.need(0xC362, 300, '1')
+    s.run(15)
+    s.poke(xF81B=1, xFF73=0)
+    s.need(0xE927, 600)
+    s.run(620)
+    return s.r
+
+
+def held(new):
+    """In play and in the menu: G, H, both, a frame without, both again"""
+    s = new(seed=6)
+    s.run(10)
+    for k in (('G', 6), ('GH', 9), ('H', 4), ('GH', 2)):
+        s.run(k[1], keys=k[0])
+    s.need(0xC362, 300, '1')
+    s.run(40)
+    for k in (('G', 6), ('GH', 30), ('', 1), ('GH', 5), ('H', 6)):
+        s.run(k[1], keys=k[0])
+    s.run(40)
+    if s.r.tune and s.r.tune.c['frames with G and H down'] < 30:
+        s.r.fail('the keys were not down')
+    return s.r
+
+
 # recordings' frames just before the bomb that a bonus needs, and before a lit bomb with its label
 BONUS = {20: ('bj_lvl02.rzx', 1331), 21: ('bj_lvl02.rzx', 1348), 22: ('bj_lvl02.rzx', 1369), 23: ('bj_lvl02.rzx', 1400)}
 
@@ -190,6 +222,25 @@ def wrong(pack, kind, number, rnd):
     b = bytearray(pack)
     b[off + rnd.randrange(length)] ^= 1 << rnd.randrange(8)
     return bytes(b)
+
+
+def without(pack, kind, number):
+    from . import nxb
+    e = {k: pack[o:o + n] for k, o, n, _c in nxb.table(pack) if k != nxb.key(kind, number)}
+    return nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, e, [])[0]
+
+
+def dotted(b):
+    """The pack with one dot of the opening picture in another colour"""
+    from . import nxb, nxc, nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    e, k = {q: b.pack[o:o + n] for q, o, n, _c in nxb.table(b.pack)}, nxb.key(4, 0)
+    col, px = pp.opening(b.paint)
+    px, at = bytearray(px), 256 * 191 + 255
+    px[at] = next(v for v in range(len(col)) if col[v] != col[px[at]])
+    s = [nxc.zx0(bytes(px[n:n + pp.PAGE])) for n in range(0, 6 * pp.PAGE, pp.PAGE)]
+    e[k] = e[k][:512] + struct.pack('<6H', *map(len, s)) + b''.join(s)
+    return nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, e, [])[0]
 
 
 def refused(pack):
@@ -261,15 +312,53 @@ FAULTS = {
     'the see-through colour another': ('pack', '        nextreg 0x14,KEYCOL', '        nextreg 0x14,0x25', 'one'),
     'Layer 2 cut off': ('pack', '        nextreg 0x18,191', '        nextreg 0x18,190', 'one'),
     'Layer 2 off': ('pack', '        ld a,2\n        out (c),a', '        ld a,0\n        out (c),a', 'one'),
-    'a bad place not see-through': ('pack', '        ld (hl),CLEAR', '        ld (hl),0', 'bad place'),
+    'a bad place not see-through': ('pack', 'bare:   ld a,CLEAR', 'bare:   xor a', 'bad place'),
     'a bad place taken as painted': ('pack', '        xor a\n        ld (V_WIN),a\n        ld (V_SAVED),a\n        jr on', '        ld a,1\n        ld (V_WIN),a\n        ld (V_SAVED),a\n        jr on', 'bad place'),
     'the platforms\' sprites in the figures\' colours': ('pack', 'TILESET EQU 10 ', 'TILESET EQU 0 ', 'bad place'),
-    'bad figures taken': ('pack', '        ld hl,3\n        call nxb_find\n        ret c\n        ld de,F_DATA+2\n        call nxb_load\n        ret c', '        ld hl,3\n        call nxb_find\n        ret c\n        ld de,F_DATA+2\n        call nxb_load', 'bad figures'),
+    'bad figures taken': ('pack', '        ld de,F_DATA+2\n        call nxb_load\n        ret c', '        ld de,F_DATA+2\n        call nxb_load', 'bad figures'),
+    'a bad opening picture taken': ('pack', '        ld de,O_DATA+6\n        call nxb_load\n        ret c', '        ld de,O_DATA+6\n        call nxb_load', 'bad opening'),
+    'the opening picture stays': ('paint', '        call nz,shut', '        nop', 'one'),
+    'the opening picture in the game\'s palette': ('pack', '        nextreg 0x43,0x54', '        nextreg 0x43,0x50', 'one'),
+    'the opening picture\'s colours one off': ('pack', '        ld hl,0xA000            ; not-address: slot 5\n        ld b,0\n        call pairs\n        call regs',
+                                              '        ld hl,0xA002            ; not-address: slot 5\n        ld b,0\n        call pairs\n        call regs', 'one'),
+    'other pages for the opening picture': ('pack', '        nextreg 0x12,LPLACE/2', '        nextreg 0x12,LSHOW/2', 'one'),
+    'the start-up spoils the opening picture\'s colours': ('pack', '        nextreg 0x43,0x14', '        nextreg 0x43,0x10', 'one'),
+    'the start-up spoils the opening picture': ('pack', '        ld a,NXB_BUF+FPAGE\n        ld b,2', '        ld a,LPLACE\n        ld b,2', 'one'),
+    'a colour cell of the game\'s own opening picture is lost': ('pack', '        ld bc,768 ', '        ld bc,767 ', 'one'),
+    'the game\'s own menu before the painted one': ('paint', '        ld a,2\n        out (c),a\n        pop bc', '        xor a\n        out (c),a\n        pop bc', 'one'),
+    'the first clear\'s window is see-through': ('pack', '        xor a                   ; behind', '        ld a,CLEAR              ; behind', 'one'),
     'a bad place taken': ('pack', '        ld de,C_DATA+6\n        call nxb_load\n        ret c', '        ld de,C_DATA+6\n        call nxb_load', 'bad place'),
 }
 # a dot of a painting other than the one the look has: (what of the pack, page or stream, byte), the scene
 DOTS = {'a dot of the first place': ((0, 0), 'one'), 'a dot of the menu': ((1, 0), 'one'), 'a dot of the high scores': ((1, 1), 'menu'),
         'a dot of the page for the name': ((1, 2), 'two'), 'a dot of the bonus page': ((1, 3), 'bonus')}
+
+
+# the same for "Atari ST music"
+MUSIC_FAULTS = {
+    'the next place\'s tune': ('        dec a\n        cp 5', '        nop\n        cp 5', 'places'),
+    'GAME OVER\'s tune goes on in the menu': ('        cp (hl)\n        ret nz\n        ld a,(m_own) ', '        cp (hl)\n        ret\n        ld a,(m_own) ', 'over'),
+    'the menu cuts GAME OVER\'s tune short': ('        inc hl\n        cp (hl)\n        jr z,.on', '        inc hl\n        cp (hl)\n        nop', 'over'),
+    'a tune sounds on over the next level\'s drawing': ('w_quit: call silent', 'w_quit: nop', 'places'),
+    'the menu\'s tune sounds on over the first level\'s drawing': ('w_new:  call silent', 'w_new:  nop', 'one'),
+    'G and H are not looked at': ('        jr z,mute', '        nop', 'held'),
+    'G alone silences it': ('        bit 4,a\n        jr nz,.play\n        ld b,0xFD', '        bit 4,a\n        ld b,0xFD', 'held'),
+    'the speed is not given back': ('        nextreg 0x07,a\n        pop de', '        pop de', 'one'),
+    'the chosen NextReg is lost': ('        out (c),a\n        ld a,(m_spd)', '        ld a,(m_spd)', 'one'),
+    'the tune\'s page stays': ('        MACRO BACK\n        nextreg 0x51,255', '        MACRO BACK', 'one'),
+    'the envelope starts anew every frame': ('        inc e                   ; the', '        or a                    ; the', 'one'),
+    'a register is left out': ('        cp 14', '        cp 12', 'one'),
+    'a wait leaves IM 1': ('        im 2\n', '        nop\n', 'one'),
+    'a wait leaves the interrupts on': ('        WAITED\n        jp s_out                ; back', '        WAITED\n        jp s_outi               ; back', 'one'),
+    'the ROM looks at the keys in a wait': ('        or a\n        jr nz,.wait', '        or a\n        nop', 'one'),
+    'a tune begins anew at every turn of a wait': ('        cp 8\n        jr nz,.on ', '        cp 8\n        nop ', 'one'),
+    'a wait a turn short': ('        ld hl,(m_hl)\n        dec l\n', '        ld hl,(m_hl)\n        dec l\n        dec l\n', 'one'),
+    'GAME OVER has the place\'s tune': ('.over:  ld a,(m_over)', '.over:  ld a,(m_places)', 'over'),
+    'a register of the game\'s is lost': ('        push af\n        push bc\n        push de\n        ld bc,0x243B', '        push af\n        push de\n        push bc\n        ld bc,0x243B', 'one'),
+    'the bonus page has the place\'s tune': ('w_bon:  ld a,(m_own)', 'w_bon:  ld a,(m_places)', 'bonus'),
+    'the menu\'s clock stands still': ('        ld hl,0x003D', '        ld hl,0x0048', 'menu'),
+    'a tune goes round a frame late': ('        sbc hl,de\n        ret c\n        ld hl,0 ', '        sbc hl,de\n        ret c\n        ret z\n        ld hl,0 ', 'menu'),
+}
 
 
 class Bench:
@@ -279,6 +368,7 @@ class Bench:
         self.folder, self.paint, self.cache = folder, pp.folder(), cache
         self.z80 = z80 or os.path.join(folder, 'bomb_jack.z80')
         self.patch, self.pack = ck.painted_patch(self.z80, self.paint, pack)
+        self.music = ck.painted_patch(self.z80, self.paint, self.pack, music=True)[0] if mu.folder() else None
 
     def new(self, patch=None, pack=False, **own):
         def make(**k):
@@ -289,7 +379,17 @@ class Bench:
         """Another build of the engine, applied: figures=True: "Enhanced colours" with the painted figures; else the clash fix"""
         if k.get('figures'):
             k['figures'] = pp.Figures(self.paint, bj.RANGES, labels=False)
-        return ck.applied(bj.BombJackPatch(pack_page=pp.reader_page(bj.load_profile()['pack_hooks']), **k), self.z80)
+        return ck.painted_patch(self.z80, self.paint, self.pack, **{'painted': False, **k})[0]
+
+    def banks(self, **k):
+        """All a build's banks"""
+        from .z80tonex import Z80Snapshot
+        prof, s = bj.load_profile(), Z80Snapshot(self.z80)
+        if k.get('figures'):
+            k['figures'] = pp.Figures(self.paint, bj.RANGES, labels=False)
+        p = bj.BombJackPatch(prof, pack_page=pp.reader_page(prof['pack_hooks']), tunes=ck.tunes(prof)[1], **k)
+        p.apply(s)
+        return {**{b: bytes(s.banks[b]) for b in (5, 2, 0)}, **p.extra_banks}
 
     # -> the Run of a scene by its name, on a build and a pack
     def scene(self, name, **k):
@@ -305,11 +405,13 @@ class Bench:
             return two(self.new(**{**k, 'irq': True}), 11)
         if name == 'bad place':
             return places(self.new(pack=wrong(self.pack, 0, 0, rnd), missing={0}, **k), 2)
+        if name == 'bad opening':
+            return one(self.new(pack=wrong(self.pack, 4, 0, rnd), missing={'opening'}, **k))
         if name == 'bad figures':
             return self.beside(places, wrong(self.pack, 3, 0, rnd), False, **k)
         if name == 'bonus':
             return bonus(self.new(**k), 23, BONUS[23])
-        return {'menu': menu, 'two': two, 'one': one, 'places': places}[name](self.new(**k))
+        return {'menu': menu, 'two': two, 'one': one, 'places': places, 'over': over, 'held': held}[name](self.new(**k))
 
     def beside(self, scene, pack, full, *args, **k):
         """A scene on the build with this pack: the same as the clash fix in all it does (full), or in its figures alone, the rest painted"""
@@ -325,7 +427,7 @@ class Bench:
             for what, a, b in zip(('the sprite layer', 'the sprites', 'the patterns', 'the sprites\' colours', 'the game\'s own screen'), g, w):
                 if a != b and not (what[4:] == 'sprite layer' and not full) and not (what == 'the sprites' and not full and not w[0]):
                     r.fail(what + ': not as in the clash fix')
-            if full and r.nx.l2on:
+            if full and r.nx.l2on and not (r.look.title and r.look.first is not None):
                 r.fail('Layer 2 is on')
             if not full:
                 r.compare(False)
@@ -357,15 +459,28 @@ def jobs(b):
     for n, page in enumerate(pp.PAGES):
         f = (lambda new: bonus(new, 21, BONUS[21])) if n == 3 else two
         out['page %s wrong in the pack' % page] = (lambda n=n, f=f, page=page: f(b.new(pack=wrong(b.pack, 1, n, random.Random(n)), missing={page}))), False
+    out['the opening picture wrong in the pack'] = (lambda: b.scene('bad opening')), False
+    out['a pack without the opening picture'] = (lambda: one(b.new(pack=without(b.pack, 4, 0), missing={'opening'}))), False
     out['the figures wrong in the pack'] = (lambda: b.scene('bad figures')), False
     for name, pack in refused(b.pack).items():
-        out['pack: ' + name] = (lambda pack=pack: b.beside(one, pack, True)), False
+        gone = {} if name == 'the parts wrong' else {'missing': {'opening'}}             # its opening picture is good and is shown
+        out['pack: ' + name] = (lambda pack=pack, gone=gone: b.beside(one, pack, True, **gone)), False
     for name in ('one', 'places', 'two', 'label2'):
         out['Enhanced colours, painted figures: ' + name] = (lambda name=name: b.scene(name, patch=b.other(figures=True), pack=None, only=True)), False
 
-    def broken(edit, scene):
+    if b.music:
+        for name in ('menu', 'two', 'one', 'places', 'names', 'bonus', 'over', 'held', 'label2', 'bad place', 'bad figures'):
+            out['music, painted: ' + name] = (lambda name=name: b.scene(name, patch=b.music)), False
+        out['music, painted: bonus, interrupts inside the hooks'] = (lambda: bonus(b.new(patch=b.music, irq=True), 23, BONUS[23])), False
+        fix = b.other(music=True)
+        for name, f in (('menu', menu), ('two', two), ('one', one), ('places', places), ('over', over), ('held', held), ('bonus', lambda new: bonus(new, 22, BONUS[22]))):
+            out['music, clash fix alone: ' + name] = (lambda f=f: b.beside(f, None, True, patch=fix)), False
+        for name in ('one', 'places'):
+            out['music, Enhanced colours: ' + name] = (lambda name=name: b.scene(name, patch=b.other(figures=True, music=True), pack=None, only=True)), False
+
+    def broken(edit, scene, music=False):
         prof = ck.variant([edit])
-        patch, _pack = ck.painted_patch(b.z80, b.paint, b.pack, prof)
+        patch, _pack = ck.painted_patch(b.z80, b.paint, b.pack, prof, music)
         return b.scene(scene, patch=patch, first=True)
 
     def dot(kind, number, scene):
@@ -388,11 +503,32 @@ def jobs(b):
         nxc.ZX0_DIR = nxcout.zx0_dir()
         k, s = nxb.key(kind, number), [nxc.zx0(q) for q in pp.screen(px)]
         head = e[k][:2 * (pp.NPLACE + 4)]
-        import struct
         e[k] = head + struct.pack('<6H', *map(len, s)) + b''.join(s)
         return b.scene(scene, pack=nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, e, [])[0], first=True)
     for name, (*edit, scene) in FAULTS.items():
         out['fault: ' + name] = (lambda edit=tuple(edit), scene=scene: broken(edit, scene)), True
+    for name, (old, new, scene) in MUSIC_FAULTS.items() if b.music else ():
+        out['fault: music: ' + name] = (lambda edit=('music', old, new), scene=scene: broken(edit, scene, True)), True
+
+    def note():
+        """A step of a tone in the 100th frame of a tune is one off in the build"""
+        p = ck.painted_patch(b.z80, b.paint, b.pack, music=True)[0]
+        h, rows = bj.load_profile()['music_hooks'], p.score.rows
+        at = next(k for k in rows if k == mu.PLACES[0])
+        p.score.rows = {**rows, at: [r if n != 100 else bytes((r[0] ^ 1,)) + bytes(r[1:]) for n, r in enumerate(rows[at])]}
+        p.extra_banks[mu.BANK] = p.score.page({k: int(v, 16) for k, v in h['syms'].items()}, bytes.fromhex(h['mus'])).ljust(16384, b'\0')
+        p.score.rows = rows
+        return b.scene('one', patch=p, first=True)
+
+    def early():
+        """The build has the game's own opening picture with its colours"""
+        p = ck.painted_patch(b.z80, b.paint, b.pack)[0]
+        p.dark = False
+        return b.scene('one', patch=p, first=True)
+    if b.music:
+        out['fault: music: a note one step off'] = note, True
+    out['fault: the game\'s own opening picture before the painted one'] = early, True
+    out['fault: a dot of the opening picture'] = (lambda: b.scene('one', pack=dotted(b), first=True)), True
     for name, ((kind, number), scene) in DOTS.items():
         out['fault: ' + name] = (lambda kind=kind, number=number, scene=scene: dot(kind, number, scene)), True
     return out
@@ -406,13 +542,27 @@ def go(name, run, bad, say):
     return report(name, r, bad, say)
 
 
+def part(todo):
+    """$NEXCLASH_PART, k/n: every n-th from the k-th on, for several processes"""
+    k, n = map(int, os.environ.get('NEXCLASH_PART', '0/1').split('/'))
+    names = list(todo)[k::n]
+    return {name: todo[name] for name in names} if isinstance(todo, dict) else names
+
+
 def auto(rzx, z80, art, quick, say):
     """The engine's own run: every recording on the painted build, then the scenes and, without --quick, the broken builds"""
     line = lambda s: say('Painted   : ' + s)
     b, ok = Bench(os.path.dirname(rzx[0]), None, z80, art['pack']), True
     for r in rzx:
         ok = go(os.path.basename(r), lambda: ck.play(r, quick, ck.applied(art['painted'], z80), art['pack'], b.paint), False, line) and ok
-    for name, (run, bad) in jobs(b).items():
+        if b.music:
+            ok = go('music: ' + os.path.basename(r), lambda: ck.play(r, quick, b.music, art['pack'], b.paint), False, line) and ok
+    if b.music:
+        n, off = mc.pitches(os.path.join(mu.folder(), mu.FILE))
+        same = mc.apart([(n, b.banks(**k), b.banks(music=True, **k)) for n, k in (('the clash fix', {}), ('Enhanced colours', {'figures': True}), (pp.TOGGLE, {'painted': True}))])
+        line('music: %d frames against the trace\'s own numbers -> %s; its bytes beside the other lines -> %s' % (n, off[:3] or 'as traced', same or 'the same, and none of theirs'))
+        ok = ok and not off and not same
+    for name, (run, bad) in part(jobs(b)).items():
         if not quick or not name.startswith('fault'):
             ok = go(name, run, bad, line) and ok
     return ok
@@ -422,10 +572,7 @@ def main(argv):
     b = Bench(argv[0], os.environ.get('NEXCLASH_CACHE'))
     todo, ok = jobs(b), 0
     names = [n for n in todo if not argv[1:] or any(a in n for a in argv[1:])]
-    part = os.environ.get('NEXCLASH_PART')           # k/n: every n-th from the k-th on
-    if part:
-        k, n = map(int, part.split('/'))
-        names = names[k::n]
+    names = part(names)
     for n in names:
         ok += go(n, *todo[n], lambda s: print(s, flush=True))
     print('%d of %d as they should be' % (ok, len(names)))

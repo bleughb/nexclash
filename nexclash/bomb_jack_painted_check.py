@@ -16,12 +16,15 @@ import sys
 import numpy as np
 
 from . import bomb_jack as bj
+from . import bomb_jack_music as mu
+from . import bomb_jack_music_check as mc
 from . import bomb_jack_painted as pp
 from . import esxsim
 
 PATH = 'C:/GAMES/BOMBJACK.NXB'
 W, H = 208, 192
 OWN = 9                                             # no colour: the game's own screen shows there
+SHOWS = {0x12, 0x14, 0x15, 0x16, 0x17, 0x18, 0x1C, 0x43, 0x68, 0x69, 0x70, 0x71}      # NextRegs that change what is seen at once
 
 
 # ---- the Next -------------------------------------------------------------------------------------------------------------------
@@ -40,7 +43,7 @@ class Next:
         self.nr = {7: 0, 0x50: 255, 0x51: 255, 0x8C: 0xC0, 0x0A: 0, 0x12: 8, 0x14: 0xE3, 0x15: 0}
         for k in range(8):
             self.nr[0x50 + k] = self.map[k]
-        self.pal = {k: [(0, 0)] * 256 for k in range(8)}
+        self.pal = {k: [(c, int(c & 3 != 0)) for c in range(256)] for k in range(8)}      # as the machine starts: no colour is black by chance
         self.palx = 0
         self.half = None
         self.l2on = False
@@ -51,7 +54,8 @@ class Next:
         self.spr = 0
         self.card = esxsim.Card(files)
         self.bad = []
-        self.sel, self.twin = 0, None
+        self.sel, self.twin, self.mode, self.guard = 0, None, 0xC0, None      # mode: NR 0x8C outside the build's code: the start-up is called while the ROM is copied
+        self.music, self.keys, self.reg, self.ay = getattr(patch, 'ways', None), lambda port: 0xBF, 0, []        # what goes to the AY: (register, value)
         self.t = [0, 0, 0, 0]                        # the build's own code: T at each speed
         self.m[:0x4000] = self.alt
         from . import z80n
@@ -65,8 +69,7 @@ class Next:
             return
         now = bytes(m[a:a + 8192])
         if was == 255:
-            if now != self.alt[a:a + 8192]:
-                self.bad.append('a write into the ROM')
+            self.copied(k)
         else:
             self.pages[was] = bytearray(now)
         if v == 255:
@@ -77,7 +80,21 @@ class Next:
         twin = [j for j in range(8) if self.map.count(self.map[j]) > 1 and self.map[j] != 255]
         self.twin = twin and (twin, bytes(m[twin[0] * 8192:][:8192]))
 
+    def copied(self, k):
+        """The ROM's copy at slot k: written only with NR 0x8C's bit 6, once the game runs"""
+        a = k * 8192
+        now = bytes(self.m[a:a + 8192])
+        if now != self.alt[a:a + 8192]:
+            if self.mode == 0x80 and self.nr[0x8C] == 0xC0:
+                self.alt = self.alt[:a] + now + self.alt[a + 8192:]
+            else:
+                self.bad.append('a write into the ROM')
+
     def nextreg(self, r, v):
+        if r == 0x8C:
+            for k in (0, 1):
+                if self.map[k] == 255:
+                    self.copied(k)
         self.nr[r] = v
         if 0x50 <= r <= 0x57:
             self.slot(r - 0x50, v)
@@ -102,12 +119,16 @@ class Next:
             self.l2clip = []
         elif r == 0x18:
             self.l2clip.append(v)
+        if self.guard and r in SHOWS:
+            self.guard('NextReg %02X' % r)
 
     def out(self, port, v):
         if port == 0x123B:
             self.l2on = bool(v & 2)
             if v & 5:
                 self.bad.append('Layer 2 mapped over memory')
+            if self.guard:
+                self.guard('Layer 2 %s' % ('on' if v & 2 else 'off'))
         elif port == 0x303B:
             self.pidx = (v & 63) << 8 | (v & 128)
         elif port & 255 == 0x5B:
@@ -117,6 +138,10 @@ class Next:
             self.sel = v
         elif port == 0x253B:
             self.nextreg(self.sel, v)
+        elif self.music and port & 0xC002 == 0xC000:
+            self.reg = v
+        elif self.music and port & 0xC002 == 0x8000:
+            self.ay.append((self.reg, v))
         else:
             self.bad.append('OUT to %04X' % port)
 
@@ -125,13 +150,16 @@ class Next:
             return self.sel
         if port == 0x253B:
             return self.map[self.sel - 0x50] if 0x50 <= self.sel <= 0x57 else self.nr.get(self.sel, 0)
+        if self.music and not port & 1:
+            return self.keys(port)
         self.bad.append('IN from %04X' % port)
         return 255
 
     def ours(self, lo, hi):
         """The build's own code runs, not the game's"""
         pc = self.R[24]
-        return lo <= pc < hi and self.map[1] == 255 or self.map[0] != 255 or self.map[7] != 1 or self.nr[0x8C] != 0xC0
+        return ((lo <= pc < hi or self.music and self.music['rom'] <= pc < self.music['rom_end']) and self.map[1] == 255 or self.map[0] != 255 or self.map[1] != 255
+                or self.map[7] != 1 or self.nr[0x8C] != self.mode)
 
     def step(self):
         R, m = self.R, self.m
@@ -230,6 +258,8 @@ class Look:
         self.missing, self.only, self.bare = set(missing), only, only
         self.calls = 0                               # of the game's colour cycle
         self.known = {}
+        self.first = rgb('opening.png') if not only and 'opening' not in self.missing and os.path.exists(os.path.join(paint, 'opening.png')) else None
+        self.title = False                           # the opening picture is on show, painted or not
         self.shown, self.where = False, set()
         self.fresh('black')
         self.active = None
@@ -249,6 +279,7 @@ class Look:
         w = lambda a: m[a] | m[a + 1] << 8
         if pc == 0xEC21:
             self.fresh('black')
+            self.title, self.shown = False, not self.only
         elif pc == 0xC31F:
             self.fresh(m[0xFF7F] - 1)
         elif pc in PAGES:
@@ -484,6 +515,8 @@ class Run:
             raise ValueError('the patch has not been applied')
         self.nx = Next(self.p, patch, files)
         self.feed = [0, 0]
+        self.beep = [], []                           # what each of the two sends to the loudspeaker
+        self.waits, self.later = False, None         # the build is in a wait; an interrupt of it is still to come: behind so many instructions of a hook
         self.data = b''
         o_, p_ = self, self
 
@@ -491,8 +524,9 @@ class Run:
             def read_port(s, r, port):
                 return o_.input(0, port)
 
-            def write_port(s, *a):
-                pass
+            def write_port(s, r, port, v, *x):
+                if not port & 1:
+                    o_.beep[0].append(v)
 
         class Pain:
             def read_port(s, r, port):
@@ -501,6 +535,8 @@ class Run:
             def write_port(s, r, port, v, *x):
                 if p_.inside:
                     p_.nx.out(port, v)
+                elif not port & 1:
+                    p_.beep[1].append(v)
         self.inside = False
         self.o.set_tracer(Orig())
         self.p.set_tracer(Pain())
@@ -512,10 +548,15 @@ class Run:
         self.look = Look(paint, self.o.memory, patch.game, **look)
         self.at_site = {a for a, _old, _new in patch.sites}
         self.fewer = {a: n for a, n in FEWER.items() if a in self.at_site}
+        self.tune = getattr(patch, 'music', False) and mc.Tune(patch.score)       # what the original has the AY play
+        self.ways = (self.nx.music['rom'], self.nx.music['rom_end']) if self.tune else (0, 0)
+        self.nx.keys = lambda port: self.keys(port) if self.keys else 0xBF
+        self.fewer.update({a: n for a, n in mc.FEWER.items() if self.tune})
+        self.look.title = ram[:6912] == patch.game[:6912]
         self.quiet = {a: old[1:3] for a, old, _new in patch.sites if old[0] == 0x11}   # LD DE,nn: behind the hook nothing but DE is new
         self.before = None
         self.stale = {}                              # BC' and what the original had there: dead values, see frame()
-        self.setup()
+        self.setup(ram)
 
     def input(self, i, port):
         if self.keys:
@@ -533,9 +574,31 @@ class Run:
             e.run = self
             raise e
 
-    def setup(self):
+    def watch(self, what, gone=True):
+        """From the start-up's call to the first clear, at every change of what is seen: the painted opening picture; black before it, and, when the
+        first clear takes it away (gone), after it"""
+        nx, first = self.nx, self.look.first
+        if not nx.l2on:
+            if not gone or any(self.p.memory[0x5800:0x5B00]):
+                self.fail('the game\'s own opening picture is to be seen', what)
+            return
+        got, _own = nx.picture()
+        self.c['the opening picture compared at a change'] += 1
+        if (got == first).all():
+            self.c['the opening picture is on show'] += 1
+        elif gone and not self.starting and not got[:, :W].any():
+            nx.guard = None                          # it has gone: the window is black, the panel is the next picture's
+        else:
+            self.fail('the opening picture is not the painting', int((got != first).any(2).sum()), what)
+
+    def setup(self, ram):
         """The start-up's own call, its page at slot 6, before the game runs"""
         nx, R, m = self.nx, self.p.registers, self.p.memory
+        cells = slice(0x5800, 0x5B00)
+        if self.patch.painted:
+            m[cells] = bytes(768) if self.patch.dark else self.patch.game[0x1800:0x1B00]
+            if self.look.first is not None:
+                nx.guard = self.watch
         keep = list(R)
         code = self.patch.stub_extra
         nx.pages[20], nx.pages[21] = bytearray(8192), bytearray(8192)
@@ -548,26 +611,45 @@ class Run:
         nx.nr[0x8C] = 0xC0
         R[12], R[24], R[26] = 0xDFF0, self.patch.setup_call, 0          # the stub's stack: its own page, slot 6
         m[0xDFF0:0xDFF2] = b'\x00\xDF'
-        n, self.inside = 0, True
+        n, self.inside, self.starting = 0, True, True
         while R[24] != 0xDF00:
             nx.step()
             n += 1
+            if nx.guard and not nx.l2on and m[0x5800 + 767]:
+                self.fail('the game\'s own opening picture is to be seen', 'the start-up')
+                nx.guard = None
             if n > 30000000:
                 raise RuntimeError('the set-up does not come back: PC %04X' % R[24])
-        self.inside = False
+        self.inside = self.starting = False
         nx.alt = nx.alt[:0x2000] + bytes(nx.pages[24])
         m[0x2000:0x4000] = nx.alt[0x2000:]
         nx.home[6:] = [0, 1]
         nx.slot(6, 0)
         nx.slot(7, 1)
         self.settled('the set-up')
+        nx.nr[0x8C] = nx.mode = 0x80
         nx.nr[7] = 0
+        if self.patch.painted:
+            if bytes(m[cells]) != self.patch.game[0x1800:0x1B00]:
+                self.fail('the colours of the game\'s own opening picture are not back')
+            m[cells] = ram[0x1800:0x1B00]
+            if nx.l2on != (self.look.first is not None):
+                self.fail('the opening picture is %s' % ('on show' if nx.l2on else 'not on show'))
+            if self.look.first is not None:
+                self.watch('the set-up\'s end', gone=False)
+        if not self.look.title:                      # the run begins later: the first clear has been
+            nx.l2on, nx.guard, nx.nr[0x12], nx.nr[0x43] = False, None, 24, 0x10
+            nx.pages[27][9] = 0
+            if self.tune:                            # and the first menu, which puts the way in at 0x0038
+                self.tune.menu = True
+                nx.alt = nx.alt[:0x38] + b'\xC3' + self.nx.music['s_int'].to_bytes(2, 'little') + nx.alt[0x3B:]
+                m[0x38:0x3B] = nx.alt[0x38:0x3B]
         R[:] = keep
         nx.t = [0] * 4
 
     def settled(self, what):
         nx = self.nx
-        if nx.map != nx.home or nx.nr[7] & 3 or nx.nr[0x8C] != 0xC0 or nx.nr[0x0A] & 0x10:
+        if nx.map != nx.home or nx.nr[7] & 3 or nx.nr[0x8C] != nx.mode or nx.nr[0x0A] & 0x10:
             self.fail('not given back', what, list(nx.map), nx.nr[7], nx.nr[0x8C], nx.nr[0x0A])
         if nx.bad:
             self.fail('the machine: ' + nx.bad[0], what)
@@ -592,6 +674,8 @@ class Run:
             if pc in STEPS:
                 self.c['step %04X' % pc] += 1
                 look.step(pc, Ro)
+            if self.tune and pc in mc.STEPS:
+                self.tune.step(pc, Ro, mo, nx.keys)
             op = mo[pc]
             if op in (0xDD, 0xFD):
                 r0 = Ro[15]
@@ -602,7 +686,8 @@ class Run:
                 fc -= 2 if op in (0xCB, 0xED) else 1
         self.last_o, over = pc, fc
         fc, ops, lo, hi, dead = fetch + self.ahead, p.opcodes, self.lo, self.hi, self.dead
-        while fc > 0 or lo <= Rp[24] < hi:           # (a site's jump last: its hook belongs to the frame)
+        wlo, whi = self.ways
+        while fc > 0 or lo <= Rp[24] < hi or wlo <= Rp[24] < whi:           # (a site's jump last: its hook belongs to the frame)
             pc = Rp[24]
             if self.before and pc == self.before[0]:
                 want = self.before[1][:4] + [self.before[2][1], self.before[2][0]] + self.before[1][6:]
@@ -613,13 +698,19 @@ class Run:
                 self.before = None
             if pc in self.quiet:
                 self.before = pc + 3, list(Rp), self.quiet[pc]
-            if self.irq and Rp[26] and pc in self.at_site:
+            if self.tune and pc in mc.BEGINS | mc.ENDS:
+                self.waits = pc in mc.BEGINS
+            if self.irq and Rp[26] and pc in self.at_site and not self.waits:
                 self.taken(1, pc)
-            if pc < 0x4000 and (lo <= pc < hi or nx.map[0] != 255):
-                was, n = Rp[15], 0
+            if pc < 0x4000 and (lo <= pc < hi or wlo <= pc < whi or nx.map[0] != 255):
+                was, n, way = Rp[15], 0, wlo <= pc < whi
                 self.inside = True
+                if way:
+                    nx.sel = chosen = self.n * 5 & 127
                 while nx.ours(lo, hi):
                     nx.step()
+                    if self.later is not None and n >= self.later and Rp[26]:
+                        self.sounds('inside a hook')
                     if self.due and n >= self.due[0] and Rp[26]:
                         was = self.served(pc, was)
                     if nx.map[7] == 1 and Rp[12] >= 0x5800:
@@ -630,6 +721,8 @@ class Run:
                         self.fail('a hook does not come back', hex(pc))
                         raise RuntimeError('hook')
                 self.inside = False
+                if way and nx.sel != chosen:
+                    self.fail('another NextReg is chosen', nx.sel, chosen)
                 if self.due and pc < 0x4000:
                     was = self.served(pc, was)
                 Rp[15] = was
@@ -654,11 +747,16 @@ class Run:
                 ops[op]()
                 fc -= 2 if op in (0xCB, 0xED) else 1
         self.last_p, self.ahead = pc, fc - over
+        if not look.title:
+            nx.guard = None
         if self.ahead:                               # it ends inside the instructions a site's jump stands for: the next one tells
             self.c['frames ending inside a site'] += 1
             return
         # (behind the character's site, 0xEC53, the game loads DE next and BC at 0xEC64)
-        diff = [i for i in bj.CMP if Ro[i] != Rp[i] and not (0xEC53 <= Ro[24] <= (0xEC64 if i < 4 else 0xEC53) and 2 <= i <= 5) and not (i == 12 and self.called and Ro[12] == Rp[12] + 2)]
+        wait = self.tune and self.tune.wait          # interrupts are on in the build, in IM 1
+        if wait and (Rp[26], Rp[27], Ro[26], Ro[27]) != (1, 1, 0, 2):
+            self.fail('a wait without its interrupts', Rp[26], Rp[27], Ro[26], Ro[27], hex(Rp[24]))
+        diff = [i for i in bj.CMP if Ro[i] != Rp[i] and not (wait and i in (26, 27)) and not (0xEC53 <= Ro[24] <= (0xEC64 if i < 4 else 0xEC53) and 2 <= i <= 5) and not (i == 12 and self.called and Ro[12] == Rp[12] + 2)]
         # BC': the last mask and graphics a plot read, here the blank figure's; the clash fix has it too. The game's EXX can carry
         # that very pair to BC (the picture unpacker, 0xE709, which reads B after loading it and C never): nothing else may differ there
         self.stale.update({i: (Ro[i], Rp[i]) for i in diff if i in (18, 19)})
@@ -673,10 +771,36 @@ class Run:
                 self.fail('memory differs', len(bad), [hex(a) for a in bad[:4]], hex(Ro[24]))
         self.lower(dead)
         dead -= set() if self.called else {a for a in dead if mo[a & 65535] == mp[a & 65535]}
+        if self.later is not None:
+            self.sounds('behind the hooks')
+        if self.beep[0] != self.beep[1]:
+            self.fail('the loudspeaker', len(self.beep[0]), len(self.beep[1]))
+        for q in self.beep:
+            q.clear()
+        if self.tune:
+            self.heard()
         (self.seen or Run.compare)(self)
+
+    def heard(self):
+        t, nx = self.tune, self.nx
+        if nx.ay != t.due:
+            k = next((k for k, (a, b) in enumerate(zip(nx.ay, t.due)) if a != b), min(len(nx.ay), len(t.due)))
+            self.fail('the AY', 'tune %d, frame %d' % (t.now, t.n), len(nx.ay), len(t.due), nx.ay[k:k + 3], t.due[k:k + 3])
+        nx.ay.clear()
+        t.due.clear()
+        t.frame()
 
     def compare(self, sprites=True):
         look = self.look
+        if look.title and self.patch.painted:
+            if look.first is not None:
+                self.watch('a frame\'s end', gone=False)
+                self.c['frames of the opening picture'] += 1
+            elif self.nx.l2on or self.p.memory[0x4000:0x5B00] != self.o.memory[0x4000:0x5B00]:
+                self.fail('the game\'s own opening picture is not there')
+            else:
+                self.c['frames of the game\'s own opening picture'] += 1
+            return
         if not look.shown:                           # nothing of the build's is on show before its first picture
             self.c['frames before the first picture'] += 1
             return
@@ -718,6 +842,8 @@ class Run:
                 R, m = self.o.registers, self.o.memory
                 sp, r0 = R[12], R[15]
                 self.o.accept_interrupt(R, m, pc)
+                if self.tune:
+                    self.tune.step(0x38, R, m, self.nx.keys)
                 while not (R[24] == pc and R[12] == sp):
                     self.o.opcodes[m[R[24]]]()
                 self.serve[n] = int(self.irq.random() ** 2 * 900), R[15] - r0
@@ -735,6 +861,7 @@ class Run:
         self.c['of them with the hooks\' page there'] += self.nx.map[0] != 255
         within, self.inside, n = self.inside, False, 0
         while not (R[24] == at and R[12] == sp):
+            self.inside = bool(self.tune) and self.nx.ours(self.lo, self.hi)     # the ports of the music's hook are the Next's, the ROM's are the game's
             self.nx.step()
             n += 1
             if n > 100000:
@@ -748,7 +875,34 @@ class Run:
         if self.called:
             dead.update(range(self.called - 24, self.called + 2))
 
+    def sounds(self, where):
+        """An interrupt of a wait: the build's alone"""
+        R, m, nx, self.later = self.p.registers, self.p.memory, self.nx, None
+        at, sp, was, n, within, state = R[24], R[12], R[15], 0, self.inside, (list(nx.map), nx.nr[7], nx.sel)
+        if not self.p.accept_interrupt(R, m, 0):
+            self.fail('a wait does not take its interrupt', where)
+            return
+        self.inside = True
+        while not (R[24] == at and R[12] == sp) and n < 100000:
+            self.dead.update((R[12], R[12] + 1))
+            nx.step()
+            n += 1
+        self.inside, R[15] = within, was
+        self.c['frames of music in a wait, ' + where] += 1
+        if (list(nx.map), nx.nr[7], nx.sel) != state:
+            self.fail('a wait\'s interrupt leaves pages, speed or the chosen NextReg changed', where)
+
     def interrupt(self):
+        if self.tune and self.p.memory[0x38] == 0xC3:
+            self.fewer[0x38] = 2                     # PUSH AF, PUSH HL, LD HL,(0x5C78)
+        if self.tune and self.tune.wait:
+            self.tune.tick(self.nx.keys)
+            self.p.registers[25] = self.o.registers[25] = 0
+            if self.irq and self.tune.bonus and self.irq.random() < 0.5:         # the painted hooks run there: it comes inside one
+                self.later = int(self.irq.random() ** 2 * 60)
+            else:
+                self.sounds('at a frame\'s end')
+            return
         for s in (self.o, self.p):
             R, m = s.registers, s.memory
             R[25] = 0
@@ -771,12 +925,23 @@ def applied(p, z80):
     return p
 
 
-def painted_patch(z80, paint, pack=None, prof=None):
-    """-> the patch as the engine builds it with the line on, applied; the pack"""
+def tunes(prof):
+    """-> the score of "Atari ST music", its page"""
+    score, h = mu.Music(os.path.join(mu.folder(), mu.FILE)), prof['music_hooks']
+    return score, score.page({k: int(v, 16) for k, v in h['syms'].items()}, bytes.fromhex(h['mus']))
+
+
+def painted_patch(z80, paint, pack=None, prof=None, music=False, **how):
+    """-> the patch as the engine builds it with the line on, applied; the pack. music: with "Atari ST music" too"""
     if pack is None:
         pack, _made = pp.picture_pack(paint, bj.RANGES)
     prof = prof or bj.load_profile()
-    return applied(bj.BombJackPatch(prof, pack_page=pp.reader_page(prof['pack_hooks']), painted=True), z80), pack
+    how = {'painted': True, **how}
+    if music:
+        score, how['tunes'] = tunes(prof)
+    p = applied(bj.BombJackPatch(prof, pack_page=pp.reader_page(prof['pack_hooks']), music=music, **how), z80)
+    p.score = music and score
+    return p, pack
 
 
 def at_frame(rzx, n, cache=None):
@@ -888,7 +1053,7 @@ def variant(edits):
                 raise ValueError('%s: %d times in %s' % (old, text.count(old), f))
             with open(q, 'w') as g:
                 g.write(text.replace(old, new))
-        for k, f in (('painted_hooks', 'painted'), ('pack_hooks', 'pack')):
+        for k, f in (('painted_hooks', 'painted'), ('pack_hooks', 'pack'), ('music_hooks', 'music')):
             blocks, syms = asm2profile.assemble(os.path.join(tmp, 'bomb_jack_%s.asm' % f), sjasm.find())
             for b, v in blocks.items():
                 prof[k][b] = v.hex()

@@ -1,7 +1,8 @@
 ; Bomb Jack: "Painted scenery" from the picture pack beside the patch (docs/formats/NXB.md, nxc.bomb-jack-painted-zx0@1; games/bomb_jack.md).
 ; Page 26 (bank 13's lower page), in every build: the shared reader (lib/nxb_reader.asm) and this game's jobs. Only a build with the line on
 ; comes here, through 0xFFFD, this page at slot 7 and the page PAINTPG at slot 0 (asm/bomb_jack_paint.asm):
-; - D = 255, once, before the game runs: the whole pack is read and the file closed: letters, digits, plate, platforms and the panel; the
+; - D = 255, once, before the game runs: the opening picture is read and shown (asm/bomb_jack_paint.asm takes it away at the first clear), or, if it
+;   does not come, the game's own gets its colours; then the whole pack is read and the file closed: letters, digits, plate, platforms and the panel; the
 ;   painted figures: their patterns, their colours, the hooks' table of blocks in the alternate ROM's page, before the start-up copies that;
 ;   the nine pictures, as they are packed, into the pages STORE;
 ; - D = 0, E = 0 to 4: a place, unpacked unless its six pages still hold it, onto Layer 2 beside the panel, with its colours;
@@ -22,12 +23,17 @@ NBLOCK  EQU 98*4+15             ; not-address
 ; ---- a picture (kind 0: a place; kind 1: a page) ----
 C_LENS  EQU 2*(NPLACE+4)        ; not-address: behind its colours and the platforms' four: six lengths
 C_DATA  EQU C_LENS+12           ; not-address: six streams: Layer 2, 256 x 192; the panel's columns are empty
+; ---- the opening picture (kind 4, number 0) ----
+O_LENS  EQU 512                 ; not-address: behind its 256 colours: six lengths
+O_DATA  EQU O_LENS+12           ; not-address: six streams: 256 x 192
+CELLS   EQU 0x5800              ; not-address: the screen's colour cells, 768
 ; ---- the parts (kind 2, number 0) ----
 P_LENS  EQU 2*(NFIX+NPANELS)    ; not-address: behind the fixed colours and the panel's: ten lengths
 P_DATA  EQU P_LENS+20           ; not-address: ten streams: Layer 2 with the panel, the four pages PARTS
 ; ---- the figures (kind 3, number 0) ----
 F_TABLE EQU 512                 ; not-address: behind the sprites' 256 colours: blocks and tiles, then the labels' 16 bytes
 F_LENS  EQU F_TABLE+NBLOCK+16   ; not-address: two lengths
+FPAGE   EQU 6                   ; not-address: they are unpacked into the buffer's last two pages
 F_DATA  EQU F_LENS+4            ; not-address: two streams: the patterns
 
         ORG 0xE000      ; not-address: slot 7
@@ -123,7 +129,16 @@ on:     ld bc,0x123B            ; not-address: Layer 2's port
         ret
 
 ; no picture: the window see-through
-bare:   ld b,6
+bare:   ld a,CLEAR
+        call fill
+        xor a
+        ld (V_WIN),a
+        ld (V_SAVED),a
+        jr on
+
+; the window full of the colour A
+fill:   ld (.c+1),a
+        ld b,6
         ld a,LSHOW
 .p:     nextreg 0x54,a
         inc a
@@ -132,7 +147,7 @@ bare:   ld b,6
         ld h,0x80               ; not-address: slot 4
         ld a,32
 .l:     ld l,0
-        ld (hl),CLEAR
+.c:     ld (hl),0               ; written above
         ld d,h
         ld e,1
         ld bc,207               ; not-address: the window's width - 1
@@ -143,10 +158,7 @@ bare:   ld b,6
         pop bc
         pop af
         djnz .p
-        xor a
-        ld (V_WIN),a
-        ld (V_SAVED),a
-        jr on
+        ret
 
 ; picture: number A of the nine from STORE into LPLACE, its colours and lengths into j_cols, j_lens. Carry: it is not there
 picture:
@@ -267,6 +279,13 @@ pairs:  ld a,(hl)
 start_all:
         ld a,NXB_BUF
         ld (j_from),a
+        xor a
+        ld (V_OPEN),a
+        call opening
+        ld hl,A_CELLS           ; its colours back: under the painted one, or to be seen
+        ld de,CELLS
+        ld bc,768               ; not-address: the cells of a screen
+        ldir
         call start
         ld a,(nxb_state)
         dec a
@@ -274,6 +293,55 @@ start_all:
         ld a,2
         ld (nxb_state),a        ; nothing is read any more
         jp nxb_open.close
+
+; the opening picture. While it is on show nothing below touches LPLACE, Layer 2's second palette or, in NR 0x43, the bit that shows it
+opening: ld bc,0
+        ld hl,4
+        call nxb_find
+        ret c
+        ld de,O_DATA+6
+        call nxb_load
+        ret c
+        nextreg 0x55,NXB_BUF
+        ld hl,0xA000+O_LENS     ; not-address: slot 5
+        ld de,j_lens
+        ld bc,12
+        ldir
+        ld hl,O_DATA
+        ld ix,j_lens
+        ld b,6
+        call lengths
+        ret c
+        ld hl,O_DATA
+        ld ix,j_lens
+        ld a,LPLACE
+        ld b,6
+        call unpack
+        ret c
+        nextreg 0x55,NXB_BUF
+        nextreg 0x43,0x54       ; Layer 2's second palette is written, and shown
+        nextreg 0x40,0
+        ld hl,0xA000            ; not-address: slot 5
+        ld b,0
+        call pairs
+        call regs
+        nextreg 0x12,LPLACE/2
+        ld a,1
+        ld (V_OPEN),a
+        jp on
+
+regs:   nextreg 0x70,0          ; 256 x 192, 256 colours
+        nextreg 0x71,0
+        nextreg 0x16,0
+        nextreg 0x17,0
+        nextreg 0x14,KEYCOL
+        nextreg 0x1C,0x01       ; its clip window: the whole screen
+        nextreg 0x18,0
+        nextreg 0x18,255
+        nextreg 0x18,0
+        nextreg 0x18,191
+        ret
+
 start:  xor a
         ld (V_ON),a
         ld (V_WIN),a
@@ -301,7 +369,7 @@ start:  xor a
         ld de,V_FIX
         ld bc,2*NFIX
         ldir
-        nextreg 0x43,0x10
+        nextreg 0x43,0x14
         nextreg 0x40,NPANEL
         ld b,NPANELS
         call pairs
@@ -319,18 +387,14 @@ start:  xor a
         ld b,4
         call unpack
         ret c
+        xor a                   ; behind the panel the window: a colour the first clear makes black
+        call fill
+        ld a,(V_OPEN)
+        or a
+        jr nz,.open
+        call regs
         nextreg 0x12,LSHOW/2
-        nextreg 0x70,0          ; 256 x 192, 256 colours
-        nextreg 0x71,0
-        nextreg 0x16,0
-        nextreg 0x17,0
-        nextreg 0x14,KEYCOL
-        nextreg 0x1C,0x01       ; its clip window: the whole screen
-        nextreg 0x18,0
-        nextreg 0x18,255
-        nextreg 0x18,0
-        nextreg 0x18,191
-        ld a,1
+.open:  ld a,1
         ld (V_ON),a
 
 ; the nine pictures
@@ -346,10 +410,14 @@ start:  xor a
         ld a,e
         cp NPICS
         jr nz,.pic
-; the figures; the pages of the picture are free yet
+; the figures; the last pages of the buffer are free then
         ld bc,0
         ld hl,3
         call nxb_find
+        ret c
+        ld a,(nxb_ent+9)
+        cp FPAGE*32             ; not-address: a page's length, its high byte
+        ccf
         ret c
         ld de,F_DATA+2
         call nxb_load
@@ -366,12 +434,12 @@ start:  xor a
         ret c
         ld hl,F_DATA
         ld ix,j_lens
-        ld a,LPLACE
+        ld a,NXB_BUF+FPAGE
         ld b,2
         call unpack
         ret c
         nextreg 0x55,NXB_BUF
-        nextreg 0x43,0x20       ; the sprites' first palette
+        nextreg 0x43,0x24       ; the sprites' first palette
         nextreg 0x40,0
         ld hl,0xA000            ; not-address: slot 5
         ld b,0
@@ -388,9 +456,9 @@ start:  xor a
         ld bc,0x303B
         xor a
         out (c),a
-        ld a,LPLACE
+        ld a,NXB_BUF+FPAGE
         call send
-        ld a,LPLACE+1
+        ld a,NXB_BUF+FPAGE+1
         call send
         ld a,1
         ld (V_LAB),a

@@ -66,6 +66,9 @@ LABHALF EQU 24          ; a label's right half: so many slots below its left one
 
 ; ==== the window is cleared: black, until the next picture is there; the sprites go ============================================
 p_cls:  push af
+        ld a,(V_OPEN)
+        or a
+        call nz,shut
         ld a,(V_ON)
         or a
         jr z,.no
@@ -73,11 +76,25 @@ p_cls:  push af
         nextreg 0x07,3
         call black
         nextreg 0x07,0
+        ld bc,0x123B            ; not-address: Layer 2's port: on from the first clear, or the game's own menu is seen before the painted one
+        ld a,2
+        out (c),a
         pop bc
         xor a
         ld (V_WIN),a
 .no:    pop af
         GOTO e_cls
+
+; the opening picture goes: the first clear after the key that ends it. The ROM has cleared the game's own below: black
+shut:   push bc
+        xor a
+        ld (V_OPEN),a
+        ld bc,0x123B            ; not-address: Layer 2's port
+        out (c),a
+        nextreg 0x12,LSHOW/2
+        nextreg 0x43,0x10       ; the first palettes again
+        pop bc
+        ret
 
 black:  nextreg 0x43,0x10       ; Layer 2's first palette; the first ones are on show
         nextreg 0x40,0
@@ -790,4 +807,4 @@ p_cyc:  push af
 SHINE   EQU 4                   ; not-address: calls a step
 NSHINE  EQU 5                   ; not-address: shades
 p_end:
-        ASSERT p_end <= V_FIX   ; not-address: behind the code the colours, the stack
+        ASSERT p_end <= A_CELLS ; not-address: behind the code the colours, the stack
