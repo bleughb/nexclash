@@ -73,6 +73,7 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 - Figure holes: the gaps between a creature's parts (the molecule family's rods, the disc on its stand) stay open where the original's mask is open
 - Attribute squares: kept: no figure writes a colour cell; what changes colour is the game's own wall where a hatch at the top opens, the same in the original (look moment at frame 2209: the build's colour cells agree with the original's, 100 %)
 - Figure mask: bat frame all 4,1-25,8 body: the original's mask clears these pixels to paper, the field does not show through there (every dot of the bat's sprites lies inside the dots its picture's mask or data write)
+- Left wall: when a bat beside it becomes two, the original draws one three dots inside the wall (x 69-71) for a pass and never draws the wall again; the build's wall stays whole.
 - Look moment 1: round 1, one creature over the top of the field as a yellow sprite with its outline, the bat grey with its ball, two spare bats; the original's picture at this instant has its bat and ball not drawn yet
 - Look moment 2: three creatures, the ball and the bat solid; the original's screen is caught between its field copy and its figures, so only the spare bats show there
 - Look moment 3: the same three creatures, ball, bat and spare bats solid; the build's frame and the original's are in different states here, so places are not compared

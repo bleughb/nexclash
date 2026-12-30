@@ -60,6 +60,7 @@ LINES, T_LINE, INT_LINE = 311, 228, 248         # not-address: 128K timing: line
 FIELD = (64, 247, 8)            # not-address: the columns every pass draws again, and the first such line
 BATLINE = 176                   # not-address: the bat's line
 CLIP = 64                       # not-address: the sprite clip window's first column (the asm's CLIP_X0)
+WALL = 72                       # not-address: the left wall ends before this column; the game never draws it again
 RINGS = {16 * k + 3 for k in range(11)}                        # not-address: the palette entries of the outlines
 INK, INSIDE, RING = 1, 2, 3     # the pattern values, the same in every figure; a brick's second kind: 4
 CAPSULE_INKS = (INK,) + tuple(range(4, 16))     # a capsule's ink by its kind
@@ -771,11 +772,12 @@ def _leaves(get, pc, R, c):
 
 
 def seen(get, want):
-    """What of a sprite layer the original would show: left of the field only the dots in cells whose ink is not their paper."""
+    """What of a sprite layer the original would show: left of the field only the dots in cells whose ink is not their paper, and none of the build's
+    own outline."""
     def cell(x, y):
         a = get(hwaddr.ATTR + 32 * (y >> 3) + (x >> 3))
         return a & 7 != a >> 3 & 7
-    return {q: v for q, v in want.items() if q[0] >= CLIP or cell(*q)}
+    return {q: v for q, v in want.items() if q[0] >= CLIP or v not in RINGS and cell(*q)}
 
 
 def on_stage(rig):
@@ -973,8 +975,9 @@ def look(rig, oview, mem, c, frame=0):
     c['field pixels under an outline'] += len(edge & o)
     bad({q for q in o if q in spr} - ink - edge, 'black pixels of the sprites where the original shows ink')
     rest = {q for q in b ^ o if q not in spr}
-    # the frame beside the field is not drawn again: what a figure's rim wipes there stays wiped in the original
-    rig.worn |= {q for q in rim if not FIELD[0] <= q[0] <= FIELD[1] or q[1] < FIELD[2]}
+    # the frame beside the field is not drawn again: what a figure's rim wipes there stays wiped in the original, and the left wall stays as a bat
+    # that becomes two beside it leaves it (it stands three dots inside the wall for a pass)
+    rig.worn |= {q for q in rim if not WALL <= q[0] <= FIELD[1] or q[1] < FIELD[2]}
     c['frame pixels the original\'s rims have wiped'] = max(c['frame pixels the original\'s rims have wiped'], len(rest & rig.worn - rim))
     bad(rest - rim - rig.worn, 'pixels beside the figures are not the original\'s')
     cells = lambda s: len({(x >> 3, y >> 3) for x, y in s})
