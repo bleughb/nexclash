@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: arkanoid_revenge_of_doh.z80, the recording's own start state (the game itself, behind its start-up code), and arkanoid_revenge_of_doh.rzx, 111,625 frames. The published file is a BASIC loader with the code in memory, paused before the game's entry; the engine takes the started game only. Files: asm/arkanoid_revenge_of_doh_hooks.asm, nexclash/arkanoid_revenge_of_doh.py, docs/sites/arkanoid_revenge_of_doh.json.
+Stage: B2 passed, beta 1.0. Next: a test on a board. The whole recording replayed identical; JNext and OverSpec looked at, menu and play.
 
 ## Snapshot and start (0b)
 128K; PC 7997 (0x1F3D); IM 1, EI, I = 0x00; up to 36 bytes below the interrupted SP; border 0. Plain: Arkanoid - Revenge of Doh (1988)(Imagine)(128K)[aka Arkanoid 2].nex: tail at 0x5E20 (below the stack, checked safe); 0x5B00-0x5BFF kept (108 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -136,3 +136,4 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 - 2026-12-30 sprites clipped at column 64 (side gate); the verify compares what is seen; planted: the window left out.
 - 2026-12-22 stage A0 again with the person's recording (Snapshot code settled), stage A1 (design: empty picture for three plotters, sprites at each plot, half steps).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
