@@ -4,13 +4,11 @@ its copy (its own screen, the sprites its Copper list puts up) is the original's
 entry, a clear one a light entry. Which vehicle should stand where, and what lies over it, is read from the registers the ORIGINAL's drawers
 are given, never from the build's lists or masks."""
 import collections
-import json
-import os
 
-from skoolkit import CCMIOSimulator, CSimulator
+from skoolkit import CCMIOSimulator
 
 from .dma import READ_MIN_28
-from . import designsim as DS, figoutline, hooklib, lookcheck, power_drift as G, runchecks, spritecheck, visiblecheck
+from . import designsim as DS, hooklib, lookcheck, power_drift as G, spritecheck
 
 S, PAGE, BANK, PAT = G.S, G.PAGE, G.BANK, G.PAT
 L = lambda n: S('local.' + n)       # noqa: E731
@@ -933,58 +931,3 @@ def pace(passes):
     w = min(50, len(passes))
     worst = min(o[i:i + w].sum() / b[i:i + w].sum() for i in range(len(passes) - w + 1))
     return o.sum() / b.sum(), o[busy].sum() / b[busy].sum(), worst, int((b > o).sum()), int((b < o).sum())
-
-
-def auto(a, z80, name, out, say):
-    say('Game      : %s' % name)
-    say('Engine    : %s (the road stays the game\'s own view; vehicles, driver and smoke are sprites, their pictures made at start-up)' % G.GAME)
-    ok, patch = G.build(z80, out, name, say)
-    say('Pictures  : %d' % len(patch.art.at))
-    quick = getattr(a, 'quick', None)
-    quick = quick and max(quick, SHORTEST)
-    for i, r in enumerate(list(a.rzx or [])):
-        c, ex, states = verify(patch, r, stop=quick, collect=6)
-        last = verify.last
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        if not c['views compared'] or not c['vehicle dots compared']:
-            fails['nothing checked'] = 1
-        text = spritecheck.report(runchecks.RUN, last.seen, declared='')
-        if last.seen.without or not last.seen.figures:
-            fails['figures without a sprite'] = last.seen.without
-        looks = lookcheck.own(runchecks.RUN, last.own, source='screen')
-        if last.own.wrong or not last.own.figures:
-            fails['a figure is not drawn as the original draws it'] = 1
-        even, busy, worst, late, early = pace(last.passes)
-        if not 0.98 < even < 1.02 or busy < 0.98:
-            fails['pace'] = 1
-        u = unit_tests(patch, states)
-        fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        say('Unit      : %d passes, %d views: every heading, driver, vehicle, rival at every edge and under all that is drawn later -> %s' % (
-            u['unit cases'], u['views'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
-        say('Verify    : %s  %d frames; %d passes, %d views, %d vehicle dots; most pictures %d, sprites %d, on a line %d; %s -> %s' % (
-            os.path.basename(str(r)), c['frames'], c['passes'], c['views compared'], c['vehicle dots compared'], c['most vehicle pictures'], c['most sprites'],
-            c['most sprites on a line'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            pace even %.4f, busiest %.4f, worst 50 passes %.3f, %d late, %d early' % (even, busy, worst, late, early))
-        say('            ' + looks)
-        for k, v in list(ex.items()) + list(UNIT_EX.items()):
-            say('            %s: %s' % (k, str(v)[:300]))
-        if not i:
-            outcomes = {}
-            for n, p in negative_patches(z80):
-                bad = caught(unit_tests(p, states, enough=3))
-                outcomes[n] = bool(bad)
-                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
-            runchecks.negatives(runchecks.RUN, outcomes)
-            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
-            ok = ok and all(outcomes.values())
-            left = c['vehicle dots left on the game\'s screen']
-            ok = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['vehicle dots compared'], left, c['vehicle dots compared']).get('status') != 'fail' and ok
-            u = unit_tests(applied(G.Patch(cmap=G.colour_map(), outline=False), z80), states)
-            wrong = {k: v for k, v in u.items() if k.endswith('!')}
-            say('Option    : %s: %d passes, %d views -> %s' % (figoutline.MENU, u['unit cases'], u['views'], wrong or 'PASS'))
-            ok = ok and not wrong
-        ok = ok and not fails
-    if not a.rzx:
-        say('Verify    : no recording: build only')
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
-    return ok

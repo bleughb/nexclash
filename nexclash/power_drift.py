@@ -341,8 +341,14 @@ class Patch:
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -------------------------------------------------------------------------
 
 COLOURS = 'docs/profiles/power_drift_colours.json'      # a painted colour map; none yet
+# The pictures with a dot of margin round them (docs/ENGINE_CONTRACT.md: room for an outline). Every other one reaches the edge of its sprites
+# where the artist drew no ring: a margin there takes more than the 128 pattern places (games/power_drift.md, Figure outline).
+ROOMY = {'bike:2', 'bike:3', 'car:1', 'car:2', 'car:6', 'car:7', *('rival:%d' % n for n in range(1, 8)),     # not-address: picture numbers
+         *('head:%d-%d' % (d, f) for d in (0, 7, 9, 11) for f in range(3))}                                  # not-address: drivers and frames
+EDGE_REASON = 'the artist\'s picture reaches the edge of its sprites: no pattern places for a margin'
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=PIC_BANKS, body=BODY, inside=LIGHT, outline=RING),
+            'roles': dict(banks=PIC_BANKS, body=BODY, inside=LIGHT, outline=RING,
+                           open={p['name']: EDGE_REASON for p in pictures(load_profile()) if p['name'] not in ROOMY}),
             'note': 'key = NAME:line,byte of the picture (rival:N, car:N, bike:N, smoke:N, head:DRIVER-FRAME); eight values 1-15, 0 = the default. Entries of '
                     'each driver: 1 body, 2 light parts, 3 tyres, 4 their detail, 5 the ring round it, 6 hair, 7 back of the head, 8 skin, '
                     '9 and 10 smoke; 11-15 free'}
@@ -471,5 +477,57 @@ def hook_times(checker):
 
 
 def auto(a, z80, name, out, say):
-    from . import power_drift_check
-    return power_drift_check.auto(a, z80, name, out, say)
+    say('Game      : %s' % name)
+    say('Engine    : %s (the road stays the game\'s own view; vehicles, driver and smoke are sprites, their pictures made at start-up)' % GAME)
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
+    from . import power_drift_check as K
+    ok, patch = build(z80, out, name, say)
+    say('Pictures  : %d' % len(patch.art.at))
+    quick = getattr(a, 'quick', None)
+    quick = quick and max(quick, K.SHORTEST)
+    for i, r in enumerate(list(a.rzx or [])):
+        c, ex, states = verify(patch, r, stop=quick, collect=6)
+        last = verify.last
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['views compared'] or not c['vehicle dots compared']:
+            fails['nothing checked'] = 1
+        text = spritecheck.report(runchecks.RUN, last.seen, declared='')
+        if last.seen.without or not last.seen.figures:
+            fails['figures without a sprite'] = last.seen.without
+        looks = lookcheck.own(runchecks.RUN, last.own, source='screen')
+        if last.own.wrong or not last.own.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        even, busy, worst, late, early = K.pace(last.passes)
+        if not 0.98 < even < 1.02 or busy < 0.98:
+            fails['pace'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        say('Unit      : %d passes, %d views: every heading, driver, vehicle, rival at every edge and under all that is drawn later -> %s' % (
+            u['unit cases'], u['views'], 'PASS' if not any(k.endswith('!') for k in u) else 'FAIL %s' % dict(u)))
+        say('Verify    : %s  %d frames; %d passes, %d views, %d vehicle dots; most pictures %d, sprites %d, on a line %d; %s -> %s' % (
+            os.path.basename(str(r)), c['frames'], c['passes'], c['views compared'], c['vehicle dots compared'], c['most vehicle pictures'], c['most sprites'],
+            c['most sprites on a line'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            pace even %.4f, busiest %.4f, worst 50 passes %.3f, %d late, %d early' % (even, busy, worst, late, early))
+        say('            ' + looks)
+        for k, v in list(ex.items()) + list(K.UNIT_EX.items()):
+            say('            %s: %s' % (k, str(v)[:300]))
+        if not i:
+            outcomes = {}
+            for n, p in K.negative_patches(z80):
+                bad = K.caught(unit_tests(p, states, enough=3))
+                outcomes[n] = bool(bad)
+                say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
+            runchecks.negatives(runchecks.RUN, outcomes)
+            say('Negative  : %d of %d caught' % (sum(outcomes.values()), len(outcomes)))
+            ok = ok and all(outcomes.values())
+            left = c['vehicle dots left on the game\'s screen']
+            ok = visiblecheck.report(runchecks.RUN, K.VIS_METHOD, c['vehicle dots compared'], left, c['vehicle dots compared']).get('status') != 'fail' and ok
+            u = unit_tests(K.applied(Patch(cmap=colour_map(), outline=False), z80), states)
+            wrong = {k: v for k, v in u.items() if k.endswith('!')}
+            say('Option    : %s: %d passes, %d views -> %s' % (figoutline.MENU, u['unit cases'], u['views'], wrong or 'PASS'))
+            ok = ok and not wrong
+        ok = ok and not fails
+    if not a.rzx:
+        say('Verify    : no recording: build only')
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

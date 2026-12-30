@@ -1,0 +1,613 @@
+{
+ "game": "power_drift",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "power_drift",
+ "inputs": {
+  "z80": "e009df1b25c804a6987408fd54160662",
+  "rzx": [
+   "9149574e2ac7b8c5b978b12b0a6c9e17"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 6001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 1541,
+ "source_buffers": {
+  "9467": [
+   [
+    58432,
+    58559,
+    406142
+   ],
+   [
+    60800,
+    60927,
+    76659
+   ],
+   [
+    61312,
+    61439,
+    76656
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "power_drift.nex",
+  "tail": "tail at 0x5F40 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (154 bytes the game reads there, first 0x5B00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "1.0 beta: rivals, the player's vehicle, head and smoke as sprites made at start-up; verified against a machine recording in the simulator",
+ "routines": [
+  {
+   "routine": 9467,
+   "role": "screen copier",
+   "pixel_bytes": 4204490,
+   "attr_bytes": 66,
+   "block_copy_bytes": 3363984,
+   "calls": 1,
+   "callers": 1
+  },
+  {
+   "routine": 25429,
+   "role": "rectangle filler",
+   "pixel_bytes": 101760,
+   "attr_bytes": 0,
+   "block_copy_bytes": 98580,
+   "calls": 3180,
+   "T_median": 688,
+   "fingerprint": {
+    "n": 7,
+    "full": "9de8f0184f",
+    "win": [
+     "6733a1ef4a",
+     "76ec0cb6ce"
+    ]
+   },
+   "callers": 6
+  },
+  {
+   "routine": 25710,
+   "role": "unknown",
+   "pixel_bytes": 42784,
+   "attr_bytes": 5348,
+   "block_copy_bytes": 0,
+   "calls": 5348,
+   "T_median": 356,
+   "fingerprint": {
+    "n": 8,
+    "full": "0dbd22f71d",
+    "win": [
+     "1639ac4972",
+     "739222a6f9",
+     "8b84b4c003"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 47237,
+   "role": "figure plotter",
+   "pixel_bytes": 35848,
+   "attr_bytes": 4481,
+   "block_copy_bytes": 0,
+   "calls": 4481,
+   "T_median": 316,
+   "fingerprint": {
+    "n": 46,
+    "full": "843be7cb1c",
+    "win": [
+     "06598f3673",
+     "08bb769cda",
+     "0d8c9a4ce0",
+     "1037818f52",
+     "1453776ff4",
+     "16c163fab3",
+     "22384a75e3",
+     "260c70a2bf",
+     "282b9c3231",
+     "2fdeeb2fa8",
+     "3b813355dc",
+     "4a78bedca5",
+     "560a837272",
+     "56bf16ea7f",
+     "67ec3e8815",
+     "686030f1dd",
+     "6b3c17c29c",
+     "6e14ae2068",
+     "7492ce4db1",
+     "885fecb5df",
+     "891c735909",
+     "91c9bfe4ed",
+     "94dc766a1a",
+     "99729220ea",
+     "ad1b77ddcf",
+     "c2c87d094e",
+     "c630b56746",
+     "c9a5afba5c",
+     "cd4712180b",
+     "e0ad44c6c0",
+     "e5c60499bb",
+     "fbc2c855a7"
+    ]
+   },
+   "callers": 10
+  },
+  {
+   "routine": 25714,
+   "role": "unknown",
+   "pixel_bytes": 34568,
+   "attr_bytes": 4321,
+   "block_copy_bytes": 0,
+   "calls": 4321,
+   "T_median": 340,
+   "fingerprint": {
+    "n": 4,
+    "full": "98dd73c984",
+    "win": [
+     "98dd73c984"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 45469,
+   "role": "unknown",
+   "pixel_bytes": 24360,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 35,
+   "T_median": 119275,
+   "fingerprint": {
+    "n": 96,
+    "full": "40aa59e70c",
+    "win": [
+     "022cd5074a",
+     "023c11011b",
+     "06e88f86a3",
+     "07cac85db8",
+     "0dd5d90333",
+     "12380f2e62",
+     "154858c56b",
+     "17d12944b1",
+     "1c905467c8",
+     "1df8b254ef",
+     "1e9f48f60d",
+     "20235fc57c",
+     "25a8995b57",
+     "29ae67fb3f",
+     "2b795d0b73",
+     "2ca01cbd4b",
+     "3541efe36a",
+     "374bce8500",
+     "384257f977",
+     "39a8b5ac38",
+     "3b705b29fe",
+     "3c5a81c95b",
+     "3e9e3bfd08",
+     "3f566c0d33",
+     "43c0b73e62",
+     "473776dbdb",
+     "4d370346aa",
+     "514ed4a31f",
+     "5198051d9d",
+     "52735ffc89",
+     "53ae543efb",
+     "59a4f0f39a",
+     "5bb35aae04",
+     "5e8cfd201b",
+     "5f5e69716e",
+     "60e79dc7b9",
+     "674b5d0ff4",
+     "765c88d02e",
+     "7b1c53c74f",
+     "7c35f74d95",
+     "7f6393b0fc",
+     "81fb13e6c4",
+     "83baf8d2a4",
+     "8873889c94",
+     "89fc98d323",
+     "8a0e3eed92",
+     "8a5b99df55",
+     "96347808be",
+     "974d5ba9b0",
+     "99407ccaaf",
+     "99d78e4a89",
+     "9b61a78ee4",
+     "9cdf2a66c8",
+     "a267048e6c",
+     "a7553e1980",
+     "a9d559e082",
+     "a9f728050a",
+     "ac1338c0db",
+     "ad9929ec01",
+     "b651ba17e5",
+     "bd15296d84",
+     "c61be89444",
+     "ccf1a2f60c",
+     "d4397a08db",
+     "d4486f7237",
+     "d6fc595a89",
+     "d739a2f216",
+     "d7de3487b6",
+     "d91eef9e57",
+     "daed43f482",
+     "dafa6045ac",
+     "dc32321947",
+     "de203d81ff",
+     "def04e76ac",
+     "e4a9a393f9",
+     "ea0d6f778a",
+     "eea84b84b6",
+     "ef9c6b1d16",
+     "f0cf0ac4ce",
+     "f45f191932",
+     "f783f5d770"
+    ]
+   },
+   "callers": 3
+  }
+ ],
+ "measured": {
+  "frames": 6001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 1541,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "r",
+   "6": "rwx"
+  },
+  "attr_writes": 26404,
+  "pace": {
+   "busy": 15,
+   "halt": 1526
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 47493": 1059,
+   "halt 34455": 280,
+   "halt 54043": 100,
+   "halt 44194": 33,
+   "halt 33500": 33,
+   "halt 7997": 20
+  },
+  "wait_gaps": {
+   "1": 430,
+   "4": 226,
+   "5": 830,
+   "6": 2,
+   "9": 1,
+   "10": 2,
+   "11": 1,
+   "12": 17,
+   "13": 10,
+   "14": 2,
+   "16": 1,
+   "24": 1,
+   "25": 1,
+   "35": 1
+  },
+  "tape": {
+   "ula_reads": 8652,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 96,
+   "over": 4544223,
+   "rmw": 23960
+  },
+  "xor_pcs": {},
+  "play_runs": 1,
+  "see": {
+   "45546": {
+    "kind": "orand",
+    "draws": 3306,
+    "inverts": 0,
+    "keeps": 0,
+    "clears": 3509,
+    "painted": 0,
+    "taken": 972,
+    "inks": {
+     "0": 972
+    },
+    "in_play": 0
+   },
+   "44428": {
+    "kind": "orand",
+    "draws": 3139,
+    "inverts": 0,
+    "keeps": 454,
+    "clears": 2875,
+    "painted": 0,
+    "taken": 1545,
+    "inks": {
+     "0": 1545
+    },
+    "in_play": 0
+   },
+   "33515": {
+    "kind": "orand",
+    "draws": 1072,
+    "inverts": 0,
+    "keeps": 0,
+    "clears": 160,
+    "painted": 0,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   },
+   "35157": {
+    "kind": "orand",
+    "draws": 11,
+    "inverts": 0,
+    "keeps": 1,
+    "clears": 11,
+    "painted": 11,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   },
+   "35163": {
+    "kind": "orand",
+    "draws": 11,
+    "inverts": 0,
+    "keeps": 1,
+    "clears": 11,
+    "painted": 11,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   },
+   "35139": {
+    "kind": "orand",
+    "draws": 6,
+    "inverts": 0,
+    "keeps": 1,
+    "clears": 11,
+    "painted": 6,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   },
+   "35145": {
+    "kind": "orand",
+    "draws": 6,
+    "inverts": 0,
+    "keeps": 6,
+    "clears": 6,
+    "painted": 6,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   },
+   "35151": {
+    "kind": "orand",
+    "draws": 6,
+    "inverts": 0,
+    "keeps": 1,
+    "clears": 11,
+    "painted": 6,
+    "taken": 0,
+    "inks": {},
+    "in_play": 0
+   }
+  },
+  "copies": {
+   "computed": 29456,
+   "fresh": 1598291,
+   "scroll": 101154,
+   "static": 168305,
+   "zero": 2671073
+  },
+  "fresh_pcs": {
+   "48496": 47665,
+   "48520": 47392,
+   "48472": 47203,
+   "48448": 46457,
+   "48403": 43763,
+   "48375": 43235,
+   "48347": 43226,
+   "48319": 43032
+  },
+  "same_source": {
+   "written": 1676169
+  },
+  "screen_reads": {
+   "attr copy": 768,
+   "attr draw": 5344,
+   "attr open": 64,
+   "pixel copy": 21329,
+   "pixel draw": 160953,
+   "pixel logic": 35,
+   "pixel other": 23985
+  },
+  "screen_read_pcs": {
+   "attr open 7998": 64,
+   "pixel logic 45473": 35
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 1541,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 26404
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 4568279,
+    "fresh": 0.8424,
+    "same": 0.8835
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "copies": 1897206,
+    "same": 0.8835,
+    "fresh": 0.8424
+   }
+  }
+ ],
+ "controls": {
+  "schema": 1,
+  "input_types": [
+   {
+    "type": "keyboard",
+    "how": "read from the code"
+   }
+  ],
+  "ports_read": [
+   "0x00FE",
+   "0xEFFE",
+   "0xF7FE"
+  ],
+  "start": {
+   "sequence": [
+    "Y"
+   ],
+   "how": "seen to respond"
+  },
+  "keys": [
+   {
+    "key": "0",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "9",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "8",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "7",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "6",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "1",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "2",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "3",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "4",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   },
+   {
+    "key": "5",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (62 attribute cells changed)"
+   }
+  ]
+ },
+ "title": "Power Drift (128K)",
+ "notes": [
+  "Road and scenery stay the game's own screen; later writers are cut out of the vehicles."
+ ]
+}
