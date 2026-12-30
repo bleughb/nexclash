@@ -2,7 +2,7 @@
 
     python -m nexclash.enduro_racer TAPE.z80 OUT.nex [--option NAME ...]     the state after the tape (tap2sna.py) -> a .nex
     python -m nexclash.enduro_racer --start TAPE.z80 START.z80               the start state nxc.py make --start takes
-    python -m nexclash.enduro_racer --check RECORDING.rzx [--quick FRAMES]   the checks
+    python -m nexclash.enduro_racer --check RECORDING.rzx [--quick FRAMES] [--part I/N]   the checks; part I (from 0) of N of its updates
 
 asm/enduro_racer_hooks.asm says what each hook does, games/enduro_racer.md what was measured. The check runs every update of the recording
 twice from the recorded state, as the game and as patched, and works out for itself what the sprites have to show: each plot by the game's own
@@ -316,7 +316,12 @@ class Plots(object):
         self.at = {S('local.riders.bytes'): lambda: self.figure('r'), S('local.riders.dots'): lambda: self.figure('r'),
                    S('local.player.bytes'): lambda: self.figure('p', not sim.registers[1] & 0x40), S('local.player.dots'): lambda: self.figure('p'),
                    S('local.extras.dots'): lambda: self.figure('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): self.scene,
-                   S('local.text.a'): self.text, S('local.text.b'): self.text}
+                   S('local.text.a'): self.text, S('local.text.b'): self.text,
+                   S('local.stage.call'): self.stage}
+
+    def stage(self):
+        """A new stage is set up between the riders' plots and the copy: the game's buffer starts again, what was drawn is never shown."""
+        self.figures, self.scenery, self.texts = [], [], []
 
     def text(self):
         """Characters over the picture: whole cells, on top of everything."""
@@ -691,7 +696,7 @@ def negatives(first, states):
 # ---- the whole recording
 def _slice(work):
     patch, first, states, irq = work
-    tpl, out, lates = Template(patch, first), Counter(), []
+    tpl, out, lates, where = Template(patch, first), Counter(), [], []
     for frame, memory, registers in states:
         try:
             c = update(tpl, memory, registers, seed=frame)
@@ -699,7 +704,8 @@ def _slice(work):
         except ValueError as e:
             c = Counter({'%s!' % e: 1})
         out.update({k: v for k, v in c.items() if k not in ('worst', 'T off, most')})
-    return out, lates
+        where += [(frame, k) for k in c if k.endswith('!')]
+    return out, lates, where
 
 
 JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
@@ -728,13 +734,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0
     """Every update of the recording (of its first `stop` frames) -> (Counter, examples, states)."""
     import multiprocessing
     first, states, frames, lost = recorded(rzx_path, stop, each, part)
-    count, lates = Counter(frames=frames), []
+    count, lates, examples = Counter(frames=frames), [], {}
     if lost:
         count['the recording lost its way: %s!' % lost] += 1
     jobs = [(patch, first, states[i:i + 25], None) for i in range(0, len(states), 25)]
     with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
-        for i, (c, late) in enumerate(pool.imap(_slice, jobs)):
+        for i, (c, late, where) in enumerate(pool.imap(_slice, jobs)):
             count.update(c)
+            for frame, k in where:
+                examples.setdefault(k, []).append(frame)
             lates += late
             if progress:
                 progress(frames * (i + 1) // len(jobs))
@@ -742,7 +750,93 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0
     if lates:
         count['pace: T later than the original, median'] = lates[len(lates) // 2]
         count['pace: most early'], count['pace: most late'] = lates[0], lates[-1]
-    return count, {}, [s[1:] for s in states[::max(1, len(states) // max(1, collect))]][:collect]
+    return count, examples, [s[1:] for s in states[::max(1, len(states) // max(1, collect))]][:collect]
+
+
+UNIT_STATES = 9
+
+
+def spread(states, n=UNIT_STATES):
+    """States for the unit tests: some of every kind the faults need, the first ones that have it, then spread."""
+    m = [x[0] for x in states]
+    text = [i for i, x in enumerate(m) if x[0x7C53] and x[0x7C53] - 1 & 2]       # a lap's end: the game prints over the picture
+    out = text[::max(1, len(text) // 3)][:4]
+    out += [i * (len(states) - 1) // (n - 1) for i in range(n)]
+    return [states[i] for i in list(dict.fromkeys(out))[:n]]
+
+
+def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
+    """The recording, the unit tests, the planted faults. -> True: all as they have to be"""
+    count, examples, states = verify(Patch(), rzx_path, quick, collect=400, each=each, part=part)
+    bad = [k for k in count if k.endswith('!')]
+    say('Verify    : %s (%d frames, %d updates, %d figures, %d pieces of scenery; %d updates with a covered figure, %d with a text over it)' % (
+        'OK' if not bad else 'FAILED', count['frames'], count['updates'], count['figures'], count['pieces of scenery'],
+        count['updates with a covered figure'], count['updates with a text over the picture']))
+    say('Pace      : the first plot to the end of the copy: %+.2f %% over the recording; an update by itself %+d T (median), %+d to %+d' % (
+        100.0 * (count['T patched'] - count['T original']) / max(1, count['T original']), count['pace: T later than the original, median'],
+        count['pace: most early'], count['pace: most late']))
+    for k in bad[:12]:
+        say('  %s %d: frames %s' % (k, count[k], examples.get(k, [])[:8]))
+    first = recorded(rzx_path, 700)[0]
+    use = spread(states)
+    units = unit_tests(Patch(), first, use)
+    worse = [k for k in units if k.endswith('!')]
+    say('Units     : %s (%s)' % ('OK' if not worse else 'FAILED', ', '.join('%s %d' % (k, v) for k, v in sorted(units.items()))))
+    tpl = Template(Patch(), first)
+    a = b = 0
+    for memory, registers in use:
+        _, x, y = in_a_row(tpl, memory, registers, 12, timed=True)
+        a, b = a + x, b + y
+    say('Pace      : %+.3f %% over %d runs of up to 12 updates in a row with the interrupts of a 48K' % (100.0 * (b - a) / a, len(use)))
+    caught = negatives(first, use)
+    missed = [k for k, v in caught.items() if not v]
+    say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught),
+                                                              '; not: ' + ', '.join(missed) if missed else ''))
+    return not (bad or worse or missed) and count['updates'] > 0 and abs(b - a) < 0.005 * a
+
+
+def boot_check(nex, z80, patch):
+    from . import nextboot
+    _, at, n = nextboot.tail_of(str(nex))
+    return sum((nextboot.check(str(nex), str(z80), patch, tail=(at, at + n), nexload=how) for how in (False, True)), [])
+
+
+def auto(a, z80, name, out, say):
+    """The plain .nex, the build, the build in the original's colours; all booted; every recording checked."""
+    import hashlib
+    import json
+    from . import tailplace, z80tonex
+    say('Game      : %s' % name)
+    say('Engine    : enduro_racer (riders, vehicles, player and dust as sprites in colours of their own; the original\'s pace)')
+    at, ok = os.path.join(str(out), name), True
+
+    def told(kind, path, bad):
+        with open(path, 'rb') as f:
+            data = f.read()
+        say('%-10s: %s  %s  boot %s' % (kind, os.path.basename(path), hashlib.md5(data).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        return data, not bad
+    plain = tailplace.PlainAltrom(keep_printer_buffer=True)
+    plain.tail_addr = Patch.tail_addr
+    z80tonex.convert(str(z80), at + '.nex', None, True, quiet=True, patch=plain, keep_printer_buffer=True)
+    ok &= told('Plain', at + '.nex', sum((tailplace.boot_check(at + '.nex', str(z80), plain, nexload=how) for how in (False, True)), []))[1]
+    build(z80, at + '_sprites.nex')
+    base, booted = told('Sprites', at + '_sprites.nex', boot_check(at + '_sprites.nex', z80, Patch()))
+    ok &= booted
+    sets = {}
+    for line in OPTIONS:
+        path = '%s_%s.nex' % (at, line.lower().replace(' ', '_'))
+        build(z80, path, [line])
+        data, booted = told('Colours', path, boot_check(path, z80, Patch([line])))
+        changed = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1
+        ok &= booted and changed == 1
+        say('Colours   : "%s": %s' % (line, 'the build with 1 byte changed' if changed == 1 else 'NOT one byte from the build (%d)' % changed))
+        sets[line] = os.path.basename(path)
+    with open(at + '_outputs.json', 'w') as f:
+        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
+    for r in a.rzx or []:
+        ok &= prove(r, say, getattr(a, 'quick', None))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
 
 
 def main(argv=None):
@@ -751,18 +845,15 @@ def main(argv=None):
     ap.add_argument('out', nargs='?')
     ap.add_argument('--check', metavar='RZX')
     ap.add_argument('--quick', type=int, metavar='FRAMES')
-    ap.add_argument('--each', type=int, default=1)
+    ap.add_argument('--each', type=int, default=1, help='every n-th update only')
     ap.add_argument('--part', default='0/1')
     ap.add_argument('--start', action='store_true', help='write the start state nxc.py make --start takes, not a .nex')
     ap.add_argument('--option', action='append', default=[], choices=sorted(OPTIONS))
     a = ap.parse_args(argv)
     if a.check:
-        count, _, _ = verify(Patch(), a.check, a.quick, each=a.each, part=tuple(int(x) for x in a.part.split('/')))
-        for k, v in sorted(count.items()):
-            print('%-60s %s' % (k, v))
-        bad = [k for k in count if k.endswith('!')]
-        print('Result    : %s' % ('FAILED' if bad else 'PASSED'))
-        return 1 if bad else 0
+        ok = prove(a.check, print, a.quick, a.each, tuple(int(x) for x in a.part.split('/')))
+        print('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+        return 0 if ok else 1
     if not a.out:
         ap.error('a .z80 and an output file, or --check')
     if a.start:
