@@ -47,7 +47,7 @@ Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of
 - New feature: Solid figures over the scenery, no colour clash
 - New feature: Figure outlines (option: none)
 - Joystick: none: the game reads the port itself (0xB3E3 IN A,(0x1F))
-- Pace start: 200-208:0
+- Pace start: 320-330:0; 480-484:0
 - Pace keys: 7,9
 - Pace pass: 0x8A9C
 - Pace loop: 0xAC7A: not measured: the title and score pages wait there for a key (recording: frames 40 to 467 and 80,567 to the end); letters only, no figure moves
