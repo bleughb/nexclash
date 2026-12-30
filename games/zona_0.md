@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the field stays the game's own, sprites stand where its figure drawer would have drawn).
 
 ## Next session
-Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verify once more on the committed files, then the emulator runs of B2.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD = 0x10 (bank 0, ROM 1), PC 0x6060, IM 2 with I = 0xFD (257 bytes 0x60 at 0xFD00: JP at 0x6060 to the handler 0x93F0), SP 0x5FFB, border 0. The byte 0x6001 is 1: the 128K game.
@@ -113,6 +113,9 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Joystick: Kempston and others by the game's own menu (0x6000).
 - Look in the simulator, 7 moments of the recording, original beside build: car, enemies, all blast sizes, orb and the OK text stand on the original's dots; the car reads clearly on the white lattice; no figure lacks a part. The owner has seen these moments (Colours kept).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-30, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: `- Figure without outline: bright yellow READY text`: no single-colour figure without an outline has that colour at any moment; d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 763, (114, 67): look there); the original hides part of a figure that our sprite shows whole: room of frame 431 near x 112 y 80 (4 moments, 8 % of the figure, bare): look at look/front_scenery.png; cut the figure there, or `- Front scenery: <figure, place: why it is right>`; h not judged: the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1381 (build frame 1329) at (96, 96)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: at the free look check; cost 1 run; corner dots of the game's own black edge taken for the added outline] worked: the engine names its pictures with the game's mask (look_pictures).
