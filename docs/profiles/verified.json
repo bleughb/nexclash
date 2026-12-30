@@ -7982,6 +7982,44 @@
     }
    ]
   },
+  "4f104173417f5feeec3b5455caa8c276": {
+   "game": "Lemmings (128K)",
+   "doc": "lemmings.md",
+   "nex": {
+    "plain": "eeab9d400aef782be3e4e4fea6761187",
+    "sprites": "e24928d70e06fb0644cd1cf9b797829c",
+    "nooutline": "ca94004bb40688a42b60c06512eebcac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9972 of the original's speed",
+    "pace": 0.9972,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "lemmings",
+     "game": "Lemmings (128K)",
+     "doc": "lemmings.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "eeab9d400aef782be3e4e4fea6761187",
+      "sprites": "e24928d70e06fb0644cd1cf9b797829c",
+      "nooutline": "ca94004bb40688a42b60c06512eebcac"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9972 of the original's speed",
+      "pace": 0.9972,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",

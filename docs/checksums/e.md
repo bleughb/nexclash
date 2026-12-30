@@ -4,6 +4,7 @@
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
 - Everyone's a Wally (updated) (everyones_a_wally_updated): `everyones_a_wally_updated.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `everyones_a_wally_updated_sprites.nex` 2ea43029d47a2c502c7bc2004182a9e8; verified 2026-12-02
+- El Capitan Trueno (el_capitan_trueno): `el_capitan_trueno.nex` 98601fdb312becae4080932bee59abe5, `el_capitan_trueno_sprites.nex` 180b0d8c98b443094b7f8c5fa6c30fea, `el_capitan_trueno_immortal.nex` 219b0e9c6f5f4db9ac9dec4786848433, `el_capitan_trueno_sword.nex` 3c63eb84a21a1affd05541f3d747bf1a, `el_capitan_trueno_immortal_sword.nex` e387d83e89856aa33623952fdd26df37; verified 2026-12-30
 - Exolon (exolon): `exolon.nex` 275e4063049d4082b4119d1cc31a8f24, `exolon_sprites.nex` abb910dca2ce9e420afc144f2ee1e9cd, `exolon_enhanced.nex` 1f83bf6a30f46a97204bf5c31a4387ad, `exolon_sprites_loading.nex` 713c95ea8401971fe9b920c6c6e78806, `exolon_enhanced_loading.nex` 44a493bee436466df172fa952dce0fbc; verified 2026-12-25 (player unconfirmed)
 - Elite (elite): `elite.nex` 6579c36e3c6e0f670c1eb053902b6f0f, `elite_sprites.nex` 22b5168c47e10ad6eff1fb12cc35ae0b; verified 2026-12-29
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29

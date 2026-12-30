@@ -92,6 +92,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Dustin (1987)(Dinamic)(ES) | not yet | Beta | Dec 2026 |
 | Dynamite Dan (1985)(Mirrorsoft) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dynamite%20Dan%20%281985%29%28Mirrorsoft%29/Dynamite%20Dan%20%281985%29%28Mirrorsoft%29.nxc) | Bronze | Nov 2026 |
 | Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (1986)(Mirrorsoft) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Dynamite%20Dan%20II%20-%20Dr.%20Blitzen%20and%20the%20Islands%20of%20Arcanum%20%281986%29%28Mirrorsoft%29/Dynamite%20Dan%20II%20-%20Dr.%20Blitzen%20and%20the%20Islands%20of%20Arcanum%20%281986%29%28Mirrorsoft%29.nxc) | Bronze | Nov 2026 |
+| El Capitan Trueno | not yet | - | Dec 2026 |
 | Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Bronze | Dec 2026 |
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
@@ -169,6 +170,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Kosmos (1989)(Atlantis Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Kosmos%20%281989%29%28Atlantis%20Software%29/Kosmos%20%281989%29%28Atlantis%20Software%29.nxc) | Bronze | Nov 2026 |
 | Krakout (1987)(Gremlin Graphics) | not yet | Bronze | Dec 2026 |
 | Laser Squad (1988)(Target Games) | not yet | Beta | Dec 2026 |
+| Lemmings (128K) | not yet | Beta | Dec 2026 |
 | Lightforce (1986)(Faster Than Light) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Light%20Force%20%281986%29%28Faster%20Than%20Light%29/Light%20Force.nxc) | Beta | Dec 2026 |
 | Lode Runner (1984)(Software Projects)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29/Lode%20Runner%20%281984%29%28Software%20Projects%29%28128K%29.nxc) | Beta | Oct 2026 |
 | Lunar Jetman (1983)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Lunar%20Jetman%20%281983%29%28Ultimate%20Play%20The%20Game%29/Lunar%20Jetman%20%281983%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
