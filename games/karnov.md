@@ -3,7 +3,8 @@
 Techniques: `patch.ink-rectangle-sprites`, `optimise.pattern-cache`
 
 ## Next session
-Version 1.1, 2026-12-24: plays on a Next (1.0 hung there), the title is whole, no figure outlives its picture, Karnov is dark white in every pose, the speed is the original's. Open: a play on a board; the scope is the snapshot's level (forest, house, castle wall): later levels load from tape.
+Stage: 1.2 built, short check passed; the whole recording, the speed of this build and pictures on emulators are open.
+Version 1.2, 2026-12-30: Karnov in the game's own colours, bright yellow with bright red trousers; every figure with a whole 1-pixel outline, open gaps between limbs, a solid inside; the pictures are made at start-up from the player's own copy. (1.1: plays on a Next, where 1.0 hung.) Scope: the snapshot's level (forest, house, castle wall): later levels load from tape.
 
 ## Snapshot and start (0b)
 48K, PC 0x87F0 in RAM (game running, not a loader snapshot), IM 1, DI, I 0x3F, SP 0x6E2A, border 0, no inspect warning. Plain game.nex boots in the simulated check (tail at 0x6DCA); the printer buffer 0x5B00-0x5BFF is read before written, so the tail cannot go there and the build needs keep_printer_buffer or another tail address.
@@ -35,7 +36,7 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - Rejected: patch.attribute-shadow: only the hit flash reads the figures' colour map. Rejected: patch.xor-shadow, patch.xor-overlay-keep-ula: a cell composer, no XOR. Rejected: patch.isr-deferral: the interrupt routine is the ROM's.
 - Blitter evaluation: CPU at 28 MHz: a pass sends 0.2 pictures of 256 bytes in the mean, and they are sent in time the original spends drawing (docs/DDMA.md).
 
-## Design (1.1)
+## Design (1.1; colours and pictures: 1.2 below)
 - Hooks: 0x9ED6 (plot loop begins: list cleared), 0x9FB3 (inside the plotter, after the game's own mirror and x clip: the figure's chunks are noted), 0x863B (the frame wait after a plot loop: pictures into pattern slots no sprite on show uses, the sprites' five bytes into a table), 0x8706 (the copier steps to the last third: the table goes to the sprites), 0x82CE (the screen wipe).
 - The copier's order: 14 rows of cells, all colour cells, 5 rows. It comes to 0x8706 with A = 0x50 at the same time in every pass, 6 lines before the display and 22 before the play window (13,129 T after the interrupt, 127 passes timed with contention). The table takes 190 T + 28 T a sprite there, 1,120 T at most.
 - A figure is keyed by the stream pointer the frame lookup returns, not by type and frame: the game rewrites the entry of type 4 frame 1 (six streams in the recording).
@@ -45,12 +46,12 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - Default 1: met: one call (0x9EE5) for all 48 records; every figure of the recording is noted, none falls back to the plotter
 - Default 2: met: the hooks write no byte of the display or its colours; the game's copier and its own text code do, as they were
 - Default 3: met: sprites are numbered in the order of the plot loop, a later figure in front, as the game paints
-- Default 4: met: a table by figure type, one colour each; the verify fails on a second one
+- Default 4: met: Karnov by the cells of his own streams, every other figure one colour a type; the verify fails on another
 - Default 5: not covered: the owner's rule of 2026-12-23 replaces it: figures stay exactly as long as the original shows them, and go with the wipe at 0x82CE
-- Player colour: dark white
+- Player colour: game ink 6, bright 1: his streams set his colour cells themselves: bright yellow (06, 46) for the body, bright red (42) for the trousers; taken from them when the pictures are made, never from the screen. In every pose the split is at the belt
 - Player figure: record 0x5DA0, types 0 to 7
-- Figure colours: fixed: one a type: the colour most of its pixels have in the game's own streams (red fire, green birds, swordsmen and boss, white statue and ostrich rider, yellow discs, ladder, bursts and archer, cyan K and boomerang). A burst (24) is a figure of its own.
-- Figure outline: mask: 1 pixel, black, above, below, left and right of the body; the body is the game's own mask without its wide black surround and the box round items. A line that would lie outside the figure's 16 x 16 chunks is left out (figures that touch their cells' edge). The menu line `No figure outlines` gives the build without it.
+- Figure colours: fixed: Karnov two (above), the others one a type: the colour most of its pixels have in the game's own streams (red fire, green birds, swordsmen and boss, white statue and ostrich rider, yellow discs, ladder, bursts and archer, cyan K and boomerang). A burst (24) is a figure of its own.
+- Figure outline: 1 pixel, black, above, below, left and right: the play area's main colour is black. The menu line `No figure outlines` gives the build without it.
 - NXC options: `No figure outlines`: only the pictures' pages differ, no place and no time.
 - Attribute squares: none: the figures' colour cells are never written.
 - Items: sprites, as all records.
@@ -59,6 +60,16 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - Pace start: 20-24:P
 - Pace keys: P,O
 - Pace pass: 0x9ED6
+
+## 1.2 (2026-12-30)
+- Picture rule (`figure_picture`, the same in steps in `startup_recipe`): the stream's drawn dots; black beside each of them; what the black encloses is solid. The game's own mask is no longer used: it left black areas under blades, between legs and round items.
+- By eye, all 69 pictures enlarged on a patterned floor: 17 pictures have gaps opened (`GAPS`: legs, blade and body, neck and reins, wings, lightning), 4 keep black their drawing does not enclose (`KEPT`: two flasks, the crackle he appears in). Kept solid: the middle of the bursts, the inside of the lizard's wing, the holes of the ladder.
+- Own black on dark ground: lines of 1 or 2 pixels inside figures, and flasks and bursts with a light rim: readable as they are, no dark shade.
+- Palette: an offset a colour: entry 1 the figure's own, the others alike in all: 2 inside, 3 outline (both black), 4 bright red (trousers), 5 bright cyan and 6 bright white (lightning), 7 to 15 free: 9 entries for painting. No hook writes the palette after the start.
+- Room: a figure's chunks begin up to 15 pixels left of and above its cells, two bytes in its entry, where they are fewest: 254 distinct chunks (288 in 1.1), the outline never cut.
+- Pictures at start-up: 13.8 KB of steps, 2.0 s before the game starts (aim 1 s, limit 3 s); no picture is in the .nex. startauto.py did not work it out (it stops on a picture with no found read), so the recipe is the engine's own: every address is known from the stream.
+- Paint file: outline taken off as data gives the option's pictures; a painted build keeps its recipe.
+- New feature: Karnov in his own yellow and red, all figures solid
 
 ## Events
 - Hide 0x82CE: the original keeps its figures +0 frames (keys to the title and four lost lives): the one wipe every picture goes with (title, new life, new level, tape pages). It is done in six parts; the figures of a third of the display go when half its lines are black. In the original they go line by line in the same frames.
@@ -69,6 +80,12 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - 1.1, the moment the sprites change: from the copier's return to a step inside it (0x8706). Why: after the return, whatever stands above line 132 came a frame late. Earlier sign: the copier was timed without contended memory.
 - 1.1, what takes figures away: from a flag seen at the frame wait to the wipe routine itself (0x82CE). Why: title and black page never wait there. Earlier sign: neither page is in the recording.
 - 1.1, colour: from the picture's size to the record's type. Why: Karnov changed colour with his pose. Earlier sign: colours were judged from single pictures.
+
+## Results (1.2)
+- Build b24c46e6. Short check, the recording's first 4,500 frames: IDENTICAL: 1,230 passes, 5,828 figures as 13,603 chunks, 663,924 drawn and 624,669 black pixels, Karnov 1,230 times and always in his own two colours, 30 sprites and 20 pictures a pass at most; no wipe lies in these frames (30 unit cases have it); 8,030 edge cases, 16 of 16 planted faults caught
+- Run on this build: the whole recording, no difference; JNext (48 moments beside the plain build) and OverSpec: plays, colours and gaps as designed.
+- Speed: 0.9955 of the original's in play (worst third 0.9917); 1.000 over 453 updates that each start from the same state. A free-running pair shows one stretch at 0.85: by then the two runs are in different scenes.
+- One torn frame at each scroll step (dots new, colours old) is the original's own: left for a later version.
 
 ## Results (1.1)
 - Verify, whole recording, the Next's ROM set: IDENTICAL: 10,287 frames, 2,716 passes, 15,935 plots (12,590 figures as 37,798 chunks, 3,345 off the screen), 1,388,947 ink and 1,409,331 black pixels, Karnov 2,716 times and always dark white, 4 wipes, 34 sprites and 26 pictures a pass at most; 13 negative controls caught, one of them a figure in two colours
@@ -84,6 +101,10 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - A trial build between the two played and failed an independent run: figures stayed on the title and on the black page of a lost life; the title's lower-case letters were gone; Karnov yellow, green or orange by the size of his pose; worst 1,000 frames of the recording 0.942. Cured, below.
 
 ## Lessons
+- [local: one colour a figure where the game gives two] failed: 1.1 made Karnov dark white by a default rule, though his streams carry their colours. worked: read the colour words of the player's own data first; the split needs no hook
+- [local: a check that asked for an outline beside the window] failed: 36 edge cases: a figure wholly beside the window is left by the plotter at once, but its outline would reach one pixel in, and the check wanted that pixel. The build was right. 1.1 never showed it: its outline stopped at the figure's cells. worked: the truth has the plotter's horizontal test too; new cases for every figure just gone and one cell left at the left edge
+- [local: planted faults caught by luck] failed: three were missed once the number of pictures changed: the random lists drew another sequence, and the one before the wipe was empty. worked: every length in each eight rounds, never empty before a wipe, and a figure that stands while others change. Warning sign: a fault is caught or not by a number that has nothing to do with it
+- [local: this game's mask is a blit box, not the body] failed: a compiled figure's mask is made for a blit, not for a shape: blades, legs and items stood in black patches. worked: the shape from the drawing alone, gaps chosen by eye
 - [kb lesson.start-and-interrupt-on-the-nexts-own-rom: a page of the build in slot 1 while the ROM's interrupt runs] failed: the released default build hung on a Next. worked: Sinclair's ROM under the page that stays in slot 1; the ROM paths check with the Next's ROM names the fault, with Sinclair's it cannot
 - [kb lesson.survey-frames-are-where-it-stopped: another game met the same stop point] process: the stage-0 notes said 5,001 frames and rec.rzx covers 10,287; the whole-recording survey is the one to use.
 - [kb lesson.figure-colour-cells-read-back-as-map: counter-case with provenance probe] worked: checked reader and writer sites of every map before choosing a class; the figure attribute map is read only by the hit-flash routine, so no shadow is needed.
@@ -105,6 +126,9 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - [local: a verify that listens at an LDIR] failed: the first whole run reported 24,572 wipes for 4: the block copy comes back to its own address for every byte, and only the recording's end has one. worked: one event a copy (BC one less than at the last visit is the same copy).
 
 ## Friction
+- retries: [local: the two lessons on checks above] 1.2: 2 counted checks failed, both by the check, not the build
+- environment: [none: no environment fault in 1.2]
+- hand-rolled: [local: the start-up recipe, since the automatic one did not work it out]
 - reuse: [local: the shared content cache library and the Majikazo engine as structure model, both reused as they are]
 - retries: [local: the figure pointer table is rewritten by this game at run time] 1 in stage 2: design-change (figures keyed by type and frame, found by the first replay)
 - environment: [none: no environment lesson]
@@ -125,3 +149,5 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - 2026-12-13 stage 2 (engine, hooks, record, full verify stamped): about 3 h, about 200 tool calls, 0 user rounds, 1 retry (design-change).
 - 2026-12-24 the sprite build 1.0 found broken on NextZXOS (it hangs at the start); a trial repair failed an independent run on an emulator.
 - 2026-12-24 version 1.1: wipe hook, commit inside the copier, colours by type, body and outline, time given back; about 60 tool calls.
+- 2026-12-26 version 1.2 begun: own colours, whole outlines, palette entries for body, inside and outline; stopped after two failed checks.
+- 2026-12-30 version 1.2: both faults found in the checks and cured, gaps opened by eye, pictures made at start-up; short check passed.
