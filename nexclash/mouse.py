@@ -320,9 +320,12 @@ def _amx_edits(mem, opt):
     return out, code
 
 
-def apply(banks, is128, port7ffd, opt):
+ROM_FREE = (0x386E, 0x3D00)     # the 48K ROM's unused bytes, all FF: no program can write there
+
+
+def apply(banks, is128, port7ffd, opt, rom=None):
     """The option written into {bank: 16K}: the changed banks are new bytes objects. ValueError: a byte is not what the notes say, or the place for
-    the hooks is not zero. -> [(lo, hi)] the ranges changed (the hooks, their RAM, the sites or the switched bytes)."""
+    the hooks is not zero. rom: the build's own copy of the ROM's 0x2000-0x3FFF (a bytearray), which takes amx hooks with an `org` there. -> [(lo, hi)] the ranges changed (the hooks, their RAM, the sites or the switched bytes)."""
     class Snap(object):
         pass
     snap = Snap()
@@ -345,6 +348,13 @@ def apply(banks, is128, port7ffd, opt):
         for i, (lo, hi) in enumerate(spans):
             if any(lo < h2 and l2 < hi for l2, h2 in spans[i + 1:]):
                 raise ValueError('%04X-%04X: sites, hooks and their RAM overlap' % (lo, hi - 1))
+        if opt.org < 0x4000:
+            lo, hi = places.pop(0)
+            if rom is None or is128:
+                raise ValueError('%04X: hooks in the ROM only in a 48K program made with `build`' % lo)
+            if lo < ROM_FREE[0] or hi > ROM_FREE[1] or set(rom[lo - 0x2000:hi - 0x2000]) != {0xFF}:
+                raise ValueError('%04X-%04X is not free (FF) in the build\'s ROM' % (lo, hi - 1))
+            rom[lo - 0x2000:hi - 0x2000] = code
         for lo, hi in places:
             if lo < 0x4000 or hi > end or any(mem[lo:hi]):
                 raise ValueError('%04X-%04X is not free RAM (zero) in the build' % (lo, hi - 1))
@@ -379,7 +389,7 @@ def apply(banks, is128, port7ffd, opt):
     return done
 
 
-def boot_lost(nex, spans, banks, is128, pc):
+def boot_lost(nex, spans, banks, is128, pc, rom=None):
     """The .nex booted as the Next's loader leaves memory (it writes over 0x5B00-0x5BFF; the start-up code puts its own tail somewhere): the
     option's bytes that are not there when the game starts -> [address]."""
     import os
@@ -392,7 +402,7 @@ def boot_lost(nex, spans, banks, is128, pc):
         st = nextboot.boot(path, nextboot.own_start(path, pc), nexload=True, after=nextboot._tail_addr(path))
     finally:
         os.remove(path)
-    want = [0] * 0x4000 + list(banks[5]) + list(banks[2]) + ([] if is128 else list(banks[0]))
+    want = (list(rom) if rom else [0] * 0x4000) + list(banks[5]) + list(banks[2]) + ([] if is128 else list(banks[0]))
     return [a for lo, hi in spans for a in range(lo, hi) if a < len(want) and st['mem'][a] != want[a]]
 
 
@@ -454,24 +464,26 @@ def build(z80, out, opt):
     """A program with no engine here (an art program): its plain conversion with the option always on, written to `out`."""
     from . import z80tonex as zt
     snap = zt.Z80Snapshot(z80)
-    port, spans = snap.port7ffd if snap.is128 else 0, []
-    want = dict(snap.banks)
-    spans = apply(want, snap.is128, port, opt)                                          # refused before anything is written
+    port = snap.port7ffd if snap.is128 else 0
     patch = zt.plain_patch(snap, None, True)                                            # True: the loader leaves its own bytes at 0x5B00-0x5BFF
     if patch is None:                                                                   # the machine's own ROMs: a program of this age calls them
         from .tailplace import Plain128, PlainAltrom
         patch = Plain128(True) if snap.is128 else PlainAltrom(True)
         patch.tail_addr = None
+    want, rom = dict(snap.banks), None if snap.is128 else bytearray(patch.page)
+    spans = apply(want, snap.is128, port, opt, rom)                                     # refused before anything is written
+    if rom is not None and bytes(rom) != patch.page:
+        patch.page, patch.altrom = bytes(rom), (0x2000, 0x4000)
     plain = patch.apply
 
     def both(s):                                                                        # in the snapshot, before the conversion keeps its bytes
         plain(s)
-        apply(s.banks, s.is128, port, opt)
+        apply(s.banks, s.is128, port, opt, None if s.is128 else bytearray(b'\xFF' * 0x2000))
     patch.apply = both
     zt.convert(z80, out, quiet=True, patch=patch, keep_printer_buffer=True)
     with open(out, 'rb') as h:
         data = h.read()
-    lost = boot_lost(data, spans, want, snap.is128, snap.pc)
+    lost = boot_lost(data, spans, want, snap.is128, snap.pc, bytes(0x2000) + bytes(rom) if rom is not None else None)
     if lost:
         import os
         os.remove(out)
@@ -560,13 +572,15 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
         watch = dict(watch, y=watch['up'])
     s = load_snapshot(path)
     banks = dict(s.banks)
-    apply(banks, s.is128, s.port7ffd if s.is128 else 0, opt)
     mo, mp = Machine(path), Machine(path)
+    rom = None if s.is128 else bytearray(mp.sim.memory[0x2000:0x4000])
+    apply(banks, s.is128, s.port7ffd if s.is128 else 0, opt, rom)
     for m, src in ((mp, banks),):
         if m.is128:
             for b in range(8):
                 m.sim.memory.banks[b][:] = list(src[b])
         else:
+            m.sim.memory[0x2000:0x4000] = list(rom)
             m.sim.memory[0x4000:0x10000] = list(src[5]) + list(src[2]) + list(src[0])
         for a, v in pokes:
             m.sim.memory[a] = v
@@ -712,6 +726,18 @@ def _amx_selfcheck():
     refuses('RAM inside the hooks', AMX.replace('b100', 'b010'))
     refuses('no buttons', x8140='0000')
     refuses('a button read left out', x8160='DBDF')
+    in_rom, rom = parse(re.sub('org [0-9a-f]{4}', 'org 3b10', AMX.lower())), bytearray(b'\xFF' * 0x2000)
+    banks = program()
+    apply(banks, False, 0, in_rom, rom)
+    if rom[0x1B0F:0x1B11] == b'\xFF\xFF' or _w(0x3B10) not in banks[2] + banks[5] + banks[0]:
+        bad.append('mouse amx: hooks in the ROM are not there, or not reached')
+    refuses('hooks in the ROM without a ROM of its own', in_rom.text)
+    for what, text, r in (('a used place in the ROM', in_rom.text, bytearray(0x2000)), ('the ROM below its free bytes', in_rom.text.replace('org 3b10', 'org 3000'), rom)):
+        try:
+            apply(program(), False, 0, parse(text), r)
+            bad.append('mouse amx: %s was taken' % what)
+        except ValueError:
+            pass
     return bad
 
 

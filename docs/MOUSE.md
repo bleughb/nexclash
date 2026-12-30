@@ -79,14 +79,15 @@ The AMX mouse is another machine: a Z80 PIO that interrupts the Spectrum at each
 drivers all have the same shape, so one route serves them: each frame, a hook on the frame's own interrupt reads the Next's counters and
 runs the program's own step routine once a count. Its speed setting, walls and menus work as they did.
 
-    - Mouse: amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 5B38; ram 8705: evidence
+    - Mouse: amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 3B10; ram 8705: evidence
 
 - `x`, `y`: the step routines (`IN A,(1F)` and `IN A,(3F)` near their start). `tick`: what the vector at xxFF runs. `python -m nexclash.mouse look`
   finds the driver; read it with a disassembler.
 - `buttons`: every `IN A,(DF)`, with commas. One left out reads some mouse port by chance, so it is refused.
 - `init`: the routine that sets the PIO and IM 2, for a snapshot taken after the program's own start of it.
 - `set`: the bytes that choose the AMX mouse and its speed. A speed of 0 can hang the program (it divides by it).
-- `org` (about 150 bytes), `ram` (4 bytes): free RAM. `limit N`: the most steps a frame (default 40 hex); the rest of a faster move is dropped.
+- `org` (about 150 bytes): best 3B10, unused bytes of the ROM copy that `build` puts in a 48K program; else free RAM. `ram` (4 bytes): free RAM.
+  Zero bytes are not proof of free RAM: these programs build tape headers and print or cut pictures through 0x5B00-0x5BFF, which looks empty. `limit N`: the most steps a frame (default 40 hex); the rest of a faster move is dropped.
 - Which of the port's three button bits is left, middle or right is not proven (`BUTTON_AMX`); the programs below take any button.
 
 A program with no engine here is built from its snapshot, the mouse always on:
@@ -98,9 +99,9 @@ It keeps the machine's own ROMs, which these programs call, and is booted once a
 
 | Program | Line (after `- Mouse: `) | Seen in an emulator with a Next mouse |
 |---|---|---|
-| OCP Art Studio (48K) | `amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 5B38; ram 8705` | menus, pen, drawing |
+| OCP Art Studio (48K) | `amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 3B10; ram 8705` | menus, pen, drawing |
 | Advanced Art Studio (128K) | `switch 87FF:02>05,87F9:00>01` (its own Kempston choice) | menus, pen, drawing |
-| AMX Art (48K) | `amx x 82E7 y 8302 tick 8315 buttons 83BF,83CD,83DB; org 5B04; ram 5BE0` | pointer; its pull-down menu in the simulator |
+| AMX Art (48K) | `amx x 82E7 y 8302 tick 8315 buttons 83BF,83CD,83DB; org 3B10; ram 6200` | pointer; its pull-down menu in the simulator |
 
 These are for one snapshot of each; check the bytes of another (the module refuses what does not match). Saving pictures is not part of
 this: the programs still save to tape or Microdrive.
