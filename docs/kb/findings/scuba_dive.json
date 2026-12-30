@@ -1,0 +1,71 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "removing colour store / shadow screen would change game reads (scuba, sir_lancelot)",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L102",
+   "cause": "readers not counted first",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "pictures change per level / at run time / composed in memory / run pointer vs current (denizen, la_espada, elevator, scuba)",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L87",
+   "cause": "pictures taken as fixed from snapshot",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "cheaper silhouette; graphics in hook's slot; hide cases hung 15 min; cache reuse 5% (mikie, monty, scuba)",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L94",
+   "cause": "design assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look item h/c false filled-gap between two touching figures",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L100",
+   "cause": "look judges joined figures",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "40 cells: frame ends inside slow plotter",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L98",
+   "cause": "visible check at frame edge",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "window 1800 T too long: own hook code inside scaled window",
+   "state": "counted",
+   "evidence": "games/scuba_dive.md Lessons L88",
+   "cause": "pace formula",
+   "despite": "none"
+  }
+ ]
+}

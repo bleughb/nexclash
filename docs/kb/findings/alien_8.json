@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/alien_8.md Friction L157",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "v25 replay stopped on harness hook-count gate",
+   "state": "counted",
+   "evidence": "games/alien_8.md Friction L155",
+   "cause": "harness fault",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "INPUT-WRONG",
+   "what": "snapshot carries a patch (RET at A8F7)",
+   "state": "counted",
+   "evidence": "games/alien_8.md Lessons L148",
+   "cause": "notes never named it",
+   "despite": "none"
+  }
+ ]
+}

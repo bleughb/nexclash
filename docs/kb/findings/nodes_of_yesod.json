@@ -1,0 +1,53 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-05",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.5",
+   "stage": "released",
+   "what": "player breaks into scrambled pieces during death",
+   "state": "open",
+   "evidence": "games/nodes_of_yesod.md Death-animation follow-up",
+   "cause": "NK (suspected upload/tile position change in progress; not proven)",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1,898 frames show no persistent fault; not reproduced"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "version": "1.6",
+   "stage": "released",
+   "what": "4 of 26 negatives not detected (paint, game over, teleport, clip window)",
+   "state": "counted",
+   "evidence": "games/nodes_of_yesod.md Pace",
+   "cause": "recording does not reach those cases",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "accepted and recorded"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.6",
+   "stage": "released",
+   "what": "update floor did not hold the original speed; replaced by pace windows",
+   "state": "counted",
+   "evidence": "games/nodes_of_yesod.md Pace, v1.6",
+   "cause": "not known yet",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "pace audit came after release"
+   }
+  }
+ ]
+}

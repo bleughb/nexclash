@@ -1,0 +1,19 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "last two objects were noise (before release)",
+   "state": "counted",
+   "evidence": "games/that_sinking_feeling.md Lessons",
+   "cause": "34 patterns ran off an 8K page",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "sprite checks compare x, y, pattern number only"
+   }
+  }
+ ]
+}

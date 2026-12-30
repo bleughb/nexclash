@@ -1,0 +1,37 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-29",
+   "by": "board",
+   "class": "CHECK-GAP-MISSED",
+   "version": "1.2",
+   "stage": "released",
+   "fatal": true,
+   "what": "1.2b: colour clash fix did nothing: 23705 set 1 at load (0x6806) and in snapshot; 1.0-1.2 played in UPDATE all the time",
+   "state": "counted",
+   "evidence": "games/stormbringer.md PLAYER ATTRIBUTE",
+   "cause": "port copied Knight Tyme menu-only data site 0x68A8",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "lockstep compares against the original with the same scenery colours so passed"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-30",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.2",
+   "stage": "released",
+   "what": "white outline removed",
+   "state": "counted",
+   "cause": "design default",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner taste"
+   }
+  }
+ ]
+}

@@ -9,6 +9,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Olli and Lissa III: The Candlelight Adventure (olli_and_lissa_3_edae51d9): `olli_and_lissa_3_edae51d9.nex` 0874e6f7b99169636ff45712446e22f9, `olli_and_lissa_3_edae51d9_sprites.nex` 218557c90c8d85916a0f2ba9a8c00634, `olli_and_lissa_3_edae51d9_enhanced.nex` 71891515a0c57a4affd75afdcbbba799; verified never [edition of olli_and_lissa_3]
 - Olli and Lissa II: Halloween (olli_and_lissa_2): `olli_and_lissa_2.nex` 2713f076427d909706660b204c27e1a1, `olli_and_lissa_2_sprites.nex` 5b710e071b0623cab32e48c8966863f2, `olli_and_lissa_2_enhanced.nex` ae8c4eaa53adf3286c768cc78e4c3347; verified 2026-12-02
 - Olli and Lissa II: Halloween (olli_and_lissa_2_edeee72f): `olli_and_lissa_2_edeee72f.nex` 408700e5abc78122e1509a5a600e89e4, `olli_and_lissa_2_edeee72f_sprites.nex` 03e4c606a99e642265bd79d1079db533, `olli_and_lissa_2_edeee72f_enhanced.nex` 1a38b00f19a91705aabfd5eb2aa3f960; verified never [edition of olli_and_lissa_2]
-- Oddi the Viking (128K) (oddi_the_viking): `oddi_the_viking.nex` e341ebdf8958be1ab9f34996a1c03747, `oddi_the_viking_sprites.nex` 8b509c45644c1acfef51c5a267794fbc; verified never
+- Oddi the Viking (128K) (oddi_the_viking): `oddi_the_viking.nex` e341ebdf8958be1ab9f34996a1c03747, `oddi_the_viking_sprites.nex` 8b509c45644c1acfef51c5a267794fbc; verified 2026-12-30
 - Operation Wolf (128K) (operation_wolf): `operation_wolf.nex` 680ca40bd823ef78bb07c6e233295b2e, `operation_wolf_sprites.nex` ac145e3f23c4eb9d45a44a49f688dd3a; verified 2026-12-27
 <!-- end generated -->

@@ -3353,8 +3353,15 @@ ART_FIRST = 16                          # the art's colours from here (240 at mo
 INK_RGB, RED_RGB, GOLD_RGB, LIGHT_RGB, SHADOW_RGB = (72, 36, 0), (182, 0, 0), (255, 218, 72), (255, 236, 182), (16, 12, 8)
 
 
+_NO_RAQM = []                           # warned once
+
+
 def _ttf(kind):
-    from PIL import ImageFont
+    from PIL import ImageFont, features
+    if not features.check('raqm') and not _NO_RAQM:  # the record's text pages are laid out with Raqm
+        _NO_RAQM.append(1)
+        print('WARNING abadia_del_crimen: Pillow has no Raqm text layout here: the text pages get words a pixel apart and '
+              'every sprite build another MD5 than recorded. Windows: a fribidi-0.dll folder on PATH.', flush=True)
     name, size = SMOOTH[kind]
     d = art_dir()
     for p in ((os.path.join(d, 'fonts', name) if d else ''), os.path.join('/usr/share/fonts/noto', name)):

@@ -1,0 +1,49 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/wheelie.md Lessons L83",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "hook kept page in D across LDIR; lost IX/IY/alt set calling game copier; hooks read own JP operand (kokotoni, turbo, wheelie)",
+   "state": "counted",
+   "evidence": "games/wheelie.md Lessons L81",
+   "cause": "register/operand assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "what": "boot check mismatch: start tail, keep_printer_buffer, loader bytes at 0x5B00, 202 live bytes (kinetik, nether, sai_combat, wheelie)",
+   "state": "counted",
+   "evidence": "games/wheelie.md Lessons L82",
+   "cause": "converter default tail/printer buffer",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "mistyped start-key schedule; check timed out at 540 s",
+   "state": "counted",
+   "evidence": "games/wheelie.md Friction L94",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

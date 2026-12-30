@@ -9,6 +9,8 @@ tape still holds after this point (later levels, a second side) is not in it, an
 - key probe a still screen with no key read by the program's own code, or a PC in the ROM, may still be a wait: many
             programs let the ROM read the keyboard and watch the system variables. A copy of the state gets one key press
             (answers_key()); a screen that changes proves the wait, and the snapshot written is the one before the press.
+- USR 0     a 128K load that ends without a game is tried once more the way a player starts such a tape with USR 0: the 48K BASIC on a
+            128K whose banks stay free. The 128 BASIC keeps its paging routines at 0x5B00-0x5BFF; a loader that writes there resets it.
 - machine   by content and outcome, never by file name: the TZX hardware-information block (0x33) sets the order, else
             48K then 128K; the best outcome of the tried machines wins. --machine 48|128 tries only that one.
 - watch     a per-frame watcher inside the same simulation decides when loading is over, from evidence only: tape position,
@@ -86,6 +88,8 @@ PAUSE_LO, PAUSE_HI = 0x1F3A, 0x1F55         # ROM PAUSE (HALT loop)
 KSCAN_LO, KSCAN_HI = 0x028E, 0x02BF         # ROM KEY-SCAN
 KEY = 'ENTER'                               # the one key pressed when a key is waited for (recorded in the sidecar)
 MAX_PRESSES = 3
+RESET = '\xa9 1982 Sinclair Research Ltd'     # the 48K ROM's screen after a reset
+USR0 = 0x10                                 # the paging port after USR 0 in 128 BASIC: the 48K BASIC, bank 0, not locked
 WALL_CAP_S = 150                            # wall-clock cap per attempt
 TIME_CAP_S = 300                            # wall-clock cap for the whole command (--time-cap): no new attempt after it
 TAPE_EXTS = ('.tap', '.tzx', '.pzx', '.csw', '.wav')   # an output with one of these is refused (it could be a tape)
@@ -316,12 +320,14 @@ def check_skoolkit():
                            % (getattr(skoolkit, 'VERSION', '?'), ' (missing %s)' % ', '.join(miss) if miss else ''))
 
 
-def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
-    """Phase 1: tap2sna's simulated LOAD (in process; SkoolKit 10.2's tap2sna internals) -> dict with the watcher."""
+def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES, usr0=False):
+    """Phase 1: tap2sna's simulated LOAD (in process; SkoolKit 10.2's tap2sna internals) -> dict with the watcher. usr0: its 48K
+    start (the ROM's LOAD, no 128 menu) on a 128K's memory, the 48K BASIC paged in and the paging not locked."""
     from skoolkit import tap2sna as T2S
     from skoolkit import loadtracer as LTM
     from skoolkit.config import get_config
     from skoolkit.loadtracer import LoadTracer
+    from skoolkit.pagingtracer import Memory
     from skoolkit.tape import TapeError
     w = Watch(wall_cap, idle)
 
@@ -330,14 +336,24 @@ def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S,
             super().__init__(*a, **k)
             w.tracer = self
 
-    opts = types.SimpleNamespace(sim_load_config=['machine=%s' % machine, 'timeout=%d' % (SIM_CAP_S + 60), 'in-flags=0'],
+        def run(self, border, out7ffd, *a):
+            super().run(border, USR0 if usr0 and not out7ffd else out7ffd, *a)
+
+    def on_128(cls, memory, *a, **k):
+        m = Memory(out7ffd=USR0)
+        for i in range(0x4000, 0x10000):
+            m[i] = memory[i]
+        return old[0](cls, m, *a, **k)
+
+    opts = types.SimpleNamespace(sim_load_config=['machine=%s' % ('48' if usr0 else machine), 'timeout=%d' % (SIM_CAP_S + 60), 'in-flags=0'],
                                  press=['%d:%s' % kv for kv in sorted((presses or {}).items())], tape_analysis=False,
                                  screen=1, start=None, ram_ops=[], reg=[], state=[], sim_load=True)
     T2S._set_sim_load_config(opts)
-    old = (T2S.get_screen, T2S.LoadTracer, T2S.write_line, LTM.write_line, LTM.write)
+    old = (T2S.from_memory, T2S.get_screen, T2S.LoadTracer, T2S.write_line, LTM.write_line, LTM.write)
     log = []
     T2S.get_screen = lambda *a, **k: types.SimpleNamespace(draw=w.draw)
     T2S.LoadTracer = LT
+    T2S.from_memory = on_128 if usr0 else old[0]
     LTM.write_line = T2S.write_line = lambda s: log.append(s)
     LTM.write = lambda s: None
     res = {'machine': machine, 'log': log, 'watch': w}
@@ -356,7 +372,7 @@ def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S,
     except Exception as e:
         res['error'] = '%s: %s' % (type(e).__name__, e)
     finally:
-        T2S.get_screen, T2S.LoadTracer, T2S.write_line, LTM.write_line, LTM.write = old
+        T2S.from_memory, T2S.get_screen, T2S.LoadTracer, T2S.write_line, LTM.write_line, LTM.write = old
         sys.stdout.close()
         sys.stdout = so
     res['seconds'] = round(time.time() - t0, 2)
@@ -653,6 +669,7 @@ GOOD = ('RUNNING', 'RUNNING_BASIC')
 # states in which the first machine did not get a game going: only then may the other machine's result replace it
 FIRST_MACHINE_FAILED = ('LOAD_ERROR', 'LOADER_STOP', 'WAITING_FOR_TAPE', 'STILL_LOADING', 'STUCK_BLANK', 'UNSUPPORTED_BLOCK',
                         'RUNNING_ROM')
+USR0_AFTER = ('LOAD_ERROR', 'LOADER_STOP', 'STUCK_BLANK', 'RUNNING_ROM')          # a 128K load that ended so is tried with USR 0
 RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_BASIC': 8, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'IDLE_STILL': 5, 'LOADER_STOP': 4,
         'WAITING_FOR_TAPE': 3, 'STILL_LOADING': 3, 'STUCK_BLANK': 2, 'LOAD_ERROR': 1, 'UNSUPPORTED_BLOCK': 0}
 ADVICE = {
@@ -742,12 +759,12 @@ def beam_start(att, z1, tape_ended):
                         'saved before its first instruction' % what}
 
 
-def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
+def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES, usr0=False):
     from skoolkit.snapshot import write_snapshot
     from skoolkit.simutils import get_state, PC, IFF, T
-    p1 = run_load(name, data, machine, limit, presses, wall_cap, idle)
+    p1 = run_load(name, data, machine, limit, presses, wall_cap, idle, usr0)
     w = p1['watch']
-    att = {'machine': machine, 'load_frames': w.frames, 'stop': p1.get('stop'), 'error': p1.get('error'),
+    att = {'machine': machine, 'usr0': usr0, 'load_frames': w.frames, 'stop': p1.get('stop'), 'error': p1.get('error'),
            'presses': dict(presses or {}), 'press_block': p1.get('press_block'), 'typed': [], 'gave_up': w.gave_up}
     for k in ('tape_ended', 'custom_loader', 'blocks_on_tape', 'blocks_consumed', 'data_share_read', 'data_read'):
         att[k] = p1.get(k)
@@ -780,7 +797,8 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
         key = answers_key(m, os.path.join(tmpdir, '%s.probe_%s.z80' % (tag, machine)))
         if key:
             cls, det = 'RUNNING', '%s; it waits for a key that the ROM reads for it (the screen changes when %s is pressed)' % (det, key)
-    if p1.get('press_block') and not any(REPORT.search(x) for x in lines):
+    reset = ' '.join(lines).split() == RESET.split()         # nothing but the ROM's own line: the machine started again, no key goes on from there
+    if p1.get('press_block') and not any(REPORT.search(x) for x in lines) and not reset:
         cls, det = 'KEY_WAIT_TAPE_LEFT', 'program waits for a key before block %s of the tape; %s' % (p1['press_block'], det)
     att.update({'class': cls, 'detail': det, 'runon_frames': p2['frames'], 'runon_reason': p2['reason'],
                 'pieces': sum(len(set(m.sim.memory[a + i] for i in range(256))) > 8 for a in range(0x5B00, 0x10000, 256)),
@@ -829,21 +847,22 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S, entry=True)
     os.makedirs(tmpdir, exist_ok=True)
     best, tried, capped = None, [], False
     reason = {'forced': 'forced by --machine', 'content:0x33': 'the hardware block of the tape'}.get(source, 'first machine of the ladder')
-    for mch in order:
-        presses, idle = {}, IDLE_FRAMES
+    routes = [(mch, False) for mch in order]
+    while routes:
+        (mch, usr0), presses, idle = routes.pop(0), {}, IDLE_FRAMES
         while True:
             if best is not None and time.time() > deadline:
                 capped = True
                 break
-            att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())), idle)
-            tried.append([mch, att['class']])
+            att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())), idle, usr0)
+            tried.append([mch + (' USR 0' if usr0 else ''), att['class']])
             if best is None:
                 best = (att, mach)
             else:
                 yes, why = replaces(best[0], att)
                 if yes:
-                    best = (att, mach)
-                    reason = why or reason
+                    was, best = best[0], (att, mach)
+                    reason = 'the 128 BASIC route ended in %s; loaded with USR 0' % was['class'] if usr0 and was['machine'] == mch else why or reason
                 elif att['machine'] != best[0]['machine'] and RANK.get(att['class'], 0) > RANK.get(best[0]['class'], 0):
                     reason = 'kept the %sK attempt (%s is not a failure state)' % (best[0]['machine'], best[0]['class'])
             n = att.get('press_block')
@@ -855,6 +874,8 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S, entry=True)
                 idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
+        if mch == '128' and not usr0 and att['class'] in USR0_AFTER:
+            routes.insert(0, (mch, True))
         if capped or _done(best[0]) and not hollow(best[0]) and not title_128(best[0]):
             break
     for mch in order:
@@ -1239,6 +1260,16 @@ def selfcheck():
         rc, err, wrote, sc, _ = run('b.tap', _tape(busy_poll))          # a 48K tape stays 48K and says why
         if sc is None or sc['machine'] != '48' or [t[0] for t in sc['tried']] != ['48'] or 'first machine' not in sc['machine_reason']:
             bad.append('48K tape: %r' % ((sc and (sc['machine'], sc['tried'], sc['machine_reason'])),))
+        # a 128K loader that writes over the 128 BASIC's paging routines (0x5B00) resets there; with USR 0 it runs, and its banks still page
+        line = b'\xfd32767' + _num(32767) + b':\xef""\xaf:\xef""\xaf:\xf9\xc032768' + _num(32768) + b'\r'
+        line = (10).to_bytes(2, 'big') + len(line).to_bytes(2, 'little') + line
+        banks = bytes.fromhex('01FD7F3E11ED793E553200C03E10ED793A00C0FE5528FE') + CODE       # bank 1 gets 0x55; bank 0 must not have it
+        raw = _tap([(0, _header(0, 'loader', len(line), 10, len(line))), (0xFF, line), (0, _header(3, 'over', 256, 0x5B00, 0x8000)), (0xFF, bytes(256)),
+                    (0, _header(3, 'code', len(banks), 0x8000, 0x8000)), (0xFF, banks)])
+        rc, err, wrote, sc, out = run('usr0.tap', raw, '--machine', '128')
+        if (rc != 0 or sc is None or list(dict.fromkeys(t[0] for t in sc['tried'])) != ['128', '128 USR 0'] or sc['machine'] != '128' or 'USR 0' not in sc['machine_reason']
+                or len(Snapshot.get(out).ram(-1)) != 0x20000):
+            bad.append('128K loader over 0x5B00: rc %s %s' % (rc, sc and (sc['tried'], sc['detail'])))
         a48 = {'class': 'IDLE_STILL', 'machine': '48'}
         rules = [(replaces(a48, {'class': 'RUNNING', 'machine': '128'})[0], False),       # sampling luck: keep the first machine
                  (replaces(dict(a48, **{'class': 'LOADER_STOP'}), {'class': 'RUNNING', 'machine': '128'})[0], True),

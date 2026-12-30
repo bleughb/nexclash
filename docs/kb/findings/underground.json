@@ -1,0 +1,73 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L128",
+   "cause": "short survey window",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L123",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites off at wrong time on room print, fade, menu row, room set-up, redraw, death wipe (fantastic_voyage, quadrax, terramex, tir_na_nog, underground); two passed B2",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L130",
+   "cause": "hide placed from code alone; verify compares pass ends, look 4 stills",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "deferred hide waited for a second half that never came: cue ball 72 frames, taken object 100 frames; verify had an exemption",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L124",
+   "cause": "verify excused the state",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "start-up patterns at 3.5 MHz took 5 frames so key came early; beam waits slowed death scene by 10%",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L125",
+   "cause": "simulator could not show",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "hero dark white because scenery shares colour (hobgoblin 1.0 to 1.1); underground bright white read wrong",
+   "state": "counted",
+   "evidence": "games/underground.md Lessons L121",
+   "cause": "own colour dropped / byte not read",
+   "despite": "none"
+  }
+ ]
+}

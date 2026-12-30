@@ -1,0 +1,131 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "what": "boot check mismatch: start tail, keep_printer_buffer, loader bytes at 0x5B00, 202 live bytes (kinetik, nether, sai_combat, wheelie)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L87",
+   "cause": "converter default tail/printer buffer",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "SPRITE-BUDGET",
+   "what": "static pattern per tile does not fit 128; 52 cells a page too few (la_espada, nether)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L103",
+   "cause": "no census first",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L88",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "pacerun crashed on hex syms without 0x (dun_darach, nether_earth; 1 counted check)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Friction L108",
+   "cause": "pacerun parsing",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "colour count lost data row",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L92",
+   "cause": "only unit cases saw it, not recording",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "copy-speed rule counted uploads",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L104",
+   "cause": "verifier rule",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "cell page at slot 3 hid robot graphics",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L102",
+   "cause": "slot choice",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "wait/pace targets from assumed contention, line rounding, interrupt-counted passes, simulator free time (brian, hobgoblin, nether, nosferatu, robocop_2)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L94",
+   "cause": "timing taken from simulator or estimate, not measured in emulator",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "neg_ labels end the local-label scope (batty, nether_earth, saboteur)",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Lessons L98",
+   "cause": "sjasmplus scope",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "pacerun line 0 was the frame interrupt, not first ULA row",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Friction L110",
+   "cause": "48K interrupt at line 248",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "0.947: 11 frames a loop for 10 in busy scenes",
+   "state": "counted",
+   "evidence": "games/nether_earth.md Build (B1)",
+   "cause": "upload window with interrupts off lost one of the counted interrupts",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "simulator read 1.00; 1.0 passed on it"
+   }
+  }
+ ]
+}

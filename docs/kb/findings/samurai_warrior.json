@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "a colour of its own gave it away before it fell; seen on the emulator. Sign: a figure that the original hides in its scenery on purpose. It keeps the scenery's colour.",
+   "state": "counted",
+   "evidence": "games/samurai_warrior.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "at a hat's top and a sword's far side the pictures' own white ring is missing, and the look called the black line there a second outline colour. The ring is closed there now.",
+   "state": "counted",
+   "evidence": "games/samurai_warrior.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "\"no figure pixel is read\" was nearly written down; the second run differed in one byte from frame 29,433 on, a figure's store past the edge of the buffer into the ground height. Cost: 20 minutes. Sign: two looks of 1,351 with another PC.",
+   "state": "counted",
+   "evidence": "games/samurai_warrior.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "kinds 1, 6 and 15 and the spotted fighter with a sword were missing. The writes to the kind byte in the code and all scenes forced with random keys found them. Sign: on the emulator a picture took a frame more whenever a pose was new.",
+   "state": "counted",
+   "evidence": "games/samurai_warrior.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "\"+1 frame\" stood in the plan and the hook still hid the figures at the wipe's first byte; seen frame by frame beside the original. The LDIR runs in two halves now, sprites off between them.",
+   "state": "counted",
+   "evidence": "games/samurai_warrior.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}
