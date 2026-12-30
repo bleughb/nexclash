@@ -1817,7 +1817,8 @@ def _b1_files(ctx):
         return why
     for p in ('docs/sites/%s.json' % s, 'asm/%s_hooks.asm' % (owner or s), 'docs/profiles/%s.json' % s, 'nexclash/%s.py' % s):
         if not _exists(ctx, p):
-            return 'missing file: ' + p
+            return 'missing file: ' + p + ('' if owner or '/%s_hooks' % s not in p else
+                                            ' (on another game\'s engine and hooks: the notes say `- %s: <that game>: <evidence>`)' % ENGINE_OF)
     if _exists(ctx, 'docs/sites/%s.json.planned' % s):
         return 'docs/sites/%s.json.planned still exists: rename it to the final sites table' % s
     try:

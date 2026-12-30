@@ -413,11 +413,16 @@
   },
   "TAIL-PUT-BACK": {
    "means": "a design cannot say that its start-up tail puts the game's own bytes back before the game runs",
-   "task": {
-    "date": "2026-12-31",
-    "owner": "toolkit maintainers",
-    "what": "a design field \"tail_restored\" (a range), taken by the step free only with proof: the build's own boot is run and every byte of the range equals the start snapshot at the game's first instruction; one byte not put back is a FAULT, no build is CANNOT SAY. \"tail\" itself stays strict"
-   }
+   "enforced_by": [
+    {
+     "by": "nexclash/designsteps.py",
+     "since": "2026-12-31",
+     "state": "strict",
+     "proof": "runs the build's own boot: Pyracurse's range passes on three builds, a range beside its tail and planted bytes left behind are faults",
+     "good": 1,
+     "false": 0
+    }
+   ]
   },
   "TOOL-WRONG": {
    "means": "a toolkit command misleads, stops or is missing",

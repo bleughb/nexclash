@@ -26,6 +26,7 @@ in a bank `"bank4:0xC000-0xC0FF"`. An address of code in a paged bank: `"bank0:0
 | `hooks` | every address the build patches |
 | `sites` | the planned site names |
 | `free`, `tail` | memory the build takes; where the start-up tail goes (below 0xC000). `rom_free`: unused ROM bytes |
+| `tail_restored` | in place of `tail`, when the tail lies on bytes the game needs and the build puts them back: `"0x5B00-0x5B7F"` (proof: the run folder's `out/*.nex`) or `{"range": , "build": }`. Each build's own boot is run: a byte not put back at the game's first instruction is a FAULT, no build CANNOT SAY |
 | `rom_ok` | instructions that read the ROM and ROM entries the design handles, addresses or ranges; `[]` when there is none |
 | `proof` | `start` (the picture is complete without figures), `shown` (complete with them), addresses or lists; `buffer` (address, or `"screen"`), `bytes` a line, `lines`, `"rows": "up"` when line 0 is the lowest or `"screen"` for a buffer laid out like the screen, `left`, `top` (screen dot of its corner), `draw`: `mask`, `or`, `xor` |
 
@@ -92,7 +93,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 | free | free memory is never read, written or run (ROM bytes of a 48K game on a 128K recording: in a 48K run too); none of it, and no hook, in a block the game loads or saves itself (`"save_blocks": "why"` when looked at) | yes |
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
-| neighbours | no unlisted picture beside the listed ones, in tables or given by any draw | yes |
+| neighbours | no unlisted picture beside the listed ones, in tables or given by any draw. The sheets (neighbours.png, neighbours_2.png, ..) show each beside the listed figure, laid out as that one is; `lines` a draw really used stand for the whole table, and spots inside a drawn strip are left out | yes |
 | proof | scenery + listed figures = the shown picture, dot for dot | |
 | faults | six faults in the list; the proof sees each. A swapped order (d) that shows in no picture: every overlapping pair of the whole recording is drawn both ways; a pair that differs is planted, none: no order to prove | |
 | edges, exits, rcount | figures at the sides; registers behind the hooks: the recordings can prove a read, the code (nexclash/liveness.py) that every path writes the register first. OK needs that for all of `unused_behind` (`{}`: the hooks keep every register). Without the field the step prints it filled in: copy what the hooks change. CANNOT SAY names the address that reads it or stops the search (`python -m nexclash.liveness RECORDING ADDRESS`); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
