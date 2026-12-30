@@ -1,0 +1,128 @@
+{
+ "game": "Rampage (Activision)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.plot.entry",
+   "addr": "0xD6C9",
+   "bytes": "3214d2c5cda9d9c1573a47d2",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the plotter: A picture, B row, C column (signed cells); turned when bit 0 of local.var.turn is set. Patched: JP t_plot"
+  },
+  {
+   "name": "local.plot.flip",
+   "addr": "0xD7F6",
+   "bytes": "3214d20dc5cda9d9c157086f",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the same plotter, always turned. Patched: JP t_flip"
+  },
+  {
+   "name": "local.buffer.restore",
+   "addr": "0xD409",
+   "bytes": "0100003e6b3275d432b6d4cd",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the marked cells of the back buffer get their scenery back. Patched: JP t_restore"
+  },
+  {
+   "name": "local.buffer.story",
+   "addr": "0xF9FC",
+   "bytes": "010408cd5bfb21d5d0010303",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "a page of text begins: the buffer is cleared. Patched: JP t_story"
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0xD604",
+   "bytes": "21006b110040cd1cd6210073",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the back buffer goes to the screen. Patched: JP t_copy"
+  },
+  {
+   "name": "local.program.start",
+   "addr": "0xDE00",
+   "bytes": "af32485cd3fe21006b110040",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the program starts: LD (border),A at the second byte. Patched: CALL t_start"
+  },
+  {
+   "name": "local.copy.colours",
+   "addr": "0xD5F8",
+   "bytes": "210083110058010003edb0c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the colours go to the screen, behind the copy"
+  },
+  {
+   "name": "local.letters",
+   "addr": "0xFB5B",
+   "bytes": "7ee67fe5d6202600",
+   "mask": "ffffffffffffffff",
+   "note": "letters into the buffer (the panel: scenery)"
+  },
+  {
+   "name": "local.panel.back",
+   "addr": "0xF787",
+   "bytes": "c92143d2cd95",
+   "mask": "ffffffffffff",
+   "note": "behind the panel's text call"
+  },
+  {
+   "name": "local.loop.top",
+   "addr": "0xDE77",
+   "bytes": "cde0efcda1dccd8bf2",
+   "mask": "ffffffffffffffffff",
+   "note": "a pass of the game begins"
+  },
+  {
+   "name": "local.loop.wait",
+   "addr": "0xDEBC",
+   "bytes": "3a785cfe0638f9",
+   "mask": "ffffffffffffff",
+   "note": "the wait for the sixth interrupt"
+  },
+  {
+   "name": "local.loop.shown",
+   "addr": "0xDEB3",
+   "bytes": "cdf8d5cdbef8",
+   "mask": "ffffffffffff",
+   "note": "behind the copy of a pass"
+  },
+  {
+   "name": "local.back",
+   "kind": "value",
+   "value": "0x6B00",
+   "note": "the back buffer, laid out like the screen, 6,144 bytes; its colours at 0x8300"
+  },
+  {
+   "name": "local.table",
+   "kind": "value",
+   "value": "0xC1A1",
+   "note": "4 bytes a picture: wide, high in cells, address; a picture's mask is the next one"
+  },
+  {
+   "name": "local.var.picture",
+   "kind": "value",
+   "value": "0xD214",
+   "note": "the picture being drawn; live data, nothing compared"
+  },
+  {
+   "name": "local.var.turn",
+   "kind": "value",
+   "value": "0xD247",
+   "note": "bit 0: the plotter draws turned; live data, nothing compared"
+  },
+  {
+   "name": "local.var.border",
+   "kind": "value",
+   "value": "0x5C48",
+   "note": "the border colour of the ROM; live data, nothing compared"
+  },
+  {
+   "name": "local.scratch.list",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the list of the pass: 256 bytes of the printer buffer, which the game never uses"
+  }
+ ]
+}
