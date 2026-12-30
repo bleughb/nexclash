@@ -46,7 +46,7 @@
   "tail": "tail at 0x5F40 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (154 bytes the game reads there, first 0x5B00)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "1.0 beta: rivals, the player's vehicle, head and smoke as sprites made at start-up; verified against a machine recording in the simulator",
+ "outcome": "converted (docs/records/power_drift.json)",
  "routines": [
   {
    "routine": 9467,
