@@ -121,6 +121,10 @@ S_LEN   EQU w_at - s0_p
         B_ s_angle                              ; the car's: 4 straight on, 0 all the way; + 128 to the other side
         B_ q_head
         B_ q_count
+        W_ s_stone                              ; the game's pictures of the two kinds of stones
+        W_ s_speck
+        B_ s1_turbo
+        B_ s_wheel
         B_ s_face                               ; the portrait on the panel, 0 to 3; 0xFF: what the game shows there itself
         W_ s_lights                             ; the two roof lights as they were drawn last
         B_ z_at                                 ; the panel's next cell

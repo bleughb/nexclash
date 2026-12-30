@@ -142,6 +142,12 @@ read:   ld hl,(G_FRAC)
         add a,(w_obst + 19) & 255               ; not-address
         ld e,a
         ld d,w_obst >> 8
+        nextreg 0x54,10                         ; the game's 0x5D0C, that lies under this code
+        ld hl,(0x9D0C)                          ; not-address: slot 4
+        ld (s_stone),hl
+        ld hl,(0x9D0E)                          ; not-address
+        ld (s_speck),hl
+        nextreg 0x54,4
         ld hl,0xED28
         ld b,20
 .o:     ld a,(hl)
@@ -149,10 +155,10 @@ read:   ld hl,(G_FRAC)
         or a
         jr z,.o1
         push hl
-        ld hl,(0x5D0C)
+        ld hl,(s_stone)
         dec a
         jr z,.o2
-        ld hl,(0x5D0E)
+        ld hl,(s_speck)
 .o2:    call thing
         pop hl
         ld (de),a
@@ -182,6 +188,12 @@ read:   ld hl,(G_FRAC)
         ld a,(ix+1)
         cp 20
         jr nc,.none
+        ld a,(ix+15)                            ; the car they are after counts its way in two bytes
+        inc a
+        jr nz,.see
+        or (ix+17)
+        jr nz,.none
+.see:
         ld hl,(s1_p)
         add a,h
         ld h,a
@@ -229,6 +241,18 @@ read:   ld hl,(G_FRAC)
         add ix,bc
         pop bc
         djnz .c
+        ld a,(G_TURBOS)                         ; the turbos, and their wheels, that turn while one burns
+        ld (s1_turbo),a
+        ld a,(G_BURN)
+        or a
+        ld a,0
+        jr z,.wh
+        ld a,(s_wheel)
+        inc a
+        cp 3
+        jr c,.wh
+        xor a
+.wh:    ld (s_wheel),a
         ; the player's car
         ld a,(G_JUMP)
         ld b,a
@@ -244,7 +268,7 @@ read:   ld hl,(G_FRAC)
         ld a,(G_SIDE)
         and 1
         ld a,b
-        jr z,.a2
+        jr nz,.a2
         neg
 .a2:    ld b,a                                  ; -4 to 4
         ld a,(s_angle)

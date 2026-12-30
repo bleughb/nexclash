@@ -43,17 +43,36 @@ things: ld a,(v_pack)
         nextreg 0x55,PG_LIST
         nextreg 0x56,PG_LIST + 1
         nextreg 0x57,PG_MAP
-        ld a,(s1_up)
-        ld b,a
-        ld a,190 + 32
-        sub b
-        ld (d_feet),a
         ld a,255
         ld (d_crest),a
-        ld hl,92
-        ld (d_x),hl
         xor a
         ld (d_right),a
+        ; the turbos left, on top of everything
+        ld a,191 + 32
+        ld (d_feet),a
+        ld a,(s1_turbo)
+        and 3
+        jr z,.car0
+        ld b,a
+        ld hl,8
+.tu:    push bc
+        push hl
+        ld (d_x),hl
+        ld a,(s_wheel)
+        ld b,N_TURBO
+        call draw.size
+        pop hl
+        pop bc
+        ld a,16
+        add hl,a
+        djnz .tu
+.car0:  ld hl,(S_CAR)
+        ld a,h
+        ld h,0
+        ld (d_x),hl
+        ld hl,s1_up
+        sub (hl)
+        ld (d_feet),a
         ld a,(s1_look)
         ld c,a
         and 0x80
@@ -62,7 +81,18 @@ things: ld a,(v_pack)
         ld a,c
         and 15
         call draw.size
-        ; ---- the rows
+        ld a,(s1_up)
+        cp 3
+        jr c,.rows
+        ld hl,(S_CAR)                           ; in the air: its shadow stays below
+        ld a,h
+        ld h,0
+        ld (d_x),hl
+        ld (d_feet),a
+        ld b,N_SHADOW
+        xor a
+        call draw.size
+.rows:  ; ---- the rows
         ld hl,d_order
         ld (d_cars),hl
         xor a
@@ -248,6 +278,18 @@ posts:  ld a,(d_i)
         add a,a
         sbc a,a
         ld d,a                                  ; DE = the offset, outwards
+        ld a,(d_i)                              ; less what the road has lost of its lanes there, on this side
+        add a,a
+        add a,a
+        add a,(v_cut + 3) & 255                 ; not-address
+        bit 4,c
+        jr z,.e
+        sub 2
+.e:     ld l,a
+        ld h,v_cut >> 8
+        ld a,(hl)
+        or a
+        call nz,.lost
         ld a,(d_i)
         add a,a
         bit 4,c
@@ -278,6 +320,42 @@ posts:  ld a,(d_i)
         ld b,c
         ld a,(d_type)
         jp draw
+.lost:  push bc                                 ; DE less A eighths of a lane, A / 32 of the road's width
+        push de
+        ld b,a
+        ld a,(d_i)
+        add a,a
+        add a,v_l & 255                         ; not-address
+        ld l,a
+        ld h,v_l >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        add a,v_r - v_l
+        ld l,a
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        or a
+        sbc hl,de                               ; 295 to 700 or so
+        srl h
+        rr l
+        srl h
+        rr l
+        ld d,l
+        ld e,b
+        mul d,e
+        ld b,3
+        bsrl de,b
+        ex de,hl
+        pop de
+        ex de,hl
+        or a
+        sbc hl,de
+        ex de,hl
+        pop bc
+        ret
 .foot:  ld a,(d_i)                              ; where the row stands, and what hides it. C, DE, B kept
         add a,v_h & 255                         ; not-address
         ld l,a
@@ -401,15 +479,6 @@ car:    inc hl
         ld (d_feet),a
         pop af
         ld b,a
-        cp 75                                   ; cars have their full size at 75, not at 81
-        jr nc,.full
-        ld d,a
-        ld e,21                                 ; * 1.08
-        mul d,e
-        add a,d
-        jr .sz
-.full:  ld a,FULL
-.sz:    ld b,a
         ld a,(d_type)
         jp draw
 .edge:  ld e,(hl)                               ; DE = a word between two of a list, C 256ths on

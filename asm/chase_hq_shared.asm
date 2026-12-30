@@ -37,7 +37,6 @@ S_TYPE  EQU 0x8200      ; not-address: 5 stages x 2 sides x 16 types
 S_OFFS  EQU 0x82A0      ; not-address: and how far from the road's edge
 S_PLACE EQU 0x8340      ; not-address: 5 stages x 64 things: the set of colours
 S_CARS  EQU 0x8480      ; not-address: 5 stages x 8 x (picture table in the game, thing)
-FULL    EQU 81          ; not-address: the row at which a thing has its full size
 ; ---- the game
 G_FRAC  EQU 0xA23F
 G_SEG   EQU 0xA240
@@ -52,6 +51,8 @@ G_SIDE  EQU 0xA251
 G_JUMP  EQU 0xA22A
 G_BOUNCE EQU 0xB5AB
 G_PITCH EQU 0xB5B0
+G_TURBOS EQU 0xA170
+G_BURN  EQU 0xA24E
 ; ---- the things that the engine knows by name, as FIRST in nexclash/chase_hq_art.py
 N_PLAYER EQU 1          ; not-address
 N_HELI   EQU 2          ; not-address: two
@@ -63,3 +64,6 @@ N_SMOKE  EQU 9          ; not-address: four
 N_DUST   EQU 13         ; not-address
 N_SPARK  EQU 14         ; not-address
 N_BEACON EQU 15         ; not-address
+N_TURBO  EQU 16         ; not-address
+N_SHADOW EQU 17         ; not-address
+S_CAR    EQU S_DIR + 8 * N_PLAYER + 4 ; not-address: where the player's car stands: its left end, the row below its feet + 32
