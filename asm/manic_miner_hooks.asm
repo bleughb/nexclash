@@ -408,7 +408,27 @@ e_blit: nextreg 0x07,3
         ldir
         ld bc,0x1000 - PACE
         pop af
-        nextreg 0x07,0
+        ELSE
+e_blit: nextreg 0x07,3
+        push af
+        push bc
+        ld a,(CNT)
+        ld b,a
+.h:     ld a,b
+        cp NSPR
+        jr nc,.e
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc b
+        jr .h
+.e:     xor a
+        ld (CNT),a
+        pop bc
+        pop af
+        ld hl,0x7000
+        ENDIF
+        nextreg 0x07,0          ; either form of the hook ends here
+        IFDEF SMOOTH
         jp GAMELDIR
 
 ; IX to the next slot's attributes; D = slots left, Z when none
@@ -534,24 +554,6 @@ rems:   push hl
         pop hl
         ret
         ELSE
-e_blit: nextreg 0x07,3
-        push af
-        push bc
-        ld a,(CNT)
-        ld b,a
-.h:     ld a,b
-        cp NSPR
-        jr nc,.e
-        nextreg 0x34,a
-        nextreg 0x38,0
-        inc b
-        jr .h
-.e:     xor a
-        ld (CNT),a
-        pop bc
-        pop af
-        ld hl,0x7000
-        nextreg 0x07,0
         ret
 
         ENDIF

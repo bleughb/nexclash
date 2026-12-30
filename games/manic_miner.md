@@ -120,7 +120,8 @@ permission asked and given 2026-12-29). None of its code is here: it draws the i
 - Hooks at 0x3700-0x3C30 of the alt ROM: over the calculator, which the game never calls (interrupts off, no ROM call); not in 0x3D00-0x3DFF. Memory 0x5B40-0x5BFF.
 - The list is stopped, written and started by the CPU at 28 MHz: 6.4-15.7 lines by the cavern. If the beam is on lines 228-251 it waits for them to go by, so a list is never cut or begun at its line.
 - Pace: the first 128 bytes of the picture copy go at 28 MHz, which gives back the hooks' time.
-Results (2026-12-29): `cases` PASS (every line of the beam, every way, edges, table full, item taken, Kong, Skylabs, death, new cavern), 8 broken builds DETECTED; `check` on the four recordings: 8,345 steps,
+- As in the published build, every hook leaves at 3.5 MHz, so a faster speed chosen with F8 is lost (nexclash/hooklib.py SPEED_LEGACY, nine places in either form); not changed, the bytes being those of 1.4.
+Results (2026-12-29, stamped with the record's three builds): `cases` PASS (every line of the beam, every way, edges, table full, item taken, Kong, Skylabs, death, new cavern), 8 broken builds DETECTED; `check` on the four recordings: 8,345 steps,
 memory, registers and inputs as the original at each, the screen and each figure's last place as the build without it, every place between the last and the new; the same with each of the six cheats.
 OverSpec, the packaged builds, 17 caverns without a death in the sample: a step is 0.50 % shorter to 0.21 % longer than in the build without it (mean 0.14 % shorter); against the original +0.0 to
 +1.0 %, cavern 18 +2.3 % (without it +2.2 %). No jump over one pixel (without it up to 4). The first 260 steps of mm_bot: 33.9 new pictures a second, without it 24.2. No list cut off, no move away from line 250,
