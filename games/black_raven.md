@@ -50,6 +50,10 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Chosen: none: no card was applied as a recipe; own design
 - Blitter evaluation: not used: patterns are made at the start; a picture uploads 0 to 86 of them, 610 T each
 - Figure outline: shape: the art's own ring of field colour, one dot; it takes the field's colour from the screen (a cell no box covers) unless it is painted; the option leaves it out
+- Look moment 1: frame 300: the walker at the lower left in the same place and pose, solid pale blue with dark blue lines; one man in his box by the trees; the other has stepped down from his, where the original's still stands: each goes by the game's own chance. House, path, trees and rocks the same.
+- Look moment 2: frame 600: two men by the trees, one in a box, both solid blue; the original's two stand in their boxes; the ground the same.
+- Look moment 3: frame 900: two walkers among the trees as in the original, a few steps further on, solid blue, no square round them; one of them is close beside a tree and both are whole.
+- Look moment 4: frame 1200: a walker on the path below the house, solid blue over the stones, no stones showing through him; the original has two there, the build's second man is still by the trees.
 - Colours kept: #0024B6, #91B6FF, #912400, #DA916D, #244800, #91B6B6, #48486D, #B6B6B6, #6D4800, #FFB66D: owner 2026-12-31, "only muted / pastel single colours are acceptable for monochrome / low colour games to help differntiate the sprites"
 - Why that rule fits here: the original draws every soldier in the field's one ink; each side has one muted colour, light for the body and dark for its lines.
 - Figure colours: 16 palette entries a kind: 1 line, 2 fill, 3 ring, 4-15 free for painting
