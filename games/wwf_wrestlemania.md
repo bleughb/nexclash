@@ -60,6 +60,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Figure colours: by role, not by wrestler: the player tan (brown inside), the opponent pale blue (dark blue inside), outline black; the same wrestler's pictures can stand on either side.
 - Colours chosen: tan 6,4,3; brown 3,2,1; pale blue 4,5,6; dark blue 2,2,4; black (nine-bit, 0 to 7 each). The look sheet of five opponents was looked at.
 - Outline option: `No figure outlines` (NXC), off by default: the default keeps the game's own black ring.
+- Later parts: served: the tape's 50 blocks lie in the build's own pages and answer the loader's block routine 0xBBA0; checked through all five matches, the ending, a lost game and the next one, with each of the three wrestlers
 - Load and save blocks: load: the tape's 50 blocks lie inside the .nex and answer the loader's block routine 0xBBA0 (front end, match program, each opponent, ending); the player needs the .nex alone, no tape and no other file. Save: none is hooked; none was met in the five matches.
 - Joystick: none: the game reads Kempston itself (0x8165 IN A,(0x1F), when 0x81B7 is 0: its own control choice).
 - Open calls: none: the part drawer is hooked at its entry 0x8AAF, so every caller reaches the hook; no A0 machine run was made for this game.
