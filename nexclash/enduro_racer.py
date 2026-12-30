@@ -141,6 +141,8 @@ class Patch(object):
         for name in MUSIC_SITES if music else ():
             old = T.expected(name)
             self.sites.append((S(name), old[:3], old[:1] + music.y['mu_vols'].to_bytes(2, 'little')))
+        for name, i, old, new in music.quiet if music else ():
+            self.sites.append((S(name) + i, old, new))
         for o in options:
             self.sites += [(S(name), bytes([old]), bytes([new])) for name, old, new in OPTIONS[o] if name not in self.syms]
 

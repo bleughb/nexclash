@@ -1,13 +1,37 @@
 """Enduro Racer, "Atari ST music": the check. The original and the patched game run side by side with an interrupt a frame, through every page, a race's
 end, the pause and the keys of the menu in play. Behind each interrupt the second AY has to have the registers of the right tune's right frame, worked
-out here from the trace; the first AY what the original sends, its two tunes' channels silent; the game's memory is the original's; the time is measured."""
+out here from the trace; the third the engine's note as the original's own routine makes it on a 128K; the first AY what the original sends, its two tunes'
+channels silent and the engine quieter; the beeper what the original sends, without the engine; the game's memory is the original's; the time is measured."""
 from collections import Counter
 
 from . import enduro_racer as er, enduro_racer_music as em, enduro_racer_painted as pp, enduro_racer_painted_check as ck, enduro_racer_pages_check as pc
 
 S = er.S
-FIRST, SECOND = 0xFF, 0xFE              # port FFFD: which AY; the player's choices
+FIRST, SECOND, THIRD = 0xFF, 0xFE, 0xFD # port FFFD: which AY; the player's choices
+ENGINE = 12                             # its volume with the tunes on
 PAUSE = 'H'
+
+
+class Note(object):
+    """The original's interrupt routine from where it looks at the speed on, as on a 128K: what it sends for the engine's note"""
+
+    def __init__(self, memory):
+        self.memory, self.known = list(memory), {}
+
+    def __call__(self, way, speed, low):
+        k = bool(way), speed, low
+        if k not in self.known:
+            m, r = self.memory[:], [0] * 32
+            m[S('local.var.ay')], m[S('local.var.noise')], m[S('local.var.skid')] = 0, 0, 0
+            m[S('local.var.way.on')], m[S('local.var.speed')], m[S('local.var.speed.low')] = int(k[0]), speed, low
+            r[12], r[24] = 0xFF00, S('local.irq.way')                           # not-address: any stack
+            m[0xFF00:0xFF02] = 0x00, 0xFE                                       # not-address
+            o, log = er.machine(m, r), Log()
+            o.set_tracer(log)
+            er.go(o, (0xFE00,))                                                 # not-address
+            got = dict(zip([v for p, v in log.out if p == 0xFFFD], [v for p, v in log.out if p == 0xBFFD]))
+            self.known[k] = got[4] | got[5] << 8
+        return self.known[k]
 
 
 class Ears(object):
@@ -15,6 +39,7 @@ class Ears(object):
 
     def listen(self, music):
         self.music, self.faults, self.first, self.chip, self.reg, self.second = music, Counter(), [], FIRST, None, [None] * 11
+        self.third, self.note, self.turn, self.beeper = [None] * 11, Note(self.sim.memory), 0, []
         self.at, self.tune, self.count_, self.heard, self.took, self.held = None, None, 0, Counter(), Counter(), False
         self.pages.update({2 * b + i: list(d[8192 * i:8192 * i + 8192]) for b, d in music.banks.items() for i in (0, 1)})      # the player as it is loaded
         er.low_z80n().install(self.sim, self.nextreg)
@@ -40,7 +65,11 @@ class Ears(object):
                 self.first.append((port, value))
             elif self.chip == SECOND:
                 self.second[self.reg] = value
+            elif self.chip == THIRD:
+                self.third[self.reg] = value
         else:
+            if port & 255 == 0xFE:
+                self.beeper.append(value & 0x10)
             super().write_port(regs, port, value, *x)
 
     def played(self):
@@ -54,6 +83,19 @@ class Ears(object):
         ok((self.sel, self.nr[7] & 3) == (sel, speed), "the hook's choice of a register, or the speed, is lost")
         ok(all(self.low[s] == p for s, p in (low or {0: 0xFF}).items()), 'pages left')
         ok(self.nr.get(8, 0) & 2, 'the second AY is not on')
+        ok(self.nr.get(9, 0) & 0x40, 'the second AY is not mono')
+        m = self.sim.memory
+        runs = m[S('local.sound.turn')] != self.turn
+        self.turn = self.turn if self.held else m[S('local.sound.turn')]
+        word = lambda name: m[S(name) + 1] | m[S(name) + 2] << 8                # where the routine looks for them
+        if not m[S('local.var.ay')]:
+            ok(not self.third[9], 'the third AY sounds with "AY sound"')
+        elif self.held or not runs:
+            ok(not self.third[9], 'the engine is heard where there is none')
+        else:
+            want = self.note(m[word('local.irq.way')], m[word('local.irq.speed.a')], m[S('local.var.speed.low')])
+            ok(self.third[2] | self.third[3] << 8 == want and self.third[7] == 0x3D and self.third[9] == ENGINE, "the engine's note")
+            self.heard['engine'] += 1
         if self.held:
             ok(not any(self.second[8:11]), 'not silent')
             self.heard['held'] += 1
@@ -95,24 +137,29 @@ def expected(tag):
 
 # ---- the first AY and the beeper: the original's sound
 def silent_tunes(out, on):
-    """What the original's interrupt routine sends, the two channels of its tunes at volume 0; on: "AY sound" (without it every volume is 0)"""
+    """What the original's interrupt routine sends, the two channels of its tunes at volume 0, the engine and the wheels off the road quieter; on:
+    "AY sound" (without it every volume is 0)"""
     reg, res = None, []
     for port, v in out:
         if port == 0xFFFD:
             reg = v
         elif port == 0xBFFD and reg in ((8, 9) if on else (8, 9, 10)):
             v = 0
+        elif port == 0xBFFD and reg == 10 and v:
+            v = ENGINE if v == 15 else v - 2
         res.append((port, v))
     return res
 
 
 class Log(pc.Quiet):
     def __init__(self):
-        self.out = []
+        self.out, self.beeper = [], []
 
     def write_port(self, regs, port, value, *_):
         if port in (0xFFFD, 0xBFFD):
             self.out.append((port, value))
+        elif port & 255 == 0xFE:
+            self.beeper.append(value & 0x10)
 
 
 def sound_test(make, memory, registers, interrupts=24):
@@ -131,7 +178,7 @@ def sound_test(make, memory, registers, interrupts=24):
             log = Log()
             o.set_tracer(log)
             for k in range(interrupts + 24):
-                log.out, n.first = [], []
+                log.out, n.first, log.beeper, n.beeper = [], [], [], []
                 for s in (o, p):
                     if s is p:
                         s.memory[tpl.patch.syms['v_busy']] = k & 1
@@ -145,14 +192,16 @@ def sound_test(make, memory, registers, interrupts=24):
                         er.go(s, (0xA186,))                                         # not-address
                         s.registers[24], s.registers[12] = regs[24], regs[12]
                 sent = [log.out if on else er.quiet(log.out), n.first]
-                c['sound: not the same in a crash!'] += sent[0] != sent[1]
-                log.out, n.first = [], []
+                c['sound: not the same in a crash!'] += sent[0] != sent[1] or log.beeper != n.beeper
+                log.out, n.first, log.beeper, n.beeper = [], [], [], []
                 for s in (o, p):
                     s.registers[26] = 1
                     if not s.accept_interrupt(s.registers, s.memory, s.registers[24]):
                         raise ValueError('no interrupt')
                     er.go(s, (regs[24],))
                 c['interrupts of the sound'] += 1
+                c['rounds of the engine\'s loop without a sound'] += len(n.beeper)
+                c['sound: the engine on the beeper, or its loop is not run!'] += any(n.beeper) or len(n.beeper) != len(log.beeper)
                 c['volumes of the game\'s tunes made 0'] += log.out != silent_tunes(log.out, on)
                 c['sound, %s: not the same!' % ('AY' if on else 'beeper')] += silent_tunes(log.out, on) != n.first
             c.update(n.faults)
@@ -361,7 +410,13 @@ FAULTS = (('the wrong tune in a race', 0, 'keys', 'look', b'\x3E\x02\x32', b'\x3
           ('long repeats a byte short', 0, 'keys', 'frame', b'\xC6\x11', b'\xC6\x10'),
           ('the noise in the wrong place', 0, 'walk', 'frame', b'\x07\x07\x07\xB1', b'\x07\x07\x00\xB1'),
           ('the game\'s own tune heard', 0, 'sound', 'mu_vols', b'\x07\x38\x08\x00', b'\x07\x38\x08\x0D'),
-          ('the engine\'s volume left out', 0, 'sound', 'tick', b'\x32', b'\x3A'))
+          ('the engine\'s volume left out', 0, 'sound', 'tick', b'\x3E\x0C', b'\x3E\x00'),
+          ('the engine half a note off', 0, 'keys', 'engine', b'\xC6\x80', b'\xC6\x81'),
+          ('the second gear at the wrong speed', 0, 'keys', 'engine', b'\xFE\x46', b'\xFE\x36'),
+          ('the engine at the volume of the crash', 0, 'keys', 'engine', b'\x11\x0C\x09', b'\x11\x0F\x09'),
+          ('the engine goes on when the race is over', 0, 'walk', 'engine', b'\x11\x00\x09\x28', b'\x11\x00\x09\x38'),
+          ('the engine goes on in the pause', 0, 'keys', 'silent', b'\x79\xED\x79', b'\x78\xED\x79'),
+          ('the second AY not mono', 0, 'keys', 'boot', b'\xF6\x40', b'\xF6\x00'))
 
 
 def planted(profile):

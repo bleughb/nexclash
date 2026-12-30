@@ -215,7 +215,7 @@ class Pair(object):
             self.count(want in (None, self.n.tune), '%s, the tune is %s' % (tag, self.n.tune))
 
     @classmethod
-    def begin(cls, patch, first, art, card=None):
+    def begin(cls, patch, first, art, card=None, make=None):
         """At the game's first clear, before the credits: the pack is read, the title on show"""
         o, go = original(first), S('local.page.credits') - 3
         o.m[TOP - 2:TOP] = go & 255, go >> 8            # the state is a race's: what the game does at its end, so that its letters go to the screen
@@ -223,7 +223,7 @@ class Pair(object):
         o.run({go})
         first = bytes(o.m)
         o.run({S('local.clear.go')})
-        sim, n = ck.boot(patch, first, card, start=(TOP & 0xFFFF, go))
+        sim, n = ck.boot(patch, first, card, start=(TOP & 0xFFFF, go), make=make)
         sim.memory[:0x2000] = rom()[:0x2000]
         bad, files = list(n.bad), dict(n.files)
         n.slots.pop(5)
@@ -535,7 +535,8 @@ def late(q):
 
 
 def packs():
-    """{what is wrong with the pack: its bytes, whether the race is painted, whether the pages are, whether the title is}"""
+    """{what is wrong with the pack: its bytes, whether the race is painted, whether the pages are, whether the title is, the number the player is told, the
+    machine with this card}"""
     from . import nxb
     good = ck.paintings()[0]
     at = {k: off for k, off, _, _ in nxb.table(good)}
@@ -546,19 +547,51 @@ def packs():
         return bytes(b)
     race = {k: nxb.entry(good, k) for k in at if k >> 16 != 2}
     rows = [dict(r) for r in ck.paintings()[1] if r['kind'] != 2] if isinstance(ck.paintings()[1], list) else []
-    return {'without the pages': (nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, race, rows)[0], 1, 0, 0),
-            'the last of the race damaged': (hurt(max(k for k in at if k >> 16 == 1)), 0, 0, 0),
-            'the letters damaged': (hurt(nxb.key(2, 0)), 1, 0, 0),
-            'the title damaged': (hurt(nxb.key(2, 1)), 1, 1, 0)}
+    calls = 2 + 2 * len(at)                                     # the card's calls of a whole reading are more than these
+    return {'without the pages': (nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, race, rows)[0], 1, 0, 0, None, None),
+            'the last of the race damaged': (hurt(max(k for k in at if k >> 16 == 1)), 0, 0, 0, 3, None),
+            'the letters damaged': (hurt(nxb.key(2, 0)), 1, 0, 0, None, None),
+            'the title damaged': (hurt(nxb.key(2, 1)), 1, 1, 0, None, None),
+            'of another version': (good[:4] + b'\2' + good[5:], 0, 0, 0, 1, None),
+            'on a card that fails at its first call': (good, 1, 1, 1, None, failing({0})),
+            'on a card that fails once, in the pages': (good, 1, 1, 1, None, failing({4})),
+            'on a card that fails once, in the race': (good, 1, 1, 1, None, failing({calls // 2 + 4})),
+            'on a card that fails for good': (good, 0, 0, 0, 1, failing(range(0, 9999))),
+            'on a card that fails for good after the title': (good, 0, 0, 0, 3, failing(range(calls // 2 + 4, 9999)))}
+
+
+def failing(calls):
+    """A machine whose card gives an error at these of its calls (closing the file is none)"""
+    class Failing(ck.Card):
+        def esx(self):
+            sp = self.R[12]
+            ret = self.m[sp] | self.m[sp + 1] << 8
+            if self.m[ret] == 0x9B or sum(c != 0x9B for c in self.calls) not in calls:         # not-address: F_CLOSE
+                return ck.Card.esx(self)
+            self.calls.append(self.m[ret])
+            self.R[12], self.R[24] = sp + 2, ret + 1
+            self.R[0], self.R[1] = 0x0B, self.R[1] | 1                          # not-address: the card's error
+    return Failing
+
+
+def told(m):
+    """The last row of the game's screen, read with the game's own letters; None: nothing is there"""
+    font = {bytes(m[S('local.font.thin') + 8 * k:S('local.font.thin') + 8 * k + 8]): chr(k) for k in list(range(65, 91)) + list(range(48, 58)) + [32]}
+    row = [bytes(m[0x50E0 + 256 * y + x] for y in range(8)) for x in range(32)]                 # not-address: the screen
+    if m[0x5AE0:0x5B00] != [0x57] * 32:                                         # not-address: its colours
+        return None
+    return ''.join(font.get(b, '?') for b in row).strip()
 
 
 def pack_test(patch, first, art, what):
     """What is not in the pack, or damaged, stays the game's own, all of it; the rest is painted"""
-    card, on, page, title = packs()[what]
-    q = Pair.begin(patch, first, art, {ck.NXB: card})
+    card, on, page, title, number, make = packs()[what]
+    q = Pair.begin(patch, first, art, {ck.NXB: card}, make)
     syms, n = patch.syms, q.n
     q.count(bool(q.p.m[syms['v_on']]) == bool(on), 'the race, on or off')
     q.count(bool(n.l2) == bool(title) and not n.panel().any(), 'the title, on or off')
+    q.count(told(q.p.m) == (None if number is None else 'PAINTED SCENERY NOT LOADED %d' % number), 'the player is told %s' % told(q.p.m))
+    q.count(not n.files, 'the pack is left open')
     if page:
         q.run('local.page.credits')
         q.run('local.credits.wait', seconds=30)

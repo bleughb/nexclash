@@ -1,5 +1,5 @@
-"""Enduro Racer, "Atari ST music": the three tunes of the Atari ST version (David Whittaker) on the Next's second AY; the engine, the crashes and
-all other sound stay as they are.
+"""Enduro Racer, "Atari ST music": the three tunes of the Atari ST version (David Whittaker) on the Next's second AY, in front of the
+game's own sound: the crashes and beeps stay as they are, the engine is quiet (asm/enduro_racer_music.asm).
 
 The music is not in this repository. NEXCLASH_MUSIC names a folder with enduro_racer_st.ymt, the kept trace of the SNDH archive's Enduro_Racer.sndh;
 it is made once, with psgplay (nexclash/ymtune.py):
@@ -23,6 +23,10 @@ WHERE = {1: 'title, credits, menu', 2: 'race', 3: 'lap table, names'}
 # frames once round. The third comes back note for note. The first does in its volumes and its notes, not in the phase of its slow bends; the second is
 # a third of a frame longer than this, so its quick chords come back a step on: neither is to be heard where the player begins again
 FRAMES = {1: 1680, 2: 8533, 3: 2560}
+LOUDER = {1: 0, 2: 2, 3: 1}                             # steps of volume (3 dB each) on top, 15 at most: the race's tune has two voices, the title's three
+# the game's own bytes with this line on: the engine's beeper loop runs on without a sound; what "AY sound" makes heard, the wheels off the road and the
+# engine, is quieter on the first AY. Site, place in it, the bytes there, instead of them. None of them is one that another line changes
+QUIET = (('local.sound.engine.flip', 1, '10', '00'), ('local.sound.skid', 1, '0b', '09'), ('local.sound.engine.volume', 1, '3864', 'mu_eng'))
 TAIL = 400                                              # frames more in the trace, for the look at what comes behind
 
 
@@ -62,6 +66,11 @@ def nearly(ay, n):
     return sum(ay[n + i][7:11] in [ay[j][7:11] for j in range(max(0, i - 1), i + 2)] for i in range(tail)) / tail
 
 
+def louder(row, steps):
+    """A frame with its three volumes up; what is silent stays so"""
+    return bytes(min(15, v + steps) if i in (8, 9, 10) and 0 < v < 16 else v for i, v in enumerate(row))
+
+
 class Music:
     """The tunes, packed, and the player for the two hooks' pages"""
 
@@ -75,13 +84,14 @@ class Music:
             if i - a > 200:
                 raise ValueError('planted fault: %s is not behind %s' % (was.hex(), label))
             b[i:i + len(was)] = now
-        self.tunes, self.packed, self.joins = {}, {}, {}
+        self.tunes, self.packed, self.joins, self.quiet = {}, {}, {}, [
+            (name, i, bytes.fromhex(old), self.y[new].to_bytes(2, 'little') if new in self.y else bytes.fromhex(new)) for name, i, old, new in QUIET]
         for k, n in FRAMES.items():
             ay = ymtune.ym_to_ay(rows[k])
             self.joins[k] = nearly(ay, n)
             if self.joins[k] < 0.75:
                 raise ValueError('tune %d does not begin again behind %d frames' % (k, n))
-            self.tunes[k] = ymtune.canon(ay[:n])
+            self.tunes[k] = ymtune.canon([louder(x, LOUDER[k]) for x in ay[:n]])
             self.packed[k] = [ymtune.lz_encode(s) for s in ymtune.streams(self.tunes[k])]
         self.banks, self.report = self._banks()
 

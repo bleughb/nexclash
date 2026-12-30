@@ -38,20 +38,92 @@ p_setup:
         ld bc,168 - 1
         ld (hl),0
         ldir
-        push ix
-        push iy
-        call nxb_run
-        pop iy
-        pop ix
+        ld b,2                                  ; what cannot be read is tried once more, all of it
+.try:   xor a
+        ld (nxb_state),a
+        ld (v_art),a
+        ld hl,0
+        ld (nxb_pass),hl
+        ld (nxb_bad),hl
+        call nxb_run                            ; (all registers kept)
+        ld a,(v_art)
+        ld c,a
         ld a,(j_ok)
+        and c
+        jr nz,.read
+        ld a,(nxb_path)
+        or a
+        jr z,.read                              ; no pack: nothing to try
+        djnz .try
+.read:  ld a,(j_ok)
         ld (v_on),a
         or a
-        jr nz,.on
+        jp nz,.on
+        ld b,a
+        ld a,(v_art)
+        add a,a                                 ; what is wrong, for the player to tell: 0 no pack, 1 nothing of it could be used, 3 its pages could, the race's pictures not
+        ld c,a
+        ld a,(nxb_path)
+        or a
+        jr z,.none
+        inc c
+.none:  ld a,c
+        add a,'0'
+        ld (.digit),a
+        ld a,b
         ld (v_art),a                            ; the card's error after the title: off again
         ld a,(v_l2)
         or a
-        ret z
-        jp off
+        call nz,off
+        ; it says so on the loading screen's last row, for a while or until a key: the game would else begin as if the line were off
+        ld hl,0x50E0                            ; not-address: the screen's last row of cells
+        ld b,8
+.r:     push hl
+        ld d,h
+        ld e,l
+        inc e
+        ld (hl),0
+        push bc
+        ld bc,31
+        ldir
+        pop bc
+        pop hl
+        inc h
+        djnz .r
+        ld hl,0x5AE0                            ; not-address: its colours
+        ld b,32
+.c:     ld (hl),0x57                            ; not-address: white on red
+        inc l
+        djnz .c
+        ld hl,.text
+        ld de,0x50E2                            ; not-address
+.t:     ld a,(hl)
+        or a
+        jr z,.said
+        inc hl
+        push hl
+        push de
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,SITE_LOCAL_FONT_THIN
+        add hl,bc
+        ld b,8
+.g8:    ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        djnz .g8
+        pop de
+        pop hl
+        inc e
+        jr .t
+.said:  ld d,SAID
+        jr .f
+.text:  db "PAINTED SCENERY NOT LOADED "
+.digit: db "0",0
 .on:
     IFDEF MOVE
         ld hl,mv_tables
@@ -119,6 +191,7 @@ p_setup:
         and 0x80
         ret
 HOLD    EQU 100                                 ; frames
+SAID    EQU 250
 
 ; the reader's job for the pages, before the race's: the art, and the title on show at once. Nothing here is an error for the race.
 j_art:  ld hl,2                                 ; kind 2, number 0: the art

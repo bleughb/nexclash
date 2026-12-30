@@ -1,4 +1,8 @@
-; Enduro Racer, "Atari ST music": the ST version's three tunes on the Next's second AY; the engine, the crashes and all else stay as they are
+; Enduro Racer, "Atari ST music": the ST version's three tunes on the Next's second AY, in front; the crashes and beeps stay as they are, the engine
+; steps back: the beeper has one level only, so its loop runs on with its time and without its sound (a site of the build's), and its note, the one the
+; game itself has for a 128K, is made here on the third AY, quiet. With "AY sound" the game makes it, at mu_eng's volume.
+; The second AY is made mono: each of the race's two voices would else come from one side only. The third is not the way to a louder tune: the chips'
+; tone counters have no reset, so two with the same registers can be in opposite phase and take each other away
 ; (nexclash/enduro_racer_music.py, games/enduro_racer.md). A line of its own: it goes with every other one, and with the line off nothing of this
 ; is in the build.
 ;
@@ -11,7 +15,7 @@ PG_MUS  EQU 22                                  ; not-address: the player and th
 PG_DATA EQU 23                                  ; not-address: the rest
 PG_RINGA EQU 30                                 ; not-address: four rings, at slot 2
 PG_RINGB EQU 31                                 ; not-address: three, at slot 3
-MU_COST EQU 99                                  ; 1/16 lines: a frame of the player outside a hook, as measured (enduro_racer_music_check.py)
+MU_COST EQU 105                                 ; 1/16 lines: a frame of the player outside a hook, as measured (enduro_racer_music_check.py)
 MU_CAP  EQU 8                                   ; 256/16 lines: the debt behind which h_isr_in adds no more (4 without the player)
 MSTACK  EQU 0x0140                              ; not-address: its stack
 LZ_MIN  EQU 2
@@ -19,6 +23,7 @@ LZ_LONG EQU 17
 TITLE   EQU 1                                   ; the tunes
 RACE    EQU 2
 AFTER   EQU 3
+ENGINE  EQU 12                                  ; the engine's volume: a third of the race's tune
 IN_RACE EQU 0x87                                ; not-address: high byte of the return address at the foot of the game's stack from a race's start to its names
         INCLUDE "lib/hlib_speed.asm"
 
@@ -33,6 +38,7 @@ mu_out: nextreg 0x50,0xFF
 mu_busy_2: ld a,(0)
 mu_on:  jp 0                                    ; behind that instruction
 mu_vols: db 7,0x38,8,0,9,0,10,0                 ; the start of a tune of the game's: its two channels silent, the engine's as its own table has it
+mu_eng: db 10,ENGINE                            ; the engine's with "AY sound", in place of the game's 15
 mu_stub_end:
         ASSERT mu_stub_end <= 0x4000            ; not-address
 
@@ -53,6 +59,7 @@ mu_h:   DB 0                                    ; H alone does
 mu_pause: DB 0                                  ; the pause
 mu_left: DW 0                                   ; frames to its end
 mu_ticks: DW 0                                  ; frames played (for the checks)
+mu_turn: DB 0                                   ; the interrupt routine's own, as it was the last time: it has changed, so the engine runs
 mu_per: DW 0, 0, 0
 mu_regs: DS 11                                  ; the second AY's registers 0 to 10
 mu_fb:  DS 10                                   ; a frame's bytes: three periods' steps, volume and mixer of three channels, the noise
@@ -83,11 +90,15 @@ tick:   ld a,(mu_ready)
         or a
         call z,boot
         ld a,(SITE_LOCAL_SOUND_VOLUMES + 7)     ; the engine's volume, 0 without the 128K's sound
-        ld (mu_vols + 7),a
+        or a
+        jr z,.v
+        ld a,ENGINE
+.v:     ld (mu_vols + 7),a
         call choose
         ld a,(mu_hold)
         or a
         jp nz,silent
+        call engine
         nextreg 0x52,PG_RINGA
         nextreg 0x53,PG_RINGB
         ld a,(mu_want)
@@ -198,11 +209,76 @@ look:   ld hl,0
 .n:     djnz .k
         ret
 
-; the second AY's volumes 0
+; the third AY's note of the engine, as the interrupt routine makes it on a 128K, from the same places: a hooks' page may have its own for them
+engine: ld a,(SITE_LOCAL_VAR_AY)
+        or a
+        ret z                                   ; "AY sound": it does
+        ld a,(SITE_LOCAL_SOUND_TURN)
+        ld hl,mu_turn
+        cp (hl)
+        ld (hl),a
+        ld de,0x0900                            ; not-address: register 9, volume 0
+        jr z,.vol                               ; no race, or it is over
+        ld hl,(SITE_LOCAL_IRQ_WAY + 1)
+        ld a,(hl)
+        or a
+        ld hl,(SITE_LOCAL_IRQ_SPEED_A + 1)
+        ld a,(hl)
+        jr z,.road
+        add a,9
+.road:  cp 60                                   ; three gears
+        jr c,.gear
+        sub 60
+        cp 70
+        jr c,.gear
+        sub 60
+.gear:  cpl
+        add a,0x80
+        ld l,a
+        ld h,0
+        ld a,(SITE_LOCAL_VAR_SPEED_LOW)
+        neg
+        rla
+        ld b,5
+.s:     adc hl,hl
+        djnz .s
+        ld bc,0xFFFD                            ; not-address
+        ld a,c
+        out (c),a                               ; the third
+        ld de,0x0300                            ; not-address: register 3 and 2: channel B, the one in the middle
+        ld e,h
+        call .de
+        dec d
+        ld e,l
+        call .de
+        ld de,0x073D                            ; not-address: the mixer: its tone alone
+        call .de
+        ld de,0x0900 + ENGINE                   ; not-address
+.vol:   ld bc,0xFFFD                            ; not-address
+        ld a,c
+        out (c),a
+        call .de
+        ld a,b                                  ; the first again
+        out (c),a
+        ret
+.de:    out (c),d
+        ld b,0xBF
+        out (c),e
+        ld b,0xFF
+        ret
+
+; the second AY's volumes 0, and the third's
 silent: ld bc,0xFFFD                            ; not-address
+        ld a,c
+        out (c),a
+        call .all
         ld a,0xFE
         out (c),a
-        ld a,8
+        call .all
+        ld a,b                                  ; the first AY again: the game knows no other. It keeps its own choice of a register
+        out (c),a
+        ret
+.all:   ld a,8
         ld e,0
 .v:     out (c),a
         ld b,0xBF
@@ -211,8 +287,6 @@ silent: ld bc,0xFFFD                            ; not-address
         inc a
         cp 11
         jr nz,.v
-        ld a,0xFF                               ; the first AY again: the game knows no other. It keeps its own choice of a register
-        out (c),a
         ret
 
 write:  ld bc,0xFFFD                            ; not-address
@@ -243,6 +317,13 @@ boot:   inc a
         and 0x7F                                ; bit 7 would open port 0x7FFD
         or 2                                    ; three AYs
         nextreg 8,a
+        dec b
+        ld a,9
+        out (c),a
+        inc b
+        in a,(c)
+        or 0x40                                 ; the second one mono
+        nextreg 9,a
         jp silent
 
 ; the tune mu_cur from its start
