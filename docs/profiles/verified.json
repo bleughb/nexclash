@@ -14054,6 +14054,44 @@
     }
    ]
   },
+  "070398000df72f5349cec408cac4d106": {
+   "game": "UFO: Enemy Unknown (128K)",
+   "doc": "ufo_enemy_unknown.md",
+   "nex": {
+    "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
+    "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
+    "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9972 of the original's speed",
+    "pace": 0.9972,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ufo_enemy_unknown",
+     "game": "UFO: Enemy Unknown (128K)",
+     "doc": "ufo_enemy_unknown.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
+      "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
+      "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9972 of the original's speed",
+      "pace": 0.9972,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "abba3a3e9ecbd3768b52ea534ae42c16": {
    "game": "Under Ground (48K)",
    "doc": "underground.md",
