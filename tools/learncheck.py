@@ -694,6 +694,17 @@ def record_docs():
     return {'games/' + json.load(open(p, encoding='utf-8')).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
 
 
+def alpha_docs(recs=None):
+    """games/<doc> whose every record is an alpha: lessons and the knowledge entry are open for its beta (nexclash/alpha.py). -> set"""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import alpha
+    recs = [json.load(open(p, encoding='utf-8')) for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))] if recs is None else recs
+    late, other = set(), set()
+    for r in recs:
+        (late if 'intake' in alpha.let_off(r) else other).add('games/' + r.get('doc', ''))
+    return late - other
+
+
 def probe_registry():
     """selftest.py's PROBE_SMOKE (read, not imported) -> ({probe file: smoke function}, module-level
     function names, True when tools_check runs the registry)."""
@@ -791,11 +802,15 @@ def check(ctx=None):
         print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
     elif not base:
         print('learncheck: no git (release zip): changed games found against MANIFEST.json: %d' % len(changed))
-    rdocs = record_docs()
+    rdocs, alphas = record_docs(), alpha_docs()
     lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
         rel = os.path.relpath(g, ROOT).replace(os.sep, '/')    # git's and the records' paths use '/' (Windows)
         t = open(g, encoding='utf-8').read()
+        if rel in alphas:
+            import notesfill
+            bad += [x for x in [notesfill.problem(rel, t)] if x]
+            continue
         stray = []
         lessons = _section(t, 'Lessons', stray)
         revisited = changed is not None and rel in changed and rel in rdocs

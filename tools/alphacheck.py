@@ -87,13 +87,12 @@ def notes_problems(notes, disasm=None):
 
 
 def item_notes(ctx):
-    import learncheck
     import runner
     notes = runner._notes(ctx)
     if notes is None:
         return ['no games/%s.md' % ctx['slug']]
     simrun, mem = runner.snapshot_view(ctx)
-    return notes_problems(notes, lambda a: simrun.disasm(mem, a)[0]) + learncheck.notes_check('games/%s.md' % ctx['slug'], notes)[:3]
+    return notes_problems(notes, lambda a: simrun.disasm(mem, a)[0])
 
 
 def file_problems(files):
@@ -677,6 +676,8 @@ def selfcheck():
         later['mark'] = {k: v for k, v in later['mark'].items() if k != 'board'}
         marks.demote(later, 'it stops', 'a player\'s report of 2026-02-01', '1.1', '2026-02-01', tmp, False)
         want(marks.shown(later).startswith('alpha') and alpha.let_off(later), 'a proven regression of an alpha: %s' % marks.shown(later))
+        import learncheck
+        want(learncheck.alpha_docs([dict(r, doc='z.md'), dict(r, doc='y.md'), {'doc': 'y.md'}]) == {'games/z.md'}, 'whose lessons are open')
         asked = lambda now, was: bool(feasibility.check_records({'z.json': now}, was, tmp))
         want(not asked(r, {}) and asked(dict(r, mark=None), {}) and asked(dict(r, mark={'mark': 'beta'}), {'z.json': r}), 'the feasibility evidence: an alpha has it open, its beta is asked')
         marks.stage_passed(tmp, 'zed', 'B2')
@@ -698,7 +699,7 @@ def selfcheck():
         want(up[0] == 0 and 'grade' not in up[2] and up[2]['stage'] == 'A0' and not up[2]['passed'] and list(up[2]['attempts']) == list(runner.STAGES), 'grade beta: %s' % up[1])
     notes = runner.beta_notes(open(os.path.join(ROOT, *runner.ALPHA_NOTES), encoding='utf-8').read(),
                               open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8').read())
-    want('not asked' not in notes and not field(notes, 'Approved') and all(x in notes for x in ('## Lessons', '- Decision:', '- Chosen:', '## Facts')), 'the notes of an alpha that goes on to beta')
+    want(not field(notes, 'Approved') and all(x in notes for x in ('## Lessons', '- Decision:', '- Chosen:', '## Facts')), 'the notes of an alpha that goes on to beta')
     return bad
 
 

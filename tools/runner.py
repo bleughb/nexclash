@@ -4809,7 +4809,6 @@ STAGES = {'A0': Stage('A0', a0, page='A0.md'), 'A1': Stage('A1', a1, page='A1.md
 # --- an alpha run (`init --grade alpha`; nexclash/alpha.py): three short stages; what they leave out is open for the beta run ---
 ALPHA_WHAT = {'A0': 'what the game does', 'A1': 'the one design question', 'AL': 'build it and the alpha check'}
 ALPHA_NOTES = ('tools', 'templates', 'alpha_notes.md')
-NOT_ASKED = '[none: alpha, not asked]'                          # its line in the sections only a beta fills
 
 
 def _is_alpha(run):
@@ -4896,9 +4895,8 @@ def page_part(text, name):
 
 
 def beta_notes(notes, template):
-    """An alpha's notes with what the full template has more: sections it lacks, and in those it has the lines it lacks. What the alpha was
-    not asked is asked now, and its answer was to another question: `Approved:` is kept under another name, for the beta's design needs its own."""
-    notes = re.sub(r'(?m)^## [^\n]*\n+(?:- (?:[a-z-]+: )?%s\n*)+(?=^## |\Z)' % re.escape(NOT_ASKED), '', notes.replace('\r\n', '\n'))
+    """An alpha's notes with what the full template has more: sections it lacks, and in those it has the lines it lacks. The alpha's answer was
+    to another question: `Approved:` is kept under another name, for the beta's design needs its own."""
     notes = re.sub(r'(?m)^- Approved:', '- Approved for the alpha:', notes)
     key = lambda line: re.match(r'- (?:\[none: )?([A-Z][A-Za-z0-9 -]*?)(?= <|:)', line)
     split = lambda t: re.split(r'(?m)^(?=## )', t.replace('\r\n', '\n'))
