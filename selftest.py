@@ -41,6 +41,7 @@
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
   the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN;
   and a recording of 500,000 frames or more whole: nexclash/longrec.py; else its start and 24 random sections),
+  --no-next-rom (stamp a proof without the Next's own ROM: else --game --verify --stamp is refused without it),
   --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
   for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
@@ -3833,7 +3834,7 @@ def main():
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
              '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
-             '--dispatch-check', '--recording'}
+             '--dispatch-check', '--recording', '--no-next-rom'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -3891,6 +3892,10 @@ def main():
     if not given:
         import atexit
         atexit.register(print, '\n' + line)
+        no = nextrom.refusal(flags, os.environ, given)
+        if no:
+            print(no)
+            return 2
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:
