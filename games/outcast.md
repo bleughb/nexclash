@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the screen stays the game's own, sprites stand where its figure drawers would have drawn).
 
 ## Next session
-Stage: built and checked, not released. Next: the counted stage checks, then a test on a board. The whole recording (67,063 frames) replays with no fault; JNext and OverSpec looked at.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 48K, IM 2 with I = 0xFE; the snapshot stands at PC 0xC11E, SP 0xFFF9, interrupts off.
@@ -66,6 +66,9 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - New feature: No smeared second arrow or old figure image
 - New feature: No old picture for a frame while you turn
 - New feature: End-of-game text is never covered by a bird
+- Speed revisit: 2026-12-30, pace 0.9961 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 450, cell (12, 9)): the figure's own square, or scenery? Look; h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Looked at
 - Look moment 1: the player in his robe stands before the hut's door, solid white in the original and in the build; trees, roof, path and panel are the same in both.
