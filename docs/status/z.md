@@ -4,6 +4,7 @@
 | Game | Mark | Speed | Engine (file) | Sprite build | Software | Hardware | Next |
 |---|---|---|---|---|---|---|---|
 | Zombie Calavera Prologue (48K) | beta (earned on v1.0) | runs at 0.9782 of the original's speed | zombie_calavera_prologue (zombie_calavera_prologue.md) | zombie_calavera_prologue_sprites.nex (the figures as black sprites, their graphics blanked in the game's sprite library; colours an option) | Verified against the recording | Not tested. | A hardware round. |
+| Zona 0 (128K) | - | speed not measured | zona_0 (zona_0.md) | zona_0_sprites.nex (car, enemies, blasts and orb as coloured sprites with a black outline, light trails in a faint hue of their vehicle; options: no figure outlines, plain light trails) | Built 2026-12-30; checks in the simulator. | Not tested. | Emulator runs, then a hardware round. |
 | Zorro (48K) | beta (earned on v1.0) | runs at 0.9939 of the original's speed | zorro (zorro.md) | zorro_sprites.nex (hero, guard, swords and every thing of a room as sprites in fixed colours) | Verified against the recording | Not tested. | A hardware round, then B3. |
 | Zynaps (48K) | silver (earned on v1.0) | runs at 0.9991 of the original's speed | zynaps (zynaps.md) | zynaps_sprites.nex (the figures' empty-cell strips as sprites after the beam-raced row render) | Verified against the recording | Not tested. | A hardware round (emulator pace 0.95; owed: a speed revisit toward 1.00). |
 
