@@ -57,7 +57,7 @@ ISR_COST   EQU 17
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
 MAXTEXT    EQU 48                               ; letters over the view (32)
 MARKS_T    EQU 250                              ; the game's marks: T that do not go by the list
-COPY_T     EQU 67471 + 11400                    ; the game's copy in T, with what the screen's memory makes it wait (measured), and more for each row above 64
+COPY_T     EQU 67471 + 7400                     ; the game's copy in T, with what the screen's memory makes it wait (measured), and more for each row above 64
 COPY_ROW   EQU 623
 COPY_8     EQU 29
 PLOT53     EQU SITE_PLOTTER_ENTRY
