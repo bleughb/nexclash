@@ -316,6 +316,13 @@ class Pair(object):
         for k, (at, d) in enumerate(READINGS):
             self.at[at + 3] = lambda k=k, p=self.p: self.saw.__setitem__(k, p.registers[4])
         self.at[self.y['copy']] = self.steered
+        self.left, self.legs, swap = False, False, self.o.opcodes[8]
+
+        def swapped(r=self.o.registers):        # the original's EX AF,AF', whose it was last: behind the player's legs, and none were drawn
+            self.left = r[24] == LEGS_END and not self.legs
+            self.legs = False
+            swap()
+        self.o.opcodes[8] = swapped
         for k in ('h_glyph', 'h_big'):          # at the game's speed its panel is printed as the game prints it
             self.at[self.y[k]] = lambda p=self.p: setattr(self, 'printed', self.printed or not p.memory[self.y['v_fast']])
 
@@ -389,6 +396,13 @@ class Pair(object):
         plots = ck.Plots(o)
         plots.at[S('local.chance')] = lambda: self.chance(o, 0)
         plots.at[START] = lambda: setattr(plots, 'memory', bytes(m))
+        legs = plots.at.get(LEGS)
+
+        def drawn():
+            self.legs = True
+            if legs:
+                legs()
+        plots.at[LEGS] = drawn
         old = [None]
 
         def speed():
@@ -485,7 +499,12 @@ class Pair(object):
             mine[16:24] = [alt[1], alt[0], alt[3], alt[2], alt[5], alt[4], alt[7], alt[6]]
         for i in er.CMP:
             if o.registers[i] != mine[i]:
-                c['register %d!' % i] += 1
+                # A' and F' after a rider without legs (a jump): what the marks' routine had in A and F at its end, by its random numbers. Nothing reads
+                # them: the original goes on the same with any other value there
+                if i in (16, 17) and self.left and a[S('local.var.stage')] in (2, 4, 5):
+                    c["A'F' left by the marks, never read"] += 1
+                else:
+                    c['register %d!' % i] += 1
         if n.slots != {1: pp.HOOK, 4: 4, 6: 0, 7: 1}:
             raise ValueError('pages left %s' % n.slots)
         if n.nr[7] & 3 != (3 if ahead else 0):
@@ -515,6 +534,7 @@ def heard(writes):
 
 
 START = ck.START
+LEGS, LEGS_END = S('local.legs.entry'), S('local.legs.end')
 READINGS = tuple((S(k), None) for k in ('local.keys.play', 'local.keys.steer', 'local.keys.wheel'))
 KEYS = {1: (2, 0), 2: (1, 0), 4: (5, 1), 8: (5, 0), 16: (7, 0), 32: (6, 4), 64: (2, 3)}        # the bits of the game's reading: half row and key
 WAY_ON, SPEED = S('local.var.way.on'), S('local.var.speed')
