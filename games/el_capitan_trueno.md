@@ -1,8 +1,8 @@
-# El Capitan Trueno (Dinamic, 1990) - engine `trueno` (hooks and build from the contributor; NOT verified)
+# El Capitan Trueno (Dinamic, 1990) - engine `trueno` (hooks and look from the contributor)
 
 ## Next session
-Stage: 3 (prove)  State: engine module, profile and verifier in the toolkit; quick checks pass; whole recording, pace and board not done
-Start with: the whole recording through `auto`, tools/deadcheck.py, tools/speedtest.py; then the record's stamp
+Stage: beta  State: whole recording, planted faults, dead code check and JNext pace pass; two emulators looked at; board not done
+Start with: a board test of the limiter (its constant was set in JNext)
 Open: see ## Toolkit build, last lines
 
 ## Toolkit build (2026-12-29)
@@ -25,13 +25,15 @@ Open: see ## Toolkit build, last lines
 - R is left out: the game reads it at three places for chance only, and the frame limiter's wait moves it.
 - Whole recording (2026-12-29) found, and repaired: a knife of two colours mirrored in place keeps its colour bytes and the painter reads
   them backwards; flags after `letter` and `pause item`; the window's last row in a shaken copy (the checker's expectation). Declared:
-  A, H, L after `menu lines`; the plotter's row code 0x85FA-0x864C is made anew before every row. Run again over the whole: to do.
+  A, H, L after `menu lines`; the plotter's row code 0x85FA-0x864C is made anew before every row.
+- Whole recording of this build (own pictures, 53,542 frames, 298,965 figures, 10,755 sprite layers): PASSED; 204 unit cases, 7 of 7 planted faults, deadcheck PASS.
 - Painting: own-pictures build only (`trueno.RECOLOUR`): body = white ink (15), inside = small gaps (2), outline = the line (8), each
   apart; 12 entries free; keys `frame:line,byte`. His folder of pictures brings its own colours.
 - New feature: English texts: item 5 of the menu (own pictures)
 - New feature: Shown at up to 12.5 pictures a second, no slowdown
 - New feature: Cheat builds: no energy loss, best sword
-- Open: start-up pictures take 1.37 s (aim 1 s), left so; level 2 is another program; whole recording, speed test and a board still to do.
+- Open: start-up pictures take 1.37 s (aim 1 s), left so; level 2 is another program of the tape and not converted; a board test still to do.
+- Later parts: held: the start file is part 1 of the game, a program of its own; the recording plays it to its end (53,542 frames) and loads nothing. Part 2 is another program, not converted
 
 ## Pacing measurement
 - Pace start: 1300-1311:1
@@ -47,7 +49,7 @@ Open: see ## Toolkit build, last lines
 - Original, frames from one render to the next over the whole recording (10,755 renders, gaps under 25): 3 frames 25 %, 4 frames 38 %,
   5 or more 37 %; mean 4.61. The build renders every 4 (limiter e_lim): 3-frame screens are slowed to 4, slow screens run faster, so on
   average it runs about 1.15 times the original. The limiter holds the usual pace, not the original's frame by frame: the contributor's
-  choice, kept. JNext speed test: to do.
+  choice, kept.
 
 - Limiter by figure load (a threshold on figures or bytes) was tried and dropped: at most 2 % false 3s it missed 43-82 % of the 3s.
 - Limiter now (e_lim + s_lim, 2026-12-29): the original's frames = raster lines the game worked (s_cm to e_lim, 28 MHz) x 7 + figure
@@ -56,7 +58,6 @@ Open: see ## Toolkit build, last lines
 - BASE is -655, set in JNext (the build has about 150 lines of fixed time a picture); it is NOT what the recording fit gave (445),
   so the paper figures are not this build's, and a real board may time differently: board test needed.
 - JNext speed test: own pictures 1.063, worst third 1.017, slowest stretch 0.869; contributor's pictures 1.106, 0.982, 0.891.
-- Stale after this change (hook code): both whole-recording verifies, tools/deadcheck.py, any board test.
 
 ## Dependency investigation
 - What reads what is in games/el_capitan_trueno_build.md (System map, Buffer reads); every patched place is checked original against build.

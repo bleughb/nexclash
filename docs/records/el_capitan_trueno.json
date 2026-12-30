@@ -10,17 +10,17 @@
     "games/el_capitan_trueno.md#pacing-measurement"
    ],
    "coverage": "the whole recording, render to render",
-   "result": "the original takes 3 to 24 frames a picture, mean 4.61; the build takes 4"
+   "result": "the original takes 3 to 24 frames a picture, mean 4.61; the build shows each 3 or 4 frames by the original's own work; JNext pace 1.063"
   },
   "dependencies": {
    "evidence": [
     "games/el_capitan_trueno.md#dependency-investigation"
    ],
-   "coverage": "every patched place over 2,600 frames; whole recording to do again",
+   "coverage": "every patched place over the whole recording, 53,542 frames",
    "result": "figures, foreground and pause window replaced; the game's own logic and buffers stay"
   },
   "decision": "figures as hardware sprites, foreground on Layer 2, 28 MHz with a limiter (the contributor's design)",
-  "next_experiment": "the whole recording of both kinds of build passes with its planted faults"
+  "next_experiment": "a test on a real board: the limiter's constant was set in an emulator"
  },
  "representative": true,
  "reference": "el_capitan_trueno",
@@ -28,14 +28,12 @@
  "inputs": {
   "snapshot": {
    "name": "el_capitan_trueno.z80",
-   "md5": "15e128b05c471678d2f0fae2fbb8cedc",
-   "path": "el_capitan_trueno/Capitan Trueno, El (1990)(Dinamic)(ES).z80"
+   "md5": "15e128b05c471678d2f0fae2fbb8cedc"
   },
   "recordings": [
    {
     "name": "trueno1.rzx",
-    "md5": "d07fcc914f385aabfe42c4a5cbaf1bba",
-    "path": "el_capitan_trueno/trueno1.rzx"
+    "md5": "d07fcc914f385aabfe42c4a5cbaf1bba"
    }
   ]
  },
