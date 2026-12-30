@@ -28,7 +28,7 @@
   "tail": "tail at 0x652B (below the stack, checked safe); 0x5B00-0x5BFF kept (4 bytes the game reads there, first 0x5B5C)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/oddi_the_viking.json)",
  "routines": [
   {
    "routine": 32827,
