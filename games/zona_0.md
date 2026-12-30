@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the field stays the game's own, sprites stand where its figure drawer would have drawn).
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. The whole recording replayed identical; JNext and OverSpec looked at, menu and play.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD = 0x10 (bank 0, ROM 1), PC 0x6060, IM 2 with I = 0xFD (257 bytes 0x60 at 0xFD00: JP at 0x6060 to the handler 0x93F0), SP 0x5FFB, border 0. The byte 0x6001 is 1: the 128K game.
@@ -145,3 +145,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 - 2026-12-30 design checked by an independent reader, four points put right with the build.
 - 2026-12-30 light trails: a faint hue of the vehicle that laid them, option for the original's white.
 - 2026-12-30 engine built: sprites from pictures made at start-up; the recording, unit cases, planted faults and the map change pass in the simulator.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
