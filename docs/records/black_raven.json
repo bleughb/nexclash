@@ -238,9 +238,9 @@
  },
  "checked": {
   "deps": {
-   "asm/black_raven_hooks.asm": "6f6d56cf45910871",
+   "asm/black_raven_hooks.asm": "6828195d5525b23e",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/black_raven.json": "e07bb7f1ec5b4f65",
+   "docs/profiles/black_raven.json": "9bfd9eaf9c1ba086",
    "docs/profiles/diskcard.json": "b11d80ff5f6c38f2",
    "docs/profiles/sdsave.json": "2ad968210a75281c",
    "docs/sites/black_raven.json": "61fe5e6c4b811f6b",
@@ -249,8 +249,8 @@
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/bankednext.py": "ce5becb6f333ea9b",
    "nexclash/betadisk.py": "427f3b4ec5c917d6",
-   "nexclash/black_raven.py": "f037f695f7b5b711",
-   "nexclash/black_raven_verify.py": "bb3c0b1283b1f835",
+   "nexclash/black_raven.py": "a2fe02f78ba2b7a7",
+   "nexclash/black_raven_verify.py": "ff91321570621847",
    "nexclash/boardmark.py": "f24aa6cea42cee5d",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
@@ -327,8 +327,7 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "225524472a861a05",
-   "proof": "98171d0fd0b444f8",
+   "recipe": "2da1832976307355",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "d8cce68a4758a6ca"
   },
