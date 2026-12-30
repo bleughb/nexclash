@@ -410,7 +410,7 @@ p_char: ld hl,(PRINTAT)                         ; the game adds this to every pl
         ld a,c                                  ; the headings go below the cup
         cp 16
         jr nz,.n
-        ld c,39
+        ld c,36
 .n:     cp 32
         jr nz,.ink
         ld c,44

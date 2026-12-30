@@ -1364,7 +1364,8 @@ glyph:  ld l,a
         srl b
         jp cell                                 ; A, C column, B row in cells
 .view:  ld a,(v_l2)
-        or a
+        ld hl,v_flip
+        or (hl)
         ret z
         push de
         ld l,c                                  ; into the picture being made, or, after the race, into the one on show
@@ -1399,7 +1400,7 @@ glyph:  ld l,a
         ret
 .shown: ld a,1
         ld (v_plate),a
-        ld a,(v_show)
+        ld a,(v_dst)                            ; the last picture: the next interrupt may still have to show it
         ld l,a
         ld a,b
         ld b,c
@@ -2799,8 +2800,8 @@ HLIB_V_PACE  EQU v_pace
         INCLUDE "lib/hlib_iff.asm"
         INCLUDE "lib/hlib_pace.asm"
 
-codes:  db 0xFF,40,39,0xFF,0xFF,0xFF,0xFF,38,0xFF,0xFF,0xFF,0xFF,36,42,35,0xFF  ; space ! " ' , - .
-        db 0,1,2,3,4,5,6,7,8,9,37,0xFF,0xFF,43,0xFF,41                          ; 0 to 9 : = ?
+codes:  db 0xFF,41,40,0xFF,0xFF,0xFF,0xFF,39,0xFF,0xFF,0xFF,0xFF,37,43,36,0xFF  ; space ! " ' , - .
+        db 0,1,2,3,4,5,6,7,8,9,38,0xFF,0xFF,0xFF,0xFF,42                        ; 0 to 9 : ?
         db 44,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24                      ; the game has its per cent sign at @
         db 25,26,27,28,29,30,31,32,33,34,35,0xFF,0xFF,0xFF,0xFF,0xFF
         ALIGN 32

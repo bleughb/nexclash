@@ -34,9 +34,8 @@ TEXT, PLATE, GROUND, ICE, BIG = 224, 224, 240, 44, 88
 KERB, SHADE, LEFT, RIGHT, MARK = 242, 244, 245, 247, 249
 T_SPR, T_IDX, T_PIC, T_LOC, T_CNT = 0xA00, 0xC00, 0xE00, 0x1200, 0x1700      # not-address: in the tables' page
 PERCENT = 44                                          # over the view only (how far the race went); the game has it at @
-CODES = {32 + i: g for i, g in enumerate(
-    [None, 40, 39, None, None, None, None, 38, None, None, None, None, 36, 42, 35, None] + list(range(10)) + [37, None, None, 43, None, 41]
-    + [PERCENT] + list(range(10, 36)) + [None] * 5) if g is not None}
+SHEET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:\'"!?-'         # hud/thin.png, 32 to a row
+CODES = {**{ord(c): i for i, c in enumerate(SHEET)}, 0x40: PERCENT}
 RIDERS, JEEPS = ('DC9B', 'D6DE', 'D49A', 'D28B'), ('CEEE',)      # the pictures the game draws other riders and its vehicles with
 COUNT = ((96, 64), (96, 64), (96, 64), (56, 72))      # 3, 2, 1, GO: left top
 

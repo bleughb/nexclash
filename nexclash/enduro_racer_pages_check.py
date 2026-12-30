@@ -142,7 +142,7 @@ def scene(art, page, m, up=0):
     if page == 'scores':
         out = art.pictures['scores'].copy()
         for (c, r), (code, a) in cells.items():
-            y = {16: 39, 32: 44}.get(r, r)
+            y = {16: 36, 32: 44}.get(r, r)
             if code in pg.FRAME[:8]:
                 i, j = pg.PIECES[pg.FRAME.index(code)]
                 pp.put(np, out, art.frame[8 * i:8 * i + 8, 8 * j:8 * j + 8], 8 * c, y)
@@ -375,6 +375,9 @@ def menu(q):
     q.look('menu', 'menu behind the keys')
 
 
+LAPS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:\'"!?-%'       # the race's letters as hud/thin.png has them, the per cent sign behind them (Art.letters)
+
+
 def modes(q):
     """Two players, the box of the control modes"""
     q.run('local.page.wait')
@@ -417,12 +420,66 @@ def begin(q, tpl):
     assert plots
 
 
+def laps(q, art, most=200):
+    """From an update to the end of the race and the lap table: the last update's picture, and over it every letter the game writes, on a dark cell each"""
+    np, o, p, chance, draw, texts, out = q.art.np, q.o, q.p, [], iter(()), [], S('local.over.entry')
+
+    def both(stop, at=None):
+        """The original first; its random numbers for the patched game"""
+        nonlocal draw
+        chance.clear()
+        o.run(stop, 20, {**(at or {}), S('local.chance'): lambda: chance.append(o.r[15])})
+        draw = iter(list(chance))
+        p.run(stop, 20, {S('local.chance'): lambda: p.r.__setitem__(15, next(draw, 0))})
+        q.count(o.r[24] == p.r[24], 'the end of the race: at %04X and %04X' % (o.r[24], p.r[24]))
+    for _ in range(most):
+        before, plots = bytes(o.m), ck.Plots(o.sim)
+        plots.texts = texts
+        both({er.SHOWN}, plots.at)
+        q.c['pages: updates before the end of a race'] += 1
+        later = ck.Plots(o.sim)
+        both({ck.START, out}, {S('local.glyph.entry'): later.glyph})
+        texts = later.texts
+        if o.r[24] == out:
+            break
+    q.same('the last update')
+    stage, cells = min(before[S('local.var.stage')], 4), []
+
+    def written():
+        c, y = o.r[2], o.r[3]
+        if o.m[er.ROWS + 1 + 2 * y] < er.BUFFER >> 8 and y >= 48:
+            cells.append((c, y))
+    o.run({S('local.table.wait')}, 60, {S('local.glyph.entry'): written})
+    p.run({S('local.table.wait')}, 60)
+    q.same('lap table')
+    for x in (o, p):
+        x.frames(2)
+    want = pp.scene(art, stage, before[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, before[S('local.var.countdown')])
+    shown, text = screen(o.m), {}
+    for c, y in cells:
+        code = shown.get((c, y), (32,))[0]
+        q.count(code is not None, 'lap table: no letter the font has at %d, %d' % (c, y))
+        g = ' ' if code is None else '%' if code == 0x40 else chr(code)
+        text[y] = text.get(y, {})
+        text[y][c] = g
+        want[y:y + 8, 8 * c:8 * c + 8] = pp.PLATE
+        q.count(g in LAPS, 'lap table: %r is not on the sheet' % g)
+        if g != ' ':
+            pp.put(np, want, art.letters[LAPS.index(g)], 8 * c, y)
+    q.c['pages: letters of the lap table'] += len(cells)
+    q.c['pages: dots'] += 192 * 256
+    q.c['pages: pictures compared'] += 1
+    got = q.n.view()
+    q.count(got is not None and (got == want).all(), 'lap table, %d dots' % (0 if got is None else (got != want).sum()))
+    c = Counter()
+    ck.check_panel(c, 'x', art, q.n, o.m)
+    q.count(not [k for k in c if k.endswith('!')], 'lap table: the panel')
+    q.pictures['lap table, stage %d' % (stage + 1)] = q.n.rgb()
+    q.texts = [''.join(t.get(c, '') for c in sorted(t)) for _, t in sorted(text.items())]
+
+
 def names(q, letters='PASAPSOQS'):
     """From the race's last update to the lap table, the names, a name typed"""
-    q.run('local.table.wait', seconds=60)
-    q.same('lap table')
-    for x in (q.o, q.p):
-        x.frames(2)
     q.key('1', ('screen.clear',), seconds=20)
     q.slide('lap table')
     q.run('local.page.names', 'local.page.credits')
@@ -511,30 +568,38 @@ def _part(work):
     try:
         if what.startswith('pack '):
             return what, pack_test(patch, first, ck.paintings()[2].outside, what[5:]), {}, {}
-        if what in ('names', 'race'):
+        if what in ('names', 'race', 'time out'):
             tpl = ck.Template(patch, first)
-        if what == 'names':
-            q = Pair.race(tpl, *last)
-            names(q)
+        if what in ('names', 'time out'):
+            memory, registers = last[what != 'names']
+            if what != 'names':                 # a race with a second left
+                memory = bytearray(memory)
+                memory[S('local.var.clock')] = 1
+            q = Pair.race(tpl, bytes(memory), registers)
+            laps(q, tpl.art)
+            q.numbers['the lap table'] = ' / '.join(q.texts)
+            if what == 'names':
+                names(q)
         else:
             q = Pair.begin(patch, first, ck.paintings()[2].outside)
             {'credits': credits, 'menu': menu, 'modes': modes, 'attract': attract, 'late': late}[what](q) if what != 'race' else begin(q, tpl)
         c = q.done()
-        used = next((k for k, i in enumerate(q.stack) if q.p.m[i] != 0xA5), 64) if what != 'names' else 0
-        if what != 'names' and used < 8:
+        used = next((k for k, i in enumerate(q.stack) if q.p.m[i] != 0xA5), 64) if what not in ('names', 'time out') else 64
+        if used < 8:
             c['pages: %d bytes of the hooks\' stack left!' % used] += 1
-        return what, c, q.pictures, dict(q.numbers, **({'stack left': used} if what != 'names' else {}))
+        return what, c, q.pictures, dict(q.numbers, **({'stack left': used} if used < 64 else {}))
     except (ValueError, KeyError, IndexError) as e:
         c = q.done() if q else Counter()
         c['pages: %s: %s: %s!' % (what, type(e).__name__, e)] += 1
         return what, c, q.pictures if q else {}, {}
 
 
-PARTS = ('credits', 'menu', 'modes', 'names', 'attract', 'race', 'late')
+PARTS = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'late')
 
 
 def verify(patch, first, last, parts=None, jobs=3):
-    """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end"""
+    """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end, and one
+    from the middle of a race"""
     import multiprocessing
     parts = parts or PARTS + tuple('pack ' + k for k in packs())
     count, pictures, numbers = Counter(), {}, {}
@@ -561,14 +626,16 @@ def negative_patches(pack):
             raise ValueError('planted fault "%s": its place is not there' % name)
         q[b:b + len(was)] = bytes(now)
         out[name] = ck.Painted(pack=bytes(q)), part
+    dst, show = (b'\x3A' + ck.Painted(pack=pack).syms[k].to_bytes(2, 'little') + b'\x6F' for k in ('v_dst', 'v_show'))        # LD A,(..) / LD L,A
     fault('no ground under a letter', 'menu', 'ground8', [0x3E, 8], [0x3E, 1])
     fault('a wrong colour of the letters', 'menu', 'ramp', [0x1E, 163], [0x1E, 167])
-    fault('the headings not below the cup', 'names', 'p_char', [0x0E, 39], [0x0E, 16])
+    fault('the headings not below the cup', 'names', 'p_char', [0x0E, 36], [0x0E, 16])
     fault('a letter of the menu not noted', 'menu', 'p_char', [0x72], [0])
     fault('the bar without its last row', 'menu', 'barrows', [0xFE, 10], [0xFE, 9])
     fault('the bar in a box of ten rows', 'modes', 'barrows', [0xFE, 7, 0x20], [0xFE, 11, 0x20])
     fault('the box not in the ground', 'modes', 'p_box', [0xE3, 0xED, 0xB0], [0xE3, 0, 0])
     fault('the box stays', 'modes', 'p_menu', [6, 3], [6, 1])
+    fault('the lap table written into the picture before', 'names', 'glyph', dst, show, 1)
     fault('the credits a dot too high', 'credits', 'rise', [0x3E, 164], [0x3E, 163])
     fault('a sixth of a page left out', 'credits', 'p_wipe', [0x3E, 6, 0x96], [0x3E, 5, 0x96])
     fault('the slide a step late', 'credits', 'p_wipe', [0xC6, 32], [0xC6, 31])

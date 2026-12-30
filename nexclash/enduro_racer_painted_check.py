@@ -837,7 +837,8 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     outside = {}
     if getattr(paintings()[2], 'outside', None):
         from . import enduro_racer_pages_check as pc
-        last = er.recorded(rzx_path, None, 1, (0, 1), where=START)[1][-2][1:] if quick is None else states[-1]
+        found = er.recorded(rzx_path, None, 1, (0, 1), where=START)[1]
+        last = found[-1][1:], found[len(found) // 3][1:]
         c, _, numbers = pc.verify(patch, first, last)
         wrong = [k for k in c if k.endswith('!')]
         say('Pages     : %s (%d pictures, %d slides, %d packs with something missing; every dot, the game\'s memory; %s)' % ('OK' if not wrong else 'FAILED',
