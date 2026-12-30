@@ -21,74 +21,77 @@
 ; 17 objects on the board), and the stack comes down to meet it. So they have a page of their own, mapped at 0x2000 over the
 ; ROM. The game uses the ROM for its letters alone (0x3D00), which `start` copies into the page from the player's own ROM.
         DEVICE ZXSPECTRUMNEXT
-NL      EQU 312                 ; lines a frame (48K; the start-up code sets 50 Hz)
-SHOW    EQU 128                 ; the first line under the game's picture, which is the screen's upper two thirds: from here on a copy
-WINDOW  EQU 172                 ; at 28 MHz stays ahead of the beam, up to this many lines later
-SAMPLE  EQU 150                 ; lines between two looks at the controls while waiting
-FAR     EQU 24                  ; a thing further on than this many units (a square is 256) is another one, or has jumped
+NL         EQU 312                              ; lines a frame (48K; the start-up code sets 50 Hz)
+SHOW       EQU 128                              ; the first line under the game's picture, which is the screen's upper two thirds: from here on a copy
+WINDOW     EQU 172                              ; at 28 MHz stays ahead of the beam, up to this many lines later
+SAMPLE     EQU 150                              ; lines between two looks at the controls while waiting
+FAR        EQU 24                               ; a thing further on than this many units (a square is 256) is another one, or has jumped
 
-CONTROL EQU 0x8057              ; the game's: bit 0 right, 1 left, 2 faster, 3 slower, 4 halt, 5 blaster, 6 burper, 7 quit
-FIRED   EQU 0x8053              ; the game's: a shot is asked for
-FIREHELD EQU 0x8054             ; the game's: 0 when neither fire key was held at the last look
-SOUND_C EQU 0x8055              ; the period of the sound the copy makes, 0 for none
-SOUND_B EQU 0x8056              ; and of the one the clear makes
-TUNE    EQU 0xE4B0              ; a run of sounds is playing (the copy takes the next one)
-COUNT   EQU 0x8059              ; word: passes
-PARTS   EQU 0x809F              ; the parts of the worm's body
-WORM    EQU 0x7FF4              ; words: its x and y in its square; 7FFE its height
-BODY    EQU 0x7F54              ; 16 bytes a part: three words from the part before, 2 bytes, then 8 AAF3 works out: its corners
-THINGS  EQU 0x7C74              ; 30 bytes each: type, life, square x y (the worm's is 2 2), words x and y in it, sizes, two words more
-THINGS_END EQU 0x7C72           ; word: up to here
-LISTS   EQU 0x643E              ; the scenery of the nine squares round the worm: nine words and what is between them, 26 bytes
-VARS    EQU 0x8004              ; the game's variables that the tape leaves at zero
-VARS_LEN EQU 0x8055 - VARS
-KEMP    EQU 0xE868              ; 14: the title's Kempston line is on
+CONTROL    EQU SITE_LOCAL_VAR_CONTROLS          ; the game's: bit 0 right, 1 left, 2 faster, 3 slower, 4 halt, 5 blaster, 6 burper, 7 quit
+FIRED      EQU SITE_LOCAL_VAR_FIRED             ; the game's: a shot is asked for
+FIREHELD   EQU SITE_LOCAL_VAR_FIRE_HELD         ; the game's: 0 when neither fire key was held at the last look
+SOUND_C    EQU SITE_LOCAL_VAR_SOUND_COPY        ; the period of the sound the copy makes, 0 for none
+SOUND_B    EQU SITE_LOCAL_VAR_SOUND_CLEAR       ; and of the one the clear makes
+TUNE       EQU SITE_LOCAL_VAR_TUNE              ; a run of sounds is playing (the copy takes the next one)
+COUNT      EQU SITE_LOCAL_VAR_PASSES            ; word: passes
+PARTS      EQU SITE_LOCAL_VAR_PARTS             ; the parts of the worm's body
+WORM       EQU SITE_LOCAL_WORM                  ; words: its x and y in its square; 7FFE its height
+BODY       EQU SITE_LOCAL_BODY                  ; 16 bytes a part: three words from the part before, 2 bytes, then 8 AAF3 works out: its corners
+THINGS     EQU SITE_LOCAL_OBJECTS_LIST          ; 30 bytes each: type, life, square x y (the worm's is 2 2), words x and y in it, sizes, two words more
+THINGS_END EQU SITE_LOCAL_OBJECTS_END           ; word: up to here
+LISTS      EQU SITE_LOCAL_SCENERY               ; the scenery of the nine squares round the worm: nine words and what is between them, 26 bytes
+VARS       EQU SITE_LOCAL_VARS_FIRST            ; the game's variables that the tape leaves at zero
+VARS_LEN   EQU SOUND_C - VARS
+STACK      EQU SITE_BUFFER_BASE                 ; the game's SP in its loop
+BLOCK      EQU SITE_LOCAL_OBJECTS_BLOCK         ; the things and the worm, 0x390 bytes
+SLOT       EQU 0x2000                           ; what a page is
+KEMP       EQU SITE_LOCAL_TEXT_KEMPSTON         ; 14: the title's Kempston line is on
 
 ; 8K pages. The game's own are 10 11 4 5 0 1 from 0x4000 up
-HOOK_PAGE EQU 22                ; bank 11's lower half
-KEPT    EQU 23                  ; what is kept of the pass before, seen at 0x4000: 0x6000-0x7FFF of it 0x2000 lower, and
-kept8   EQU 0x4100              ; 0x8000-0x80FF as they are before AAF3, and
-kept_now EQU 0x4800             ; 0x7C70-0x7FFF as they are after it: the drawing counts in the things (+28), a picture of the pass at a time
-kept_count EQU 0x4000           ; word: COUNT, of that pass
-kept_parts EQU 0x4002           ; PARTS; 0: nothing kept yet
-whole   EQU 0x4003              ; COUNT's low byte of the pass that SHADOW6 was copied whole for
-edge_x  EQU 0x4004              ; how far the worm's square moves this pass, -1 0 1; then what of it the in-between has done already
-edge_y  EQU 0x4006
-began   EQU 0x4008              ; word: el when the last picture was begun
-took    EQU 0x400A              ; word: the lines it took
-first   EQU 0x400C              ; not 0: this pass has a picture 1
-SHADOW6 EQU 24                  ; the game's pages at 0x6000, 0x8000, 0xA000 for the in-between pictures
-SHADOW8 EQU 25
-SHADOWA EQU 26
-SHADOWE EQU 27                  ; and at 0xE000 for picture 1; 28 for picture 2: each has the buffer its picture is made in
-corners EQU 0x7640              ; in SHADOW6, over the game's loop, which never runs there: 8 bytes a part
-due     EQU 0x763E              ; there too: the frame the picture is for
-short   EQU 0x763F              ; and lines to add to what it took: not 0 as long as it is not ready
+HOOK_PAGE  EQU 22                               ; bank 11's lower half
+KEPT       EQU 23                               ; what is kept of the pass before, seen at 0x4000: 0x6000-0x7FFF of it 0x2000 lower, and
+kept8      EQU HW_SCREEN + 0x100                ; 0x8000-0x80FF as they are before AAF3, and
+kept_now   EQU HW_SCREEN + 0x800                ; 0x7C70-0x7FFF as they are after it: the drawing counts in the things (+28), a picture of the pass at a time
+kept_count EQU HW_SCREEN                        ; word: COUNT, of that pass
+kept_parts EQU HW_SCREEN + 2                    ; PARTS; 0: nothing kept yet
+whole      EQU HW_SCREEN + 3                    ; COUNT's low byte of the pass that SHADOW6 was copied whole for
+edge_x     EQU HW_SCREEN + 4                    ; how far the worm's square moves this pass, -1 0 1; then what of it the in-between has done already
+edge_y     EQU HW_SCREEN + 6
+began      EQU HW_SCREEN + 8                    ; word: el when the last picture was begun
+took       EQU HW_SCREEN + 10                   ; word: the lines it took
+first      EQU HW_SCREEN + 12                   ; not 0: this pass has a picture 1
+SHADOW6    EQU 24                               ; the game's pages at 0x6000, 0x8000, 0xA000 for the in-between pictures
+SHADOW8    EQU 25
+SHADOWA    EQU 26
+SHADOWE    EQU 27                               ; and at 0xE000 for picture 1; 28 for picture 2: each has the buffer its picture is made in
+corners    EQU SITE_MAIN_LOOP + 8               ; in SHADOW6, over the game's loop, which never runs there: 8 bytes a part
+due        EQU SITE_MAIN_LOOP + 6               ; there too: the frame the picture is for
+short      EQU SITE_MAIN_LOOP + 7               ; and lines to add to what it took: not 0 as long as it is not ready
 
 ; the game's code for its joystick, 0x7C2D-0x7C51, which k_read takes the place of: 27 zeros for the G+H menu (nxc's
 ; play_menu.py --way), and four of its bytes as options, on when they are 0
-menu_way EQU 0x7C2D
-opt_speed EQU 0x7C4E            ; "Enhanced speed"
-opt_hold EQU 0x7C4F             ; the worm brakes when "faster" is let go
-opt_fast EQU 0x7C50             ; "Harder: faster game": 5 frames a pass, not 6
-opt_smooth EQU 0x7C51           ; "Enhanced scrolling"
+menu_way   EQU SITE_LOCAL_CONTROLS_JOYSTICK
+opt_speed  EQU menu_way + 33                    ; "Enhanced speed"
+opt_hold   EQU menu_way + 34                    ; the worm brakes when "faster" is let go
+opt_fast   EQU menu_way + 35                    ; "Harder: faster game": 5 frames a pass, not 6
+opt_smooth EQU menu_way + 36                    ; "Enhanced scrolling"
 ; and two bytes of the game's test for four bugs, 0x77CC-0x77CF, which s_bugs takes the place of
-opt_three EQU 0x77CC            ; three bugs kill
-opt_none EQU 0x77CD             ; bugs never do
+opt_three  EQU SITE_LOCAL_BUGS_TEST + 3         ; three bugs kill
+opt_none   EQU SITE_LOCAL_BUGS_TEST + 4         ; bugs never do
 ; the hooks' variables, in the same dead code and in the game's key test at 0xD340-0xD345, which h_key takes the place of: not in
 ; the page at 0x2000, where a simulator with a plain ROM would not let them be written. nexclash/fat_worm.py sets their first values
-last    EQU 0x7C48              ; word: the clock: the line at the last reading
-el      EQU 0x7C4A              ; word: lines since the last pass's picture, from line SHOW of the frame that was shown in
-samp    EQU 0x7C4C              ; word: el at the last look at the controls
-prev    EQU 0xD340              ; the controls at the last look; first 0xFF
-latch   EQU 0xD341              ; pressed since the game last asked; bit 7: a fire key was, with neither held before
-quit_n  EQU 0xD342              ; passes the quit key has been held
-title_p EQU 0xD343              ; the pad's buttons at the title's last look; first 0xFF
-stage   EQU 0xD344              ; 0: the original's pace, or not in the loop; 1: the steady one; 2, 3: picture 1 or 2 is being drawn
-ready   EQU 0xD345              ; bits 0-2: picture 1 is ready and not shown yet, for this frame; bits 4-6: picture 2
+last       EQU menu_way + 27                    ; word: the clock: the line at the last reading
+el         EQU menu_way + 29                    ; word: lines since the last pass's picture, from line SHOW of the frame that was shown in
+samp       EQU menu_way + 31                    ; word: el at the last look at the controls
+prev       EQU SITE_LOCAL_HALTED_KEY            ; the controls at the last look; first 0xFF
+latch      EQU SITE_LOCAL_HALTED_KEY + 1        ; pressed since the game last asked; bit 7: a fire key was, with neither held before
+quit_n     EQU SITE_LOCAL_HALTED_KEY + 2        ; passes the quit key has been held
+title_p    EQU SITE_LOCAL_HALTED_KEY + 3        ; the pad's buttons at the title's last look; first 0xFF
+stage      EQU SITE_LOCAL_HALTED_KEY + 4        ; 0: the original's pace, or not in the loop; 1: the steady one; 2, 3: picture 1 or 2 is being drawn
+ready      EQU SITE_LOCAL_HALTED_KEY + 5        ; bits 0-2: picture 1 is ready and not shown yet, for this frame; bits 4-6: picture 2
 
         MACRO NR reg,value      ; NEXTREG by its ports, as a simulator can follow it. AF, BC lost
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,reg
         out (c),a
         inc b
@@ -151,7 +154,7 @@ tick_l: push af
         pop hl
         ret
 
-line:   ld bc,0x243B            ; HL = the video line, 0 the first of the picture. AF, BC lost
+line:   ld bc,HW_PORT_NEXT_REG_SELECT ; HL = the video line, 0 the first of the picture. AF, BC lost
 .r:     ld a,0x1E
         out (c),a
         inc b
@@ -176,7 +179,7 @@ line:   ld bc,0x243B            ; HL = the video line, 0 the first of the pictur
         ret
 
 speed:  push bc                 ; E: the clock, 3 for 28 MHz. The rest kept
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b
@@ -215,29 +218,29 @@ s_move: ld a,0xFF               ; 765C, for CALL 9CF1
         call tick
         inc a
 .o:     ld (stage),a
-        jp 0x9CF1
+        jp SITE_LOCAL_MOVE_ENTRY
 
 s_things: ld a,(stage)          ; 765F, for CALL D438
         or a
         call nz,peek
-        jp 0xD438
+        jp SITE_LOCAL_THINGS_ENTRY
 
 s_turn: ld a,(stage)            ; 7662, for CALL AAF3
         or a
-        jp z,0xAAF3
+        jp z,SITE_LOCAL_TURN_ENTRY
         call peek
         ld a,(opt_smooth)
         or a
-        jp nz,0xAAF3
+        jp nz,SITE_LOCAL_TURN_ENTRY
         PAGE 2,KEPT             ; what AAF3 begins from, for the in-betweens
-        ld hl,0x8000
+        ld hl,SITE_LOCAL_VARS_PAGE
         ld de,kept8
         ld bc,0x0100
         call copy
         PAGE 2,10
-        call 0xAAF3             ; first for the pass itself: what it does to the board is done once
+        call SITE_LOCAL_TURN_ENTRY    ; first for the pass itself: what it does to the board is done once
         PAGE 2,KEPT
-        ld hl,0x7C70
+        ld hl,BLOCK
         ld de,kept_now
         ld bc,0x0390
         call copy
@@ -248,22 +251,22 @@ s_turn: ld a,(stage)            ; 7662, for CALL AAF3
 
 s_clear: ld a,(stage)           ; 7665, for CALL EAA9
         or a
-        jp z,0xEAA9
+        jp z,SITE_LOCAL_CLEAR_ENTRY
         call peek
         ld a,(SOUND_B)
         or a
         jr nz,.loud
-        call 0xEAA9
+        call SITE_LOCAL_CLEAR_ENTRY
         jp tick
 .loud:  call slow
         call sweep
         call tick               ; 112 lines
         call fast
-        call 0xEAF4             ; the rest of EAA9: the walls
+        call SITE_LOCAL_CLEAR_WALLS ; the rest of EAA9: the walls
         jp tick
 
 ; EAA9's own first half, which makes the sound: the same instructions, so the same times
-sweep:  ld (0xE9E6),sp
+sweep:  ld (SITE_LOCAL_VAR_STACK),sp
         ld sp,0
         ld de,0xFFFF
         ld a,(SOUND_B)
@@ -283,30 +286,30 @@ sweep:  ld (0xE9E6),sp
         out (0xFE),a
         EDUP
         djnz .l
-        ld sp,(0xE9E6)
+        ld sp,(SITE_LOCAL_VAR_STACK)
         ret
 
 s_draw: ld a,(stage)            ; 7668, for CALL B2F4
         or a
-        jp z,0xB2F4
+        jp z,SITE_LOCAL_DRAW_ENTRY
         call peek
-        call 0xB2F4
+        call SITE_LOCAL_DRAW_ENTRY
         jp tick
 
 s_drawn: ld a,(stage)           ; B34D, for JP B306: after each object drawn
         or a
-        jp z,0xB306
+        jp z,SITE_LOCAL_DRAW_NEXT
         call peek
         ld a,(stage)
         cp 2
-        jp c,0xB306
+        jp c,SITE_LOCAL_DRAW_NEXT
         call late
-        jp c,0xB306
+        jp c,SITE_LOCAL_DRAW_NEXT
         jp between.out          ; the picture is given up
 
 s_show: ld a,(stage)            ; 766B, for CALL E9E8: the picture is ready
         or a
-        jp z,0xE9E8
+        jp z,SITE_COPIER_ENTRY
         call peek
         ld a,(opt_smooth)
         or a
@@ -321,7 +324,7 @@ s_show: ld a,(stage)            ; 766B, for CALL E9E8: the picture is ready
         call window             ; the first time the beam is under the picture after that: always the same place in the frame, so
         jr nc,.w                ; 6 frames after the last one, or a whole frame more if the work was not done by then
         ld (el),hl
-        ld hl,0xFF00            ; one more look soon after
+        ld hl,-0x100            ; one more look soon after
         ld (samp),hl
         xor a
         ld (ready),a
@@ -333,11 +336,11 @@ s_show: ld a,(stage)            ; 766B, for CALL E9E8: the picture is ready
         call shot               ; same picture once more
         call tick
         call slow
-        call 0xE9E8
+        call SITE_COPIER_ENTRY
         call tick_c
         call fast
         jr .k
-.q:     call 0xE9E8
+.q:     call SITE_COPIER_ENTRY
         call tick
 .k:     ld a,(opt_smooth)
         or a
@@ -346,10 +349,10 @@ s_show: ld a,(stage)            ; 766B, for CALL E9E8: the picture is ready
 
 s_map:  ld a,(stage)            ; 768E, for CALL CE0A: the map, all of it again when the worm enters another part of the board, which
         or a                    ; takes up to 1.7 frames at 3.5 MHz
-        jp z,0xCE0A
+        jp z,SITE_LOCAL_MAP_ENTRY
         call fast
         call tick
-        call 0xCE0A
+        call SITE_LOCAL_MAP_ENTRY
         call tick
         xor a                   ; the game's other scenes have drawing loops of their own
         ld (stage),a
@@ -437,8 +440,8 @@ shot:   ld e,a
         PAGE 7,e
         ld ix,0
         add ix,sp
-        ld sp,0xF000
-        ld hl,0x4000
+        ld sp,STACK
+        ld hl,HW_SCREEN
 .t:     ld b,8
 .r:
         DUP 15
@@ -516,12 +519,12 @@ copy:   ld a,0x83
 ; ---- the in-between pictures
 ; keep: the places of this pass, for the next one's in-betweens
 keep:   PAGE 2,KEPT
-        ld hl,0x7C70
-        ld de,0x5C70
+        ld hl,BLOCK
+        ld de,BLOCK - SLOT
         ld bc,0x0390
         call copy
         ld hl,LISTS
-        ld de,LISTS - 0x2000
+        ld de,LISTS - SLOT
         ld bc,26
         call copy
         ld hl,(COUNT)
@@ -618,12 +621,12 @@ between:
         push af
         PAGE 2,SHADOW6
         pop af
-        ld hl,0x6000
-        ld de,0x4000
+        ld hl,3*SLOT
+        ld de,HW_SCREEN
         ld bc,0x2000
         jr nz,.c
         ld hl,LISTS
-        ld de,LISTS - 0x2000
+        ld de,LISTS - SLOT
         ld bc,26
 .c:     call copy
         ld hl,(last)
@@ -641,13 +644,13 @@ between:
         pop hl
         ld (last),hl
         ld hl,kept_now
-        ld de,0x7C70
+        ld de,BLOCK
         ld bc,0x0390
         call copy
         PAGE 4,SHADOW8
         PAGE 5,SHADOWA
         ld hl,kept8
-        ld de,0x8000
+        ld de,SITE_LOCAL_VARS_PAGE
         ld bc,0x0100
         call copy
         xor a
@@ -682,7 +685,7 @@ between:
         or d
         jp nz,.not              ; over one edge, not the other
         push bc
-        ld hl,LISTS - 0x2000    ; not over any yet: the scenery of the square before
+        ld hl,LISTS - SLOT      ; not over any yet: the scenery of the square before
         ld de,LISTS
         ld bc,26
         ldir
@@ -737,11 +740,11 @@ between:
         cp 0xE3
         jr z,.next
         add hl,de
-        ld de,-0x2000
+        ld de,-SLOT
         add hl,de
         push hl
         pop iy
-        ld de,(THINGS_END - 0x2000)
+        ld de,(THINGS_END - SLOT)
         push de
         res 5,d
         or a
@@ -830,9 +833,9 @@ between:
         add a,SHADOWE - 2
         ld e,a
         PAGE 7,e
-        ld sp,0xF000
+        ld sp,STACK
         call tick
-        call 0xAAF3             ; without its AF5F-AF65, which puts new things on the board
+        call SITE_LOCAL_TURN_ENTRY    ; without its AF5F-AF65, which puts new things on the board
         ld a,(PARTS)
         ld de,BODY + 8
         ld hl,corners
@@ -845,9 +848,9 @@ between:
         dec a
         jr nz,.e
         call peek
-        call 0xEAA9
+        call SITE_LOCAL_CLEAR_ENTRY
         call peek
-        call 0xB2F4
+        call SITE_LOCAL_DRAW_ENTRY
         xor a
         ld (short),a
         ld a,(stage)
@@ -875,7 +878,7 @@ between:
         ld (last),hl
         ld (el),de
         ld (samp),ix
-        ld sp,0xEFFE            ; as every hook has it
+        ld sp,STACK - 2         ; as every hook has it
         ld a,iyl
         inc a
         jr z,.none
@@ -1027,18 +1030,18 @@ scale:  ld d,c                  ; HL = HL * the part of the way, by the tables a
 ; once, from `start`: the shadows of the pages whose code never changes in play
 shadows: call fast
         PAGE 2,SHADOW8
-        ld hl,0x8000
+        ld hl,4*SLOT
         call .c
         PAGE 2,SHADOWA
         ld h,0xA0
         call .c
-        ld hl,0x4F5F            ; AAF3 without putting new things on the board: LD (AF64),DE and CALL
+        ld hl,SITE_LOCAL_TURN_NEW - 3*SLOT ; AAF3 without putting new things on the board: LD (AF64),DE and CALL
         ld b,7
 .z:     ld (hl),0
         inc hl
         djnz .z
         PAGE 2,SHADOWE
-        ld hl,0xE000
+        ld hl,7*SLOT
         call .c
         PAGE 2,SHADOWE + 1
         ld h,0xE0
@@ -1051,7 +1054,7 @@ shadows: call fast
         PAGE 2,10
         jp slow
 .c:     ld l,0
-        ld de,0x4000
+        ld de,HW_SCREEN
         ld bc,0x2000
         jp copy
 
@@ -1067,11 +1070,11 @@ s_bugs: jp m,.n                 ; 77C9, for JP M,77D0; DEC C; JP Z,7815
         ld a,c
         jr nz,.four
         dec a                   ; one part without a bug is enough
-        jp z,0x7815
+        jp z,SITE_LOCAL_BUGS_DEAD
         inc a
 .four:  or a
-        jp z,0x7815
-.on:    jp 0x77D0
+        jp z,SITE_LOCAL_BUGS_DEAD
+.on:    jp SITE_LOCAL_BUGS_ALIVE
 
 ; ---- the controls
 ; look: a look at the controls every SAMPLE lines, while waiting and between the parts of the work, so that a short tap between two
@@ -1089,11 +1092,11 @@ look:   ld hl,(el)
         pop hl
         ret c
         ld (samp),hl
-        ld hl,0x7BE0            ; the game's key table, as the player set it
+        ld hl,SITE_LOCAL_KEYS_TABLE ; the game's key table, as the player set it
         ld e,1
 .k:     ld a,(hl)
         inc hl
-        call 0x7BE8             ; carry clear: held
+        call SITE_LOCAL_KEYS_HELD ; carry clear: held
         ccf
         rl e
         jr nc,.k
@@ -1158,7 +1161,7 @@ k_read: push hl
 .s:     ld a,c
         ld (CONTROL),a
         pop hl
-        jp 0x7C52
+        jp SITE_LOCAL_CONTROLS_END
 
 ; extra: A = control bits -> A with the cursor keys (CAPS SHIFT and 5 6 7 8, as the Next's own send them) and the pad. BC, DE, HL lost
 extra:  ld e,a
@@ -1188,7 +1191,7 @@ extra:  ld e,a
         ld d,0
         ld c,e
         ld e,a
-        ld hl,0x7C03            ; the game's own table: right, left, slower, faster
+        ld hl,SITE_LOCAL_KEYS_PLAY ; the game's own table: right, left, slower, faster
         add hl,de
         ld a,(hl)
         or c
@@ -1235,19 +1238,19 @@ t_key:  call buttons            ; E51C, at the title: a button starts the game, 
         jr z,.k
         ld a,c
         or a
-        jp z,0x757F
+        jp z,SITE_LOCAL_TITLE_START
 .k:     ld a,0x23               ; the game's: key 0
-        call 0x7BE8
-        jp 0xE521
+        call SITE_LOCAL_KEYS_HELD
+        jp SITE_LOCAL_TITLE_ON
 
 n_key:  call buttons            ; 7CA8, at the opening notice: any key or button goes on
         jr z,.k
         ld a,1
-        jp 0x7CAC
+        jp SITE_LOCAL_NOTICE_ON
 .k:     xor a
         in a,(0xFE)
         cpl
-        jp 0x7CAC
+        jp SITE_LOCAL_NOTICE_ON
 
 h_key:  call buttons            ; D33D, halted: any key or button goes on
         ld c,a
@@ -1256,8 +1259,8 @@ h_key:  call buttons            ; D33D, halted: any key or button goes on
         cpl
         and 31
         or c
-        jp z,0xD0B5
-.r:     call 0x7C13             ; the key that halts the game also ends it: not again until it is let go
+        jp z,SITE_LOCAL_HALTED_WAIT
+.r:     call SITE_LOCAL_KEYS_READ ; the key that halts the game also ends it: not again until it is let go
         ld a,(CONTROL)
         bit 4,a
         jr nz,.r
@@ -1265,7 +1268,7 @@ h_key:  call buttons            ; D33D, halted: any key or button goes on
         ld (FIREHELD),a
         inc a
         ld (FIRED),a
-        jp 0xD346
+        jp SITE_LOCAL_HALTED_ON
 
 hooks_code_end:
         ASSERT $ <= 0x2E00
@@ -1282,33 +1285,33 @@ hooks_end:
         SAVEBIN "fat_worm_hooks.bin",hooks_org,hooks_end-hooks_org
 
 ; ---- once, before the game: over the tape's own loader, which has done its work; the game's drawing buffer then takes the place
-        ORG 0xFB00
+        ORG SITE_LOCAL_LOADER_START
 start:  nextreg 0x52,HOOK_PAGE  ; the ROM's letters into the hooks' page, seen at 0x4000 for this
         ld hl,0x3C00
-        ld de,0x5C00
+        ld de,HW_SCREEN + 0x1C00
         ld bc,0x0400
         ldir
         nextreg 0x52,10         ; the screen's page again
         nextreg 0x51,HOOK_PAGE  ; and from here on the hooks' page in the place of the ROM's upper half
         call shadows
-        ld hl,0x4000            ; 7C92: where the opening notice is printed, which a snapshot of it has moved on
-        ld (0x7CCB),hl
+        ld hl,HW_SCREEN         ; 7C92: where the opening notice is printed, which a snapshot of it has moved on
+        ld (SITE_LOCAL_PRINT_PLACE),hl
         ld hl,VARS              ; and the game's variables, where the start-up code was, to the zeros they are
         ld de,VARS + 1
         ld bc,VARS_LEN - 1
         ld (hl),0
         ldir
-        ld hl,0x4000            ; the screen as the tape's loader leaves it: clear, yellow on blue
-        ld de,0x4001
-        ld bc,0x1800
+        ld hl,HW_SCREEN         ; the screen as the tape's loader leaves it: clear, yellow on blue
+        ld de,HW_SCREEN + 1
+        ld bc,HW_SCREEN_SIZE
         ld (hl),l
         ldir
         ld bc,0x02FF
         ld (hl),0x0E
         ldir
-        ld a,(0xFC00)
+        ld a,(SITE_LOCAL_START_FLAG)
         and a
-        jp 0x7C96
+        jp SITE_LOCAL_START_ON
 start_end:
-        ASSERT $ <= 0xFBAA
+        ASSERT $ <= SITE_LOCAL_LOADER_START + 0xAA
         SAVEBIN "fat_worm_start.bin",start,start_end-start

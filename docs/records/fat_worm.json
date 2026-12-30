@@ -1,0 +1,133 @@
+{
+ "name": "fat_worm",
+ "game": "Fat Worm Blows a Sparky (48K)",
+ "doc": "fat_worm.md",
+ "engine": "fat_worm",
+ "reference": "fat_worm",
+ "inputs": {
+  "snapshot": {
+   "name": "fat_worm.z80",
+   "md5": "c9c7bc6dcb748f945cfdd19c9787dc7b",
+   "path": "fat_worm/fat_worm.z80",
+   "note": "the state after the tape as its loader leaves it: tap2sna.py on the TOSEC .tzx (MD5 3e94bc0ebd159b3e1696ba24f9f3210d), then python -m nexclash.fat_worm --start"
+  },
+  "recordings": [
+   {
+    "name": "fat_worm.rzx",
+    "md5": "61323c69a9a6f1cc286fdd51dc372d69",
+    "path": "fat_worm/fat_worm.rzx",
+    "role": "verify: one whole game, from the opening notice to the win (257,912 frames, 32,057 passes)"
+   }
+  ]
+ },
+ "modules": [
+  "fat_worm"
+ ],
+ "own_modules": [
+  "fat_worm"
+ ],
+ "data": [
+  "asm/fat_worm_hooks.asm",
+  "docs/profiles/fat_worm.json",
+  "docs/sites/fat_worm.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fat_worm.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 90,
+  "note": "auto: the original and the build side by side over the whole recorded game with the player's own controls, five ways (every line off; Enhanced speed; Enhanced scrolling; Harder: faster game; the last two together): all memory, the speaker's values, the registers at every pass (with a line on SP alone; tools/deadcheck.py for the others), the length of a pass, every in-between picture against an independent model's; every case of the lines about bugs and sparkies; 10 planted faults; each option's build one byte from the default"
+ },
+ "outputs": {
+  "plain": {
+   "file": "fat_worm.nex",
+   "md5": "fdc7387c9337d8bc8e20bf0482ef22f6"
+  },
+  "sprites": {
+   "file": "fat_worm_sprites.nex",
+   "md5": "e6ebeb31a6d2cea876f46631c242e33c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fat Worm Blows a Sparky (48K)",
+  "engine_col": "fat_worm (fat_worm.md)",
+  "build": "fat_worm_sprites.nex (new controls, the original's own pace and look; options Enhanced speed, Enhanced scrolling, Let go to brake)",
+  "software": "Verified against the recording",
+  "hardware": "Test patch 0.2, this engine, played by the owner on a real Next (2026-12-29) and approved for release; not point by point.",
+  "next": "The hardware checklist, point by point."
+ },
+ "checks": [
+  "asm2profile:fat_worm"
+ ],
+ "techniques": [
+  {
+   "application": "fat_worm.between",
+   "id": "patch.inbetween-views",
+   "revision": 2,
+   "target": "up to two pictures between two passes, by the game's own list, clear and draw routines on copies of its pages (option)",
+   "phases": []
+  },
+  {
+   "application": "fat_worm.steady",
+   "id": "patch.steady-busy-scenes",
+   "revision": 1,
+   "target": "one length for every pass, by the video line, the drawing at 28 MHz (option)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/fat_worm.md#pacing-measurement"
+   ],
+   "coverage": "every pass of the recorded game on the simulator, 18 scenes in an emulator",
+   "result": "every line off +0.15 percent; with Enhanced speed every pass 6 frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fat_worm.md#dependency-investigation"
+   ],
+   "coverage": "the whole recorded game",
+   "result": "nothing the game reads changes"
+  },
+  "decision": "the game's own code and pace by default; its own drawing at 28 MHz, and again on copies of its pages, as options",
+  "next_experiment": "the hardware checklist, point by point"
+ },
+ "built_from": {
+  "sources": "47fd96f3d47b2421",
+  "outputs": {
+   "sprites": "e6ebeb31a6d2cea876f46631c242e33c"
+  }
+ },
+ "results": [
+  {
+   "application": "fat_worm.between",
+   "check": "every in-between picture against an independent model's, all memory against the original's at every pass",
+   "scope": "the recording",
+   "evidence": "games/fat_worm.md#results",
+   "status": "pass",
+   "build": "e6ebeb31"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0000",
+   "to": "0x0042",
+   "why": "What the drawing reads past the end of its picture (0xF000-0xFFFF): a shape at the right or the lower edge goes on into the ROM's first rows. It writes each byte back where it read it (the ROM keeps its own), or, in a column that is cut off, not at all: 0xB836 and 0xB84C make that store (0xB92A) a NOP. Measured: the original twice over the recorded game, 32,055 passes, the second time with every ROM byte 0x0000-0x3CFF another one: all memory, sounds and registers the same."
+  }
+ ]
+}
