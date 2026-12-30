@@ -1,0 +1,11 @@
+{
+ "game": "black_raven",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, JNext, GAME.nex"
+  }
+ ]
+}
