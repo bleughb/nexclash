@@ -798,15 +798,15 @@ def pick(states, n=10):
     return [s for pair in zip(*way) for s in pair][:n]
 
 
-def cut_figures(patch, states, c, done, places=None, **look):
-    """Figures at every edge, both ways round, against the game's own plotter"""
+def cut_figures(patch, states, c, done, places=None, used=None, **look):
+    """Figures at every edge, both ways round, against the game's own plotter. used: a checker with a past of its own, at the start of an update"""
     np = _np()
     for n, (ram, regs) in enumerate(states):
         base = cleaned(ram, regs)
         base[S('local.mirror.table') + 0x90 - 0x4000] = 9
         scene, ix = view(bytes(0x4000) + bytes(base)), regs[8] << 8 | regs[9]
         w, h = ram[(regs[10] << 8 | regs[11]) - 0x4000], ram[(regs[10] << 8 | regs[11]) + 1 - 0x4000]
-        k = begin(patch, ram, regs, **look)                     # one for all places: a pattern made for the whole figure is met again by the cut one
+        k = used or begin(patch, ram, regs, **look)             # one for all places: a pattern made for the whole figure is met again by the cut one
         for x, yy in places or ((9, 2), (10 - w // 2, 3), (11 - w, 0), (10 - w, 5), (36 - w // 2, 4), (35, 1), (20, -1), (20, -2), (21, 1 - h), (20, -h), (22, 13), (23, 14 - h // 2), (12, 13 - h)):
             if x < 0 or x + w > 47:
                 continue
@@ -853,6 +853,29 @@ def look_tests(states):
     return c
 
 
+def kept_patterns(patch, states, c, done):
+    """The new patterns run full in the middle of a figure: it is refused, but the patterns made for it by then are whole, known and sent with the
+    others. So the next update has to show that figure as the game draws it (with the count taken back, it would show what the slot held before)"""
+    y = patch.syms
+    for first in range(len(states)):
+        k = begin(patch, *states[first])
+        lib = k.next.lib[G.HOOK_PAGE]
+        for turn in range(first, first + 90):
+            ram, regs = states[turn % len(states)]
+            n, new = lib[y['v_n']], lib[y['v_new']]
+            R = k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})
+            if R[PC] == PLOT + 4:
+                break
+        if R[PC] == PLOT + 4 and lib[y['v_n']] != n:            # a list of 128 may be full to the last place in one order of the figures, not in all
+            c['a refused figure leaves something behind!'] += 1
+        elif R[PC] == PLOT + 4 and lib[y['v_new']] != new:
+            c['refused with patterns made'] += 1
+            copy(k, ram, regs)
+            cut_figures(patch, [(ram, regs)], c, done, ((9, 2), (20, -1)), used=k)
+        if done():
+            return
+
+
 def unit_tests(patch, states, places=None, enough=None):
     """-> Counter; keys that end in ! are faults"""
     c, y = collections.Counter(), patch.syms
@@ -877,7 +900,7 @@ def unit_tests(patch, states, places=None, enough=None):
         R = k.run(y['t_plot'], regs, bytearray(ram), {ret, PLOT + 4})
         if R[PC] == PLOT + 4:
             refused += 1
-            if lib[y['v_n']] != n or lib[y['v_new']] != new or R[SP] != regs[SP]:
+            if lib[y['v_n']] != n or R[SP] != regs[SP]:         # patterns made before the room ran out may stay: kept_patterns()
                 c['a refused figure leaves something behind!'] += 1
             if to_end(ram, R, PLOT + 4, ret) != to_end(ram, regs, PLOT, ret):   # F, D and E come back changed: the game must not mind
                 c['the game draws a refused figure otherwise!'] += 1
@@ -889,6 +912,7 @@ def unit_tests(patch, states, places=None, enough=None):
     c['figures taken'], c['figures handed to the game'] = taken, refused
     if not refused:
         c['the list never ran full!'] += 1
+    kept_patterns(patch, states, c, done)
     copy(k, *states[0])
     if sum(1 for a in k.next.attrs if a[3] & 0x80) != k.next.lib[G.HOOK_PAGE][y['v_was']]:
         c['sprites on show: not as many as listed!'] += 1
@@ -974,6 +998,7 @@ def negative_patches():
             'the odd first row is not seen': poke(bytes.fromhex('cb4128'), b'\x18', 2),
             'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),
             'old sprites are not hidden': poke(bytes.fromhex('0e57afed79'), b'\x18', -5),
+            'a refused figure stays in the list': poke(b'\x32' + p.syms['v_n'].to_bytes(2, 'little') + b'\x21\0\0', b'\0\0\0'),
             'the load loses the round': G.Patch(poke={('t_load', 4): b'\x00', ('t_fade', -2): b'\x00'}),      # 0.2: every load unpacked round 1; only exits() sees it
             'the load forgets nothing': poke(bytes.fromhex('36ff1c10'), b'\x00\x00'),
             'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'}),

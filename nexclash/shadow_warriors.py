@@ -299,8 +299,8 @@ def auto(a, z80, name, out, say):
         states = ck.pick(states)
         u = ck.unit_tests(patch, states) if states else {'no state for the unit cases!': 1}
         bad = {k: v for k, v in u.items() if k.endswith('!')}
-        say('Unit      : %d silhouettes, %d cut figures, %d more than fit, %d fade steps, %d pad and %d pause cases -> %s' % (
-            u.get('silhouettes', 0), u.get('figures at the edges', 0), u.get('figures handed to the game', 0), u.get('fade steps', 0), u.get('pad cases', 0), u.get('pause cases', 0),
+        say('Unit      : %d silhouettes, %d cut figures, %d more than fit (%d with patterns made), %d fade steps, %d pad and %d pause cases -> %s' % (
+            u.get('silhouettes', 0), u.get('figures at the edges', 0), u.get('figures handed to the game', 0), u.get('refused with patterns made', 0), u.get('fade steps', 0), u.get('pad cases', 0), u.get('pause cases', 0),
             'PASS' if not bad else 'FAIL %s' % bad))
         looks = ck.look_tests(states) if states and not i else {}
         odd = {k: v for k, v in looks.items() if k.endswith('!')}
