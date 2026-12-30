@@ -25,6 +25,7 @@ d_state: call rest
         ld de,s0_hop
         ld bc,6
         ldir
+        call fx_same
         ld hl,(t_when)
         ld (t_when0),hl
         ld a,(s1_p + 1)                         ; the way since
@@ -44,6 +45,7 @@ d_state: call rest
         ld de,s0_hop
         ld bc,6
         ldir
+        call fx_same
 .on:    ld a,(G_STAGE)
         ld hl,s_stage
         cp (hl)
@@ -59,7 +61,12 @@ d_state: call rest
         ld a,1
         ld (z_all),a
         call game_slots
-.old:   call due                                ; when the original will show this
+.old:   ld a,(f_fade)
+        ld hl,s_fade
+        cp (hl)
+        call nz,fade_make
+        call game_slots
+        call due                                ; when the original will show this
         ld hl,COPY / 16
         add hl,de
         ld (t_when),hl
@@ -344,7 +351,7 @@ read:   ld hl,(G_FRAC)
 .b3:    ld a,c
         add a,b
         ld (s1_look),a
-        ret
+        jp fx_read
 
 ; HL = a table of pictures in the game -> A = the thing, 0: none. BC, DE, IX kept
 thing:  push bc

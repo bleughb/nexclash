@@ -14,7 +14,7 @@ from . import z80tonex as zt
 
 PAGE = 8192
 GAME_ID, FITS, CODEC, SYSTEM = 'chase-h-q-1989', 'chase-h-q.play.1', 'nxc.chase-hq-painted-zx0@1', 'spectrum-next'
-READER, HOOK, CODE = 16, 17, 18                         # pages, as asm/chase_hq_shared.asm has them
+READER, HOOK, CODE, SCREENS = 16, 17, 18, 22            # pages, as asm/chase_hq_shared.asm has them
 PACK_BANK, PACK_BASE = 8, 0xE000
 PART, MAX_ENTRY = 10, 8 * PAGE - 1                      # pages in an entry; bytes, the reader's buffer
 LINES = {'Painted scenery': 'cfg_painted', 'Enhanced movement': 'cfg_moves', 'Atari ST music': 'cfg_music', 'Enhanced speed': 'cfg_speed',
@@ -53,7 +53,7 @@ def picture_pack(paint):
         if len(data) > (MAX_ENTRY if n < len(parts) - 1 else 2 * PAGE - 1):
             raise ValueError('an entry of %d bytes' % len(data))
         e[nxb.key(1, n)] = data
-        made.append({'key': nxb.key(1, n), 'kind': 1, 'number': n, 'from': ['things.json', 'player.png', 'panel.png', 'skies'], 'what': 'pages %d to %d' % (l[0], l[-1])})
+        made.append({'key': nxb.key(1, n), 'kind': 1, 'number': n, 'from': ['things.json', 'player.png', 'panel.png', 'skies', 'title.png'], 'what': 'pages %d to %d' % (l[0], l[-1])})
     data, rows = nxb.build(SYSTEM, GAME_ID, FITS, CODEC, e, made)
     return data, rows, pages
 
@@ -78,7 +78,7 @@ class Patch:
         self.reader, code = bytes(reader), bytes.fromhex(h['painted_code'])
         self.slot1 = (HOOK, y['regblock'])
         self.altrom = self.altrom0 = (0x2000, y['hook_end'])
-        self.extra_banks = {CODE // 2: code.ljust(2 * PAGE, b'\0')}
+        self.extra_banks = {CODE // 2: code.ljust(2 * PAGE, b'\0'), SCREENS // 2: bytes.fromhex(h['painted_scr']).ljust(2 * PAGE, b'\0')}
         self.sites = []
         self._set_page()
 

@@ -3,7 +3,7 @@
 cells:  ld a,(s_on)
         or a
         ret z
-        nextreg 0x54,10                         ; the game's screen at slot 4
+.go:    nextreg 0x54,10                         ; the game's screen at slot 4
         nextreg 0x55,PG_CELLS
         ld a,(z_at)
         or a
@@ -198,7 +198,10 @@ extras: ld a,(z_all)
         ld l,a
         ld h,a
         ld (s_lights),hl
-.go:    ld bc,0x243B
+.go:    ld a,(s_page)                           ; a page is drawn from line 192 on: nothing of the panel is seen then
+        or a
+        jr nz,.now
+        ld bc,0x243B
         ld a,0x1E
         out (c),a
         inc b
@@ -214,7 +217,7 @@ extras: ld a,(z_all)
         ret c
         cp 200
         ret nc
-        ld a,(0x9820)                           ; not-address: the attributes of the left one's first cell, and the right one's
+.now:   ld a,(0x9820)                           ; not-address: the attributes of the left one's first cell, and the right one's
         ld hl,s_lights
         ld de,0xC0 << 8 | (PG_SET + 1)          ; not-address: column 32 of the picture
         call light

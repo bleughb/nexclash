@@ -4,6 +4,8 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
     things.json          palette: colours, the first see-through; things: {name: [pictures, the largest first, each {w, h, dots: rows of two hexadecimal
                          digits a dot}]}; is: [{stage, side, type, thing, mirrored}], side 0 the right one
     offsets.json         {"stage side type": dots from the road's edge at full size}
+    extra.json           dots: the hand with the light, the helicopter's shadow, the 41 letters (7 bytes each)
+    arrest_faces.png     seven portraits of 32 x 40, six times as large: the five wanted ones, the partner, the officer in the suit
     player.png, player.json     the player's car: fifteen pictures of one size, five times as large; {name: [x, y, w, h]}
     icons.png, icons.json       the turbos that are left: three pictures of 16 x 14, 24 times as large
     ground.json          {stage: ground, road, kerb [light, dark], line}
@@ -20,21 +22,29 @@ import struct
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
 PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 60, 70
+PG_PIC, PICPAL = 140, 0x1800                            # not-address: the game's pages, their colours' place in PG_PAL
+SCREENS = ('options', 'title', 'monitor', 'ending', 'congratulations')
 NTHING = 64                                             # not-address: numbers of things, 0 is none
 PLAYER, GROUND0 = 'player', 0x80
 STAGES, TUNNELS = 5, (1, 2, 4, 5)
 # the things with numbers of their own (asm/chase_hq_shared.asm, N_...); the others follow by name
-FIRST = (PLAYER, 'helicopter_1', 'helicopter_2', 'arrow_here', 'burst', 'impact', 'flame_1', 'flame_2', 'smoke_1', 'smoke_2', 'smoke_3', 'smoke_4', 'dust', 'sparkle', 'beacon', 'turbo', 'shadow')
+FIRST = (PLAYER, 'helicopter', 'arrow_here', 'burst', 'flame_1', 'flame_2', 'smoke', 'dust', 'sparkle', 'beacon', 'turbo', 'shadow', 'arrow', 'arm', 'bar', 'shard',
+         'helicopter_shadow', 'letters', 'officers', 'suspect_1', 'suspect_2', 'suspect_3', 'suspect_4', 'suspect_5')
+# those that are only ever seen in one size: {thing: the paintings that are its pictures}
+ONCE = {'helicopter': ('helicopter_1', 'helicopter_2'), 'smoke': ('smoke_1', 'smoke_2', 'smoke_3', 'smoke_4'), 'burst': ('burst',), 'sparkle': ('sparkle',), 'beacon': ('beacon',)}
+HELICOPTER = {2, 4}                                     # the stages with one
+LAMP = 'lamp_tunnel'                                    # posts of type 1
 # what lies on the road: {stage: {picture table in the game: thing}}; the cars are named by theirs: s1_6492
 OBSTACLES = {1: {0x6D82: 'barrel_fire', 0x6DF2: 'barrier', 0x6A46: 'stone', 0x6A70: 'speck'}, 2: {0x760F: 'barrier'},
              3: {0x724F: 'barrel_fire', 0x72BF: 'barrier', 0x69F1: 'stone', 0x6A1B: 'speck'}, 4: {0x7215: 'barrier', 0x70D8: 'crate_side'}, 5: {0x7220: 'barrier'}}
 # stones on the way across the fields: the smaller pictures of the rocks
 STONES = {'stone': (14, 1), 'speck': (12, 3)}             # so wide at the most, and every so manieth dot of that
-LIKE = {'bush': 'tree', 'sparkle': 'helicopter_1', 'dust': 'burst'}      # drawn with the other's colours
+# drawn with the others' colours; the farthest that one of them may be off, in steps of the 512
+LIKE = {'bush': (('tree',), 2), 'dust': (('burst',), 2), 'beacon': (('arrow_here', 'sparkle', 'bar'), 12)}
 PLAYER_X, PLAYER_FEET = 98, 185                         # where the car stands: its left end, the row below its feet: the game's own is 51 dots wide, from 99
-SHADOW = 3
 FULL = 79                                               # the row, counted from the bottom, at which a thing has its full size; fitted to the game's own sizes
-FULLS = {'barrier': 49, 'building': 62, 'barrel_fire': 63, 'crate_front': 68, 'crate_side': 68, 'crate_yellow': 68, 'crate_yellow_side': 68, 'shrub': 68, 'sign_left': 69, 'sign_right': 69,
+LAMP_UP, LAMP_OUT = 4.7, 26                              # how high they stand, times their size; how far out
+FULLS = {LAMP: 74, 'barrier': 49, 'building': 62, 'barrel_fire': 63, 'crate_front': 68, 'crate_side': 68, 'crate_yellow': 68, 'crate_yellow_side': 68, 'shrub': 68, 'sign_left': 69, 'sign_right': 69,
          'scaffold': 70, 'palm': 74, 'speed_sign': 74, 'cactus': 75, 'cars': 76}
 # rows of Layer 2's picture (320 x 256): the panel, the sky, the road's lines
 R_PANEL, R_SKY, R_ROAD, SKYROWS = 0, 64, 160, 96
@@ -152,7 +162,95 @@ def gate_rows(p):
     return out
 
 
+# ---- what is drawn here ---------------------------------------------------------------------------------------------------------
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+
+
+def shadow_shape(turned):
+    """What a car in the air leaves on the road: 52 x 12, straight on or turned"""
+    out = []
+    for y in range(12):
+        in_, wide = max(0, 4 - y // 2) + (y == 11), 0
+        a, b = (in_, 51 - in_) if not turned else (min(8, max(0, 2 - y) + y * 2 // 3), 39 + min(12, y * 5 // 4))
+        out.append([BLACK if a <= x <= b else None for x in range(52)])
+    return out
+
+
+def bar_shape(lit):
+    """The damage: 21 steps of 3 rows from below, so many of them lit; 10 x 67"""
+    steps = [(109, 255, 109)] * 6 + [(255, 219, 0)] * 6 + [(255, 146, 0)] * 5 + [(219, 0, 0)] * 4
+    out = [[None] + [BLACK] * 8 + [None]]
+    for y in range(65):
+        k = (64 - y - 2) // 3                           # the step, from below
+        if y >= 63 or (64 - y - 2) % 3 == 2:
+            row = [BLACK] * 8
+        elif k < lit:
+            row = [WHITE] + [steps[k]] * 7 if (64 - y - 2) % 3 == 1 else [steps[k]] * 8
+        else:
+            row = [(36, 36, 73)] * 8
+        out.append([BLACK] + row + [BLACK])
+    return out + [[None] + [BLACK] * 8 + [None]]
+
+
+SHARDS = (('..kkk...', '.kwggk..', 'kwggddk.', '.kgddk..', '..kkk...', '........'), ('...kk...', '..kwgk..', '..kgdk..', '.kgddk..', '.kddk...', '..kk....'),
+          ('.kkkkk..', 'kwwggdk.', '.kgdddk.', '..kkkk..', '........', '........'), ('.kk.....', 'kwgk....', 'kgdgkk..', '.kddggk.', '..kkddk.', '....kk..'))
+SHARD = {'k': BLACK, 'w': WHITE, 'g': (146, 146, 182), 'd': (73, 109, 146), '.': None}
+
+
+def letter_shape(bits, tall):
+    """8 x 7 dots -> 16 x 16 with an outline: the letter's rows from the second on; tall: each twice"""
+    g = [[bits[y] >> (7 - x) & 1 for x in range(8)] for y in range(7)]
+    if tall:
+        g = [r for r in g for _ in (0, 1)]
+        shade = [(255, 255, 182)] * 3 + [(255, 219, 0)] * 4 + [(255, 146, 0)] * 4 + [(219, 0, 0)] * 3
+    else:
+        shade = [WHITE] * 3 + [(182, 255, 255)] * 2 + [(146, 219, 255)] * 2
+    h = len(g)
+    on = lambda x, y: 0 <= y < h and 0 <= x < 8 and g[y][x]
+    out = []
+    for y in range(-1, 15):
+        out.append([shade[y] if on(x, y) else BLACK if any(on(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) else None for x in range(-1, 15)])
+    return out
+
+
+def lamp_shape(size, height):
+    """A lamp in the tunnel, so high above the road: a glow with rays"""
+    glow = [WHITE, (255, 255, 146), (255, 219, 0), (255, 146, 0), (146, 73, 36)]
+    out, m = [], (size - 1) / 2
+    for y in range(size):
+        row = []
+        for x in range(size):
+            u, v = abs(x - m), abs(y - m)
+            d = min((u * u + v * v) ** .5 / (size * .40), (min(u, v) * 3.2 + max(u, v)) / (size * .5))
+            row.append(glow[int(d * 5)] if d < 1 else None)
+        out.append(row)
+    return out + [[None] * size] * (height - size)
+
+
 # ---- things ------------------------------------------------------------------------------------------------------------------
+def fewer(pictures, n=15):
+    """Pictures (rows of colours) with n colours at the most: the two that are nearest to each other become one, the more frequent one"""
+    count = {}
+    for p in pictures:
+        for r in p:
+            for c in r:
+                count[c] = count.get(c, 0) + 1
+    to = {}
+    while len(count) > n:
+        far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) * min(count[a], count[b]) ** .5
+        a, b = min(((a, b) for a in count for b in count if a < b), key=lambda q: (far(*q), q))
+        if count[a] > count[b]:
+            a, b = b, a
+        count[b] += count.pop(a)
+        to[a] = b
+
+    def last(c):
+        while c in to:
+            c = to[c]
+        return c
+    return [[[last(c) for c in r] for r in p] for p in pictures]
+
+
 class Things:
     """Every picture in tiles of 16 x 16, four bits a dot"""
 
@@ -163,19 +261,43 @@ class Things:
         self.colours = [(0, 0, 0)] + [next_colour(c) for c in j['palette'][1:]]
         pics = {n: [np.array([list(bytes.fromhex(r)) for r in p['dots']], np.uint8) for p in l] for n, l in j['things'].items()}
         self.where = {(x['stage'], x['side'], x['type']): (x['thing'], x['mirrored']) for x in j['is']}
+        self.where.update({(s, side, 1): (LAMP, False) for s in TUNNELS for side in (0, 1)})
+        for n, l in ONCE.items():
+            q = [pics[k][0] for k in l]
+            for k in l:
+                del pics[k]
+            pics[n] = q
+        with open(os.path.join(folder, 'extra.json')) as f:
+            extra = json.load(f)
+        pics['arrow'] = [pics['arrow_here'][0][-20:]]
+        drawn = {'shadow': [shadow_shape(t) for t in (0, 1)], 'bar': [bar_shape(n) for n in range(22)], 'shard': [[[SHARD[c] for c in r] for r in p] for p in SHARDS],
+                 'letters': [letter_shape(bytes.fromhex(l), t) for t in (0, 1) for l in extra['letters']], 'arm': [[[None if c == '.' else BLACK if c == 'o' else (255, 182, 109) if y < 4 else (182, 109, 36) for c in r] for y, r in enumerate(p)] for p in extra['arm']],
+                 'helicopter_shadow': [[[BLACK if c == '#' else None for c in r] for r in p] for p in extra['helicopter_shadow']],
+                 LAMP: [lamp_shape(n, round(n * LAMP_UP)) for n in range(15, 2, -2)]}
+        faces = small(os.path.join(folder, 'arrest_faces.png'), 6)
+        face = lambda i: [[next_colour(c) for c in r] for r in faces[:, 32 * i:32 * i + 32].tolist()]
+        drawn.update({'suspect_%d' % (i + 1): fewer([face(i)]) for i in range(5)})
+        drawn['officers'] = fewer([face(5), face(6)])
+        for n, l in drawn.items():
+            pics[n] = [self.numbers(p, n[:7] not in ('suspect', 'officer')) for p in l]
         used = {n: set() for n in pics}
         for (s, _, _), (n, _) in self.where.items():
             used[n].add(s)
         for n in pics:
             if n[0] == 's' and n[1].isdigit() and n[2] == '_':
                 used[n] = {int(n[1])}
-        grey = sorted(set(np.unique(np.concatenate([p.ravel() for p in pics['smoke_1']])).tolist()) - {0})     # in the smoke's colours: no set of their own
+        grey = sorted(set(np.unique(np.concatenate([p.ravel() for p in pics['smoke']])).tolist()) - {0})     # in the smoke's colours: no set of their own
         near = np.array([0] + [min(grey, key=lambda g: sum((a - b) ** 2 for a, b in zip(self.colours[g], c))) for c in self.colours[1:]], np.uint8)
         for n, (wide, every) in STONES.items():
             pics[n], used[n] = [near[p[::every, ::every]] for p in pics['rocks'] if p.shape[1] <= wide], set()
         for s, l in OBSTACLES.items():
             for n in l.values():
                 used[n].add(s)
+        used['helicopter'] = used['helicopter_shadow'] = HELICOPTER
+        for s in range(1, STAGES + 1):
+            used['suspect_%d' % s] = {s}
+        for n in [n for n in pics if not used[n] and n not in FIRST and n not in STONES]:
+            del pics[n]                                 # painted, but nowhere in the game
         for n in pics:
             used[n] = used[n] or set(range(1, STAGES + 1))
         # the player's car: pictures of its own colours, one size each
@@ -196,7 +318,6 @@ class Things:
                             a[v, u] = number[c]
                 pics.setdefault(thing, []).append(a)     # the car: pitch 0 to 2 times five, the wheel 0 to 4
             used[thing] = set(range(1, STAGES + 1))
-        pics['shadow'], used['shadow'] = [pics[PLAYER][5][-SHADOW:]], used[PLAYER]     # what stays on the road when the car leaves it
         self.names = list(FIRST) + sorted(set(pics) - set(FIRST))
         if len(self.names) >= NTHING:
             raise ValueError('%d things, %d at most' % (len(self.names), NTHING - 1))
@@ -205,20 +326,32 @@ class Things:
         self._palettes()
         self._tiles()
 
+    def numbers(self, rows, raw):
+        """Rows of colours, None see-through -> their numbers; raw: 0 to 255 each"""
+        import numpy as np
+        a = np.zeros((len(rows), len(rows[0])), np.uint8)
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c is None:
+                    continue
+                c = next_colour(c) if raw else c
+                if c not in self.colours[1:]:
+                    self.colours.append(c)
+                a[y, x] = self.colours.index(c, 1)
+        return a
+
     def _palettes(self):
         """Things share a set of 15 colours where their colours fit together, 16 sets at most in a stage"""
         import numpy as np
         own = {n: frozenset(np.unique(np.concatenate([p.ravel() for p in self.pics[n]])).tolist()) - {0} for n in self.names}
         col = {n: frozenset(self.colours[c] for c in v) for n, v in own.items()}
-        for n, host in LIKE.items():                    # a step or two of the 512 colours: none of them looks different for it
-            if n not in own or host not in own:
-                continue
-            into = sorted(own[host])
+        for n, (hosts, most_off) in LIKE.items():       # none of them looks different for it
+            into = sorted(c for h in hosts for c in own[h])
             to = np.arange(256)
             for c in own[n]:
                 far, best = min((sum((a - b) ** 2 for a, b in zip(self.colours[c], self.colours[h])), h) for h in into)
-                if far > 2:
-                    raise ValueError('%s: the colour %s is not among those of %s' % (n, self.colours[c], host))
+                if far > most_off:
+                    raise ValueError('%s: the colour %s is not among those of %s' % (n, self.colours[c], hosts))
                 to[c] = best
             self.pics[n] = [np.where(p > 0, to[p], 0).astype(np.uint8) for p in self.pics[n]]
             own[n] = frozenset(to[c] for c in own[n])
@@ -281,7 +414,7 @@ class Things:
                         if not t.any():
                             ids.append(0)
                             continue
-                        if b not in seen:
+                        if b not in seen or n == 'letters':     # their numbers follow each other
                             seen[b] = len(self.tiles)
                             self.tiles.append(b)
                         ids.append(seen[b])
@@ -294,7 +427,7 @@ class Things:
 
 
 # PG_SIZE: the things' directory, types and offsets, sets of colours, cars, sizes
-S_DIR, S_TYPE, S_PLACE, S_CARS, S_REC = 0, 512, 832, 1152, 1312       # not-address
+S_DIR, S_TYPE, S_PLACE, S_CARS, S_ROOF, S_FONT, S_REC = 0, 512, 832, 1152, 1312, 1372, 1376       # not-address
 TYPES = 16
 
 
@@ -317,6 +450,17 @@ def table_page():
     return bytes(b)
 
 
+def roof(p, mirrored):
+    """The light on a picture of the player's car: right of the roof's middle, its lowest row the roof's first"""
+    if mirrored:
+        p = p[:, ::-1]
+    for y in range(p.shape[0]):
+        x = p[y].nonzero()[0]
+        if len(x) >= 12:
+            return (int(x[0]) + int(x[-1]) + 1) // 2 + 1, p.shape[0] - y - 2
+    raise ValueError('a car without a roof')
+
+
 def size_page(th, offsets):
     """PG_SIZE and the two pages of PG_LIST.
     S_DIR    8 bytes a thing: its sizes, its ladder (97 bytes: for each height of the row it stands on, which size), 4 free;
@@ -324,12 +468,20 @@ def size_page(th, offsets):
     S_TYPE   5 stages x 2 sides x 16 types: thing + 128 mirrored; S_OFFS behind it: how far from the road's edge
     S_PLACE  5 stages x 64 things: the set of colours * 16
     S_CARS   5 stages x 8: the game's table of a car's pictures (a word), the thing, 0
+    S_ROOF   for each picture of the player's car, then for each mirrored: where the light on the roof has its left end and the row below its feet, from
+             the car's left end and up from the row below its feet
+    S_FONT   the first letter's number as a tile: they follow each other
     S_REC    4 bytes a size: width, height, its list of tiles"""
     size, lists, ladders, keys = bytearray(PAGE), bytearray(), {}, {}
     at = S_REC
     for n in th.names:
         l = th.lists[n]
         rec = at
+        if n == 'letters':
+            l = [(16, 16, [i for _, _, ids in l for i in ids])]
+            font = l[0][2][0]
+            if l[0][2] != list(range(font, font + len(l[0][2]))):
+                raise ValueError('the letters are not one after the other')
         for w, h, ids in l:
             size[at:at + 4] = struct.pack('<BBH', w, h, 0xA000 + len(lists))
             lists += b''.join(struct.pack('<H', i) for i in ids)
@@ -341,6 +493,9 @@ def size_page(th, offsets):
         size[8 * th.number[n]:8 * th.number[n] + 4] = struct.pack('<HH', 0x8000 + rec, 0)
     if at > PAGE:
         raise ValueError('%d bytes of sizes' % at)
+    for i in range(30):
+        size[S_ROOF + 2 * i:S_ROOF + 2 * i + 2] = bytes(roof(th.pics[PLAYER][i % 15], i > 14))
+    struct.pack_into('<H', size, S_FONT, font)
     place = {}
     for key, b in ladders.items():
         place[key] = 0xA000 + len(lists)
@@ -355,7 +510,7 @@ def size_page(th, offsets):
     for (s, side, t), (n, mirrored) in th.where.items():
         i = 32 * (s - 1) + 16 * side + t
         size[S_TYPE + i] = th.number[n] | (128 if mirrored else 0)
-        off[i] = offsets.get('%d %d %d' % (s, side, t), 0) & 255
+        off[i] = offsets.get('%d %d %d' % (s, side, t), LAMP_OUT if n == LAMP else 0) & 255
     for s in range(1, STAGES + 1):
         for i, n in enumerate(sorted(n for n in th.names if n.startswith('s%d_' % s))):
             struct.pack_into('<HB', size, S_CARS + 32 * (s - 1) + 4 * i, int(n[3:], 16), th.number[n])
@@ -422,6 +577,7 @@ class Art:
                     p[32 + i] = p[48 + i] = c
             self.palettes.append(b''.join(pair(c) for c in p))
         self.text = {}
+        self.screens = [self.screen(n) for n in SCREENS]
         self.sprite_palettes = [b''.join(pair((0, 0, 0)) + b''.join(pair(c) for c in self.things.sets[i][0]).ljust(30, b'\0') for i in need).ljust(512, b'\0')
                                 for need in (self.things.stage_sets[s] for s in range(1, STAGES + 1))]
 
@@ -454,8 +610,21 @@ class Art:
         return out
 
     def palette_page(self):
+        """1024 bytes a stage: Layer 2's colours and the sprites'; from PICPAL on 256 a page of the game (title and so on): numbers 128 to 255"""
         b = b''.join(p + q for p, q in zip(self.palettes, self.sprite_palettes))
-        return b.ljust(PAGE, b'\0')
+        return (b.ljust(PICPAL, b'\0') + b''.join(p for _, p in self.screens)).ljust(PAGE, b'\0')
+
+    def screen(self, name):
+        """A page of the game, 256 x 128 dots: column by column, and its colours"""
+        a = small(os.path.join(self.folder, name + '.png'), 6)
+        if a.shape != (128, 256, 3):
+            raise ValueError('%s: %s dots' % (name, a.shape))
+        a = [[next_colour(c) for c in r] for r in a.tolist()]
+        cs = sorted({c for r in a for c in r})
+        if len(cs) > 80:
+            raise ValueError('%s: %d colours' % (name, len(cs)))
+        n = {c: 128 + i for i, c in enumerate(cs)}
+        return bytes(n[a[y][x]] for x in range(256) for y in range(128)), b''.join(pair(c) for c in cs).ljust(256, b'\0')
 
     def pages(self):
         """{page: 8192 bytes}"""
@@ -472,4 +641,5 @@ class Art:
         out[PG_LIGHT] = b''.join(a.T.tobytes() for a in self.lights).ljust(PAGE, b'\0')
         out[PG_FACE] = b''.join(self.faces[:, 32 * i:32 * i + 32].T.tobytes() for i in (3, 0, 1, 2)).ljust(PAGE, b'\0')
         out.update({PG_TILE + i: p for i, p in enumerate(self.things.tile_pages())})
+        out.update({PG_PIC + 4 * n + i: b[i * PAGE:i * PAGE + PAGE] for n, (b, _) in enumerate(self.screens) for i in range(4)})
         return out

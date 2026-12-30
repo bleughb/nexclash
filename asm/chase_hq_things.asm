@@ -1,6 +1,6 @@
 ; ---- what stands on the road, from the nearest on: sprite 0 is on top, and where there are more than 128 it is the farthest that go.
 ; The player's car is always the nearest. A row of posts at a segment stands behind every car nearer than it and before every farther one.
-things: ld a,(v_pack)
+t_begin: ld a,(v_pack)
         ld d,a
         ld e,K_SIZE >> 8
         mul d,e
@@ -59,9 +59,14 @@ things: ld a,(v_pack)
         ld (d_span),hl
         ld a,97
         ld (d_ty),a
+        ret
+things: call t_begin
         ; the turbos left, on top of everything
         ld a,191 + 32
         ld (d_feet),a
+        ld a,(v_none)
+        or a
+        jr nz,.car0
         ld a,(s1_turbo)
         and 3
         jr z,.car0
@@ -78,7 +83,7 @@ things: ld a,(v_pack)
         ld a,16
         add hl,a
         djnz .tu
-.car0:  ld a,(s0_up)
+.car0:  ld a,(s0_up)                            ; how high the player's car is
         ld l,a
         ld h,0
         ld a,(s1_up)
@@ -87,6 +92,16 @@ things: ld a,(v_pack)
         call lerp
         ld a,l
         ld (v_up),a
+        call fx_top
+        ld a,(v_none)
+        rrca
+        jp c,.rows
+        ld a,(v_low)                            ; in the air: its shadow stays on the road
+        ld b,a
+        ld a,(v_up)
+        sub b
+        sub 4
+        ld (d_air),a
         ld hl,(S_CAR)
         ld a,h
         ld h,0
@@ -94,25 +109,46 @@ things: ld a,(v_pack)
         ld hl,v_up
         sub (hl)
         ld (d_feet),a
-        ld a,(s1_look)
+        ld c,a
+        ld a,(d_air)
+        or a
+        jp m,.car1
+        ld a,c
+        sub 3                                   ; (the one in the picture goes)
+        ld (d_crest),a
+.car1:  ld a,(s1_look)
         ld c,a
         and 0x80
         or N_PLAYER
         ld b,a
         ld a,c
         and 15
-        call draw.size
-        ld a,(v_up)
-        cp 3
-        jr c,.rows
-        ld hl,(S_CAR)                           ; in the air: its shadow stays below
+.me:    call draw.size
+        call fx_under
+        ld a,(d_air)
+        or a
+        jp m,.rows
+        ld hl,(S_CAR)
+        ld a,(v_low)
+        ld b,a
         ld a,h
-        ld h,0
-        ld (d_x),hl
+        sub b
         ld (d_feet),a
-        ld b,N_SHADOW
-        xor a
-        call draw.size
+        ld a,(s1_look)
+        ld c,a
+        and 0x80
+        or N_SHADOW
+        ld b,a
+        ld a,c
+        and 15
+.sh:    sub 5
+        jr nc,.sh
+        cp -2                                   ; turned less than half: as straight on
+        ld a,0
+        jr nc,.sh1
+        inc a
+.sh1:   ld h,0
+.shade: call at
 .rows:  ; ---- the rows
         ld hl,d_order
         ld (d_cars),hl
@@ -319,9 +355,11 @@ posts:  ld a,(d_i)
         ret z
         ld (d_type),a
         ld a,l
-        add a,S_OFFS & 255                      ; not-address
+        add a,S_OFFS & 255                      ; not-address: from stage 4 on they are in the next 256
         ld l,a
-        ld b,(hl)                               ; how far from the edge at full size
+        jr nc,.o4
+        inc h
+.o4:    ld b,(hl)                               ; how far from the edge at full size
         call .foot
         nextreg 0x54,PG_TAB
         ld hl,(d_base)
@@ -390,6 +428,8 @@ posts:  ld a,(d_i)
         ld l,a
         or a
         sbc hl,de
+        ld a,7                                  ; the game's stand so much nearer on this side (55 of them measured, at every distance)
+        add hl,a
         ld a,1
         jr .put
 .fork:  ld a,(s_side)                           ; the left post at the left road's end in the middle, the right one at the right road's: which of the lists?
@@ -536,6 +576,8 @@ car:    inc hl
         ld (d_xr),a
         ld a,e
         ld (d_type),a
+        cp N_HELI
+        jp z,fx_heli
         ld a,(d_i)                              ; none where the road is two
         ld hl,v_ring
         add a,(hl)
@@ -545,7 +587,9 @@ car:    inc hl
         ld a,(hl)
         cp 0xE0
         ret nc
-        ld a,(d_i)
+        call .stand
+        jr .size
+.stand: ld a,(d_i)                              ; the road's height there, and what hides it
         add a,w_h & 255                         ; not-address
         ld l,a
         ld h,w_h >> 8
@@ -565,7 +609,8 @@ car:    inc hl
         jr c,.f1
         ld a,255
 .f1:    ld (d_crest),a
-        nextreg 0x54,PG_TAB
+        ret
+.size:  nextreg 0x54,PG_TAB
         ld hl,(d_base)
         ld a,(d_i)
         add a,l
@@ -617,6 +662,13 @@ car:    inc hl
         ld (d_feet),a
         pop af
         ld b,a
+        ld a,(d_xr)
+        sub s1_cars & 255                       ; not-address
+        rrca
+        rrca
+        ld hl,f_target
+        cp (hl)
+        call z,fx_target
         ld a,(d_type)
         jp draw
 .edge:  ld e,(hl)                               ; DE = a word between two of a list, C 256ths on
@@ -802,7 +854,15 @@ order:  ld hl,d_order
         ld a,b
         cp 6
         jp nz,.car
-        ret
+        ld a,(s1_heli)
+        or a
+        ret z
+        ld (d_xr),a
+        ld a,N_HELI
+        ld (d_type),a
+        ld a,(v_p)
+        ld l,a
+        ld h,3                                  ; so many segments before the camera
 .insert: ld a,h
         or a
         jr nz,.i1

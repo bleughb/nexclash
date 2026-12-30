@@ -100,7 +100,7 @@ S_LEN   EQU w_at - s0_p
         W_ d_xr
         W_ d_list
         W_ d_cars
-        S_ d_order, 6 * 4 + 2                   ; the cars in view, the nearest first: distance, which
+        S_ d_none, 6 * 4 + 2
         W_ d_base
         W_ d_drops                              ; sprites there was no room for, counted for the checks
         W_ d_worst                              ; the most sprites of a view
@@ -202,7 +202,61 @@ w_at    = 0x1E00                                ; not-address
         W_ d_span
         B_ d_fork
         B_ d_ty
+        S_ d_order, 7 * 4 + 2                   ; the cars in view and the helicopter, the nearest first: distance, which
+        ; ---- effects, in the two states: how much higher the player's car stands, the helicopter, bits that fly: picture or 255, place, row
+        B_ s0_low
+        B_ s0_heli
+        W_ s0_hx
+        B_ s0_hh
+        S_ s0_bits, 3 * 3
+        B_ s1_low
+        B_ s1_heli
+        W_ s1_hx
+        B_ s1_hh
+        S_ s1_bits, 3 * 3
+FX_LEN  EQU s1_low - s0_low
+        B_ f_tick                               ; as the game has them now
+        B_ f_rot
+        B_ f_light                              ; 1 dark, 2 it shines
+        B_ f_arm
+        B_ f_burst
+        B_ f_smoke
+        B_ f_bar
+        B_ f_arrow
+        B_ f_level                              ; how badly the wanted car is hit
+        B_ f_row                                ; how far away it is
+        B_ f_target                             ; which car it is
+        S_ f_dust, 3
+        B_ f_bits
+        B_ f_text
+        B_ f_fade                               ; 0 to 8: dark
+        B_ s_fade
+        B_ s_dirty                              ; the palettes have to be loaded
+        B_ v_low
+        B_ d_air
+        B_ t_n                                  ; pairs of letters
+        B_ t_font
+        B_ t_x
+        B_ t_y
+        B_ x_b
+        B_ x_k
+        W_ x_x
+        B_ x_feet
+        B_ x_crest
+        B_ x_w
+w_at    = (w_at + 7) & -8
+        S_ w_fade, 8
+        ASSERT w_fade >> 8 == (w_fade + 7) >> 8
+        B_ s_page                               ; the page that is there, P_DARK to P_CONG, 0: none
+        B_ s_rows                               ; pages have used the road's rows and colours
+        B_ v_none                               ; + 1: the player's car is not there; + 2: the turbos are not
+        B_ g_iff                                ; what the game's interrupts were
+        B_ t_used                               ; patterns made of letters
+        B_ t_left
+        B_ t_page
         ASSERT w_at <= 0x1F00
+w_text  EQU 0x0200                              ; not-address: pairs of letters: x, row, which. The stack never comes that far down (it needs less than 100 bytes)
+NTEXT   EQU 64                                  ; not-address
 w_stack EQU 0x0400                              ; not-address: it grows down
 w_curve EQU 0x0400                              ; not-address: 48 of each: what the road does at a segment
 w_slope EQU 0x0430                              ; not-address

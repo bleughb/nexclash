@@ -34,6 +34,10 @@ parts:  PART 1000,1000,SLOW_,0,d_loop
         DUP 4
         PART 1000,1000,0,0,d_out
         EDUP
+        PART 8006,6560,FAST_,3,d_demo           ; the game drives by itself
+        PART 0,0,COPY,3,d_state
+        PART 8006,6560,FAST_,3,d_demo           ; and the drive that is over
+        PART 0,0,COPY,3,d_state
 
 ; A = the door. Slots 2 and 3 are this code's, 4 to 7 the game's, before and after
 tick:   ld (g_door),a
@@ -41,6 +45,8 @@ tick:   ld (g_door),a
         jp z,ay_go
         cp D_NOISE
         jp z,noise_go
+        cp D_SCR
+        jp nc,scr_go
         call advance
         ld e,(ix+4)
         ld d,(ix+5)
@@ -233,7 +239,9 @@ game_slots: nextreg 0x54,4
         ret
 
 ; ---- the loop begins. Has the game been elsewhere?
-d_loop: ld a,(g_prev)
+d_loop: xor a
+        ld (v_none),a
+        ld a,(g_prev)
         cp 13
         jr nz,.new
         ld hl,(t_now)
@@ -243,11 +251,52 @@ d_loop: ld a,(g_prev)
         ld de,300
         sbc hl,de
         ret c
-.new:   ld a,1
+.new:   ld a,(s_rows)                           ; a page was there
+        or a
+        jr z,.new1
+        nextreg 0x57,PG_SCR
+        call rows_back
+        call game_slots                         ; TABLES reads the game's memory
+.new1:  ld a,1
         ld (s_reset),a
         ld hl,(t_now)
         call due_now
         call tables                             ; the road's tables are in the game's memory by now
+        jp game_slots
+; ---- the same for the two loops that the game has besides, each with two doors: in the second one the player's car is not there
+d_demo: ld a,(g_door)
+        cp 20
+        ld a,2
+        jr nz,.a
+        inc a
+.a:     ld (v_none),a
+        ld a,(g_prev)
+        cp 19
+        jp z,d_wait
+        cp 21
+        jp z,d_wait
+        jr d_loop.new
+; ---- the game's pages, chase_hq_screens.asm: A = D_SCR + which
+scr_go: sub D_SCR
+scr:    nextreg 0x57,PG_SCR
+        call scr_run
+        ld b,a
+        res 7,b
+        rlca
+        push bc
+        call c,mon_car
+        pop bc
+.c:     ld a,b
+        or a
+        jr z,.e
+        push bc
+        call cells.go
+        pop bc
+        djnz .c
+.e:     ld a,14
+        ld (g_prev),a
+        xor a
+        ld (g_speed),a
         jp game_slots
 ; ---- the game has done something by itself: when that took long, what follows is a new beginning
 d_long: ld hl,(t_now)
@@ -269,10 +318,10 @@ d_out:  ld a,(v_pack)                           ; the queue is empty: the packet
         ld (s_want),a
         ld (n_on),a
         call ay_all
-        ld a,(s_on)
-        or a
+        ld a,(s_page)
+        ld hl,s_on
+        or (hl)
         ret z
-        jp pic_off
 
 ; ---- the end of an update: time for views, until the original is here, too
 d_wait: ld hl,(c_updates)
@@ -713,7 +762,7 @@ show:   push hl
         jr nz,.c
         nextreg 0x62,0xC0                       ; from the list's beginning, and again at every line 0
         pop hl
-        push hl
+.put:   push hl
         call loads
         pop hl
         ld bc,0x303B
@@ -724,7 +773,10 @@ show:   push hl
 .at:    call outs
         dec a
         jr nz,.at
-        ret
+        ld a,(s_dirty)
+        or a
+        ret z
+        jp fade_put
 loads:  push hl
         ld bc,K_LOADS
         add hl,bc
@@ -758,6 +810,55 @@ loads:  push hl
         djnz .p
         ret
 
+; ---- the wanted car on the monitor, as many of its lines from below as the game shows by now
+mon_car: xor a
+        ld (v_pack),a
+        ld (v_frac),a
+        ld a,(G_STAGE)
+        dec a
+        ld (v_stage),a
+        nextreg 0x54,10
+        ld hl,(0x9D10)                          ; not-address: 0x5D10, its pictures
+        nextreg 0x54,4
+        call thing
+        or a
+        ret z
+        push af
+        call t_begin
+        pop af
+        ld b,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,S_DIR >> 9
+        add hl,hl
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld a,(de)                               ; as wide as that
+        srl a
+        neg
+        add a,128
+        ld l,a
+        ld h,0
+        ld (d_x),hl
+        ld a,164 + 32
+        ld (d_feet),a
+        xor a
+        call draw.size
+        call things.out
+        nextreg 0x1C,2
+        nextreg 0x19,78
+        nextreg 0x19,177
+        nextreg 0x54,4
+        ld a,(0x85EB)
+        neg
+        add a,164
+        nextreg 0x19,a
+        nextreg 0x19,163
+        nextreg 0x15,0x41
+        ld hl,packets
+        jp show.put
 ; ---- the painted picture on and off
 pic_on: ld a,1
         ld (s_on),a
@@ -781,23 +882,29 @@ pic_on: ld a,1
         nextreg 0x68,0x80
         nextreg 0x15,0x41
         ret
-pic_off: xor a
+pic_off: xor a                                  ; nothing but the panel
         ld (s_on),a
+        ld (s_page),a
         nextreg 0x62,0
         nextreg 0x61,0
-        nextreg 0x15,0
-        ld bc,0x123B
-        out (c),a
-        nextreg 0x68,0
-        nextreg 0x70,0
+        nextreg 0x68,0x80
+        nextreg 0x15,0x40
+        nextreg 0x12,PG_SET / 2
+        nextreg 0x14,0xE3
+        nextreg 0x4B,0
+        nextreg 0x4A,0
+        nextreg 0x70,0x10
         nextreg 0x71,0
         nextreg 0x16,0
-        nextreg 0x17,0
+        nextreg 0x17,256 - 32
         nextreg 0x1C,1
-        nextreg 0x18,0
-        nextreg 0x18,255
-        nextreg 0x18,0
-        nextreg 0x18,191
+        nextreg 0x18,16
+        nextreg 0x18,143
+        nextreg 0x18,32
+        nextreg 0x18,32 + 63
+        ld bc,0x123B
+        ld a,2
+        out (c),a
         ret
 
 ; ---- a stage: its colours and its sky
@@ -810,29 +917,10 @@ stage:  ld (s_stage),a
         ld a,e
         add a,PG_SKY
         ld (v_sky),a
-        nextreg 0x54,PG_PAL
-        ld a,(v_stage)
-        add a,a
-        add a,a
-        or 0x80                                 ; not-address: slot 4
-        ld h,a
-        ld l,0
-        nextreg 0x43,0x10                       ; Layer 2's
-        call .set
-        nextreg 0x43,0x20                       ; the sprites'
-        call .set
-        nextreg 0x43,0
+        call fade_make
+        call fade_put
         ld hl,(s1_turn)
         jp sky_all
-.set:   nextreg 0x40,0
-        ld bc,2
-.c:     ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .c
-        dec c
-        jr nz,.c
-        ret
 
 ; ---- once, at the end of the start-up, with the pack in memory: the clock runs, and the game gets its doors
 start:  ld hl,w_at0
@@ -851,6 +939,7 @@ start:  ld hl,w_at0
         ld bc,0x1FFF
         ld (hl),0xFF
         ldir
+        call text_new
         ld bc,0x183B                            ; the clock: 28 MHz / 16 / 114 = 228 T states of the original
         ld a,0x07
         out (c),a
@@ -888,7 +977,7 @@ start:  ld hl,w_at0
         or a
         jr z,.t4
         ld ix,parts
-        ld c,18
+        ld c,DOORS
 .t3:    ld l,(ix+0)
         ld h,(ix+1)
         ld e,(ix+2)
@@ -980,7 +1069,35 @@ start:  ld hl,w_at0
         ex de,hl
         pop hl
         djnz .s
-        ret
+        ; the pages: a word for each CALL and the number of its door, and the menu's interrupt, which waits already
+        nextreg 0x56,15                         ; the end is a program of its own, still in bank 7
+        ld hl,P_END_AT
+        ld (0xC001),hl                          ; not-address: 0x5C00
+        ld hl,P_ENDF_AT
+        ld (0xC027),hl                          ; not-address: 0x5C26
+        call game_slots
+        ld hl,pages_at
+        ld b,(sites - pages_at) / 4
+.g:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ld h,(hl)
+        ld l,a
+        ex de,hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        pop hl
+        inc hl
+        djnz .g
+        ld a,1
+        call stage                              ; colours for the panel
+        ld a,6                                  ; and the page that is there now
+        jp scr
 ; the time when line 192 begins -> HL
 .line:  call beam
         ld a,d
@@ -1001,4 +1118,6 @@ start:  ld hl,w_at0
         or a
         sbc hl,de
         ret
+pages_at: dw 0xC59F,P_TITLE_AT, 0xC0ED,P_NAMES_AT, 0xFBA3,P_KEYS_AT, 0xC60C,P_LOGO_AT, 0xF7C1,P_IRQ_AT, 0xBDBE,P_IRQ_AT, 0x85B8,P_MON_AT
 sites:  dw 0x8444,0x8447,0x8453,0x8456,0x8462,0x846B,0x8471,0x8477,0x8489,0x849B,0x84A1,0x84A4,0x84BC,0x84BF,0x8401,0x873C,0x8212,0x83FC
+        dw 0x8228,0x827F,0x8772,0x8799

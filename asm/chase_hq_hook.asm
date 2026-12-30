@@ -29,6 +29,14 @@ boot_resume: di
         ld a,(cfg_painted)
         or a
         jp z,.plain                             ; every line off: nothing else happens, and nothing of this is seen again
+        ; the pages' code from its place in the file, where the picture is going to be, to where the pack lies
+        nextreg 0x50,PG_WORK
+        nextreg 0x56,PG_SET
+        nextreg 0x57,PG_SCR
+        ld hl,0xC000                            ; not-address: slot 6
+        ld de,0xE000                            ; not-address: slot 7
+        ld bc,0x2000
+        ldir
         ; the pack from the card. The card's calls want the 48K's ROM, not the 128K's, and bank 5 in slots 2 and 3
         nextreg 0x8E,3
         nextreg 0x50,PG_WORK                    ; (the ROM's register puts the ROM into slots 0 and 1)
@@ -117,11 +125,51 @@ doors_at:
         DOOR 15,0x83BB                          ; the drive after the arrest, in a loop of its own
         DOOR 16,0x81AA                          ; the pages: the menu, the names
         DOOR 17,0x81AA
-DOORS   EQU 18                                  ; not-address
+        DOOR 18,0x852A                          ; the drive on the title: an update, and its picture
+        DOOR 19,0xBC3E
+        DOOR 20,0xBDFB                          ; the drive that is over: the same
+        DOOR 21,0xBC3E
+DOORS   EQU 22                                  ; not-address
         DOOR D_AY,door_ret                      ; the game's writes to its AY
         DOOR D_NOISE,door_ret                   ; its noises
-door_end:
-        ASSERT door_end - doors_at == (DOORS + 2) * DOORLEN
+doors_end:
+        ASSERT doors_end - doors_at == (DOORS + 2) * DOORLEN
+        ; the pages: chase_hq_screens.asm. Interrupts are on there: they wait while a door is open, and are what they were behind it
+        MACRO DOORP n_, to_
+        push af
+        ld a,i
+        di
+        nextreg 0x50,PG_WORK
+        ld a,0
+        jp po,.off
+        inc a
+.off:   ld (g_iff),a
+        pop af
+        ld (g_a),a
+        ld a,n_
+        ld (g_sp),sp
+        ld sp,w_stack
+        call door
+        ld sp,(g_sp)
+        push af
+        ld a,(g_iff)
+        nextreg 0x50,255
+        rrca
+        jr nc,.stay
+        pop af
+        ei
+        jp to_
+.stay:  pop af
+        jp to_
+        ENDM
+P_TITLE_AT: DOORP D_SCR,0xC8A9                  ; the title begins
+P_NAMES_AT: DOORP D_SCR,0xC890                  ; the names
+P_KEYS_AT: DOORP D_SCR,0xFE7F                   ; the keys
+P_LOGO_AT: DOORP D_SCR + 1,0xFDA4               ; the title's name is there
+P_IRQ_AT: DOOR D_SCR + 2,0xF8AD                 ; the interrupt itself
+P_MON_AT: DOORP D_SCR + 3,0xBC3E                ; the monitor
+P_END_AT: DOORP D_SCR + 4,0x6099                ; the end begins
+P_ENDF_AT: DOORP D_SCR + 5,0xF340               ; every frame of it
 door_ret: ret
 door:   nextreg 0x51,PG_HOOK                    ; the game's paging puts the ROM back there
         push af

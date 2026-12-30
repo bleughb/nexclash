@@ -9,6 +9,7 @@
         INCLUDE "chase_hq_view.asm"
         INCLUDE "chase_hq_road.asm"
         INCLUDE "chase_hq_things.asm"
+        INCLUDE "chase_hq_fx.asm"
         INCLUDE "chase_hq_tables.asm"
         INCLUDE "chase_hq_run.asm"
         INCLUDE "chase_hq_sound.asm"
@@ -17,6 +18,9 @@
 code_end:
         ASSERT $ <= 0x8000
         SAVEBIN "chase_hq_painted_code.bin", 0x4000, code_end - 0x4000
+        MMU 7,PG_SCR
+        INCLUDE "chase_hq_screens.asm"
+        SAVEBIN "chase_hq_painted_scr.bin", 0xE000, scr_end - 0xE000
         MMU 7,PG_READ
         INCLUDE "chase_hq_pack.asm"
         SAVEBIN "chase_hq_painted_pack.bin", 0xE000, pack_end - 0xE000
