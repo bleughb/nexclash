@@ -3647,6 +3647,9 @@ def _b2_divergence(ctx, check=None):
     ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` and `- Figure buffer:` lines: left out of the comparison, watched
     if wrong:
         return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong))
+    places, wrong = divergence.whole(_notes(ctx), divergence.engine_texts(ctx['run'].get('game') or ''))      # its `- Picture made whole:` lines
+    if wrong:
+        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.WHOLE_KEY, '; '.join(wrong))
     for r in ranges:
         ctx.setdefault('report', []).append('%s (not compared by the divergence check; say it in the PR): %s' % ('FIGURE BUFFER' if r.figure else 'BUILD\'S OWN BYTES', r))
     figure = {'rzx': rzx, 'cache': os.path.join(os.path.dirname(out), 'figure_buffer_reads.json')} if rzx and os.path.exists(rzx) and any(
@@ -3655,7 +3658,8 @@ def _b2_divergence(ctx, check=None):
     survey = os.path.join(ctx['rundir'], 'survey', 'survey.json')     # it says whether the game reads R
     head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; %s, survey %s%s%s' % (
         os.path.basename(nexes[0]), start or '-', keys or '-', at, checks_tag(), bulkmode._md5(survey)[:8] if os.path.exists(survey) else '-',
-        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges), '; screen compared' if screen else '')
+        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges) + ''.join(
+            '; picture made whole 0x%04X-0x%04X "%s": %s' % p for p in places), '; screen compared' if screen else '')
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3668,7 +3672,8 @@ def _b2_divergence(ctx, check=None):
     if res is None:
         try:
             res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
-                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}), **figure)
+                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}),
+                                            **({'places': places} if places else {}), **figure)
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None

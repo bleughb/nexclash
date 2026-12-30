@@ -31,5 +31,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Amaurote (128K) (amaurote): `amaurote.nex` 36a23796d8e81655064b36b3bf9dcb82, `amaurote_sprites.nex` 30eb241cd5433db335128a808dfd5321, `amaurote_nooutline.nex` d87ef7aaba856f04fcca4bf91949abe4; verified 2026-12-29
 - Anarchy (128K machine) (anarchy): `anarchy.nex` 3d0d2eb7d60a5e8c805dba5a1c74101a, `anarchy_sprites.nex` c4468195e391a3cf2f964a3eb221701c; verified 2026-12-29
 - Ant Attack (48K) (ant_attack): `ant_attack.nex` 33f4b48ede314dff0176301f8249e153, `ant_attack_sprites.nex` 67c60c7d1f7811ef643daf820b644d06; verified 2026-12-28
+- Arkanoid - Revenge of Doh (128K) (arkanoid_revenge_of_doh): `arkanoid_revenge_of_doh.nex` 17b38a28a1806e59630a308b61538c60, `arkanoid_revenge_of_doh_sprites.nex` 12b5dbedb3c680cd6aa08ebfa978ab0e, `arkanoid_revenge_of_doh_no_outline.nex` 06593ea41342e81ca4821f79b1b5ddb2, `arkanoid_revenge_of_doh_joystick.nex` 13391566132be91d1291317278c0f223; verified 2026-12-30
 - Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` a55564d0d3c1167bc16b8a02c2c52bbb, `avenger_nooutline.nex` 52b3a3eeeeed2e290ce04c511895fb84, `avenger_red.nex` ddb23af28d2e2f1a243befe69054b95a; verified 2026-12-27
 <!-- end generated -->

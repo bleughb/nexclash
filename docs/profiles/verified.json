@@ -833,6 +833,46 @@
    ],
    "edition_of": "arkanoid"
   },
+  "c2209def0f4d1df000df4a32f76bdb84": {
+   "game": "Arkanoid - Revenge of Doh (128K)",
+   "doc": "arkanoid_revenge_of_doh.md",
+   "nex": {
+    "plain": "17b38a28a1806e59630a308b61538c60",
+    "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+    "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+    "joystick": "13391566132be91d1291317278c0f223"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9962 of the original's speed",
+    "pace": 0.9962,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "arkanoid_revenge_of_doh",
+     "game": "Arkanoid - Revenge of Doh (128K)",
+     "doc": "arkanoid_revenge_of_doh.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "17b38a28a1806e59630a308b61538c60",
+      "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+      "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+      "joystick": "13391566132be91d1291317278c0f223"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9962 of the original's speed",
+      "pace": 0.9962,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "9c14e2564e3f9956ff6ff973dac77537": {
    "game": "Army Moves",
    "doc": "army_moves.md",
@@ -14784,6 +14824,46 @@
       "pace": 0.9782,
       "worst": 0.9779,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "35f177bb4a2d4efc33fa7e2dc8f4f9d4": {
+   "game": "Zona 0 (128K)",
+   "doc": "zona_0.md",
+   "nex": {
+    "plain": "c48eba5b9e75076da6d469e2621b3881",
+    "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
+    "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
+    "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "zona_0",
+     "game": "Zona 0 (128K)",
+     "doc": "zona_0.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c48eba5b9e75076da6d469e2621b3881",
+      "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
+      "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
+      "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-30"
      }
     }
    ]
