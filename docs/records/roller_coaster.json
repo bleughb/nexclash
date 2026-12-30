@@ -252,5 +252,66 @@
   "date": "2026-12-30",
   "accepted": "roller_coaster",
   "via": "registered"
+ },
+ "speed": {
+  "build": "7cca0002f17f3e00260caca3ad4be09b",
+  "pace": 1.0212,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-30"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "7cca0002f17f3e00260caca3ad4be09b",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 325, (78, 110): look there)",
+    "player-colour": "4 of 30 figures shown have it (ink 6, bright 1, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 13 figure(s), never read at any moment (first frame 911 (build frame 922) at (179, 71))",
+    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 911 (build frame 922), cell (22, 6)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 13 of 15 figure(s), never told from the scenery in the sprite's place and pose (first frame 611 (build frame 648) at (37, 126)); 2 figure(s) with a closed plain region, body or hole? Look (frame 911 (build frame 922): the figure at (175, 61), 2,2-15,15 in it: `- Figure mask: NAME frame all 2,2-15,15 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 13 figure(s), never read at any moment (first frame 911 (build frame 922) at (179, 71))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 325, (78, 110): look there)",
+    "e": "not comparable at frame 611 (build frame 648): the game takes its figures' places from its timing and the two pictures are in different states (the original sho",
+    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 911 (build frame 922), cell (22, 6)): the figure'",
+    "h": "the gaps of 13 of 15 figure(s), never told from the scenery in the sprite's place and pose (first frame 611 (build frame 648) at (37, 126)); 2 figure(s) with a "
+   },
+   "pace": 1.0212,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "7cca0002f17f3e00260caca3ad4be09b",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "4f951cd763ce9a1a1d59051ae90bc0d7"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
