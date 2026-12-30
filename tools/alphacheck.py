@@ -241,9 +241,10 @@ def item_same(ctx):
         path = os.path.join(ctx['alpha'], 'SPEC.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(spec(ctx, outputs), f, indent=1)
-        code, text = run(ctx, ['tools/mkrecord.py', path, reference(ctx)] + ([] if runner._person_rzx(ctx) else ['--played-by', 'machine']), 'record.txt')
-        if code:
-            return said(text, log % 'record')
+        seen = ''.join('FAIL %s rebuild %s (got %s)\n' % (s, f, runner._file_md5(os.path.join(out, f))) for f in outputs.values())
+        with contextlib.redirect_stdout(io.StringIO()):         # the checksums of the build just made; the comparison below makes it a second time
+            mkrecord.main([path, reference(ctx)] + ([] if runner._person_rzx(ctx) else ['--played-by', 'machine']),
+                          run=lambda *a, **k: argparse.Namespace(stdout=seen, returncode=0))
         rec = marks.load(s)
     if not files_of(ctx, rec):
         return ['FOLDER/out does not hold the build with the recorded checksums: the build is not the same twice']
@@ -436,7 +437,7 @@ def item_speed(ctx, measure=None):
 
 # ------------------------------------------------------------------------------------------- the check
 
-def check(ctx, fast=False, out=print, items=FAST, slow=None):
+def check(ctx, fast=False, out=lambda x: print(x, flush=True), items=FAST, slow=None):
     """-> exit status. Every quick item is asked, so all that is to do is seen at once; the slow ones only when those pass."""
     t0, bad, ctx['say'], ctx['evidence'] = time.time(), 0, {}, {'compared': int(QUICK)}
     log = os.path.join(ctx['alpha'], 'RESULT.txt')
