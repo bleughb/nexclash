@@ -1097,9 +1097,9 @@ def fanout_check():
 def selfcheck():
     """Made-up Z80 headers: an unmodelled machine (Pentagon, +3) or a cut-short snapshot is a one-line refusal, a
     48K / 128K snapshot is read as before. -> failures."""
-    import tempfile
     from skoolkit.snapshot import Snapshot
-    bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
+    from . import leftovers
+    bad, t = [], leftovers.folder('nexclash_survey_hw_')
 
 
     def z80(hw, banks, v3=True):
@@ -2616,7 +2616,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))
     if not known:
         say('- Known code: no routine resembles a game in docs/kb (`python -m nexclash.kb list`).')
-    say('- At stage end: `python -m nexclash.kb add %s --game <game>` (docs/kb: the next game starts from this one).'
+    say('- Now: `python -m nexclash.kb add %s --game <game>`: the last check asks for docs/kb/games/<game>.json, and the next game starts from it.'
         % os.path.basename(out))
     say('')
     md.extend(lessons(js))

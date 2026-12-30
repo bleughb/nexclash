@@ -1748,7 +1748,9 @@ def outline_problems(layer, shot=None, own=None):
                     s.why = ('a second colour only where scenery in front cuts the figure, and no picture of the engine says whether it is its '
                              'inside: look')
         if len(s.colours) > 1:                                     # nor is the inside where the figure's next piece goes on (the neck between two sprites)
-            s.colours = frozenset(c for c in s.colours if not all(seam(p) for p in s.line if part[p] == c)) or s.colours
+            rim = [p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))]      # a dot further in is no outline
+            goes_on = lambda p, part=part: any((p[0] + i, p[1] + j) in layer and (p[0] + i, p[1] + j) not in part for i in (-1, 0, 1) for j in (-1, 0, 1))
+            s.colours = frozenset(c for c in s.colours if not (any(seam(p) for p in rim if part[p] == c) and all(goes_on(p) for p in rim if part[p] == c))) or s.colours
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
         if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
@@ -5828,9 +5830,13 @@ def selfcheck():
     try:
         globals()['_whole_parts'] = lambda l_: [neck_]
         got = [[k_ for k_, _, _ in outline_problems(l_)] for l_ in (whole_, Layer(neck_))]
+        neck_[(101, 101)] = (205, 205, 205)                        # and with a dot of the skin further in (a wrestler's head)
+        got += [[k_ for k_, _, _ in outline_problems(l_)] for l_ in (Layer({**neck_, **head_}), Layer(neck_))]
+        for x0_ in (104, 108):                                     # the next piece beside the last dot corner to corner only; and beside half of them
+            got.append([k_ for k_, _, _ in outline_problems(Layer({**neck_, **{p_: c_ for p_, c_ in head_.items() if p_[0] >= x0_}}))])
     finally:
         globals()['_whole_parts'] = _whole_parts_
-    want('colours' not in got[0] and 'colours' in got[1], 'the cut between two pieces of a figure: %r' % got)
+    want(['colours' in g_ for g_ in got] == [False, True, False, True, False, True], 'the cut between two pieces of a figure: %r' % got)
     _corner_cases(want)
     # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
     line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))

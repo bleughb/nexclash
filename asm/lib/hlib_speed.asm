@@ -1,4 +1,5 @@
 ; Shared hook library: save and restore the caller's CPU speed (card patch.restore-speed).
+; Include it BEFORE its first use (macros only, no code); else "Unrecognized instruction: HLIB_SPEED_IN".
 ; NEW engines only (Dean's rule, 2026-11-04): existing engines keep their own copies until a rework.
 ; Unit tests and negative control: nexclash/hooklib.py (selftest.py --tools).
 ;
