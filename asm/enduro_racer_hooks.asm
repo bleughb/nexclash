@@ -33,7 +33,7 @@ STORE6     EQU 28                               ; what the figures' plots gave, 
 GAME6      EQU 0
 GAME7      EQU 1
 PLOT_COST  EQU 60                               ; 14 T each: a plot's hook outside its clock, at the game's speed (measured: the check's pace lines)
-SHOW_COST  EQU 66                               ; and the show's
+SHOW_COST  EQU 20                               ; and the show's
 ISR_COST   EQU 15                               ; and the interrupt routine's two calls outside a hook
 MAXFIG     EQU 12                               ; figures an update (measured: 9)
 MAXSCN     EQU 32                               ; pieces of scenery (24)
