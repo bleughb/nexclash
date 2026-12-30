@@ -9,7 +9,8 @@ FOLDER: the run folder of `runner.py init --grade alpha` (stage AL runs this sam
   notes      games/<game>.md: "## Facts" and "## Not tested" are filled, `- Player:` and `- Enemies:` say they are sprites, the drawing
              routines are where the notes say
   files      only the game's own files changed; no game file, no game bytes, no private path, no link outside CREDITS.md
-  code       the original bytes stand at every place the build changes; the engine takes this snapshot and has its required parts
+  code       the original bytes stand at every place the build changes (places docs/sites does not name are tried with another byte: it must
+             refuse); the engine takes this snapshot and has its required parts
   card       the game's own code never calls the card (the toolkit's save module may)
   no better  no beta or better version of this game is replaced
   same game  the build is made again with the recorded checksums, and 2,000 frames of play are compared: no change to the game
@@ -209,6 +210,43 @@ def spec(ctx, outputs):
                        'software': 'Alpha: %s frames compared, one emulator run.' % QUICK, 'hardware': 'Not tested.', 'next': 'Everything a beta needs: games/%s.md' % s}}
 
 
+def loose_bytes(plain, built, executed, named):
+    """Addresses of the game's own running code that the build changes and docs/sites does not name with their bytes. executed: [[first, last]]."""
+    return [a for lo, hi in executed for a in range(max(lo, 0x4000), hi + 1) if plain[a] != built[a] and a not in named]
+
+
+def unguarded(ctx, plain, sprites, build=None):
+    """The build may change only code it knows. What docs/sites names, the item `code` compares. An engine may name more places in its own way: up to
+    three of those are tried, each with another byte there; it has to refuse. build(snapshot) -> did it build? -> [line]"""
+    import runner
+    from nexclash import loopcheck, sitetable
+    try:
+        with open(os.path.join(runner._survey_dir(ctx), 'survey.json'), encoding='utf-8') as f:
+            executed = json.load(f).get('executed') or []
+    except (OSError, ValueError):
+        return ['no FOLDER/survey/survey.json: stage A0 makes it']
+    table, snap = sitetable.load_any(ctx['slug']), ctx['run']['snapshot']
+    _, is128, top, _ = loopcheck._ram_of_snapshot(snap)
+    named = {table.site(n) + i for n in table.sites if table.expected(n) for i in range(len(table.expected(n)))}
+    loose = loose_bytes(loopcheck._ram_of_nex(plain, top)[0], loopcheck._ram_of_nex(sprites, top)[0], executed, named)
+    tried = sorted({loose[0], loose[len(loose) // 2], loose[-1]}) if loose else []
+
+    def other(a):
+        """A copy of the snapshot with another byte at a, built: True when the engine took it."""
+        from skoolkit import snapmod
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'other' + os.path.splitext(snap)[1])
+            with contextlib.redirect_stdout(io.StringIO()):
+                snapmod.main(['-p', '%s%d,^85' % ('%d:' % top if is128 and a >= 0xC000 else '', a), snap, p])
+            run(ctx, ['nexclash.py', 'auto', '--no-nxc', p, '--no-record', '-o', os.path.join(d, 'out')], 'other_%04X.txt' % a, NEXCLASH_BUILD_ONLY='1')
+            return bool(glob.glob(os.path.join(glob.escape(d), 'out', '*_sprites.nex')))
+    with ThreadPoolExecutor(3) as pool:
+        took = list(pool.map(build or other, tried))
+    return ['the build changes %d byte(s) of the game\'s code that docs/sites/%s.json does not name, and at 0x%04X it took a file with another byte there: '
+            'name the place with its original bytes' % (len(loose), ctx['slug'], a) for a, t in zip(tried, took) if t]
+
+
 def item_same(ctx):
     """The build, its record, then selftest's own rebuild and short verify."""
     import marks
@@ -238,6 +276,9 @@ def item_same(ctx):
             return ['the build has no %s and %s_sprites.nex (it wrote %s): an alpha needs the original and a sprite build' % (plain, s, ', '.join(sorted(names)) or 'nothing')]
         outputs = {'plain': plain, 'sprites': s + '_sprites.nex'}
         outputs.update({n[len(s) + 1:-4]: n for n in sorted(names - set(outputs.values())) if n.startswith(s + '_') and 'diag' not in n})
+        why = unguarded(ctx, os.path.join(out, plain), os.path.join(out, s + '_sprites.nex'))
+        if why:
+            return why
         path = os.path.join(ctx['alpha'], 'SPEC.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(spec(ctx, outputs), f, indent=1)
@@ -586,6 +627,10 @@ def selfcheck():
     steps, begin = timeline('S', 'O, P', PLAY)
     want(steps[0][0] == '' and any(k == 'S' for k, _ in steps) and sum(f for _, f in steps) >= begin + PLAY and any(k == 'P' for k, _ in steps), 'the key plan')
     want(sum(k == 'S' for k, _ in timeline('S', 'O', PLAY, AGAIN)[0]) > 2, 'the start keys pressed again')
+    ram = [0] * 0x9010
+    new = list(ram)
+    new[0x9000] = new[0x9005] = new[0x8000] = 1
+    want(loose_bytes(ram, new, [[0x8800, 0x900F]], {0x9000}) == [0x9005], 'the changed code no site names')
     fresh = lambda: {'say': {}, 'evidence': {}, 'shown': (1, 100)}
     want(item_figures(fresh()) and not item_figures(dict(fresh(), shown=(90, 100))), 'sprites on show')
 
