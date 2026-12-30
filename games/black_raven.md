@@ -7,6 +7,12 @@ Stage: built. 31,000 frames of the recording with no difference, unit cases, pla
 
 ## Snapshot and start (0b)
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
+- Controls: Q up, A down, O left, P right, SPACE, M or B fire (read from the code: the key table at 0x409F that 0x405F reads at the start; no person confirmed them). The same routine reads a Kempston joystick (port 0x1F) instead when 0x79B1 is set, and 0x42B1 a Kempston mouse when 0x79B2 is set; both bytes are 0 at the start.
+- Pace start: 100-105:1
+- Pace keys: O, P, A
+- Pace pass: 0x6E47
+- Play state: frame 5000: start 0x501F: every level is loaded from disk 2, which the start snapshot does not hold
+- The level's main loop begins at 0x6E47, one picture a pass. No key reaches it from the menu without disk 2: in the simulator SPACE, 1, 1 lead to the box that asks for disk 2 and its drive, and no level comes. The start-up is judged by 0x501F, the figure plotter of the menu's own battle (about once a frame there; the menu's whole picture, 0x693C, comes every 8.1 frames, just too rare for that test). Key 1 does nothing on the menu.
 - The recording starts inside level 2 and stays there (90,901 frames); it holds no disk call and no big battle. All patched places and all 631 pictures hold the same bytes there and in the start state.
 - The player copies disk 2 to the card beside the build as BRAVEN2.TRD; saved games go to BRAVSAVE.TRD. Without the disk the game shows its own message.
 - 0x7FFD is 0x1E at the start, IM 2. The game shows bank 7's screen; 0x4000-0x7FFF in bank 5 is its code: nothing may be written there but the free places (hooks at 0x4D2C).
@@ -44,7 +50,7 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Blitter evaluation: not used: patterns are made at the start; a picture uploads 0 to 86 of them, 610 T each
 - Figure outline: shape: the art's own ring of field colour, one dot; it takes the level's field colour (0x79D6) unless it is painted; the option leaves it out
 - Figure colours: 16 palette entries a kind: 1 line, 2 fill, 3 ring, 4-15 free for painting
-- Figure plotters: 0x54EB-0x55A4, 0x501F-0x53B0
+- Figure plotters: 0x54EB-0x55A4, 0x501F-0x53B0: the units' entry and the dot code write the buffer 0xA000 (0x4DAD copies it to the screen); by 0x501F the arrow is written straight to the screen at 0xC000 too
 - Drawn over figures: 0x61B9-0x61EF: fog tiles, by the map's bit 7: the patterns are cut there
 - Drawn over figures: 0x6A8A-0x6ACE: boxes: the patterns are cut there, with the shadow in the menu
 - Drawn over figures: 0x5747-0x577E: frames round chosen units: they lie behind the figures here (about 0.02 % of the figures' dots)
@@ -66,13 +72,17 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 ## Registers
 All registers with R, I, IFF, the banks, slots and speed are compared at the end of every picture, scroll step and interrupt. The hooks run in page 16 in slot 5 with stacks of their own; no DI. Left out: two bytes in which the drawer, and two in which the music, keep SP (one address deeper here); F's two undocumented flags behind an LDIR over the place marker.
 
+- Register changed on purpose: 0x4DAD B, DE, HL: the first lines of the view are copied at 28 MHz before the game's own loop at 0x4DB5 goes on with the rest (B = the lines left, HL and DE at the first of them; measured there: B 0x90 and HL 0xA0C0 against 0xC0 and 0xA000).
+
 ## Results
 - Frames 1-9,000, 28,000-40,000 and 62,000-72,000: 4,072 pictures, 954 scroll steps, 12,630 whole interrupts: 0 differences, dot by dot against the original's screen.
 - ROM: every byte the game reads or runs in 43,000 frames (the start-up's old place among them, from 41,775 on) is as recorded.
 - Unit cases: every type of unit in every direction and state, the fallen, every effect, 628 of 629 pictures (the last one is in no table), battles up to 125 sprites, eight scroll directions, boxes in a level and in the menu: 0 differences, also without outlines and with the faster option. 10 planted faults: all caught.
 - The recording's frames where an earlier build differed (12385, 12389, 33053, 33057, 33469-33475, 43780, 53480, 69120, 69905, 74213, with 30 to 60 frames round each, every interrupt compared): 0 differences.
 - Pace on an emulator, whole passes of the level, no keys: 8.694 frames a pass against 8.762 of the plain build: 1.008. In the simulator (28 MHz as 6.5 times 3.5) made-up battles of 40 to 93 units: 0.99 to 1.13; a scroll step takes 0.67 of the original's time (on an emulator 3 frames against 2 to 4).
-- Waiting loops (looppace, 3,000 frames): cannot say: the game runs free, no loop that waits for a frame has a hook's work in it but the scroll step.
+- Waiting loops (looppace, the whole recording): 0x5F67 and 0x67BF wait with hook work and no wait ends late; the third, at 0xFCD0, has no hook work (1.0000).
+- Pace loop: 0x5F67: 1.0000 worked out over the recording: 108 waits, 108 with hook work, 0 end a frame late
+- Pace loop: 0x67BF: 1.2169 worked out over the recording: 2476 waits, 2177 with hook work, 0 end a frame late
 - Every file the game can ask for, by its own routine from disk and card: 51 cases, the same bytes; two saved games written and read back.
 - On an emulator, 150 shown frames while scrolling right, down and up: each equal to a picture of the original, dot for dot (but for a unit's step).
 
