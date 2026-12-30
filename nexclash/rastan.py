@@ -60,10 +60,12 @@ REWIND = 'local.load.rewind'            # JR NZ past the REWIND message -> JR
 
 def parts_of(tape):
     """The twelve parts from a tape: each block of 13,568 bytes that follows the short block with its letter. -> [bytes]"""
-    from .laterparts import tape_blocks
+    from . import nxc
+    with open(str(tape), 'rb') as f:
+        raw = f.read()
     out, letter = {}, None
-    for b in tape_blocks(str(tape)):
-        d = bytes(b['data'])
+    for at, n in nxc.tape_blocks(raw, nxc.kind_of_name('t.tzx' if raw[:7] == b'ZXTape!' else 't.tap')):
+        d = raw[at + 1:at + n - 1]                                      # less the flag and the parity
         if 1 <= len(d) <= 3 and 0x41 <= d[0] < 0x41 + PARTS:
             letter = d[0] - 0x41
         elif len(d) == PART and letter is not None:

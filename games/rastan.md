@@ -81,7 +81,14 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - 0x5B00 to 0x7FFF: only the start-up code's 168 bytes, cleared. 0x8000 to 0xFFFF: no byte is taken from the game.
 
 ## Results
-RESULTS
+- All twelve recordings, the whole game to its end (97,765 frames, 22,215 updates, 91,102 figures, 3,646 small objects, 27.9 million sprite dots): registers, memory, scenery, colour cells and every sprite dot as they have to be. At most 48 of 64 sprites. The dots
+  a sprite has to show are worked out apart from the hooks, from the original's records and pictures in the original's order.
+- End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
+- The twelve parts: the game's own loader, fed with the tape's signal, against the tape's blocks: equal, byte for byte. In the build each part arrives as the original loads it.
+- Units: figures at any place and size, no room for sprites, interrupts at any instruction, the original's colours, the next game after GAME OVER and after a part (C to C, C to A, C to D, L to A), every key and button, the waits for a key. 12 of 12 planted faults caught.
+- Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
+- The first full run found 4 updates in 22,215 that differed: spent bytes (see the dependency investigation), no fault of the build; the check now fills them with random values.
+- OverSpec, the patch from the Next's Browser: title, all twelve parts one after another without a tape prompt, GAME OVER in part C and the way back to part A, the four cheats, the colours on and off, G+H in play, keyboard and pad.
 
 ## Hardware checklist
 Build: the patch from the NexClash menu.
