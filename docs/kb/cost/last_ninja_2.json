@@ -1,0 +1,21 @@
+{
+ "game": "last_ninja_2",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "ValueError: this game builds from its tapes"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "registers: deadcheck"
+  }
+ ]
+}
