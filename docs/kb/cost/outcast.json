@@ -26,6 +26,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "window gate: Window gate"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes have no `Blitter evaluation:` line with measured numbers"
   }
  ]
 }
