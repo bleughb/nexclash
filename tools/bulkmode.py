@@ -555,6 +555,13 @@ def shown_colours(scr, std=None):
 DARK_WHITE = (205, 205, 205)      # Spectrum white without BRIGHT: the main player's body (owner, 2026-12-22)
 
 
+def _next_colour(t):
+    """'#RRGGBB' as the Next's three levels of 0-7 when it is one of its 512 colours, however a level was turned into a byte (level 6 is
+    218.57: DA and DB are written), else the text itself."""
+    v = [int(t[i:i + 2], 16) * 7 / 255 for i in (1, 3, 5)]
+    return tuple(map(round, v)) if all(abs(x - round(x)) * 255 / 7 < 1 for x in v) else t
+
+
 def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(), used=None, chosen=None):
     """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
     or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
@@ -566,7 +573,7 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
     player's colour picked for this game (playercolour.wanted()), as good as dark white. The not-bright shade of a hue the
     original shows bright is the game's own colour too (owner: where we choose, a calm darker colour of the game's palette,
     Chronos' green enemies on bright zones); never the other way round, nor a hue it shows in neither."""
-    std = std or _std()
+    std, kept = std or _std(), {_next_colour(t) for t in kept}
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     have.add(colour_class(DARK_WHITE, std))
     if chosen:
@@ -578,7 +585,7 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
         k = colour_class(tuple(c), std)
         if k is None or k not in have:
             t = '#%02X%02X%02X' % tuple(c)
-            if t not in kept:
+            if _next_colour(t) not in kept:
                 bad.append(t)
             elif used is not None:
                 used.add(t)
@@ -1588,6 +1595,34 @@ def _cut_own(part, clip, own):
 CUT_GAP = 8                  # lines: scenery in front of a figure that cuts it into strips is no wider
 
 
+def _closed_by_scenery(shot, layer, part, sp):
+    """A figure cut by scenery in front along any line (a boot behind a corner post), the scenery's own line there in the outline's colour, or by
+    the screen's edge: its inside dots at the cut are no second outline colour. Every edge dot of another colour must have such a neighbour, or the
+    figure's next piece, on each open side; then the figure is read again with all that is not in the outline's colour as its body, so a corner dot
+    or a second line of the build's own stays a fault. -> the split to judge"""
+    from nexclash import figsplit
+    edge = {p: [q for q in figsplit._near([p], figsplit.N4) if q not in part] for p in part}
+    edge = {p: out for p, out in edge.items() if out}
+    cols = [part[p] for p in edge]
+    line = max(sorted(set(cols)), key=cols.count)
+    odd = [p for p in edge if part[p] != line]
+    pic, std = shot.get('after_pic'), _std()
+    if not odd or 2 * len(odd) >= len(edge) or not pic:
+        return sp
+    ink = lambda q: colour_class(tuple(pic[(q[1] * 256 + q[0]) * 3:(q[1] * 256 + q[0]) * 3 + 3]), std) == colour_class(tuple(line), std)        # noqa: E731
+
+    def closed(p, q):                                              # a line, not bare ground of that colour: another colour, or the screen's edge, comes behind it
+        if not _on(q) or q in layer:
+            return True
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        on = [(q[0] + dx * k, q[1] + dy * k) for k in range(1, CUT_GAP)]
+        return ink(q) and any(not _on(b) or b not in layer and not ink(b) for b in on)
+    if not all(closed(p, q) for p in odd for q in edge[p]):
+        return sp
+    two = figsplit.split(part, {p for p in part if part[p] != line})
+    return two if two.kind == 'outline' and len(two.colours) == 1 else sp
+
+
 def _cut_rows(part, layer):
     """The dots of a strip's top and bottom line where something in front cuts the figure: beyond the line, over the strip's whole width, no dot of
     the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN of the line's dots. -> set of (x, y)"""
@@ -1697,6 +1732,8 @@ def outline_problems(layer, shot=None, own=None):
         seam = lambda p, part=part: any(q in layer and q not in part for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))
         if len(s.colours) > 1:                                     # what the original draws there itself is no second outline; one colour stays
             s.colours = s.colours - _drawn_edges(shot, part, s) - (getattr(own, 'drawn', frozenset()) if ink is None else frozenset()) or s.colours
+        if len(s.colours) > 1 and s.kind == 'outline' and shot:
+            s = _closed_by_scenery(shot, layer, part, s)
         if len(s.colours) > 1 and s.kind == 'outline':             # nor is the inside where scenery in front cuts the figure (ring ropes)
             cut = _cut_rows(part, layer)
             edge = {p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))}
@@ -5713,8 +5750,9 @@ def selfcheck():
                 int('kept by the owner, 2026-01-02, "Keep it grey"' in got_[1][1])]
     got = [keep('- Colours kept: ' + t if t else '') for t in (
         '', '#6d6d6d, #FFFFFF: owner 2026-01-02, "Keep it grey"', '#FFFFFF: owner 2026-01-02, "Keep it grey"', '#6D6D6D: owner, "Keep it grey"',
-        '#6D6D6D: owner 2026-01-02, he said to keep it', '#6D6D6D: owner 2026-13-02, "Keep it grey"', '#6D6D6D: owner 2026-01-02, ""', 'all: owner 2026-01-02, "Keep it grey"')]
-    want(got == [[1, 0, 0], [0, 0, 1], [1, 0, 0]] + [[1, 1, 0]] * 5, 'colours kept: %r' % got)
+        '#6D6D6D: owner 2026-01-02, he said to keep it', '#6D6D6D: owner 2026-13-02, "Keep it grey"', '#6D6D6D: owner 2026-01-02, ""', 'all: owner 2026-01-02, "Keep it grey"',
+        '#6E6E6E: owner 2026-01-02, "Keep it grey"', '#6B6B6B: owner 2026-01-02, "Keep it grey"')]       # the same colour of the Next, rounded up; another grey
+    want(got == [[1, 0, 0], [0, 0, 1], [1, 0, 0]] + [[1, 1, 0]] * 5 + [[0, 0, 1], [1, 0, 0]], 'colours kept: %r' % got)
     # the game's own black line, corners and all, is no outline; the same rim added by the build is one, also where black hides it
     toon = {(x, y): (0, 0, 0) if x in (100, 119) or y in (100, 119) or (x in (101, 118) and y in (101, 118)) else (205, 205, 0)
             for x in range(100, 120) for y in range(100, 120) if (x in (100, 119)) + (y in (100, 119)) < 2}
@@ -6917,6 +6955,19 @@ def selfcheck():
         g_ = outline_problems(lay_w, sh_w)
         got.append(([k_ for k_, _, _ in g_], sum('scenery in front cuts' in sp_.why for _, sp_, _ in g_.splits)))
     want(got == [([], 0), ([], 3), (['colours'], 0), (['colours'], 0)], 'a figure behind ropes: %r' % got)
+    # a figure cut on a slant by a post: the post's own black line closes it; a post without that line, or a corner dot of the build's own, is a fault
+    cut_p, got = {(100 + x_, 60 + y_): ring_w if x_ in (0, 15) or y_ in (0, 23) else (lit_w, dark_w)[(x_ + y_) % 2] for x_ in range(16) for y_ in range(24) if x_ + y_ < 26
+                  and (x_ in (0, 15)) + (y_ in (0, 23)) < 2}, []
+    for lined_, corner_ in ((True, False), (False, False), (True, True)):
+        post_ = bytearray(6144) + bytearray([0x38]) * 768
+        for x_ in range(16) if lined_ else ():
+            for x2_, y2_ in ((100 + x_, 60 + 26 - x_), (100 + x_, 60 + 27 - x_)):
+                post_[(y2_ & 0xC0) << 5 | (y2_ & 7) << 8 | (y2_ & 0x38) << 2 | x2_ >> 3] |= 0x80 >> (x2_ & 7)
+        lay_ = Layer(cut_p if not corner_ else {**cut_p, (100, 60): ring_w, (115, 60): ring_w, (100, 83): ring_w})
+        scr_ = bytes(post_)
+        got.append([k_ for k_, _, _ in outline_problems(lay_, {'frame': 9, 'before_scr': scr_, 'after_scr': scr_, 'before_pic': looksbs.ula_picture(scr_),
+                                                               'after_pic': looksbs.ula_picture(scr_), 'layer': lay_, 'comparable': True})])
+    want(got == [[], ['diagonal', 'colours'], ['diagonal']], 'a figure cut by a post: %r' % got)
     # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
     # corner dot more than the original has, nor where the original has a dot of it in another colour
     got = []
