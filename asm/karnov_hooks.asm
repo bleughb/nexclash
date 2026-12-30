@@ -43,6 +43,8 @@ V_SP    EQU 0x2011              ; not-address: word: the copier's SP (it reads t
 V_D     EQU 0x2013              ; not-address: the figure's time given back, 26 T for each chunk on show
 V_N0    EQU 0x2014              ; not-address: entries in the list before the figure
 V_SPD   EQU 0x2015              ; not-address: the speed the hook found
+V_OX    EQU 0x2016              ; not-address: how far the figure's first chunk begins left of it (0 to 15)
+V_OY    EQU 0x2017              ; not-address: 16 less how far it begins above it
 LIST    EQU 0x2020              ; not-address: NSPR entries of 4 bytes: x low, attribute 3 (ink, mirror, bit 1 the half, x bit 8), y low, row
 HSTACK  EQU 0x2100              ; not-address: the third hook's own stack, downward
 ROW_OF  EQU 0x3200              ; not-address: slot -> row, 0xFF = none (64 bytes)
@@ -117,7 +119,7 @@ pr_hit: ld b,EN_LO >> 8
         ld l,a
         ld b,EN_HI >> 8
         ld a,(bc)
-        ld h,a                  ; HL = the entry: flag, w, h, chunks, time, then 3 bytes per chunk
+        ld h,a                  ; HL = the entry: flag, w, h, chunks, time, place of the first chunk (2), then 3 bytes per chunk
         dec de
         dec de
         ld a,(de)               ; the stream's own flag byte now (the game mirrors it in RAM)
@@ -142,6 +144,12 @@ neg_mir:
         ld a,(hl)
         ld (V_D),a
         inc hl
+        ld a,(hl)
+        ld (V_OX),a
+        inc hl
+        ld a,(hl)
+        ld (V_OY),a
+        inc hl
         push hl                 ; first chunk
         ld a,(V_N)
         ld (V_N0),a
@@ -163,12 +171,14 @@ neg_ink:
         jr n_vis
 n_pos:  cp 19                   ; not-address: cell rows in the play window
         jp nc,n_off
-n_vis:  ld a,d                  ; BY = 16 + 8 dy
+n_vis:  ld a,d                  ; BY = 16 + 8 dy - the chunks' own beginning
         call sx8
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,16
+        ld a,(V_OY)
+        ld e,a
+        ld d,0
         add hl,de
         ld (V_BY),hl
         ld a,(iy+1)
@@ -178,20 +188,27 @@ n_vis:  ld a,d                  ; BY = 16 + 8 dy
         add hl,hl
         add hl,hl
         add hl,hl
+        ld a,(V_OX)
+        ld c,a
         ld a,(V_MIR)
         or a
-        jr z,n_bx
-        ld a,b                  ; mirrored: 8 w - 16 added
+        ld a,c
+        jr nz,n_bm
+neg_room:
+        neg                     ; the chunks begin so far left of the figure
+        jr n_bs
+n_bm:   ld a,b                  ; mirrored: 8 w - 16 and as far to the right
         add a,a
         add a,a
         add a,a
         sub 16
-        ld e,a
+        add a,c
+n_bs:   ld e,a
         rla
         sbc a,a
         ld d,a
         add hl,de
-n_bx:   ld (V_BX),hl
+        ld (V_BX),hl
         pop de                  ; first chunk
 n_chunk:
         ld a,(de)
@@ -592,8 +609,8 @@ rom_end:
 ; ---- start-up, called once by the stub (the loader stub's own bank, outside game memory) ------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin
 setup:  nextreg 0x43,0x20       ; sprite palette 0
-        ld hl,colours           ; offset n: index 1 = the colour of ink n (9 bits), index 2 = black (body and outline)
-        ld d,0
+        ld hl,colours           ; offset n: 1 the colour of ink n (9 bits), 2 black (inside), 3 black (outline), 4 the player's trousers,
+        ld d,0                  ; 5 and 6 his lightning, 7 to 15 for painting; the index goes on by itself
 .c:     ld a,d
         add a,a
         add a,a
@@ -601,19 +618,13 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0
         add a,a
         inc a
         nextreg 0x40,a
-        ld b,a
-        ld a,(hl)
-        nextreg 0x44,a
-        inc hl
-        ld a,(hl)
-        nextreg 0x44,a
-        inc hl
-        ld a,b
-        inc a
-        nextreg 0x40,a
-        xor a
-        nextreg 0x44,a
-        nextreg 0x44,a
+        ld b,2                  ; not-address: bytes of a colour
+        call pl_send
+        push hl
+        ld hl,shared
+        ld b,shared_end-shared
+        call pl_send
+        pop hl
         inc d
         ld a,d
         cp 8
@@ -632,8 +643,18 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0
         nextreg 0x19,167
         nextreg 0x15,0x01
         ret
-colours:                        ; ink 0 unused, 1 dark white (the player), then as the Spectrum's bright inks: 2 red, 3 magenta, 4 green, 5 cyan,
-        db 0x00,0x00, 0xB6,0x01, 0xE0,0x00, 0xE3,0x01, 0x1C,0x00, 0x1F,0x01, 0xFC,0x00, 0xFF,0x01      ; 6 yellow, 7 white
+pl_send:
+        ld a,(hl)
+        nextreg 0x44,a
+        inc hl
+        djnz pl_send
+        ret
+shared: db 0x00,0x00, 0x00,0x00                                         ; 2 inside, 3 outline: black
+        db 0xE0,0x00, 0x1F,0x01, 0xFF,0x01                              ; 4 bright red, 5 bright cyan, 6 bright white
+        db 0x02,0x01, 0xA0,0x00, 0xA2,0x01, 0x14,0x00, 0xB4,0x00, 0xB6,0x01, 0x03,0x01, 0x1C,0x00, 0xFC,0x00     ; 7-15 for painting
+shared_end:
+colours:                        ; ink 0 unused, 1 bright yellow (the player's body), then as the Spectrum's bright inks: 2 red, 3 magenta, 4 green, 5 cyan,
+        db 0x00,0x00, 0xFC,0x00, 0xE0,0x00, 0xE3,0x01, 0x1C,0x00, 0x1F,0x01, 0xFC,0x00, 0xFF,0x01      ; 6 yellow, 7 white
 setup_end:
 
         SAVEBIN "kn_rom.bin",0x2100,rom_end-0x2100
