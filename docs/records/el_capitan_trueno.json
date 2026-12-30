@@ -28,12 +28,14 @@
  "inputs": {
   "snapshot": {
    "name": "el_capitan_trueno.z80",
-   "md5": "15e128b05c471678d2f0fae2fbb8cedc"
+   "md5": "15e128b05c471678d2f0fae2fbb8cedc",
+   "path": "el_capitan_trueno/el_capitan_trueno.z80"
   },
   "recordings": [
    {
     "name": "trueno1.rzx",
-    "md5": "d07fcc914f385aabfe42c4a5cbaf1bba"
+    "md5": "d07fcc914f385aabfe42c4a5cbaf1bba",
+    "path": "el_capitan_trueno/trueno1.rzx"
    }
   ]
  },
