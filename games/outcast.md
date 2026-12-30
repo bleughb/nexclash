@@ -17,7 +17,7 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Moving figures: yes: the player, up to 3 enemies or birds, their bursts and the shots; at most 8 figures at once in the recording.
 - Recording: a person's, 67,063 frames; it reaches the end of the game (100 %).
 - Decision: suitable
-- The knowledge entry's survey (docs/kb/games/outcast.json) ran on the first 3,000 frames of the recording.
+- The knowledge entry's survey (docs/kb/games/outcast.json) ran on the first 2,000 frames of the recording.
 
 ## Patch plan (STANDARD 4-5)
 - Chosen: none: own design (the three figure draws are left out; each notes a sprite, and the end of the pass shows them). Rejected: a change of the scenery copy at 0xC459: the figures are not drawn there.
