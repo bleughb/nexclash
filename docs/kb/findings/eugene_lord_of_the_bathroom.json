@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "Patch.sites is empty until convert applies the patch, so a verify driven straight from Patch() ran the unpatched game and failed on the first pictures (first debugging detour, about 4 runs); the module now builds the site list at construction and apply replaces it with the real old bytes.",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "two negative controls (cavern hook builds before the load; patterns inverted) passed as \"not detected\" on the first 2000 frames because the first cavern change is near frame 4000; the replay length was raised for those two and the full run detects all eleven. Choose each negative's replay length from when its hook first runs.",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the analyst's RESUME and the recording analysis were right on the engine match, the 0x5BFF trap and the room-15 override; silent on the right-edge wrap (see the eightbit-x-wrap lesson above), on the peak slot use (18 figures predicted, 13 used), and on the need for the stub-bank set-up routine to build the first cavern's patterns (the snapshot starts inside a cavern, so no cavern load ru",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the analyst's table lacked six sites the build needs (clean-copy capture point, the two stop addresses past each LDIR, the item row routine, the set-up call, the ending graphic operand); they were added from reading the blit code, then `nexclash.sites check` stayed at \"footprint matches\". A table that names only the hooked sites is not enough for the verify's run-to-stop pairs.",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a figure past the right edge: the original wraps its right part onto the next row, a sprite is clipped there (443 buffer bytes in the recording); the verify's expected picture lays the wrapped part down and counts it, it is the one thing a sprite cannot show.",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the first hooks were copied from the Manic Miner asm with fixed NEXTREG 7 exits; the speed audit refuses those, so every hook was rewritten with the stack forms of the speed library (HLIB_SPEED_IN_SP / OUT_SP) and the verify enters each site at all four clocks. Reusing the sibling's design saved the whole analysis (about 0.5 h of notes and the 53-site table), the sibling's asm cost one r",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/eugene_lord_of_the_bathroom.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "what": "cobra, lunar_jetman: 0x5B00-0x5BFF left as loader leaves it, NEXLOAD warning unread",
+   "state": "counted",
+   "evidence": "games/lunar_jetman.md Lessons L114",
+   "cause": "printed warning not read",
+   "despite": "none"
+  }
+ ]
+}

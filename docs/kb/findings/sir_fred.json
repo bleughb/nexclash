@@ -1,0 +1,129 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "board",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "hero colour changed with cell under him; outline of 8 neighbours too thick",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Hardware/Colours",
+   "cause": "1.0 took colour from the screen cell",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no check against one colour per character"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "hero turned bright blue when swimming (beta 1.1)",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Colours",
+   "cause": "one table entry per graphic address; swimming frames come from another buffer",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "states not listed per character"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.4",
+   "stage": "released",
+   "what": "bomb, sparks, hero and princess stayed after blast/curtain; hero blinked out",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Ends",
+   "cause": "figures ended only by mover calls or clears; wipe and ROM DRAW end them without one",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "model ended figures as the hooks did, never asked the original screen"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "version": "1.3",
+   "stage": "released",
+   "what": "swimmer halves at two places with a line between (1.0-1.2)",
+   "state": "counted",
+   "evidence": "games/sir_fred.md One switch a figure",
+   "cause": "two mover calls each switched their own sprites; beam came between",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify compared only at hook ends, not by beam line"
+   }
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "1.0-1.4 drew him dark white; the original has him bright yellow. 1.5: yellow.",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "environment: [kb lesson.nexload-boot-check] B1's boot check passed; only the pace dry run showed the crash",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Friction",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "retries: [kb lesson.savebin-after-each-block] no counted attempt lost to it; toolkit-gap: one attempt lost to stale generated views (run `records views` before `check`)",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.5",
+   "stage": "released",
+   "what": "hero dark white; original bright yellow",
+   "state": "counted",
+   "evidence": "games/sir_fred.md Lessons",
+   "cause": "owner rule applied to a figure that has its own colour",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify compared the build with its own colour table (CHECK-SHARES-THE-RULE)"
+   }
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "half-moved steps (10 of 404, 5 of 390), unproven",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

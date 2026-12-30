@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "A1's player colour sheet drew a black outline round black line art and filled his legs in. The toolkit has fixed it since (the outline is the notes' colour): drawn again on 2026-12-23 it shows his thin lines and open gaps, as the build does.",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "the start snapshot shows a composer at 0xDC3C that play never runs: 0xCCC5 writes a jump to 0xC18E over it. Reading only the snapshot would have put the hook on dead code. Sign: three address loads of the routine's own entry.",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "A1 looked at frames 1-12,000 and wrote that nothing but 0x8D2D draws in play; the game also draws scenery again in front of figures, first at frame 15,477. Sign missed: 0x8F77 calls a routine right after the figure's draw, with the figure's number. Cost: none, a count of every caller over the whole recording (2.5 minutes) before the hooks were written found it.",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the copy's window padded to its counted 77,368 T ran 3.1% fast in the emulator: the count has no wait states for the 4,096 screen writes. One more build.",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/dustin.md Friction",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/dustin.md Lessons",
+   "cause": "toolkit command failed or misled",
+   "despite": "none"
+  }
+ ]
+}

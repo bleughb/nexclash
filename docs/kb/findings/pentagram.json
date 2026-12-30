@@ -1,0 +1,17 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "bubble_bobble, jack_the_nipper_2, pentagram: other dumps built with the engine never start / run live code at tail",
+   "state": "counted",
+   "evidence": "games/pentagram.md Lessons L139",
+   "cause": "other dump starts in BASIC; one tail address for all dumps",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "underwater slowdown; quiet third +3.00% and short windows hidden by the aggregate",
+   "state": "counted",
+   "evidence": "games/treasure_island_dizzy.md Default modernization",
+   "cause": "virtual bubble reads",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "first aggregate concealed the worst third"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-30",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.5",
+   "stage": "released",
+   "what": "default Dizzy light grey (1.4 known issue)",
+   "state": "counted",
+   "evidence": "games/treasure_island_dizzy.md lines 80-82",
+   "cause": "palette index 2 not full white",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "shade not compared"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.6",
+   "stage": "released",
+   "what": "Dizzy hidden beside a window where the original shows him",
+   "state": "open",
+   "cause": "box hook hides the whole figure",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "window check did not exist when built"
+   }
+  }
+ ]
+}

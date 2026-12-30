@@ -1,0 +1,31 @@
+{
+ "id": "lesson.paged-slots-under-7ffd-interrupt",
+ "kind": "method",
+ "claim": "A hook with interrupts on may read through slots 6 and 7 without DI: keep its code and variables in slots 2-5, test a mark byte of its page after the work, and start again if the interrupt's 0x7FFD write took the page away.",
+ "evidence": [
+  {
+   "game": "games/lemmings.md",
+   "text": "The interrupt writes 0x7FFD on every entry, which puts slots 0, 1, 6 and 7 back. The draw hook writes hidden sprites and patterns only, so a second go does no harm; an interrupt after each of 670 steps gave the right figures, and a build without the test was caught.",
+   "quote": "starts again when the table's mark is gone",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "facts": {
+  "interrupts": "on"
+ },
+ "card": "patch.display-atomic-switch",
+ "words": [
+  "0x7FFD",
+  "slots",
+  "interrupt",
+  "paging",
+  "mark",
+  "128K",
+  "DI"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0",
+ "machine": "128K"
+}

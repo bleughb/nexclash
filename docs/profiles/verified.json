@@ -833,6 +833,46 @@
    ],
    "edition_of": "arkanoid"
   },
+  "c2209def0f4d1df000df4a32f76bdb84": {
+   "game": "Arkanoid - Revenge of Doh (128K)",
+   "doc": "arkanoid_revenge_of_doh.md",
+   "nex": {
+    "plain": "17b38a28a1806e59630a308b61538c60",
+    "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+    "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+    "joystick": "13391566132be91d1291317278c0f223"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9962 of the original's speed",
+    "pace": 0.9962,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "arkanoid_revenge_of_doh",
+     "game": "Arkanoid - Revenge of Doh (128K)",
+     "doc": "arkanoid_revenge_of_doh.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "17b38a28a1806e59630a308b61538c60",
+      "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+      "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+      "joystick": "13391566132be91d1291317278c0f223"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9962 of the original's speed",
+      "pace": 0.9962,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "9c14e2564e3f9956ff6ff973dac77537": {
    "game": "Army Moves",
    "doc": "army_moves.md",
@@ -2890,7 +2930,7 @@
    "nex": {
     "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
     "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
-    "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
+    "nooutline": "af78344615e58ea6cd6dfa278264d43a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2908,7 +2948,7 @@
      "nex": {
       "plain": "69a60bda4bb610ba5af67e9547e5f1c8",
       "sprites": "27cdd8e0d720db2fcdd116e3ed56a6d2",
-      "nooutline": "3692f0e2605ddd9c095fa4bd68859bca"
+      "nooutline": "af78344615e58ea6cd6dfa278264d43a"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -4178,7 +4218,7 @@
    "nex": {
     "plain": "577854bec52bddcaeb543cca8e95e3ac",
     "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
-    "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+    "nooutline": "261d3061d57df61bdd3e5632f9e514b9"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4198,7 +4238,7 @@
      "nex": {
       "plain": "577854bec52bddcaeb543cca8e95e3ac",
       "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
-      "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+      "nooutline": "261d3061d57df61bdd3e5632f9e514b9"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -5185,7 +5225,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "fe006e6033625f8a63e13a11a526f305",
-    "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
+    "sprites": "c2ef4774d98cfdb6a5fefa8ad77bc96b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5202,7 +5242,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "fe006e6033625f8a63e13a11a526f305",
-      "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
+      "sprites": "c2ef4774d98cfdb6a5fefa8ad77bc96b"
      },
      "grade": "none",
      "mark": "beta",
@@ -5218,7 +5258,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-    "sprites": "327b363e639870bda819199bd45122fa"
+    "sprites": "5ee8514ee4ac4295bd7789df15bac9f7"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5235,7 +5275,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-      "sprites": "327b363e639870bda819199bd45122fa"
+      "sprites": "5ee8514ee4ac4295bd7789df15bac9f7"
      },
      "grade": "none",
      "mark": "beta",
@@ -5715,6 +5755,44 @@
       "pace": 1.0,
       "worst": 0.9999,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "8c8276c2799b49faf1d44209a8c24b2d": {
+   "game": "Ghouls'n'Ghosts (128K)",
+   "doc": "ghouls_n_ghosts.md",
+   "nex": {
+    "plain": "d8496293de9f357f09c4f581d773ca8e",
+    "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+    "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.998 of the original's speed",
+    "pace": 0.998,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ghouls_n_ghosts",
+     "game": "Ghouls'n'Ghosts (128K)",
+     "doc": "ghouls_n_ghosts.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d8496293de9f357f09c4f581d773ca8e",
+      "sprites": "c7fdf48b5075b838bd1d43310e13cdcd",
+      "nooutline": "5c6d4dbc39b1605f81fa22efa2ca98f9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.998 of the original's speed",
+      "pace": 0.998,
+      "date": "2026-12-30"
      }
     }
    ]
@@ -6683,17 +6761,14 @@
    "doc": "hero_quest.md",
    "nex": {
     "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-    "sprites": "81d7e64b757822e47cdcef99d3165101",
-    "nooutline": "8dff2524c470424ca47c448e167ff68b"
+    "sprites": "6aead35ec25f853d19a352c0094102b4",
+    "nooutline": "3b71428a188a3729968f86e988348758"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "worst": 0.9999,
-    "date": "2026-12-30"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -6704,16 +6779,13 @@
      "proof": "differential",
      "nex": {
       "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-      "sprites": "81d7e64b757822e47cdcef99d3165101",
-      "nooutline": "8dff2524c470424ca47c448e167ff68b"
+      "sprites": "6aead35ec25f853d19a352c0094102b4",
+      "nooutline": "3b71428a188a3729968f86e988348758"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "worst": 0.9999,
-      "date": "2026-12-30"
+      "text": "speed not measured"
      }
     }
    ]
@@ -6988,6 +7060,48 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "8f6a4022b8f749321827080443224b0d": {
+   "game": "IK+ (48K)",
+   "doc": "ik_plus.md",
+   "nex": {
+    "plain": "820b5b877be7c9fabe3ca688a9e46567",
+    "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+    "outline": "e99da287f689e305cb734fbb01f8fc7d",
+    "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+    "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ik_plus",
+     "game": "IK+ (48K)",
+     "doc": "ik_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "820b5b877be7c9fabe3ca688a9e46567",
+      "sprites": "272598c098cbc10f44aebf8a3c0fc561",
+      "outline": "e99da287f689e305cb734fbb01f8fc7d",
+      "suits": "d7d4f3b80e3b78b9219e28a299f09504",
+      "blink": "cd2ed02c9c2040e4d06b4f14571c63f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "date": "2026-12-30"
      }
     }
    ]
@@ -7635,17 +7749,14 @@
    "doc": "karnov.md",
    "nex": {
     "plain": "179986522d1dad0fec84155fcbf84c71",
-    "sprites": "f6cf9d5f26b64cda69f3a129b1770d9e",
-    "nooutline": "ebd6bc8803d49e553cdea66fac1ab672"
+    "sprites": "b24c46e61d132a64a8cdbda9c3d492ca",
+    "nooutline": "cb91403b83a3e7b6503f3091c85546ae"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9985 of the original's speed",
-    "pace": 0.9985,
-    "worst": 0.9974,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -7656,16 +7767,13 @@
      "proof": "differential",
      "nex": {
       "plain": "179986522d1dad0fec84155fcbf84c71",
-      "sprites": "f6cf9d5f26b64cda69f3a129b1770d9e",
-      "nooutline": "ebd6bc8803d49e553cdea66fac1ab672"
+      "sprites": "b24c46e61d132a64a8cdbda9c3d492ca",
+      "nooutline": "cb91403b83a3e7b6503f3091c85546ae"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9985 of the original's speed",
-      "pace": 0.9985,
-      "worst": 0.9974,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]
@@ -7948,6 +8056,84 @@
       "text": "runs at 0.981 of the original's speed",
       "pace": 0.981,
       "date": "2026-12-23"
+     }
+    }
+   ]
+  },
+  "d4f9426ba659ff7619cc8ca327305e29": {
+   "game": "Last Ninja 2 (128K)",
+   "doc": "last_ninja_2.md",
+   "nex": {
+    "plain": "aebe549fde7696f0f9904cca5aad9247",
+    "sprites": "edb398dd275a52f50ed5d690018fd616",
+    "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9957 of the original's speed",
+    "pace": 0.9957,
+    "worst": 0.9952,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "last_ninja_2",
+     "game": "Last Ninja 2 (128K)",
+     "doc": "last_ninja_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "aebe549fde7696f0f9904cca5aad9247",
+      "sprites": "edb398dd275a52f50ed5d690018fd616",
+      "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9957 of the original's speed",
+      "pace": 0.9957,
+      "worst": 0.9952,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
+  "4f104173417f5feeec3b5455caa8c276": {
+   "game": "Lemmings (128K)",
+   "doc": "lemmings.md",
+   "nex": {
+    "plain": "eeab9d400aef782be3e4e4fea6761187",
+    "sprites": "e24928d70e06fb0644cd1cf9b797829c",
+    "nooutline": "ca94004bb40688a42b60c06512eebcac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9972 of the original's speed",
+    "pace": 0.9972,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "lemmings",
+     "game": "Lemmings (128K)",
+     "doc": "lemmings.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "eeab9d400aef782be3e4e4fea6761187",
+      "sprites": "e24928d70e06fb0644cd1cf9b797829c",
+      "nooutline": "ca94004bb40688a42b60c06512eebcac"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9972 of the original's speed",
+      "pace": 0.9972,
+      "date": "2026-12-30"
      }
     }
    ]
@@ -9031,6 +9217,46 @@
    ],
    "edition_of": "monty_on_the_run"
   },
+  "8663478921f900c93ed0ea762d5525ec": {
+   "game": "Motos (128K)",
+   "doc": "motos.md",
+   "nex": {
+    "plain": "cc8f41a097040891701bc823abf24d82",
+    "sprites": "0fdf09900a62c094ccf988d0d977f472",
+    "outlines": "4362443e563e5be44a54d6ce2a331067",
+    "steady": "8de3456a24163c14caf209141b4de252"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9985 of the original's speed",
+    "pace": 0.9985,
+    "date": "2026-12-29"
+   },
+   "variants": [
+    {
+     "record": "motos",
+     "game": "Motos (128K)",
+     "doc": "motos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "cc8f41a097040891701bc823abf24d82",
+      "sprites": "0fdf09900a62c094ccf988d0d977f472",
+      "outlines": "4362443e563e5be44a54d6ce2a331067",
+      "steady": "8de3456a24163c14caf209141b4de252"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9985 of the original's speed",
+      "pace": 0.9985,
+      "date": "2026-12-29"
+     }
+    }
+   ]
+  },
   "facf9b90032759b7012abd91602b4b45": {
    "game": "Movie",
    "doc": "movie.md",
@@ -9486,6 +9712,42 @@
     }
    ],
    "edition_of": "north_star"
+  },
+  "0e127896992d7f6954ccbecd1325392e": {
+   "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+   "doc": "nosferatu_the_vampyre.md",
+   "nex": {
+    "plain": "f66b9f2823d6cf475f313057bbcb700f",
+    "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9831 of the original's speed",
+    "pace": 0.9831,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "nosferatu_the_vampyre",
+     "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+     "doc": "nosferatu_the_vampyre.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f66b9f2823d6cf475f313057bbcb700f",
+      "sprites": "13eda9b796893c1ed0bd86fa2acb21e9"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9831 of the original's speed",
+      "pace": 0.9831,
+      "date": "2026-12-30"
+     }
+    }
+   ]
   },
   "d8179d2eeebdfaf5757e953b80c74e61": {
    "game": "Oddi the Viking (128K)",
@@ -11224,6 +11486,44 @@
       "text": "full speed",
       "pace": 1.0001,
       "date": "2026-12-27"
+     }
+    }
+   ]
+  },
+  "2c7b209bd96636e1e0395ad74f472978": {
+   "game": "Roller Coaster (128K)",
+   "doc": "roller_coaster.md",
+   "nex": {
+    "plain": "c00d82f10316266133d185ca3b99edc6",
+    "sprites": "7cca0002f17f3e00260caca3ad4be09b",
+    "nooutline": "4f951cd763ce9a1a1d59051ae90bc0d7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0212,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "roller_coaster",
+     "game": "Roller Coaster (128K)",
+     "doc": "roller_coaster.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c00d82f10316266133d185ca3b99edc6",
+      "sprites": "7cca0002f17f3e00260caca3ad4be09b",
+      "nooutline": "4f951cd763ce9a1a1d59051ae90bc0d7"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0212,
+      "date": "2026-12-30"
      }
     }
    ]
@@ -13794,6 +14094,44 @@
     }
    ]
   },
+  "070398000df72f5349cec408cac4d106": {
+   "game": "UFO: Enemy Unknown (128K)",
+   "doc": "ufo_enemy_unknown.md",
+   "nex": {
+    "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
+    "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
+    "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9972 of the original's speed",
+    "pace": 0.9972,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "ufo_enemy_unknown",
+     "game": "UFO: Enemy Unknown (128K)",
+     "doc": "ufo_enemy_unknown.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
+      "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
+      "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9972 of the original's speed",
+      "pace": 0.9972,
+      "date": "2026-12-30"
+     }
+    }
+   ]
+  },
   "abba3a3e9ecbd3768b52ea534ae42c16": {
    "game": "Under Ground (48K)",
    "doc": "underground.md",
@@ -14486,6 +14824,46 @@
       "pace": 0.9782,
       "worst": 0.9779,
       "date": "2026-12-25"
+     }
+    }
+   ]
+  },
+  "35f177bb4a2d4efc33fa7e2dc8f4f9d4": {
+   "game": "Zona 0 (128K)",
+   "doc": "zona_0.md",
+   "nex": {
+    "plain": "c48eba5b9e75076da6d469e2621b3881",
+    "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
+    "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
+    "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "date": "2026-12-30"
+   },
+   "variants": [
+    {
+     "record": "zona_0",
+     "game": "Zona 0 (128K)",
+     "doc": "zona_0.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c48eba5b9e75076da6d469e2621b3881",
+      "sprites": "87c4a4aad3b3798695bfadf31dd60b54",
+      "nooutline": "8dd56d9b0d3b1a2e6ded4a670193cab6",
+      "plaintrails": "f4b95dd40a6f5e45671524a2eceef850"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "date": "2026-12-30"
      }
     }
    ]

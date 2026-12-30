@@ -1,0 +1,27 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-10",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "1.0 chose a see-through colour and wrote no screen palette entry; every picture proof compared screen bytes and layers, none the colour the machine gives them. Write all 32 and check them from the start-up's register writes.",
+   "state": "counted",
+   "evidence": "games/bruce_lee.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-10",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "retries: [local: Bruce stage2] corrected periodic ENTER input which paused the first recording.",
+   "state": "counted",
+   "evidence": "games/bruce_lee.md Friction",
+   "cause": "start or test keys did not do what was assumed",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "sir_lancelot overlay passed full verify and 8/8 negatives, clash still there",
+   "state": "counted",
+   "evidence": "games/sir_lancelot.md Lessons L108",
+   "cause": "no check looked at cell colours",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/sir_lancelot.md Lessons L117",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "removing colour store / shadow screen would change game reads (scuba, sir_lancelot)",
+   "state": "counted",
+   "evidence": "games/sir_lancelot.md Lessons L107",
+   "cause": "readers not counted first",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "HOOK-REGS",
+   "what": "sir_lancelot hooks change R; game random numbers differ",
+   "state": "open",
+   "evidence": "games/sir_lancelot.md Lessons L111",
+   "cause": "limit of hooks, documented",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "1.0 ran at 0.960",
+   "state": "counted",
+   "evidence": "games/sir_lancelot.md 1.1",
+   "cause": "unsynced game: all hook time counts",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 beta: no speed gate then"
+   }
+  }
+ ]
+}

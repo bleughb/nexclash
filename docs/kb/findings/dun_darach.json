@@ -1,0 +1,84 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "negative controls never caught or wrongly declared unreached (dun_darach, marsport, three_weeks)",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Lessons L89",
+   "cause": "control chosen without reading the path",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "second entry to copier/clear missed: JP at 0x8117, 0x7603, 0x79F9, 0x7A5D (dun_darach, jsw2)",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Lessons L85",
+   "cause": "callers not listed; short run does not reach them",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "surround paper one cyan, paper changes by area; 1282 copies failed",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Lessons L81",
+   "cause": "census counted ink only",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "notes test refused RLD evidence",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Friction L98",
+   "cause": "runner rule",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "pacerun crashed on hex syms without 0x (dun_darach, nether_earth; 1 counted check)",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Friction L99",
+   "cause": "pacerun parsing",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "dun_darach 1.0: hero gone after area change",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Lessons L80",
+   "cause": "commit shows drawn-since-last-copy; 1.0 check expected only drawn",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "solid planes added hook time to a cycle past its wait, whole frames lost",
+   "state": "counted",
+   "evidence": "games/dun_darach.md Lessons L84",
+   "cause": "cured in 1.1 at 28 MHz",
+   "despite": "none"
+  }
+ ]
+}

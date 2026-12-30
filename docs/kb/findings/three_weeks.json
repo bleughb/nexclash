@@ -1,0 +1,34 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-04",
+   "by": "owner",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "hooks made the game 8-13% slower; music and effects slower",
+   "state": "counted",
+   "evidence": "games/three_weeks.md Pace",
+   "cause": "costly hooks at 3.5 MHz, game never syncs to the frame",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no pace gate then"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-29",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.3",
+   "stage": "released",
+   "what": "white ring round figures",
+   "state": "counted",
+   "cause": "design default of the time",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner rule came later"
+   }
+  }
+ ]
+}

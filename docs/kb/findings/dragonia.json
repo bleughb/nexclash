@@ -1,0 +1,109 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "readers counts bank 7 as screen though never shown: 12 false readers",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "free/find full cover over 15 minutes; short surveys named used ranges",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "keys reports a picture by address, not bank",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "free 0x8D67-0x9569 and 0xA434-0xAB62 used; tail 0x5D2C-0x5DAB not zeros",
+   "state": "counted",
+   "cause": "short survey named ranges later used",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "tape start has the hero baked into the screen (picture 9, col 17); replaced restore leaves it for good",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "OUTLINE-RULE",
+   "what": "dark white ring and filled inner gaps against the owner's outline rule",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "start cannot pass: figure redrawn only while moving",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "verify takes wanted picture through the engine's own bank rule",
+   "state": "counted",
+   "cause": "shared place() rule",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "every check passed while the mummy was wrong.",
+   "state": "counted",
+   "evidence": "games/dragonia.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-30",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "whole verify started before lint/rules: Motos lost 25 minutes",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

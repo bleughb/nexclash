@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "1.0 ran at 0.943",
+   "state": "counted",
+   "evidence": "games/el_misterio_del_nilo.md 1.1",
+   "cause": "hooks added 9.2% (composer asked foreground tile per line, slow loops)",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 released with no whole replay and no pace gate (mark: no whole-recording replay)"
+   }
+  }
+ ]
+}

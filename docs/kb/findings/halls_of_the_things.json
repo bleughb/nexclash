@@ -1,0 +1,109 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/halls_of_the_things.md Friction L94",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "loopcheck decodes 0xC000+ with the snapshot's bank: false hook-span hits",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "only 0x8C70 listed in hidden; clears 0x5CAE, 0x61AE, 0xC000, 0xC800 have no hook",
+   "state": "counted",
+   "cause": "step result not read",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "model proof cannot see a missing figure: unlisted codes go into \"ground\"",
+   "state": "counted",
+   "cause": "model decides what is ground",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "drawers \"r\" one short at 0x7834 (R +98, not 97)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "neighbours FAULT on scenery 0x6CF8, 0x6D80 not in not_pictures",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "OUTLINE-RULE",
+   "what": "two stacked player cells outlined separately: black seam at the waist",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "0x8432/0x8434 read ROM 0x0100-0x0102, not in rom_ok",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "step start fails for an idle player (plots only on change); needs \"frames\" 2000",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "avalon 7 of 13 stops, halls 5, saboteur 2, thanatos 3 on notes wording/template text",
+   "state": "counted",
+   "evidence": "games/halls_of_the_things.md Friction L92",
+   "cause": "official check names one notes error at a time",
+   "despite": "none"
+  }
+ ]
+}

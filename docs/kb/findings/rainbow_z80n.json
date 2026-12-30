@@ -1,0 +1,32 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-05",
+   "by": "board",
+   "class": "A-COLOUR",
+   "what": "dim blue squares round objects on bright-sky islands (sky fix rework)",
+   "state": "counted",
+   "evidence": "games/rainbow_z80n.md Rework sky fix",
+   "cause": "map tiles use non-bright blue paper, ULA entry 17",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "original has it too (clash)"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-08",
+   "by": "owner",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "redraw after a lost life and cell hooks outside game frames slower than original",
+   "state": "counted",
+   "cause": "cell hooks not at 28 MHz outside a game frame",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "not measured in that phase"
+   }
+  }
+ ]
+}

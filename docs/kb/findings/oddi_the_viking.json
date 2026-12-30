@@ -1,0 +1,70 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "Pace loop question asked only by the counted B2 after about 40 minutes",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "room change and dissolve write the screen by other code; their timing was measured only after a second look. Warning: time every writer that takes a figure away. Cost: 15 minutes.",
+   "state": "counted",
+   "evidence": "games/oddi_the_viking.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "0x652B lies in the clean-room buffer the game fills at each room. Warning: check a tail against the buffers and over the whole recording. Cost: none.",
+   "state": "counted",
+   "evidence": "games/oddi_the_viking.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the hooks paid for the pieces the game no longer draws, but not for its walk to each piece's first byte: single boxes were too fast, the total hid it. Warning: look at the fastest box of the whole recording, not only at the total. Cost: one new build and its checks.",
+   "state": "counted",
+   "evidence": "games/oddi_the_viking.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the dissolve's HALT stood at 0.9758 over all dissolves of the recording, while the one with figures alone ran at 0.89. Warning: give a loop's pace for the scenes that carry figures, apart from the empty ones. Cost: a repair after the build was finished.",
+   "state": "counted",
+   "evidence": "games/oddi_the_viking.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "retries: [local: one counted check lost: a routine role must be one word group of the fixed list, nothing beside it]",
+   "state": "counted",
+   "evidence": "games/oddi_the_viking.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

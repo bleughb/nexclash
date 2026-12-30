@@ -1,0 +1,50 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "black things as black sprites without an edge were gone over black walls where the original shows one of them light (the plant); found by the independent tester, not by the verifier, whose model had the same black.",
+   "state": "counted",
+   "evidence": "games/zorro.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the plan's four bytes left 1.8 KB of the box store different in every pass; showing the box one step earlier brings that down to at most 204 bytes, not to none. A verifier that starts both codes from one state at each box cannot see it; the divergence check and a side by side run of the whole recording do",
+   "state": "counted",
+   "evidence": "games/zorro.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the counter runs downwards and small values end in one pass; its last value in the code (0xDD) gave the right start (0xEE). Cost: one run.",
+   "state": "counted",
+   "evidence": "games/zorro.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "the plain build had no ROM of its own and fell into NextZXOS's welcome page on the emulator that boots NextZXOS; the boot check on Sinclair's ROM passed. A plain build of a start file with its PC in ROM or BASIC needs Sinclair's ROM (tailplace.PlainAltrom)",
+   "state": "counted",
+   "evidence": "games/zorro.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  }
+ ]
+}

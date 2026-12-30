@@ -13,7 +13,7 @@ import copy
 import json
 import os
 
-from . import figoutline, hwaddr, runchecks, sitetable
+from . import figoutline, hwaddr, runchecks, sitetable, startpics
 from .detectors import is_karnov      # noqa: F401  (the registry's detector)
 
 T = sitetable.load('karnov')
@@ -24,6 +24,7 @@ ENT_FIRST = SITE('local.entity.first')
 SP_SAVE, HL_SAVE, FLASH = SITE('local.plot.sp'), SITE('local.plot.hl'), SITE('local.flash.cells')
 BEGIN, NOTE, WAIT, THIRD = SITE('local.plot.begin'), SITE('local.plot.note'), SITE('local.frame.wait.halt'), SITE('local.copier.third')
 CELLS, WIPE, HERO = SITE('local.copier.colours'), SITE('local.screen.wipe'), SITE('local.hero.record')
+BOLTS, LAST_BOLT = SITE('local.hero.bolts'), SITE('local.hero.bolts.last')
 LAST_THIRD = 0x50                       # not-address: high byte of the display's last third, in A at THIRD
 PLOTTER = SITE('plotter.entry')
 LOOKUP, TAIL_ADDR = SITE('local.sprite.frame.lookup'), SITE('local.tail.free')
@@ -44,15 +45,32 @@ V_INPASS, V_N, V_PREV, V_NEW, V_GEN = 0x2000, 0x2001, 0x2002, 0x2003, 0x2004   #
 LIST = 0x2020                           # not-address: the list of sprites
 WIN_X, WIN_Y0, WIN_Y1 = 256, 16, 168    # not-address: the play window on the screen
 BLACK = 0
-COLOURS = (0, 0x16D, 0x1C0, 0x1C7, 0x038, 0x03F, 0x1F8, 0x1FF)      # 9-bit colours of the palette offsets (index 1; index 2 is black)
-INK_NAMES = {1: 'dark white', 2: 'red', 3: 'magenta', 4: 'green', 5: 'cyan', 6: 'yellow', 7: 'white'}
+COLOURS = (0, 0x1F8, 0x1C0, 0x1C7, 0x038, 0x03F, 0x1F8, 0x1FF)      # 9-bit colours of the palette offsets: entry 1, a figure's own
+MAIN, INSIDE, OUTLINE, TROUSERS, BOLT_CYAN, BOLT_WHITE = 1, 2, 3, 4, 5, 6       # the pattern values; 7-15 for painting
+SHARED = (BLACK, BLACK, 0x1C0, 0x03F, 0x1FF, 0x005, 0x140, 0x145, 0x028, 0x168, 0x16D, 0x007, 0x038, 0x1F8)       # entries 2-15 of every offset
+OWN = {6: MAIN, 2: TROUSERS, 5: BOLT_CYAN, 7: BOLT_WHITE}       # the player's streams: the ink their cells set -> the entry
+DRAWN = (MAIN, TROUSERS, BOLT_CYAN, BOLT_WHITE)                 # the entries of drawn pixels
+# Black in the pictures judged by eye, by stream (figure_picture): boxes of the figure's own black its drawing does not enclose (the two flasks,
+# the crackle he appears in), a dot of every gap the drawing encloses (between legs, blade and body, neck and reins; the lightning)
+KEPT = {'B5C4': ((6, 3, 5, 4), (4, 8, 7, 5)), 'B744': ((6, 2, 5, 5), (4, 8, 7, 5)), 'FCF6': ((1, 1, 22, 30),), 'FD7A': ((1, 1, 22, 30),)}
+GAPS = {'EBEA': ((12, 24),), 'ECB4': ((12, 24),), 'ED7E': ((12, 32),), 'EE7E': ((12, 24),), 'E072': ((12, 28),), 'E184': ((12, 28),),
+        'A854': ((23, 33),), 'F116': ((25, 9),), 'F250': ((23, 10),), 'DCF6': ((5, 6), (14, 16)), 'DEB0': ((7, 5), (16, 15), (23, 8), (26, 47)), 'E61C': ((10, 29),),
+        'B6E4': ((7, 3), (7, 7)), 'B714': ((9, 8),), 'F8A4': ((7, 13), (15, 16)), 'F9A4': ((12, 10), (14, 38), (7, 43), (15, 46), (8, 57), (12, 63), (15, 70)),
+        'FBD0': ((9, 12), (15, 16))}
+INK_NAMES = {1: 'bright yellow and red (the player)', 2: 'red', 3: 'magenta', 4: 'green', 5: 'cyan', 6: 'yellow', 7: 'white'}
 HERO_TYPES, HERO_INK = range(8), 1
-# One colour for each figure type, whatever its frame: Karnov (types 0 to 7, record 0x5DA0 only) dark white; every other type the colour
+# One colour for each figure type, whatever its frame: Karnov (types 0 to 7, record 0x5DA0 only) offset 1, bright yellow with
+# bright red trousers, as the cells of his streams have it; every other type the colour
 # most of its own pixels have in the original's streams
 TYPE_INKS = {t: ink for ink, ts in {HERO_INK: HERO_TYPES, 2: (8, 9, 10, 23, 36, 37), 4: (22, 29, 30, 31, 38), 5: (13, 17, 20, 39),
                                       6: (11, 14, 16, 18, 24, 25, 27, 34, 35, 40), 7: (12, 15, 19, 21, 26, 28, 32, 33)}.items() for t in ts}
-COLOUR_NOTE = ('one fixed colour a figure type: Karnov (types 0 to 7) dark white in every pose; every other type the colour most of its pixels '
-               'have in the original; the body black, a 1-pixel black outline')
+COLOUR_NOTE = ('one fixed colour a figure type: Karnov (types 0 to 7) bright yellow, his trousers bright red, by the game\'s own cells of each pose; every other type the colour most of its pixels '
+               'have in the original; the inside black, a 1-pixel black outline')
+COLOUR_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'profiles', 'karnov_colours.json')      # a painting read back; none yet
+RECOLOUR = {'game': 'karnov', 'output': 'sprites', 'colours': 'docs/profiles/karnov_colours.json', 'clear': False,
+            'roles': dict(banks=(13, 14, 15), body=MAIN, inside=INSIDE, outline=OUTLINE),
+            'note': 'Karnov colour map (docs/COLOURS.md): key = byte of a figure stream (hex address, check = its value), bit = pixel; '
+                    'entries 7-15 are for painting, 4 is his trousers'}
 SITES = {BEGIN: (0xCD, 'h_begin', BEGIN + 4, 'begin', 4), NOTE: (0xC3, 'h_note', None, 'note', 3),
          WAIT: (0xCD, 'h_wait', WAIT + 1, 'wait', 3), THIRD: (0xC3, 'h_third', None, 'commit', 4),
          WIPE: (0xC3, 'h_clear', WIPE + 5, 'wipe', 5)}
@@ -117,7 +135,7 @@ def parse_stream(mem, p, limit=3000):
         raise ValueError('no end')
     if rows and not rows[-1]:
         rows.pop()
-    return dict(w=w, h=(hb >> 3) & 0x1F, hb=hb, flag=flag, offs=offs, rows=rows, end=a)
+    return dict(at=p, w=w, h=(hb >> 3) & 0x1F, hb=hb, flag=flag, offs=offs, rows=rows, end=a)
 
 
 def cell_ink(cell):
@@ -158,36 +176,114 @@ def plot_cell(cell, bg, attr):
 # The figures: 16 x 16 chunks built from the snapshot's streams
 # ---------------------------------------------------------------------------------------------
 
-def figure_picture(S, mirror=False, outline=True):
-    """{(x, y): 1 ink, 2 black} of a parsed stream: the ink, the body inside the game's own mask without its wide black surround
-    (figoutline.trim) and a 1-pixel outline, as far as the figure's 16 x 16 chunks go (mirror: they are laid from the right)."""
-    ink, mask = set(), set()
+def cell_colour(cell):
+    """The ink a cell of a stream gives its pixels (1-7): its own colour; a table cell: the one it takes on black ground, its own."""
+    return (cell[1] if cell[0] == 'set' else cell[3][0] if cell[0] == 'tab' else 0) & 7
+
+
+def is_hero(mem, p):
+    """Stream p is one of the player's: his types' own, or the lightning he comes with."""
+    return p in {frame_ptr(mem, t, f) for t in HERO_TYPES for f in range(NFRAMES)} or BOLTS <= p <= LAST_BOLT
+
+
+def drawing(S, hero=False):
+    """[(first dot x, y, bytes across, address of the first, step from byte to byte, step from line to line, entry)] of a parsed stream:
+    the drawn dots of its cells, neighbours of one kind and colour in one read."""
+    out, a = [], S['at'] + 2
     for r, row in enumerate(S['rows']):
         for c, cell in enumerate(row):
-            ib = cell_ink(cell)
-            for y in range(8):
-                m = {'set': 255, 'tab': ~cell[2][y][0] & 255 if cell[0] == 'tab' else 0, 'and': ~cell[1][y] & 255 if cell[0] == 'and' else 0}.get(cell[0], 0)
-                for x in range(8):
-                    if ib[y] >> (7 - x) & 1:
-                        ink.add((8 * c + x, 8 * r + y))
-                    if m >> (7 - x) & 1:
-                        mask.add((8 * c + x, 8 * r + y))
-    body, ring = figoutline.trim(ink, mask)
-    w, h = 8 * S['w'], 16 * ((S['h'] + 1) // 2)
-    wide = 16 * ((S['w'] + 1) // 2)
-    x0 = w - wide if mirror else 0
-    out = {p: 1 if p in ink else 2 for p in body | ink}
-    out.update({p: 3 for p in ring if p not in out and x0 <= p[0] < x0 + wide and 0 <= p[1] < h})
-    return out if outline == 'marked' else {p: min(v, 2) for p, v in out.items() if v < 3 or outline}
+            step, first, size = {'set': (1, 2, 10), 'tab': (2, 5, 20), 'and': (0, 0, 10)}.get(cell[0], (0, 0, 2))
+            v = OWN.get(cell_colour(cell), MAIN) if hero else MAIN
+            if step:
+                last = out[-1] if out else None
+                if last and last[1] == 8 * r and last[0] + 8 * last[2] == 8 * c and last[4:] == [size, step, v] and last[3] + size * last[2] == a + first:
+                    last[2] += 1
+                else:
+                    out.append([8 * c, 8 * r, 1, a + first, size, step, v])
+            a += size
+        a += 2
+    return out
+
+
+def figure_picture(S, hero=False, outline=True, turned=False, gaps=None):
+    """{(x, y): entry} of a parsed stream: the drawing (the player's by his cells' own colours); black beside every dot of it; what the
+    black encloses black as well. By eye on the sheet of all pictures: KEPT (boxes of black the drawing does not enclose) and GAPS (places it
+    encloses where the scenery shows). Black that touches the scenery is the 1-pixel outline, the rest the inside. turned: the stream
+    lies the other way round than in the snapshot, which the two tables go by. startup_recipe() says the same in steps for the Next."""
+    ink, wide, high = {}, 8 * S['w'], 8 * S['h']
+    for r, row in enumerate(S['rows']):
+        for c, cell in enumerate(row):
+            v = OWN.get(cell_colour(cell), MAIN) if hero else MAIN
+            for y, b in enumerate(cell_ink(cell)):
+                ink.update({(8 * c + x, 8 * r + y): v for x in range(8) if b >> (7 - x) & 1})
+    side = (lambda x: wide - 1 - x) if turned else (lambda x: x)
+    near = lambda q: ((q[0] + 1, q[1]), (q[0] - 1, q[1]), (q[0], q[1] + 1), (q[0], q[1] - 1))     # noqa: E731
+    dark = {n for q in ink for n in near(q)} | {(side(x), y) for x0, y0, w, h in KEPT.get('%04X' % S['at'], ()) for x in range(x0, x0 + w) for y in range(y0, y0 + h)}
+    todo = [(-2, -2)] + [(side(x), y) for x, y in (GAPS if gaps is None else gaps).get('%04X' % S['at'], ())]
+    clear = set()
+    while todo:
+        q = todo.pop()
+        if q not in clear and q not in ink and q not in dark and -2 <= q[0] < wide + 2 and -2 <= q[1] < high + 2:
+            clear.add(q)
+            todo += near(q)
+    out = {}
+    for q in ((x, y) for y in range(-1, high + 1) for x in range(-1, wide + 1)):
+        if q not in clear:
+            v = ink.get(q) or (OUTLINE if any(n in clear for n in near(q)) else INSIDE)
+            if v != OUTLINE or outline:
+                out[q] = v
+    return out
+
+
+ANY, RED, CYAN, WHITE, DARK, OPEN, EDGE = 1, 2, 4, 8, 16, 32, 64       # a dot of the recipe's canvas: drawn, its colour, black, the scenery, black beside it
+
+
+def startup_recipe(figs, starts, outline=True):
+    """figure_picture()'s rule and the chunks as steps for the start-up (startpics.py): the pictures are made from the player's own copy"""
+    r, made = startpics.Recipe(), 0
+    r.dest(DATA_PAGE0 // 2)
+    colour = {MAIN: ANY, TROUSERS: ANY | RED, BOLT_CYAN: ANY | CYAN, BOLT_WHITE: ANY | WHITE}
+    table = {ink | more: v for v, ink in colour.items() for more in (0, DARK)}
+    table.update({0: INSIDE, DARK: INSIDE, DARK | EDGE: OUTLINE if outline else 0, OPEN: 0})
+    for p, f in figs.items():
+        S, new = starts[p], []
+        for x, y, n in f['chunks']:
+            if n == made + len(new):                    # a chunk no figure before it has
+                new.append((x, y))
+        if not new:
+            continue
+        made += len(new)
+        ox, oy = f['at']
+        mx, my = max(2, ox), max(2, oy)                 # the figure's left top on the canvas: room for the chunks' beginning and the scenery round it
+        r.mark()
+        r.size(mx + 8 * S['w'] + 2, my + 8 * S['h'] + 2)
+        for x, y, wide, a, byte, line, v in drawing(S, f['hero']):
+            r.read(colour[v], a, wide, 8, byte, line, mx + x, my + y)
+        for x, y, w, h in KEPT.get('%04X' % p, ()):
+            r.box(mx + x, my + y, w, h, DARK)
+        r.near(ANY, ANY | DARK, DARK)
+        r.flood(ANY | DARK | OPEN, 0, OPEN)             # the scenery round it, then the gaps
+        if '%04X' % p in GAPS:
+            r.fill([(mx + x, my + y) for x, y in GAPS['%04X' % p]], ANY | DARK | OPEN, 0, OPEN)
+        r.near(OPEN, ANY | OPEN, EDGE)
+        r.map(table)
+        r.cut([(mx - ox + x, my - oy + y) for x, y in new])
+    return r
 
 
 def pattern_bytes(px, outline=True):
-    """{(x, y): 1 ink, 2 body, 3 outline} of one chunk -> the 128 bytes of a 4-bit sprite pattern (1 = ink, 2 = black)."""
+    """{(x, y): entry} of one chunk -> the 128 bytes of a 4-bit sprite pattern."""
     out = bytearray(128)
     for (x, y), v in px.items():
-        if v < 3 or outline:
-            out[y * 8 + x // 2] |= min(v, 2) << (0 if x & 1 else 4)
+        if v != OUTLINE or outline:
+            out[y * 8 + x // 2] |= v << (0 if x & 1 else 4)
     return bytes(out)
+
+
+def first_chunk(px):
+    """(x, y) to the left of and above the figure (0 to 15 each) where its chunks begin so that they are fewest, the outline in them."""
+    n = lambda o: len({((x + o[0]) >> 4, (y + o[1]) >> 4) for x, y in px})     # noqa: E731
+    return min(((ox, oy) for ox in range(16) for oy in range(16)), key=n)
 
 
 def stream_starts(mem):
@@ -209,14 +305,16 @@ def stream_starts(mem):
     return out
 
 
-def figures(mem):
-    """-> ({stream address: dict(flag, w, h, chunks [(dx, dy, chunk id)])}, [pixels of a chunk, the outline marked]) for every
-    figure stream of the snapshot. A chunk is a non-empty 16 x 16 piece anchored at the figure's left and top; equal pieces share an id."""
+def figures(mem, starts=None):
+    """-> ({stream address: dict(flag, w, h, hero, at, chunks [(dx, dy, chunk id)])}, [pixels of a chunk]) for every figure stream of
+    the snapshot. A chunk is a non-empty 16 x 16 piece of the figure with its outline; equal pieces share an id."""
     figs, pats, ids = {}, [], {}
-    for p, S in stream_starts(mem).items():
-        parts = collections.defaultdict(dict)
-        for (x, y), v in figure_picture(S, outline='marked').items():
-            parts[y & ~15, x & ~15][x & 15, y & 15] = v
+    for p, S in (stream_starts(mem) if starts is None else starts).items():
+        parts, hero = collections.defaultdict(dict), is_hero(mem, p)
+        px = figure_picture(S, hero)
+        ox, oy = first_chunk(px)
+        for (x, y), v in px.items():
+            parts[(y + oy) & ~15, (x + ox) & ~15][(x + ox) & 15, (y + oy) & 15] = v
         ch = []
         for (cy, cx), px in sorted(parts.items()):
             key = frozenset(px.items())
@@ -224,7 +322,7 @@ def figures(mem):
                 ids[key] = len(pats)
                 pats.append(px)
             ch.append((cx, cy, ids[key]))
-        figs[p] = dict(flag=S['flag'] & 8, w=S['w'], h=S['h'], chunks=ch, wait=wait_units(S, len(ch)))
+        figs[p] = dict(flag=S['flag'] & 8, w=S['w'], h=S['h'], hero=hero, at=(ox, oy), chunks=ch, wait=wait_units(S, len(ch)))
     return figs, pats
 
 
@@ -235,8 +333,8 @@ def wait_units(S, n):
 
 
 def entry_bytes(f):
-    """The figure's entry: a chunk's x with the half of its row in bit 0, its y, its row."""
-    return bytes([f['flag'], f['w'], f['h'], len(f['chunks']), f['wait']]) + b''.join(bytes((x | n & 1, y, n >> 1)) for x, y, n in f['chunks'])
+    """The figure's entry: size, time, where its first chunk begins; a chunk's x with the half of its row in bit 0, its y, its row."""
+    return bytes([f['flag'], f['w'], f['h'], len(f['chunks']), f['wait'], f['at'][0], 16 - f['at'][1]]) + b''.join(bytes((x | n & 1, y, n >> 1)) for x, y, n in f['chunks'])
 
 
 def rom48():
@@ -269,6 +367,83 @@ def page_image(code, figs, rom, inks=None):
     page[TY_INK - PAGE_BASE:TY_INK - PAGE_BASE + 256] = bytes((inks or TYPE_INKS).get(t, 7) << 4 for t in range(256))
     page[0x3D00 - PAGE_BASE:] = rom[0x3D00:hwaddr.SCREEN]
     return bytes(page)
+
+
+def by_stream(S, p):
+    """{(x, y): (address, bit)}: the byte of the game that holds each pixel of the stream at p: what a painting names it by."""
+    out, a = {}, p + 2
+    for r, row in enumerate(S['rows']):
+        for c, cell in enumerate(row):
+            a += 2
+            step, first = {'set': (1, 0), 'and': (1, 0), 'tab': (2, 3)}.get(cell[0], (0, 0))
+            for k in range(8 if step else 0):
+                out.update({(8 * c + j, 8 * r + k): (a + first + step * k, j) for j in range(8)})
+            a += {'set': 8, 'and': 8, 'tab': 18}.get(cell[0], 0)
+        a += 2
+    return out
+
+
+def in_nex(nex):
+    """The figures of a finished build, by its own table of streams -> (peek, figures, pictures)."""
+    from . import recolour as rc
+    banks, peek = rc.banks(nex), rc.nex_peek(nex)
+    page = banks.get(ALT_PAGE // 2, b'')
+    code = bytes.fromhex(load_profile()['hooks']['rom'])
+    if page[ROM_ORG - PAGE_BASE:ROM_ORG - PAGE_BASE + len(code)] != code:
+        raise ValueError('not a Karnov sprite build of this version')
+    mem = Mem(peek)
+    t = lambda base, h: page[base - PAGE_BASE + h]     # noqa: E731
+    ptrs = sorted(t(PT_LO, h) | t(PT_HI, h) << 8 for h in range(256) if t(PT_EN_HI, h))
+    return (peek,) + figures(mem, {p: parse_stream(mem, p) for p in ptrs})
+
+
+def recolour(nex, cmap):
+    """A build with a colour map: a painted pixel takes the palette entry given; the pictures' pages only -> (nex, info)."""
+    from . import recolour as rc
+    peek, figs, pats = in_nex(nex)
+    mem, pats, done = Mem(peek), [dict(p) for p in pats], set()
+    for ptr, f in figs.items():
+        at = by_stream(parse_stream(mem, ptr), ptr)
+        for cx, cy, n in f['chunks']:
+            for (x, y), v in pats[n].items():
+                a, bit = at.get((cx + x - f['at'][0], cy + y - f['at'][1]), (None, 0))
+                e = cmap.get('%04X' % a) if a is not None and v != OUTLINE else None
+                if e and e[0] == peek(a) and e[2][bit]:
+                    done.add((n, x, y, e[2][bit]))
+    for n, x, y, v in done:
+        pats[n][x, y] = v
+    new = [data_pages(pats, o) for o in (True, False)]
+    old, plain = b''.join(rc.banks(nex)[DATA_PAGE0 // 2 + k] for k in range(NDATA // 2)), in_nex(nex)[2]
+    data = new[0] if any(b >> 4 == OUTLINE or b & 15 == OUTLINE for b in old) or old == data_pages(plain) else new[1]
+    size = hwaddr.BANK_SIZE
+    out, changed = rc.splice(nex, {DATA_PAGE0 // 2 + k: data[k * size:(k + 1) * size] for k in range(NDATA // 2)})
+    return out, {'banks changed': changed}
+
+
+def paint_figures(nex):
+    """{'player:<stream>' or 'figure:<stream>': (columns, its pattern numbers by rows)}: what body, inside and outline mean in a build."""
+    out = {}
+    for p, f in in_nex(nex)[1].items():
+        at = {(x >> 4, y >> 4): n for x, y, n in f['chunks']}
+        cols, rows = 1 + max(x for x, _ in at), 1 + max(y for _, y in at)
+        out['%s:%04X' % ('player' if f['hero'] else 'figure', p)] = cols, [at.get((x, y)) for y in range(rows) for x in range(cols)]
+    return out
+
+
+def colour_identity(peek):
+    """What a colour map is made for: every figure stream of the game."""
+    import hashlib
+    mem, h = Mem(peek), hashlib.md5()
+    for t in range(NTYPES):
+        for f in range(NFRAMES):
+            p = frame_ptr(mem, t, f)
+            try:
+                S = parse_stream(mem, p)
+            except ValueError:
+                continue
+            h.update(bytes(mem[a] for a in range(p, S['end'])))
+    return {'schema': 1, 'game': 'karnov', 'engine': 'karnov', 'keys': 'karnov-stream-1: %04X stream byte, bit = pixel', 'inputs': h.hexdigest(),
+            'geometry': None}
 
 
 def data_pages(pats, outline=True):
@@ -309,7 +484,9 @@ class Patch:
 
     def make(self, mem):
         self.mem = mem
-        self.figs, self.pats = figures(mem)
+        starts = stream_starts(mem)
+        self.figs, self.pats = figures(mem, starts)
+        self.start_pictures = startup_recipe(self.figs, starts, self.outline)       # no picture in the .nex: made on the Next from the game itself
         self.page = page_image(self.rom_code, self.figs, rom48())
         self.data = data_pages(self.pats, self.outline)
         self.sites = [(a, bytes([SITES[a][0]]) + self.syms[SITES[a][1]].to_bytes(2, 'little') + bytes([0] * (SITES[a][4] - 3)))
@@ -348,7 +525,9 @@ def build(z80, out, name, say=print):
         conv = zt.convert(z80, spr, None, True, quiet=True, patch=q, keep_printer_buffer=True)
         b = check(spr, z80, q, (conv[1], conv[1] + len(conv[2])))
         say('%s: %s  %s  boot %s' % (label, os.path.basename(spr), md5(spr), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200]))
-        bad2 = bad2 or b
+        same, told = startpics.line(spr)
+        say(told)
+        bad2 = bad2 or b or not same
     outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     say('Figures   : %d figure pictures (type, frame), %d distinct 16 x 16 chunks in %d rows of 2 (hardware pattern slots: 64 rows of 2 chunks)' % (
@@ -390,6 +569,8 @@ class NextState:
             else:
                 self.pal[self.nr.get(0x40, 0)] = self.half << 1 | val & 1
                 self.half = None
+                if not self.nr.get(0x43, 0) & 0x80:
+                    self.nr[0x40] = (self.nr.get(0x40, 0) + 1) & 255
         elif reg == 0x1C and val & 2:
             self.clip_i = 0
         elif reg == 0x19:
@@ -511,8 +692,17 @@ def entity_truth(get, R):
                 for j in range(8):
                     if nb[k] >> (7 - j) & 1:
                         out.add((8 * xx + j, 16 + 8 * yy + k))
-    vis = dy + rec[5] > 0 and dy < 19
+    vis = dy + rec[5] > 0 and dy < 19 and -rec[4] < dx < 32          # wholly beside the window: the plotter leaves at once, nothing is there to outline
     return out, vis, rec, S
+
+
+ATTR_OF = AMAP - (BUF >> 3)             # not-address: the plotter's own sum: a buffer address / 8 + this is the cell's colour
+
+
+def _buffer(q, sx):
+    """The back buffer's byte that holds the window pixel q."""
+    x, y = q
+    return BUF + ((y - 16) >> 3 << 8) + (((x >> 3) + sx & 31) << 3) + (y & 7)
 
 
 def layer_pixels(ov, sx):
@@ -665,12 +855,13 @@ def figure_reason(ref, pg, get, R):
     return None
 
 
-def figure_truth(S, mirror, px0, py0, outline, memo):
-    """{(x, y): 1 ink, 2 black} the build must show for the live stream S with its left top at (px0, py0), in the play window."""
-    key = (repr(S['rows']), mirror, outline)
+def figure_truth(S, f, px0, py0, outline, memo):
+    """{(x, y): entry} the build must show for the live stream S with its left top at (px0, py0), in the play window."""
+    turned = bool(S['flag'] & 8 ^ f['flag'])
+    key = (repr(S['rows']), S['at'], turned, outline)
     pic = memo.get(key)
     if pic is None:
-        pic = memo[key] = figure_picture(S, mirror, outline)
+        pic = memo[key] = figure_picture(S, f['hero'], outline, turned)
     return {(px0 + x, py0 + y): v for (x, y), v in pic.items() if 0 <= px0 + x < WIN_X and WIN_Y0 <= py0 + y < WIN_Y1}
 
 
@@ -800,10 +991,10 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
             typ, sx, sy = rec[0x0B], get(SCROLL_X), get(SCROLL_Y)
             want = {}
             if vis:
-                f = ref.figs[frame_ptr(Mem(get), typ, rec[0x0C])]
+                f = ref.figs[S['at']]
                 dx, dy = ((rec[1] - sx + 128) & 255) - 128, ((rec[3] - sy + 128) & 255) - 128
-                want = figure_truth(S, bool((S['flag'] & 8) ^ f['flag']), 8 * dx, 16 + 8 * dy, ref.outline, memo)
-            ink_got = {q for q, v in got.items() if v == 1}
+                want = figure_truth(S, f, 8 * dx, 16 + 8 * dy, ref.outline, memo)
+            ink_got = {q for q, v in got.items() if v in DRAWN}
             if ink_got != tr and vis:
                 fl.append('chunk pixels != plotter pixels')
                 info['debug'] = (typ, rec[0x0C], rec[1], rec[3], S['w'], S['h'], sorted(tr - ink_got)[:3], sorted(ink_got - tr)[:3])
@@ -817,7 +1008,7 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
             if inks and inks != {TYPE_INKS.get(typ, 7)}:
                 fl.append('a figure in two colours: not the one of its type')
             if inks and hero != (inks == {HERO_INK}):
-                fl.append('the player not dark white, or another figure so')
+                fl.append('the player not in his own colours, or another figure so')
             info['noted'] = (n_a - n_b, len(ink_got), len(got)) if vis else None
             info['mirror'] = mirror
             if sample:
@@ -828,6 +1019,8 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reaso
                     fl.append('truth run did not finish')
                 elif layer_pixels(z.ov, get(SCROLL_X)) != tr:
                     fl.append('decoder pixels != the plotter run on an empty buffer')
+                elif vis and f['hero'] and any(v in DRAWN and v != OWN.get(z[ATTR_OF + (_buffer(q, sx) >> 3)] & 7) for q, v in got.items()):
+                    fl.append('the player\'s colours are not those the plotter gives his cells')
                 else:
                     info['truth run'] = 1
     elif kind == 'wait':
@@ -883,7 +1076,7 @@ def run_setup(patch):
 def setup_failures(patch, ns):
     fl = []
     for i, c in enumerate(COLOURS):
-        if i and (ns.pal.get(i * 16 + 1), ns.pal.get(i * 16 + 2)) != (c, BLACK):
+        if i and tuple(ns.pal.get(i * 16 + k) for k in range(1, 16)) != (c,) + SHARED:
             fl.append('palette offset %d: %s, expected %03X' % (i, ns.pal.get(i * 16 + 1), c))
     if ns.nr.get(0x15) != 1 or ns.nr.get(0x4B) != 0:
         fl.append('sprite enable / transparency not set (NR 0x15 %s, NR 0x4B %s)' % (ns.nr.get(0x15), ns.nr.get(0x4B)))
@@ -899,7 +1092,7 @@ def commit_failures(ns, exp):
     fl = []
     for i, (ink, want, _m) in enumerate(exp):
         got = ns.pixels(i)
-        if got != {q: COLOURS[ink] if v == 1 else BLACK for q, v in want.items()}:
+        if got != {q: ((COLOURS[ink],) + SHARED)[v - 1] for q, v in want.items()}:
             fl.append('sprite %s of its chunk wrong' % ('colours' if set(got) == set(want) else 'pixels'))
     for i in range(len(exp), 128):
         if ns.visible(i):
@@ -1120,11 +1313,11 @@ def unit_tests(patch, states, neg=True, per=0):
     ptrs = sorted(P.figs)
     if per:
         ptrs = ptrs[::max(1, len(ptrs) // per)]
-    dxs, dys = (-9, -8, -1, 0, 17, 25, 31, 32, 33), (-11, -10, -9, -1, 0, 8, 16, 17, 18, 19, 20)
+    dxs, dys = (-9, -8, 'left', 'first', -1, 0, 17, 25, 31, 32, 33), (-11, -10, -9, -1, 0, 8, 16, 17, 18, 19, 20)
     if per:
-        dxs, dys = (-9, 0, 31, 33), (-11, 0, 17, 19)
+        dxs, dys = (-9, 'left', 0, 31, 32), (-11, 0, 17, 19)
     for ptr in ptrs:
-        for dx in dxs:
+        for dx in sorted({{'left': -P.figs[ptr]['w'], 'first': 1 - P.figs[ptr]['w']}.get(d, d) for d in dxs}):        # just gone, one cell left
             for dy in dys:
                 def mod(m, R, ptr=ptr, dx=dx, dy=dy):
                     _put_stream(m, ptr)
@@ -1180,7 +1373,11 @@ def unit_tests(patch, states, neg=True, per=0):
         ns_.data = patch.data
         n_chunks = len(P.pats)
         for r in range(12 if per else 300):
-            n = rng.choice((0, 1, 2, 7, 20, 30, 47, 48))
+            if not r % 8:
+                sizes = rng.sample((0, 1, 2, 7, 20, 30, 47, 48), 8)
+            n = sizes[r % 8]
+            if r % 10 == 9:                                                       # a wipe follows: with sprites on show, whatever the luck
+                n = max(n, 20)
             lst = [rng.randrange(n_chunks) for _ in range(n)]
             if r % 5 == 0 and n:
                 lst = [lst[0]] * n
@@ -1212,6 +1409,24 @@ def unit_tests(patch, states, neg=True, per=0):
                 R[2:8] = [0x17, 0xFF, 0x40, 0x01, 0x40, 0x00]                     # not-address: BC, DE, HL as the wipe has them
                 R[24] = WIPE
                 note('wipe', event(patch, WIPE, mw.__getitem__, R, ns_, rom, psite, memo, P)[0])
+        # one figure stands while others come and go: the slots go round past its pictures again and again
+        ns_ = ns0.copy()
+        ns_.data = patch.data
+        rows = sorted({ch >> 1 for ch in range(n_chunks)})
+        for r in range(12):
+            pg = bytearray(patch.page)
+            if r:
+                pg[:] = ns_.page
+            lst = rows[:4] + [rows[4 + (r * 20 + k) % (len(rows) - 4)] for k in range(20)]
+            for k, row in enumerate(lst):
+                e = LIST - PAGE_BASE + 4 * k
+                pg[e:e + 4] = bytes((40 + 8 * k & 255, 0x20, 60 + 4 * k, row))
+            pg[V_N - PAGE_BASE], pg[V_INPASS - PAGE_BASE] = len(lst), 1
+            ns_.page = pg
+            f1 = event(patch, WAIT, mw.__getitem__, list(Rw[:24]) + [WAIT] + list(Rw[25:]), ns_, rom, psite, memo, P)[0]
+            exp, R = list_entries(P, ns_.page, 0, len(lst)), list(Rc)
+            R[24], R[0] = THIRD, LAST_THIRD
+            note('one stands, others change', f1 + event(patch, THIRD, mc.__getitem__, R, ns_, rom, psite, memo, P)[0] + commit_failures(ns_, exp))
     # setup
     ns0, sfl = run_setup(patch)
     note('setup routine', sfl + setup_failures(patch, ns0))
@@ -1262,7 +1477,22 @@ def _negative_patches(patch):
     out.append(('mirror taken from the table only', _broken(patch, 'neg_mir', b'\xb0'), 'chunk pixels'))
     out.append(('a picture sent to a slot on show', _broken(patch, 'neg_slot', b'\x00'), 'on show changed'))
     out.append(('a figure stays at a wipe', _broken(patch, 'neg_wipe', b'\xed\x91\x7f\x00'), 'wipe'))
-    for nm, inks, word in (('the player yellow in one pose', {1: 6}, 'a figure in two colours'), ('a figure in the player\'s colour', {29: 1, 32: 1}, 'another figure so')):
+    out.append(('the room for the outline forgotten', _broken(patch, 'neg_room', b'\xaf\x00'), 'chunk pixels'))
+    q = copy.copy(patch)
+    q.data = data_pages([{k: MAIN if v == TROUSERS else v for k, v in p.items()} for p in patch.pats])
+    out.append(('his trousers in the colour of his body', q, 'colours of its chunk'))
+    q, pats = copy.copy(patch), [dict(px) for px in patch.pats]
+    for a, f in patch.figs.items():
+        if f['hero'] and '%04X' % a in GAPS:                   # black where the scenery must show
+            S = parse_stream(patch.mem, a)
+            for x, y in set(figure_picture(S, True, gaps={})) - set(figure_picture(S, True)):
+                for cx, cy, n in f['chunks']:
+                    u, v = x + f['at'][0] - cx, y + f['at'][1] - cy
+                    if 0 <= u < 16 and 0 <= v < 16:
+                        pats[n][u, v] = INSIDE
+    q.data = data_pages(pats)
+    out.append(('the gap between his legs filled', q, 'pixels of its chunk'))
+    for nm, inks, word in (('the player in another offset in one pose', {1: 6}, 'a figure in two colours'), ('a figure in the player\'s colour', {29: 1, 32: 1}, 'another figure so')):
         q = copy.copy(patch)
         q.page = page_image(q.rom_code, patch.figs, rom48(), {**TYPE_INKS, **inks})
         out.append((nm, q, word))
@@ -1312,7 +1542,7 @@ def auto(a, z80, name, out, say):
                 c['pass net T sum'] / max(c['commits'], 1), c['pass net T max']))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d passes, %d note events (%d figures noted as %d chunks, %d mirrored, %d not on screen), '
-            '%d ink and %d black pixels compared, the player %d times and always dark white, %d wipes with %d sprites on show, %d sprites shown at most, %d distinct chunks per pass at most, %d slot-5 maps, %d commits -> %s' % (
+            '%d ink and %d black pixels compared, the player %d times and always in his own two colours, %d wipes with %d sprites on show, %d sprites shown at most, %d distinct chunks per pass at most, %d slot-5 maps, %d commits -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['passes'], c['events note'], c['figures noted'], c['chunks noted'],
                 c['figures mirrored'], c['figures not on screen'], c['chunk pixels compared'], c['black pixels compared'], c['the player noted'], c['events wipe'], c['sprites on show at a wipe'], c['sprites shown max'],
                 c['distinct chunks per pass max'], c['slot-5 data page maps'], c['commits'],

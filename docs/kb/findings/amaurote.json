@@ -1,0 +1,124 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "what": "exits cannot name the claim that is read (0x83E4 A, F)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "what": "neighbours cannot find a 1-byte picture (B505-B50C)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "auto said PASSED with ROM paths MISMATCH (plain build dead)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "constant FAULT on memory the game repairs (0x811C, 5442 bytes)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "A-WINDOW",
+   "what": "figures shown before the game copied them / whole instead of per cell (frame 79614)",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L91",
+   "cause": "copy rectangles assumed",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "check pictures made from a stretch start state",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L95",
+   "cause": "other bank paged, handler repair pending",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "figure lost up to 42 dots, 10 screens",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L92",
+   "cause": "loop stores patched off; read data not instructions",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "outline dots with no body dot left on; earlier figure showed through",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L90",
+   "cause": "outline not cut with body",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "INTERRUPTS",
+   "what": "hooks with DI would lose 1 interrupt in 3 passes",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L89",
+   "cause": "DI + video-line wait in every hook (estimate)",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "fatal": true,
+   "what": "paging race passed unit cases with one interrupt spacing",
+   "state": "counted",
+   "evidence": "games/amaurote.md Lessons L96",
+   "cause": "one spacing only",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "local labels broken by global label, 2 builds",
+   "state": "counted",
+   "evidence": "games/amaurote.md Friction L103",
+   "cause": "sjasmplus scope",
+   "despite": "rule"
+  }
+ ]
+}

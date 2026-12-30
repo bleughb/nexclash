@@ -1,0 +1,84 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L151",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites off at wrong time on room print, fade, menu row, room set-up, redraw, death wipe (fantastic_voyage, quadrax, terramex, tir_na_nog, underground); two passed B2",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L153",
+   "cause": "hide placed from code alone; verify compares pass ends, look 4 stills",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "hero in lift drawn by another routine; all pictures of plotter as sprites put rings on a face (rocky, tir_na_nog)",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L149",
+   "cause": "proof cannot name a figure never listed",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "copy end line 119 assumed, 143 with contention",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L147",
+   "cause": "replay without contended memory",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "raster line read high/low wraps at 311 to 0 (tir_na_nog, zombie)",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L150",
+   "cause": "two-read race",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "A-WINDOW",
+   "what": "new view figures drawn before its copy",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L145",
+   "cause": "list assumed empty",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "INPUT-WRONG",
+   "fatal": true,
+   "what": "tir_na_nog save game writes 0x5E24-0xF535 with every hook in it",
+   "state": "counted",
+   "evidence": "games/tir_na_nog.md Lessons L148",
+   "cause": "neither survey nor design looked at what save writes",
+   "despite": "none"
+  }
+ ]
+}

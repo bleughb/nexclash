@@ -12,6 +12,8 @@ One memory for both machines: M.mem is a live numpy view of 0x28000 bytes, bank 
 ROM 1) at 0x20000 and the 128K's ROM 0 at 0x24000. A 48K game has banks 5, 2 and 0 and its paging locked. Cost of a pass over
 2,000 frames: about 0.1 s with nothing watched, 2 s with stops, 5 s with a Cov.
 """
+import zlib
+
 import numpy as np
 from skoolkit import CCMIOSimulator, CSimulator, read_bin_file
 from skoolkit.pagingtracer import ROM128, ROMS, Memory
@@ -77,6 +79,7 @@ class M:
         self.data, self.at, self.end = b'', 0, 0        # the recording's port values of this frame
         self.held = None                                # {half row: bits}: a free run; None: the recording answers
         self.kemp = 0
+        self.chip, self.chip_at = [0] * 16, 0                 # the 128K's sound chip: its registers read back (a game may keep a mark there)
         self.slots = None
         self.last = None                                # the address of the last instruction run, None: not known
         self.pentagon = False
@@ -106,10 +109,16 @@ class M:
             return v
         if port & 0xFF == 0x1F:
             return self.kemp
+        if self.is128 and port & 0xC002 == 0xC000:
+            return self.chip[self.chip_at] if self.chip_at < 16 else 0xFF
         bus = None if self.pentagon else floatbus.read(registers, port, self.memory, registers[CLOCK], '128K' if self.is128 else '48K')
         return 0xFF if bus is None else bus
 
     def write_port(self, registers, port, value, offset=0):
+        if port & 0xC002 == 0xC000:
+            self.chip_at = value
+        elif port & 0xC002 == 0x8000 and self.chip_at < 16:
+            self.chip[self.chip_at] = value
         if self.is128 and port & 0x8002 == 0 and not self.out7ffd & 32:
             self.memory.out7ffd(value)
             self.out7ffd = value
@@ -157,6 +166,7 @@ class M:
         m.base, m.t0, m.frame, m.fetches = self.base, self.t0, self.frame, self.fetchno()
         m.held, m.kemp = dict(self.held) if self.held is not None else None, self.kemp
         m.last, m.pentagon = self.last, self.pentagon
+        m.chip, m.chip_at = list(self.chip), self.chip_at
         return m
 
     def fetchno(self):
@@ -227,7 +237,7 @@ class M:
 
         def trace(fc, pc, t0):                           # after an instruction = before the next one
             self.last = pc
-            if fc > 0:
+            if 0 < fc <= n:                              # a last instruction of two fetches with one left wraps the count: the next frame asks
                 pc = R[PC]
                 if step or stops is None or pc in stops:
                     self.left = fc
@@ -246,6 +256,15 @@ class M:
             self.fetches += self.fc - self.left
             self.fc = self.left = 0
         return last
+
+    def contended(self, on):
+        """Between two frames: from here on T holds the ULA's waits (48K and 128K timing), or no longer. Three times as slow."""
+        was = self.R
+        self.sim = (CCMIOSimulator if on else CSimulator)(self.memory, config={'int_active': 0, 'frame_duration': 70908 if self.is128 else 69888})
+        self.sim.set_tracer(self)
+        self.R = self.sim.registers
+        for i in range(min(len(was), len(self.R))):
+            self.R[i] = was[i]
 
     def newframe(self):
         self.base += int(self.R[CLOCK])
@@ -516,6 +535,7 @@ def load(snap):
     plain = from_snapshot(CSimulator, snap, config={'int_active': 0})
     m = M(block, plain.registers, snap.out7ffd if is128 else 0, is128)
     m.R[CLOCK] = 0
+    m.chip, m.chip_at = list(getattr(snap, 'ay', None) or [0] * 16), getattr(snap, 'outfffd', 0) or 0
     head = getattr(snap, 'header', None) or ()           # SkoolKit names no Pentagon: hardware 9 of a .z80, machine 7, 13 or 14 of a .szx
     m.pentagon = is128 and (snap.type == 'Z80' and len(head) > 34 and head[34] == 9 or snap.type == 'SZX' and len(head) > 6 and head[6] in (7, 13, 14))
     return m
@@ -525,10 +545,12 @@ _FRAMES = {}
 
 
 def _blocks(path):
-    if path not in _FRAMES:
+    with open(path, 'rb') as f:
+        key = path, zlib.crc32(f.read())                 # the content too: a file name may be used again
+    if key not in _FRAMES:
         _FRAMES.clear()                                  # one recording at a time: they are large
-        _FRAMES[path] = [b.obj for b in parse_rzx(path)]
-    return _FRAMES[path]
+        _FRAMES[key] = [b.obj for b in parse_rzx(path)]
+    return _FRAMES[key]
 
 
 def openstart(path):
@@ -664,3 +686,31 @@ def cpu(p):
     if p >= 0x20000:
         return p & 0x3FFF
     return {5: 0x4000, 2: 0x8000}.get(p >> 14, 0xC000) + (p & 0x3FFF)
+
+
+def selfcheck():
+    """run() asks once at a stop, also when the frame's last instruction needs one fetch more than is left. -> [problem]"""
+    bad = []
+    for n, want in ((1, ['8004']), (2, ['8004', '8005']), (3, ['8004', '8005', '8006'])):
+        m, got = M(bytearray(0x28000), [0] * 28, 0, False), []
+        m.poke(0x8000, 0xDD, 0x21, 0, 0)                 # LD IX,nn: two fetches; NOPs behind it
+        m.reg('pc', 0x8000)
+        m.keys_idle()
+        for _ in range(2):
+            m.run(n, {0x8004, 0x8005, 0x8006}, lambda _m, pc: got.append('%04X' % pc))
+        if got != want:
+            bad.append('two frames of %d fetches: asked at %s, want %s' % (n, got, want))
+    m = M(bytearray(0x28000), [0] * 28, 0, True)         # a 128K's sound chip reads back in a free run, a copy keeps it; a 48K has none
+    m.chip[15] = 0xE5
+    m.keys_idle()
+    m.write_port(m.R, 0xFFFD, 7)
+    m.write_port(m.R, 0xBFFD, 0x38)
+    got = [m.copy().read_port(m.R, 0xFFFD)]
+    m.write_port(m.R, 0xFFFD, 15)
+    got.append(m.read_port(m.R, 0xFFFD))
+    m = M(bytearray(0x28000), [0] * 28, 0, False)
+    m.keys_idle()
+    got.append(m.read_port(m.R, 0xFFFD))
+    if got != [0x38, 0xE5, 0xFF]:
+        bad.append('the sound chip in a free run: %s' % got)
+    return bad

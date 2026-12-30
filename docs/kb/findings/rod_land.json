@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "retries: [local: three rounds on this engine's own verifier and outline] outline corners, then left-out dots keyed by bytes instead of tile number.",
+   "state": "counted",
+   "evidence": "games/rod_land.md Friction",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check planned sites for writes over the whole recording. Found by B1",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case. Found by B1",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only listing every (record place, picture address) pair shows that. Found by the first picture compare in B1",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the wand plot's range ended at 0xAF00; its cut variants run to 0xB004 (they write operands 0xAFA5, 0xAFCA before use)",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "a flip that waits in HALT belongs to the next frame; take the new picture after the HALT, not at the call, or passes of one frame look wrong",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "an unshown list re-marked shown places and the dissolve uploaded into them; mark the shown list again first",
+   "state": "counted",
+   "evidence": "games/rod_land.md Lessons",
+   "cause": "sprite slot or list bound to the wrong thing",
+   "despite": "none"
+  }
+ ]
+}

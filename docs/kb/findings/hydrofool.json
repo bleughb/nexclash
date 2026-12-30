@@ -1,0 +1,59 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "A-COLOUR",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/hydrofool.md Friction",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "constant FAULT on in-place mirroring 0x7E9C/0x7E9D",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "a hook called hundreds of times a second lost one interrupt in 70. Warning: count interrupts a second in the speed test, not only its total. Cost: one rewrite of the hooks' edges.",
+   "state": "counted",
+   "evidence": "games/hydrofool.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the first build knew only one start state, because a picture's turned-over bit was in the bytes compared. Warning: try every known start state against the sites. Cost: 10 minutes.",
+   "state": "counted",
+   "evidence": "games/hydrofool.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "six takeable shapes also came as fixed scenery; the pictures showed signs on cubes. Warning: look at the place before calling a picture an item. Cost: 5 minutes.",
+   "state": "counted",
+   "evidence": "games/hydrofool.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  }
+ ]
+}

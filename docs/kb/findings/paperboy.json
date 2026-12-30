@@ -1,0 +1,48 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the design gave the van green; in the original the road's cells are magenta for it alone. Found in the first emulator picture at B1; a table of the colour under each kind's own dots shows it before any hook",
+   "state": "counted",
+   "evidence": "games/paperboy.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "keys with spaces in the Pace keys line are read as one unknown key; the hook differential, the pace and the look then compare nothing. Commas",
+   "state": "counted",
+   "evidence": "games/paperboy.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "128 bytes named free after 15,000 frames were a picture first shown at frame 15551; ask the whole recording",
+   "state": "counted",
+   "evidence": "games/paperboy.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "engine's P.build gives another MD5 than the full build: first precheck fails after its long part",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

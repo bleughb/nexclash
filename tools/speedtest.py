@@ -170,6 +170,8 @@ def tape_original(rec, snap, plain, root=ROOT):
     import bulkmode
     doc = os.path.join(root, 'games', rec.get('doc') or '-')
     text = open(doc, encoding='utf-8').read() if os.path.isfile(doc) else ''
+    if bulkmode.field(text, 'Play state'):
+        raise ValueError('not measured here: no key reaches play in reasonable time (the notes\' `Play state`): `runner.py precheck` measures it from inside play')
     start, at, line = (bulkmode.field(text, k) for k in ('Pace start', 'Pace pass', bulkmode.PACE_ORIGINAL))
     if line:
         why = bulkmode.pace_original(os.path.dirname(plain) if plain else '-', text, snap, start, at)[1] if plain else \
@@ -389,7 +391,7 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
     whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
     others = None
     while True:
-        rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
+        rows = go('idle', orig, dict({k: v for k, v in prof.items() if k not in ('first', 'tap')}, update_holds=[]), [])[0]
         first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
         if note == 'given' or len(rows) - first + 1 >= 20 and bursts(rows[first - 1:])[0] <= BURST or others is None and len(rows) - first + 1 < 20:
             break
@@ -402,7 +404,7 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
     most = len(rows) + n // 2 + 50                          # updates: more than the frames of a run hold
     pic = lambda tag, u, ext='png': os.path.join(out, tag, 'u%05d.%s' % (u, ext))
     take = lambda tag: {u: scene(pic(tag, u)) for u in at if os.path.isfile(pic(tag, u))}
-    go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), at, most=most)
+    go('idle', orig, dict({k: v for k, v in prof.items() if k not in ('first', 'tap')}, update_holds=[]), at, most=most)
     idle, runs = take('idle'), []
     for seed in range(1, SEEDS + 1):
         keyed = dict(prof, update_holds=[[t + first, ks, h] for t, ks, h in J.schedule(prof, most, seed, unit='update')])
@@ -545,13 +547,25 @@ def steps(keys, last, addrs, nexes, out):
     return 0 if ok else 2
 
 
-def pair(plain, nex, notes, out, frames=FRAMES):
-    """Two finished files and the game's notes -> the result row; no record, reference or recording."""
+def bulkmode_field(text, key):
+    import bulkmode
+    return bulkmode.field(text, key)
+
+
+def pair(plain, nex, notes, out, frames=FRAMES, in_play=False):
+    """Two finished files and the game's notes -> the result row; no record, reference or recording. in_play: the files stand in play
+    (`- Play state:`, nexclash/playstate.py): no start key is pressed."""
     name = os.path.splitext(os.path.basename(notes))[0]
     row = {'game': name, 'build': md5(nex), 'version': VERSION, 'asked': frames, 'against': os.path.basename(plain)}
     if md5(plain) == row['build']:
         return dict(row, result=NOT_MEASURED, why='both files are the same')
     text = open(notes, encoding='utf-8').read()
+    if in_play:
+        text = re.sub(r'(?mi)^\s*(?:[-*]\s*)?Pace start:.*$', '', text)
+        if notes_constant(text):
+            return dict(row, result=NOT_MEASURED, why='`Pace constant` changes the start\'s memory, which a `Play state` replaces')
+    elif bulkmode_field(text, 'Play state'):
+        return dict(row, result=NOT_MEASURED, why='play is reached from a `Play state` only: give the files of FOLDER/state with --in-play')
     tries = [t for t in profiles({'name': '-', 'inputs': {}}, None, text=text) if t[0].startswith('the notes')]
     if not tries:
         return dict(row, result=NOT_MEASURED, why='%s has no `Pace start` and no `Pace pass`' % os.path.basename(notes))
@@ -666,6 +680,7 @@ def main(argv=None):
     ap.add_argument('--write', action='store_true', help='write the figures into the records')
     ap.add_argument('--again', action='store_true')
     ap.add_argument('--report', action='store_true')
+    ap.add_argument('--in-play', action='store_true', help='with --pair: the files stand in play already (a `Play state`): no start keys')
     ap.add_argument('--pair', nargs=2, metavar=('PLAIN', 'SPRITES'), help='two finished .nex files of a game without a record (with --notes)')
     ap.add_argument('--steps', nargs='+', metavar='ARG', help='KEYS LAST ADDR[,ADDR] NEX [NEX ...]: the step meter')
     ap.add_argument('--notes', help='the notes of the --pair game: its `Pace` lines')
@@ -701,7 +716,7 @@ def main(argv=None):
             print('speedtest --pair: ' + why)
             return 2
         os.makedirs(a.out, exist_ok=True)
-        r = pair(a.pair[0], a.pair[1], a.notes, a.out, a.frames)
+        r = pair(a.pair[0], a.pair[1], a.notes, a.out, a.frames, a.in_play)
         with open(os.path.join(a.out, 'pair.json'), 'w', encoding='utf-8') as f:
             json.dump(r, f, indent=1)
         print(say(r))
