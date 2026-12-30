@@ -924,7 +924,7 @@ def selfcheck():
             r = a.worked(game, made)
             left, page = startpics.install(r, {**game, **made})
             startpics.checked(left, page)
-        except Exception as e:                          # noqa: BLE001: a check tells what broke
+        except Exception as e:                          # noqa: BLE001 (a check tells what broke)
             return bad.append('startauto: %s: %s' % (what, str(e)[:200]))
         if (a.own, len(a.unsolved)) != (own, unsolved):
             bad.append('startauto: %s: %d dots of our own and %d pictures not solved, not %d and %d: %s' % (what, a.own, len(a.unsolved), own, unsolved, a.unsolved[:2]))
