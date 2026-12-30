@@ -69,7 +69,7 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Chosen: patch.clean-scenery. Rejected: hooks in a page at slot 1 (0x7FFD writes throw it out), a fixed wait a pass (parts 2 and 3 differ by a factor of ten).
 - Joystick: none
 - Pace start: 130-142:1; 430-442:1
-- Pace keys: 6,7,8,9,0
+- Pace keys: P,O,Q,A,SPACE
 - Pace pass: 0xA2AC
 
 ## Exits
@@ -101,7 +101,8 @@ it falls. The instruction that writes each before anything reads it (found by ru
   differs. 3,095 unit cases over all 17 drawers: every picture by every drawer of its kind, at each side, cut at each column, at top and bottom, upside down,
   both ways, under the portrait, with the interrupt falling inside the hook. 12 of 12 planted faults caught. Each part
   played without keys to its end or for 6,500 frames: no figure left on a wipe or a text.
-- JNext, frames a pass against the plain build: part 1 3.450 / 3.500, part 2 4.730 / 4.741, part 3 5.000 / 5.000, part 4 4.021 / 4.030, part 5 4.000 / 4.000 (400 to 1,300 frames of play each).
+- JNext, frames a pass against the plain build: standing still, part 1 3.450 / 3.500, part 2 4.760 / 4.720, part 3 5.000 / 5.000, part 4 4.023 / 4.033, part 5 4.000 / 4.000.
+  With keys: part 1 3.924 / 3.886, part 2 4.713 / 4.455, parts 3 to 5 1.00. The plays of part 2 part at pass 58 (random numbers); the 55 passes before that take the same time to 228 T.
 - The start-up makes the pictures of the five parts in 2.1 seconds from the tape's bytes; the NXC carries none.
 
 ## Hardware checklist
