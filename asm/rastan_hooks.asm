@@ -72,6 +72,7 @@ VIEW_Y     EQU SITE_LOCAL_VAR_VIEW_Y
 hooks_org:
 ; ---- the options (nxc's menu changes these bytes)
 opt_colour: db 1                                ; 0: the original's own drawing, nothing of it touched
+opt_scene: db 0                                 ; 1: Painted scenery: view, panel and figures from the pack beside the patch, if it is there
 
 ; ---- a figure. IY its record, HL its first cell in the list; everything the game worked out for it is in the record already
 h_fig:  ld a,(opt_colour)
@@ -357,15 +358,30 @@ h_show: ld a,(opt_colour)
         SPEED_IN
         call hlib_pace_open
         call begin                              ; an update without a figure
+        nextreg 0x50,COLOURS                    ; painted: the figures' code is there
         call make
+        nextreg 0x50,0xFF
         SPEED_OUT                               ; interrupts are on: the wait at the game's speed
         ld hl,(v_owed)
         ld a,(v_speed)
         call hlib_pace_wait
         nextreg 0x07,3
         call hlib_pace_open
-        call SITE_COPIER_ENTRY
-        call commit
+        ld a,(v_paint)
+        or a
+        jr z,.copy
+        nextreg 0x50,COLOURS
+        call sc_draw                            ; the painted view into the Layer 2 that is not on show
+        call pn_show                            ; and what changed in the painted panel
+        nextreg 0x50,0xFF
+.copy:  call SITE_COPIER_ENTRY
+        ld a,(v_paint)
+        or a
+        jr z,.go
+        nextreg 0x50,COLOURS
+        call sc_flip                            ; the other Layer 2 on show, and with it the sprites
+        nextreg 0x50,0xFF
+.go:    call commit
         ld a,(v_panel)
         or a
         call z,panel
@@ -440,7 +456,10 @@ make:   ld hl,attrs
         djnz .r
         ret
 
-one:    xor a
+one:    ld a,(v_paint)
+        or a
+        jp nz,sc_one                            ; painted; it comes back to .own for what it does not have
+.own:   xor a
         ld (v_dot),a
         ld a,(g_w)
         or a
@@ -908,7 +927,8 @@ away:   ld a,1
         ld (n_rec),a
         ld (v_busy),a
         ret
-none:   xor a
+none:   nextreg 0x69,0                          ; Layer 2 off
+        xor a
         ld (n_rec),a
         ld (v_made),a
         jp commit.off
@@ -1053,6 +1073,9 @@ h_clear:
 
 ; ---- the hero with the axe, on the title and the screens between the parts and at the end: his sprites, then the original's drawing under them
 h_title:
+        pop hl                                  ; which screen it is
+        push hl
+        ld (v_from),hl
         ld hl,s_title                           ; the sprites first, or he would stand there grey while the original draws him
         call coloured
         ld hl,SITE_LOCAL_PICTURE_HERO           ; the instruction this stands in for
@@ -1062,7 +1085,9 @@ h_title:
 h_fade: ld a,(SITE_LOCAL_FADE_COUNT + 1)
         cp 3                                    ; 768 colour cells; else the upper half, and the hero stays
         ld hl,s_fade
-        call z,coloured
+        jr z,.all
+        ld hl,pn_fade
+.all:   call coloured
         ld bc,4000                              ; the instruction this stands in for
         ret
 
@@ -1101,7 +1126,7 @@ h_load: SPEED_IN
         ld bc,PART - 0x2000
         ldir
         nextreg 0x50,COLOURS
-        call part_colours
+        call sc_load                            ; the part's colours too
         nextreg 0x50,0xFF                       ; the ROM
         SPEED_OUT
         xor a
@@ -1140,7 +1165,12 @@ h_keys: call SITE_KEYS_READ
         ret
 ; the menu's look at 0: a button starts too. Carry: neither
 h_start:
-        ld a,0xEF
+        call .look
+        ret c
+        ld a,1                                  ; play begins at the next clear of the screen
+        ld (v_go),a
+        ret
+.look:  ld a,0xEF
         in a,(0xFE)
         rra
         ret nc
@@ -1316,6 +1346,11 @@ v_fire:   db 0                                  ; 1: a button was down at the la
 n_rec:    db 0
 n_tile:   db 0
 n_comp:   db 0
+v_paint:  db 0                                  ; 1: this part is shown painted, from the pack (rastan_scene.asm)
+v_l2:     db 0                                  ; Layer 2's first 16K bank as it goes on show next
+v_l2y:    db 0                                  ; and the scroll value that goes with it
+v_from:   dw 0                                  ; where the hero's drawing was called from
+v_go:     db 0                                  ; 1: the next clear of the screen is the one before play
 v_panel:  db 0                                  ; 1: the panel's sword has its colour
 v_fade:   db 0                                  ; steps of the fade done
 v_pace:   ds 26
@@ -1631,21 +1666,35 @@ s_clear:
         ld a,(v_ready)
         or a
         call z,setup
+        ld a,(sc_first)
+        or a
+        call nz,sc_load                         ; the pack's first part now, not when the game starts: the title's hero is painted too
         ld a,(opt_colour)
         or a
         jr z,.off
-        ld hl,HW_ATTR                           ; black: the picture goes with its sprites, the original takes two frames for it
-        ld de,HW_ATTR + 1
-        ld bc,HW_ATTR_SIZE - 1
-        ld (hl),l
-        ldir
+        call s_black                            ; the picture goes with its sprites, the original takes two frames for it
 .off:   call none
         xor a
         ld (v_fade),a
         ld (v_panel),a
         ld e,143
         call s_window
-        jp part_colours
+        call part_colours
+        ld c,0
+        call sc_colours
+        ld hl,v_go
+        ld a,(hl)
+        ld (hl),0
+        or a
+        ret z
+        jp pn_start
+s_black:
+        ld hl,HW_ATTR                           ; every colour cell black
+        ld de,HW_ATTR + 1
+        ld bc,HW_ATTR_SIZE - 1
+        ld (hl),l
+        ldir
+        ret
 s_window:
         nextreg 0x1C,2                          ; from its first value on
         nextreg 0x19,0
@@ -1662,7 +1711,10 @@ s_fade: ld hl,v_fade
         ret nc
         inc (hl)
         ld c,(hl)
-        jp colours_less
+        push bc
+        call colours_less
+        pop bc
+        jp sc_colours
 
 ; s_title: the three pictures the original draws next. They stand ten rows of cells lower than the view's. The ground is black there: no outline,
 ; every dot the original lights has the colour, or a thin thing as the axe's handle would be gone
@@ -1699,7 +1751,7 @@ s_title:
         call commit
         xor a
         ld (n_rec),a
-        ret
+        jp pn_screen
 s_how:  ld hl,0x002F                            ; CPL / NOP / AND C: what is neither clear nor ink
         ld a,0xA1
         jp one.code
@@ -1714,7 +1766,10 @@ s_hero:    db K_HERO, 6, 13 - S_DOWN, 4, 3, 0
 ; s_over: the figures of the last update once more, without the cells GAME OVER is printed in: columns 10 to 21 of the view's rows 6 and 7
 s_over: ld a,(n_rec)
         or a
-        ret z
+        push af
+        call sc_hole
+        pop af
+        jr z,.none
         ld hl,s_one
         ld (tile.one + 1),hl
         ld hl,s_two
@@ -1724,6 +1779,8 @@ s_over: ld a,(n_rec)
         ld hl,byte
         ld (tile.one + 1),hl
         ld (tile.two + 1),hl
+.none:  xor a
+        ld (sc_holes),a
         ret
 S_COL      EQU 10
 S_COLS     EQU 12
@@ -1775,3 +1832,7 @@ s_byte: ld a,(v_dot)
 s_green:   db 0
 screens_end:
         SAVEBIN "rastan_screens.bin", screens_org, screens_end - screens_org
+
+        INCLUDE "rastan_scene.asm"
+        SAVEBIN "rastan_scene.bin", scene_org, scene_end - scene_org
+        SAVEBIN "rastan_reader.bin", reader_org, reader_end - reader_org

@@ -20,7 +20,7 @@ from . import bankednext, enginekit, figpaint, hooklib, hwaddr, scenerypaint, si
 RECORD = 'rastan'
 T = sitetable.load(RECORD)
 S = T.site
-HOOK_PAGE, COLOUR_PAGE, PART_PAGE = 24, 25, 32          # 8K pages, as in the source
+HOOK_PAGE, COLOUR_PAGE, READER_PAGE, PART_PAGE = 24, 25, 26, 32          # 8K pages, as in the source
 PART_BANK, PARTS, PART = PART_PAGE // 2, 12, 13568              # banks 16 to 27: a part each, its bytes from the bank's first on
 ENTRY = S('local.entry')                          # DI / LD SP,0 / sets up IM 2: where the loaded game starts
 TOP, DONE = S('local.objects.call'), S('local.update.end')      # an update's first drawing, and behind its last step
@@ -44,8 +44,8 @@ CMP = tuple(hooklib.CMP)                # every register but R (the game reads i
 CHANCE = tuple(S(n) for n in T.sites if n.startswith('local.chance.'))
 DECISIONS = {'figures': 'one colour a kind and part, as in the arcade (the owner, 2026-12-30), black lines and a black outline made of the picture\'s own rim of paper', 'scenery': 'the original', 'depth': 'the original\'s: a later figure over an earlier one, small objects behind',
              'pace': 'the original\'s: the time its composition takes is waited out', 'multiload': 'the parts from memory, no messages and no key'}
-OPTIONS = {'Original colours': (('opt_colour', 1, 0),)}         # a byte of the hooks' page
-CHANGED = {'Original colours': 1}       # bytes of the build an option changes
+OPTIONS = {'Original colours': (('opt_colour', 1, 0),), 'Painted scenery': (('opt_scene', 0, 1),)}         # a byte of the hooks' page
+CHANGED = {'Original colours': 1, 'Painted scenery': 1}       # bytes of the build an option changes
 # painting (docs/COLOURS.md): a paint file's "figures" section gives each kind's body, inside and outline a colour in every part, or leaves the outline out. The
 # build has none of it; a paint file puts asm/rastan_paint.asm into the two gaps of the hooks' page.
 COLOURS = 'docs/profiles/rastan_colours.json'   # a paint file for the build; none yet: the arcade's colours, asm/rastan_hooks.asm
@@ -110,6 +110,13 @@ def parts_of(tape):
     return [out[k] for k in range(PARTS)]
 
 
+def reader(hooks, syms, path=None):
+    """The page of the picture pack's reader (nxb.reader_page). path: a test build's, for a loader that does not write it"""
+    from . import nxb
+    from . import rastan_scene as scene
+    return bytes(nxb.reader_page(bytes.fromhex(hooks['reader']), syms, syms['reader_org'], (scene.GAME_ID, scene.FITS, scene.CODEC), path or os.environ.get('NEXCLASH_PACK_PATH')))
+
+
 class Patch(object):
     """The hooks, the sites and the parts, for z80tonex.convert. options: names of OPTIONS to have on. rules: a paint file's "figures" section (none
     given: the build's own paint file's)."""
@@ -120,8 +127,9 @@ class Patch(object):
     tail_addr = S('start.tail')         # nothing of the game uses it
     stub_extra = hook_page_data = b''
 
-    def __init__(self, options=(), profile=None, parts=None, rules=None):
+    def __init__(self, options=(), profile=None, parts=None, rules=None, pack_path=None):
         hooks = (profile or load_profile())['hooks']
+        self.scene = bytes.fromhex(hooks['scene'])          # the painted view's code, behind the colours by part
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
         for o in options:
@@ -131,7 +139,7 @@ class Patch(object):
                     raise ValueError('an option does not find its byte at %s' % name)
                 self.code[a] = new
         self.screens = bytearray(bytes.fromhex(hooks['screens']))           # what is done outside play, behind the colours by part
-        self.bank = painted(bytes(self.code) + (_own() + self.screens).ljust(8192, b'\0'), figure_rules() if rules is None else rules)
+        self.bank = painted(bytes(self.code) + (_own() + self.screens + self.scene).ljust(8192, b'\0'), figure_rules() if rules is None else rules)
         self.code, self.table = bytearray(self.bank[:8192]), bytearray(self.bank[8192:8192 + len(_own())])          # the hooks' page; the colours by part, in the page behind it
         self.look = _parts(self.bank)[1] if _is_painted(self.bank) else None            # painted: which kinds have their outline
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
@@ -140,7 +148,7 @@ class Patch(object):
         for d in parts or ():
             if len(d) != PART or any(d[a - BASE:a - BASE + 3] != b'\x97\xDB\xFE' for a in TUNE):
                 raise ValueError('a part without its tune')
-        self.extra_banks = {HOOK_PAGE // 2: self.bank}
+        self.extra_banks = {HOOK_PAGE // 2: self.bank, READER_PAGE // 2: reader(hooks, self.syms, pack_path).ljust(hwaddr.BANK_SIZE, b'\0')}
         for k, d in enumerate(parts or ()):
             self.extra_banks[PART_BANK + k] = d.ljust(hwaddr.BANK_SIZE, b'\0')
         self.sites = [(S(name), T.expected(name), bytes([op, self.syms[hook] & 255, self.syms[hook] >> 8]) + b'\0' * nops) for name, op, hook, nops in SITES]
@@ -255,7 +263,7 @@ def _hooks_of(nex):
     data = rc.banks(nex).get(HOOK_PAGE // 2)
     if data is None:
         raise ValueError('not a Rastan sprite build')
-    if unpainted(data)[1:] != Patch(rules={}).bank[1:]:                 # the first byte is the option for the original's colours
+    if unpainted(data)[len(OPTIONS):] != Patch(rules={}).bank[len(OPTIONS):]:           # the first bytes are the options, one each
         raise ValueError('not this version\'s Rastan sprite build')
     return data
 
@@ -461,7 +469,7 @@ class Template(object):
 
 def colour_page(patch):
     """{8K page: its bytes}: the page behind the hooks', with the figures' colours by part and the code for the screens outside play"""
-    return {COLOUR_PAGE: list(bytes(patch.table + patch.screens).ljust(8192, b'\0'))}
+    return {COLOUR_PAGE: list(bytes(patch.table + patch.screens + patch.scene).ljust(8192, b'\0'))}
 
 
 def wanted(part, rules={}):
@@ -1362,7 +1370,7 @@ def negative_patches():
     outside('the fade a step behind', 's_fade', [0x34, 0x4E], [0x4E, 0x34])                      # INC (HL) / LD C,(HL) changed over
     outside('blue not faded', 'colours_less', [0xCD, y['colours_less'] + 100 & 255, y['colours_less'] + 100 >> 8], [0, 0, 0])
     outside('the view\'s window left open', 's_clear', [0x1E, 143], [0x1E, 191])
-    outside('the colours left faded', 's_clear', [0xC3, y['part_colours'] & 255], [0xC9, y['part_colours'] & 255])
+    outside('the colours left faded', 's_clear', [0xCD, y['part_colours'] & 255, y['part_colours'] >> 8], [0x21, y['part_colours'] & 255, y['part_colours'] >> 8])     # CALL -> LD HL
     outside('figures over GAME OVER', 's_over', [0x21, y['s_one'] & 255, y['s_one'] >> 8], [0x21, y['byte'] & 255, y['byte'] >> 8])
     outside('the axe without its handle', 's_how', [0x2F, 0], [0x2F, 0xA3])
     outside('GAME OVER in one row of cells', 's_byte', [0xFE, 16], [0xFE, 8])
@@ -1383,7 +1391,7 @@ def negative_patches():
     fault('painted: a kind\'s outline not left out', 'p_one', [0xED, 0x31], [0, 0], PAINT_TESTS[1])                                   # ADD HL,A: the hero's for every kind
     fault('painted: the lines of an inky picture taken for its outline', 'p_ink', [0xB3, 0xA1], [0xB2, 0xA1], PAINT_TESTS[1])        # OR E -> OR D
     fault('painted: a small object as any inky picture', 'p_one', [0x20, 0x0C], [0, 0], PAINT_TESTS[1])                               # JR NZ -> none
-    fault('the colours not loaded with a part', 'h_load', [0xCD, Patch().syms['part_colours'] & 255], [0x21, Patch().syms['part_colours'] & 255])     # CALL -> LD HL
+    fault('the colours not loaded with a part', 'h_load', [0xCD, y['sc_load'] & 255, y['sc_load'] >> 8], [0x21, y['sc_load'] & 255, y['sc_load'] >> 8])     # CALL -> LD HL; sc_load ends in part_colours
     row = 6 * len(KINDS)
 
     def colours(name, change, rules=None):
@@ -1480,7 +1488,7 @@ def recorded(rzx_path, stop=None, each=1, part=(0, 1)):
 
 
 def verify(rzx_path, stop=None, collect=0, each=1, part=(0, 1), pool=None):
-    """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, states, lates)."""
+    """Every update of the recording (of its first `stop` frames) -> (Counter, examples, first memory, `collect` states, lates, up to SCENE_STATES states)."""
     first, states, frames, lost = recorded(rzx_path, stop, each, part)
     count, lates, examples = Counter(frames=frames), [], {}
     if lost:
@@ -1494,23 +1502,25 @@ def verify(rzx_path, stop=None, collect=0, each=1, part=(0, 1), pool=None):
             examples.setdefault(k, []).append(frame)
         lates += late
     picks = dict.fromkeys(i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)) if states else ()
-    return count, examples, first, [states[i][1:] for i in picks], lates
+    return count, examples, first, [states[i][1:] for i in picks], lates, [x[1:] for x in states[::max(1, len(states) // SCENE_STATES)]]
 
 
 WAITS = 0.013                           # of an update: a 48K's waits for its memory at 0x4000-0x7FFF while the original draws; the simulator has none, the hooks wait them out
 UNIT_STATES = 12                        # updates of the recordings for the unit tests and the planted faults
+SCENE_STATES = 100                      # of a recording, for rastan_scene_check to choose from
 
 
 def prove(paths, parts, say, quick=None, each=1, part=(0, 1), only=None):
     """The recordings, the unit tests, the planted faults. -> True: all as they have to be"""
     import multiprocessing
 
-    from . import runchecks, visiblecheck
-    total, lates, use, ok, first = Counter(), [], [], True, None
+    from . import rastan_scene_check, runchecks, visiblecheck
+    total, lates, use, ok, first, painted = Counter(), [], [], True, None, {}
     if only != 'units':
         with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
+            scenes = []
             for path in paths:
-                count, examples, one, states, late = verify(path, quick, max(2, UNIT_STATES // len(paths)), each, part, pool)
+                count, examples, one, states, late, wide = verify(path, quick, max(2, UNIT_STATES // len(paths)), each, part, pool)
                 bad = [k for k in count if k.endswith('!') and count[k]]
                 say('Verify    : %s %s (%d frames, %d updates, %d figures, %d small objects, at most %d sprites)' % (
                     'OK' if not bad and count['updates'] else 'FAILED', os.path.basename(str(path)), count['frames'], count['updates'], count['figures'], count['small objects'], count['sprites, most']))
@@ -1522,6 +1532,10 @@ def prove(paths, parts, say, quick=None, each=1, part=(0, 1), only=None):
                 total['sprites, most'] = most
                 lates += late
                 first, use = first or one, use + states
+                scenes.append((one, wide))
+            if only != 'updates':
+                fine, painted = rastan_scene_check.prove(scenes, say, pool, bool(quick))
+                ok &= fine
         lates.sort()
         off = 100.0 * (total['T patched'] - total['T original']) / max(1, total['T original'])
         say('All       : %d recordings, %d frames, %d updates, %d figures, %d small objects, %d sprite dots, at most %d of %d sprites; %d updates end play; cells of small objects a rope hides in the original: %d' % (
@@ -1546,7 +1560,7 @@ def prove(paths, parts, say, quick=None, each=1, part=(0, 1), only=None):
         x, y, _ = paced(tpl, memory, registers)
         a, b = a + x, b + y
     say('Pace      : %+.3f %% over %d runs of up to 8 updates in a row with the interrupts of a 48K; %+.1f %% is right: the original\'s waits for memory, which the simulator leaves out' % (100.0 * (b - a) / a, len(use), 100 * WAITS))
-    caught = negatives(first, use, parts)
+    caught = {**negatives(first, use, parts), **painted}
     missed = [k for k, v in caught.items() if not v]
     runchecks.negatives(runchecks.RUN, {k: 'caught' if v else 'missed' for k, v in caught.items()})
     say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught), '; not: ' + ', '.join(missed) if missed else ''))
