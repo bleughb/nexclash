@@ -396,7 +396,7 @@ def pictures(res, out):
 
 
 def lines(res):
-    out = ['  window at %d, %d frames (%s): %s' % w for w in res['windows']]
+    out = ['  window at %d, %d frames (%s): %s' % tuple(w) for w in res['windows']]
     for f in res['faults']:
         out.append('  %s: frames %d to %d%s, %d dots at x %d-%d, y %d-%d (%s)' % (
             f['kind'], f['frame'], f['last'], ' (the end of the window)' if f['end'] else '', f['px'], f['box'][0], f['box'][2], f['box'][1], f['box'][3], f['rzx']))
@@ -463,7 +463,7 @@ def selfcheck():
         if run('leave', 15)['faults']:
             bad.append('a fault before the box came')
     for res in got.values():
-        res.update(windows=[], frames=res['judged'])
+        res.update(json.loads(json.dumps(dict(windows=[(1, 70, 'made up', 'run')], frames=res['judged']))))       # as the runner reads it
     none = dict(got['clip'], judged=0, verdict='NOT JUDGED')
     lost = os.path.join(os.path.dirname(OPEN), 'no such list')
     for what, args, want in (

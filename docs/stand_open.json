@@ -48,6 +48,12 @@
    "md5": "f120facd7d0b2f40f9a58765a0dba0e0",
    "frames": "metabolis-attract.rzx 172-212, 1887-1922",
    "what": "not settled: a figure stands where the original shows none"
+  },
+  "dan_dare": {
+   "since": "2026-12-30",
+   "md5": "36a63ad24db313e34ba1b65833ae609a",
+   "frames": "dandare.rzx 66640-66687",
+   "what": "not settled: the hero stands some dots beside where the original shows him"
   }
  }
 }

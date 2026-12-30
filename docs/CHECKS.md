@@ -54,8 +54,7 @@ Saves the picture and the machine (.jns) of each frame; the sprite layer is rend
 attributes, patterns and palette (pixel-exact against JNext's picture). Flags (card
 verify.frame-layer-capture): OUT OF STEP (the sprite layer and the ULA under the figures change on different
 frames, and the picture in the figures' box shows it), VANISHED (a figure missing for one frame), picture
-changes per game update above the original's, attribute cells that change for one frame and back (Atic
-Atac's red doors), one-frame picture transients. strip.png: flagged frames + neighbours. Frames missing / JNext failed:
+changes per game update above the original's, attribute cells that change for one frame and back, one-frame picture transients. strip.png: flagged frames + neighbours. Frames missing / JNext failed:
 NOT MEASURED / INCOMPLETE. Figures on Layer 2 (since 1.5.0; such a game's earlier pass proves nothing): out of step, and gone for up to
 10 frames and back; give `--original` and the probe: what the original does at the same game progress is left out.
 "0 figures seen: this check proves nothing" (looksheet too): move the window.
@@ -69,8 +68,9 @@ that draws over a standing figure until `- Drawn over figures:` names it.
 ## standcheck: sprites left on, or wrongly off (simulator)
 `python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: no notes line; judges by the original's screen at EVERY
 frame of 8 windows round the recording's biggest picture changes. `left over`: the sprite stands and what
-the original had under it is gone. `hidden`: the original shows the figure, the build does not. Precheck row, pictures in `look/stand`. **A warning for now.** 57 released games: 36 quiet, 3 true, 2 false alarms (the build starts in mid game and keeps
-figures whose record it never got), 5 not settled, 11 not judged. Strict when 20 good games in a row give none and the 5 are settled.
+the original had under it is gone. `hidden`: the original shows it, the build does not. Precheck row, pictures in `look/stand`. **A warning for now.** 72 released games:
+45 quiet, 3 true, 2 false alarms, 6 not settled, 16 not judged. Strict when 20 good games
+in a row give none and the 6 are settled.
 Released games at risk: docs/stand_open.json (never a FAIL).
 
 ## beamcheck: what the television shows (advisory)
