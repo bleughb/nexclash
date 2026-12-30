@@ -171,6 +171,18 @@ def pictures(get):
     return out + [(n, NPIC + i, box(get, at)) for i, (n, at, _x, _y) in enumerate(BOXES)]
 
 
+def look_pictures(snapshot):
+    """For the look check: every picture as the game holds it -> [(name, ink, body, line, mask)], sets of pixels. The mask is the game's
+    own: its black edge, corners too."""
+    from skoolkit.snapshot import Snapshot
+    ram, out = Snapshot.get(snapshot).ram(0), []
+    pick = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
+    for name, _p, d in pictures(lambda a: ram[a - RAM])[:len(KIND)]:
+        ink = pick(d == BODY)
+        out.append((name, ink, pick((d == BODY) | (d == INSIDE)), ink, pick((d != 0) & (d != OUTLINE))))
+    return out
+
+
 def pieces(pic):
     """[(x, y)] of 16 x 16 sprites that hold every dot and one dot round the figure's own (room to paint an outline): strips from the
     top, or from the left when that takes fewer"""

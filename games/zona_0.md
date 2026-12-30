@@ -96,6 +96,10 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Event zone end: OK over the field, the last figures stand behind it; then the clear.
 - Event game over: a clear, then the text: no sprite.
 - Later parts: held: the maps of all 15 zones are in the 128K's RAM (swapped in at 0x5D5C); all 15 zones and the map changes run in the simulator, nothing loads
+- Look moment 1: the bike has just hit the wall: the explosion solid, light orange with its dark brown parts and the game's own black edge, where the original's dots drown in the grey field
+- Look moment 2: two bikes behind each other along the wall, green and magenta, at the original's places; the drawing of each whole
+- Look moment 3: the start of a life: green and magenta bike before the back wall, the READY box over the field as in the original
+- Look moment 4: the green bike cut at the view's left edge and the magenta one in the corner of the field, as in the original; nothing stands over the panel
 - Pace start: 104-109:SPACE; 248-253:SPACE; 400-430:SPACE; 470-480:P
 - Pace keys: P/6:90
 - Pace pass: 0x79A5
@@ -109,6 +113,7 @@ Stage: B1 (built and checked in the simulator 2026-12-30). Next: the whole verif
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
+- [local: at the free look check; cost 1 run; corner dots of the game's own black edge taken for the added outline] worked: the engine names its pictures with the game's mask (look_pictures).
 - [local: a map cell that names its maker] worked: the owner in the cell's upper bits is the tilemap's palette offset as it stands: one AND and one shift a piece.
 - [local: at B1, the first picture of the trails; cost 0 runs; the arena's walls taken for the player's old trail] failed: cells of vehicle 5 stood there from the zone's first pass; the map packs told it.
 - [kb lesson.free-bank7-for-a-tilemap-by-the-games-bank-table] worked: the game's own table of banks sends its data to an unused bank.
