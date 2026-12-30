@@ -3,6 +3,7 @@
 | Engine | Template for |
 |---|---|
 | build.py TidPatch | Codemasters TID engine (generic builder) |
+| any finished engine, unchanged | the same program with other levels: notes `- Engine of: <game>: <evidence>`; its files count as this game's, a change in them proves both |
 | chuckie.py | the simplest: 48K, stateless alt-ROM hooks (no RAM page), interrupts on |
 | jetpac.py | 16K game, run-time graphics buffers, no RZX (free runs with a key schedule) |
 | loderunner.py | XOR plotter, hooks in RAM (the game reads the alt ROM), figures printed as tiles |

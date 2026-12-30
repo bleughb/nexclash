@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "no command counts later writes over a figure / credits faster game routine",
+   "state": "counted",
+   "evidence": "games/ant_attack.md Friction L107",
+   "cause": "missing command",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "unit cases/controls made impossible states or unreachable (9 games)",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L143",
+   "cause": "made-up values outside what the game holds",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "memory plan / counts from 5000-16000 frames wrong for whole recording (hyper_sports, jsw2, kokotoni, spindizzy, underground, video_pool)",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L133",
+   "cause": "short survey window",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-14",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "survey named wrong plotter or role: swimmers, Willy erase, map screen, scroller, digit printer, panel object, coroutine switch (7 games)",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L130",
+   "cause": "survey window part of recording; roles by shape",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L135",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand scripts: caller/frame-bucket census, reader census, plot box per call, dry run does not say which screen, pace gives one ratio (hyper_sports, bcbill, mikie)",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Friction L153",
+   "cause": "missing command",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-WINDOW",
+   "what": "writers not hooked (clipped and block copies) left old sprites; verify passed",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L145",
+   "cause": "verify compared sprites with own model only",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "games with R/time random numbers drift apart in the pace meter",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "gap across 16 px sprite boundary stayed see-through",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L142",
+   "cause": "fill per sprite",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "emulator pace drift false: last start key after first pass",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Lessons L146",
+   "cause": "start schedule",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "site names began alike",
+   "state": "counted",
+   "evidence": "games/hyper_sports.md Friction L151",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

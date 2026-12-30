@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)",
+   "state": "counted",
+   "evidence": "games/strike_force_cobra.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design gave the clear and the copy one row more than they work on (B = y1 - y0 + 2, but both loops are entered at their DJNZ). The build and its first check shared the mistake and agreed; a check of the copied rectangle alone found it. Sign missed: a whole-room copy of 193 rows would have written into the attributes.",
+   "state": "counted",
+   "evidence": "games/strike_force_cobra.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.",
+   "state": "counted",
+   "evidence": "games/strike_force_cobra.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.",
+   "state": "counted",
+   "evidence": "games/strike_force_cobra.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "environment: [local: a source file changed while the stage check ran, so its child was stopped by hand] one counted B1 attempt lost, not to the build",
+   "state": "counted",
+   "evidence": "games/strike_force_cobra.md Friction",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

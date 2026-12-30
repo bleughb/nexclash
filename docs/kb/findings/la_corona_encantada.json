@@ -1,0 +1,104 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the design read 0x98AD as `a room with figures` and 0x98B6 as `a room without`; counting the callers over the recording gave 182 calls of 0x98B6 (every new room) and 72 of 0x98AD (talking scenes): as designed, no room would have had its coin. The count takes three minutes and belongs before the hook table.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the second counted check stopped here, 727 of 727 passes: R differed after every hook and a hook variable at 0 was taken for the game's byte. The tool is free, takes three minutes and is not part of the precheck: run it before the counted check. Now 3 of 727 unknown (an interrupt inside a hook, R only).",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "three NOPs in place of LD (IY+n),A fetch three opcodes where the store fetches two, so R moved on every line. Then LD A,n / NOP kept R but not A: dead in the game, still a hook side effect in the divergence check. Replace a whole stretch up to where every register is as in the original.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "the recording proof passed (98/151) but its start state froze the clock with two RET pokes; the survey's code comparison does not run for a tape. Sign: a clock that never moves; found by comparing executed bytes with the loaded tape.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "wrong start file or recording, or recording dropped",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the first counted B2 check failed on a coin the 2,000-frame window never reaches. Missing event kinds now come from their first calls in the recording.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the first design took them from the snapshot, where the area is still empty (unpacked per room).",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the design named the twelve types from a sheet of single 16x16 pictures; two pairs are halves of one creature. Found after B2 by looking at every recorded room beside the original. The build now reads the pairs from the room table and refuses one it does not know.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "the sprites were first shown after the box copy, as the shared lesson says; it ends about screen line 50, so figures would have been torn and the look failed item d. The buffer holds no figures here, so the sprites now change before the copy, in the bottom border. Warning sign: a copy that moves scenery only has nothing for the sprites to wait for.",
+   "state": "counted",
+   "evidence": "games/la_corona_encantada.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

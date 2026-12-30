@@ -1,0 +1,58 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "look item c reads hardware sprites only: Layer 2 builds always fail",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "pace window ends before the first hooked pass: not measured",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "JNext pace script rejects start key SYM",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "the copy (LD A,14 / LD HL,0xB3E6) and the clear (LD A,2 / LD (0xCC72),A) first hooked as 5-byte sites; the replay entered each once at its second instruction (an interrupt return between them). Now one instruction a site.",
+   "state": "counted",
+   "evidence": "games/mercenary.md Lessons",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "the lesson was there and no test asked for its phase sweep (now beam_cases): a hook that changes two layers, a 28 MHz ULA copy and a Layer 2 swap, was called atomic because the swap is one register; the frame between them showed half of each. Memory compares, layer compares at the end of the hook and pictures taken by pass cannot see it: only the time of each write against the beam can.",
+   "state": "counted",
+   "evidence": "games/mercenary.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  }
+ ]
+}

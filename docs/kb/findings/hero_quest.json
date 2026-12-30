@@ -1,0 +1,161 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "exits TypeError in liveness cpu(None) for an unknown bank",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "free calls a tail written before read USED",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "outline's paper colour has no named source address",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail 0x6900-0x697F holds the quest title list: titles garbled",
+   "state": "counted",
+   "cause": "\"written before read\" true only because the recording starts with the list printed",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FRONT-SCENERY",
+   "what": "figure over figure: a rear figure shows inside the front one's fringe",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "code in paged bank1:0xC000, no resident place for stubs; IM2 handler restores a fixed 0x10",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "PICTURE-IDENTITY",
+   "fatal": true,
+   "what": "cut cache: pointer 0x6900 is not an identity (0x888B copies other pieces there)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the hook counted its own time in 8 bits of lines; a pass of 256 lines or more was waited out twice.",
+   "state": "counted",
+   "evidence": "games/hero_quest.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the model lost about 170 T a hook until the hooks' own constants were measured again.",
+   "state": "counted",
+   "evidence": "games/hero_quest.md Lessons",
+   "cause": "simulator behaves unlike the machine",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "a rear figure's lines stood in a front figure's mask ring; only the composed pass showed them.",
+   "state": "counted",
+   "evidence": "games/hero_quest.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-30",
+   "by": "look",
+   "class": "GAPS-BY-DRAWING",
+   "fatal": true,
+   "what": "gaps 3-4 dots wide covered by the game mask stayed filled",
+   "state": "counted",
+   "cause": "gaps looked for only where the game's mask is open",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "a mean of 1.002 over all passes hid two loops at 0.937 and 0.899; measure every waiting loop.",
+   "state": "counted",
+   "evidence": "games/hero_quest.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-30",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "GAPS-BY-DRAWING",
+   "evidence": "games/hero_quest.md 1.1; 56 pictures, 158 places opened by hand",
+   "repair": "every closed place of every picture judged enlarged, the answers kept as a table in the engine",
+   "state": "repaired",
+   "what": "slots beside weapons and between shins stayed filled, some bent legs were see-through",
+   "cause": "the design took the see-through places from the game's own mask and a size rule (6 dots or more in the lower part); that mask is up to 2 dots wider than the drawing",
+   "why_not_caught": {
+    "A1": "the proof compares dots in the game's buffer, where the mask covers the gap as well; no step asked about gaps",
+    "B2": "the verify drew the wanted picture by the engine's own rule, so both were wrong alike",
+    "B3": "no sheet of all pictures, enlarged on a patterned floor, was looked at"
+   },
+   "despite": "rule"
+  },
+  {
+   "id": "F14",
+   "date": "2026-12-30",
+   "state": "no fault",
+   "version": "1.2",
+   "what": "saves go to the SD card; nothing of 1.1 repaired",
+   "feature": true,
+   "by": "builder"
+  }
+ ]
+}

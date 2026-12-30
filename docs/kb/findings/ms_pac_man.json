@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "magenta 0xE7 wrong palette value",
+   "state": "counted",
+   "evidence": "games/ms_pac_man.md Lessons L83",
+   "cause": "verify compares offsets only",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "A-WINDOW",
+   "what": "shadow lags up to 130 frames during DI freezes",
+   "state": "counted",
+   "evidence": "games/ms_pac_man.md Lessons L79",
+   "cause": "commit only in handler",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "holes or filled gaps, see-through eyes, coloured insides, mask wider than figure (hobgoblin, ms_pac_man, saboteur, swiv, tmht, thanatos)",
+   "state": "counted",
+   "evidence": "games/ms_pac_man.md Lessons L82",
+   "cause": "mask rule from shape alone, not compared with what original shows",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "counted check spent on a crash auto would have shown free",
+   "state": "counted",
+   "evidence": "games/ms_pac_man.md Lessons L75",
+   "cause": "no free pre-run",
+   "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "128K engine 64K view had no banks: bank-0 site refused, counted attempt (ms_pac_man, terramex)",
+   "state": "counted",
+   "evidence": "games/ms_pac_man.md Lessons L74",
+   "cause": "engine view",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,224 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "later repair",
+   "class": "A-COLOUR",
+   "what": "1.0 chose a figure's colour from the size of the picture, so poses changed it. The type byte is the key; which record is the player comes from the code that moves it.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first whole run reported 24,572 wipes for 4: the block copy comes back to its own address for every byte, and only the recording's end has one. worked: one event a copy (BC one less than at the last visit is the same copy).",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the usual interrupt hook to hide sprites in menus cannot be used (the handler is in ROM at 0x38); a hook on the frame wait with a seen flag does the job. Warning sign: IM 1 and no handler in RAM.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "assumed figure data is bitmap rows; it is a POP-driven token stream, so a build-time decoder was needed.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the analyst put it at 0x5520 and read by nobody; the plotter adds 0x5520 to buffer address >> 3 (an offset, not a base). Warning sign: a constant in a shift-and-add address.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the stage-1 lead named 0x8A8A, 0x8ACD and 0x8B20 as figure plotters; they are a tile writer and two whole-buffer scroll copies. Find figure code from the entity loop (the IY entries), not from write counts.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "worked: ROM reads only in pages 0x00-0x15 and 0x3D-0x3E, so the slot 1 page carries the ROM font bytes. failed: only 0x3D00-0x3EFF, all the recording reads; the title, not in the recording, reads the lower-case letters at 0x3F08 on. Carry the font whole.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "the first engine keyed figures by (type, frame); the first replay showed 4 of 4 failures on type 4 frame 1 because the game points that entry at six streams. A census of the pointers the lookup returns over the recording plus a scan of the snapshot for complete streams fixed it. Warning sign: the same type and frame with different pictures; count distinct returned pointers before choosin",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-13",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "the released default build hung on a Next. worked: Sinclair's ROM under the page that stays in slot 1; the ROM paths check with the Next's ROM names the fault, with Sinclair's it cannot",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "a \"no plot loop since the last wait\" flag hid the sprites only at a wait, and the title and the black page of a new life never call it. worked: hook the one routine that wipes the display.",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "sprites set or hidden at another moment than the original changes the screen",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "Karnov changed colour with pose",
+   "state": "counted",
+   "evidence": "games/karnov.md Design changes",
+   "cause": "colour keyed by picture size, not record type",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "colours judged from single pictures"
+   }
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.1",
+   "stage": "released",
+   "what": "sprites stayed on title and black page",
+   "state": "counted",
+   "evidence": "games/karnov.md Design changes",
+   "cause": "hidden only at frame wait, which those pages never call (hook now at wipe 0x82CE)",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "neither page is in the recording"
+   }
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "1.0 not at the original speed",
+   "state": "counted",
+   "evidence": "games/karnov.md Next session",
+   "cause": "not known yet",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 had no replay"
+   }
+  },
+  {
+   "id": "F14",
+   "date": "2026-12-24",
+   "by": "board",
+   "class": "ROM-PATHS-EARLY",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "default build hung on a Next in first frames",
+   "state": "counted",
+   "evidence": "games/karnov.md Lessons",
+   "cause": "page of the build in slot 1 while the Next ROM interrupt runs",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 beta with no replay and no start with the Next ROM"
+   }
+  },
+  {
+   "id": "F15",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "version": "1.1",
+   "stage": "released",
+   "what": "figure parts above line 132 one frame late",
+   "state": "counted",
+   "evidence": "games/karnov.md Design changes",
+   "cause": "commit after copier return; copier timed without contended memory",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "pictures not compared per video frame"
+   }
+  },
+  {
+   "id": "F16",
+   "date": "2026-12-30",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "startauto cells(): max() of an empty list",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F17",
+   "date": "2026-12-30",
+   "by": "builder",
+   "stage": "B2",
+   "version": "1.2",
+   "class": "CHECK-WRONG",
+   "evidence": "games/karnov.md 1.2; 36 edge cases, three planted faults",
+   "repair": "the check's truth has the plotter's horizontal test too; the planted lists have every length in each eight rounds, never empty before a wipe",
+   "state": "repaired",
+   "what": "two faults of the game's own check stopped a right build: it wanted an outline dot beside the window for a figure the plotter leaves out, and planted faults were caught only by luck",
+   "cause": "the check was written for an outline that stopped at the figure's cells, and its random lists drew another sequence once the number of pictures changed",
+   "why_not_caught": {
+    "B2": "1.1 never reached the case, and a planted fault that is caught by luck looks like one that is caught"
+   },
+   "despite": "none"
+  }
+ ]
+}

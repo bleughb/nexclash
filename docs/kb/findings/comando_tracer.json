@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-29",
+   "by": "later repair",
+   "class": "A-WINDOW",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "game over and finished planet drawn under bank 7 split (gates 0xAC92, 0xB0B1)",
+   "state": "counted",
+   "evidence": "games/comando_tracer.md: Game over and planet end (1.1)",
+   "cause": "only a full screen clear turned the split off; two exits draw without one",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 checks compared gameplay draw only; no game-over recording (1.0 fails 3,040 of 5,609 on the new one)"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "single LD A,I can leave interrupts off",
+   "state": "counted",
+   "cause": "hardware flaw of LD A,I not allowed for in the hook",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "replays do not accept an interrupt at that instruction; audit added later than the build"
+   }
+  }
+ ]
+}

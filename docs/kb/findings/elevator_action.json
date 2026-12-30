@@ -1,0 +1,51 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "pictures change per level / at run time / composed in memory / run pointer vs current (denizen, la_espada, elevator, scuba)",
+   "state": "counted",
+   "evidence": "games/elevator_action.md Lessons L140",
+   "cause": "pictures taken as fixed from snapshot",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-WINDOW",
+   "what": "elevator: no cross kept under shot, figure cut twice, shots stay, outline stays 290 frames",
+   "state": "counted",
+   "evidence": "games/elevator_action.md Lessons L133",
+   "cause": "recording holds no hit; verifier excused pixels and compared pictures not frames",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "waits too long: 48K frame length used for 128K",
+   "state": "counted",
+   "evidence": "games/elevator_action.md Lessons L143",
+   "cause": "simulator frame length",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/elevator_action.md",
+   "cause": "colour chosen by rule, original not measured",
+   "despite": "none"
+  }
+ ]
+}

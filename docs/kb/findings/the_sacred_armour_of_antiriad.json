@@ -1,0 +1,121 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "hooked the key-wait loops 0xDCD2 / 0xDCE1 as menu waits; the 600-frame replay showed 5,632 and 6,921 calls, i.e. they run in normal play and would blank every sprite; removed, menus listed as not covered; warning sign: no caller trace was taken before choosing the site.",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the stage-0/1 plan treated the readers as unknown; the stage-2 scan found 6 reader routines hitting painted cells thousands of times (0xC624 5,452, 0xC61A 4,172, 0xC31A 2,260), so the paint cannot be dropped, and the build stopped. Warning sign: the survey's unknown list already named the gameplay attribute readers.",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the first SC model (original writes by PC excluding the painter) left stale old-bg cells because bg 0x6598 changes only through CPIR (D7FF/D803), which skips painted cells; 16,451 restores disagreed until SC3 evaluated the conditional writers on its own map; applies to any game with conditional or read-modify-write attribute writers.",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "the first design copied Sir Lancelot's rebase (shadow at visible OR 0x8000) on the assumption that high memory was free; a per-address read count of the 64K showed every byte 0x5B00-0xFFFF is read (including the 0xE500-0xF3FF data), so the rebase was impossible and the design became a page-swapped shadow; cost: a day of design work. Sign: the survey's free-memory line had been read as a ",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "what": "B1 first ran the painter and its restore whole with the shadow page mapped at slot 2; the replay compare failed at once (frames 273-297: memory 0x5BAA-0x5DDA differ, unpaint register A and shadow wrong) because the painter's per-cell flag buffer (IX) lies in 0x5B00-0x5FFF, inside slot 2; cost one build and a 300-frame run; warning sign: the design named the IX buffer but not its address.",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the B1 sprite code rebuilt 16 x 16 patterns at the game's clock; the first pace measurement gave 26k-90k T a draw and 129k T extra in a worst frame; fixed by running the sprite body at 28 MHz (card patch.restore-speed, hlib_speed stack form); warning sign: B1 counted tiles but never timed them.",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "it picked one that runs once per object, and its figure moved with the number of creatures; sign: more than one update a frame, or a figure that changes with the room. Give the once-a-loop address in docs/profiles (the_sacred_armour_of_antiriad_play.json).",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "1.0 ran at 0.82",
+   "state": "counted",
+   "evidence": "games/the_sacred_armour_of_antiriad.md 1.1 and Lessons speed test address",
+   "cause": "all hook time counted (first room has no frame wait)",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "speed test address 0xB4F7 runs once per object and read 0.96"
+   }
+  }
+ ]
+}

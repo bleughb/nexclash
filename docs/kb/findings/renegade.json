@@ -1,0 +1,36 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.2",
+   "stage": "released",
+   "what": "time slicer skipped enemy logic in 63/600 updates vs 8 (1.1)",
+   "state": "counted",
+   "evidence": "games/renegade.md Pace",
+   "cause": "2-9 ms sprite commit at top of update",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "pace judged on average, not on the game skip counter"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-29",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.4",
+   "stage": "released",
+   "what": "white ring round figures",
+   "state": "counted",
+   "cause": "design default of the time",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner rule came later"
+   }
+  }
+ ]
+}

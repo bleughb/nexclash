@@ -1,0 +1,28 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-22",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "retries: [local: tests retained the failed runs] Header entry-bank and recorder HALT mistakes were fixed, then replayed; stale false-positive reports remain explicitly superseded.",
+   "state": "counted",
+   "evidence": "games/cybernoid.md Friction",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-22",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "built with this engine, never started; it does not play",
+   "state": "counted",
+   "evidence": "games/cybernoid.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "none"
+  }
+ ]
+}

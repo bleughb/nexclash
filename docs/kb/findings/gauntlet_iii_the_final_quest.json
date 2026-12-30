@@ -1,0 +1,73 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail/hook place on title picture, tune, menu text, key-definition code, loaded-and-read bytes (gauntlet3, gyroscope, impossaball, operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Lessons L90",
+   "cause": "untouched in the looked-at window or front end only; bytes not looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "turned/large figures' own extra time made passes late (gauntlet3, operation_wolf, saboteur)",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Lessons L101",
+   "cause": "one wait number / average not per pass",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "model read mask before ink",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Lessons L94",
+   "cause": "model order",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "two faults from the title (IM table under patterns, picture page wiped) passed every replay",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Lessons L95",
+   "cause": "build only checked from states in play",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "ZX0 packer written in Python",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Friction L115",
+   "cause": "outside program",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "B1 check runs auto without --tape (1 counted attempt)",
+   "state": "counted",
+   "evidence": "games/gauntlet_iii_the_final_quest.md Friction L113",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}
