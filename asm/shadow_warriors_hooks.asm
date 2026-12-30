@@ -36,6 +36,7 @@ MAXW    EQU 17                                  ; cells of the widest figure
 CLEAR   EQU 8                                   ; the entry no cell uses: bright black
 FIRST   EQU 9                                   ; table column of the first block seen
 COLS    EQU 28                                  ; columns a block can stand in
+OWN     EQU 17                                  ; the hook's own way in and out, in sixteenths of a line (measured)
 CROW    EQU 0xE2 + 2 * 5                        ; not-address: IX low behind row 5 of the copy
 ; the original's time, in units of 4 T: a figure, a row, a skip, a skipped cell, a cell of the edge, an own cell
         MACRO TIMES a, b, c, d, e, f
@@ -315,6 +316,8 @@ hk_plot: push bc
         rr e
         srl d
         rr e
+        add hl,de
+        ld de,-OWN
         add hl,de
         ld a,(v_spd)
         call hlib_pace_wait

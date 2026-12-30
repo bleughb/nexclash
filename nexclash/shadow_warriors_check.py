@@ -101,6 +101,12 @@ def view(mem):
     return np.where(dots == 1, ink[:, :, None, None], paper[:, :, None, None]).transpose(0, 2, 1, 3).reshape(112, 216)
 
 
+def wraps(ram, r):
+    """The view's cells a figure drawn past the table's right end reaches in the next row (37 cells a row, the view from the tenth on)"""
+    x, w = ram[(r[8] << 8 | r[9]) + 6 - 0x4000], ram[(r[10] << 8 | r[11]) - 0x4000]
+    return {(col - 47, row + 1) for col in range(47, x + w) for row in range(r[2], min(r[2] + r[3], VIEW_H - 1))}
+
+
 class Checker:
     def __init__(self, patch, collect=0):
         self.patch, self.c, self.ex, self.collect, self.states = patch, collections.Counter(), {}, collect, []
@@ -110,7 +116,7 @@ class Checker:
         self.next = Next(self.sim, patch, self.rom, t_line=228, lines=311)
         self.wait = patch.syms['hlib_pace_wait']
         self.clean, self.plots, self.targets, self.most = None, 0, [], collections.Counter()
-        self.skip_wait, self.waits = True, []
+        self.skip_wait, self.waits, self.wrapped = True, [], set()
 
     def fail(self, k, *info):
         self.c[k + '!'] += 1
@@ -191,11 +197,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
             c['load at the start'] += 1
         if pc == MAPPED:
             k.clean = view(bytes(m[a] for a in range(0x10000)))
-            k.plots = 0
+            k.plots, k.wrapped = 0, set()
             return
         ram = bytearray(m[a] for a in range(0x4000, 0x10000))
         if pc == PLOT:
             k.plots += 1
+            k.wrapped |= wraps(ram, r)
             ret = m[r[SP]] | m[r[SP] + 1] << 8
             R = k.run(y['t_plot'], r, ram, {ret, PLOT + 4})
             if R[PC] == PLOT + 4:
@@ -224,6 +231,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
             if k.clean is not None and fr[0] >= first:
                 lay = k.next.layer()
                 got, want = np.where(lay >= 0, lay, k.clean), view(bytes(m[a] for a in range(0x10000)))
+                for col, row in k.wrapped:              # what the original draws of a figure past a row's end, at the other side of the next
+                    got[row * 8:row * 8 + 8, col * 8:col * 8 + 8] = want[row * 8:row * 8 + 8, col * 8:col * 8 + 8]
+                c['pictures where the original wraps a figure round'] += bool(k.wrapped)
                 bad = int((got != want).sum())
                 c['pictures compared'] += 1
                 c['dots compared'] += got.size
@@ -247,3 +257,211 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
     c['most sprites'], c['most new patterns'] = k.most['sprites'], k.most['patterns']
     verify.last = k
     return (c, k.ex, k.states) if collect else (c, k.ex)
+
+
+# ---------------------------------------------------------------------------------------------- what no recording reaches
+
+ENTRY = PLOT - 0x8E                     # not-address: the plotter's first instruction: place and cut from the record
+
+
+def cleaned(ram, regs):
+    """The same moment with a table of scenery alone: the game's own map routine"""
+    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    for i in range(26):
+        s.registers[i] = regs[i]
+    s.registers[PC], s.registers[TT] = MAP, 0
+    while s.registers[PC] != MAPPED:
+        s.opcodes[s.memory[s.registers[PC]]]()
+    pool = S('local.tile.pool')
+    s.memory[0xC8AC], s.memory[0xC8AD] = pool & 255, pool >> 8
+    return s.memory[0x4000:]
+
+
+def original(ram, regs):
+    """The game's own plotter from its first instruction on -> memory"""
+    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    for i in range(26):
+        s.registers[i] = regs[i]
+    s.registers[TT] = 0
+    ret = s.memory[regs[SP]] | s.memory[regs[SP] + 1] << 8
+    s.registers[PC], n = ENTRY, 0
+    while s.registers[PC] != ret and n < 400000:
+        s.opcodes[s.memory[s.registers[PC]]]()
+        n += 1
+    return s.memory[0x4000:]
+
+
+def to_end(ram, regs, pc, ret):
+    """The game's own plotter from pc to its end -> (memory, registers without the clock)"""
+    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    for i in range(24):
+        s.registers[i] = regs[i]
+    s.registers[PC], s.registers[TT], s.registers[SP], n = pc, 0, regs[SP], 0
+    while s.registers[PC] != ret:
+        s.opcodes[s.memory[s.registers[PC]]]()
+        n += 1
+        if n > 400000:
+            raise ValueError('the game\'s plotter does not end')
+    return bytes(s.memory[0x4000:]), [v for i, v in enumerate(s.registers[:24]) if i not in (14, 15)]
+
+
+def begin(patch, ram, regs):
+    """A checker behind a round's load"""
+    k = Checker(patch)
+    sp = regs[SP] - 2
+    m = bytearray(ram)
+    m[sp - 0x4000:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
+    k.run(patch.syms['t_load'], [sp if i == SP else v for i, v in enumerate(regs)], m, {STOP})
+    return k
+
+
+def copy(k, ram, regs):
+    sp, m = 0xC4BA + 5 * 74, bytearray(ram)             # not-address
+    m[sp - 2 - 0x4000:sp - 0x4000] = STOP.to_bytes(2, 'little')
+    r = list(regs)
+    r[SP], r[8], r[9] = sp - 2, 0xC8, 0xEC
+    k.run(k.patch.syms['t_row'], r, m, {STOP})
+
+
+def pick(states, n=10):
+    """n of the states: both directions in turn, every graphic once before any comes twice"""
+    way, seen = ([], []), set()
+    for ram, regs in states:
+        key = regs[10] << 8 | regs[11], bool(ram[(regs[8] << 8 | regs[9]) + 3 - 0x4000] & 15)
+        if key not in seen:
+            seen.add(key)
+            way[key[1]].append((ram, regs))
+    return [s for pair in zip(*way) for s in pair][:n]
+
+
+def unit_tests(patch, states, places=None, enough=None):
+    """-> Counter; keys that end in ! are faults"""
+    np, c, y, W = _np(), collections.Counter(), patch.syms, S('local.tile.pool')
+    done = lambda: enough and sum(v for a, v in c.items() if a.endswith('!')) >= enough     # noqa: E731
+    # figures at every edge, both ways round, against the game's own plotter
+    for n, (ram, regs) in enumerate(states):
+        base = cleaned(ram, regs)
+        base[S('local.mirror.table') + 0x90 - 0x4000] = 9
+        scene, ix = view(bytes(0x4000) + bytes(base)), regs[8] << 8 | regs[9]
+        w, h = ram[(regs[10] << 8 | regs[11]) - 0x4000], ram[(regs[10] << 8 | regs[11]) + 1 - 0x4000]
+        k = begin(patch, ram, regs)                     # one for all places: a pattern made for the whole figure is met again by the cut one
+        for x, yy in places or ((9, 2), (10 - w // 2, 3), (11 - w, 0), (10 - w, 5), (36 - w // 2, 4), (35, 1), (20, -1), (20, -2), (21, 1 - h), (20, -h), (22, 13), (23, 14 - h // 2), (12, 13 - h)):
+            if x < 0 or x + w > 47:
+                continue
+            m = bytearray(base)
+            at = ix - 0x4000
+            m[at], m[at + 1] = x & 255, yy & 255
+            tab = m[at + 3] & 15
+            if tab:                                     # a mirrored one's place comes from a table: its own offset taken off again
+                m[at], m[at + 1] = (x - ram[at + 6] + ram[at]) & 255, (yy - ram[at + 7] + ram[at + 1]) & 255
+            want = view(bytes(0x4000) + bytes(original(m, regs)))
+            ret = m[regs[SP] - 0x4000] | m[regs[SP] + 1 - 0x4000] << 8
+            for a, old, new in patch.sites:
+                if a == PLOT:
+                    m[a - 0x4000:a - 0x4000 + len(new)] = new
+            R = k.run(ENTRY, regs, m, {ret, PLOT + 4})
+            if R[PC] != ret:
+                c['a cut figure is refused!'] += 1
+            copy(k, m, regs)
+            got = np.where(k.next.layer() >= 0, k.next.layer(), scene)
+            c['figures at the edges'] += 1
+            c['mirrored ones of them'] += bool(tab)
+            if (got != want).any():
+                c['a cut figure differs from the game\'s!'] += 1
+                c.setdefault('first', 0)
+                unit_tests.ex = (n, x, yy, w, h, bool(tab), int((got != want).sum()))
+            if done():
+                return c
+        for a, v in k.next.c.items():
+            if a.endswith('!') and 'shown pattern' not in a:
+                c[a] += v
+    if not c['mirrored ones of them'] or c['mirrored ones of them'] == c['figures at the edges']:
+        c['the states hold figures of one direction only!'] += 1
+    # the same figures again and again: the list and the new patterns run full, the game draws the rest itself, nothing is half done
+    ram, regs = states[0]
+    k = begin(patch, ram, regs)
+    lib = k.next.lib[G.HOOK_PAGE]
+    refused = taken = 0
+    for turn in range(90):
+        ram, regs = states[turn % len(states)]
+        n, new = lib[y['v_n']], lib[y['v_new']]
+        ret = ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8
+        R = k.run(y['t_plot'], regs, bytearray(ram), {ret, PLOT + 4})
+        if R[PC] == PLOT + 4:
+            refused += 1
+            if lib[y['v_n']] != n or lib[y['v_new']] != new or R[SP] != regs[SP]:
+                c['a refused figure leaves something behind!'] += 1
+            if to_end(ram, R, PLOT + 4, ret) != to_end(ram, regs, PLOT, ret):   # F, D and E come back changed: the game must not mind
+                c['the game draws a refused figure otherwise!'] += 1
+        else:
+            taken += 1
+        k.same('full list', bytearray(ram), regs[SP])
+        if lib[y['v_n']] > 128 or lib[y['v_new']] > 64 or lib[y['v_new']] < new:
+            c['a list runs over!'] += 1
+    c['figures taken'], c['figures handed to the game'] = taken, refused
+    if not refused:
+        c['the list never ran full!'] += 1
+    copy(k, *states[0])
+    if sum(1 for a in k.next.attrs if a[3] & 0x80) != k.next.lib[G.HOOK_PAGE][y['v_was']]:
+        c['sprites on show: not as many as listed!'] += 1
+    copy(k, *states[0])
+    if any(a[3] & 0x80 for a in k.next.attrs):
+        c['a pass without figures leaves sprites!'] += 1
+    # the load forgets every pattern and shows no sprite
+    m, r = bytearray(states[0][0]), list(states[0][1])
+    r[SP] -= 2
+    m[r[SP] - 0x4000:r[SP] - 0x3FFE] = STOP.to_bytes(2, 'little')
+    k.run(y['t_load'], r, m, {STOP})
+    lib = k.next.lib[G.HOOK_PAGE]
+    if set(lib[y['SLOTOF']:y['KEYLO']]) != {255} or any(lib[y['KEYHI']:y['KEYHI'] + 128]) or k.next.nr[0x15] & 1:
+        c['the load leaves something known or shown!'] += 1
+    own = list(k.next.colour)
+    # the eight steps of the fade
+    for b in range(8, 0, -1):
+        k.next.nr[0x15] = 1
+        r[2], sp = b, r[SP]
+        R = k.run(y['t_fade'], r, m, {S('local.view.fade') + 3})
+        if R[SP] != sp or k.mem[sp] | k.mem[sp + 1] << 8 != (b << 8 | r[3]) or R[5] != b - 1 or R[6:8] != r[6:8]:
+            c['fade: the site\'s own instructions!'] += 1
+        seen = {k.next.colour[i] for i in range(128) if i & 7}
+        if b > 1 and (seen != {INKS[b - 1]} or any(k.next.colour[i * 16] for i in range(8)) or not k.next.nr[0x15] & 1):
+            c['fade: a colour!'] += 1
+        if b == 1 and (k.next.nr[0x15] & 1 or k.next.colour != own):
+            c['fade: the end!'] += 1
+        c['fade steps'] += 1
+    # the pad with every key pressed or not
+    m, sp = bytearray(states[0][0]), 0xBFF0
+    m[sp - 0x4000:sp - 0x3FF8] = bytes((1, 2, 3, 4, 5, 6)) + STOP.to_bytes(2, 'little')
+    for pad in range(128):
+        for keys in (0, 1, 8, 21, 31):
+            k.next.pad, r[SP], r[3] = pad, sp, keys
+            R = k.run(y['t_pad'], r, m, {STOP})
+            odd = pad & 3 == 3 or pad & 12 == 12
+            want = keys | (0 if odd else (pad & 0x70 != 0) | (pad & 1) << 3 | (pad & 2) << 3 | (pad & 4) >> 1 | (pad & 8) >> 1)
+            c['pad cases'] += 1
+            if R[0] != want or list(R[2:8]) != [2, 1, 4, 3, 6, 5] or R[SP] != sp + 8:
+                c['pad!'] += 1
+    for a, v in list(k.c.items()) + list(k.next.c.items()):
+        if a.endswith('!') and 'shown pattern' not in a:
+            c[a] += v
+    return c
+
+
+def negative_patches():
+    """Planted faults, each to be caught: name -> patch"""
+    p = G.Patch()
+    page = p.hook_page
+
+    def poke(find, new, at=0):
+        i = page.index(find)
+        if page.count(find) != 1:
+            raise ValueError('a planted fault has %d places: %s' % (page.count(find), find.hex()))
+        return G.Patch(poke={('v_sp', i + at - p.syms['v_sp']): new})
+    rom = p.rom_code
+    return {'the edge cells are drawn solid': poke(bytes.fromhex('3e88ed5b'), b'\x00', 1),
+            'a mirrored figure one cell off': poke(bytes.fromhex('3d3d814f'), b'\x00'),
+            'the odd first row is not seen': poke(bytes.fromhex('cb4128'), b'\x18', 2),
+            'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),
+            'old sprites are not hidden': poke(bytes.fromhex('0e57afed79'), b'\x18', -5),
+            'the load forgets nothing': poke(bytes.fromhex('36ff1c10'), b'\x00\x00'),
+            'pad: left is right': G.Patch(poke={('ROM_ORG', rom.index(bytes.fromhex('cbd9cb1b'))): b'\xcb\xe1'})}
