@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Every king and man solid in the colour of its side.
 
 ## Snapshot and start (0b)
 - Start keys (tested in the simulator on the file to process): 1 (one player), name entry grid (P1 keys on this dump Q up, A down, Z left, X right, C fire; move to OK, C), then the prince screen, C. The recording uses redefined keys (Q, A, I, O, SPACE).
@@ -169,3 +169,4 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 - 2026-12-29 green side shown not bright; hooks' time repaid by the composer at 7 MHz.
 - 2026-12-29 pre-check repairs: hooks moved to 0x3903, start keys for the pace runs, figure colours line.
 - 2026-12-29 side colours not bright (option for bright); A kept and R exact at 0x9D4B.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
