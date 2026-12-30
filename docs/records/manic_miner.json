@@ -159,7 +159,7 @@
  ],
  "checked": {
   "deps": {
-   "asm/manic_miner_hooks.asm": "b5ea02cfe0e2d3c6",
+   "asm/manic_miner_hooks.asm": "830f5e2defe5bb93",
    "docs/profiles/manic_miner.json": "13566b15fc02803f",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
