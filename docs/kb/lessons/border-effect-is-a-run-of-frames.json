@@ -1,0 +1,19 @@
+{
+ "id": "lesson.border-effect-is-a-run-of-frames",
+ "kind": "method",
+ "claim": "Judge an effect drawn in time with the beam by frames in a row, not by its share of a recording: a title page or a countdown is under 1 % of it. Leave out a loader's and the SAVE routine's stripes, and changes above the visible picture.",
+ "limit": "Ten frames in a row on the same lines is a timed border; a pattern that moves a line or two may be stars, a scroller or only a beeper's stripes, so it is a reason to look, not a fault.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Stars cross the border on the level pages: 184 of the first 621 frames, 0.6 % of the whole play. A limit of 20 % of all frames passed over them; ten in a row found them in all seven recordings.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "stage": ["A0"],
+ "words": ["border", "beam", "border effect", "stripes", "loader stripes", "star field", "raster", "port FE"],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
