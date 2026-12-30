@@ -69,6 +69,8 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+CREDITS_MD = 'CREDITS.md'                        # the one place that names sources and authors: a game's branch may add its lines, nothing else
+ADDED_READ = tuple(REGISTRY) + (CREDITS_MD,)     # foreign_files() wants their added lines
 TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
 # shared lessons (docs/kb/lessons): a game adds new files there, as learncheck asks (docs/LEARNING.md 3), and may add evidence of
 # its own to one; the one definition is learncheck.lesson_file / lesson_edit_problem. tools/ownfiles.py holds a pull request to this.
@@ -130,8 +132,19 @@ def engine_unproven(owner, paths):
     return records.changed({p: was[p] for p in mine}, records.hashes(mine))
 
 
+def credit_problem(add, dele, lines):
+    """Why a game may not change CREDITS.md so ('' = it may): only whole entries of its own are added, no line of another changed or removed."""
+    if dele:
+        return '%d line(s) removed or changed; a game only adds its own' % dele
+    if not lines or len(lines) != add:
+        return 'its added lines were not read'
+    if not lines[0].startswith('- ') or any(not x.startswith(('- ', '  ')) or not x.strip() for x in lines) or add > 6:
+        return 'a game adds up to six lines "- <link> (<author>) - <game>: <what it helped with>", nothing else'
+    return ''
+
+
 def foreign_files(slug, rows, added, texts=None, views=False, owner=''):
-    """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
+    """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for ADDED_READ);
     texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
     -> list of problems; empty when only the game's own files, the appended registry lines and shared lessons (new ones, or its
     own evidence) changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
@@ -156,6 +169,11 @@ def foreign_files(slug, rows, added, texts=None, views=False, owner=''):
         if path == TARGETS_CSV:              # A0 adds or updates this game's one row of the target list (A182)
             if add > 1 or dele > 1:
                 out.append('%s: %d row(s) added, %d removed; a game changes only its own one row' % (path, add, dele))
+            continue
+        if path == CREDITS_MD:
+            why = credit_problem(add, dele, added.get(path, []))
+            if why:
+                out.append('%s: %s' % (path, why))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -220,7 +238,7 @@ def branch_diff(base=None):
     for p in _git('ls-files', '--others', '--exclude-standard').stdout.splitlines():
         rows.append((p, 1, 0))
     added = {}
-    for p in REGISTRY:
+    for p in ADDED_READ:
         added[p] = [l[1:] for l in _git('diff', '-U0', '--no-renames', base, '--', p).stdout.splitlines()
                     if l.startswith('+') and not l.startswith('+++')]
     return base, rows, added
@@ -3629,6 +3647,9 @@ def _b2_divergence(ctx, check=None):
     ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` and `- Figure buffer:` lines: left out of the comparison, watched
     if wrong:
         return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong))
+    places, wrong = divergence.whole(_notes(ctx), divergence.engine_texts(ctx['run'].get('game') or ''))      # its `- Picture made whole:` lines
+    if wrong:
+        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.WHOLE_KEY, '; '.join(wrong))
     for r in ranges:
         ctx.setdefault('report', []).append('%s (not compared by the divergence check; say it in the PR): %s' % ('FIGURE BUFFER' if r.figure else 'BUILD\'S OWN BYTES', r))
     figure = {'rzx': rzx, 'cache': os.path.join(os.path.dirname(out), 'figure_buffer_reads.json')} if rzx and os.path.exists(rzx) and any(
@@ -3637,7 +3658,8 @@ def _b2_divergence(ctx, check=None):
     survey = os.path.join(ctx['rundir'], 'survey', 'survey.json')     # it says whether the game reads R
     head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; %s, survey %s%s%s' % (
         os.path.basename(nexes[0]), start or '-', keys or '-', at, checks_tag(), bulkmode._md5(survey)[:8] if os.path.exists(survey) else '-',
-        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges), '; screen compared' if screen else '')
+        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges) + ''.join(
+            '; picture made whole 0x%04X-0x%04X "%s": %s' % p for p in places), '; screen compared' if screen else '')
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3650,7 +3672,8 @@ def _b2_divergence(ctx, check=None):
     if res is None:
         try:
             res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
-                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}), **figure)
+                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}),
+                                            **({'places': places} if places else {}), **figure)
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -7630,6 +7653,12 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    cred_ = ['- https://example.org/zed (somebody) - Zed: routine map,', '  and its room table.']
+    for what_, a_, d_, ls_, ok_ in (
+            ('its own entry', 2, 0, cred_, True), ('another\'s line changed', 2, 1, cred_, False), ('a heading', 1, 0, ['## Zed'], False),
+            ('text that is no entry', 1, 0, ['Zed was read too.'], False), ('lines not read', 2, 0, [], False),
+            ('a long list', 7, 0, cred_[:1] * 7, False)):
+        want(bool(foreign_files('zed', [(CREDITS_MD, a_, d_)], {CREDITS_MD: ls_})) != ok_, 'CREDITS.md on a game branch: ' + what_)
     # the views the toolkit generates (its own list) are no foreign files on the game's branch; a hand edit beside the generated
     # part, another shared file under docs/, and a view in a bundle from outside are
     from nexclash import records as recs_
@@ -10585,6 +10614,7 @@ def selfcheck_part(name):
 
 def main(argv=None, stages=None):
     stages = stages or STAGES
+    os.environ[stoplog.QUIET] = 'off'          # the journal of the run folder holds what its commands did
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
     ap.add_argument('--part', choices=SELFCHECK_PARTS, help='--selfcheck: one part of it')

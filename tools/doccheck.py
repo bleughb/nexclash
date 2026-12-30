@@ -2,6 +2,7 @@
 """Check the docs against the code and against their size budgets (CLAUDE.md "End of every stage").
 
     python tools/doccheck.py            exit 0 = PASS, 1 = FAIL (problems listed)
+    python tools/doccheck.py --all      on a game's branch (add-<game>) too: every warning, not only the game's own. A FAIL is never left out
 
 FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - `python nexclash.py CMD --flag`: CMD or the flag does not exist (each command's --help is read);
@@ -758,6 +759,36 @@ def lesson_bytes(f):
     return sum(len(x) for x in re.findall(rb'^## Lesson(?:s| use)[ ]*$.*?(?=^## |\Z)', b, re.M | re.S))
 
 
+def for_game(warn, names):
+    """The warnings of one game, and one line for the rest (they are on main already, and hid the game's own). -> ({title: lines}, line or '')"""
+    mine = re.compile(r'(?<![A-Za-z0-9_])(%s)(?![a-z0-9])' % '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True)))
+    own = {k: [x for x in v if mine.search(x)] for k, v in warn.items()}
+    own = {k: v for k, v in own.items() if v}
+    n, kinds = sum(map(len, warn.values())) - sum(map(len, own.values())), len([k for k in warn if len(own.get(k, ())) < len(warn[k])])
+    return own, '%d warning line(s) of %d kind(s) are not of %s: `python tools/doccheck.py --all` shows them' % (n, kinds, min(names, key=len)) if n else ''
+
+
+def branch_names():
+    """On a branch add-<game>: the game's name and its record's engine files; else an empty set"""
+    import stoplog
+    game = stoplog.branch_game(ROOT)
+    if not game:
+        return set()
+    try:
+        with open(os.path.join(ROOT, 'docs', 'records', game + '.json'), encoding='utf-8') as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = {}
+    return {game} | set(rec.get('own_modules', []))
+
+
+def for_game_selfcheck():
+    w = {'a': ['nexclash/zed.py  x', 'nexclash/zedx.py  y'], 'b': ['12 engines from before'], 'c': ['zed_ed1 blocked']}
+    own, line = for_game(w, {'zed'})
+    ok = own == {'a': w['a'][:1], 'c': w['c']} and line.startswith('2 warning line(s) of 2 kind(s) are not of zed') and for_game({}, {'zed'}) == ({}, '')
+    return [] if ok else ['tools/doccheck.py for_game: %r %r' % (own, line)]
+
+
 def main():
     os.chdir(ROOT)
     files = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], capture_output=True,
@@ -893,7 +924,7 @@ def main():
     import learncheck                     # lessons dispositioned, technique use, probes, new cards (docs/LEARNING.md)
     lb = learncheck.check({'heads': heads, 'c2': c2, 'mods': mods, 'cli': fl, 'has_section': has_section})
     if lb:
-        fail['learning loop (python tools/learncheck.py)'].extend(lb)
+        fail['learning loop (python tools/learncheck.py)'].extend(lb + learncheck.example(lb))
     for f, cap in BUDGET.items():
         if os.path.exists(f) and lf_size(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))
@@ -909,7 +940,14 @@ def main():
         if words and os.path.exists(rec) and (lambda r: r.get('mark') or r.get('verified'))(json.load(open(rec, encoding='utf-8'))):
             warn['released game whose `Stage:` line still speaks of a failed or open check (tools/stage_close.py)'].append(
                 '%s  "%s"' % (f.replace(os.sep, '/'), words))
+    if for_game_selfcheck():
+        fail['doccheck self-check'].extend(for_game_selfcheck())
+    names, rest = branch_names() if '--all' not in sys.argv else set(), ''
+    if names:
+        warn, rest = for_game(warn, names)
     for title, d in (('WARN', warn), ('FAIL', fail)):
+        if title == 'FAIL' and rest:
+            print('WARN ' + rest)
         for k, v in d.items():
             print('%s %s (%d)' % (title, k, len(v)))
             for x in v[:40]:

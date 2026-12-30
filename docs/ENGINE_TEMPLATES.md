@@ -43,7 +43,7 @@ The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__`
    fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
    or `; R: interrupts off: <why>` or `; R: own interrupt routine: <what adds the counts>`; sprites need NextReg 0x4B written. A hold of seconds: `hlib_long.asm` (hlib_pace
    holds 13 frames). A hook that must hold interrupts off takes the frame interrupt it held off at its exit: `hlib_late.asm`. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
-   (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
+   (asm/lib/hlib_speed.asm, included BEFORE its first use: it holds macros; the libraries with code go to the end); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
    Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
@@ -89,6 +89,9 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   `betadisk.run` on a `betadisk.Drive`. What it saves: `sdengine.install(..., tape=False)`.
 - More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
   player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
+- Patched code runs on `nexclash.sk.rw_simulator()`: SkoolKit's own Simulator drops every write below 0x4000. With `z80n.install` (or
+  `hooklib.NextModel`) on that one, a hook page in slot 0 or 1 that writes to such a page stops with LowWriteError. Not seen: a hook in
+  RAM (0x4000 up) that writes there, and a simulator without `z80n.install`. A drop that is right: `sim.low_drop = '<why>'`. Older engines (`sk.LOW_LEGACY`) get one WARN.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
   An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
 
