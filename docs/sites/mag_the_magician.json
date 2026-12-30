@@ -1,0 +1,245 @@
+{
+ "game": "mag_the_magician",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0x5E88",
+   "bytes": "fd213a5ced73a85e21c0ff39",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the code block's first instructions: LD IY,nn / LD (nn),SP / LD HL,nn / ADD HL,SP / LD SP,HL"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x7E87",
+   "bytes": "3a79bbfe00ca9c7eda",
+   "mask": "ffffffffffffffffff",
+   "note": "once a pass of the game (4 frames): LD A,(lives) / CP 0 / JP Z"
+  },
+  {
+   "name": "local.tile.draw",
+   "addr": "0x6C87",
+   "bytes": "210200395623235e23237e23666f",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "draws a tile of 16 x 16 dots and its four colours: row, column, address on the stack"
+  },
+  {
+   "name": "local.fade.step",
+   "addr": "0x6C2A",
+   "bytes": "2100581100037e4fe6",
+   "mask": "ffffffffffffffffff",
+   "note": "the fade, one step of 16: LD HL,ATTR. Patched: CALL e_fade"
+  },
+  {
+   "name": "local.player.start",
+   "addr": "0x7E81",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the player when a game starts. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.player.step_right",
+   "addr": "0x87EA",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the player in mid step, looking right. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.player.step_left",
+   "addr": "0x8803",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the same, looking left. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.player.stand_left",
+   "addr": "0x9D6B",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the player standing, looking left. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.player.stand_right",
+   "addr": "0x9D84",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the same, looking right. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.first.pose_one",
+   "addr": "0x904E",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the first creature of a room. Patched: CALL e_one"
+  },
+  {
+   "name": "local.first.pose_two",
+   "addr": "0x9076",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the same, its other picture. Patched: CALL e_one"
+  },
+  {
+   "name": "local.second.pose_one",
+   "addr": "0x9313",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the second creature of a room. Patched: CALL e_two"
+  },
+  {
+   "name": "local.second.pose_two",
+   "addr": "0x933B",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: the same, its other picture. Patched: CALL e_two"
+  },
+  {
+   "name": "local.room.gone_item",
+   "addr": "0x9880",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: a room is drawn: the empty place of a thing taken. Patched: CALL e_tile"
+  },
+  {
+   "name": "local.room.tile",
+   "addr": "0x98A3",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: a room is drawn: a tile, a creature at its first place too. Patched: CALL e_tile"
+  },
+  {
+   "name": "local.room.open_door",
+   "addr": "0x98D7",
+   "bytes": "cd876cc1c1c1",
+   "mask": "ffffffffffff",
+   "note": "CALL tile.draw: a room is drawn: the open door over the shut one. Patched: CALL e_tile"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x93C8",
+   "bytes": "21eeff39f9210e00",
+   "mask": "ffffffffffffffff",
+   "note": "draws a room: LD HL,-18 / ADD HL,SP / LD SP,HL"
+  },
+  {
+   "name": "local.player.hit",
+   "addr": "0x8880",
+   "bytes": "3b2100003936006e",
+   "mask": "ffffffffffffffff",
+   "note": "a creature has caught the player"
+  },
+  {
+   "name": "local.game.over",
+   "addr": "0x881F",
+   "bytes": "3b2100003936006e",
+   "mask": "ffffffffffffffff",
+   "note": "no life left: the border flashes, then the fade"
+  },
+  {
+   "name": "local.game.won",
+   "addr": "0x7EDD",
+   "bytes": "3bcd286c3e04327d",
+   "mask": "ffffffffffffffff",
+   "note": "five pages: the fade, then the last page"
+  },
+  {
+   "name": "local.game.new",
+   "addr": "0x7E07",
+   "bytes": "3e00327fbb3e0032",
+   "mask": "ffffffffffffffff",
+   "note": "a new game: the variables, the screen, the first room"
+  },
+  {
+   "name": "local.tiles",
+   "kind": "value",
+   "value": "0x5F8A",
+   "note": "the first tile, 36 bytes each: 32 of dots, 4 colours"
+  },
+  {
+   "name": "local.player.pictures",
+   "kind": "value",
+   "value": "0x5EFA",
+   "note": "four pictures of the player, laid out like a tile"
+  },
+  {
+   "name": "local.rooms",
+   "kind": "value",
+   "value": "0x6FBF",
+   "note": "the rooms, 80 tile numbers each"
+  },
+  {
+   "name": "local.var.row",
+   "kind": "value",
+   "value": "0xBB7C",
+   "note": "the player's row"
+  },
+  {
+   "name": "local.var.column",
+   "kind": "value",
+   "value": "0xBB7D",
+   "note": "the player's column"
+  },
+  {
+   "name": "local.var.one_row",
+   "kind": "value",
+   "value": "0xBB74",
+   "note": "the first creature's row"
+  },
+  {
+   "name": "local.var.one_column",
+   "kind": "value",
+   "value": "0xBB75",
+   "note": "its column"
+  },
+  {
+   "name": "local.var.one_way",
+   "kind": "value",
+   "value": "0xBB78",
+   "note": "its way, 0: none in the room"
+  },
+  {
+   "name": "local.var.two_row",
+   "kind": "value",
+   "value": "0xBB72",
+   "note": "the second creature's row"
+  },
+  {
+   "name": "local.var.two_column",
+   "kind": "value",
+   "value": "0xBB73",
+   "note": "its column"
+  },
+  {
+   "name": "local.var.two_way",
+   "kind": "value",
+   "value": "0xBB77",
+   "note": "its way, 0: none in the room"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0xBB6E",
+   "note": "the room's number"
+  },
+  {
+   "name": "local.var.lives",
+   "kind": "value",
+   "value": "0xBB79",
+   "note": "lives"
+  },
+  {
+   "name": "local.var.pages",
+   "kind": "value",
+   "value": "0xBB2E",
+   "note": "pages found"
+  },
+  {
+   "name": "local.map",
+   "kind": "value",
+   "value": "0xBB80",
+   "note": "32 columns a row: what each cell is to the player and the creatures"
+  }
+ ]
+}
