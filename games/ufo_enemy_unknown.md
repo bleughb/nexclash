@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: figures as dots of Layer 2, put together at the game's own view copy)
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. The whole recording replayed identical; JNext and OverSpec looked at, menu, map and battle.
 
 ## Snapshot and start (0b)
 The game stands whole in memory at its question "load from disk (Y/N)?" (PC 0xB5EF, 7FFD 0x14, interrupts off). `auto GAME.trd` makes that state from the disk by itself (docs/sites "disks"), and it is the record's snapshot. A state made in an emulator before differs in 72 bytes of bank 5 (system variables, colours of the text screen) and in A, F, BC, R; the other seven banks are equal. The pace and pictures below were measured on builds from that one: the hooks are the same bytes.
@@ -71,6 +71,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 - 2026-12-30: on two emulators, through the build's own menus (the pointer put on each button by writing its place into memory, fire by key), plain beside build and outline build: a weapon bought, a battle begun, the world map after leaving it. On one of them: saved ("exit/save"), then loaded at the start question: the money came back.
 - 2026-12-30: main merged (disk input), blasts a smoke grey, notes in the runner's forms.
 - 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Lessons
 - [local: at the first emulator run; cost 2 runs; a hook in slot 0 that calls a routine which pages] failed: right in the flat model, a crash on the emulator: every unlocked write to 0x7FFD puts the ROM back in slots 0 and 1. Now in nexclash/bankednext.py.
