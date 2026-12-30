@@ -203,18 +203,23 @@
  },
  "modules": [
   "bomb_jack",
+  "bomb_jack_music",
+  "bomb_jack_music_check",
   "bomb_jack_painted",
   "bomb_jack_painted_check",
   "bomb_jack_painted_scenes"
  ],
  "own_modules": [
   "bomb_jack",
+  "bomb_jack_music",
+  "bomb_jack_music_check",
   "bomb_jack_painted",
   "bomb_jack_painted_check",
   "bomb_jack_painted_scenes"
  ],
  "data": [
   "asm/bomb_jack_hooks.asm",
+  "asm/bomb_jack_music.asm",
   "asm/bomb_jack_pack.asm",
   "asm/bomb_jack_paint.asm",
   "asm/bomb_jack_painted.asm",
@@ -256,7 +261,7 @@
   ],
   "auto_record": false,
   "minutes": 40,
-  "note": "Pilot: recordings from a search bot and random scripts, no human player; bj_lvl*, bj_pow* start from cheat snapshots (data pokes, embedded in the RZX), never built. \"Painted scenery\" (1.5): with $NEXCLASH_PAINTINGS set auto proves the painted build too: the original beside it, a frame at a time, memory and registers at every frame's end and every dot of the picture against one drawn from the paintings and the original's own steps; scenes no recording has (menu, two players, names, high scores, bonus, labels, GAME OVER), packs with a wrong byte, and broken builds that must all be seen. Its builds hang on the paintings, which are not in the repository, so their MD5s are not pinned here. Run on 2026-12-30 over the sixteen recordings."
+  "note": "Pilot: recordings from a search bot and random scripts, no human player; bj_lvl*, bj_pow* start from cheat snapshots (data pokes, embedded in the RZX), never built. \"Painted scenery\" (1.5): with $NEXCLASH_PAINTINGS set auto proves the painted build too: the original beside it, a frame at a time, memory and registers at every frame's end and every dot of the picture against one drawn from the paintings and the original's own steps; the opening picture from the start-up on; scenes no recording has (menu, two players, names, high scores, bonus, labels, GAME OVER), packs with a wrong byte, and broken builds that must all be seen. \"Atari ST music\" (1.6): with $NEXCLASH_MUSIC set the same runs again with the tunes on: every write to the sound chip, the loudspeaker's, memory and registers. These builds hang on the paintings and the tunes, which are not in the repository, so their MD5s are not pinned here. Run on 2026-12-30 over the sixteen recordings."
  },
  "outputs": {
   "plain": {
@@ -272,10 +277,10 @@
  "status": {
   "title": "Bomb Jack",
   "engine_col": "bomb_jack (bomb_jack.md)",
-  "build": "bomb_jack_sprites.nex 554ab4aa; 1.5: a menu line for painted places, panel, figures and pages from a pack",
+  "build": "bomb_jack_sprites.nex 554ab4aa; 1.5: a menu line for painted places, panel, figures and pages from a pack; 1.6: the opening picture in it, and a menu line for the Atari ST version's tunes",
   "software": "Verify + lockstep IDENTICAL on 16 script/search recordings; unit PASS; 18 negatives detected; both .nex reach gameplay in JNext 1.1.104 (no human recording)",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
-  "next": "hardware test of the painted build"
+  "next": "hardware test of the painted build and the music"
  },
  "checks": [
   "asm2profile:bomb_jack"
@@ -309,21 +314,24 @@
  "checked": {
   "deps": {
    "asm/bomb_jack_hooks.asm": "20a25cf3ea595d38",
-   "asm/bomb_jack_pack.asm": "b264bfd3e67df20d",
-   "asm/bomb_jack_paint.asm": "57e0e78806a6ffa3",
+   "asm/bomb_jack_music.asm": "ab542dd7c163ca15",
+   "asm/bomb_jack_pack.asm": "a826e371c9518b81",
+   "asm/bomb_jack_paint.asm": "872a96b164b56724",
    "asm/bomb_jack_painted.asm": "0aadeff6bba126b7",
-   "asm/bomb_jack_shared.asm": "17333edebf5285bb",
+   "asm/bomb_jack_shared.asm": "87a8457b31f2fc62",
    "asm/lib/dzx0.inc": "3456462b66281fa8",
    "asm/lib/nxb_reader.asm": "f42cca8d62a4ca24",
-   "docs/profiles/bomb_jack.json": "7a1023bd67303357",
+   "docs/profiles/bomb_jack.json": "1d353980632ce5b9",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/betadisk.py": "427f3b4ec5c917d6",
    "nexclash/boardmark.py": "f24aa6cea42cee5d",
-   "nexclash/bomb_jack.py": "f3595f11a27d3582",
-   "nexclash/bomb_jack_painted.py": "b52e944d94094663",
-   "nexclash/bomb_jack_painted_check.py": "aab0a27598ef6b0a",
-   "nexclash/bomb_jack_painted_scenes.py": "fca0ada2b0191c1b",
+   "nexclash/bomb_jack.py": "29a37d38f32ed5a6",
+   "nexclash/bomb_jack_music.py": "2773c5af9b9e6658",
+   "nexclash/bomb_jack_music_check.py": "67313d69e4854c1c",
+   "nexclash/bomb_jack_painted.py": "1e4485680a91eff4",
+   "nexclash/bomb_jack_painted_check.py": "9a8254583133a3b5",
+   "nexclash/bomb_jack_painted_scenes.py": "457b2bf788202d01",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "c5d4838198746660",
@@ -393,7 +401,7 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "6d4ae514145f415a",
+   "recipe": "beb0fbc04bf57ebe",
    "proof": "790b3ca326b27fd1",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "d9c14856c8341bd0"
@@ -405,21 +413,24 @@
  "verified": {
   "deps": {
    "asm/bomb_jack_hooks.asm": "20a25cf3ea595d38",
-   "asm/bomb_jack_pack.asm": "b264bfd3e67df20d",
-   "asm/bomb_jack_paint.asm": "57e0e78806a6ffa3",
+   "asm/bomb_jack_music.asm": "ab542dd7c163ca15",
+   "asm/bomb_jack_pack.asm": "a826e371c9518b81",
+   "asm/bomb_jack_paint.asm": "872a96b164b56724",
    "asm/bomb_jack_painted.asm": "0aadeff6bba126b7",
-   "asm/bomb_jack_shared.asm": "17333edebf5285bb",
+   "asm/bomb_jack_shared.asm": "87a8457b31f2fc62",
    "asm/lib/dzx0.inc": "3456462b66281fa8",
    "asm/lib/nxb_reader.asm": "f42cca8d62a4ca24",
-   "docs/profiles/bomb_jack.json": "7a1023bd67303357",
+   "docs/profiles/bomb_jack.json": "1d353980632ce5b9",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/betadisk.py": "427f3b4ec5c917d6",
    "nexclash/boardmark.py": "f24aa6cea42cee5d",
-   "nexclash/bomb_jack.py": "f3595f11a27d3582",
-   "nexclash/bomb_jack_painted.py": "b52e944d94094663",
-   "nexclash/bomb_jack_painted_check.py": "aab0a27598ef6b0a",
-   "nexclash/bomb_jack_painted_scenes.py": "fca0ada2b0191c1b",
+   "nexclash/bomb_jack.py": "29a37d38f32ed5a6",
+   "nexclash/bomb_jack_music.py": "2773c5af9b9e6658",
+   "nexclash/bomb_jack_music_check.py": "67313d69e4854c1c",
+   "nexclash/bomb_jack_painted.py": "1e4485680a91eff4",
+   "nexclash/bomb_jack_painted_check.py": "9a8254583133a3b5",
+   "nexclash/bomb_jack_painted_scenes.py": "457b2bf788202d01",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "c5d4838198746660",
@@ -489,7 +500,7 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "6d4ae514145f415a",
+   "recipe": "beb0fbc04bf57ebe",
    "proof": "790b3ca326b27fd1",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "d9c14856c8341bd0"
