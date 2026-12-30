@@ -2577,9 +2577,11 @@ def _known_bodies(shot, part, pictures):
     for _, ink, body in (q[:3] for q in pictures) if len(ends) else ():
         for turn in (1, -1):
             ink_, body_ = ({(turn * x, y) for x, y in s} for s in (ink, body))
+            if len(ink_) < INK_LEAST:                    # an all black or an empty picture tells nothing
+                continue
             ax, ay = x0 - min(x for x, _ in ink_), y0 - min(y for _, y in ink_)
             nx, ny = x1 - max(x for x, _ in ink_) - ax + 1, y1 - max(y for _, y in ink_) - ay + 1
-            if nx < 1 or ny < 1 or len(ink_) < INK_LEAST:
+            if nx < 1 or ny < 1:
                 continue
             mine = np.array(sorted(_ends(ink_)))
             i, j = ((ends[:, None, k] - mine[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
@@ -5666,7 +5668,7 @@ def selfcheck():
     for x, y in cut_:
         setbit(skew_, x, y, 0)
     turn_ = [('turned', {(-x, y) for x, y in ring_ - cut_}, {(-x, y) for x, y in whole_ - cut_})]
-    got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
+    got = [_known_bodies(gapshot(o_, fills['fixed']), part_, q_) for o_, q_ in ((maskd, [('empty', set(), set()), ('box', ring_, whole_)]), (ored, [('box', ring_, whole_)]), (skew_, turn_),
                                                                               (maskd, [('other', {(x, y) for x, y in ring_ if (x + y) % 5}, whole_)]))]
     want(got == [whole_, set(), whole_ - cut_, set()], 'the body of a picture the engine names: %r' % [len(g_) for g_ in got])
     two, gap2 = bytearray(dots), {(x, y) for x in range(84, 92) for y in range(82, 86)}       # two gaps filled: item h names both
