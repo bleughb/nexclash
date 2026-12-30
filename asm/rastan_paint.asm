@@ -5,16 +5,14 @@
 ; The hooks make a pattern from two bits a dot: not clear, and coloured. Coloured and clear at once never comes up there: here it means the outline,
 ; and the table that makes the patterns gives it entry 3. The three bytes of code that pick the coloured dots become a call of one of three routines.
 ;
-; It stands in the two gaps of the hooks' page: the tables behind the sprites' attributes, the code behind the start-up code's register block.
+; It stands in the two gaps of the hooks' page: the table behind the sprites' attributes, the code behind the start-up code's register block. The
+; colours themselves are in the table by part, for a painted kind the same in every part.
 ; `links` has the bytes it changes in the hooks: where, how many, the bytes that are there, the bytes instead.
         INCLUDE "rastan_hooks.asm"
-KINDS      EQU 16
 
         ORG free_a
 paint_a:
 p_lined:  ds KINDS                              ; NOP: with its outline; AND E: without
-p_bodies: ds KINDS * 2                          ; RRRGGGBB, B of every kind's body (the inside's are in `colours`)
-p_rims:   ds KINDS * 2                          ; of its outline
 paint_a_end:
         ASSERT paint_a_end <= PIX
 
@@ -71,26 +69,6 @@ p_dot:  ld a,2                                  ; the entry of a dot: bit 3 of C
         ret nz
         inc a
         ret
-p_body: push af                                 ; the body's colour of the kind at HL in `colours`
-        push hl
-        add hl,p_bodies - colours
-        call p_put
-        pop hl
-        pop af
-        ret
-p_rim:  push hl                                 ; the outline's of the kind before HL, and the end of the round this stands in
-        add hl,p_rims - colours - 2
-        call p_put
-        pop hl
-        pop af
-        add a,16
-        jp setup.rim + 3
-p_put:  ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        ld a,(hl)
-        nextreg 0x44,a
-        ret
 paint_b_end:
         ASSERT paint_b_end <= planes_at
 
@@ -103,15 +81,6 @@ links:  dw one.how, 3
         bit 3,c
         call p_dot
         nop
-        dw setup.k + 3, 8
-        nextreg 0x44,0
-        nextreg 0x44,0
-        call p_body
-        ds 5
-        dw setup.rim, 3
-        pop af
-        add a,16
-        jp p_rim
 links_end:
 
         SAVEBIN "rastan_paint_a.bin", paint_a, paint_a_end - paint_a

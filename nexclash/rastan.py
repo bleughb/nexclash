@@ -20,7 +20,7 @@ from . import bankednext, enginekit, figpaint, hooklib, hwaddr, scenerypaint, si
 RECORD = 'rastan'
 T = sitetable.load(RECORD)
 S = T.site
-HOOK_PAGE, PART_PAGE = 24, 32           # 8K pages, as in the source
+HOOK_PAGE, COLOUR_PAGE, PART_PAGE = 24, 25, 32          # 8K pages, as in the source
 PART_BANK, PARTS, PART = PART_PAGE // 2, 12, 13568              # banks 16 to 27: a part each, its bytes from the bank's first on
 ENTRY = S('local.entry')                          # DI / LD SP,0 / sets up IM 2: where the loaded game starts
 TOP, DONE = S('local.objects.call'), S('local.update.end')      # an update's first drawing, and behind its last step
@@ -29,25 +29,31 @@ BASE = S('local.part.base')
 TUNE = S('local.tune.key.a'), S('local.tune.key.b')              # where the feeder makes a part's tune look at the pad too
 FIGS, OBJS = S('local.figures.table'), S('local.objects.table')
 KINDS = ('hero', 'weapon', 'beast', 'four arms', 'soldier', 'bat', 'wizard', 'horned', 'snake', 'lizard', 'shield', 'boss', 'item', 'burst', 'own shot', 'shot')
-BY_TYPE = {1: 'beast', 2: 'four arms', 3: 'four arms', 4: 'soldier', 5: 'soldier', 6: 'bat', 7: 'wizard', 8: 'wizard', 9: 'horned', 10: 'horned', 12: 'snake', 13: 'lizard',
+BY_TYPE = {1: 'beast', 2: 'four arms', 3: 'four arms', 4: 'soldier', 5: 'soldier', 6: 'bat', 7: 'wizard', 8: 'wizard', 9: 'horned', 10: 'horned', 11: 'weapon', 12: 'snake', 13: 'lizard',
            14: 'lizard', 15: 'shield', 16: 'shield', 17: 'shield'}
+# the arcade's colours, RGB333, by the parts whose round and place it has them in; '*': in every part. The build's own table, asm/rastan_hooks.asm's, is another
+# copy, written out by part: the check holds them against each other
+ARCADE = {'hero': {'*': (7, 5, 4)}, 'weapon': {'*': (7, 7, 7)}, 'beast': {'AE': (7, 3, 1), 'J': (0, 5, 0)}, 'four arms': {'AC': (0, 4, 6), 'GK': (6, 0, 0)}, 'soldier': {'AC': (2, 5, 0), 'K': (6, 3, 0)},
+          'bat': {'*': (4, 3, 0)}, 'wizard': {'BDFHJ': (0, 5, 4), 'L': (7, 3, 0)}, 'horned': {'BD': (0, 5, 0), 'FJ': (4, 4, 4), 'HL': (6, 5, 0)}, 'snake': {'*': (1, 4, 0)}, 'lizard': {'E': (2, 5, 0), 'GI': (6, 3, 0)},
+          'shield': {'*': (7, 7, 3)}, 'boss': {'B': (6, 1, 0), 'D': (0, 5, 6), 'F': (5, 0, 4), 'H': (2, 5, 3), 'J': (0, 5, 0), 'L': (7, 2, 0)}, 'item': {'*': (7, 5, 0)}, 'burst': {'*': (7, 3, 0)},
+          'own shot': {'*': (7, 6, 0)}, 'shot': {'*': (7, 2, 0)}}
 INKY_TYPES = {6, 10, 16, 17}            # pictures nearly all ink: the ink takes the colour, their paper is black
 INKY = {S('local.picture.' + k) for k in ('burst', 'gem', 'thing.a', 'thing.b')}
 MAXTILE = 64
 CMP = tuple(hooklib.CMP)                # every register but R (the game reads it for chance), T and MEMPTR
 CHANCE = tuple(S(n) for n in T.sites if n.startswith('local.chance.'))
-DECISIONS = {'figures': 'one colour a kind, black lines and a black outline made of the picture\'s own rim of paper', 'scenery': 'the original', 'depth': 'the original\'s: a later figure over an earlier one, small objects behind',
+DECISIONS = {'figures': 'one colour a kind and part, as in the arcade (the owner, 2026-12-30), black lines and a black outline made of the picture\'s own rim of paper', 'scenery': 'the original', 'depth': 'the original\'s: a later figure over an earlier one, small objects behind',
              'pace': 'the original\'s: the time its composition takes is waited out', 'multiload': 'the parts from memory, no messages and no key'}
 OPTIONS = {'Original colours': (('opt_colour', 1, 0),)}         # a byte of the hooks' page
 CHANGED = {'Original colours': 1}       # bytes of the build an option changes
-# painting (docs/COLOURS.md): a paint file's "figures" section gives each kind's body, inside and outline a colour, or leaves the outline out. The
+# painting (docs/COLOURS.md): a paint file's "figures" section gives each kind's body, inside and outline a colour in every part, or leaves the outline out. The
 # build has none of it; a paint file puts asm/rastan_paint.asm into the two gaps of the hooks' page.
-COLOURS = 'docs/profiles/rastan_colours.json'   # a paint file for the build; none yet: the colours of asm/rastan_hooks.asm
+COLOURS = 'docs/profiles/rastan_colours.json'   # a paint file for the build; none yet: the arcade's colours, asm/rastan_hooks.asm
 RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'roles': dict(made='the hooks make them in play from the pictures the game composes', kinds=KINDS, body=1, inside=2, outline=3),
             'note': 'only the "figures" section, a kind at a time. body: the black lines, and the black dots inside a picture that is nearly all ink; inside: '
                     'the coloured part; outline: the black dots with a clear dot beside them, 0 leaves them out. A shot has no body. 1 to 3: the kind\'s own '
-                    'black, colour, black; 4 to 15: white, grey, dark red, red, orange, yellow, green, dark green, cyan, blue, dark magenta, magenta'}
+                    'black, the part\'s colour, black; 4 to 15: white, grey, dark red, red, orange, yellow, green, dark green, cyan, blue, dark magenta, magenta'}
 PAINTS = ((0xFF, 1), (0xB6, 1), (0xA0, 0), (0xE0, 0), (0xF0, 0), (0xFC, 0), (0x1C, 0), (0x14, 0), (0x1F, 1), (0x03, 1), (0xA2, 1), (0xE3, 1))      # 4 to 15; not-address: RRRGGGBB and B
 scenery_map = scenerypaint.ula_map      # one ink on one paper a cell, in the screen's own cells
 
@@ -58,6 +64,12 @@ def load_profile():
 
 def is_rastan(snap):
     return T.accepts(snap)
+
+
+def arcade(kind, part):
+    """The kind's colour in a part (0 to 11): the arcade's there, or in the nearest round that has one, the earlier of two"""
+    have = {ord(letter) - 0x41: rgb for letters, rgb in ARCADE[kind].items() for letter in ('ABCDEFGHIJKL' if letters == '*' else letters)}
+    return have[min(have, key=lambda q: (q != part, abs(q // 2 - part // 2), q))]
 
 
 def figure_rules():
@@ -117,15 +129,16 @@ class Patch(object):
                 if self.code[a] != old:
                     raise ValueError('an option does not find its byte at %s' % name)
                 self.code[a] = new
-        self.code = bytearray(painted(self.code, figure_rules() if rules is None else rules))
-        self.look = _parts(self.code)[1] if _is_painted(self.code) else None            # painted: which kinds have their outline
+        self.bank = painted(bytes(self.code) + _own().ljust(8192, b'\0'), figure_rules() if rules is None else rules)
+        self.code, self.table = bytearray(self.bank[:8192]), bytearray(self.bank[8192:8192 + len(_own())])          # the hooks' page; the colours by part, in the page behind it
+        self.look = _parts(self.bank)[1] if _is_painted(self.bank) else None            # painted: which kinds have their outline
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
         self.page = bytes(self.code)
         self.parts = parts
         for d in parts or ():
             if len(d) != PART or any(d[a - BASE:a - BASE + 3] != b'\x97\xDB\xFE' for a in TUNE):
                 raise ValueError('a part without its tune')
-        self.extra_banks = {HOOK_PAGE // 2: bytes(self.code) + bytes(8192)}
+        self.extra_banks = {HOOK_PAGE // 2: self.bank}
         for k, d in enumerate(parts or ()):
             self.extra_banks[PART_BANK + k] = d.ljust(hwaddr.BANK_SIZE, b'\0')
         self.sites = [(S(name), T.expected(name), bytes([op, self.syms[hook] & 255, self.syms[hook] >> 8]) + b'\0' * nops) for name, op, hook, nops in SITES]
@@ -166,59 +179,58 @@ def _is_painted(code):
 
 
 def _own():
-    """The build's own colours -> [[(RRRGGGBB, B) of the body, the inside, the outline] of each kind], where the insides are in the page"""
-    hooks = load_profile()['hooks']
-    at = int(hooks['syms']['colours'], 16) - 0x2000
-    c = bytes.fromhex(hooks['hooks'])[at:at + 2 * len(KINDS)]
-    return [[(0, 0), tuple(c[2 * k:2 * k + 2]), (0, 0)] for k in range(len(KINDS))], at
+    """The build's own colours: a part after the other, in each the 16 kinds, of each the body's black, the colour, the outline's black: RRRGGGBB, B"""
+    return bytes.fromhex(load_profile()['hooks']['colours'])
 
 
-def _parts(code):
-    """What a hooks' page shows -> the colours as _own has them, [1: the kind has its outline]"""
-    own, inside = _own()
-    if not _is_painted(code):
-        return own, [1] * len(KINDS)
-    syms = _paint()[1]
-    at = syms['p_bodies'] - 0x2000, inside, syms['p_rims'] - 0x2000
-    on = syms['p_lined'] - 0x2000
-    return [[tuple(code[a + 2 * k:a + 2 * k + 2]) for a in at] for k in range(len(KINDS))], [int(v != WITHOUT) for v in code[on:on + len(KINDS)]]
+def _place(part, kind, role):
+    """Where a colour is in the hooks' bank"""
+    return 8192 + 6 * (len(KINDS) * part + kind) + 2 * role
 
 
-WITHOUT = 0xA3                          # AND E, in the painting's tables: the kind's outline is left out
+def _parts(bank):
+    """What the hooks' bank shows -> the colours as _own has them, [1: the kind has its outline]"""
+    on = _paint()[1]['p_lined'] - 0x2000
+    return bytes(bank[8192:8192 + len(_own())]), [int(v != WITHOUT) for v in bank[on:on + len(KINDS)]] if _is_painted(bank) else [1] * len(KINDS)
 
 
-def unpainted(code):
-    """A hooks' page without the painting's blocks"""
-    code = bytearray(code)
-    if _is_painted(code):
+WITHOUT = 0xA3                          # AND E, in the painting's table: the kind's outline is left out
+
+
+def unpainted(bank):
+    """The hooks' bank without the painting's blocks and with the build's own colours"""
+    bank = bytearray(bank)
+    if _is_painted(bank):
         blocks, _, links = _paint()
         for a, old, new in links:
-            if code[a:a + len(new)] != new:
+            if bank[a:a + len(new)] != new:
                 raise ValueError('not a painted build of this version')
-            code[a:a + len(old)] = old
+            bank[a:a + len(old)] = old
         for at, block in blocks:
-            code[at:at + len(block)] = bytes(len(block))
-        own, at = _own()
-        code[at:at + 2 * len(KINDS)] = bytes(v for kind in own for v in kind[1])
-    return bytes(code)
+            bank[at:at + len(block)] = bytes(len(block))
+        bank[8192:8192 + len(_own())] = _own()
+    return bytes(bank)
 
 
-def painted(code, rules):
-    """A hooks' page with a paint file's rules on what it shows. All as it is without a paint file: the page without the painting's blocks."""
+def painted(bank, rules):
+    """The hooks' bank with a paint file's rules on what it shows: a colour it names is the kind's in every part. All as it is without a paint file: the
+    bank without the painting's blocks."""
     if any(':' in k for k in rules):
         raise ValueError('figures: a kind\'s pictures are painted together (%s), one picture cannot be' % ', '.join(KINDS))
-    parts, lined = _parts(code)
-    own, inside = _own()
+    table, lined = _parts(bank)
+    out, own = bytearray(unpainted(bank)), _own()
+    out[8192:8192 + len(own)] = table
     for k, kind in enumerate(KINDS):
-        for i, part in enumerate(figpaint.PARTS):
-            n = figpaint.rule_for(rules, kind).get(part)
+        for i, role in enumerate(figpaint.PARTS):
+            n = figpaint.rule_for(rules, kind).get(role)
             if n is None:
                 continue
-            if part == 'outline':
+            if role == 'outline':
                 lined[k] = int(n > 0)
-            parts[k][i] = own[k][n - 1] if 1 <= n <= 3 else PAINTS[n - 4] if n else own[k][i]
-    out = bytearray(unpainted(code))
-    if parts == own and all(lined):
+            for q in range(PARTS):
+                a = _place(q, k, (n or i + 1) - 1) - 8192               # its own colours: as they are in this part
+                out[_place(q, k, i):_place(q, k, i) + 2] = own[a:a + 2] if n <= 3 else PAINTS[n - 4]
+    if out[8192:8192 + len(own)] == own and all(lined):
         return bytes(out)
     blocks, syms, links = _paint()
     for at, block in blocks:
@@ -229,8 +241,6 @@ def painted(code, rules):
         if out[a:a + len(old)] != old:
             raise ValueError('not the hooks\' bytes at %04X' % (a + 0x2000))
         out[a:a + len(new)] = new
-    for i, at in enumerate((syms['p_bodies'] - 0x2000, inside, syms['p_rims'] - 0x2000)):
-        out[at:at + 2 * len(KINDS)] = bytes(v for kind in parts for v in kind[i])
     on = syms['p_lined'] - 0x2000
     out[on:on + len(KINDS)] = bytes(0 if v else WITHOUT for v in lined)
     return bytes(out)
@@ -239,28 +249,27 @@ def painted(code, rules):
 def _hooks_of(nex):
     """-> the bank of a sprite build of this version, painted or not, that has the hooks; ValueError for another file"""
     from . import recolour as rc
-    data, half = rc.banks(nex).get(HOOK_PAGE // 2), hwaddr.BANK_SIZE // 2
+    data = rc.banks(nex).get(HOOK_PAGE // 2)
     if data is None:
         raise ValueError('not a Rastan sprite build')
-    if unpainted(data[:half])[1:] != Patch(rules={}).page[1:]:          # the first byte is the option for the original's colours
+    if unpainted(data)[1:] != Patch(rules={}).bank[1:]:                 # the first byte is the option for the original's colours
         raise ValueError('not this version\'s Rastan sprite build')
     return data
 
 
 def dress_figures(nex, rules):
-    """A paint file's "figures" section on a sprite .nex, over what it shows now. Nothing but the hooks' page changes, which the game never reads."""
+    """A paint file's "figures" section on a sprite .nex, over what it shows now. Nothing but the hooks' bank changes, which the game never reads."""
     from . import recolour as rc
-    data, half = _hooks_of(nex), hwaddr.BANK_SIZE // 2
-    return rc.splice(nex, {HOOK_PAGE // 2: painted(data[:half], rules) + data[half:]})[0]
+    return rc.splice(nex, {HOOK_PAGE // 2: painted(_hooks_of(nex), rules)})[0]
 
 
 def recolour(nex, cmap):
     """The build without paint: the pictures are made in play, so a map holds only the "figures" section (dress_figures)"""
     from . import recolour as rc
-    data, half = _hooks_of(nex), hwaddr.BANK_SIZE // 2
+    data = _hooks_of(nex)
     if cmap:
         raise ValueError('Rastan: only the "figures" section can be painted')
-    new, changed = rc.splice(nex, {HOOK_PAGE // 2: unpainted(data[:half]) + data[half:]})
+    new, changed = rc.splice(nex, {HOOK_PAGE // 2: unpainted(data)})
     return new, {'banks changed': changed}
 
 
@@ -430,12 +439,38 @@ class Template(object):
     def __init__(self, patch, first):
         self.patch, self.first = patch, bytes(first)
         sim = machine(image(patch, first, patch.code), patched=True)
-        self.model = n = Next(sim)
+        self.model = n = Next(sim, colour_page(patch))
         sim.registers[12], sim.registers[24] = SP0, S('screen.clear')
         go(sim, (S('screen.clear') + 3,))
         self.hooks, self.palette, self.window = bytes(sim.memory[0x2000:hwaddr.SCREEN]), dict(n.palette), list(n.window)
         self.left = bytes(sim.memory[hwaddr.SCREEN:])
         self.regs = {k: n.nr.get(k) for k in (0x15, 0x4B, 0x43)}
+        self.palettes = []                      # of each part, as the hooks set them
+        for k in range(PARTS):
+            n.palette = {}
+            sim.memory[S('local.var.part')], sim.memory[SP0 - 2:SP0] = 0x41 + k, [0, 0x5B]
+            sim.registers[12], sim.registers[24] = SP0 - 2, patch.syms['part_colours']
+            n.nextreg(0x50, COLOUR_PAGE)
+            go(sim, (hwaddr.PRINTER_BUFFER,))
+            n.nextreg(0x50, 255)
+            self.palettes.append(n.palette)
+
+
+def colour_page(patch):
+    """{8K page: its bytes}: the page behind the hooks', with the figures' colours by part"""
+    return {COLOUR_PAGE: list(bytes(patch.table).ljust(8192, b'\0'))}
+
+
+def wanted(part, rules={}):
+    """{palette entry: colour, 9 bits} of the sprites in a part (0 to 11), a paint file's rules on the arcade's colours: worked out apart from the hooks' table"""
+    out = {}
+    for k, kind in enumerate(KINDS):
+        r, g, b = arcade(kind, part)
+        own = 0, r << 6 | g << 3 | b, 0
+        for i, role in enumerate(figpaint.PARTS):
+            n = figpaint.rule_for(rules, kind).get(role) or i + 1
+            out[16 * k + 1 + i] = own[n - 1] if n < 4 else PAINTS[n - 4][0] << 1 | PAINTS[n - 4][1]
+    return out
 
 
 def image(patch, memory, hooks):
@@ -450,8 +485,8 @@ def image(patch, memory, hooks):
 def next_from(tpl, memory, registers, rng=None):
     """The patched machine in the recorded state, the set-up long done. rng: which pattern half is on show and how many sprites are."""
     sim = machine(image(tpl.patch, memory, tpl.hooks), registers, patched=True)
-    n = Next(sim)
-    n.palette, n.window = dict(tpl.palette), list(tpl.window)
+    n = Next(sim, colour_page(tpl.patch))
+    n.palette, n.window = dict(tpl.palettes[memory[S('local.var.part')] - 0x41]), list(tpl.window)
     if rng:
         half = rng.choice((0, 64))
         sim.memory[tpl.patch.syms['v_half']], sim.memory[tpl.patch.syms['v_shown']] = half, 64
@@ -740,22 +775,14 @@ def paced(tpl, memory, registers, updates=8):
 
 
 # ---- what the recordings do not reach
-OWN = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (3, 2, 0), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
-           'lizard': (3, 7, 0), 'shield': (6, 4, 6), 'boss': (3, 2, 7), 'item': (7, 0, 4), 'burst': (4, 0, 2), 'own shot': (2, 4, 7), 'shot': (5, 0, 2)}
-
-
 def setup_test(patch, first):
     c, tpl = Counter(), Template(patch, first)
     at = S('start.tail') - hwaddr.SCREEN
     if any(tpl.left[at:at + 168]) or tpl.left[:at] != bytes(image(patch, first, patch.code)[hwaddr.SCREEN:hwaddr.SCREEN + at]):
         c['set-up: memory!'] += 1
-    if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0} or tpl.window != [0, 255, 16, 143]:
+    if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: None} or tpl.window != [0, 255, 16, 143]:
         c['set-up: registers!'] += 1
-    for k, name in enumerate(KINDS if patch.look is None else ()):
-        r, g, b = OWN[name]
-        if [tpl.palette.get(16 * k + i) for i in (1, 2, 3)] != [0, r << 6 | g << 3 | b, None]:
-            c['set-up: colours!'] += 1
-        c['colours'] += 1
+    c.update(palette_test(tpl, 'set-up', figure_rules() if patch.look else {}))
     return c
 
 
@@ -764,19 +791,15 @@ PAINT_TESTS = ({'*': {'outline': 0}},           # every kind without its outline
                 'shield': {'body': 12, 'outline': 15}, 'boss': {'outline': 0}, 'item': {'body': 9, 'inside': 10}, 'burst': {'outline': 3}, 'own shot': {'outline': 0}, 'shot': {'outline': 8}})
 
 
-def palette_test(tpl, rules):
-    """The sprites' colours are the paint file's, and what it does not name the kind's own"""
+def palette_test(tpl, tag, rules={}):
+    """The sprites' colours in every part: the arcade's, a paint file's over them"""
     c = Counter()
-    for k, kind in enumerate(KINDS):
-        own = 0, OWN[kind][0] << 6 | OWN[kind][1] << 3 | OWN[kind][2], 0
-        for i, part in enumerate(figpaint.PARTS):
-            n = figpaint.rule_for(rules, kind).get(part)
-            if n == 0:
-                continue                        # left out: no dot has it
-            want = own[i] if n is None else own[n - 1] if n < 4 else PAINTS[n - 4][0] << 1 | PAINTS[n - 4][1]
-            c['painted: colours'] += 1
-            if tpl.palette.get(16 * k + 1 + i) != want:
-                c['painted: the %s of the %s!' % (part, kind)] += 1
+    for q, got in enumerate(tpl.palettes):
+        want = wanted(q, rules)
+        c['%s: colours by part' % tag] += len(want)
+        for i in sorted(set(want) | set(got)):
+            if want.get(i) != got.get(i):
+                c['%s: the %s in part %s!' % (tag, KINDS[i >> 4], chr(0x41 + q))] += 1
     return c
 
 
@@ -785,7 +808,7 @@ def paint_test(first, states):
     c = Counter()
     for rules in PAINT_TESTS:
         tpl = Template(Patch(rules=rules), first)
-        c.update(palette_test(tpl, rules))
+        c.update(palette_test(tpl, 'painted', rules))
         for i, (memory, registers) in enumerate(states):
             rng = random.Random(2000 + i)
             runs = [update(tpl, memory, registers, i, leaving=3)]
@@ -827,7 +850,7 @@ def load_test(tpl, memory, registers, parts):
         n.pages.update(part_pages(parts))
         m, r = p.memory, p.registers
         m[S('local.var.part')] = 0x41 + k
-        r[12], r[24], r[26] = SP0, S('local.load.call'), 0
+        r[12], r[24], r[26], n.palette = SP0, S('local.load.call'), 0, {}
         was = list(m)
         go(p, (S('local.load.back'), S('local.text.entry'), S('local.keys.wait.any')))
         want = list(was)
@@ -835,6 +858,8 @@ def load_test(tpl, memory, registers, parts):
         c['parts loaded'] += 1
         if r[24] != S('local.load.back') or m[:0x2000] != want[:0x2000] or m[hwaddr.SCREEN:SP0 - 16] != want[hwaddr.SCREEN:SP0 - 16]:
             c['part %s!' % chr(0x41 + k)] += 1
+        if n.palette != wanted(k, figure_rules() if tpl.patch.look else {}):
+            c['part %s: its colours!' % chr(0x41 + k)] += 1
         if n.slots != {0: 255, 1: HOOK_PAGE} or n.nr[7] & 3 or not r[26] or r[12] != SP0:
             c['a part: pages, speed, interrupts or stack!'] += 1
     return c
@@ -877,6 +902,8 @@ def next_game(tpl, memory, registers, parts, start, letter, credits=1):
     c['%s -> part %s' % (chr(0x41 + letter), chr(p.memory[v]))] += 1
     if seen and seen[-1] != fed(parts[p.memory[v] - 0x41]):
         c['the next game: not its part!'] += 1
+    if n.palette != wanted(p.memory[v] - 0x41, figure_rules() if tpl.patch.look else {}):
+        c['the next game: not its part\'s colours!'] += 1
     if any(S('local.load.entry') <= t < BASE for t in texts):
         c['the next game: a text of the loader!'] += 1
     skip = set(SCRATCH) | {x + i for x, _, new in tpl.patch.sites for i in range(len(new))} | set(range(S('local.load.entry'), BASE)) | set(CLICKS) | {a + i for a in TUNE for i in range(3)}
@@ -1048,8 +1075,19 @@ def negative_patches():
     fault('painted: a kind\'s outline not left out', 'p_one', [0xED, 0x31], [0, 0], PAINT_TESTS[1])                                   # ADD HL,A: the hero's for every kind
     fault('painted: the lines of an inky picture taken for its outline', 'p_ink', [0xB3, 0xA1], [0xB2, 0xA1], PAINT_TESTS[1])        # OR E -> OR D
     fault('painted: a small object as any inky picture', 'p_one', [0x20, 0x0C], [0, 0], PAINT_TESTS[1])                               # JR NZ -> none
-    low = _paint()[1]['p_rims'] - _own()[1] - 0x2000 - 2 & 255
-    fault('painted: the outline\'s colour from the next kind', 'p_rim', [0xED, 0x34, low], [0xED, 0x34, low + 2], PAINT_TESTS[1])     # ADD HL,nn
+    fault('the colours not loaded with a part', 'h_load', [0xCD, Patch().syms['part_colours'] & 255], [0x21, Patch().syms['part_colours'] & 255])     # CALL -> LD HL
+    row = 6 * len(KINDS)
+
+    def colours(name, change, rules=None):
+        q = Patch(rules=rules)
+        q.table[:] = change(bytes(q.table))
+        out[name] = q
+    colours('the colours of the part before', lambda t: t[-row:] + t[:-row])
+    colours('the colours of parts D and F changed over', lambda t: t[:3 * row] + t[5 * row:6 * row] + t[4 * row:5 * row] + t[3 * row:4 * row] + t[6 * row:])
+    at = _place(5, KINDS.index('horned'), 1) - 8192
+    colours('the colours: one kind in one part a shade off', lambda t: t[:at] + bytes([t[at] ^ 4]) + t[at + 1:])
+    colours('the colours of the next kind', lambda t: t[6:] + t[:6])
+    colours('painted: body and inside changed over', lambda t: b''.join(t[a + 2:a + 4] + t[a:a + 2] + t[a + 4:a + 6] for a in range(0, len(t), 6)), PAINT_TESTS[1])
     return out
 
 
@@ -1060,9 +1098,9 @@ def negatives(first, states, parts):
         hit = None
         try:
             tpl = Template(q, first)
-            if name.startswith('painted'):
-                hit = next((k for k in palette_test(tpl, PAINT_TESTS[1]) if k.endswith('!')), None)
-            if name.startswith('the next part'):
+            if name.startswith(('painted', 'the colours')):
+                hit = next((k for k in palette_test(tpl, 'planted', PAINT_TESTS[1] if q.look else {}) if k.endswith('!')), None)
+            if name.startswith(('the next part', 'the colours not')):
                 x = Counter()
                 try:
                     x = load_test(tpl, *states[0], parts)

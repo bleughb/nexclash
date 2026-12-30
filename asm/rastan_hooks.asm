@@ -24,6 +24,8 @@
 ; The stack is at the top of memory. R is read by the game for chance only, so the hooks do not keep it.
         DEVICE ZXSPECTRUMNEXT
 PARTS      EQU 32                               ; 8K pages: the twelve parts, two pages each, in banks 16 to 27
+COLOURS    EQU 25                               ; the page with the figures' colours by part
+KINDS      EQU 16
 MAXTILE    EQU 64                               ; sprites: half of the patterns (measured: 52 at most, not one left out)
 RECORDS    EQU 13 + 8                           ; every figure and every object
 REC        EQU 8                                ; kind, column, row, width, height, how, picture
@@ -265,7 +267,7 @@ types:  db K_BOSS                               ; 00 the bosses
         db 0x85                                 ; 06 bat
         db 6,6                                  ; 07 08 wizard
         db 7,0x87                               ; 09 0A horned fighter
-        db K_BOSS                               ; 0B not met
+        db K_WEAPON                             ; 0B its sword: a blade as the hero's
         db 8                                    ; 0C snake
         db 9,9                                  ; 0D 0E lizard man
         db 10,0x8A,0x8A                         ; 0F 10 11 skeleton with a shield, his sword
@@ -1058,6 +1060,8 @@ h_load: SPEED_IN
         ld l,b
         ld bc,PART - 0x2000
         ldir
+        nextreg 0x50,COLOURS
+        call part_colours
         nextreg 0x50,0xFF                       ; the ROM
         SPEED_OUT
         xor a
@@ -1073,6 +1077,32 @@ h_load: SPEED_IN
         ei                                      ; as the loader leaves it
         ret
 PART    EQU 13568                               ; bytes
+
+; part_colours: every kind's black, colour and black again (the painting's outline) as the part just loaded has them; their page is at 0.
+; A, B, C, D, E, H, L lost
+part_colours:
+        ld a,(SITE_LOCAL_VAR_PART)
+        sub 'A'
+        ld d,a
+        ld e,KINDS * 6
+        mul d,e
+        ex de,hl
+        nextreg 0x43,0x20                       ; the sprites' first palette
+        ld a,1
+        ld b,KINDS
+.k:     nextreg 0x40,a
+        ld c,a
+        ld d,6
+.v:     ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        dec d
+        jr nz,.v
+        ld a,c
+        add a,16
+        djnz .k
+        nextreg 0x43,0
+        ret
 
 ; ---- the controls: as the game reads them, and the pad's; its second button jumps. G and H together are nxc's menu, not a step down
 h_keys: call SITE_KEYS_READ
@@ -1232,24 +1262,6 @@ setup:  ld a,1
         dec h
         inc l
         jr nz,.i
-        nextreg 0x43,0x20                       ; the sprites' first palette: black and its colour for every kind
-        ld hl,colours
-        ld a,1
-        ld b,16
-.k:     nextreg 0x40,a
-        nextreg 0x44,0
-        nextreg 0x44,0
-        push af
-        ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-.rim:   pop af
-        add a,16
-        djnz .k
-        nextreg 0x43,0
         ld b,128                                ; no sprite from before
         xor a
 .off:   nextreg 0x34,a
@@ -1264,26 +1276,6 @@ setup:  ld a,1
         nextreg 0x19,143
         nextreg 0x15,1                          ; sprites on, in front, not on the border
         ret
-        MACRO RGB r,g,b
-        db (r) << 5 | (g) << 2 | (b) >> 1, (b) & 1
-        ENDM
-colours:
-        RGB 7,4,2                               ; the hero
-        RGB 2,4,7                               ; his weapon
-        RGB 3,2,0                               ; beast
-        RGB 4,7,4                               ; skeleton with four arms
-        RGB 0,3,6                               ; soldier
-        RGB 4,2,7                               ; bat
-        RGB 0,6,0                               ; wizard
-        RGB 7,3,5                               ; horned fighter
-        RGB 0,4,0                               ; snake
-        RGB 3,7,0                               ; lizard man
-        RGB 6,4,6                               ; skeleton with a shield
-        RGB 3,2,7                               ; bosses
-        RGB 7,0,4                               ; things to pick up
-        RGB 4,0,2                               ; bursts
-        RGB 2,4,7                               ; the hero's shots
-        RGB 5,0,2                               ; the enemies' shots
 hooks_end:
 
 ; ---- variables
@@ -1331,3 +1323,217 @@ page_end:
           ASSERT page_end <= HW_SCREEN
 TAIL      EQU 168                               ; bytes of the start-up code
         SAVEBIN "rastan_hooks.bin", hooks_org, regblock - hooks_org
+
+; ---- the figures' colours by part, in a page of their own (at 0 while a part is loaded): the arcade's, whose rounds have the same enemies in
+; other colours. Parts A and B are its round 1, C and D round 2 and so on. A kind that a round of the arcade does not have: as in its nearest round
+        MACRO K r,g,b                           ; a kind: its black, its colour, the outline's black
+        db 0,0, (r) << 5 | (g) << 2 | (b) >> 1, (b) & 1, 0,0
+        ENDM
+        ORG 0
+part_table:
+        ; part A: hero, weapon, beast, four arms, soldier, bat, wizard, horned, snake, lizard, shield, boss, item, burst, own shot, shot
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 0,5,0
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 6,1,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part B: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 0,5,0
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 6,1,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part C: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 0,5,0
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 0,5,6
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part D: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 0,5,0
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 0,5,6
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part E: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 4,4,4
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 5,0,4
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part F: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 0,4,6
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 4,4,4
+        K 1,4,0
+        K 2,5,0
+        K 7,7,3
+        K 5,0,4
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part G: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 6,0,0
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 6,5,0
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 2,5,3
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part H: the same order
+        K 7,5,4
+        K 7,7,7
+        K 7,3,1
+        K 6,0,0
+        K 2,5,0
+        K 4,3,0
+        K 0,5,4
+        K 6,5,0
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 2,5,3
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part I: the same order
+        K 7,5,4
+        K 7,7,7
+        K 0,5,0
+        K 6,0,0
+        K 6,3,0
+        K 4,3,0
+        K 0,5,4
+        K 4,4,4
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 0,5,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part J: the same order
+        K 7,5,4
+        K 7,7,7
+        K 0,5,0
+        K 6,0,0
+        K 6,3,0
+        K 4,3,0
+        K 0,5,4
+        K 4,4,4
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 0,5,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part K: the same order
+        K 7,5,4
+        K 7,7,7
+        K 0,5,0
+        K 6,0,0
+        K 6,3,0
+        K 4,3,0
+        K 7,3,0
+        K 6,5,0
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 7,2,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+        ; part L: the same order
+        K 7,5,4
+        K 7,7,7
+        K 0,5,0
+        K 6,0,0
+        K 6,3,0
+        K 4,3,0
+        K 7,3,0
+        K 6,5,0
+        K 1,4,0
+        K 6,3,0
+        K 7,7,3
+        K 7,2,0
+        K 7,5,0
+        K 7,3,0
+        K 7,6,0
+        K 7,2,0
+part_table_end:
+        SAVEBIN "rastan_colours.bin", part_table, part_table_end - part_table
