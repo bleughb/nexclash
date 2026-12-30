@@ -200,6 +200,22 @@
    "note": "the way into the menu: CALL 0x81CB. Patched: CALL stub"
   },
   {
+   "name": "local.clip.set",
+   "addr": "0xD715",
+   "bytes": "c5e53a63d74f8781",
+   "mask": "ffffffffffffffff",
+   "note": "the cut drawer's way in: it sets its jumps from the width",
+   "bank": 0
+  },
+  {
+   "name": "local.own.pose",
+   "addr": "0xC509",
+   "bytes": "3263c44f878721f9",
+   "mask": "ffffffffffffffff",
+   "note": "A = the heading the player's vehicle is drawn with",
+   "bank": 0
+  },
+  {
    "name": "local.draw.out",
    "addr": "0xC605",
    "bytes": "d9c9ed7329c6f9e1",
@@ -290,6 +306,14 @@
    "note": "the road is drawn"
   },
   {
+   "name": "local.stage.opening",
+   "addr": "0xDC10",
+   "bytes": "2108eb22f0e77d32",
+   "mask": "ffffffffffffffff",
+   "note": "the first view of a stage is drawn, before the race loop",
+   "bank": 0
+  },
+  {
    "name": "local.view.shown",
    "addr": "0xB990",
    "bytes": "cd8c81cd7964cd45",
@@ -304,6 +328,36 @@
    "note": "the edge pictures of a road line, left; right 64 bytes behind",
    "kind": "data",
    "bank": 0
+  },
+  {
+   "name": "local.smoke.time",
+   "kind": "value",
+   "value": "0xE7EE",
+   "note": "0x3C and more: smoke; live data, nothing compared"
+  },
+  {
+   "name": "local.own.pictures",
+   "kind": "value",
+   "value": "0xA8F9",
+   "note": "the table of the player's vehicle and its pictures behind it: what the extra stage changes; live data, nothing compared"
+  },
+  {
+   "name": "local.own.heads",
+   "kind": "value",
+   "value": "0x6851",
+   "note": "the chosen driver's heads; live data, nothing compared"
+  },
+  {
+   "name": "local.extra.stage",
+   "kind": "value",
+   "value": "0xE432",
+   "note": "1 or 2 in the extra stage; live data, nothing compared"
+  },
+  {
+   "name": "local.view.stack",
+   "kind": "value",
+   "value": "0xBE8E",
+   "note": "inside the filler of the view: where it keeps SP; written before every read"
   },
   {
    "name": "local.stub",

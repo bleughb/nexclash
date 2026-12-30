@@ -40,6 +40,8 @@
    "s_fast": "0x5F40",
    "s_fill": "0x5F5A",
    "s_slow": "0x5F4F",
+   "s_spd1": "0x5F61",
+   "s_spd2": "0x5F6E",
    "sites": "0x0AD0",
    "smoketab": "0x0C99",
    "thunks": "0x0B48",
