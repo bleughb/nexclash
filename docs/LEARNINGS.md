@@ -688,14 +688,14 @@ Grouped by question; add a new lesson to its group.
 - SkoolKit `Snapshot.get(...).memory[0:0x4000]` is ZEROS for .z80: take ROM bytes from
   `skoolkit.ROM48` (a Dizzy V slot-1 page built from it: blank font, empty dialogue boxes on
   hardware). Verify the page against ROM48 at every ROM byte the game reads.
-- SkoolKit's Simulator drops writes below 0x4000; a slot-0/1 RAM page takes them (dizzy6.
-  _rw_simulator(), in verifiers too: Rick Dangerous 2's hook never returned).
+- SkoolKit's Simulator drops writes below 0x4000; a slot-0/1 RAM page takes them (`nexclash.sk.
+  rw_simulator()`, in verifiers too: Rick Dangerous 2's hook never returned).
   Store-opcode wrappers must cover every form hooks use (Jack the Nipper II: CALL cc missed).
 - SkoolKit snap.ram() is a 48K view even for 128K; snap.ram(-1) is all 8 banks (0x20000 bytes,
   banks 0-7). Test snap.machine or len(snap.ram(-1)).
 - 128K Python-sim hooks: in a Simulator subclass set memory.__class__ to a pagingtracer.Memory
   subclass; wrap opcode-table entries for exec hooks; set rzxplay.Simulator, CSimulator=None.
-- Boot simulation needs writes below 0x4000 (alt ROM write mode): dizzy6._rw_simulator();
+- Boot simulation needs writes below 0x4000 (alt ROM write mode): `sk.rw_simulator()`;
   NEXTREG via after_ED[0x91/0x92], ports via the tracer.
 - Hand-assembled hooks: cross-check against sjasmplus (caught a JR out of range).
   sjasmplus: use the bundled, pinned one via `tools/asm2profile.py` (never build or download
@@ -979,7 +979,7 @@ Grouped by question; add a new lesson to its group.
 - Profile a slow run before redesigning it (`python -m cProfile -s tottime nexclash.py auto ...
   --quick 300`). 2026-10-20: two thirds of Lode Runner's and Jetpac's verify time was BUILDING
   SkoolKit simulators (~3 ms each), and Target Renegade compiled the patched simulator module twice
-  per call (`_rw_simulator()`). Fixes: the class built once per process, per-event simulators from
+  per call (`sk.rw_simulator()`). Fixes: the class built once per process, per-event simulators from
   nexclash/simpool.py (3-4x faster; a flat 64K buffer needs copy=True or each call builds one: La
   Abadia 10x), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
   dozen). Check a speed-up with one quick run before and after: reports equal bar elapsed times.

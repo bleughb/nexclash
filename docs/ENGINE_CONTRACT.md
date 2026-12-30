@@ -59,7 +59,7 @@ player's copy; no .nex or patch carries them (`python -m nexclash.derived`).
 - Layer 2 write-mapped, interrupts on: what an interrupt writes (stack, variables) is at 0x4000 or above.
 - `HLIB_R_ISR`: the address the interrupt vector gives, not a routine inside it.
 - A mask's own light rim is outline entries, not body.
-- Stack bytes below the END SP are dead: never compared.
+- Stack bytes below the END SP: never compared.
 - Lines given back by a fixed cut: less the hook's own entry lines.
 
 ## Hook library (new engines; old ones keep theirs)
@@ -68,7 +68,7 @@ asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLI
 ENGINE_TEMPLATES.
 
 ## Verify loop
-At each site run original and patched code from a copy to return (`simpool.machine`),
+At each site run original and patched code to return (`simpool.machine`, `sk.rw_simulator()`),
 compare memory, sprite pixels; 5 failures a key. At EVERY hook exit compare `hooklib.CMP_R`; a register left out: the notes
 name the address that overwrites it (tools/deadcheck.py). Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against its count, SEQUELS). Z80N: verifiers use `z80n.install(sim, nextreg)`.
