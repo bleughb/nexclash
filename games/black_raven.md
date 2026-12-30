@@ -9,7 +9,7 @@ Stage: built. 31,000 frames of the recording with no difference, unit cases, pla
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
 - Controls: Q up, A down, O left, P right, SPACE, M or B fire (read from the code: the key table at 0x409F that 0x405F reads at the start; no person confirmed them). The same routine reads a Kempston joystick (port 0x1F) instead when 0x79B1 is set, and 0x42B1 a Kempston mouse when 0x79B2 is set; both bytes are 0 at the start.
 - Pace start: 100-105:1
-- Pace keys: O, P, A
+- Pace keys: O, P
 - Pace pass: 0x6E47
 - Play state: frame 5000: start 0x501F: every level is loaded from disk 2, which the start snapshot does not hold
 - The level's main loop begins at 0x6E47, one picture a pass. No key reaches it from the menu without disk 2: in the simulator SPACE, 1, 1 lead to the box that asks for disk 2 and its drive, and no level comes. The start-up is judged by 0x501F, the figure plotter of the menu's own battle (about once a frame there; the menu's whole picture, 0x693C, comes every 8.1 frames, just too rare for that test). Key 1 does nothing on the menu.
@@ -48,7 +48,7 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - Player colour: none: no one player figure but an army; each side has a colour by the unit's type (IX+4), not by who plays it
 - Chosen: none: no card was applied as a recipe; own design
 - Blitter evaluation: not used: patterns are made at the start; a picture uploads 0 to 86 of them, 610 T each
-- Figure outline: shape: the art's own ring of field colour, one dot; it takes the level's field colour (0x79D6) unless it is painted; the option leaves it out
+- Figure outline: shape: the art's own ring of field colour, one dot; it takes the field's colour from the screen (a cell no box covers) unless it is painted; the option leaves it out
 - Figure colours: 16 palette entries a kind: 1 line, 2 fill, 3 ring, 4-15 free for painting
 - Figure plotters: 0x54EB-0x55A4, 0x501F-0x53B0: the units' entry and the dot code write the buffer 0xA000 (0x4DAD copies it to the screen); by 0x501F the arrow is written straight to the screen at 0xC000 too
 - Drawn over figures: 0x61B9-0x61EF: fog tiles, by the map's bit 7: the patterns are cut there
@@ -95,6 +95,7 @@ All registers with R, I, IFF, the banks, slots and speed are compared at the end
 - 2026-12-30: figures, checks, options; menu, level, boxes and scrolling looked at on two emulators; on one a level begun, saved, and restored after a restart (about 10 seconds, as the plain build).
 
 ## Lessons
+- [local: at the look before the upload; cost 1 rebuild; green rings in the menu's yellow battle] failed: the ring's colour came from the level's own note, which the menu leaves at another level's, and the verify never compared it; worked: read from the screen, and the verify compares it with the cells of the view.
 - [local: at the start-up; cost 2 runs; the shared picture maker needs 3.65 s for 631 pictures] worked: a maker of its own that takes eight dots at a time: 1.2 s, no recipe in the build.
 - [local: at the first emulator run; cost 2 runs; the menu waits with interrupts off] failed: a list shown by the interrupt never came; worked: the hook asks LD A,I and shows it itself.
 - [local: at the scrolling; cost 2 runs; a move right behind the frame interrupt] failed: upwards, one line at the top was late; worked: the move starts when the beam leaves the view.

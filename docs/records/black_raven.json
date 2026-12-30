@@ -80,15 +80,15 @@
   },
   "sprites": {
    "file": "black_raven_sprites.nex",
-   "md5": "17bf062b28375dd29c0c11f64b6b3081"
+   "md5": "1f5f9d9509a75efe859d4f1ee1e978fa"
   },
   "nooutline": {
    "file": "black_raven_nooutline.nex",
-   "md5": "87cf4f5122990732f3050e5df1e8f1cb"
+   "md5": "531ecb7ecee9dfba3c5ffe8e1402af5c"
   },
   "faster": {
    "file": "black_raven_faster.nex",
-   "md5": "c01c7beb864e9b7dadb4bd1c85b5d8bd"
+   "md5": "1ae4d4b6861a9dd6a365210d7c625468"
   }
  },
  "repro": [],
@@ -125,9 +125,9 @@
  "built_from": {
   "sources": "35e740934ad646c6",
   "outputs": {
-   "sprites": "17bf062b28375dd29c0c11f64b6b3081",
-   "nooutline": "87cf4f5122990732f3050e5df1e8f1cb",
-   "faster": "c01c7beb864e9b7dadb4bd1c85b5d8bd"
+   "sprites": "1f5f9d9509a75efe859d4f1ee1e978fa",
+   "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+   "faster": "1ae4d4b6861a9dd6a365210d7c625468"
   }
  },
  "verified": {

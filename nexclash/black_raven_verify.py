@@ -34,11 +34,20 @@ class Next(bankednext.BankedNext):
         rom = bytes(patch.altrom_low[1]) + bytes(patch.page)
         bankednext.BankedNext.__init__(self, pages, (rom, rom), t_line=LINE_T, lines=LINES, fast=fast)
         self.patch, self.y, self.begun, self.sent = patch, patch.syms, None, {}
+        self.chosen, self.entry, self.colour = 0, 0, {}                                             # the sprites' colours the hooks write
         for i, (_r, first) in enumerate(B.cells_of(patch.runs)[:1]):                               # the arrow's patterns, as the start leaves them
             for k, c in enumerate(first):
                 self.pattern[(125 + k) * 128:(126 + k) * 128] = self.pages[B.PG_PIC + c // 64][c % 64 * 128:c % 64 * 128 + 128]        # not-address: patterns
 
     def nextreg(self, reg, v):
+        if reg == 0x43:
+            self.chosen = v >> 4 & 7                                                                # not-address: 2: the sprites' first palette
+        elif reg == 0x40:
+            self.entry = v
+        elif reg == 0x41:
+            if self.chosen == 2:                                                                    # not-address: the same
+                self.colour[self.entry] = v
+            self.entry = self.entry + 1 & 255
         if 0x75 <= reg <= 0x79:                                                                     # the same as 0x35-0x39, then the next sprite
             self._attr(self.aidx, reg - 0x75, v)
             self.aidx = self.aidx + 1 & 127
@@ -292,6 +301,13 @@ class Check:
         if not self.patch.outline:                                                                  # the option: the ring's dots show the scenery
             near = np.lib.stride_tricks.sliding_window_view(np.pad(own > 0, 3), (7, 7)).any((2, 3))         # not-address: three dots round
             wrong &= ~(near & (want == 0))
+        if name == 'picture' and self.patch.outline and (own == B.RING).any() | (own == 16 + B.RING).any():     # not-address: colours of a kind
+            cells = q.mem[7 * 0x4000 + 0x1800:7 * 0x4000 + 0x1B00].reshape(24, 32)[:, :24]            # not-address: the screen's bank, its cells, the view
+            paper = int(np.bincount(cells.reshape(-1) >> 3 & 7).argmax())                           # not-address: bits of an attribute
+            field = (0xE0 if paper & 2 else 0) | (0x1C if paper & 4 else 0) | (3 if paper & 1 else 0)     # not-address: RRRGGGBB
+            self.c['rings compared with the field'] += 1
+            if any(n.colour.get(16 * k + B.RING) != field for k in range(5)):                # not-address: the same; kinds with a ring
+                self.fail('the ring has not the colour of the field', frame, (hex(field), {k: hex(v) for k, v in n.colour.items()}))
         self.view = want, own, first & ~wrong
         if clear is not None:
             figure = (own > 0) & (own < 16 * B.KINDS.index('arrow'))                                # not-address: colours of a kind
@@ -571,6 +587,7 @@ NEGATIVES = {'the list of figures is never emptied': dict(unhook=('w_list',)),
              'a scroll step to the side leaves the figures': dict(unhook=('w_side',)),
              'the end of a scroll step leaves the speed': dict(unhook=('w_end',)),
              'the game goes on at 28 MHz': dict(poke={'slots_speed.neg_speed': bytes(3)}),
+             'the ring never gets the colour of the field': dict(poke={'ground.neg_ring': b'\xC9'}),
              'nothing covers a figure': dict(poke={'covered.neg_cover': bytes(1)})}
 
 

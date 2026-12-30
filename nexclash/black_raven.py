@@ -197,6 +197,21 @@ def picture(banks, r, i):
     return np.where(clear, np.where(near, RING, FILL), np.where((ink | mask) == 1, LINE, 0)).astype(np.uint8)
 
 
+def look_pictures(snapshot):
+    """For the look check: every picture as the game holds it -> [(name, ink, body, line, mask)], sets of pixels. The ring round a figure is
+    the artist's own, corners too: the game's mask holds it."""
+    from skoolkit.snapshot import Snapshot
+    ram, out = Snapshot.get(snapshot).ram(-1), []
+    banks = [bytes(ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)]                   # not-address: banks
+    pick = lambda m: frozenset((int(x), int(y)) for y, x in zip(*m.nonzero()))       # noqa: E731
+    for r in pictures(banks[5]):
+        for i in range(r.n):
+            d = picture(banks, r, i)
+            ink = pick(d == LINE)
+            out.append(('%s:%X:%d' % (KINDS[r.kind], r.a + i * r.step, r.turned), ink, pick((d == LINE) | (d == FILL)), ink, pick(d != 0)))
+    return out
+
+
 def ready(banks, runs, outline=True):
     """{bank: bytes}: every picture as 16 x 16 patterns of 4 bits, made on the PC: what the start-up's maker (asm `make`) must give"""
     import numpy as np

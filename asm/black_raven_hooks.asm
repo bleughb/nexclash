@@ -1509,18 +1509,17 @@ cut:    call source
         ret
 
 ; the ring round the figures has the colour of the field, which the level brings
-ground: ld a,(SITE_LOCAL_OWN_COLOURS)
-        or a
-        ld a,0x30               ; not-address: an attribute
-        jr z,.is
-        ld a,(SITE_LOCAL_FIELD_COLOUR)
-.is:    rrca
+; (read from a cell of the view that no box covers: the menu's battle is yellow whatever level the game has noted)
+ground: nextreg 0x57,P_SCREEN
+        ld a,(0xFA65)           ; not-address: slot 7: row 19, column 5 of the screen's cells
+        nextreg 0x57,P_TAB
+        rrca
         rrca
         rrca
         and 7
         ld hl,v_ground
         cp (hl)
-        ret z
+.neg_ring: ret z
         ld (hl),a
         ld hl,t_paper
         add a,l
