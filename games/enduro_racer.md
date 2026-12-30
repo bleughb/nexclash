@@ -2,14 +2,15 @@
 
 The view is composed in a back buffer, black on the colour of the sky or the ground, and copied to the screen 5 to 6 times a second. Every
 picture is ORed in: nothing covers anything, and a black rider in front of a black mountain is gone. The build draws the riders, the vehicles, the
-player and his dust as hardware sprites in colours of their own, behind what is nearer. Everything else is the game's own, its pace too.
+player and the player's dust as hardware sprites. Every line of the patch starts off, and the picture is then the original's, dot for dot, in its one
+colour. "Enhanced colours" gives the sprites colours of their own, behind what is nearer. Everything else is the game's own, its pace too.
 
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## New features
 - New feature: A pad works from the title on, whichever controls are chosen
-- New feature: Riders stand out from the mountains
-- New feature: Nearer trees and rocks cover the riders
+- New feature: Enhanced colours: riders stand out from the mountains
+- New feature: Enhanced colours: nearer trees and rocks cover the riders
 
 ## Next session
 Stage: built and verified against the recording; the patch packed. Inputs: enduro_racer.z80 (the state after the tape), enduro_racer.rzx (23,209 frames).
@@ -30,8 +31,11 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 ## Observations (basis; scope: this recording)
 - observed: plots by caller in the replay: 0x9615 (calls at 0x96F9, 0x96FE) riders and vehicles 4,323; 0x9FBE (jumps at 0xA094, 0xA097) the player 2,559; 0xA09A, 0xA0AE (jump at
   0xA0F0) his dust 778; 0x9F18 (jump at 0x9FBC) scenery 22,814.
-- observed: one scale of distance for all: (IY+4) of a rider, A at 0x9F18 for scenery, (0x9137) for the player; small is near. Scenery nearer than a figure
-  has dots over it in 318 plots of riders, 64 of the player, 12 of dust.
+- observed: one scale of distance for riders and scenery: (IY+4) of a rider, A at 0x9F18 for scenery; small is near. The road's list (0x5B00) says which distance
+  a row of the screen shows, and feet stand on the row of their distance, 3 rows more or less; on a flat road row 190 at 0, 178 at 3, 166 at 7, 159 at 10.
+- observed: (0x9137) is the player's speed, 0 to 10: how far the player comes in an update. 0xA341 moves the road by four times it, 0xA85B compares it with a rider's
+  distance (+4 of its record) to see whom the player reaches. The player has no distance of their own: always 0, the nearest thing there is, and the dust with them.
+  An earlier version of this line called it the player's distance, and the build drew the player behind nearer riders and scenery by it.
 - observed: 0x98F5 copies the buffer (0xEB00-0xFDFF) to the screen, called at 0xA948 only; 0x9E7B puts the sky, mountains and ground back in it.
 - observed: at a lap's end 0xA91C and 0xA928 print a text into the buffer over the figures, whole characters.
 - observed: an update takes 5 to 21 frames, 8.3 on average. The plotter and the copier read the table of the rows at 0xFE00 through SP with interrupts on; the
@@ -46,6 +50,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - The hooks' page (24) is at 0x2000 throughout; pages 25 to 28: the shapes, two empty buffers, the figures' store. The shapes (a figure's outside filled in) are worked out at the
   start from the player's own copy; no picture is in the engine.
 - See-through effect: yes: the original shows the scenery through its riders. The build does not: a figure's body is black inside its lines.
+- Who covers whom: by distance, the larger behind; the player at 0, and of things at 0 the player last (their dust after them, as the game draws it): nothing
+  covers the player, in the air neither.
 - Player colour: chosen ink 2, bright 1: red shows against every sky and ground of the five stages; the other riders bright magenta, the vehicles bright blue, dust white, as
   sprites have to be told from black mountains and from each other. The distances in colour to the nearest landscape: 98.8, 130.4, 137.6; white 50.9.
 - Player figure: not told: ten pictures at 0x9127, drawn by 0x9FBE.
@@ -60,8 +66,22 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Figure mask: none.
 - Blitter evaluation: not used because the hooks have 75,000 T of an update to spare (median) at 28 MHz without it, and need no second path for older cores.
 
+## Painted scenery (asm/enduro_racer_painted.asm, nexclash/enduro_racer_painted.py and _check.py)
+- With "Painted scenery" on, every picture of the race is drawn in 256 colours on Layer 2 from the pack beside the patch, by the values the game itself works out: the sky and its turn,
+  the road's rows, the marks on the ground, every picture of 0x8F53 and 0x8F29 with its place, size and distance. The panel and the texts are sprites. Off, or without the pack: the build above.
+- The game goes on drawing its own picture below: its memory and registers are the original's after every update. The new view shows when its copy is on the screen.
+- The panel's digits are read back from the game's own screen once an update, by its two fonts: a digit that was printed by any other way, or before the menu in play, cannot stay old.
+- Large pictures stand at the exact x: the game puts what it shifts by whole bytes up to 7 dots to the left. Its own places and collisions are untouched.
+- The road against the game's own dots, stages 1 to 4: 99,423 rows, 309 differ, for four reasons, all the game's:
+  1. 204 rows of updates 2, 6 and 10 (the countdown at 13, 9 and 5): the game does not clear its buffer there and draws over the picture before.
+  2. 87 rows: the sum of the road's middle and half its width runs over one byte (256 to 383), and the game leaves the edge out.
+  3. 17 rows: the road's middle is outside the screen and the game's kerb is on the other side of the edge.
+  4. 1 row: no right kerb where the edge is left of the middle of the screen, in a row of a run.
+  Stage 5 has no edges in the original: the sand and the sea are painted by the road's list.
+- Pace in OverSpec against the original, in each stage from the same moments: 1.000, 1.002, 1.000, 1.001, 0.995; the finish scene 0.980.
+
 ## Approved defaults
-- Pace: the original's. Colours: on, with the original's black see-through figures as the other choice of the menu's line.
+- Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
 - Controls: the game's keys and its key menu; a pad (port 0x1F) always works beside them, its Start pauses. G and H together are not the pause (H), so the menu in play opens.
 - Sound: as on a 48K, the beeper alone. The game sets the AY chip's volumes with the beeper too (0x6432, 0xA15D, 0xACD6) and leaves channel C on one note: nothing to hear on a 48K, a steady
   whistle on a Next. Those volumes are 0. "AY sound" gives them back and sets 0x7C2F to 0: tunes, engine and crashes by the AY chip, as on a 128K, without the beeper's timed loop: a fifth more pictures a second, the original's
@@ -98,9 +118,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 
 ## Hardware checklist
 Build: the patch from the NexClash menu.
-1. The riders, vehicles and the player in their colours, in front of the mountains and behind nearer trees and rocks, in all five stages.
+1. Enhanced colours on: the riders, vehicles and the player in their colours, in front of the mountains and behind nearer trees and rocks, in all five stages; nothing in front of the player.
 2. The engine's sound and the tunes as in the original; the pace as in the original.
-3. Enhanced colours off: black figures as in the original.
+3. The menu untouched: one colour, black figures, as in the original.
 4. The end of play and the record table: no figure left over them.
 5. G+H in play, each line on and off; the game goes on where it was. H alone pauses, R alone leaves the game, as in the original.
 6. A Kempston pad, chosen in the game's menu: all of the game.

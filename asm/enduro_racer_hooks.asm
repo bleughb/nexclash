@@ -49,7 +49,6 @@ PLOT29     EQU SITE_LOCAL_PLOTTER_BYTES
 MIRROR     EQU SITE_LOCAL_MIRROR_ENTRY
 COPIED     EQU SITE_LOCAL_PICTURE_COPY          ; DE for a picture that was turned
 ROWS       EQU SITE_LOCAL_ROWS_TABLE
-PL_DIST    EQU SITE_LOCAL_VAR_PLAYER_DISTANCE
 WINDOW     EQU 0x2000                           ; 0xE000 seen at 0xC000: this much lower
 
         INCLUDE "lib/hlib_speed.asm"
@@ -95,9 +94,8 @@ h_player:
         push af
         pop hl
         ld (s_af),hl
-        ld a,(PL_DIST)
+        xor a                                   ; 0 the player, and nothing is nearer: at distance 0, behind it what the game drew there before
         ld (s_dist),a
-        xor a                                   ; 0 the player
         jr figure
 h_x53:  ld (s_hl),hl
         ld hl,PLOT53
@@ -105,7 +103,7 @@ h_x53:  ld (s_hl),hl
         push af
         pop hl
         ld (s_af),hl
-        ld a,(PL_DIST)
+        xor a                                   ; the player's
         ld (s_dist),a
         ld a,3                                  ; 3 his dust
 figure: ld (f_kind),a

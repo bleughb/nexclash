@@ -31,6 +31,7 @@ CMP = tuple(hooklib.CMP)                # every register but R (one LD A,R at AD
 DECISIONS = {'figures': 'player bright red, other riders bright magenta, vehicles bright blue, dust grey; their lines in the colour, the body black',
              'scenery': 'the original', 'depth': 'nearer scenery covers a figure, by the distances the game keeps',
              'pace': 'the original\'s: the time its plots take is waited out', 'outline': 'none'}
+COLOUR_LINE = 'Enhanced colours'        # the menu's line: the build without "Original colours"; off at the start, as every line
 OPTIONS = {'Original colours': (('opt_colour', 1, 0),),         # a byte of the hooks' page, or of the game
            'AY sound': (('local.var.ay', 0xFF, 0),)}
 # With the beeper the game still sets the AY chip's volumes, a note never changed on channel C: nothing to hear on a 48K, which has no AY, but a
@@ -93,6 +94,7 @@ class Patch(object):
     def __init__(self, options=(), profile=None, rules=None, pack=None):
         """pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings"""
         hooks = (profile or load_profile())['hooks']
+        self.colour = 'Original colours' not in options
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
         for o in options:
@@ -431,6 +433,9 @@ class Template(object):
         self.left = bytes(sim.memory[0x4000:0x10000])
         self.regs = {k: n.nr.get(k) for k in (0x15, 0x4B, 0x43)}
 
+    def next(self, memory, registers, rng=None):
+        return next_from(self, memory, registers, rng)
+
 
 def blank_pages():
     return {p: [0xA5] * 8192 for p in (SHAPE6, INK7, SHAPE7, STORE6)}
@@ -506,7 +511,7 @@ class Plots(object):
             kind, a, w, h = 3, r[4] << 8 | r[5], r[0], r[2]
         else:
             kind, a, w, h = (1 + (m[iy] & 1) if who == 'r' else 0), m[ix + 3] | m[ix + 4] << 8, m[ix + 2] & 127, m[ix + 1] & 127
-        dist = m[iy + 4] if who == 'r' else m[S('local.var.player.distance')]
+        dist = m[iy + 4] if who == 'r' else 0         # the player's own things: nothing is nearer
         body = filled(self.first[a:a + w * h], w)
         self.figures.append((dist, kind, alone(self.sim, entry), alone(self.sim, entry, (a, body))))
 
@@ -638,6 +643,18 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
                         c['outline dots cut off'] += 1
                         g[x] = w
             got = {y: v for y, v in got.items() if any(v)}
+    if not colour:                      # one colour, as at the start of the patch: ULA and sprites together are the original's picture
+        off = 0
+        for y in range(192):
+            at = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+            shown = int.from_bytes(bytes(b[at:at + 32]), 'big')
+            for x, v in enumerate(got.get(y, ())):
+                shown |= (v & 15 == 1) << (255 - x)
+            off += (shown ^ int.from_bytes(bytes(a[at:at + 32]), 'big')).bit_count()
+        c['dots of the picture against the original\'s'] += 256 * 192
+        c['dots of the picture unlike the original\'s'] += off
+        if off:
+            c['%s: the picture is not the original\'s!' % tag] += 1
     if want != got:
         c['%s: sprites!' % tag] += 1
         c['%s: sprite dots off' % tag] += sum(x != y for r in set(want) | set(got) for x, y in zip(want.get(r, [0] * 256), got.get(r, [0] * 256)))
@@ -857,7 +874,7 @@ def keys_test(tpl, memory, registers):
     calls = [x for x in SITES if x[2] == 'h_keys']
     held = [()] + [((r, b),) for r in rows for b in range(5)] + [(Keys.G, Keys.H), (Keys.G, Keys.H, Keys.Q)]
     for name, _, _ in calls:
-        o, (p, n) = machine(memory, registers), next_from(tpl, memory, registers)
+        o, (p, n) = machine(memory, registers), tpl.next(memory, registers)
         for keys, pad in [(k, 0) for k in held] + [(k, 1 << b) for k in ((), held[1], held[-1]) for b in range(8)] + [((), 0x15)]:
             for m in (o, p):
                 m.set_tracer(Keys(keys, pad if m is p else 0))
@@ -889,7 +906,7 @@ def keys_test(tpl, memory, registers):
         if want is None:
             want = looks(machine(memory, registers), script)
         c['pauses'] += 1
-        if looks(next_from(tpl, memory, registers)[0], script) != want:
+        if looks(tpl.next(memory, registers)[0], script) != want:
             c['the pause!'] += 1
     return c
 
@@ -906,17 +923,17 @@ def quiet(out):
     return res
 
 
-def sound_test(patch, first, memory, registers, interrupts=24):
+def sound_test(patch, first, memory, registers, interrupts=24, template=None, beeper=None):
     """The game's interrupt routine while the game runs and while a hook does, the two tunes from their start, and a crash to its end. "AY sound": the same
     values to the same ports as the original on a 128K; without it as on a 48K, and nothing to hear from the AY chip."""
     c = Counter()
     for options, ay in (((), 0xFF), (('AY sound',), 0)):
-        tpl, name = Template(Patch(options), first), 'AY' if options else 'beeper'
+        tpl, name = template(options) if template else Template(Patch(options), first), 'AY' if options else 'beeper'
         for tune in (None, 1, 2):
             m, r = list(memory), list(registers)
             if tune:
                 m[S('local.var.tune.on')], m[S('local.var.tune.go')], m[S('local.var.over')] = 0, 1, tune
-            o, (p, n) = machine(m, r), next_from(tpl, m, r)
+            o, (p, n) = machine(m, r), tpl.next(m, r)
             o.memory[S('local.var.ay')] = ay
             for k in range(interrupts + 24):
                 sent = []
@@ -945,7 +962,7 @@ def sound_test(patch, first, memory, registers, interrupts=24):
                     c['sound, %s: not the same!' % name] += 1
         m = list(memory)
         m[S('local.var.ay')] = ay
-        x = beeper_test(tpl, memory, registers, ay, original=bytes(m))
+        x = (beeper or beeper_test)(tpl, memory, registers, ay, original=bytes(m))
         c.update({'sound by the %s, %s' % (name, k): v for k, v in x.items() if k.endswith('!')})
     return c
 
@@ -1066,7 +1083,7 @@ def negatives(first, states):
                 hit = next((k for k in x if k.endswith('!')), None)
                 if hit:
                     break
-        except ValueError as e:
+        except (ValueError, low_z80n().Z80NError) as e:
             hit = str(e)
         out[name] = hit
     return out
@@ -1078,9 +1095,9 @@ def _slice(work):
     tpl, out, lates, where, kinds = Template(patch, first), Counter(), [], [], []
     for frame, memory, registers in states:
         try:
-            c = update(tpl, memory, registers, seed=frame)
+            c = update(tpl, memory, registers, seed=frame, colour=patch.colour)
             lates.append(c.late)
-        except ValueError as e:
+        except (ValueError, low_z80n().Z80NError) as e:
             c = Counter({'%s!' % e: 1})
         out.update({k: v for k, v in c.items() if k not in ('worst', 'T off, most')})
         where += [(frame, k) for k in c if k.endswith('!')]
@@ -1091,8 +1108,8 @@ def _slice(work):
 JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
 
 
-def recorded(rzx_path, stop=None, each=1, part=(0, 1)):
-    """The states at the first plot of every update (`each`-th one) of the recording's updates in this part. -> first memory, states, frames, lost"""
+def recorded(rzx_path, stop=None, each=1, part=(0, 1), where=RIDERS):
+    """The states at the first plot (or `where`) of every update (`each`-th one) of the recording's updates in this part. -> first memory, states, frames, lost"""
     from . import rzx
     first, states, frame, seen = [], [], [0], [0]
 
@@ -1106,7 +1123,7 @@ def recorded(rzx_path, stop=None, each=1, part=(0, 1)):
 
     def end(sim):
         frame[0] += 1
-    frames, lost = rzx.trace(str(rzx_path), [RIDERS], at, stop, on_frame_end=end)
+    frames, lost = rzx.trace(str(rzx_path), [where], at, stop, on_frame_end=end)
     return first[0], states, frames, lost
 
 
@@ -1153,6 +1170,13 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
         count['pace: most early'], count['pace: most late']))
     for k in bad[:12]:
         say('  %s %d: frames %s' % (k, count[k], examples.get(k, [])[:8]))
+    plain, where, _ = verify(Patch(('Original colours',)), rzx_path, quick, each=each, part=part)
+    wrong = [k for k in plain if k.endswith('!')]
+    say('One colour: %s ("Enhanced colours" off, as the patch starts: %d updates; %d dots of the picture, ULA and sprites together, unlike the original\'s of %d)' % (
+        'OK' if not wrong else 'FAILED', plain['updates'], plain['dots of the picture unlike the original\'s'], plain['dots of the picture against the original\'s']))
+    for k in wrong[:12]:
+        say('  %s %d: frames %s' % (k, plain[k], where.get(k, [])[:8]))
+    bad += wrong
     first = recorded(rzx_path, 700)[0]
     use = states
     units = unit_tests(Patch(), first, use)
@@ -1223,11 +1247,13 @@ def auto(a, z80, name, out, say):
         ok &= booted and changed == want
         say('Option    : "%s": the build with %d byte(s) changed%s' % ('", "'.join(lines), changed, '' if changed == want else ', NOT %d' % want))
         made[tuple(lines)] = dict(default=os.path.basename(path), loading=None)
-    sets = {black: made[black, ]}
-    toggles = {ay: dict(made[ay, ], logic=False, what='the tunes, the engine and the crashes by the AY chip, as on a 128K, where the game also runs a little faster', colours={black: made[ay, black]})}
+    # every line of the menu starts off: the build in the original's one colour is the default, the coloured one the set behind "Enhanced colours"
+    coloured = dict(default=os.path.basename(at + '_sprites.nex'), loading=None)
+    sets = {COLOUR_LINE: coloured}
+    toggles = {ay: dict(made[ay, black], logic=False, what='the tunes, the engine and the crashes by the AY chip, as on a 128K, where the game also runs a little faster', colours={COLOUR_LINE: made[ay, ]})}
     if pack:
         from . import enduro_racer_painted_check as ck, nxb
-        line, path = ck.Painted(pack=bank), at + '_painted.nex'
+        line, path = ck.Painted((black,), pack=bank), at + '_painted.nex'
         build(z80, path, patch=line)
         ok &= told('Painted', path, boot_check(path, z80, line))[1]
         toggles[pp.TOGGLE] = dict(default=os.path.basename(path), loading=None, logic=False, colours={}, what='every picture of the race in full colour, from the .nxb beside the patch')
@@ -1243,7 +1269,7 @@ def auto(a, z80, name, out, say):
         say('Painting  : a paint file on the finished build %s, %d bytes; and off again' % (
             'gives the same .nex as building with it' if same else 'does NOT give the .nex building with it gives', sum(x != y for x, y in zip(bare, data))))
     with open(at + '_outputs.json', 'w') as f:
-        json.dump(dict(default=name + '_sprites.nex', loading=None, plain=name + '.nex', colours=sets, toggles=toggles, other=[]), f, indent=1)
+        json.dump(dict(default=made[black, ]['default'], loading=None, plain=name + '.nex', colours=sets, toggles=toggles, other=[]), f, indent=1)
     for r in a.rzx or []:
         ok &= prove(r, say, getattr(a, 'quick', None))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

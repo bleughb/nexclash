@@ -64,7 +64,7 @@ PLOT53     EQU SITE_PLOTTER_ENTRY
 PLOT29     EQU SITE_LOCAL_PLOTTER_BYTES
 COPIED     EQU SITE_LOCAL_PICTURE_COPY          ; DE for a picture that was turned
 ROWS       EQU SITE_LOCAL_ROWS_TABLE
-PL_DIST    EQU SITE_LOCAL_VAR_PLAYER_DISTANCE
+PL_SPEED   EQU SITE_LOCAL_VAR_PLAYER_SPEED
 STAGE      EQU SITE_LOCAL_VAR_STAGE
 
         INCLUDE "lib/hlib_speed.asm"
@@ -113,9 +113,8 @@ h_player:
         push af
         pop hl
         ld (s_af),hl
-        ld a,(PL_DIST)
+        xor a                                   ; 0 the player, and nothing is nearer: at distance 0, behind it what the game drew there before
         ld (s_dist),a
-        xor a                                   ; 0 the player
         jr plot
 h_x53:  ld (s_hl),hl
         ld hl,PLOT53
@@ -123,7 +122,7 @@ h_x53:  ld (s_hl),hl
         push af
         pop hl
         ld (s_af),hl
-        ld a,(PL_DIST)
+        xor a                                   ; the player's
         ld (s_dist),a
         ld a,3                                  ; 3 his dust
         jr plot
@@ -317,6 +316,9 @@ h_show: push af
         ld (v_fresh),a
         ld a,(SITE_LOCAL_VAR_TURN)              ; the backdrop the game puts into its buffer now
         ld (v_turn),a
+        ld a,(v_l2)
+        or a
+        call nz,refresh
         ld a,SHOW_COST
         call hlib_debt_close
         SPEED_OUT
@@ -1422,25 +1424,110 @@ h_big:  push af
         inc b
         ld a,0xF1
         ret
-.two:   push bc
-        push af
-        call cell
-        pop af
-        pop bc
-        inc a
+.two:   call .one
         inc c
-        push bc
-        push af
-        call cell
-        pop af
-        pop bc
-        inc a
+        call .one
         dec c
         ret
+.one:   push bc
+        push af
+        call cell
+        pop af
+        pop bc
+        inc a
+        ret nz
+        dec a                                   ; a blank: the next one too
+        ret
+
+; ---- refresh: the panel's digits as the game has them on its own screen, once an update: an old one cannot stay, whatever happened.
+; A digit is known by two of its lines, one XOR the other. All lost but the index registers
+refresh: ld hl,fields
+.f:     ld a,(hl)                               ; its place in a third of the screen, cell row and column; 0 the end
+        or a
+        ret z
+        ld e,a
+        inc hl
+        ld d,(hl)                               ; how many, bit 7 in ice, bit 6 large
+        inc hl
+        push hl
+.c:     push de
+        ld l,e
+        bit 6,d
+        jr nz,.large
+        ld h,0x41                               ; not-address: line 1
+        ld a,(hl)
+        ld h,0x43                               ; not-address: line 3
+        xor (hl)
+        ld hl,thinof + 9
+        call .find
+        jr c,.next
+        jr nz,.t
+        bit 7,d
+        jr z,.t
+        add a,ICE
+.t:     call .to
+        call cell
+        jr .next
+.large: inc l
+        ld h,0x47                               ; not-address: line 7, its right half
+        ld a,(hl)
+        add hl,31
+        ld h,0x40                               ; not-address: line 8, its left half
+        xor (hl)
+        ld hl,largeof + 9
+        call .find
+        jr c,.next
+        jr nz,.b
+        add a,a
+        add a,a
+        add a,BIG
+.b:     call .to
+        call h_big.two
+        inc b
+        call h_big.two
+.next:  pop de
+        inc e
+        bit 6,d
+        jr z,.n
+        inc e
+.n:     dec d
+        ld a,d
+        and 0x0F
+        jr nz,.c
+        pop hl
+        jr .f
+; A in the table that ends at HL: Z, A the digit; NZ, A 0xFF: nothing there; carry: not a digit
+.find:  ld bc,10
+        cpdr
+        jr nz,.un
+        ld a,c
+        cp a
+        ret
+.un:    cp 1
+        ccf
+        ret c
+        dec a
+        ret
+.to:    ld b,a                                  ; the place E -> C its column, B its row
+        ld a,e
+        and 31
+        ld c,a
+        ld a,e
+        swapnib
+        rrca
+        and 7
+        ld e,a
+        ld a,b
+        ld b,e
+        ret
+fields: db 0x25,7,0x39,0x87,0x79,3,0x67,0x41,0x6D,0x42,0                        ; best score, score, speed, stage, time
+thinof: db 0x5E,0x40,0x3B,0x30,0x90,0x01,0x41,0x78,0x81,0xFB
+largeof: db 0x81,0x16,0x63,0x0B,0xA4,0x7B,0x67,0x62,0x61,0x7D
 
 ; cell: glyph A (0xFF: nothing) into the panel at column C, row B (cells): noted, and its half of a sprite's pattern made again. All lost
 cell:   ld e,a
         ld a,b
+        dec a                                   ; rows 1 to 4 are kept
         swapnib
         add a,a
         add a,c                                 ; 32 a row
@@ -2130,7 +2217,7 @@ find_marks:
         ld (SITE_LOCAL_MARKS_OFFSET),hl
         ld a,(SITE_LOCAL_ROAD_SIDE)
         ld (SITE_LOCAL_MARKS_SIDE),a
-        ld a,(PL_DIST)                          ; where in the ROM the numbers come from: on with the player
+        ld a,(PL_SPEED)                         ; where in the ROM the numbers come from: on with the player
         add a,a
         add a,a
         ld hl,(SITE_LOCAL_MARKS_SEED)
@@ -2475,7 +2562,7 @@ h_panel: push af
         call nz,off
         ld hl,cells                             ; no number in the panel
         ld de,cells + 1
-        ld bc,32 * 6 - 1
+        ld bc,32 * 4 - 1
         ld (hl),0xFF
         ldir
         call panel
@@ -2743,7 +2830,7 @@ dashbits: db 0xFF,0x7F,0x3F,0x1F,0x0F,0x07,0x03,0x01
         db 12,27,52,77,102,127,152,177          ; T of the game's shift, by the dot in the byte
 fills:  db C_ROAD,C_ROAD + 1,0,0,0,C_LEFT,C_LEFT + 1,C_RIGHT,C_RIGHT + 1
         ALIGN 2
-cells:  ds 32 * 6,0xFF                          ; the panel's glyphs
+cells:  ds 32 * 4,0xFF                          ; the panel's glyphs, its rows 1 to 4
 EMPTY:  ds 64
 hooks_end:
 
