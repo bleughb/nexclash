@@ -79,6 +79,7 @@ class M:
         self.data, self.at, self.end = b'', 0, 0        # the recording's port values of this frame
         self.held = None                                # {half row: bits}: a free run; None: the recording answers
         self.kemp = 0
+        self.chip, self.chip_at = [0] * 16, 0                 # the 128K's sound chip: its registers read back (a game may keep a mark there)
         self.slots = None
         self.last = None                                # the address of the last instruction run, None: not known
         self.pentagon = False
@@ -108,10 +109,16 @@ class M:
             return v
         if port & 0xFF == 0x1F:
             return self.kemp
+        if self.is128 and port & 0xC002 == 0xC000:
+            return self.chip[self.chip_at] if self.chip_at < 16 else 0xFF
         bus = None if self.pentagon else floatbus.read(registers, port, self.memory, registers[CLOCK], '128K' if self.is128 else '48K')
         return 0xFF if bus is None else bus
 
     def write_port(self, registers, port, value, offset=0):
+        if port & 0xC002 == 0xC000:
+            self.chip_at = value
+        elif port & 0xC002 == 0x8000 and self.chip_at < 16:
+            self.chip[self.chip_at] = value
         if self.is128 and port & 0x8002 == 0 and not self.out7ffd & 32:
             self.memory.out7ffd(value)
             self.out7ffd = value
@@ -159,6 +166,7 @@ class M:
         m.base, m.t0, m.frame, m.fetches = self.base, self.t0, self.frame, self.fetchno()
         m.held, m.kemp = dict(self.held) if self.held is not None else None, self.kemp
         m.last, m.pentagon = self.last, self.pentagon
+        m.chip, m.chip_at = list(self.chip), self.chip_at
         return m
 
     def fetchno(self):
@@ -518,6 +526,7 @@ def load(snap):
     plain = from_snapshot(CSimulator, snap, config={'int_active': 0})
     m = M(block, plain.registers, snap.out7ffd if is128 else 0, is128)
     m.R[CLOCK] = 0
+    m.chip, m.chip_at = list(getattr(snap, 'ay', None) or [0] * 16), getattr(snap, 'outfffd', 0) or 0
     head = getattr(snap, 'header', None) or ()           # SkoolKit names no Pentagon: hardware 9 of a .z80, machine 7, 13 or 14 of a .szx
     m.pentagon = is128 and (snap.type == 'Z80' and len(head) > 34 and head[34] == 9 or snap.type == 'SZX' and len(head) > 6 and head[6] in (7, 13, 14))
     return m
@@ -682,4 +691,17 @@ def selfcheck():
             m.run(n, {0x8004, 0x8005, 0x8006}, lambda _m, pc: got.append('%04X' % pc))
         if got != want:
             bad.append('two frames of %d fetches: asked at %s, want %s' % (n, got, want))
+    m = M(bytearray(0x28000), [0] * 28, 0, True)         # a 128K's sound chip reads back in a free run, a copy keeps it; a 48K has none
+    m.chip[15] = 0xE5
+    m.keys_idle()
+    m.write_port(m.R, 0xFFFD, 7)
+    m.write_port(m.R, 0xBFFD, 0x38)
+    got = [m.copy().read_port(m.R, 0xFFFD)]
+    m.write_port(m.R, 0xFFFD, 15)
+    got.append(m.read_port(m.R, 0xFFFD))
+    m = M(bytearray(0x28000), [0] * 28, 0, False)
+    m.keys_idle()
+    got.append(m.read_port(m.R, 0xFFFD))
+    if got != [0x38, 0xE5, 0xFF]:
+        bad.append('the sound chip in a free run: %s' % got)
     return bad
