@@ -116,6 +116,8 @@ DEAD_STACK = 128             # bytes below SP not compared: dead stack, where ho
 HANDLER_MAX = 2_000_000       # instructions an interrupt routine may run (other_r)
 OPEN_FRAMES = 300            # frames of the build a hook call may stay open over passes (a view drawn in one call): then unknown
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
+LONG = 4_000_000              # instructions (some 800 frames): a longer window (a start-up before the first pass) is replayed once, not six times
+WORK = 250_000_000            # instructions traced for the classes of one check (about ten minutes); then it stops and says so
 OWN_KEY = "- Build's own bytes:"    # the notes line that declares a range (declared())
 SCREEN_KEY = '- Screen compared:'    # the notes line that has the screen compared too (screen_too())
 FIGURE_KEY = '- Figure buffer:'      # the notes line that declares a buffer the build leaves its figures out of (declared())
@@ -1046,7 +1048,7 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
     ok, tc = traced(cm, at, limit, own=own, passes=passes)
     same = ok and cm.view() == c_final[0] and regs_of(cm) == c_final[1]
     c_regs, c_view = regs_of(cm), cm.view()
-    out = {'ints_build': len(tc.ints)}
+    out = {'ints_build': len(tc.ints), '_work': tc.n}
     if not same:
         return dict(out, cls=UNKNOWN, why='the traced re-run of the build\'s window did not end where the run did')
     if tc.open:
@@ -1063,11 +1065,14 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
             (None, False), ('exit', False), ('all', False), (None, True), ('exit', True), ('all', True))):
         if hold and not any(_lost(i)[2] for i in tc.ints) or exact and not any(_alt(i) for i in tc.ints):
             continue
+        if first_try and (tc.n > LONG or out['_work'] > WORK):
+            break
         ints = [Point(_alt(i), _lost(i)) if exact and _alt(i) else list(i) if type(i) is list else i for i in tc.ints]
         rm.restore(so)
         rp = {'ints': ints, 'ports': collections.deque(tc.ports), 'exits': {k: v[1][14] for k, v in tc.exits.items()}, 'calls': tc.calls,
-              'limit': 50 * tc.n + 1_000_000, 'hold_r': hold, 'held': [], 'noise': noise}
+              'limit': min(50 * tc.n, 2 * tc.n + 10_000_000) + 1_000_000, 'hold_r': hold, 'held': [], 'noise': noise}
         ok_r, tr = traced(rm, at, limit, rp, passes=passes)
+        out['_work'] += tr.n
         first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
         if ok_r and first is None and regs and own.figure:
             kept = rm.save()
@@ -1343,7 +1348,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         cm.build_code.clear()
         cm.build_code.update(code_s)
         got = classify(rm, cm, so, sc, at, cm.frame + max(4 * win, win + STALL), own, c_final, k)
-        tc = got.pop('_tc', None)
+        tc, res['work'] = got.pop('_tc', None), res.get('work', 0) + got.pop('_work', 0)
         res['r_only'] += bool(got.get('r_off'))
         dead(got.pop('dead', ()))
         cm.restore(c_final[2])
@@ -1363,6 +1368,11 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             om.restore(o_final)
         res['divergences'].append(d)
         switched(resync(om, cm, own, rm if got['cls'] == TIMING or 'evidence' in got else None))
+        if res['work'] > WORK:
+            res['divergences'].append({'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame, 'cls': UNKNOWN, 'why':
+                                       'STOPPED at pass %d: the replays of its divergences took %d instructions; nothing after it was compared' % (
+                                           res['passes'], res['work'])})
+            break
     paced()
     if region:
         res['region'] = {'lo': region[0], 'hi': region[1], 'source': region[2], 'build': watches[1].used,
@@ -2005,6 +2015,23 @@ def selfcheck():
             bad.append('divergence selfcheck %s: the game\'s own instruction between two patched bytes was taken for the hook\'s: %s' % (name, ds[0]['why'][:160]))
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    # the limits: a window over LONG is replayed once and its proof stands; past WORK the check stops and says so, and is no pass
+    global LONG, WORK, traced
+    limits, tried, real = (LONG, WORK), [0], traced
+    try:
+        def traced(m, at, limit, replay=None, own=None, passes=1):
+            tried[0] += replay is not None
+            return real(m, at, limit, replay, own=own, passes=passes)
+        for most, work, kw, want, word, tries in ((limits[0], limits[1], {}, 'PASS', '', None), (1, limits[1], {}, 'PASS', '', 1),
+                                                  (1, limits[1], {'roff': 1}, 'FAULT', '', 1), (limits[0], 1, {}, 'PARK', 'STOPPED at pass', None)):
+            LONG, WORK, tried[0] = most, work, 0
+            ms = _pair(**kw)
+            res = check(ms[0], ms[1], 0x8000, 12, spare=ms[2])
+            n = sum(d['cls'] is not None and not str(d['why']).startswith('STOPPED') for d in res['divergences'])
+            if res['verdict'] != want or not any(word in str(d['why']) for d in res['divergences']) or tries and tried[0] > tries * n:
+                bad.append('divergence selfcheck, limits %d and %d: %s, want %s with "%s", %d replays of %d windows' % (most, work, res['verdict'], want, word, tried[0], n))
+    finally:
+        (LONG, WORK), traced = limits, real
     # a window longer than what may be kept (the_sentinel: 2,161 frames to its first pass): a side effect among the reads kept is found, one
     # past them is unknown with the place, never a pass; a timing divergence needs no reads: its proof is the end state
     global READS_MAX
