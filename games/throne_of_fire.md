@@ -69,7 +69,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
 - Default 2: met: room, panel and texts stay on the ULA; buffer and screen hold the bare room
 - Default 3: met: the game's own order, later parts in front, front pictures above
 - Default 4: met: one fixed colour a side, taken from the record that is drawn, never from the screen's cells
-- Default 5: met: a person shows from the screen copy that showed him in the original, and no longer: the routine `hide` in the hooks takes every sprite off that the last copy did not show
+- Default 5: met: a person shows from the screen copy that showed him in the original, and no longer: the routine `hide_sprites` in the hooks takes every sprite off that the last copy did not show
 - Blitter evaluation: not used: at most 41 sprites of 16 x 16 on show in the windows (43 by the design count), patterns by OUTINB
 - Edges: no part is placed past its view (the recording); sprites are clipped to lines 16-103 in play
 - Hide: screen clear, changed room, a view's new turn, death, ending

@@ -703,7 +703,7 @@ cleared:
         ld (LISTS+129),a
         ld (V_SPR),a
 neg_clr:
-        jp hide
+        jp hide_sprites
 show_prince:
         ld a,64
 neg_prince:
@@ -715,7 +715,7 @@ neg_prince:
         call clip
         ld a,2
         call view
-        jp hide
+        jp hide_sprites
 show_play:
         xor a
         ld (V_YOFF),a
@@ -729,7 +729,7 @@ show_play:
         ld (V_MID),a            ; where the second view's sprites begin
         ld a,1
         call view
-        jp hide
+        jp hide_sprites
 clip:   nextreg 0x1C,2
         nextreg 0x19,0
         nextreg 0x19,255
@@ -1141,7 +1141,7 @@ neg_up: ld (hl),e
         pop bc
         ret
 ; hide: the sprites from V_SPR to the ones on show
-hide:   ld a,(V_SPR)
+hide_sprites:   ld a,(V_SPR)
         ld e,a
         ld a,(V_SHOWN)
         ld d,a
