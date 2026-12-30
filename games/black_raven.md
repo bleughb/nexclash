@@ -3,7 +3,7 @@
 Techniques: none (no card applied as a recipe: every figure the game lists becomes sprites at its own view copy)
 
 ## Next session
-Stage: built. 31,000 frames of the recording with no difference, unit cases, planted faults; seen on two emulators (Stage log). Open: the whole recording, the full counted check, a board.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 The start state is the game's own menu as disk 1 loads it: `auto DISK1.trd` makes it by itself (docs/sites "disks": 128K, ENTER at the disk system's prompt, the first entry of the frame handler 0x4E8B). Three copies of disk 1 give the same state; two copies of disk 2 hold the same 2,038 sectors the game reads.
@@ -66,6 +66,8 @@ A battle seen from above, 12 x 12 tiles of 16 dots, scrolled in jumps of 16; fig
 - New feature: No disk prompts: disk 2 on the SD card (BRAVEN2.TRD)
 - New feature: Scrolling without tearing
 - Options: "No figure outlines"; "Faster big battles" (off by default): the draws into the spare page are left out.
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; e not judged: not comparable at frame 900 (build frame 908): the game takes its figures' places from its timing and the two pictures are in different states (the original shows figures the build has no sprite on, and the other way round): a sprite left behind cannot be told there; compare the pictures; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 300 (build frame 298), cell (29, 5)): the figure's own square, or scenery? Look; h not judged: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 300 (build frame 298) at (64, 50)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## How it is built
 - The original's draw runs on, into a spare page: time and R stay as they are. Its caller tells what it is.

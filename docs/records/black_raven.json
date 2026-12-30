@@ -334,5 +334,66 @@
   "date": "2026-12-31",
   "accepted": "black_raven",
   "via": "registered"
+ },
+ "speed": {
+  "build": "1f5f9d9509a75efe859d4f1ee1e978fa",
+  "pace": 1.0014,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "1f5f9d9509a75efe859d4f1ee1e978fa",
+   "date": "2026-12-31",
+   "na": {
+    "player-colour": "no player figure (notes)",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 300 (build frame 298), cell (29, 5)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 300 (build frame 298) at (64, 50))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "e": "not comparable at frame 900 (build frame 908): the game takes its figures' places from its timing and the two pictures are in different states (the original sho",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 300 (build frame 298), cell (29, 5)): the figure'",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 300 (build frame 298) at (64, 50))"
+   },
+   "pace": 1.0014,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1f5f9d9509a75efe859d4f1ee1e978fa",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+     "faster": "1ae4d4b6861a9dd6a365210d7c625468"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
