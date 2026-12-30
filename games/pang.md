@@ -6,14 +6,14 @@ Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.pres
 Stage: B2 done or running: see the Stage log. Next: a board test (B3).
 
 ## Snapshot and start (0b)
-128K; PC 25212 (0x627C); IM 2, DI, I = 0x80; up to 1022 bytes below the interrupted SP; border 0. Plain: pang.nex: tail at 0x5C20 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (38 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+128K; PC 25212 (0x627C); IM 2, DI, I = 0x80; up to 1022 bytes below the interrupted SP; border 0. Plain: pang.nex: tail at 0x5C20 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (38 bytes the game reads there, first 0x5B66); simulated boot: the engine's own boot_check.
 - Recording proof: 196/377 chunks of Pang (1990)(Ocean)(128K)[a].tap in the recording's start RAM (52%; needs 162): proved, the recording holds the file to process
 - File to process: Pang (1990)(Ocean)(128K)[a].tap: the listed .tzx has a coded loader, only 40/388 of its raw blocks are in the recording (loaded on a 128 in the toolkit it holds 55/81, the same game), while this tape of the same release proves 196/377; no trainer tag
 - Snapshot code: 12 differing code bytes are run-time writes (0x1018A ...; the check found the game writes or moves them itself), not a patch; keep
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (the player, the balls, monsters over a painted backdrop). GATE: CHECK - 1 CALL site unreached (rectangle filler). Clash: none (one attribute per level): the gain is figure colour and a solid figure over the backdrop.
-- Open call 24121 -> 29367 (0x5E39 -> 0x72B7): none. the survey reads rectangle filler from a code signature (read the code), machine search: 976705 frames explored from 5 start(s) (the snapshot; pang.rzx frame 13499; pang.rzx frame 14699; pang.rzx frame 14974; pang.rzx frame 14999); nearest code run: 25 bytes away at 24146 (0x5E52); prompts answered: 189. Disposition: entry: the hook stands on the entry of the rectangle filler itself (0x72B7 `LD HL,0x4000` becomes `CALL e_off`), so this caller, the page after the last stage, is covered like the other two (0x5D9E, 0x5DAD)
+- Open call 24121 -> 29367 (0x5E39 -> 0x72B7): none in 976705 frames explored from 5 starts; nearest code run 25 bytes away at 24146 (0x5E52). Disposition: entry: the hook stands on the entry of the rectangle filler itself (0x72B7 `LD HL,0x4000` becomes `CALL e_off`), so this caller, the page after the last stage, is covered like the other two (0x5D9E, 0x5DAD)
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -115,12 +115,12 @@ Moving figures: yes (the player, the balls, monsters over a painted backdrop). G
 - Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
 - Pace pass: 0x6826
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: build 0ac348b7: same place and clock (1:38); the crowd of balls top left, white-rimmed, black inside, the later ones in front as in the original, clear of the white cloud; player dark white on the white ground; nothing left behind.
-- Look moment 2: build 0ac348b7: same place (1:28); seven balls top right and in the clouds, whole, in front of the green beam; of three that overlap the front ones cut the one behind.
-- Look moment 3: build 0ac348b7: same place (1:18); three small balls on the hatched rock; the overlapping pair at the right edge whole.
-- Look moment 4: build 0ac348b7: same place (1:08); the hit player lies across the green beam in his one dark white; two balls on the ground, two in the white cloud: rims show; no square round any figure.
+- Look moment 1: build 0ac348b7: same place and clock (1:38); seven balls top left, the later in front as in the original; dark white player on white ground.
+- Look moment 2: build 0ac348b7: same place (1:28); seven balls top right, whole, in front of the green beam; the front ones cut the ones behind.
+- Look moment 3: build 0ac348b7: same place (1:18); three small balls on the hatched rock; the pair at the right edge whole.
+- Look moment 4: build 0ac348b7: same place (1:08); the hit player across the green beam in one dark white; no square round any figure.
 - Speed revisit: 2026-12-23, pace 0.9986 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 661 (build frame 660): the notes call a gap of ball_2 body, the build leaves one of that size and place open (at (231, 39)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 75, (66, 14): look there); f not judged: 3 figure(s) only crossed cells whose ink is their colour (first at frame 134 (88, 136)): one read from the cell would look the same; h not judged: the gaps of 6 of 19 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (84, 137)); 3 figure(s) with a closed plain region, body or hole? Look (frame 661 (build frame 660): the figure at (236, 36), 2,2-8,9 in it: `- Figure mask: NAME frame all 2,2-8,9 hole|body: <evidence>` settles it); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 661: a gap of ball_2 at (231, 39) is open, the notes call it body; d not judged: no overlap at any moment (two first meet at frame 75, (66, 14)); f not judged: 3 figures only crossed cells of their colour; h not judged: the gaps of 6 of 19 figures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator)); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Stages without the tape
@@ -133,18 +133,20 @@ After the main program the tape has five blocks of stages (0x3000 bytes, twelve 
 
 ## Build (B1)
 - Engine `pang`: hooks in the ROM copy, one page for variables at slot 0 while a hook runs (the game's OUTs to 0x7FFD put slots 0 and 1 back).
-- Whole recording, 36,352 frames: 16,240 pictures (flips, texts, steps of the wipe, the aeroplane), 101,758 figures, 18,922,117 figure pixels: no difference; registers with R and all memory equal at every hook, inside the ball plotter too (58,894 calls: a ball that is hit takes its item from R at 0x89FD). Only the aeroplane's last column at the right edge, which the original shows at the left edge a row lower for two passes, is gone.
-- Forced from three states of the recording: lost life, game over, time over, pause, two players, random keys: every picture equal; the aeroplane at 142 places, a clear with 128 sprites on, a stage's start with the pattern memory spoilt; 14 broken builds caught.
+- Whole recording, 36,352 frames: 16,240 pictures, 101,758 figures: no difference; registers with R and all memory equal at every hook, inside the ball plotter too (a ball that is hit takes its item from R at 0x89FD). Only the aeroplane's last column at the right edge, which the original shows at the left edge a row lower for two passes, is gone.
+- Forced: lost life, game over, time over, pause, two players, random keys, the aeroplane at 142 places, a clear with 128 sprites on, a stage's start with the pattern memory spoilt; 14 broken builds caught.
 - Time: a flip +2,000 to +4,000 T, a player, tag or item +333, a ball -354 (its sums at 28 MHz), a step of the wipe +3,000 of about 280,000. A pass is one of two frames before and after.
 - Sprites are ready 37 lines after the interrupt at the latest (figures' first line: 71).
-- Black boxes round shots and items are gone: 657,329 pixels over the recording show the scenery now.
+- Black boxes round shots and items are gone.
 - NXC options: `No figure outlines`, `Balls yellow`, `Balls magenta` (white rim and shine).
 
-## Painted scenery (1.1)
+## Painted scenery (1.1, 1.2)
 A menu line, off at the start; the paintings (`NEXCLASH_PAINTINGS`) go into a pack. How: the heads of `nexclash/pang_painted.py`, `asm/pang_pack.asm` and `asm/pang_hooks.asm` (PAINTED); docs/formats/NXB.md. Without the line the hooks are 1.0's bytes.
 - Layer 2 lies between ULA and sprites; the game draws on underneath, so its memory, registers and time stay its own.
 - Outside the stages: title, map, bonus page (three) and ending have pictures of their own, known by the colours the game clears with (A at 0x72B7: 0x45 title, 0x0E map or bonus page, 0x47 stage, 0x33 ending). The border, blue in the game there, is black; with the line off it stays blue.
-- Proof: five recordings whole (stages 1 to 51 and the ending, 143,242 frames), clash fix alone and painted: every picture, every dot of Layer 2 against the paintings: no difference. Forced: a second player (joining in play and at a stage's start, either one's last life), the title and the map after GAME OVER, the three bonus pages, the ending to its end, the last digits of a stage; each part of the pack damaged leaves the game's own there; 22 broken builds caught. From the Browser: all 51 stages without figures, no dot wrong; the pages; a second game; with the line off, or no pack, the game's pages with their blue border.
+- Proof: five recordings whole (stages 1 to 51 and the ending, 143,242 frames), clash fix alone and painted: every picture, every dot of Layer 2 against the paintings: no difference. Forced: a second player (joining, either one's last life), title and map after GAME OVER, three bonus pages, the ending to its end, the last digits of a stage, the start with a whole and a damaged pack; 26 broken builds caught. From the Browser: all 51 stages without figures, no dot wrong; every page; a second game; with the line off, or no pack, the game's pages with their blue border.
+- 1.2: the opening picture (Ocean, PANG, Arc Developments), which the game shows once, before its title. The start-up reads it first and shows it while it reads the rest, until the painted title is there: 75 frames. The build has the game's own picture black, without its colours; the start-up brings them back under the painted one, or to be seen if that does not come. Before it the screen is black for 1.3 s, as long as the loader writes the banks; the loader's own picture while it patches is there before the pack can be read.
+- Every page of the game is painted: opening picture, title, map, bonus page, 51 stages with GET READY, TIME OVER and GAME OVER, ending with its thank-you. There is no page for controls, high scores, names or going on.
 - Time: a pass still takes two frames (stages 14 and 42, two players: one picture in two frames, as the original); the hooks of a pass 8,900 T at most. A stage starts 6 frames later than the original's 80, a page's picture is there in a quarter of a second at most (without the card's own time).
 
 ## Lessons
@@ -161,6 +163,8 @@ A menu line, off at the start; the paintings (`NEXCLASH_PAINTINGS`) go into a pa
 - [local: a recording begins in the middle of a stage's start] failed: with balls behind GET READY the verifier's model cut them another way than the patch (recording 4, its first 59 pictures); it now follows whether the hook that paints the stage has run, not whether the frame is on show
 - [local: a stage ends without a flip] failed: the last two score digits (or the clock's) stayed old for two seconds, 100 frames and the wipe: the game prints them in its last pass and flips no more. Only whole recordings showed it (1, 3 and 4 of five; not the one the engine was made with, nor any forced scene). Now drawn at 0x63E2 and, after a lost life, at the wipe's first step; two forced scenes hold it. A painted panel is to be checked at a stage's end, at a text and at a lost life, not in play alone.
 - [local: one recording for the verifier] failed: its model drew the aeroplane's last column wrong when it leaves a third of the screen's last row; seen in another recording, 2 pictures; the patch was right
+
+- [local: a page can be on show while the start-up writes the frame's colours] worked: the opening picture has pages and a palette the start-up leaves alone until the first stage; the frame's colours come then, as after every page
 
 ## Friction
 - reuse: [none: nothing to reuse from this stage yet]

@@ -545,6 +545,11 @@ class Patch:
             k, o = (5, a - SCREEN) if a < 2 * BANK else (2, a - 2 * BANK) if a < 3 * BANK else (1, a - 3 * BANK)
             self.sites.append((a, bytes(banks[k][o:o + len(b)]), b))
             banks[k][o:o + len(b)] = b
+        if self.painted:                             # the opening picture's colours: with the start-up, which writes them; the build has it black
+            at, o = ATTR - SCREEN, self.syms['p_colours'] - self.syms['setup']
+            self.kept = bytes(banks[5][at:at + 768])         # not-address: cells of a screen
+            banks[5][at:at + 768] = self.start_cells = bytes(768)    # not-address
+            self.stub_extra = self.stub_extra[:o] + self.kept + self.stub_extra[o + 768:]      # not-address
         for k, b in banks.items():
             snap.banks[k] = bytes(b)
 
@@ -569,6 +574,7 @@ class Model(hooklib.NextModel):
         self.card, self.l2on, self.l2clip, self.pals, self.half9 = card, False, [], collections.defaultdict(dict), None
         self.copper, self.cop_at = bytearray(2048), 0
         self.palx, self.rom_sel = 0, 0xC0            # not-address: the alternate ROM's register as the start-up leaves it
+        self.plain, self.colours_to = [], collections.Counter()    # Layer 2 on or off: (it is on, the screen has colours); colours written, a palette
         hooklib.NextModel.__init__(self, sim, t_line=LINE_T, lines=311, **kw)
         self.home(7)
 
@@ -626,12 +632,15 @@ class Model(hooklib.NextModel):
     def write_port(self, regs, port, value, *x):
         if port == 0x123B:                           # not-address: Layer 2's port
             self.l2on = bool(value & 2)
+            if len(self.plain) < 4:
+                self.plain.append((self.l2on, any(self.sim.memory[SCREEN + 6144:SCREEN + 6912])))      # not-address: a screen's colour cells
             if value & 5:
                 self.bad.append('Layer 2 mapped')
         hooklib.NextModel.write_port(self, regs, port, value, *x)
 
     def colour(self, v, low):
         self.pals[self.nr.get(0x43, 0) >> 4 & 7][self.palx] = (v, low)
+        self.colours_to[self.nr.get(0x43, 0) >> 4 & 7] += 1
         self.palx = self.palx + 1 & 255
 
     def nextreg(self, reg, v):
@@ -966,7 +975,8 @@ def _index(seq, v):
 class Build:
     """The build's hooks, run at the sites of the patched game's replay from the same state as the original's code."""
 
-    def __init__(self, patch):
+    def __init__(self, patch, opening=False):
+        """opening: the painted opening picture stays, as the start-up leaves it; else the reader has taken it away: a recording begins behind it"""
         from .sk import rw_simulator
         self.patch, self.y, sim = patch, patch.syms, rw_simulator()
         self.o, self.b = sim(bytearray(65536), {}), sim(bytearray(65536), {})
@@ -982,6 +992,8 @@ class Build:
         self.orig = {a: bytes(o) for a, o, _b in patch.sites}
         self.extra, self.hooks_t, self.worst = 0, collections.Counter(), collections.Counter()
         self.setup()
+        if patch.painted and not opening:
+            self.away()
 
     def read_port(self, regs, port):
         return 0xFF
@@ -994,13 +1006,30 @@ class Build:
         m, R, p = self.b.memory, self.b.registers, self.patch
         at, stop = p.setup_call, 0xDFF0              # not-address: a place no code of the stub has
         m[at:at + len(p.stub_extra)] = p.stub_extra
+        if p.painted:
+            m[ATTR:ATTR + 768] = p.start_cells       # not-address: cells of a screen
         R[12], R[24], R[26] = 0xDFE0, at, 0          # not-address: the stub's stack, in its own page
         m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8
         while R[24] != stop:
             self.step(R, m)
         self.nx.R = R
+        self.start_colours = bytes(m[ATTR:ATTR + 768]) if p.painted else b''      # not-address: cells of a screen
+        self.start_faults = p._model.start(self.nx) if p.painted and p._model else []
         self.start_bad = self.nx.away() + list(self.nx.bad) + (self.card.bad if self.card else [])
         self.nx.pal9 = dict(self.nx.pals[2])
+
+    def away(self):
+        """The reader's own job for a stage behind a page: Layer 2 off, the frame's colours"""
+        R, nx, stop = self.b.registers, self.nx, 0xDFF0       # not-address: as in setup
+        nx.nextreg(hwaddr.NR_MMU0 + 7, pp.PACK_PAGE)
+        nx.nextreg(hwaddr.NR_MMU0, STATE)
+        m = self.b.memory
+        R[12], R[24], R[4], R[26] = 0xDFE0, 0xFFFD, 3, 0       # not-address: the stub's stack, the reader's way in, D: its job
+        m[0xDFE0], m[0xDFE1] = stop & 255, stop >> 8
+        while R[24] != stop:
+            self.step(R, m)
+        nx.nextreg(hwaddr.NR_MMU0, 255)
+        nx.nextreg(hwaddr.NR_MMU0 + 7, nx.base[7])
 
     def step(self, R, m):
         if R[24] == 8 and self.card and self.nx.nr.get(0x0A, 0) & 0x10:      # not-address: RST 8 with the card's ROM paged in on it
@@ -1014,7 +1043,7 @@ class Build:
         if self.start_bad:
             return False
         if self.patch.painted:
-            return self.patch._model is None or not self.patch._model.start(n)
+            return not self.start_faults and self.start_colours == self.patch.kept
         return ([n.pal.get(i) for i in range(len(want))] == list(want) and n.clip == [X0, X1 - 1, Y0, Y1 - 1] and n.nr.get(0x15) == 1
                 and n.nr.get(0x4B) == 0)
 
@@ -1155,7 +1184,7 @@ class Twin:
         self.build, self.orig, self.c, self.ex, self.k = Build(patch), orig, c, ex, 0
         self.on, self.pass_t, self.speed, self.frame, self.skip = Show(orig.pics, orig.paint), 0, speed, 0, 0
         if not self.build.setup_ok():
-            self.fail('the start-up set another palette or window')
+            self.fail('the start-up set another palette or window', *self.build.start_faults[:3])
 
     def fail(self, why, *info):
         self.c[why.split(':')[0] + '!'] += 1
@@ -1598,6 +1627,24 @@ def painted_cases(patch, state, b):
             what = '%s: %s%s' % ('page' if whole else 'damaged', pp.OUTSIDE[n], '!' if bad else '')
             out[what] += 1
             out['  %s: %s' % (what, bad[:2])] += 1 if bad else 0
+    for what, change in (('the opening picture, then the title', None), ('damaged: opening', lambda p: pp.damaged(p, 4, pp.OPENING)),
+                         ('the opening picture, a damaged title', lambda p: pp.damaged(p, 4, pp.TITLE))):
+        p, z, bad = copy.copy(patch), _At(state, CLEAR), []
+        p.pack = change(patch.pack) if change else patch.pack
+        z.registers[0], z.memory[STAGE_NO] = 0x45, 5           # not-address: the title's clear
+        d = Build(p, opening=True)
+        bad += model.start(d.nx, what != 'damaged: opening') + d.start_bad + ['the game\'s colours are not back'] * (d.start_colours != patch.kept)
+        was, n = [bytes(d.nx.pages.get(pp.L_OPEN + k, b'')) for k in range(6)], d.nx.colours_to[5]
+        bad += d.both(CLEAR, z)
+        if what == 'the opening picture, a damaged title':
+            if d.nx.l2on or d.nx.pals[0].get(17, d.nx.BORDER) != d.nx.BORDER:      # not-address: the border's blue
+                bad.append('the game\'s title is hidden')
+        else:
+            bad += model.compare_page(d.nx, (pp.TITLE, None, None, None, 0, 0), out)
+        if not change and (was != [bytes(d.nx.pages[pp.L_OPEN + k]) for k in range(6)] or d.nx.colours_to[5] != n + 256):
+            bad.append('the opening picture does not stay until the title is there')
+        out[what + ('!' if bad else '')] += 1
+        out['  %s: %s' % (what, bad[:2])] += 1 if bad else 0
     del out['pictures of the painted pages']
     for kind, number, what in ((0, 12, 'the place'), (2, 0, 'the bars'), (1, 0, 'the panel'), (3, 0, 'the figures')):
         bad, p = [], copy.copy(patch)
@@ -1640,6 +1687,31 @@ def _code(patch, sym, old, new, n=0):
     return q
 
 
+def _start(patch, old, new):
+    """The start-up's bytes old behind p_setup become new"""
+    q, at = copy.copy(patch), patch.syms['p_setup'] - patch.syms['setup']
+    k = patch.stub_extra.index(old, at)
+    q.stub_extra = patch.stub_extra[:k] + new + patch.stub_extra[k + len(old):]
+    return q
+
+
+def _seen(patch):
+    """The build has the game's opening picture with its colours"""
+    q = copy.copy(patch)
+    q.start_cells = patch.kept
+    return q
+
+
+def _reader(patch, sym, old, new, n=0):
+    """The same as _code in the pack reader's page"""
+    q, at = copy.copy(patch), int(load_profile()['pack_hooks']['syms'][sym], 16) - pp.PACK_BASE
+    for _ in range(n + 1):
+        k = patch.pack_page.index(old, at)
+        at = k + 1
+    q.pack_page = patch.pack_page[:k] + new + patch.pack_page[k + len(old):]
+    return q
+
+
 def _stopped(patch, sym):
     """A part of the hooks that does nothing: RET at its label"""
     q, page = copy.copy(patch), bytearray(patch.page)
@@ -1679,7 +1751,11 @@ def painted_negatives(patch, peek):
             ('the ending stands still', _without(patch, RIDE), END),
             ('no words in the ending', _without(patch, TELL), END),
             ('a page\'s colours stay for the frame', _code(patch, 'p_frame', *back), SUM_1),
-            ('another page', _pack(patch, pp.swapped, 4), SUM_1)]
+            ('another page', _pack(patch, pp.swapped, 4), SUM_1),
+            ('the game\'s opening picture before the painted one', _seen(patch), DIRECT),
+            ('the game\'s colours do not all come back', _start(patch, b'\x01\x00\x03\xED\xB0', b'\x01\xFF\x02\xED\xB0'), DIRECT),      # LD BC,768: 767
+            ('the opening picture goes before the title is there', _reader(patch, 'outside', b'\xFE\x07', b'\xFE\x08'), DIRECT),
+            ('the start-up spoils the opening picture\'s colours', _reader(patch, 'panel', b'\xB7\xCC', b'\xB7\xCD'), DIRECT)]      # OR A; CALL Z: CALL NN
 
 
 def negative_patches(patch, peek):
@@ -1740,12 +1816,16 @@ def boot_check(nex, z80, patch):
                 s.sp, s.a_, s.f_, s.bc_ >> 8, s.bc_ & 255, s.de_ >> 8, s.de_ & 255, s.hl_ >> 8, s.hl_ & 255, s.i, s.im, s.iff1]
         if got != want:
             bad.append((nexload, 'registers', [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if a != b][:4]))
-        ram = s.banks[5] + s.banks[2] + s.banks[s.port7ffd & 7]
+        ram = bytearray(s.banks[5] + s.banks[2] + s.banks[s.port7ffd & 7])
+        if p.painted:
+            ram[ATTR - BANK:ATTR - BANK + 768] = p.kept       # not-address: cells of a screen
         diffs = [a for a in range(BANK, 4 * BANK) if mem[a] != ram[a - BANK] and not TAIL <= a < TAIL + TAIL_N and not s.sp - 8 <= a < s.sp]
         if diffs:
             bad.append((nexload, 'RAM differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
         half = BANK // 2
         for b, d in list(s.banks.items()) + list(p.extra_banks.items()):
+            if b == 5 and p.painted and any(rc.banks(open(nex, 'rb').read())[5][ATTR - SCREEN:][:768]):       # not-address: cells
+                bad.append((nexload, 'the build shows the game\'s opening picture'))
             if b == ALT_BANK:                        # the start-up's registers lie in front of the line table
                 k = REGS - 0x2000                    # not-address: the ROM copy's upper half
                 if any(bytes(st['pages'][ALT_PAGE][q]) != p.page[q] for q in (slice(0, k), slice(k + 32, half))):

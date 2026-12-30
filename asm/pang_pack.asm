@@ -1,10 +1,10 @@
 ; Pang: "Painted scenery" from the picture pack beside the patch (docs/formats/NXB.md, nxc.pang-painted-zx0@1; games/pang.md).
 ; Page 26 (bank 13's lower page), in every build: the shared reader (lib/nxb_reader.asm) and this game's jobs. The builds with
-; the line on come here through 0xFFFD, the page at slot 7, the hooks' page STATE at slot 0 (a stage) or not (the start):
+; the line on come here through 0xFFFD, the page at slot 7, the hooks' page STATE at slot 0:
 ; - D = 255, once, before the game runs: the painted frame and panel onto Layer 2 with the letters and digits for it, and the painted
-;   figures: their patterns, the hooks' picture tables, the sprites' palette;
-; - D = 1, E = 0 to 5: a page outside the stages from the card: the title, the map, the bonus page for player 1, player 2 and both, the
-;   ending: 256 x 192 in pages of its own, with colours of its own in Layer 2's second palette. D = 2 to 9: what moves on it and how it
+;   figures: their patterns, the hooks' picture tables, the sprites' palette. The opening picture, if it is on show, stays;
+; - D = 1, E = 0 to 6: a page outside the stages from the card: the title, the map, the bonus page for player 1, player 2 and both, the
+;   ending, the opening picture (before D = 255): 256 x 192 in pages of its own, with colours of its own in Layer 2's second palette. D = 2 to 9: what moves on it and how it
 ;   goes (nxb_job);
 ; - D = 0, E = the stage: what the game has printed in its panel; its place from the card, unless it is the one kept from the time
 ;   before (a life lost), then the bars and ladders the game has just set up, drawn over a copy of it on Layer 2, and the colours of
@@ -37,7 +37,7 @@ L_SAVE  EQU 0x0B00      ; not-address: free outside the stages
 LSHOW   EQU 48          ; not-address: Layer 2's first page
 LPANEL  EQU 53          ; not-address: its last: the panel, lines 160-191
 LCLEAN  EQU 54          ; not-address: the place alone, 5 pages
-LGROUND EQU 59          ; not-address: the panel without what changes
+LGROUND EQU 80          ; not-address: the panel without what changes
 LFONT   EQU 68          ; not-address: glyphs of 64 bytes, 255 see-through:
 G_THIN  EQU 0           ; not-address: 0-9 : - . ! ? A-Z
 G_HIGH  EQU 41          ; not-address: the digits of the high score
@@ -72,10 +72,12 @@ F_DATA  EQU 1380        ; not-address
 CLEAR   EQU 255         ; not-address: Layer 2's see-through colour number
 KEYCOL  EQU 0xE3        ; not-address: and its colour
 
-; ---- a page outside the stages (kind 4, 0 title, 1 map, 2 to 4 bonus: player 1, player 2, both, 5 ending) ----
+; ---- a page outside the stages (kind 4, 0 title, 1 map, 2 to 4 bonus: player 1, player 2, both, 5 ending, 6 the opening picture) ----
 G_LENS  EQU 512         ; not-address: behind 256 colours: the seven streams' lengths
 G_DATA  EQU 526         ; not-address: the streams: the six pages, the page EXTRA
 PAGES   EQU 72          ; not-address: where the picture goes
+OPEN    EQU LCLEAN      ; not-address: the opening picture: six pages, free until the first stage. It is on show while the title is read
+P_OPEN  EQU 6           ; not-address: its number
 EXTRA   EQU 78          ; not-address: glyphs of 64 bytes: 0-9 : - . ! ? A-Z, the (c) sign, A-Z again in the title's other colours; and
 X_MOUTH EQU 0x1100      ; not-address: the title's three mouths of 24 x 16 (the first glyph behind the 68 is theirs)
 X_CAR   EQU 0x1580      ; not-address: the ending's car: 16 colours,
@@ -115,6 +117,7 @@ j_index: db 0
 
 j_edge: dw 0            ; the border's colour as it was
 j_ride: ds 2            ; the ending: passes, columns the clouds have moved
+j_page: db 0            ; the page that is read
 
 nxb_job:
         ld a,d
@@ -824,6 +827,8 @@ outside: ld a,e
         ld a,(L_PAGE)
         or a
         jr z,.first
+        cp P_OPEN+1
+        jr z,.next              ; the opening picture is not
         call dark               ; the page before is in the same memory
         call still
         jr .next
@@ -860,8 +865,12 @@ outside: ld a,e
         jr c,.bad
         ld hl,G_DATA
         ld ix,j_lens
-        ld a,PAGES
-        ld b,7
+        ld bc,7*256+PAGES
+        ld a,(j_page)
+        cp P_OPEN
+        jr nz,.to
+        ld bc,6*256+OPEN        ; it has no parts
+.to:    ld a,c
         call unpack
         jr nc,.there
         jr .none
@@ -878,7 +887,12 @@ outside: ld a,e
         cp 192                  ; not-address: below the picture: picture and colours change unseen
         jr nz,.beam
         call regs
-        nextreg 0x12,PAGES/2
+        ld a,(j_page)
+        cp P_OPEN
+        ld a,PAGES/2
+        jr nz,.on
+        ld a,OPEN/2
+.on:    nextreg 0x12,a
         nextreg 0x55,NXB_BUF
         nextreg 0x43,0x54       ; Layer 2's second palette, which is on show
         nextreg 0x40,0
@@ -903,7 +917,6 @@ outside: ld a,e
 layer:  ld bc,0x123B            ; not-address: its port
         out (c),a
         ret
-j_page: db 0
 
 ; black: everything Layer 2 shows
 dark:   nextreg 0x43,0x54
@@ -1149,7 +1162,9 @@ ride:   ld hl,j_ride
         ret
 
 ; ==== the start ==============================================================================================================
-figures: call regs
+figures: ld a,(L_PAGE)
+        or a
+        call z,regs             ; (else the opening picture is on show)
         call panel
         nextreg 0x43,PAL_BARE
         ld hl,3
@@ -1177,8 +1192,7 @@ figures: call regs
         ld de,j_moods
         ld bc,96
         ldir
-        nextreg 0x54,STATE
-        ld de,0x8000+PICS       ; not-address: slot 4
+        ld de,PICS
         ld bc,TABLES
         ldir
         ld a,1
@@ -1232,10 +1246,11 @@ panel:  ld hl,1
         nextreg 0x43,PAL_BARE
         nextreg 0x40,211
         call panel_colours
-        call bare_colours
-        nextreg 0x54,STATE
+        ld a,(L_PAGE)
+        or a
+        call z,bare_colours     ; (else they come with the first stage: back)
         ld a,1
-        ld (0x8000+L_PAN),a     ; not-address: slot 4
+        ld (L_PAN),a
         ret
 bare_colours: call dark
         nextreg 0x43,0x54       ; into the second

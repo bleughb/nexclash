@@ -91,7 +91,7 @@ L_SAID  EQU 0x0A0E      ; not-address: what the bubble has: the low byte of its 
 LSHOW   EQU 48          ; not-address: Layer 2's first page (bank 24), 256 x 192
 LCLEAN  EQU 54          ; not-address: 5 pages: the place without bars and ladders
 LPANEL  EQU LSHOW+5     ; not-address: the panel, lines 160-191
-LGROUND EQU LCLEAN+5    ; not-address: the panel without what changes
+LGROUND EQU 80          ; not-address: the panel without what changes
 LFONT   EQU 68          ; not-address: glyphs of 64 bytes, 255 see-through
 F_TEXT  EQU 79          ; not-address: A to Z for the texts over the window
 LDIG    EQU 69          ; not-address: two pages of tiles of 64 bytes, digits on their cell's ground:
@@ -1998,20 +1998,48 @@ palette:
         KIND 0xFF,0x00          ; the aeroplane
 palette_end:
         IFDEF PAINTED
-; the pack's figures and their colours, once, before the game runs: patterns, tables of the page STATE, the sprites' palette
+; from the pack, once, before the game runs: the opening picture, on show while the rest is read: frame, panel, the figures (patterns,
+; tables of the page STATE, the sprites' palette). The build has the game's own opening picture without its colours, all black: it is not
+; to be seen before the painted one; they come back under it, or at once if there is none
 p_setup: nextreg 0x4B,0
-        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,HW_NR_MMU0+7
-        out (c),a
-        inc b
-        in a,(c)
+        call .read
         push af
         nextreg HW_NR_MMU0+7,PACKPG
+        nextreg HW_NR_MMU0,STATE
+        ld de,J_PAGE*256+6      ; not-address: the opening picture's number
+        call PACKRUN
+        ld hl,p_colours
+        ld de,HW_SCREEN+6144    ; not-address: its colour cells
+        ld bc,768               ; not-address: the cells of a screen
+        ldir
         ld d,255
         call PACKRUN
+        ld a,(L_PAGE)
+        or a
+        jr z,.e
+        ld e,HOLD               ; it stands as long as the game's own did with this start-up
+.f:     call .line
+        jr nz,.f
+.g:     call .line
+        jr z,.g
+        dec e
+        jr nz,.f
+.e:     nextreg HW_NR_MMU0,255
         pop af
         nextreg HW_NR_MMU0+7,a
         ret
+.line:  ld a,0x1F               ; the beam's line, its low byte: 192 is there once a frame
+        call .read
+        cp 192                  ; not-address: a line
+        ret
+.read:  ld bc,HW_PORT_NEXT_REG_SELECT
+        out (c),a
+        inc b
+        in a,(c)
+        ret
+HOLD    EQU 44                  ; not-address: frames
+p_colours: ds 768               ; not-address: (the build writes them)
         ENDIF
 setup_end:
 

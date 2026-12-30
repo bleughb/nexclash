@@ -6,8 +6,8 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
     blocks.json     day, sunset, night: colours; tiles: 14 of 8 x 8 and the ladder's piece of 16 x 8; -1 see-through
     panel.png       256 x 192: frame and panel; fonts.png, 256 x 80, and icons.png, 128 x 32: its letters, digits and faces. One palette:
                     211 to 253, 254 black, 255 see-through (the window)
-    pages/          outside the stages: girl.png (the title), map.png, bonus.png, bonus_p2.png, bonus_both.png, ending.png, 256 x 192, a palette
-                    each: 0 to 199, 254 black; mouths.png, 72 x 16: three mouths in the title's palette; jeep.png, 96 x 32: the ending's car
+    pages/          outside the stages: girl.png (the title), map.png, bonus.png, bonus_p2.png, bonus_both.png, ending.png, opening.png (the
+                    picture before the title), 256 x 192, a palette each: 0 to 199, 254 black; mouths.png, 72 x 16: three mouths in the title's palette; jeep.png, 96 x 32: the ending's car
                     twice, 14 colours, 254 black, 255 see-through; copyright.png, 8 x 8: a letter more, in the letters' colours
     figures.json    sets: colours; figures: {kind:number: {set, dots}}, one row a line of the figure's shape, '.' see-through
 Without them the engine builds what it built before.
@@ -20,8 +20,8 @@ Codec nxc.pang-painted-zx0@1, colours as NEXTREG 0x44 takes them (RRRGGGBB, then
     kind 2, 0 day, 1 sunset, 2 night: the 11 colours 200 to 210, 14 tiles of 64 bytes, the ladder's piece (16 x 8), 255 see-through
     kind 3, 0: 16 x 16 colours of the sprites, the balls' 16 by day, at sunset, by night, the hooks' picture tables (768 bytes), two u16
         lengths, two ZX0 streams: the patterns' two pages
-    kind 4, 0 title, 1 map, 2 to 4 bonus page (player 1, player 2, both), 5 ending: 256 colours, seven u16 lengths, seven ZX0 streams of
-        8,192 bytes: Layer 2's six pages and a page of parts: glyphs of 64 bytes (0-9 : - . ! ? A-Z, the (c) sign, then A-Z again in the title's
+    kind 4, 0 title, 1 map, 2 to 4 bonus page (player 1, player 2, both), 5 ending, 6 opening picture: 256 colours, seven u16 lengths, seven ZX0
+        streams of 8,192 bytes: Layer 2's six pages and a page of parts (zeros where a page has none): glyphs of 64 bytes (0-9 : - . ! ? A-Z, the (c) sign, then A-Z again in the title's
         second colours), at 0x1100 the title's mouths (24 x 16), at 0x1580 the car's 16 colours, at 0x1600 its 12 patterns
 
 What the hooks do with it (asm/pang_hooks.asm, PAINTED):
@@ -35,12 +35,14 @@ What the hooks do with it (asm/pang_hooks.asm, PAINTED):
     A text: painted letters over the painting; what was below is kept and comes back. The letters' dots cut the figures, not their cells.
     The wipe writes black into the same pixel column of every cell as the game does; the clear switches Layer 2 off through port 0x123B,
     which leaves the other bits of NR 0x69 alone.
+    The opening picture: the start-up reads it first and it is on show while the rest is read, 1.5 s with the title's picture. The build has the
+    game's own without colours, black; the start-up brings them back under the painted one, or for the game's own if that does not come: the start-up leaves Layer 2's second palette, NR 0x12 and Layer 2 as they are then, and the first stage brings the frame's.
     A page outside the stages: the clear before it tells which it is (its colours); the reader fetches the picture into pages of its own, with
     Layer 2's second palette, and it is on show before the game has drawn anything; the game draws underneath. The game's texts are printed
     in painted letters when the game prints them; the mouth, too. The aeroplane is a sprite over the map. The ending's bands move by Layer
     2's X offset, set for each band by the Copper; the car is a sprite. The border, blue in the game there, is black.
-    Pages: the picture 72 to 77, its parts 78, lines without text 79; Layer 2 48 to 53, the place without bars 54 to 58, the panel's ground 59, the pack's buffer 60 to 67, glyphs 68, digits on their
-    ground 69 and 70, the reader 26: all below 96, for a 1MB Next.
+    Pages: the picture 72 to 77, its parts 78, lines without text 79; Layer 2 48 to 53, the place without bars 54 to 58 (54 to 59 before: the
+    opening picture), the pack's buffer 60 to 67, glyphs 68, digits on their ground 69 and 70, the panel's ground 80, the reader 26: all below 96, for a 1MB Next.
 """
 import json
 import os
@@ -57,11 +59,11 @@ KEYCOL = 0xE3                                         # not-address: the colour 
 TILES = tuple('%s_%s' % (a, b) for a in ('solid', 'breaks') for b in ('h_start', 'h_middle', 'h_end', 'h_single', 'v_start', 'v_middle', 'v_end'))
 SETS = ('player 1', 'player 2', 'ball day', 'rope', 'shot', 'plane', 'item 0', 'item 1', 'item 2', 'item 3', 'dynamite', 'item 6', 'force field')
 BALLS = 2                                             # not-address: their palette offset (asm BALLSET)
-OUTSIDE = ('girl', 'map', 'bonus', 'bonus_p2', 'bonus_both', 'ending')      # kind 4: the pages by their numbers
-TITLE, MAP, BONUS, ENDING = 0, 1, 2, 5                # not-address: those numbers
+OUTSIDE = ('girl', 'map', 'bonus', 'bonus_p2', 'bonus_both', 'ending', 'opening')      # kind 4: the pages by their numbers
+TITLE, MAP, BONUS, ENDING, OPENING = 0, 1, 2, 5, 6    # not-address: those numbers
 P_BLUE, P_WHITE = 200, 201                            # not-address: palette numbers of the letters in the bubble, in the ending
 X_MOUTH, X_CAR, X_PATS, CARPAT, CARPAL = 0x1100, 0x1580, 0x1600, 116, 15      # not-address: the page of parts (asm X_*, CAR*)
-CARX, CARY, L_PAGES = 108, 50, 72                     # not-address: the car's place; Layer 2's first page then
+CARX, CARY, L_PAGES, L_OPEN = 108, 50, 72, 54         # not-address: the car's place; Layer 2's first page then; that of the opening picture
 PAGE, WHOLE = 8192, 256 * 160                         # not-address: a page, the lines of Layer 2 an entry has
 
 
@@ -195,7 +197,7 @@ class Panel:
 
 
 class Pages:
-    """The six pages outside the stages, their letters and what moves on them"""
+    """The pages outside the stages, their letters and what moves on them"""
 
     def __init__(self, paint, panel):
         from PIL import Image
@@ -251,7 +253,7 @@ class Pages:
         """The seven pages of a page's entry"""
         letters = [self.gold[c] for c in self.gold if c.isalpha()]
         d = bytearray(PAGE)
-        sets = {TITLE: list(self.blue.values()) + letters, ENDING: list(self.white.values()), MAP: []}.get(n, list(self.gold.values()))
+        sets = {TITLE: list(self.blue.values()) + letters, ENDING: list(self.white.values()), MAP: [], OPENING: []}.get(n, list(self.gold.values()))
         parts = [(0, b''.join(sets))]
         if n == TITLE:
             parts.append((X_MOUTH, b''.join(self.mouths)))
@@ -327,10 +329,10 @@ class Figures:
 
 
 def _packed(pages, zx0):
-    """{page: its stream}, four at a time: packing is most of a build's time"""
+    """{page: its stream}, three at a time: packing is most of a build's time"""
     from concurrent.futures import ThreadPoolExecutor
     todo = sorted(set(pages))
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(3) as pool:
         return dict(zip(todo, pool.map(zx0, todo)))
 
 
@@ -360,7 +362,7 @@ def picture_pack(paint, pics, layout):
         add(2, m, set_entry(d, m), 'bars and ladders, %s' % MOODS[m], 'blocks.json')
     add(3, 0, figs.entry(plan, pack), 'the figures: patterns and colours', 'figures.json')
     for n, name in enumerate(OUTSIDE):
-        add(4, n, out.entry(n, pack), ('the title', 'the map', 'bonus page, player 1', 'bonus page, player 2', 'bonus page, both players', 'the ending')[n],
+        add(4, n, out.entry(n, pack), ('the title', 'the map', 'bonus page, player 1', 'bonus page, player 2', 'bonus page, both players', 'the ending', 'the opening picture')[n],
             'pages/%s.png%s' % (name, {TITLE: ', mouths.png', ENDING: ', jeep.png, copyright.png'}.get(n, '')))
     data, rows = nxb.build(SYSTEM, GAME_ID, FITS, CODEC, e, made)
     return data, rows, figs, plan
@@ -408,7 +410,7 @@ def outside_variables(page):
     """The reader's page without what it writes: its variables and its stack"""
     from .pang import load_profile
     y = {k: int(v, 16) - PACK_BASE for k, v in load_profile()['pack_hooks']['syms'].items()}
-    return page[:y['nxb_head']] + page[y['nxb_ids']:y['page_end']] + page[PAGE - 3:]
+    return page[:y['nxb_head']] + page[y['nxb_ids']:y['j_have']] + page[y['nxb_job']:y['page_end']] + page[PAGE - 3:]
 
 
 def reader_page(hooks, path=None):
@@ -462,13 +464,20 @@ class Model:
         px = self.panel.px
         self.frame = [px[y * 256:y * 256 + 256] for y in range(160)]
 
-    def start(self, nx):
-        """The start-up read the figures: their colours, day's balls. -> [faults]"""
+    def start(self, nx, opening=True):
+        """The start-up read the figures: their colours, day's balls; the opening picture is on show, or, if it did not come, the game's own.
+        -> [faults]"""
         want = b''.join(self.figs.colours(n) for n in SETS)
         got = b''.join(bytes(nx.pals[2].get(k, (0, 0))) for k in range(len(want) // 2))
         f = [] if got == want else ['the sprites\' colours']
+        if nx.plain[:1] != [(opening, False)]:                            # Layer 2's first switching: the game's own picture was black until then
+            f.append('the game\'s opening picture was to be seen: %s' % nx.plain[:1])
+        if nx.l2on != opening:
+            f.append('Layer 2 is %s' % ('on' if nx.l2on else 'off'))
+        elif opening:
+            f += self.compare_page(nx, (OPENING, None, None, None, 0, 0), {'pictures of the painted pages': 0})
         bare = pair((0, 0, 0)) * PANEL_AT + self.panel.colours + pair((0, 0, 0)) * 2
-        if b''.join(bytes(nx.pals[5].get(k, (0, 0))) for k in range(256)) != bare:      # not-address: Layer 2's second palette
+        if not opening and b''.join(bytes(nx.pals[5].get(k, (0, 0))) for k in range(256)) != bare:      # not-address: Layer 2's second palette
             f.append('frame and panel: their colours')
         if b''.join(bytes(nx.pages.get(L_SHOW + k, b'')) for k in range(6)) != self.panel.px:
             f.append('frame and panel are not on Layer 2')
@@ -627,11 +636,12 @@ class Model:
         c['pictures of the painted pages'] += 1
         if not nx.l2on:
             return ['Layer 2 is off: %s' % OUTSIDE[n]]
-        got, want = b''.join(bytes(nx.pages.get(L_PAGES + k, b'')) for k in range(6)), self.outside(page)
+        at = L_OPEN if n == OPENING else L_PAGES
+        got, want = b''.join(bytes(nx.pages.get(at + k, b'')) for k in range(6)), self.outside(page)
         if got != want:
             k = next(k for k in range(len(want)) if got[k] != want[k])
             f.append('the page differs: %s, line %d, column %d: %d, wanted %d' % (OUTSIDE[n], k // 256, k % 256, got[k], want[k]))
-        if nx.l2clip != [0, 255, 0, 191] or [q.get(r) for r in (0x12, 0x14, 0x15, 0x16, 0x17, 0x70, 0x71)] != [L_PAGES // 2, KEYCOL, 1, 0, 0, 0, 0]:
+        if nx.l2clip != [0, 255, 0, 191] or [q.get(r) for r in (0x12, 0x14, 0x15, 0x16, 0x17, 0x70, 0x71)] != [at // 2, KEYCOL, 1, 0, 0, 0, 0]:
             f.append('Layer 2 is not set as it should be: %s, %s' % (OUTSIDE[n], nx.l2clip))
         if q.get(0x43, 0) & 0x8F != 4 or b''.join(bytes(nx.pals[5].get(k, (0, 0))) for k in range(256)) != self.out.colours(n):
             f.append('the page\'s colours: %s' % OUTSIDE[n])
