@@ -1,0 +1,114 @@
+{
+ "game": "Shadow Warriors (Ocean, 1990)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xF3E6",
+   "bank": 0,
+   "bytes": "f3dd7e03e60fc25cf5",
+   "mask": "ffffffffffffffffff",
+   "note": "figure plotter behind its clipping: IX+6/7 place in cells, IX+3 colours (bits 4-6) and mirror (bits 0-3), IY graphic, HL stream, B first row, C rows; patched: JP to the hook"
+  },
+  {
+   "name": "local.copy.row",
+   "addr": "0xF7E5",
+   "bank": 0,
+   "bytes": "dd5e00dd5601dd23dd23",
+   "mask": "ffffffffffffffffffff",
+   "note": "the copier's step to the next row of cells (SP in the pointer table, interrupts off); patched: CALL"
+  },
+  {
+   "name": "local.round.load",
+   "addr": "0xFEB5",
+   "bank": 0,
+   "bytes": "2130901100bc01c800",
+   "mask": "ffffffffffffffffff",
+   "note": "unpacks a round's graphics; patched: CALL"
+  },
+  {
+   "name": "local.view.fade",
+   "addr": "0xF2DC",
+   "bank": 0,
+   "bytes": "581dc501c0017e",
+   "mask": "ffffffffffffff",
+   "note": "one of 8 steps of the view's fade: LD E,B / DEC E / PUSH BC; patched: CALL"
+  },
+  {
+   "name": "keys.read",
+   "addr": "0xD1AE",
+   "bank": 0,
+   "bytes": "79c1d1e1c9",
+   "mask": "ffffffffff",
+   "note": "end of the key reading, C = left right up down fire; patched: JP"
+  },
+  {
+   "name": "local.ink.table",
+   "addr": "0xF318",
+   "bank": 0,
+   "bytes": "0001020304050607",
+   "mask": "ffffffffffffffff",
+   "note": "eight sets of eight inks; read by the hooks"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xF73B",
+   "bank": 0,
+   "bytes": "fb76f301e204",
+   "mask": "ffffffffffff",
+   "note": "waits for the frame, then draws the table; read by the verify"
+  },
+  {
+   "name": "map.cells",
+   "addr": "0xF906",
+   "bank": 0,
+   "bytes": "d92ac9c81126c206bb",
+   "mask": "ffffffffffffffffff",
+   "note": "map to the table of cell pointers, once a pass; read by the verify"
+  },
+  {
+   "name": "local.round.source",
+   "kind": "value",
+   "value": "0x9030",
+   "note": "where a round's packed graphics are put: the site's own LD HL"
+  },
+  {
+   "name": "local.cell.pictures",
+   "kind": "value",
+   "value": "0x5CE0",
+   "note": "the figures' cells, 8 bytes each"
+  },
+  {
+   "name": "local.cell.attrs",
+   "kind": "value",
+   "value": "0x7D62",
+   "note": "one byte a cell: 40 edge, else bright (bit 6) and ink number"
+  },
+  {
+   "name": "local.tile.pool",
+   "kind": "value",
+   "value": "0xBC00",
+   "note": "the plotter's cells made in this pass"
+  },
+  {
+   "name": "local.view.attrs",
+   "kind": "value",
+   "value": "0xC226",
+   "note": "the view's colours, 42 bytes a row"
+  },
+  {
+   "name": "local.view.cells",
+   "kind": "value",
+   "value": "0xC484",
+   "note": "the view's cell pointers, 74 bytes a row"
+  },
+  {
+   "name": "local.mirror.table",
+   "kind": "value",
+   "value": "0xC900",
+   "note": "a byte's dots in the other order; entry 0x90 is wrong in the game"
+  }
+ ]
+}

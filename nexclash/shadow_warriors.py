@@ -1,0 +1,113 @@
+"""Shadow Warriors (Ocean 1990, 128K): everything its figure plotter draws as hardware sprites, in the cells' own colours; a pad; the original's pace.
+Hooks: asm/shadow_warriors_hooks.asm; places: docs/sites/shadow_warriors.json; facts and proof: games/shadow_warriors.md. The picture is the
+original's dot for dot (its figures stand on whole cells and carry their own colours): there is no colour clash here to take away."""
+import hashlib
+import json
+import os
+
+from . import hooklib, hwaddr, nextboot, sitetable, tailplace
+
+GAME = 'shadow_warriors'
+CMP = tuple(r for r in hooklib.CMP_R if r != 15)        # R: read by the game behind a HALT or a wait only (games/shadow_warriors.md)
+T = sitetable.load(GAME)
+S = T.site
+RAM = hwaddr.BANK_SIZE
+PAGE = 0x2000                                           # not-address: a Next memory page
+ALT_PAGE, HOOK_PAGE, PAT_PAGE = 24, 26, 27              # not-address: Next pages (the asm's)
+TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD                     # not-address: the start-up tail and its registers: zeros of the 128K's ROM 1
+KEYPAD = 0x386E                                         # not-address: from here to those zeros ROM 1 has its keypad code, never run here
+SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
+         'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3)}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The published POKEs that were seen to work (games/shadow_warriors.md): name -> [(address, original, new)], bank 0 at 0xC000
+CHEATS = {}
+
+
+def load_profile():
+    with open(os.path.join(ROOT, 'docs', 'profiles', GAME + '.json')) as f:
+        return json.load(f)
+
+
+def is_shadow_warriors(snap):
+    return T.accepts(snap)
+
+
+def nibbles():
+    """Four dots -> two bytes of dot masks"""
+    return bytes(sum(m for k, m in ((3, 0xF0), (2, 0x0F)) if (n >> (2 * (1 - i)) & 3) >> (k - 2) & 1) for n in range(16) for i in (0, 1))
+
+
+class Patch:
+    name = 'Shadow Warriors: the figures -> hardware sprites in the cells\' own colours'
+    uses_printer_buffer = keep_printer_buffer = True    # the game's interrupt and paging code is there
+    hook_page_data = b''
+    tail_in_rom = TAIL_ROM
+
+    def __init__(self, prof=None, poke=None, unhook=()):
+        """poke: {(label, offset): bytes}, unhook: sites left alone (planted faults)"""
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code, self.code = bytes.fromhex(h['rom']), bytes.fromhex(h['code'])
+        self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
+                      for n, (op, label, size) in SITES.items() if n not in unhook]
+        self.extra_banks = {}
+        tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
+        high, at = bytearray(self.page), y['ROM_ORG'] - PAGE
+        if not KEYPAD <= y['ROM_ORG'] <= y['rom_end'] < TAIL_ROM or any(high[TAIL_ROM - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
+            raise ValueError('the hooks\' or the start-up\'s place in the 128K\'s ROM 1 is not as expected')
+        high[at:at + len(self.rom_code)] = self.rom_code
+        page = bytearray(PAGE)
+        page[y['v_sp']:y['v_sp'] + len(self.code)] = self.code
+        page[y['SLOTOF']:y['KEYLO']] = b'\xff' * (y['KEYLO'] - y['SLOTOF'])
+        page[y['NIB']:y['NIB'] + 32] = nibbles()
+        for (label, off), v in dict(poke or {}).items():
+            a = y[label] + off
+            if a >= PAGE:
+                high[a - PAGE:a - PAGE + len(v)] = v
+            else:
+                page[a:a + len(v)] = v
+        self.page, self.hook_page = bytes(high), bytes(page)
+        self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE)}
+
+    def apply(self, snap):
+        if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
+            raise ValueError('Shadow Warriors patch expects the 128K snapshot with ROM 1 and bank 0 paged')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+
+        class View:                     # the converter's snapshot has no machine field: the table reads this
+            machine, banks = '128K', snap.banks
+            memory = bytes(RAM) + bytes(ram)
+        bad = T.check(View)
+        if bad:
+            raise ValueError('not the Shadow Warriors dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
+        for a, old, new in self.sites:
+            if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
+                raise ValueError('unexpected code at %04X' % a)
+            ram[a - RAM:a - RAM + len(new)] = new
+        snap.banks[0] = bytes(ram[2 * RAM:])
+
+
+class Plain(tailplace.Plain128):
+    """The conversion alone, with the 128K's ROMs; the start-up tail in ROM 1's zeros, as in the sprite build"""
+    tail_in_rom, uses_printer_buffer = TAIL_ROM, True
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+        tailplace.bring_rom128(self, self.PAGE, REGS_ROM)
+
+
+def build(z80, out, name, say=print):
+    """The plain build and the sprite build, with their boot checks -> (ok, the sprite patch)"""
+    from . import z80tonex as zt
+    good, main = True, None
+    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch())):
+        path = os.path.join(out, name + ending + '.nex')
+        conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        tail = conv[1], conv[1] + len(conv[2])
+        bad = [q for more in (False, True) for q in nextboot.check(path, z80, patch, tail, nexload=more)]
+        with open(path, 'rb') as f:
+            md5 = hashlib.md5(f.read()).hexdigest()
+        say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        good, main = good and not bad, patch
+    return good, main
