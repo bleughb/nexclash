@@ -5,20 +5,27 @@
 
 A border picture (split colours, bars, a horizon, a scrolling text) exists only in time with the beam: no preview and no screenshot
 of memory shows it, and added hook time, another CPU speed or missing contention moves or breaks it. Two answers:
-- TIMED: the program writes to the border port on the same lines as in the frame before, whatever the colours (bars whose colours
+- TIMED: the program writes to the border port on the same lines as in the picture before, whatever the colours (bars whose colours
   scroll are timed too), or its colour changes stay on their lines although other writes move (a beeper tune beside a split).
+  The picture before may be up to GAP frames old: a game that draws once in two to four frames draws its border then. Two pictures that
+  take turns count too: each is like the last but one, all the time.
 - MOVING: two or more changes come back within NEAR lines with the same colours: star fields, moving pictures, but also the stripes a
   beeper routine leaves. A reason to look, not an alarm. In a frame of more than DENSE changes half of them must come back: a sound
   effect that writes hundreds of random colours has two alike by chance (star fields: 100 to 250 changes, few alike).
-Either needs RUN frames in a row; a share of all frames would miss an effect of one screen. Left out: a tape loader (READS port reads a
-frame), the ROM's SAVE, and frames whose changes all fall above or below the visible picture. Limits: a custom loader that reads the
-tape fewer than READS times a frame counts as a pattern; an effect shown every second frame only is not seen.
+Either needs RUN such frames in a row; a share of all frames would miss an effect of one screen. Left out: a tape loader, the ROM's
+SAVE, and frames whose changes all fall above or below the visible picture. A loader is known by READS port reads in a frame, or by
+the tape's signal in what it reads: one port over and over, only the EAR bit changing. What it drew while it waited for the signal is
+taken back, and it stays a loader in the pauses, as long as it polls. Limit: a loader that never gets a signal is not told from a game.
 """
 import collections
 
 RUN = 10                    # frames in a row
 NEAR = 2                    # lines a change of a MOVING pattern may drift between two frames
+GAP = 4                     # frames between two pictures of the effect, at most
 READS = 200                 # port reads in a frame: a loader polls the EAR bit, a game reads its keys
+POLL, EDGES = 64, 16        # fewer reads: at least POLL, all alike but for the EAR bit, and that changes EDGES times (a pilot tone: 32)
+EAR = bytes(b >> 6 & 1 for b in range(256))
+KEYS = bytes(b & 0xBF for b in range(256))
 DENSE = 312                 # changes in a frame: one a line
 TOP, BOTTOM = -48, 240      # lines a television shows (0 = the first line of the picture)
 SAVE = (0x04C2, 0x0556)     # the ROM's SA-BYTES
@@ -30,15 +37,30 @@ def steady(a, b):
     return len(a) == len(b) and all(abs(x - y) <= 1 for x, y in zip(a, b))
 
 
+def polling(reads):
+    """Is it one port read over and over (the EAR bit apart)?"""
+    if len(reads) < POLL:
+        return False
+    keys = reads.translate(KEYS)
+    return max(map(keys.count, set(keys))) >= 0.95 * len(keys)
+
+
+def edges(reads):
+    ear = reads.translate(EAR)
+    return ear.count(b'\0\1') + ear.count(b'\1\0')
+
+
 class Tracker:
     """simrun hooks: on_sim, on_out, on_frame."""
 
     def __init__(self):
         self.sim, self.first, self.line = None, 14336, 224
-        self.colour, self.now, self.last, self.outs, self.old = None, [], [], [], []
+        self.colour, self.now, self.outs, self.past = None, [], [], []       # past: (frame, changes, writes) of the last two pictures
         self.n = self.tape = 0
-        self.runs = {'timed': [0, 0, 0, 0], 'moving': [0, 0, 0, 0]}          # now, longest, the frame it ended, frames in all
+        self.runs = {'timed': [[0, 0], 0, 0, 0], 'moving': [[0, 0], 0, 0, 0]}   # now (like the last, like the last but one), longest,
+        #                                                                         the frame it ended, frames in all
         self.pcs, self.rows = collections.Counter(), collections.Counter()
+        self.before, self.loader = None, False              # what was counted when the polling began; the signal has come
 
     def on_sim(self, sim):
         self.sim = sim
@@ -57,37 +79,58 @@ class Tracker:
         self.colour = c
 
     def on_tape(self):
-        """A loader or the ROM's SAVE ran in this frame: its stripes are the tape's signal."""
+        """A loader or the ROM's SAVE ran in this frame: its stripes are the tape's signal. Asked once a frame."""
         tr, mem = getattr(self.sim, 'tracer', None), self.sim.memory
         fr, i = getattr(tr, 'frames', None), getattr(tr, 'frame_index', -1)
-        reads = fr[i].end - fr[i].start if fr and 0 <= i < len(fr) else 0
-        return reads >= READS or (SAVE[0] <= self.sim.registers[24] < SAVE[1]
-                                  and (len(mem) == 0x10000 or bool(getattr(mem, 'o7ffd', 0) & 16)))
+        reads = bytes(tr.data[fr[i].start:fr[i].end]) if fr and 0 <= i < len(fr) else b''
+        if not polling(reads):
+            self.before, self.loader = None, False
+        elif not self.loader:
+            if self.before is None:
+                self.before = {k: [list(r[0])] + r[1:] for k, r in self.runs.items()}, self.pcs.copy(), self.rows.copy()
+            if edges(reads) >= EDGES:
+                self.loader = True
+                self.runs, self.pcs, self.rows = self.before
+        return self.loader or len(reads) >= READS or (
+            SAVE[0] <= self.sim.registers[24] < SAVE[1] and (len(mem) == 0x10000 or bool(getattr(mem, 'o7ffd', 0) & 16)))
 
     def on_frame(self, n):
         self.n += 1
-        now, last, outs, old = self.now, self.last, self.outs, self.old
-        self.now, self.last, self.outs, self.old = [], now, [], outs
-        got = {'timed': False, 'moving': False}
-        if len(now) >= 2 and any(TOP <= c[0] < BOTTOM for c in now):
-            if self.on_tape():
-                self.tape += 1
-            else:
-                got['timed'] = steady(outs, old) or steady([c[0] for c in now], [c[0] for c in last])
-                was = collections.defaultdict(list)
-                for c in last:
-                    was[c[1:3]].append(c[0])
-                same = sum(any(abs(c[0] - o) <= NEAR for o in was[c[1:3]]) for c in now)
-                got['moving'] = same >= 2 and (len(now) <= DENSE or 2 * same >= len(now))
-        for k, yes in got.items():
+        now, outs = self.now, self.outs
+        self.now, self.outs = [], []
+        tape, drawn = self.on_tape(), len(now) >= 2 and any(TOP <= c[0] < BOTTOM for c in now)
+        if self.past and self.n - self.past[0][0] > GAP:
+            self.past = []
+        if drawn and tape:
+            self.tape += 1
+        got = {}
+        for k, like in (('timed', self.steady), ('moving', self.near)):
             r = self.runs[k]
-            r[0] = r[0] + 1 if yes else 0
-            r[3] += yes
-            if r[0] > r[1]:
-                r[1], r[2] = r[0], n
+            hits = [drawn and not tape and len(self.past) > i and self.n - self.past[i][0] <= GAP and like(now, outs, *self.past[i][1:])
+                    for i in (0, 1)]
+            if drawn or not self.past:                      # a frame without a picture ends nothing before GAP frames are over
+                r[0] = [n0 + 1 if yes else 0 for n0, yes in zip(r[0], hits)]
+            got[k] = any(hits)
+            r[3] += got[k]
+            if max(r[0]) > r[1]:
+                r[1], r[2] = max(r[0]), n
+        if drawn and not tape:
+            self.past = [(self.n, now, outs)] + self.past[:1]
         if got['timed']:
             self.pcs.update(c[3] for c in now if c[3] is not None)
             self.rows.update(c[0] for c in now if TOP <= c[0] < BOTTOM)
+
+    @staticmethod
+    def steady(now, outs, last, old):
+        return steady(outs, old) or steady([c[0] for c in now], [c[0] for c in last])
+
+    @staticmethod
+    def near(now, outs, last, old):
+        was = collections.defaultdict(list)
+        for c in last:
+            was[c[1:3]].append(c[0])
+        same = sum(any(abs(c[0] - o) <= NEAR for o in was[c[1:3]]) for c in now)
+        return same >= 2 and (len(now) <= DENSE or 2 * same >= len(now))
 
     def verdict(self):
         return next((k for k in ('timed', 'moving') if self.runs[k][1] >= RUN), None)
@@ -164,20 +207,23 @@ def selfcheck():
         def __init__(self, big):
             self.memory, self.registers = bytearray(0x20000 if big else 0x10000), [0] * 32
 
-    def play(frame, frames=30, big=False, pc=0x8000, reads=0):
+    def play(frame, frames=30, big=False, pc=0x8000, reads=None):
         t, sim = Tracker(), Sim(big)
-        if reads:
-            span = type('Frame', (), {'start': 0, 'end': reads})
-            sim.tracer = type('Tr', (), {'frames': [span], 'frame_index': 0})()
+        sim.tracer = tr = type('Tr', (), {'frames': [], 'frame_index': -1, 'data': b''})()
         t.on_sim(sim)
         sim.registers[24] = pc
         for f in range(frames):
+            got = reads(f) if reads else b''
+            tr.frames.append(type('Frame', (), {'start': len(tr.data), 'end': len(tr.data) + len(got)}))
+            tr.data += got
+            tr.frame_index += 1
             for line, colour in frame(f):
                 sim.registers[25] = t.first + line * t.line
                 t.on_out(0x8000, 0xFE, colour, sim.memory)
             t.on_frame(f)
         return t
     split = lambda f: [(0, 1), (100, 2)]                                                        # noqa: E731
+    tape = lambda f: bytes(0xBF | (i // 4 & 1) << 6 for i in range(166))                        # noqa: E731 - 41 edges
     far = lambda f: (f * 37) % 90                                                               # noqa: E731
     cases = (
         ('a split', 'timed', dict(frame=split)),
@@ -189,13 +235,23 @@ def selfcheck():
          dict(frame=lambda f: [(0, 1), (100, 2)] + [(110 + far(f) + 9 * i, 2) for i in range(4)])),
         ('stars, 2 lines a frame', 'moving', dict(frame=lambda f: [(2 * f, 7), (2 * f + 1, 0), (2 * f + 60, 7), (2 * f + 61, 0)])),
         ('noise', None, dict(frame=lambda f: [(far(f) + 11 * i * i, i & 7) for i in range(4)])),
-        ('a sound of 900 random colours', None, dict(frame=lambda f: [(i / 3, rng.randrange(8)) for i in range(900 + f % 2)])),
+        ('a sound of 900 random colours', None, dict(frame=lambda f: [(i / 3, rng.randrange(8)) for i in range(900 + f % 7)])),
         ('a scroller of 500 changes', 'moving', dict(frame=lambda f: [((i >> 1) + 2 * f % 60, (i >> 1) + i * 3 & 7) for i in range(500)])),
         ('one change a frame', None, dict(frame=lambda f: [(50, f & 1)])),
-        ('nine frames in a row', None, dict(frame=lambda f: split(f) if f % 11 else [(20, 5)])),
+        ('nine frames in a row, then none', None, dict(frame=lambda f: split(f) if f % 15 < 10 else [], frames=60)),
         ('all above the visible picture', None, dict(frame=lambda f: [(-60, 1), (-55, 2)])),
-        ('a loader', None, dict(frame=split, reads=READS)),
-        ('a game that reads its keys often', 'timed', dict(frame=split, reads=READS - 1)),
+        ('every second frame', 'timed', dict(frame=lambda f: [] if f & 1 else split(f))),
+        ('every fourth frame', 'timed', dict(frame=lambda f: [] if f & 3 else split(f), frames=60)),
+        ('every fifth frame', None, dict(frame=lambda f: [] if f % 5 else split(f), frames=90)),
+        ('two pictures in turn', 'timed', dict(frame=lambda f: split(f) if f & 1 else [(20, 3), (60, 4), (150, 5)])),
+        ('a loader that reads all the time', None, dict(frame=split, reads=lambda f: bytes([0xBF]) * READS)),
+        ('a slow loader', None, dict(frame=split, reads=tape)),
+        ('a slow loader, silent before and in a pause', None,
+         dict(frame=split, reads=lambda f: tape(f) if 20 <= f < 40 or f > 60 else bytes([0xBF]) * 166, frames=90)),
+        ('a border after the loader', 'timed', dict(frame=split, reads=lambda f: tape(f) if f < 20 else bytes([0xBF]) * 9, frames=40)),
+        ('a border before the loader', 'timed', dict(frame=split, reads=lambda f: tape(f) if f > 20 else bytes([0xBF]) * 9, frames=40)),
+        ('a game that waits for a key', 'timed', dict(frame=split, reads=lambda f: bytes([0xBF]) * (READS - 1))),
+        ('a game that reads keys and a joystick', 'timed', dict(frame=split, reads=lambda f: bytes([0xBF, 0x00]) * 80)),
         ("the ROM's SAVE", None, dict(frame=split, pc=SAVE[0])))
     bad = []
     for name, want, how in cases:
