@@ -55,7 +55,8 @@ class Patch(object):
     """The hooks and the sites, for z80tonex.convert. options: names of OPTIONS to have on."""
     name = RECORD
     uses_printer_buffer = False
-    altrom = setup_call = None
+    altrom, ram_slot1_after_alt = (0x2000, 0x2000), True      # Sinclair's ROM at 0 (the engine's noise is made of its bytes), the hooks' page at 0x2000
+    setup_call = None
     tail_addr = S('start.tail')         # the converter's own choice, below the loader's stack, is the scenery's tables
     stub_extra = hook_page_data = b''
 
