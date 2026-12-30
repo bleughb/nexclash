@@ -5,6 +5,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "notes figure lines"
   },
   {

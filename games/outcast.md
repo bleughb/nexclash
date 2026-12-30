@@ -35,6 +35,7 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - Hooks: 0xE7B4 (player), 0xDAEC (enemies, birds, bursts), 0xE425 (shots), 0xE705 (end of the pass: the sprites are shown), the other draw places outside the interrupt (pause, ending, the travel map) and the screen clears and changes (sprites off).
 - Pace: the interrupt waits by the lines drawn, so a pass is paced by processor time: the hooks burn the time of the drawing they leave out.
 - Registers: left out of the compare behind the draws: A F BC DE HL A'F' (tools/deadcheck.py: PASS over 8,000 frames); 0xDB4B is an operand stored before each use (0xDB05).
+- Build's own bytes: 0xDB4B-0xDB4B: written by 0xDB05-0xDB05; read by 0xDB4A-0xDB4A: the operand of the OR that colours an enemy's cells, stored before every use by code the hook at 0xDAEC skips with the drawing; no other code reads it
 - R: read at 0xCA4D, 0xDBCD, 0xE471 and 0xE643 for random numbers: every hook counts the fetches it replaces.
 - Pictures: 58 (8 of the player, 6 of a bird, 4 bursts, 30 of four enemy kinds, 10 shots), made at start-up from the player's own memory in 0.56 s. A cache of patterns is filled by DMA in play; at most 3 pictures are new in one pass.
 - The eight pictures of the player are turned in place by the game; the sprite's mirror bit follows the game's own byte for each.
@@ -66,6 +67,10 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 - New feature: End-of-game text is never covered by a bird
 
 ## Looked at
+- Look moment 1: the player in his robe stands before the hut's door, solid white in the original and in the build; trees, roof, path and panel are the same in both.
+- Look moment 2: the original is caught while it draws the player, only his feet show; the build shows the whole figure in the same place.
+- Look moment 3: the original shows a white square of cells on the path and no player at that instant; the build shows the whole figure and the path keeps its yellow.
+- Look moment 4: the player's feet are yellow in the original, coloured by the path's cells; in the build the robe is white down to the ground.
 - JNext, plain beside build: menu, start, walking, shots of birds and enemies, a death in a pit, game over, the high score table, a name typed in and listed. Sprites stand where the original's figures do in the same pose; the table and the name are the same.
 - At the game over reached from frame 21,500 the original leaves a bird's dots across the second and third text lines; the build's text is clean (the two plays had their birds in other places).
 - JNext: the build without outlines, at the start and walking: figures show their fill alone, the artist's black edge gone.
