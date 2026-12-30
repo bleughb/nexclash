@@ -3,8 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.restore-speed`, `patch.preserve-r`, `patch.tail-restore`
 
 ## Next session
-Stage: B1. Built; compared with the original over the whole recording; pictures looked at in an emulator. Next: the official checks,
-OverSpec, a test on a board. Engine nexclash/throne_of_fire.py, asm/throne_of_fire_hooks.asm, docs/sites/throne_of_fire.json.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - Start keys (tested in the simulator on the file to process): 1 (one player), name entry grid (P1 keys on this dump Q up, A down, Z left, X right, C fire; move to OK, C), then the prince screen, C. The recording uses redefined keys (Q, A, I, O, SPACE).
@@ -92,6 +91,9 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   1.002; before the repayment 0.975, 0.969, 0.984, 0.982. A new game draws its second view's room from R, so two builds from
   the start are not the same play.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-30 1 unknown of 1 divergence(s); first: divergence at pass 1, frame 2031 not proven timing or fault: registers R differ at the return of hook 0x671A (at 0x671D): build R=0F, original R=17 (after an interrupt was taken inside a hook call (hook 0x671A): the original gets it as many T after the site, at most at the return); evidence {'byte':
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); h not judged: the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 2326 (build frame 2319) at (27, 86)); 4 moments, pace 1.00 (simulator; emulator 1.0003); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0003); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## ROM the game reads
 The hooks stand in the alternate ROM from 0x3903. The game's tune routine reads 0x3901 (0xFFC2) and 0x3902 (0xFFC8) and needs

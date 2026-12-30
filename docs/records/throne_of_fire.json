@@ -302,5 +302,63 @@
   "date": "2026-12-31",
   "accepted": "throne_of_fire",
   "via": "registered"
+ },
+ "speed": {
+  "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0003)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 4, bright 1, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 2326 (build frame 2319) at (27, 86))"
+   },
+   "look_open": {
+    "h": "the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 2326 (build frame 2319) at (27, 86))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "c0b8e886cb1724ee70f0b7feefab2363",
+     "bright": "efba311f0d97e6a4c6edb60ee9550728"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
