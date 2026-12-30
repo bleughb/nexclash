@@ -1,0 +1,27 @@
+{
+ "id": "lesson.mame-speed-switch-loses-interrupts",
+ "kind": "pitfall",
+ "claim": "[MAME] MAME 0.289 can lose a frame interrupt after a hook that switches 3.5 to 28 MHz and back, so a game that waits on HALT runs slower there: take the pace from JNext, and a copy without the speed switch to tell this from a slow hook.",
+ "limit": "Seen in one build with several short hooks a frame; not seen in JNext, where the interrupts and the length of every pass were counted; not tried on a board.",
+ "evidence": [
+  {
+   "game": "games/mag_the_magician.md",
+   "text": "Plain build 4 frames a pass, sprite build 5 to 7 with two creatures on show (0.88 over the game). The machine's own time went back by 18,600 T across one hook. A copy whose hooks stay at 3.5 MHz: 4 frames in every pass. JNext: 279,552 T a pass in both.",
+   "quote": "with that alone taken out every pass is 4 frames again",
+   "shown_on": "mame"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "emulator",
+ "words": [
+  "MAME",
+  "28 MHz",
+  "speed switch",
+  "interrupt lost",
+  "HALT",
+  "pace",
+  "slower"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.screen-reading-loop-breaks-lock-step",
+ "kind": "pitfall",
+ "claim": "A fade or wipe loop that branches on the colours it finds runs another instruction count once figures no longer colour the cells: let a lock-step verify drift inside that loop only, and demand equal registers and memory at the next hook.",
+ "limit": "Only where the loop's screen reads feed nothing but the screen; a read that feeds a hit, score or timer changes the game.",
+ "evidence": [
+  {
+   "game": "games/mag_the_magician.md",
+   "text": "The fade skips one instruction for a black cell. Sixteen steps over figures whose cells are black in the build put the two games a few instructions apart; 14,275 frames before that had stayed in step.",
+   "quote": "the fade's loop skips an instruction for a black cell",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "words": [
+  "fade",
+  "lock-step",
+  "verify",
+  "instruction count",
+  "attributes",
+  "drift"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}
