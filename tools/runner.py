@@ -3539,7 +3539,7 @@ def checks_changed(pre):
 
 # not in the list on purpose: the converter and the engines' libraries. What they change is in the build's bytes, and those are compared (md5s)
 CHECK_FILES = ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')]
-LOOK_CHECK_FILES = ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/pngpic.py']
+LOOK_CHECK_FILES = ['tools/bulkmode.py', 'nexclash/looksbs.py', 'nexclash/tilelayer.py', 'nexclash/pngpic.py']
 
 
 def checks_tag(look=False):
