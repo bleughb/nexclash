@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery (the plotters leave the buffer clean), patch.display-atomic-switch (sprites change outside the beam's window)
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and OverSpec.
 Inputs: the level 1 snapshot (made from the tape most files share), the six level recordings (one a level), the tape with all six level blocks.
 Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexclash/last_ninja_2_check.py.
 
@@ -129,6 +129,7 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
 - 2026-12-30 engine built; six levels verified in whole in the simulator; level 1 and the level changes looked at on JNext; level 1 on OverSpec.
 - 2026-12-30 the engine's `auto` (verify, unit cases, planted faults, delivery from tape), notes, record; the loader of the start file's release served.
 - 2026-12-30 the ROM bytes the game reads held against the 128K ROM 1; the two known differences written into the record.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Friction
 - reuse: [local: the model that reads parts from the original's registers was the base of the dot, order and colour checks] nothing to add
