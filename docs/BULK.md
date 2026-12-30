@@ -377,7 +377,7 @@ Neither the notes' words nor an engine's `COLOURS` / `colour_identity` (what a p
 
 **Alpha**, below beta (owner, 2026-12-31): "It starts, it plays, and the main figures have their own colours. Nobody has checked it
 properly." Made for a person with little to spend: `runner.py init --grade alpha`, three short stages, one command that checks it
-(`python tools/alphacheck.py -d FOLDER`, about five minutes: its items are the list of what an alpha must do). Only that command gives
+(`python tools/alphacheck.py -d FOLDER`, a few minutes: its items are the list of what an alpha must do). Only that command gives
 the mark. What an alpha is let off is one table, `nexclash/alpha.py` OPEN, and every check that lets it through prints it as "open for
 beta". The player sees `[ALPHA]` before the title and "EXPERIMENTAL - LIKELY BUGGY" first in the description; its PR has the red label
 `mark: alpha` (`marks.py release SLUG --alpha --pr N --apply` prints what it must say). It never replaces a beta or better. After six months

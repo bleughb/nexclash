@@ -4871,10 +4871,10 @@ def alpha_a1(ctx):
 def alpha_al(ctx):
     _need_inputs(ctx)
     s, nxc = ctx['slug'], os.path.join(ctx['rundir'], 'nxc')
-    steps = [Step('%s tools/alphacheck.py -d <FOLDER>   (every item of an alpha, about five minutes; `--fast` alone: under a minute)' % PY,
+    steps = [Step('%s tools/alphacheck.py -d <FOLDER>   (every item of an alpha, a few minutes; `--fast` alone: under a minute)' % PY,
                   argv=['tools/alphacheck.py', '-d', ctx['rundir']], need=['ALPHA CHECK: PASS'], echo=40, free=True),
-             Step('%s nexclash.py patch <SNAPSHOT> --rzx <RECORDING> --quick %s -o <FOLDER>/nxc   (the .nxc, named [ALPHA], and its report)' % (PY, ALPHA_QUICK),
-                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx', '--quick', ALPHA_QUICK, '-o', nxc], free=True),
+             Step('%s nexclash.py patch <SNAPSHOT> -o <FOLDER>/nxc   (the .nxc, named [ALPHA], and its report; as a player makes it)' % PY,
+                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '-o', nxc], free=True),
              Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made)]
     if ctx['run']['path'] == 'maintainer':
         return steps
@@ -4886,7 +4886,6 @@ def alpha_al(ctx):
         Step('both zips exist and are valid archives (zip 1 toolkit files, zip 2 your game files)', fn=_zip_ok)]
 
 
-ALPHA_QUICK = '2000'
 ALPHA_STAGES = {'A0': Stage('A0', alpha_a0, page='ALPHA.md'), 'A1': Stage('A1', alpha_a1, page='ALPHA.md'), 'AL': Stage('AL', alpha_al, page='ALPHA.md')}
 
 

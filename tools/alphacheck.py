@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The alpha check: one command, one line an item, about five minutes. All its items passed, the game is an alpha: "It starts, it plays,
+"""The alpha check: one command, one line an item, a few minutes. All its items passed, the game is an alpha: "It starts, it plays,
 and the main figures have their own colours. Nobody has checked it properly." (docs/BULK.md "Check marks", nexclash/alpha.py)
 
     python tools/alphacheck.py -d FOLDER [--fast] [--emulator jnext|overspec]
@@ -14,7 +14,7 @@ FOLDER: the run folder of `runner.py init --grade alpha` (stage AL runs this sam
   card       the game's own code never calls the card (the toolkit's save module may)
   no better  no beta or better version of this game is replaced
   build      a plain and a sprite build are made, and the record with their checksums
-  same game  the build is made again with the recorded checksums, and 2,000 frames of play are compared: no change to the game
+  same game  (as long as the engine's own comparison: the longest item) the build is made again with the recorded checksums, and 2,000 frames of play are compared: no change to the game
   plays      an emulator of the Next starts the build and plays it for 3,000 frames and more, the original beside it
   figures    sprites are on show in play
   speed      measured against the original, whatever it is, or "not measured" with the reason
@@ -479,7 +479,8 @@ def item_speed(ctx, measure=None):
         ctx['say']['speed'] = speedtag.say(r['pace'])
     else:
         ctx['evidence']['speed'] = 'not measured: %s' % str(r.get('why'))[:300]
-        ctx['say']['speed'] = 'speed ' + ctx['evidence']['speed']
+        ctx['say']['speed'] = ctx['evidence']['speed'] + (
+            '. To measure it: `- Pace pass: 0xADDR` in "## Facts", code the game runs once a picture' if 'no game update found' in ctx['evidence']['speed'] else '')
     return []
 
 
