@@ -56,6 +56,7 @@ The pictures 41, 42 and 72 to 78 differ between the reference snapshot and the r
 
 ## Lessons
 - [kb lesson.pace-repay-places: a scan the game always makes over empty cells] worked (1.1): exact, one branch, and R by a count of the flags.
+- [local: at the build from a released file; cost 1 rework; pictures cut out before the game has moved them] failed: the released files hold the figure graphics at 0xE000 until the game's first lines copy them to 0x5C00, where the builder read them. A builder that reads pictures from memory has to look where they are in the state it is given, not where they are in play.
 - [local: this engine's cell map and tile restore pairing] Dirty-flag cell map plus tile restore means figures vanish from the buffer after each copy, so hooks must read the object table, not the buffer.
 - [local: the recording is 438,614 frames, not the 5,001 the stage-0 notes said] A full verify of it is about an hour; negative controls are cut to 1,600 frames.
 - [local: image 0-5 of the graphics table lie in the ROM's system variables] A static pattern cannot follow bytes the ROM rewrites: those figures are left to the ULA (counted by the truth the same way).
