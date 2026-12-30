@@ -83,6 +83,11 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 3. The end of a level fades with no sprite left on the result page.
 4. The Next's mouse moves the cursor after ENTER on the options page.
 
+- Look moment 1: the first level under the trap door: three lemmings at the same places on both sides, magenta in the original, blue coat, green hair and light skin in the build; rock, lamp, cursor, clock and icon bar alike.
+- Look moment 2: scrolled to the empty right side: rock and black on both sides, no lemming stands in the empty part and none is left over from the view before; the cursor is white in the build.
+- Look moment 3: scrolled back with eight lemmings out: they walk the cave floor on both sides, a few dots further on in the build, each whole and in the same three colours; no coloured square on the rock.
+- Look moment 4: the middle of the level with the exit: ten lemmings out on both sides, at the left edge one is cut off as the view cuts it; the clock differs by one second.
+
 ## Lessons
 - [kb lesson.paged-slots-under-7ffd-interrupt: r_draw] worked: a hook with interrupts on may use slots 6 and 7 when a mark in its page tells it to start again; only hidden sprites are written meanwhile.
 - [local: at the first verify; cost 1 run; the flip's worker in slot 7] failed: the page hid the game's own variables at 0xF5xx, so no sprite showed; found by the first verify, cured by slot 6. Before a page is chosen, list the game variables the hook reads.
