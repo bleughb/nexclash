@@ -945,6 +945,7 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     say('Pace      : %+.3f %% over %d runs of up to 12 updates in a row with the interrupts of a 48K' % (100.0 * (b - a) / a, len(use)))
     caught = negatives(first, use)
     missed = [k for k, v in caught.items() if not v]
+    runchecks.negatives(runchecks.RUN, {k: 'caught' if v else 'missed' for k, v in caught.items()})
     say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught),
                                                               '; not: ' + ', '.join(missed) if missed else ''))
     return not (bad or worse or missed) and count['updates'] > 0 and abs(b - a) < 0.005 * a

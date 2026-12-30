@@ -118,7 +118,7 @@
   "next_experiment": "the hardware checklist on a real Next"
  },
  "built_from": {
-  "sources": "a840b64b43cebb7c",
+  "sources": "cc0480cd0aecaa30",
   "outputs": {
    "sprites": "0c6a3b24bdff91b8de59b53133f36b99"
   }
@@ -156,7 +156,7 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "f1b64325e52dd1d2",
-   "nexclash/enduro_racer.py": "2f613e9f0b7d9137",
+   "nexclash/enduro_racer.py": "682e15e14095d46e",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
@@ -232,7 +232,7 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "f1b64325e52dd1d2",
-   "nexclash/enduro_racer.py": "2f613e9f0b7d9137",
+   "nexclash/enduro_racer.py": "682e15e14095d46e",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "0d5408de60fb677a",
