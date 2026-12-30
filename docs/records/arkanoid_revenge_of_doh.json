@@ -61,6 +61,14 @@
   "sprites": {
    "file": "arkanoid_revenge_of_doh_sprites.nex",
    "md5": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+  },
+  "nooutline": {
+   "file": "arkanoid_revenge_of_doh_no_outline.nex",
+   "md5": "06593ea41342e81ca4821f79b1b5ddb2"
+  },
+  "joystick": {
+   "file": "arkanoid_revenge_of_doh_joystick.nex",
+   "md5": "13391566132be91d1291317278c0f223"
   }
  },
  "repro": [],
