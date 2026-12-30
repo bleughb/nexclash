@@ -123,6 +123,12 @@
    "kind": "value",
    "value": "0x5B00",
    "note": "the list of the pass: 256 bytes of the printer buffer, which the game never uses"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the build's own RAM, 0x5B00-0x5BFF: the list of a pass; the whole recording never reads or writes it (nexclash.wholescan)"
   }
  ]
 }

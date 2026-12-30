@@ -3,6 +3,16 @@
  "stages": [],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
    "n": 1,
    "stage": "B1",
    "stop": "window gate: Window gate"

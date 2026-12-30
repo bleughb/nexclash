@@ -35,15 +35,13 @@ HOOKS = ((PLOT, 't_plot', 0xC3, 'figures'), (FLIP, 't_flip', 0xC3, 'turned figur
 CMP = tuple(i for i in hooklib.CMP_R if i != 15)        # not-address: R: the game has no LD A,R (the verify counts one as a fault)
 
 BODY, INSIDE, OUTLINE = 1, 2, 3
-BAR = (5, 6, 7)                 # the energy bars' inks: a small figure in front of a bar is ink on ink, as in the original
 KINDS = ('george', 'lizzie', 'ralph', 'person', 'soldier', 'vehicle', 'effect', 'truss', 'heli', 'far_heli', 'shot')
 RED, GREEN, WHITE, YELLOW, BWHITE, BLACK = 0xA0, 0x14, 0xB6, 0xB4, 0xFF, 0      # not-address: the Spectrum's colours as the Next's bytes
 COLOUR = dict(george=RED, lizzie=GREEN, ralph=WHITE, person=YELLOW, soldier=BWHITE, vehicle=YELLOW, effect=YELLOW, truss=WHITE,
               heli=WHITE, far_heli=BLACK, shot=YELLOW)
 SHADE = {RED: 0x40, GREEN: 0x08, WHITE: 0x49, YELLOW: 0x48, BWHITE: 0x6D, BLACK: 0}      # not-address: a dark shade of each
-FREE = (0x03, 0xE0, 0x1C, 0xFF, 0xA0, 0x14, 0xB6, 0xB4, 0xFC, 0x1F, 0xE3, 0x16)          # not-address: entries 4-15; 5-7 the bars' inks
+FREE = (0x03, 0xE0, 0x1C, 0xFF, 0xA0, 0x14, 0xB6, 0xB4, 0xFC, 0x1F, 0xE3, 0x16)          # not-address: entries 4-15, for painting
 PLAIN_KINDS = ('effect', 'far_heli', 'shot')    # all paper is body, all ink a black line, no outline worked out (a shot is a dot and its light ring)
-BAR_KINDS = ('far_heli', 'shot')
 LEG_MENU = 'Original Ralph leg'          # the NXC option: the plain square beside his knee, as the original shows it
 LEG_WHAT = 'the plain square beside one of Ralph\'s knees stays, as in the original; the default build leaves it out'
 VARIANTS = ((False, True), (True, True), (False, False), (True, False))         # (flaw kept, outline) of the four builds
@@ -139,21 +137,15 @@ def look(body, ink, plain=False, outline=True):
 
 
 def figures(prof):
-    """[(name, kind, [(picture, dx, dy)], inks of the bar cells or None)]: every picture alone, the groups for each monster, the small figures
-    in front of the bars"""
+    """[(name, kind, [(picture, dx, dy)])]: every picture alone, the groups for each monster"""
     kind = {n: k for n, k in prof['pictures']}
-    out = [('%s:%d' % (k, n), k, [(n, 0, 0)], None) for n, k in prof['pictures']]
+    out = [('%s:%d' % (k, n), k, [(n, 0, 0)]) for n, k in prof['pictures']]
     for m in range(3):                          # the three monsters' pictures stand 64 apart, in one order
         for first, *more in prof['groups']:
             ids = [(first + 64 * m, 0, 0)] + [(n + 64 * m, 8 * dx, 8 * dy) for n, dx, dy in more]      # not-address: monsters' pictures
             if all(i[0] in kind for i in ids):
-                out.append(('%s:%s' % (KINDS[m], '+'.join(str(i[0]) for i in ids)), KINDS[m], ids, None))
+                out.append(('%s:%s' % (KINDS[m], '+'.join(str(i[0]) for i in ids)), KINDS[m], ids))
     return out
-
-
-def bar_of(col):
-    """Which energy bar stands in a column: 1, 2, 3 or 0"""
-    return next((i + 1 for i, a in enumerate((2, 12, 22)) if a <= col < a + 8), 0)
 
 
 class Art:
@@ -175,7 +167,7 @@ class Art:
         # the 1-bit planes, one behind the other: the groups are laid together from them
         self.plane_at, data = {}, bytearray()
         used = {n + 64 * m for g in prof['groups'] for n in [g[0]] + [q[0] for q in g[1:]] for m in range(3)}      # not-address: monsters
-        for n in [n for n, k in prof['pictures'] if n in used or k in BAR_KINDS]:
+        for n in [n for n, k in prof['pictures'] if n in used]:
             size = 2 * sum(p.size for p in self.planes[n]) // 16
             if len(data) % PAGE + size > PAGE:
                 data += bytes(-len(data) % PAGE)
@@ -184,24 +176,11 @@ class Art:
                 data += np.packbits(p, axis=1).tobytes()
         self.plane_data = bytes(data)
         figs = figures(prof)
-        for name, kind, parts, _i in figs:
+        for name, kind, parts in figs:
             self.figure(name, kind, parts)
-        self.bars = {}
-        for n, kind in prof['pictures']:
-            if kind in BAR_KINDS:
-                for m in (0, 1):
-                    for col in range(-1, 32):
-                        inks = [bar_of(col + c) for c in range(self.w[n])]
-                        inks = tuple(inks[::-1] if m else inks)
-                        name = '%s:%d' % (kind, n)
-                        if any(inks):
-                            name += '/' + ''.join('.RGW'[i] for i in inks)
-                            if name not in self.at:
-                                self.figure(name, kind, [(n, 0, 0)], inks)
-                        self.bars[n, m, col] = name
         self.lists = self.table(prof, figs)
 
-    def figure(self, name, kind, parts, inks=None):
+    def figure(self, name, kind, parts):
         np = _np()
         shapes = [(dx, dy, *self.planes[n]) for n, dx, dy in parts]
         x0, y0 = (min(s[i] for s in shapes) // 16 * 16 - 1 for i in (0, 1))
@@ -220,12 +199,7 @@ class Art:
         pics = []
         for keep, outline in VARIANTS:
             body, ink = laid[keep]
-            p = look(body, ink, kind in PLAIN_KINDS, outline)
-            for c, k in enumerate(inks or ()):
-                if k:
-                    z = slice(None), slice(8 * c - x0, 8 * c - x0 + 8)
-                    p[z] = np.where(body[z], BAR[k - 1], 0)
-            pics.append(p)
+            pics.append(look(body, ink, kind in PLAIN_KINDS, outline))
         mine = VARIANTS.index((self.keep, self.outline))
         pic, (body, ink) = pics[mine], laid[self.keep]
         bare = [(int(x), int(y)) for y, x in zip(*np.nonzero(body & ~ink & _near(~body) & (look(body, ink, kind in PLAIN_KINDS) > 0)))]
@@ -256,7 +230,7 @@ class Art:
                     raise ValueError('%s: a part of it is the same pattern as in %s: paint it there' % (name, self.owner[key]))
                 spots.append((x + x0, y + y0, self.key[key]))
         self.at[name], self.boxes[name] = ('at', spots), own
-        self.steps.append((name, kind, [(n, dx - x0, dy - y0) for n, dx, dy in parts], inks, x0, y0, w, h, new))
+        self.steps.append((name, kind, [(n, dx - x0, dy - y0) for n, dx, dy in parts], x0, y0, w, h, new))
 
     def table(self, prof, figs):
         """The page the hooks read (asm: LISTS)"""
@@ -273,16 +247,12 @@ class Art:
                     out.extend(bytes([x & 255, y & 255]) + k.to_bytes(2, 'little'))
             return at[name].to_bytes(2, 'little')
         groups = {}
-        for name, _k, parts, _i in figs:
+        for name, _k, parts in figs:
             if len(parts) > 1:
                 groups.setdefault(parts[0][0], []).append((name, parts))
                 lists(name)
         for n, kind in prof['pictures']:
-            bar = group = 0
-            if kind in BAR_KINDS:
-                words = b''.join(lists(self.bars[n, m, col]) for m in (0, 1) for col in range(-1, 32))
-                bar = base + len(out)
-                out += words
+            group = 0
             if n in groups:
                 group = base + len(out)
                 out.append(len(groups[n]))
@@ -292,7 +262,7 @@ class Art:
                         row += bytes([p, dy // 8 & 255, dx // 8 & 255, self.w[n] - self.w[p] - dx // 8 & 255])
                     out += row.ljust(11, b'\0')         # not-address: two pictures more at most
             out[2 * n:2 * n + 2] = (base + len(out)).to_bytes(2, 'little')
-            out += bytes([KINDS.index(kind) << 4, 8 * self.w[n] - 16 & 255]) + bar.to_bytes(2, 'little') + group.to_bytes(2, 'little')
+            out += bytes([KINDS.index(kind) << 4, 8 * self.w[n] - 16 & 255]) + group.to_bytes(2, 'little')
             spots = self.at['%s:%d' % (kind, n)][1]
             out.append(len(spots))
             for x, y, k in spots:
@@ -304,7 +274,7 @@ class Art:
 
 def recipe(art):
     """The same planes and patterns as steps for the start-up (startpics.py). A picture alone is dressed where it is read; only those that
-    stand in a group or in front of a bar leave their planes behind, and of a group only what is no other figure's is worked out."""
+    stand in a group leave their planes behind, and of a group only what is no other figure's is worked out."""
     r = startpics.Recipe()
     line = OUTLINE if art.outline else BODY     # the black dots the build adds where an edge has no line
     r.dest(PAT_PAGE // 2)
@@ -325,12 +295,12 @@ def recipe(art):
         rows = [(8 * b - sx, y - sy, v) for (nm, y, b), v in art.cmap.items() if nm == name and any(v)]
         if rows:
             r.paint([q for q in rows if q[0] >= 0 and 0 <= q[1] < h])
-    for name, kind, parts, inks, _x0, _y0, w, h, new in art.steps:
-        if not new and not (len(parts) == 1 and not inks and parts[0][0] in art.plane_at):
+    for name, kind, parts, _x0, _y0, w, h, new in art.steps:
+        if not new and not (len(parts) == 1 and parts[0][0] in art.plane_at):
             continue
         r.mark()
         sx = sy = 0
-        if len(parts) == 1 and not inks:
+        if len(parts) == 1:
             n = parts[0][0]
             cw, ch, data, mask = art.cells[n]
             r.size(w, h)
@@ -372,16 +342,6 @@ def recipe(art):
             for v in range(1, 4 ** len(parts)):
                 top = max(i for i in range(len(parts)) if v >> 2 * i & 3)
                 table[v] = 2 if v >> 2 * top & 2 else 1
-            if inks:
-                if kind not in PLAIN_KINDS and not all(inks):
-                    raise ValueError('a figure half in front of a bar whose outline is worked out: no steps for that')
-                for c, k in enumerate(inks):
-                    r.box(1 + 8 * c - sx, 0, 8, h, 16 * k + 16)
-                r.piece('bar', lambda q: q.map(dict([(17, BODY), (18, OUTLINE), (19, OUTLINE)] + [
-                    (16 * (k + 1) + v, BAR[k - 1]) for k in (1, 2, 3) for v in (1, 2, 3)]), 0))
-                paint(name, sx, sy, w, h)
-                r.cut([(x - sx, y - sy) for x, y in new])
-                continue
             r.piece('laid %d' % len(parts), lambda q, t=table: q.map(t))
         r.piece(*(('plain', lambda q: q.map({1: BODY, 2: OUTLINE}, 0)) if kind in PLAIN_KINDS else
                   ('quick', quick) if name in art.closed else ('dressed', dressed)))
@@ -444,7 +404,7 @@ class Patch:
         for a in self.prof['stores']:
             if int(a, 16) not in unhook:
                 self.sites.append((int(a, 16), b'\x02', b'\x0A'))        # LD (BC),A -> LD A,(BC)
-        self.sites.append((LIST, bytes(2), FIRST.to_bytes(2, 'little')))         # the list's first free entry
+        self.sites.append((LIST, bytes(256), bytes.fromhex(h['list'])))         # the list as built: its first free entry, then 0xFF
         self.extra_banks, self.pages, self.art = {}, {}, None
 
     def set_art(self, ram):
@@ -560,7 +520,7 @@ def look_pictures(snapshot):
     def dots(a):
         np = _np()
         return {(int(x), int(y)) for y, x in zip(*np.nonzero(a))}
-    for name, _kind, parts, inks, _x0, _y0, w, h, _new in art.steps:
+    for name, _kind, parts, _x0, _y0, w, h, _new in art.steps:
         np = _np()
         body, ink, pic = np.zeros((h, w), bool), np.zeros((h, w), bool), art.boxes[name]
         for n, x, y in parts:
@@ -568,8 +528,8 @@ def look_pictures(snapshot):
             z = slice(y, y + b.shape[0]), slice(x, x + b.shape[1])
             body[z] |= b
             ink[z] = (ink[z] & ~b) | i
-        if not inks:        # the build's line is the artist's own, the mask all the original's mask clears, his ring with it
-            out.append((name, dots(ink), dots((pic > 0) & (pic != OUTLINE)), dots(pic == OUTLINE), dots(body)))
+        # the build's line is the artist's own, the mask all the original's mask clears, his ring with it
+        out.append((name, dots(ink), dots((pic > 0) & (pic != OUTLINE)), dots(pic == OUTLINE), dots(body)))
     return out
 
 

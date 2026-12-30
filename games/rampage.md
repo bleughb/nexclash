@@ -8,7 +8,7 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 ## Snapshot and start (0b)
 - 48K, IM 1 (the ROM's routine; FRAMES counts the pass). Start file: the file a player has, `Rampage (1987)(Activision).z80` (MD5 71ebedd5337b6bb4a5fbd053c5fdb195), not the recording's start state (145 of its 147 chunks are in that state): all 55 hooked places hold the same bytes and the pictures, lists and planes made from the two are alike. No tape of the game was at hand: a tape start is not tried.
 - Both builds carry Sinclair's 48K ROM: the random numbers (0xDA36) read ROM 0x0000-0x27FF, the noise 0xFF77 ROM 0x0001-0x00FA. The entries of the hooks lie in its free bytes from 0x386E.
-- The tail stands at 0x5DD8 (zeros between the start's jump and the stack; 0x5DD8-0x5E0C: not read and not written in all 260,974 frames of the recording, `python -m nexclash.wholescan`). The list of a pass lies at 0x5B00-0x5BFF.
+- The tail stands at 0x5DD8 (zeros between the start's jump and the stack; 0x5DD8-0x5E0C: not read and not written in all 260,974 frames of the recording, `python -m nexclash.wholescan`). The list of a pass lies at 0x5B00-0x5BFF, the build's own RAM (site `scratch.area`; the build stores a pointer and 0xFF there): `python -m nexclash.wholescan` over all 260,974 frames: not used and not written.
 
 ## Patch plan
 - Routine 0xD6C9: figure plotter. Evidence: 0xD721 LD (BC),A
@@ -19,7 +19,7 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - Chosen: none: own design: the plotter runs as it did, its 48 stores LD (BC),A are LD A,(BC) (7 T both, registers and flags the same); the hooks note picture, turned, column and row; the copy puts the list up as sprites.
 - Design: design/design.json and design/model.py. Changed from it: tables and the copy's hook in pages of their own at slots 6 and 7; a monster of several pictures is one figure (60 groups), so no piece needs a variant; a shot keeps its light ring (its line alone would be one black dot, not to be seen on black).
 - Figure plotters: none: 0xD6C9 (0xD7F6 turned) draws them into the back buffer 0x6B00, which 0xD604 copies to the screen
-- Pictures: 206 figures (104 pictures, 60 groups, 42 in front of an energy bar) in 454 patterns, made at start-up from the game's own bytes (2.65 s at 28 MHz, over the aim of 1 s; a key pressed meanwhile is lost); 128 pattern places, the one unused longest goes first.
+- Pictures: 164 figures (104 pictures, 60 groups) in 413 patterns, made at start-up from the game's own bytes (2.55 s at 28 MHz, over the aim of 1 s; a key pressed meanwhile is lost); 128 pattern places, the one unused longest goes first.
 - Depth: the later drawn in front, as the game.
 - Default 1: met: every figure the plotter gets is a sprite
 - Default 2: met: city, texts and panel stay the game's own screen
@@ -30,12 +30,12 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - See-through effect: no: the mask at 0xD71D clears a figure's whole body
 - Clean scenery: not: the game composes its own buffer and it is kept
 - Figure outline: shape: the artist's own black line; where the body reaches the edge with no line that dot is black; the paper ring outside the line is not shown. The option `No figure outlines` takes away only what the build adds (147 of 6,037 line dots over the 104 pictures): those dots show as body, the artist's line stays.
-- Figure colours: George red, Lizzy green (the game's own energy bars), Ralph dark white; people, vehicles, explosions, shots yellow; the shrunk person bright white; helicopters dark white, far ones black. In front of an energy bar a far helicopter or shot takes the bar's ink, as in the original.
+- Figure colours: George red, Lizzy green (the game's own energy bars), Ralph dark white; people, vehicles, explosions, shots yellow; the shrunk person bright white; helicopters dark white, far ones black. One colour a figure everywhere: in front of an energy bar a far helicopter stays black and a shot yellow (the original prints them in the bar's ink, a colour clash of its cells; not copied).
 - Player figure: frame 5765, 96,144-135,175: George by the game's own draws at that frame (pictures 5, 15 and 21 at column 12-13, row 18-19); he stands in front of the trees
 - Player colour: game ink 2, bright 0: George's energy bar is red; in the original he takes the colour of the cells he stands on
-- Roles: body 1, inside 2 (the lines inside, a dark shade), outline 3; entries 4-15 free for painting (5-7 the bars' inks at far helicopters and shots).
+- Roles: body 1, inside 2 (the lines inside, a dark shade), outline 3; entries 4-15 free for painting.
 - Blitter evaluation: not used: median 1 and at most 28 patterns (3,584 bytes) a pass, by the DMA at 28 MHz
-- R: not kept: the game holds no LD A,R (the verify fails on one).
+- R: not kept: the game holds no LD A,R (the verify fails on one); the survey of the whole recording (`nexclash.survey --whole-recording --full`) finds no read of R, so the divergence check takes R as advisory.
 - Picture 161 (a leg of Ralph): its third cell has a drawing and no mask, so the original shows a plain square beside his knee. The default leaves that cell out (profile: flaws; it also loses the cell's few ink dots), alone and in the three groups, and the line closes round the knee; the option `Original Ralph leg` keeps it. The four builds number their patterns alike: the options differ from the default in 224 and 3 bytes, none in common.
 - New feature: Each monster in its own colour on every building
 - New feature: Ralph's knee without the square beside it (option)
@@ -44,26 +44,33 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - Pace start: 700-715:S; 1500-1530:S
 - Pace keys: O, P, Q, A, SPACE
 - Pace pass: 0xDE77
-- Pace loop: 0xDEBC: 0.9886 a pass waits there for the sixth interrupt; the figure is the JNext speed test's, over passes that wait there
+- Pace loop: 0xF92C: 1.0000 worked out over the recording: 461 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop)
+- Pace loop: 0xFDD9: 1.0000 worked out over the recording: 1230 waits, 83 with hook work, 0 end a frame late
+- Pace loop: 0xDEBC: 0.9893 a pass waits there for the sixth interrupt; the figure is the JNext speed test's, over passes that wait there
+
+- Figure buffer: 0x6B00-0x82FF: drawn by 0xD6C9-0xD9FF; copied by 0xD409-0xD6C8, 0xF9FC-0xFA2F, 0xFB5B-0xFBC7, 0xFD86-0xFD9D: the figures are not stored in the back buffer, they are sprites; the scenery and the panel's letters are as the original's
 
 ## Results
 - 24,000 frames: 3,225 copies, 29,317 draws, registers and memory as the original's, the sprite layer dot for dot as the original's plotter draws (6.6 million dots). All 38,933 passes of the recording from their lists of draws: the same, no figure without its sprite.
-- 13,305 unit cases (every picture and group both ways round, ten places at every edge, the bars at every column, a full list, four speeds); 16 planted faults, all caught.
+- 13,305 unit cases (every picture and group both ways round, ten places at every edge, the bars at every column, a full list, four speeds); 17 planted faults, all caught.
 - Most in a pass: 39 draws, 59 sprites, 16 on a line, 41 patterns on show, 28 loaded.
 
 ## Pacing measurement
 - Simulator, all passes in order: 0.9937; the 600 with most sprites 0.9736; worst 50 passes in a row 0.9712. T added a pass (3.5 MHz): median 6,399, at most 17,858.
-- JNext speed test (plain beside build, the notes' keys): 0.9886 of the original over 231 updates in 1,429 frames of play, worst third 0.9841, slowest stretch 0.9739. The time goes in the copy's hook, which puts the figures up once a pass.
+- JNext speed test (plain beside build, the notes' keys): 0.9893 of the original over 231 updates in 1,429 frames of play, worst third 0.9843, slowest stretch 0.9687. The time goes in the copy's hook, which puts the figures up once a pass.
 
 ## Technique use
 - [none: no card or probe used this stage]
 
 ## Lessons
+- [local: at the divergence check; cost 3 runs; registers A differ at the return of hook 0xD84F] worked: declare the back buffer (`- Figure buffer:`), and keep the list of a pass as a block of the hook binary at `scratch.area`: the check then knows both as the build's own and asks whether the changed registers are dead.
+- [local: at the check of the look; cost 1 runs; pictures 206 to 164, start-up 2.65 to 2.55 s] failed: copying the original's bar ink onto a far helicopter and a shot near a bar: it is the cells' colour clash, and turned the whole helicopter green over the sky; one colour a figure.
 - [local: at the finished build; cost 1 runs; box() only sets bits, it cannot take them away] failed: clearing the flawed cell after it was read; the step that reads it sets no bit instead, so all builds keep one layout.
 - [local: at the lists of pictures; cost 0 runs; a monster drawn as body, head and mouth] worked: the pieces of one figure that occur together are few (20 for each monster): each such group as one picture, patterns that come out alike kept once, gives one outline round all and fewer sprites than pieces with variants.
-- [local: at the start-up pictures; cost 5 runs; 206 figures in 4.9 s] worked: read each picture once, dress it on the same canvas, work out only the new patterns of a group, and place the few odd edge dots by hand: 2.6 s.
+- [local: at the start-up pictures; cost 5 runs; 206 figures, when some were drawn for the bars, in 4.9 s] worked: read each picture once, dress it on the same canvas, work out only the new patterns of a group, and place the few odd edge dots by hand: 2.6 s.
 
 ## Stage log
+- 2026-12-31: bar pictures removed (one colour a figure); divergence check passes; look: items c and g left are faults of the checker (a figure cut by the screen edge, two figures joined, an energy bar that shortened).
 - 2026-12-30: engine built from the checked design.
 
 ## Friction

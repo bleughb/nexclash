@@ -21,12 +21,10 @@
   ]
  },
  "modules": [
-  "rampage",
-  "rampage_check"
+  "rampage"
  ],
  "own_modules": [
-  "rampage",
-  "rampage_check"
+  "rampage"
  ],
  "data": [
   "asm/rampage_hooks.asm",
@@ -61,15 +59,15 @@
   },
   "sprites": {
    "file": "rampage_sprites.nex",
-   "md5": "3e45c14a1e596338a055412dc7913a7a"
+   "md5": "cf73be14aec6449375e80ced9b1ef59e"
   },
   "nooutline": {
    "file": "rampage_nooutline.nex",
-   "md5": "4a7526872fc6c7fe06845d8c330ae2b7"
+   "md5": "0fc257ca40e4d5ba803339431bb8a6fa"
   },
   "ralphleg": {
    "file": "rampage_ralphleg.nex",
-   "md5": "cd8f1456f9be6d695cefe7e9d3620da7"
+   "md5": "5be59a0dc524f885763b308e5b3ba846"
   }
  },
  "repro": [],
@@ -104,11 +102,11 @@
   "next_experiment": "hardware: walk, climb, punch a building, lose a monster"
  },
  "built_from": {
-  "sources": "b3738ad5a69c9fff",
+  "sources": "6eca0e7b678fe654",
   "outputs": {
-   "sprites": "3e45c14a1e596338a055412dc7913a7a",
-   "nooutline": "4a7526872fc6c7fe06845d8c330ae2b7",
-   "ralphleg": "cd8f1456f9be6d695cefe7e9d3620da7"
+   "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+   "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+   "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
   }
  },
  "verified": {
@@ -218,9 +216,9 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rampage_hooks.asm": "2ec66d2f1d718440",
-   "docs/profiles/rampage.json": "763128c1c80092e3",
-   "docs/sites/rampage.json": "4a677f4c4cea78b4",
+   "asm/rampage_hooks.asm": "3c59bf19a51cae99",
+   "docs/profiles/rampage.json": "e1a7643ecc24f557",
+   "docs/sites/rampage.json": "499b6dc1ee50d5f0",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -270,8 +268,8 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/rampage.py": "5f8dc60d8b4fe8dd",
-   "nexclash/rampage_check.py": "00844c3121c3e288",
+   "nexclash/rampage.py": "5b9f494f39c317c8",
+   "nexclash/rampage_check.py": "24828eafaa29ef2f",
    "nexclash/recolour.py": "a08c1023ad7a105a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -304,12 +302,11 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a807d72cead81eb5",
-   "proof": "cb432b0f23d5a6d7",
+   "recipe": "87062dc6cef06de8",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "c2329980f36dea0c"
+   "dispatch": "2d753b63fcfc8eb3"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "accepted": "rampage",
   "via": "registered"
  }

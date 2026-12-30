@@ -25,6 +25,14 @@ KEYS    EQU 1024                                ; not-address: patterns there ca
 NONE    EQU 0xFF                                ; not-address: a pattern that is in no place
         INCLUDE "lib/hlib_speed.asm"
 
+; =============================== the list of a pass as the build stores it, in the printer buffer ===============================
+; Its entries count only up to the pointer, so their first value is free: all 0xFF. These are the build's own bytes: the check
+; (nexclash/divergence.py own_ram) finds them there and faults any access of the game's own code to them.
+        ORG SITE_LOCAL_SCRATCH_LIST
+        dw REC0
+        ds 254,0xFF                             ; not-address: a byte value
+list_end:
+
 ; =============================== entries, in the alt ROM ===============================
         ORG ROM_ORG
 t_plot: push af                                 ; A picture, B row, C column; turned when the game's flag says so
@@ -148,34 +156,7 @@ rec:    ld a,ixl
         call cell
         ld (v_y),hl
         pop hl
-        ld c,(hl)                               ; the lists by column, for a figure in front of the energy bars
-        inc hl
-        ld b,(hl)
-        inc hl
-        ld a,b
-        or a
-        jr z,nobar
-        ld a,(ix+3)
-        dec a
-        jr nz,nobar
-        ld a,(ix+2)
-        inc a                                   ; column -1: its right cell is on show
-        cp 33                                   ; not-address: columns
-        jr nc,nobar
-        add a,a
-        ld l,a
-        ld h,0
-        bit 0,(ix+1)
-        jr z,.n
-        ld a,66                                 ; not-address: the turned ones behind
-        add hl,a
-.n:     add hl,bc
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        jr tiles
-nobar:  ld c,(hl)                               ; the groups this picture begins, longest first
+        ld c,(hl)                               ; the groups this picture begins, longest first
         inc hl
         ld b,(hl)
         inc hl
@@ -570,6 +551,7 @@ setup:  nextreg 0x15,0x00
 setup_end:
 entries EQU setup_end                           ; 256 bytes behind the code: stored by the build
 
+        SAVEBIN "ramp_list.bin",SITE_LOCAL_SCRATCH_LIST,list_end-SITE_LOCAL_SCRATCH_LIST
         SAVEBIN "ramp_rom.bin",ROM_ORG,rom_end-ROM_ORG
         SAVEBIN "ramp_code.bin",CODE_ORG,code_end-CODE_ORG
         SAVEBIN "ramp_setup.bin",SETUP_ORG,setup_end-SETUP_ORG

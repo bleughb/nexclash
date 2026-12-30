@@ -154,7 +154,7 @@ class Checker:
 
     def reset(self):
         """The list as the build stores it, no figure known, no sprite on"""
-        self.list = bytes(G.FIRST.to_bytes(2, 'little')) + bytes(254)
+        self.list = bytes.fromhex(self.patch.prof['hooks']['list'])
         self.nx.lib[G.HOOK_PAGE][:] = self.patch.pages[G.HOOK_PAGE]
         for a in self.nx.attrs:
             a[3] = 0
@@ -240,8 +240,7 @@ class Checker:
         np = _np()
         x0, y0 = min(p[2] for p in parts), min(p[3] for p in parts)
         key = tuple((n, t, c - x0, r - y0) for n, t, c, r in parts)
-        bar = kind in G.BAR_KINDS and parts[0][3] == 1 and tuple(G.bar_of(x0 + i) for i in range(2))
-        got = self.looks.get((key, bar))
+        got = self.looks.get(key)
         if got is None:
             body, ink = np.zeros((160, 160), bool), np.zeros((160, 160), bool)         # not-address: room for the largest group
             for n, t, c, r in key:
@@ -266,11 +265,7 @@ class Checker:
                 out[ink & beside(~body | gone)] = 256
                 if self.patch.outline:          # the option leaves the edge with no line as body
                     out[rim & ~gone] = 256
-            for i, b in enumerate(bar or ()):
-                if b:
-                    z = slice(None), slice(8 + 8 * i, 16 + 8 * i)
-                    out[z] = np.where(body[z], 256 + G.FREE[G.BAR[b - 1] - 4], 0)
-            got = self.looks[key, bar] = out, body, ink
+            got = self.looks[key] = out, body, ink
         return got, 8 * x0 - 8, 8 * y0 - 8
 
     def compare(self, mem):
@@ -472,8 +467,8 @@ class Scene:
 
 
 def unit_tests(patch, states=(), enough=None):
-    """Every picture and every group, both ways round, at every edge and in the middle, in front of the bars at every column, more draws than the
-    list holds, the clears, four speeds. enough: stop at so many failures (a broken build)."""
+    """Every picture and every group, both ways round, at every edge and in the middle, the small ones in front of the energy bars at every column, more
+    draws than the list holds, the clears, four speeds. enough: stop at so many failures (a broken build)."""
     chk = Checker(patch)
 
     def full():
@@ -514,7 +509,7 @@ def unit_tests(patch, states=(), enough=None):
                     for n, dx, dy in parts:
                         sc.draw(n, c + (w - wide[n] - dx if t else dx), r + dy, t, (G.PLOT, G.FLIP)[(i + j) % 2])
                     sc.show(speed=j % 4 if not i % 8 else None)
-        for n in [n for n, k in table if k in G.BAR_KINDS]:
+        for n in [n for n, k in table if k in ('far_heli', 'shot')]:          # over the energy bars they keep their own colour
             for c in range(-2, 33):
                 for t in (0, 1):
                     if full():
@@ -565,6 +560,7 @@ NEGATIVES = (('a turned draw is noted as a plain one', dict(poke={'neg_turn': b'
              ('no groups: seams inside a monster', dict(poke={'neg_group': b'\x18'})),
              ('sprites no longer used stay', dict(poke={('neg_hide', 7): b'\xc0'})),
              ('a monster\'s colour is another', dict(poke={'palette': {1: 0x16}})),
+             ('a far helicopter has a bar\'s colour', dict(poke={'palette': {9 * 16 + 1: 0x14, 9 * 16 + 3: 0x14}})),
              ('one store of the plotter is left', dict(unhook='store')),
              ('the plotter\'s first way in has no hook', dict(unhook=(G.PLOT,))),
              ('the second way in has no hook', dict(unhook=(G.FLIP,))),
