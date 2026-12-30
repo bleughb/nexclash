@@ -1324,7 +1324,7 @@ def original_figure_holes(shot, holes):
     through the hole (its figure's ink or its own masked area, where the build shows background or paper). Where the original
     shows the same as the build there, the hole is background the figure frames (between the legs and the shadow), not a
     see-through body, whatever the build's mask says. Without both pictures every hole counts. -> set of (x, y)."""
-    a, b = shot.get('before_pic'), shot.get('after_pic')
+    a, b = shot.get('before_pic'), judged_pic(shot)
     if a is None or b is None:
         return set(holes)
     return {p for p in holes if not _on(p) or _seen(a, p) != _seen(b, p)}
@@ -1333,10 +1333,10 @@ def original_figure_holes(shot, holes):
 def see_through_match(shot, holes):
     """A see-through game: the share of the hole pixels where the sprite build's picture shows what the original's does."""
     pts = [p for p in holes if _on(p)]
-    if not pts or shot.get('after_pic') is None:
+    if not pts or judged_pic(shot) is None:
         return 1.0
     o = lambda pic, p: bytes(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3])
-    return sum(1 for p in pts if o(shot['before_pic'], p) == o(shot['after_pic'], p)) / len(pts)
+    return sum(1 for p in pts if o(shot['before_pic'], p) == o(judged_pic(shot), p)) / len(pts)
 
 
 # --- the owner's colour and outline rules (2026-12-22; docs/BULK.md "Figure colours, outlines and items") ---------------
@@ -2472,7 +2472,7 @@ def _part_gaps(shot, part, others, lines, known=frozenset()):      # known: _kno
     from nexclash import figmask
     out = Gaps()
     layer, before, after = shot['layer'], shot['before_scr'], shot['after_scr']
-    a, b = shot.get('before_pic'), shot.get('after_pic')
+    a, b = shot.get('before_pic'), judged_pic(shot)
     for on in [[p for p in part if _on(p)]]:
         if len(on) < 9:
             continue
@@ -2798,8 +2798,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if not same:
             notes.append('frame %d%s: not comparable, the build shows another screen (game flow drifted): only the build\'s own '
                          'checks there' % (s['frame'], at))
-        p = (palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'), only=compared_pixels(s), kept=kept, used=used, chosen=chosen) if same else
-             palette_problem(s['before_pic'], s['after_pic'], run=s['run_colours'], kept=kept, used=used, chosen=chosen) if s.get('run_colours') else None)
+        p = palette_problem(s['before_pic'], judged_pic(s), run=s.get('run_colours'), only=compared_pixels(s) if same else None, kept=kept, used=used,
+                            chosen=chosen) if same or s.get('run_colours') else None
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
@@ -3017,6 +3017,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if r:
         items['b'].append(r)
     shown_checks(shots, notes_text, items, notes)
+    said, undrawn = tile_notes(shots)
+    notes += said
+    if undrawn:
+        items.add('g', undrawn)
     want = max((answers or {}).get('pace', PACE_DEFAULT), PACE_MIN)     # an older recorded answer below the minimum
     if pace is None and (pace_why or '').startswith(DRIFTED):         # a maintainer has decided it before the look (drift_open)
         lines.append('LOOK NOTE: pace %s' % pace_why)
@@ -3149,10 +3153,12 @@ def _rgb9(v9):
 class Layer(dict):
     """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes);
     .who: {(x, y): [sprite numbers there, back to front]}; .box: {sprite number: (x, y, width, height)} (mask_holes);
-    .clip: the clip window (x1, y1, x2, y2) the build shows its sprites through, None: not known."""
+    .clip: the clip window (x1, y1, x2, y2) the build shows its sprites through, None: not known; .tiles: {(x, y): rgb} of the tilemap's dots,
+    scenery for the picture and never a figure; .undrawn: the layers that are on and not in the picture, with the reason (add_tiles())."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
         self.under, self.who, self.box, self.clip = {}, {}, {}, None
+        self.tiles, self.undrawn = {}, ()
 
 
 class SpriteTap:
@@ -3460,9 +3466,49 @@ def unsent_patterns(shots):
     return c, unsure
 
 
-def shown_layer(tap):
+def cover(lay, pixels):
+    """Take out of a layer the pixels that something before it hides"""
+    for p in [p for p in lay if p in pixels]:
+        del lay[p]
+        for k in ('under', 'who', 'entry'):
+            if isinstance(getattr(lay, k, None), dict):
+                getattr(lay, k).pop(p, None)
+    return lay
+
+
+def add_tiles(tap, lay, screen):
+    """The tilemap (nexclash/tilelayer.py) beside a moment's layer: .tiles, .undrawn. Tiles that lie before the figures (NR 0x15) hide them, as they
+    do the Layer 2 of a build without sprites; they are never dots of the layer itself."""
+    from nexclash import tilelayer
+    if getattr(tap, 'tiles', None) is None:
+        tap.tiles = tilelayer.TileTap(tap.st)
+    cop = getattr(tap, 'cop', b'') if getattr(tap, 'cop_mode', 0) else b''
+    lay.tiles = tap.tiles.dots(screen, {cop[k] for k in range(0, len(cop), 2) if 0 < cop[k] < 0x80})
+    lay.undrawn = ('the tilemap: %s' % tap.tiles.why,) if tap.tiles.why else ()
+    order, overlay = tap.st['nr'].get(0x15, 0) >> 2 & 7, isinstance(lay, Layer2Layer)
+    if lay.tiles and order in (tilelayer.LAYER2_BACK if overlay else tilelayer.SCREEN_FRONT):
+        cover(lay, lay.tiles)
+    if lay.tiles and not overlay and tap.l2.layer():
+        lay.undrawn += ('Layer 2: it is on together with the tilemap and the sprites',)
+    return lay
+
+
+def after_pictures(screen, lay):
+    """-> (the build's picture: screen, tilemap, figures; the same without the tilemap, which the items judge, None where that is the same)"""
+    from nexclash import looksbs
+    own = looksbs.draw_layer(looksbs.ula_picture(screen), lay)
+    tiles = getattr(lay, 'tiles', None)
+    return (looksbs.draw_layer(looksbs.draw_layer(looksbs.ula_picture(screen), tiles), lay), own) if tiles else (own, None)
+
+
+def judged_pic(shot):
+    """The picture of the build that the items judge: without the tilemap's dots, scenery in colours of the build's own choice"""
+    return shot.get('own_pic') or shot.get('after_pic')
+
+
+def shown_layer(tap, screen=None):
     """The layer a moment judges: the sprite layer without what Layer 2 priority pixels cover; a build that shows no sprite then, its
-    Layer 2 overlay (A223), if shown."""
+    Layer 2 overlay (A223), if shown. screen: the screen on show; with it the tilemap comes along (add_tiles())."""
     got = tap.layer()
     lay = SpriteLayer(got)
     for k in ('under', 'who', 'box', 'clip'):        # a plain copy lost them: depth, holes and the clip window were judged blind
@@ -3473,16 +3519,27 @@ def shown_layer(tap):
     if getattr(tap, 'l2', None) is None:
         tap.l2 = Layer2Tap(tap.st)
     if not lay:
-        return tap.l2.layer() or lay
-    tap.l2.sync()
-    if tap.l2.first:                             # Layer 2 pixels with the priority bit lie over every sprite: what they cover is not shown
-        tap.l2.layer()
-        for p in [p for p in lay if p in tap.l2.over]:
-            del lay[p]
-            for k in ('under', 'who'):
-                if isinstance(getattr(lay, k), dict):
-                    getattr(lay, k).pop(p, None)
-    return lay
+        lay = tap.l2.layer() or lay
+    else:
+        tap.l2.sync()
+        if tap.l2.first:                         # Layer 2 pixels with the priority bit lie over every sprite: what they cover is not shown
+            tap.l2.layer()
+            cover(lay, tap.l2.over)
+    return lay if screen is None else add_tiles(tap, lay, screen)
+
+
+def tile_notes(shots):
+    """What the pictures hold of the build's other layers -> ([notes], what of item g is not judged, '' for nothing)"""
+    lays = [(s, s.get('layer')) for s in shots]
+    drawn = [(s, lay) for s, lay in lays if getattr(lay, 'tiles', None)]
+    notes = ['the tilemap is on show at %d moment(s) (first: frame %d%s, %d dots): drawn in the pictures as scenery, its colours are not judged: '
+             'look' % (
+        len(drawn), drawn[0][0]['frame'], _at(drawn[0][0]), len(drawn[0][1].tiles))] if drawn else []
+    left = {}
+    for s, lay in lays:
+        for what in getattr(lay, 'undrawn', ()):
+            left.setdefault(what, 'frame %d%s' % (s['frame'], _at(s)))
+    return notes, '; '.join('a layer is on and NOT DRAWN in the pictures, %s (first: %s): look at it in an emulator' % kv for kv in left.items())
 
 
 def mark_overlay(shots, notes):
@@ -3653,7 +3710,7 @@ def add_recorded(shots, recording, at, replay=None):
     std, seen = _std(), {}
     have = {colour_class(tuple(c), std) for s in shots for c in s.get('run_colours') or ()} | {colour_class(DARK_WHITE, std)}
     for s in shots:
-        for c in colours(s['after_pic']) if s.get('after_pic') is not None else ():
+        for c in colours(judged_pic(s)) if judged_pic(s) is not None else ():
             k = colour_class(tuple(c), std)
             if k is not None and k not in have:
                 seen.setdefault(k, tuple(c))
@@ -3870,7 +3927,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                 return False
             scr = bank128.shown_screen(sim, st)       # the screen on show: bank 7 while 7FFD bit 3 is set (128K)
             if want is not None:                     # a pass is not a frame: within WINDOW frames of the count, the frame
-                lay = shown_layer(tap)                    # showing the original's screen: attributes, then the bitmap away from
+                lay = shown_layer(tap, scr)               # showing the original's screen: attributes, then the bitmap away from
                 score = (jnext.attr_score(ref[k][1], scr), scenery_share(ref[k][1], scr, lay),   # the figures (a scroll a
                          0 if want[k] else -abs(f - marks[k]))       # line out of phase); by frame, a tie goes to the nearest
                 if not near or score > near[0][0]:  # the sprite layer is judged as it is
@@ -3884,14 +3941,14 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                 how = ('by %d passes of the `Pace pass`, then the nearest screen within %d frames' % (want[k], window) if want[k]
                        else 'by the nearest screen within %d frames either side (no passes)' % window)
             else:
-                layer, how = shown_layer(tap), 'by frame'
-            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, how))
+                layer, how = shown_layer(tap, scr), 'by frame'
+            shots.append((f, scr, layer, after_pictures(scr, layer), n, how))
             return len(shots) >= len(marks) and not own and ended(f)
         limit = horizon + 1 if horizon is not None else frames if want is None else int(frames * SLACK)
         pacerun.run(sim, limit, [at] if at is not None else (), keys_now, st=st, phase=snap.tstates + shift, on_frame=take)
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
-            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
+            shots.append((f, scr, layer, after_pictures(scr, layer), n, 'the run ended inside the window'))
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt],
                       tuple([round_[f] for f in side_ if f in round_] for side_ in (range(x[0] - FLICKER, x[0]), range(x[0] + 1, x[0] + 1 + FLICKER)))
@@ -3905,7 +3962,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     after = side(sprites, [s[4] for s in before], ref=before)
     std = _std()
     shown = {colour_class(c, std) for c in run_colours}
-    if any(colour_class(tuple(c), std) not in shown for a in after if a[3] is not None for c in colours(a[3])):
+    if any(colour_class(tuple(c), std) not in shown for a in after if a[3] is not None for c in colours(a[3][1] or a[3][0])):
         side(plain, None, horizon=int(frames * SLACK))   # a colour the before side has not shown yet: the original may show it
         #                                                  later in its own game flow (a build that draws sooner): its run to
         #                                                  the sprite build's limit, colours only (item f)
@@ -3944,8 +4001,9 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             if match:
                 p, b = match
             rand = timing_random(before[k][1], [s[1] for _, s in others])
-        shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
-                'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
+        shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3][0], 'passes': b[4] if at is not None else None,
+                'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3][0] if a else None,
+                'own_pic': a[3][1] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
                 'before_next': b[8], 'around': b[9], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
@@ -6731,6 +6789,35 @@ def selfcheck():
     want(isinstance(shown_layer(stap), Layer2Layer) and len(shown_layer(stap)) == 41
          and shown_layer(SpriteTap(None, None)) == {} and shown_layer(tap) == tap.layer(),
          'shown_layer: Layer 2 fallback %r, sprite build %r' % (len(shown_layer(stap)), len(shown_layer(tap))))
+    # the tilemap (Zona 0's coloured trails, seen by the owner and not by the look): in the picture behind the figures, never a dot of the layer the
+    # items judge, no colour fault, said in the result; before the figures (NR 0x15) it hides them; on and not read: said, not passed over
+    tpage = bytearray(8192)
+    for c_ in range(4 * 40 + 4, 4 * 40 + 36):                      # a row of tile 1 along the paper's first line of cells
+        tpage[2 * c_:2 * c_ + 2] = bytes([1, 0x10])
+    tpage[4096 + 32:4096 + 64] = bytes([0x22]) * 32
+    tlog = [(0x43, 0x30), (0x40, 0x12), (0x41, 0xCE), (0x43, 0x20), (0x40, 0), (0x41, 0xE3), (0x41, 0xE0), (0x43, 0)]
+    red_, trail_, got = _rgb9(0xE0 << 1), _rgb9(0xCE << 1 | 1), []
+    for order_, mode_ in ((1, 0x81), (0x0D, 0x81), (1, 0xC1), (1, 1)):
+        tst = {'nr': {0x15: order_, 0x6B: mode_, 0x6E: 0x80, 0x6F: 0x90, 0x4C: 0}, 'nrlog': list(tlog), 'pages': {14: tpage}, 'ports': {}}
+        ttap = SpriteTap(None, tst)
+        ttap.write_port(None, 0x303B, 0)
+        for v_ in [0] * 32 + [1] * 64 + [0] * 160:
+            ttap.write_port(None, 0x5B, v_)
+        ttap.sync()
+        ttap.trans, ttap.attr[0] = 0, [40, 36, 0, 0x80, 0]        # four red lines from (8, 6): on the tiles and below them
+        lay_ = shown_layer(ttap, blank)
+        full_, own_ = after_pictures(blank, lay_)
+        dot_ = lambda x_, y_, pic_=full_: tuple(pic_[(y_ * 256 + x_) * 3:(y_ * 256 + x_) * 3 + 3])       # noqa: E731
+        tshot_ = dict(before_scr=blank, after_scr=blank, before_pic=looksbs.draw_layer(looksbs.ula_picture(blank), {(200, 180): red_}),
+                      after_pic=full_, own_pic=own_, layer=lay_, frame=300, comparable=True, run_colours=[red_, tuple(looksbs.STD[7]), (0, 0, 0)])
+        it_, li_ = judge_items([tshot_], 1.0, a)
+        got.append((dot_(0, 0) == trail_, dot_(8, 9) == red_, dot_(8, 6) == red_, any(c_ == trail_ for c_ in lay_.values()), len(lay_),
+                    bool(it_['f']), bool(judge_items([dict(tshot_, own_pic=None)], 1.0, a)[0]['f']),
+                    'drawn in the pictures as scenery' in ' '.join(li_),
+                    'NOT DRAWN in the pictures, the tilemap: 80 columns' in ' '.join(li_)))
+    want(got == [(True, True, True, False, 64, False, True, True, False), (True, True, False, False, 32, False, True, True, False),
+                 (False, True, True, False, 64, False, False, False, True), (False, True, True, False, 64, False, False, False, False)],
+         'the tilemap in the picture: %r' % got)
     # a line the original's picture has whole, corner dots and all, is no outline of the build's; not on ground of the line's colour, nor with one
     # corner dot more than the original has, nor where the original has a dot of it in another colour
     got = []
