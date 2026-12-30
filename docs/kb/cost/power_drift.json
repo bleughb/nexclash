@@ -6,6 +6,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "hook_times: hook_times fails"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "window gate: Window gate"
   }
  ]
 }

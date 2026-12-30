@@ -19,7 +19,7 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Render model: a pass clears a view of 128 lines at 0xF000 (0xBDFD), draws it far to near (0xDEB1: road lines, posts, signs, rivals through 0xC0BA), the player's vehicle, head and smoke (0xC44E), the gear box (0xC1C0), and the next pass copies it to screen lines 64-191 (0xBCA2). Interrupts are off for the whole pass.
 - Chosen: none: own design: the fifteen drawers note a vehicle and leave it out; every later writer is cut out of the noted vehicles, dot by dot; the sprites of a pass are made ready when its view is drawn (0xB9C3; while a text stands in the view at the pass's end, 0xBA12) and put up by a Copper list at line 40 of the frame after the copy, above the view.
 - Design: design/design.json and design/model.py. Changed from it: the patterns are loaded at the end of the pass, not at the copy; a turned vehicle's sprites stand from its right edge; where both edges of a road line lie in one column pair only the right one cuts.
-- Figure plotters: 0xC5E8-0xC78A, 0xC78B-0xC967, 0xD715-0xD77C
+- Figure plotters: none: the drawers 0xC5E8-0xC78A, 0xC78B-0xC967 and 0xD715-0xD77C write into the view at 0xF000, never to the screen; 0xBCA2 copies the finished view
 - Drawn over figures: 0xE0CB-0xE14C: the road in front of a car, cut out of its sprites; 0xCCC1-0xCD25: beams and bridges, the same; 0xC1C0-0xC20B: the gear box, the same; 0xC42E-0xC44D: the printer, for STAGE n and 1ST 2ND 3RD stand in the view, the same (in no recording: found in a race played to its end)
 - Depth: list order, a later vehicle in a later sprite; at most 11 rivals and 3 pictures of the player.
 - Patterns: 119 places: rivals 33, smoke 24, head 10, the player's vehicle 2 x 10, cut copies 2 x 16.
