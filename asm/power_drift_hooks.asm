@@ -1301,7 +1301,7 @@ OWED_CALL EQU 70                                ; not-address: turns: a drawer's
 OWED_BEAM EQU 40                                ; not-address: turns: a line of a beam
 OWED_SCEN EQU 40                                ; not-address: turns: anything else that is drawn after a vehicle
 OWED_LINE EQU 70                                ; not-address: turns: a video line
-OWED_PASS EQU 4600                              ; not-address: turns: the faster clear of the view, less all other hooks
+OWED_PASS EQU 3930                              ; not-address: turns: the faster clear of the view, less all other hooks
 
 npart_rival EQU 0
 npart_own EQU 1

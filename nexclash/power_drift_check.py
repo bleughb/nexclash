@@ -86,7 +86,7 @@ class Machine(DS.M):
                 was, pc = pc, m.reg('pc')
                 if pc == was:                   # a hook moves the program on: the place it goes to may be one of ours too
                     return False
-        self.moved = False
+        self.moved = self.reg('pc') != end      # a pass begins where the last one ended
         stops = set(hits) | {end}
         try:
             while int(self.R[DS.CLOCK]) < limit:
@@ -846,7 +846,7 @@ def unit_tests(patch, states=(), enough=None):
 
 
 NOP3 = b'\0\0\0'
-NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={'h_rival.neg_who': b'\0\0'})),
+NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={('h_rival.neg_who', -1): b'\x01'})),
              ('posts and signs do not cut the vehicles', dict(poke={'h_scen.neg_scen': 'exit'})),
              ('the road does not cut them', dict(poke={'h_road.neg_road': NOP3})),
              ('the gear box does not cut them', dict(poke={'h_gear.neg_gear': NOP3})),
@@ -874,6 +874,14 @@ def applied(patch, z80):
     from . import z80tonex as zt
     patch.apply(zt.Z80Snapshot(z80))
     return patch
+
+
+BROKEN = ('the case could not run', 'the build does not reach the end', 'the original does not reach the end')
+
+
+def caught(u):
+    """What the checks said of a broken build; a case that broke off is no proof that a check sees the fault"""
+    return sorted(k for k in u if k.endswith('!') and not k.startswith(BROKEN))
 
 
 def negative_patches(z80):
@@ -944,7 +952,7 @@ def auto(a, z80, name, out, say):
         if not i:
             outcomes = {}
             for n, p in negative_patches(z80):
-                bad = sorted(k for k in unit_tests(p, states, enough=3) if k.endswith('!'))
+                bad = caught(unit_tests(p, states, enough=3))
                 outcomes[n] = bool(bad)
                 say('Negative  : %s -> %s' % (n, 'caught (%s)' % bad[0][:-6] if bad else 'MISSED'))
             runchecks.negatives(runchecks.RUN, outcomes)
