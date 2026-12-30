@@ -19,10 +19,10 @@ import struct
 
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
-PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 59
+PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_TILE = 22, 32, 33, 34, 36, 38, 53, 54, 56, 57, 60, 70
 NTHING = 64                                             # not-address: numbers of things, 0 is none
 PLAYER, GROUND0 = 'player', 0x80
-STAGES = 5
+STAGES, TUNNELS = 5, (1, 2, 4, 5)
 # the things with numbers of their own (asm/chase_hq_shared.asm, N_...); the others follow by name
 FIRST = (PLAYER, 'helicopter_1', 'helicopter_2', 'arrow_here', 'burst', 'impact', 'flame_1', 'flame_2', 'smoke_1', 'smoke_2', 'smoke_3', 'smoke_4', 'dust', 'sparkle', 'beacon', 'turbo', 'shadow')
 # what lies on the road: {stage: {picture table in the game: thing}}; the cars are named by theirs: s1_6492
@@ -76,7 +76,7 @@ def kerb_width(w):
 
 
 def road_line(w):
-    """320 numbers: 0 ground, 1 kerb, 2 road, 3 a lane's line; the road's middle between C0 - 1 and C0"""
+    """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it; the road's middle between C0 - 1 and C0"""
     k, half, wide = kerb_width(w), w // 2, max(1, round(w / 70))
     o = bytearray(320)
     for x in range(-half - k, half + k):
@@ -87,7 +87,7 @@ def road_line(w):
         for q in (-1, 0, 1):
             a = round(q * w / 4 - wide / 2)
             for x in range(a, a + wide):
-                o[(C0 + x) % 320] = 3
+                o[(C0 + x) % 320] = 4 if q else 3
     return bytes(o)
 
 
@@ -116,6 +116,40 @@ def road_rows():
     if len(rows) >= 256 - R_ROAD:
         raise ValueError('%d lines of road' % len(rows))
     return rows + [bytes(320)] * (256 - R_ROAD - len(rows))      # the last one is ground alone
+
+
+# ---- the tunnel's mouth -------------------------------------------------------------------------------------------------------
+# A second picture for Layer 2 has it, and the road's rows as in the first one: a line of the mouth is the rock's left half, the road, the rock's right half.
+# A row: up to column GATE_L the left half, then the opening, 143 columns, black or the beam above it, then the right half; the next row's left half follows
+# without an end. Neither half needs its scroll's high bit wherever it stands in view.
+GATE_L, GATE_WIDE = 216, 143
+GATES = ((30, 30, 66, 22, 1), (111, 15, 33, 11, 2), (149, 5, 11, 5, 4))      # the opening's first row, rows of rock above it, rows below before they begin again, so many further up; how much smaller
+GATE_OPEN, GATE_TOP = (88, 168), 30                     # in the painting
+
+
+def gate_rows(p):
+    """The painting (96 x 256 numbers, 0 black) -> 160 rows of 320"""
+    import numpy as np
+    out = np.zeros((160, 320), np.uint8)
+    for at, above, below, _, z in GATES:
+        rows = slice(GATE_TOP - above * z + z // 2, None, z)
+        q, beam = p[rows, z // 2::z][:above + below], p[rows, 119][:above + below]      # the beam: the arch beside its keystone
+        h, w = q.shape
+        n = (GATE_OPEN[0] - 14) // z                    # the rock on either side, without the pillar
+        fill = np.concatenate([q[:, :n], q[:, w - n:]], 1)
+        line = np.stack([fill[:, x % fill.shape[1]] for x in range(320)], 1)
+        opening = (np.arange(GATE_L, GATE_L + GATE_WIDE)) % 320
+        top = max(0, above - 16 // z)                   # above the arch it is rock all over
+        line[top:, opening] = beam[top:, None]
+        for x in range(0, GATE_WIDE, 24 // z):          # its joints
+            c = line[top:above, opening[x]]
+            line[top:above, opening[x]] = np.where(c > 0, c.max(initial=0), 0)
+        side = (GATE_OPEN[0] + 28) // z                 # either half with its corner of the arch
+        for x in range(side):
+            line[:, (GATE_L - GATE_OPEN[0] // z + x) % 320] = q[:, x]
+            line[:, (GATE_L + GATE_WIDE + GATE_OPEN[0] // z - 1 - x) % 320] = q[:, w - 1 - x]
+        out[at - above:at + below] = line
+    return out
 
 
 # ---- things ------------------------------------------------------------------------------------------------------------------
@@ -362,6 +396,9 @@ class Art:
         self.panel = look(panel, self.fixed, 64, 111)
         self.faces = look(small(f('faces.png'), 6), self.fixed, 64, 111)
         self.lights = [look(small(f('siren_%s.png' % n), 6), self.fixed, 64, 111) for n in ('red_off', 'red_on', 'blue_off', 'blue_on')]
+        rock = {(0, 0, 0): 0}
+        self.gate = look(small(f('skies', 'tunnel.png'), 6), rock, 0, 15)
+        rock_colours = list(rock)
         self.skies, self.palettes = [], []
         for s in range(1, STAGES + 1):
             own = {(0, 0, 0): 0}
@@ -373,10 +410,16 @@ class Art:
                     p[i] = c
             p[112:128] = self.inks
             g = {k: next_colour(v) if k == 'line' else [next_colour(c) for c in v] for k, v in ground[str(s)].items() if k in ('ground', 'road', 'kerb', 'line')}
-            for band in (0, 1):
-                road = g['road'][band]
-                for at, line in ((0x80, g['line'] if band else road), (0xC0, road)):       # 0xC0: a road without lanes
-                    p[at + 16 * band:at + 16 * band + 4] = [g['ground'][band], g['kerb'][band], road, line]
+            for band in (0, 1):                         # 0x80 four lanes, 0xA0 in the tunnel, 0xC0 without lanes, 0xE0 two lanes
+                road, soil, kerb, line = g['road'][band], g['ground'][band], g['kerb'][band], g['line'] if band else g['road'][band]
+                for at, c in ((0x80, (soil, kerb, road, line, line)), (0xA0, ((0, 0, 0), kerb, road, road, road)), (0xC0, (soil, kerb, road, road, road)),
+                              (0xE0, (soil, kerb, road, line, road))):
+                    p[at + 16 * band:at + 16 * band + 5] = c
+            if s in TUNNELS:                            # the rock's numbers are 0 to 15, and the tunnel's look adds 32 or 48
+                if max(own.values()) > 31:
+                    raise ValueError('stage %d: the sky leaves no room for the rock' % s)
+                for i, c in enumerate(rock_colours):
+                    p[32 + i] = p[48 + i] = c
             self.palettes.append(b''.join(pair(c) for c in p))
         self.text = {}
         self.sprite_palettes = [b''.join(pair((0, 0, 0)) + b''.join(pair(c) for c in self.things.sets[i][0]).ljust(30, b'\0') for i in need).ljust(512, b'\0')
@@ -391,6 +434,15 @@ class Art:
         for i, r in enumerate(road_rows()):
             a[R_ROAD + i] = np.frombuffer(r, np.uint8) + GROUND0
         b = a.T.tobytes()                                # column by column
+        return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
+
+    def gate_pages(self):
+        np = self.np
+        a = np.zeros((256, 320), np.uint8)
+        a[:160] = gate_rows(self.gate)
+        for i, r in enumerate(road_rows()):
+            a[R_ROAD + i] = np.frombuffer(r, np.uint8) + GROUND0
+        b = a.T.tobytes()
         return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
 
     def sky_pages(self):
@@ -413,6 +465,7 @@ class Art:
         out = {PG_SET + i: p for i, p in enumerate(self.set_pages())}
         out.update({PG_TAB: table_page(), PG_SIZE: bytes(size), PG_LIST: l0, PG_LIST + 1: l1, PG_PAL: self.palette_page()})
         out.update({PG_SKY + i: p for i, p in enumerate(self.sky_pages())})
+        out.update({PG_GATE + i: p for i, p in enumerate(self.gate_pages())})
         b = self.panel.T.tobytes()
         out.update({PG_PANEL: b[:PAGE], PG_PANEL + 1: b[PAGE:]})
         # the portraits in the order of the game's numbers: the pilot, the voice from headquarters, the officer in the suit, his partner

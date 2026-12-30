@@ -53,6 +53,12 @@ things: ld a,(v_pack)
         ld (d_crest),a
         xor a
         ld (d_right),a
+        ld hl,25                                ; tiles are drawn where they come into view
+        ld (d_lo),hl
+        ld hl,280 - 25
+        ld (d_span),hl
+        ld a,97
+        ld (d_ty),a
         ; the turbos left, on top of everything
         ld a,191 + 32
         ld (d_feet),a
@@ -114,7 +120,11 @@ things: ld a,(v_pack)
         ld (d_i),a
 .row:   ld a,(d_full)
         or a
-        jr nz,.out
+        jp nz,.out
+        ld a,(d_i)
+        ld hl,g_row0
+        cp (hl)
+        call z,.hole                            ; what is beyond the tunnel's mouth, or its end, shows in the opening alone
         ld hl,(d_cars)                          ; cars nearer than this row
 .car:   ld a,(hl)                               ; the row they are behind, + 1
         ld b,a
@@ -175,13 +185,55 @@ things: ld a,(v_pack)
         ld (hl),a
         ret
 
+.hole:  ld hl,(g_x1)                            ; tiles that are in it by more than half
+        ld de,32 - 8
+        add hl,de
+        ld de,25
+        or a
+        sbc hl,de
+        bit 7,h
+        jr z,.h0
+        ld hl,0
+.h0:    add hl,de
+        ld (d_lo),hl
+        ex de,hl
+        ld hl,(g_x2)
+        ld bc,32 - 7 - 280
+        add hl,bc
+        bit 7,h
+        jr nz,.h1
+        ld hl,0
+.h1:    ld bc,280
+        add hl,bc
+        or a
+        sbc hl,de
+        jr nc,.h2
+        ld hl,0
+.h2:    ld (d_span),hl
+        ld a,(g_top)
+        add a,40
+        ret c
+        cp 97
+        ret c
+        ld (d_ty),a
+        ret
+
 ; ---- the row's posts, right and left, and what lies on the road there
 posts:  ld a,(d_i)
         ld c,a
         ld a,(v_ring)
         add a,c
         ld b,a                                  ; the place in the lists
+        add a,w_type & 255                      ; not-address
+        ld l,a
+        ld h,w_type >> 8
+        ld a,(hl)
+        cp 0xE0                                 ; not-address: where the road forks they stand between the two
+        sbc a,a
+        inc a
+        ld (d_fork),a
         push bc
+        ld a,b
         add a,w_right & 255                     ; not-address
         ld l,a
         ld h,w_right >> 8
@@ -208,6 +260,9 @@ posts:  ld a,(d_i)
         or a
         ret z
         ld (d_type),a
+        ld a,(d_fork)
+        or a
+        ret nz
         ld a,b
         add a,w_across & 255                    ; not-address
         ld l,a
@@ -309,6 +364,9 @@ posts:  ld a,(d_i)
         ld a,(hl)
         or a
         call nz,.lost
+        ld a,(d_fork)
+        or a
+        jr nz,.fork
         ld a,(d_i)
         add a,a
         bit 4,c
@@ -331,6 +389,58 @@ posts:  ld a,(d_i)
         ld h,(hl)
         ld l,a
         or a
+        sbc hl,de
+        ld a,1
+        jr .put
+.fork:  ld a,(s_side)                           ; the left post at the left road's end in the middle, the right one at the right road's: which of the lists?
+        ld l,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        rrca
+        xor l
+        and 1                                   ; 1: the road that is taken
+        ld h,v_r >> 8
+        jr nz,.fk1
+        ld h,w_or >> 8
+        ld a,(s1_fork)
+        or a
+        jr nz,.fk1
+        pop bc                                  ; the other road is there no longer
+        ret
+.fk1:   ld a,(d_i)
+        add a,a
+        add a,v_r & 255                         ; not-address
+        ld l,a
+        ld a,(hl)
+        inc l
+        push hl
+        ld h,(hl)
+        ld l,a
+        ex (sp),hl
+        ld a,l
+        add a,v_l - v_r - 1
+        ld l,a
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ex (sp),hl
+        pop ix
+        push de
+        push ix
+        pop de
+        add hl,de
+        sra h
+        rr l                                    ; halfway between its edges
+        pop de
+        bit 4,c
+        jr nz,.fk2
+        add hl,de
+        xor a
+        jr .put
+.fk2:   or a
         sbc hl,de
         ld a,1
 .put:   ld (d_x),hl
@@ -426,6 +536,15 @@ car:    inc hl
         ld (d_xr),a
         ld a,e
         ld (d_type),a
+        ld a,(d_i)                              ; none where the road is two
+        ld hl,v_ring
+        add a,(hl)
+        add a,w_type & 255                      ; not-address
+        ld l,a
+        ld h,w_type >> 8
+        ld a,(hl)
+        cp 0xE0
+        ret nc
         ld a,(d_i)
         add a,w_h & 255                         ; not-address
         ld l,a
@@ -870,9 +989,11 @@ draw:   ld c,a
         jr nc,.skip
         ld c,a
         add a,16
-        cp 97
-        ret c                                   ; above it, as all the rows that follow
         ld b,a
+        ld a,(d_ty)
+        dec a
+        cp b
+        ret nc                                  ; above it, as all the rows that follow
         ld a,(d_crest)
         cp c
         jr c,.skip                              ; behind the hill
@@ -898,18 +1019,16 @@ draw:   ld c,a
         ld a,d
         or e
         jr z,.next                              ; nothing in it
-        ld a,l                                  ; 25 to 279
-        ld b,h
-        dec b
-        jr z,.hi
-        inc b
-        jr nz,.next
-        cp 25
-        jr nc,.in
-        jr .next
-.hi:    cp 280 - 256
+        push hl
+        ld bc,(d_lo)
+        or a
+        sbc hl,bc
+        ld bc,(d_span)
+        or a
+        sbc hl,bc
+        pop hl
         jr nc,.next
-.in:    push hl
+        push hl
         call tile
         pop hl
         jr c,.full

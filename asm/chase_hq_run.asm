@@ -262,7 +262,9 @@ d_long: ld hl,(t_now)
         ld hl,(t_now)
         jp due_now
 ; ---- out of the loop: the game shows its own pictures
-d_out:  xor a
+d_out:  ld a,(v_pack)                           ; the queue is empty: the packet built next is the first one
+        ld (q_head),a
+        xor a
         ld (q_count),a
         ld (s_want),a
         ld (n_on),a
@@ -676,6 +678,11 @@ show:   push hl
         nextreg 0x57,PG_COP
         nextreg 0x62,0                          ; the Copper stands still
         nextreg 0x61,0
+        nextreg 0x1C,1                          ; the lists write the clip's first two bytes: the other two stay right whatever happens
+        nextreg 0x18,WIDE_X1
+        nextreg 0x18,WIDE_X2
+        nextreg 0x18,32
+        nextreg 0x18,32 + 191
         ld bc,K_LIST
         add hl,bc
         ld e,(hl)

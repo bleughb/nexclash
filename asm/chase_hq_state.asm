@@ -130,6 +130,31 @@ read:   ld hl,(G_FRAC)
         ld e,a
         pop bc
         djnz .l
+        ; a fork: two roads from the segment behind the row that the game has for it on, each with a bend of its own; which one is taken shows there
+        push bc
+        ld a,(G_FORK)
+        or a
+        ld (s1_fork),a
+        jr z,.nofork
+        ld a,(G_TAKEN)
+        ld (s_side),a
+        ld a,(G_FROW)
+        or a
+        jr z,.nofork
+        ld b,a
+        ld a,(G_SEG)
+        add a,b
+        ld c,a
+        add a,0x40                              ; not-address: the kinds of its segments
+        ld l,a
+        ld h,G_RING >> 8
+        bit 2,(hl)
+        jr z,.f
+        inc c
+.f:     ld b,c
+        ld c,0
+        ld (s_fork),bc
+.nofork: pop bc
         ; what lies on the road
         ld hl,w_obst
         ld de,w_obst + 1

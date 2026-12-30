@@ -21,7 +21,8 @@ PG_PANEL EQU 54         ; not-address: two: the panel as painted
 PG_LIGHT EQU 56         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
 PG_FACE EQU 57          ; not-address: the portraits, 32 x 40 each
 PG_NOISE EQU 58         ; not-address: the noises that are always the same, made once at the start
-PG_TILE EQU 59          ; not-address: the tiles, 64 a page
+PG_GATE EQU 60          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
+PG_TILE EQU 70          ; not-address: the tiles, 64 a page
 ; rows of the picture
 R_PANEL EQU 0           ; not-address
 R_SKY   EQU 64          ; not-address: 96 rows; the last one lies on the horizon
@@ -58,6 +59,9 @@ G_BOUNCE EQU 0xB5AB
 G_PITCH EQU 0xB5B0
 G_TURBOS EQU 0xA170
 G_BURN  EQU 0xA24E
+G_FORK  EQU 0xA265
+G_FROW  EQU 0xA266
+G_TAKEN EQU 0xA249
 ; ---- the things that the engine knows by name, as FIRST in nexclash/chase_hq_art.py
 N_PLAYER EQU 1          ; not-address
 N_HELI   EQU 2          ; not-address: two

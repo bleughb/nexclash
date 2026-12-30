@@ -165,6 +165,44 @@ S_LEN   EQU w_at - s0_p
         B_ n_j
         B_ n_k
         ASSERT w_at <= 0x0200
+; ---- more of them, above the lists
+w_at    = 0x1E00                                ; not-address
+        ; forks: two roads, each half as wide, their bends the opposite of each other
+        B_ s1_fork                              ; one is on
+        B_ s_side                               ; the road taken: 0 left, 1 right
+        W_ s_fork                               ; where they part, 8.8 segments
+        ; a slot of the road
+        B_ r_type
+        B_ r_look                               ; 0 light, 1 dark; + 2 in a tunnel, + 4 without lanes, + 6 two lanes
+        B_ r_cnt                                ; its lines
+        S_ r_cut, 4                             ; what is missing of it, as V_CUT, where its own edges are drawn
+        W_ r_xl0
+        W_ r_xr0
+        W_ r_sc2                                ; the right one of two roads
+        W_ r_dsc2
+        ; the tunnel's ends
+        B_ g_drawn                              ; the other picture shows in this view
+        B_ g_mode                               ; 0 outside, 1 inside, 2 through its mouth, 3 out through its end
+        B_ g_top                                ; the opening's first line
+        B_ g_row0                               ; the first row beyond it, 255: none
+        W_ g_x1                                 ; and its first and last dot
+        W_ g_x2
+        B_ g_end                                ; the first line of the rock
+        B_ g_w1                                 ; the Copper's wait for the road, for the rock on the right, between the two where there is no road
+        B_ g_w2
+        B_ g_wm
+        B_ g_sl                                 ; the scrolls of the rock's two sides
+        B_ g_sr
+        B_ g_row                                ; its row less the line's number
+        B_ g_next                               ; from this line up the rows begin again, so many further down
+        B_ g_wrap
+        B_ g_lim                                ; the first such line
+        B_ r_hor                                ; the last line of the road, and one up
+        W_ d_lo                                 ; where a tile may stand, 32 more than the screen's
+        W_ d_span
+        B_ d_fork
+        B_ d_ty
+        ASSERT w_at <= 0x1F00
 w_stack EQU 0x0400                              ; not-address: it grows down
 w_curve EQU 0x0400                              ; not-address: 48 of each: what the road does at a segment
 w_slope EQU 0x0430                              ; not-address
@@ -181,6 +219,8 @@ v_m     EQU w_m + 1                             ; not-address
 v_cut   EQU 0x05A0                              ; not-address: 21 x 4
 w_r     EQU 0x0600                              ; not-address
 w_l     EQU 0x0630                              ; not-address
+w_or    EQU 0x1C00                              ; not-address: the other road of a fork
+w_ol    EQU 0x1C30                              ; not-address
 v_r     EQU w_r + 2                             ; not-address
 v_l     EQU w_l + 2                             ; not-address
 p_stamp EQU 0x0680                              ; not-address: the 128 patterns: the view that used them last

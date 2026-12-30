@@ -231,8 +231,46 @@ smul:   ld e,c
         sbc hl,de
         ret
 
-; ---- the road's edges at the 22 rows: V_R, V_L, a word each
-sides:  ld a,(v_frac)
+; ---- the road's edges at the 22 rows: V_R, V_L, a word each; where it forks, the other road's: W_OR, W_OL
+sides:  ld hl,(v_x)
+        ld de,w_r
+        ld bc,w_l
+        ld a,(s_side)                           ; the lists have the left road's bends
+        call .one
+        ld a,(s1_fork)
+        or a
+        ret z
+        ld hl,(v_p)                             ; they part by 8 dots a segment
+        ld de,(s_fork)
+        or a
+        sbc hl,de
+        bit 7,h
+        jr z,.on
+        ld hl,0
+.on:    ld b,5
+        ex de,hl
+        bsrl de,b
+        ld hl,(v_x)
+        ld a,(s_side)
+        or a
+        jr z,.o0
+        sbc hl,de                               ; the other one is the left one
+        jr .o1
+.o0:    add hl,de
+.o1:    xor 1
+        ld de,w_or
+        ld bc,w_ol
+.one:   ; HL = the right edge at the foot, DE, BC = the lists for right and left, A = 1: a fork's right road
+        ld (.r),de
+        ld (.l),bc
+        ld (.x),hl
+        or a
+        ld hl,0
+        jr z,.o2
+        ld hl,0x44ED                            ; NEG
+.o2:    ld (.turn),hl
+        ld (.turn0),hl
+        ld a,(v_frac)
         rrca
         rrca
         ld l,a
@@ -251,34 +289,60 @@ sides:  ld a,(v_frac)
         add a,w_curve & 255                     ; not-address
         ld e,a
         ld d,w_curve >> 8
+        ld (.list),de
+        add a,w_type - w_curve
+        ld l,a
+        ld h,d
         ld a,(v_frac)
         ld c,a
+        ld a,(hl)
+        cp 0xE0
         ld a,(de)
-        ld (.list),de
-        call smul
+        jr c,.t0
+.turn0: nop
+        nop
+.t0:    call smul
         ex de,hl
         ld hl,0x8000
         or a
         sbc hl,de
         ld (.angle),hl
-        ld de,(v_x)
-        ld (w_r),de
+        ld de,0
+.x      EQU $ - 2
+        ld hl,(.r)
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.r),hl
         ld hl,-295
         add hl,de
         ld (.left),hl
-        ld (w_l),hl
-        ld hl,v_r
-        ld (.r),hl
-        ld hl,v_l
+        ld b,h
+        ld c,l
+        ld hl,(.l)
+        ld (hl),c
+        inc l
+        ld (hl),b
+        inc hl
         ld (.l),hl
         ld b,22
 .row:   push bc                                 ; DE = x
         ld hl,0
 .list   EQU $ - 2
-        ld a,(hl)
+        ld c,(hl)
+        ld a,l
+        add a,w_type - w_curve
         inc hl
         ld (.list),hl
-        ld hl,0
+        ld l,a
+        ld a,(hl)
+        cp 0xE0
+        ld a,c
+        jr c,.t1
+.turn:  nop
+        nop
+.t1:    ld hl,0
 .angle  EQU $ - 2
         add a,h
         ld h,a
@@ -303,7 +367,7 @@ sides:  ld a,(v_frac)
         jr nz,.neg
         call .part
         pop hl
-        jr .x
+        jr .xx
 .neg:   xor a
         sub l
         ld l,a
@@ -318,7 +382,7 @@ sides:  ld a,(v_frac)
         sub d
         ld d,a
         pop hl
-.x:     add hl,de                               ; HL = x, DE = the step
+.xx:    add hl,de                               ; HL = x, DE = the step
         ld b,d
         ld c,e
         ex de,hl
