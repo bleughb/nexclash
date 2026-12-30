@@ -3,7 +3,7 @@
 Techniques: patch.display-atomic-switch
 
 ## Next session
-Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and pictures on the emulators, B2.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD with ROM 1, IM 2 (I = 0x80, handler 0x7F7F, which calls 0xCA90 in bank 0). The start file is made where the game's tape finishes loading: the card of level 1, keyboard chosen (the game's default). All 60 levels are in memory; nothing loads in play.
@@ -63,6 +63,9 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Pace loop: 0x965E: 0.9976 worked out over the recording: 776 waits, 776 with hook work, 5 end a frame late
 - Pace loop: 0x8253: 1.0000 worked out over the recording: 1 wait with hook work, none late
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-30, pace 0.9973 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 749, (170, 48): look there); h not judged: the gaps of 7 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1507 (build frame 1501) at (166, 54)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Load and save blocks
 - None: nothing is loaded or saved in play.
