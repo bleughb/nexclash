@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""The alpha check: one command, one line an item, about five minutes. All its items passed, the game is an alpha: "It starts, it plays,
+and the main figures have their own colours. Nobody has checked it properly." (docs/BULK.md "Check marks", nexclash/alpha.py)
+
+    python tools/alphacheck.py -d FOLDER [--fast] [--emulator jnext|overspec]
+    python tools/alphacheck.py --selfcheck                planted cases, no game data
+
+FOLDER: the run folder of `runner.py init --grade alpha` (stage AL runs this same command). Items, each PASS or FAIL with what to do:
+  notes      games/<game>.md: "## Facts" and "## Not tested" are filled, `- Player:` and `- Enemies:` say they are sprites, the drawing
+             routines are where the notes say
+  files      only the game's own files changed; no game file, no game bytes, no private path, no link outside CREDITS.md
+  code       the original bytes stand at every place the build changes; the engine takes this snapshot and has its required parts
+  card       the game's own code never calls the card (the toolkit's save module may)
+  no better  no beta or better version of this game is replaced
+  same game  the build is made again with the recorded checksums, and 2,000 frames of play are compared: no change to the game
+  plays      an emulator of the Next starts the build and plays it for 3,000 frames and more, the original beside it
+  figures    sprites are on show in play
+  speed      measured against the original, whatever it is, or "not measured" with the reason
+The record docs/records/<game>.json is written by this command. --fast: the first five items alone (seconds; no mark). What an alpha is not
+asked is printed once as open for beta. Every rule here is the function another check uses; this file only runs them. Exit 0: alpha; 1: an
+item failed (nothing is counted or parked); 2: it could not run.
+"""
+import argparse
+import contextlib
+import glob
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+from nexclash import alpha  # noqa: E402
+
+QUICK = '2000'                  # frames of the short comparison
+PLAY = 3700                     # frames of play the emulator run covers; at least 3,000 must be play
+LEAST = 3000
+STEP = 37                       # frames between two pictures (tools/playtest.py)
+WINDOW = 10                     # pictures looked at together
+AGAIN = 1000                    # a second run presses the start keys again this often: a game that ended early goes on
+CARD_CALL = re.compile(r'(?im)^[^;#\n]*\brst\s+(?:0x0*8|\$0*8|0*8h?)\b')      # esxDOS / NextZXOS: RST 8
+FACTS, OPEN_LIST = 'Facts', 'Not tested'
+
+
+def field(notes, key):
+    import bulkmode
+    return bulkmode.field(notes, key)
+
+
+def section(notes, name):
+    """The text of a `## name` section ('' without one)."""
+    m = re.search(r'(?ms)^## %s\b[^\n]*\n(.*?)(?=^## |\Z)' % re.escape(name), notes.replace('\r\n', '\n'))
+    return m.group(1) if m else ''
+
+
+# ------------------------------------------------------------------------------------------- the quick items
+
+def notes_problems(notes, disasm=None):
+    """What the notes of an alpha lack -> [line]. disasm: address -> instruction of the snapshot (runner.routine_problems)."""
+    import runner
+    from notesfill import placeholder_lines
+    bad = ['still a template line: %s' % x for x in placeholder_lines(notes)[:3]]
+    facts = section(notes, FACTS)
+    if not runner.ROUTINE_LINE.search(facts):
+        bad.append('"## %s" needs a line for each routine that draws a figure: `- Routine 0xADDR: figure plotter. Evidence: 0xADDR <its instruction that '
+                   'writes the screen>`' % FACTS)
+    elif disasm:
+        bad += [x for x in [runner.routine_problems(facts, disasm)] if x]
+    for key, what in (('Start state', 'where the game stands when the snapshot starts'), ('Pace start', 'the keys from there into play, e.g. `S` or `1 then ENTER`'),
+                      ('Pace keys', 'the keys of play, e.g. `O, P, Q, A, SPACE`')):
+        if not field(facts, key):
+            bad.append('"## %s" needs `- %s:` (%s)' % (FACTS, key, what))
+    for key in ('Player', 'Enemies'):
+        said = field(facts, key)
+        if not re.search(r'(?i)\bsprites?\b', said) and not (key == 'Enemies' and re.match(r'(?i)none: \w+', said)):
+            bad.append('"## %s" needs `- %s: <who>: sprite%s`%s' % (FACTS, key, 's' * (key == 'Enemies'), ' (or `none: why`)' if key == 'Enemies' else
+                                                                    ': an alpha\'s main figures are sprites'))
+    if not re.search(r'(?m)^\s*[-*]\s+\S.{9,}', section(notes, OPEN_LIST)):
+        bad.append('"## %s" needs its list: one line for each thing nobody tried (later levels, two players, sound ...)' % OPEN_LIST)
+    return bad
+
+
+def item_notes(ctx):
+    import learncheck
+    import runner
+    notes = runner._notes(ctx)
+    if notes is None:
+        return ['no games/%s.md' % ctx['slug']]
+    simrun, mem = runner.snapshot_view(ctx)
+    return notes_problems(notes, lambda a: simrun.disasm(mem, a)[0]) + learncheck.notes_check('games/%s.md' % ctx['slug'], notes)[:3]
+
+
+def file_problems(files):
+    """{path: bytes} of the branch's changed files -> [line]: game files, embedded game bytes, private paths, named sources."""
+    import rulecheck
+    from nexclash import handback, userflow
+    bad, texts = [], {}
+    for rel, data in sorted(files.items()):
+        why = 'a game or emulator file' if handback.is_game_data(rel, userflow.GAME_DATA) else handback.content_problem(rel, data)
+        if why:
+            bad.append('%s: %s: it never goes into the repository' % (rel, why))
+            continue
+        texts[rel] = data.decode('utf-8', 'replace')
+        if handback.scrub_text(texts[rel]) != texts[rel]:
+            bad.append('%s: a path of your computer, an e-mail address or a key is in it' % rel)
+    return bad + ['%s:%d: %s' % (p, n, why) for _, p, n, why in rulecheck.credit_hits(texts)]
+
+
+def item_files(ctx):
+    import runner
+    from nexclash import handback
+    rows = runner.branch_diff()[1] if os.path.isdir(os.path.join(ROOT, '.git')) else (runner.manifest_diff() or [[]])[0]
+    files = {}
+    for rel in {r[0] for r in rows}:
+        with contextlib.suppress(OSError), open(os.path.join(ROOT, rel), 'rb') as f:
+            files[rel] = f.read()
+    got = handback.tracked_game_files(ROOT)
+    return [x for x in (runner._no_stray(ctx), runner._b1_own(ctx)) if x] + ([handback.tracked_refusal(got)] if got else []) + file_problems(files)
+
+
+def item_code(ctx):
+    import doccheck
+    import runner
+    from nexclash import sites, sitetable
+    why = runner._b1_files(ctx)                     # the four files, the sites table registered
+    if why:
+        return [why]
+    table = sitetable.load_any(ctx['slug'])
+    bad = ['the snapshot holds other bytes at %s: expected %s, found %s: the build may only change code it knows' % (n, e[:24], (g or 'nothing')[:24])
+           for n, e, g in table.check(sites._snapshot(ctx['run']['snapshot']))[:4]]
+    return bad + [x for x in (runner._b1_accepts(ctx), runner._dma_lint(ctx), runner._im2_vector(ctx, reports=False), runner._own_rules(ctx)) if x] + \
+        doccheck.engine_one(ctx['slug'], strict=False)
+
+
+def card_problems(files):
+    """{path: text} of the game's own code -> the lines that call the card's system."""
+    return ['%s:%d: RST 8 calls the card\'s system: an alpha saves only through the toolkit\'s module (docs/SDSAVE.md)' % (p, t[:m.start()].count('\n') + 1)
+            for p, t in sorted(files.items()) for m in [CARD_CALL.search(t)] if m]
+
+
+def own_code(slug):
+    out = {}
+    for pat in ('nexclash/%s.py', 'nexclash/%s_*.py', 'asm/%s_hooks.asm', 'asm/%s_*.asm'):
+        for p in glob.glob(os.path.join(ROOT, *(pat % slug).split('/'))):
+            with open(p, encoding='utf-8', errors='replace') as f:
+                out[os.path.relpath(p, ROOT).replace(os.sep, '/')] = f.read()
+    return out
+
+
+def better_problems(slug, md5, recs):
+    """An alpha never stands in for a version that is checked: this game's own record, or another of the same snapshot."""
+    return ['%s is %s already: an alpha would replace it' % (r['name'], (r.get('mark') or {}).get('mark') or 'verified') for r in recs
+            if alpha.released(r) and (r['name'] == slug or md5 and ((r.get('inputs') or {}).get('snapshot') or {}).get('md5') == md5)]
+
+
+def item_better(ctx):
+    import runner
+    from nexclash import recstore
+    recs = recstore.all_records()
+    old = runner._git('show', 'origin/main:docs/records/%s.json' % ctx['slug'])          # the record on main, whatever this branch made of it
+    with contextlib.suppress(ValueError):
+        recs += [json.loads(old.stdout)] if old.returncode == 0 else []
+    return sorted(set(better_problems(ctx['slug'], runner._file_md5(ctx['run']['snapshot']), recs)))
+
+
+FAST = (('notes', item_notes), ('files', item_files), ('code', item_code), ('card', lambda c: card_problems(own_code(c['slug']))), ('no better', item_better))
+
+
+# ------------------------------------------------------------------------------------------- the record and the short comparison
+
+def run(ctx, argv, log):
+    """A toolkit command with the run's own reference folder; its whole output goes to FOLDER/alpha/LOG. -> (exit status, text)"""
+    env = dict(os.environ, NEXCLASH_REFERENCE=reference(ctx))
+    p = subprocess.run([sys.executable] + argv, cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    text = p.stdout + p.stderr
+    with open(os.path.join(ctx['alpha'], log), 'w', encoding='utf-8') as f:
+        f.write(text)
+    return p.returncode, text
+
+
+def reference(ctx):
+    return os.path.join(ctx['rundir'], 'reference')
+
+
+def said(text, log):
+    """The lines of a failed command worth showing."""
+    hit = [x.strip() for x in text.splitlines() if re.search(r'\bFAIL|MISMATCH|Error\b|refused|error:', x)]
+    return ['%s (log: %s)' % (x[:260], log) for x in (hit or text.strip().splitlines()[-1:] or ['no output'])[:4]]
+
+
+def spec(ctx, outputs):
+    """tools/mkrecord.py's SPEC for this run: nothing to fill in."""
+    import runner
+    from nexclash import records
+    s, r, notes = ctx['slug'], ctx['run'], runner._notes(ctx) or ''
+    m = runner.TITLE.match(notes.lstrip().split('\n')[0]) or re.match(r'# (.+?) \((48K|128K)', notes.lstrip())
+    game = '%s (%s)' % (m.group(1), m.group(2)) if m else s
+    data = [p for p in ('asm/%s_hooks.asm' % s, 'docs/profiles/%s.json' % s, 'docs/sites/%s.json' % s) if os.path.exists(os.path.join(ROOT, p))]
+    data += sorted(os.path.relpath(p, ROOT).replace(os.sep, '/') for p in glob.glob(os.path.join(ROOT, 'docs', 'profiles', s + '_*.json')))
+    return {'alpha': True, 'name': s, 'game': game, 'doc': s + '.md', 'engine': s, 'snapshot': [r['snapshot'], 'the file given to the runner'],
+            'recordings': [[r['rzx'], s + '.rzx', 'verify: the first %s frames' % QUICK]], 'outputs': outputs, 'data': data,
+            'shared_data': sorted({x for p in data if p.endswith('.asm') for x in records.asm_includes(p)} - set(data)), 'minutes': 3,
+            'verify_note': 'alpha: the engine\'s own verify over the first %s frames' % QUICK,
+            'status': {'title': game, 'engine_col': '%s (%s.md)' % (s, s), 'build': '%s (alpha: the main figures as sprites)' % outputs.get('sprites'),
+                       'software': 'Alpha: %s frames compared, one emulator run.' % QUICK, 'hardware': 'Not tested.', 'next': 'Everything a beta needs: games/%s.md' % s}}
+
+
+def item_same(ctx):
+    """The build, its record, then selftest's own rebuild and short verify."""
+    import marks
+    import mkrecord
+    import runner
+    s, r = ctx['slug'], ctx['run']
+    out = os.path.join(ctx['rundir'], 'out')
+    snap = os.path.join(reference(ctx), s, s + '.z80')
+    rec = marks.load(s)
+    fresh = rec and (rec.get('built_from') or {}).get('sources') == marks.source_digest(rec) and os.path.isfile(snap) and \
+        runner._file_md5(snap) == rec['inputs']['snapshot'].get('md5') == runner._file_md5(r['snapshot'])
+    log = os.path.join(ctx['alpha'], '%s.txt')
+    if not fresh or not files_of(ctx, rec):
+        mkrecord.stage({'name': s, 'snapshot': [r['snapshot'], ''], 'recordings': [[r['rzx'], s + '.rzx', '']]}, reference(ctx))
+        for p in glob.glob(os.path.join(glob.escape(out), '*.nex')):
+            os.remove(p)
+        code, text = run(ctx, ['nexclash.py', 'auto', snap, '--rzx', os.path.join(reference(ctx), s, s + '.rzx'), '--quick', QUICK, '--no-record',
+                               '--nex', '-o', out], 'build.txt')
+        if code or 'MISMATCH' in text or 'boot simulation error' in text:
+            return said(text, log % 'build')
+        try:
+            with open(os.path.join(out, s + '_outputs.json'), encoding='utf-8') as f:
+                plain = json.load(f).get('plain') or s + '.nex'
+        except (OSError, ValueError):
+            plain = s + '.nex'
+        names = {os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(out), '*.nex'))}
+        if not {plain, s + '_sprites.nex'} <= names:
+            return ['the build has no %s and %s_sprites.nex (it wrote %s): an alpha needs the original and a sprite build' % (plain, s, ', '.join(sorted(names)) or 'nothing')]
+        outputs = {'plain': plain, 'sprites': s + '_sprites.nex'}
+        outputs.update({n[len(s) + 1:-4]: n for n in sorted(names - set(outputs.values())) if n.startswith(s + '_') and 'diag' not in n})
+        path = os.path.join(ctx['alpha'], 'SPEC.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(spec(ctx, outputs), f, indent=1)
+        code, text = run(ctx, ['tools/mkrecord.py', path, reference(ctx)] + ([] if runner._person_rzx(ctx) else ['--played-by', 'machine']), 'record.txt')
+        if code:
+            return said(text, log % 'record')
+        rec = marks.load(s)
+    if not files_of(ctx, rec):
+        return ['FOLDER/out does not hold the build with the recorded checksums: the build is not the same twice']
+    code, text = run(ctx, ['selftest.py', '--game', s, '--verify', '--quick', QUICK], 'compare.txt')
+    if code or 'SELFTEST PASSED' not in text or 'no verify recipe' in text:
+        return said(text, log % 'compare')
+    ctx['say']['same game'] = 'made again with the same checksums; %s frames compared, no change to the game' % format(int(QUICK), ',')
+    return []
+
+
+def files_of(ctx, rec):
+    """(plain, sprites) of FOLDER/out when they are the record's own builds, by MD5; else None."""
+    import runner
+    got = []
+    for k in ('plain', 'sprites'):
+        o = ((rec or {}).get('outputs') or {}).get(k) or {}
+        p = os.path.join(ctx['rundir'], 'out', o.get('file') or '-')
+        if not os.path.isfile(p) or runner._file_md5(p) != o.get('md5'):
+            return None
+        got.append(p)
+    return got if got[0] != got[1] and runner._file_md5(got[0]) != runner._file_md5(got[1]) else None
+
+
+# ------------------------------------------------------------------------------------------- the play
+
+def timeline(start, keys, frames, again=0):
+    """The keys of one run from the program's start: ([(key names joined by '+', frames)], the frame at which play begins). start:
+    `Pace start`, keys: `Pace keys` (as every other check reads them). again: the start keys once more after so many frames of play."""
+    import playtest
+    from nexclash import pacerun
+    from nexclash.simrun import held_at, parse_keys
+    sched = parse_keys(pacerun.start_keys(start))
+    end = max([b if b is not None else a for a, b, _ in sched] or [0]) + 1
+    edges = sorted({0, end} | {a for a, _, _ in sched} | {(b if b is not None else a) + 1 for a, b, _ in sched})
+    opening = [('+'.join(sorted(held_at(sched, a))), b - a) for a, b in zip(edges, edges[1:])]
+    play, now, k, due = [], 0, 0, again
+    keys = [k.split('/')[0] for k in pacerun.default_held(pacerun.held_keys(keys))]
+    while now < frames:
+        if again and now >= due:
+            more = [(x, min(n, 150)) for x, n in opening]
+            due = now + sum(n for _, n in more) + again
+        else:
+            more, k = [(keys[k % len(keys)], playtest.HOLD), ('', playtest.GAP)], k + 1
+        play += more
+        now += sum(n for _, n in more)
+    settle = 150
+    return opening + [('', settle)] + play, end + settle
+
+
+def jnext_run(nex, steps, begin, out, every=4):
+    """-> (pictures, sprites shown or None) of one build in JNext, one every STEP frames of play."""
+    from nexclash import jnext as J
+    os.makedirs(out, exist_ok=True)
+    for old in glob.glob(os.path.join(glob.escape(out), 'p*.*')):
+        os.remove(old)
+    s, now = J.Script(J.start_frame(nex)), 0
+    for key, n in steps:
+        if key:
+            s.hold(now + 1, key.split('+'), n)
+        now += n
+    count = (now - begin) // STEP
+    for i in range(count):
+        s.at(begin + i * STEP, '  screenshot "p%03d.png"\n%s' % (i, '' if i % every else '  save_snapshot "p%03d.jns"\n' % i))
+    s.exit_at(begin + count * STEP)
+    J.run_all([(nex, s.text(), out, begin + count * STEP + 5, J.card(), None)], 900)
+    pics, own, last = [], [], None
+    for i in range(count):
+        p = os.path.join(out, 'p%03d' % i)
+        if not os.path.isfile(p + '.png'):
+            raise RuntimeError('JNext gave no picture %d of %s (log: %s)' % (i, os.path.basename(nex), os.path.join(out, 'run.log')))
+        pics.append(J.png_paper(p + '.png').convert('RGB'))
+        if os.path.isfile(p + '.jns'):
+            fr = J.Frame(p + '.jns')
+            last = bool(fr.on and fr.sprites())
+            os.remove(p + '.jns')
+        own.append(last)
+    return pics, own
+
+
+def overspec_run(nex, steps, begin, out):
+    """The same in OverSpec."""
+    from nexclash import overspec
+    pics, own, now, due = [], [], 0, begin
+    name = {'SYM': 'symbol'}
+    with overspec.Machine(os.path.join(out, 'data')) as m:
+        m.load(nex)
+        for key, n in steps:
+            key = '+'.join(name.get(k, k.lower()) for k in key.split('+'))
+            while n:
+                k = min(n, due - now)
+                if k:
+                    m.run(k, key)
+                now, n = now + k, n - k
+                if now == due:
+                    pics.append(m.picture())
+                    own.append(m.sprites_shown())
+                    due += STEP
+    return pics, own
+
+
+def emulator(want=None):
+    """-> (name, its run function) or (None, what to set up)."""
+    import bulkmode
+    from nexclash import overspec
+    miss = bulkmode.emu_missing()
+    if want != 'overspec' and not miss:
+        return 'JNext', jnext_run
+    if want != 'jnext' and overspec.program():
+        return 'OverSpec', overspec_run
+    return None, ('no emulator is set up. Either is enough: OverSpec, $NEXCLASH_OVERSPEC naming the program (no card image needed), or JNext, '
+                  '$NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (docs/CHECKS.md). CSpect and MAME are not driven by this check')
+
+
+def judge_play(keyed, idle, own, plain):
+    """The pictures of the build with the play keys, without them, its sprites, and the original's with the same keys -> (plays, sentence). Beyond
+    playtest.judge: all through the run the build moves wherever the original moves, so a build that stops late is seen too."""
+    import playtest
+    ok, why = playtest.judge(keyed, idle, own, plain)
+    if not ok:
+        return ok, why
+    moves = lambda ps, i: any(a != b for a, b in zip(ps[i:i + WINDOW], ps[i + 1:i + WINDOW + 1]))
+    wins = list(range(0, len(keyed) - WINDOW, WINDOW))
+    if len(wins) * WINDOW * STEP < LEAST:
+        return False, 'only %d frames of play were seen, %d are needed' % (len(wins) * WINDOW * STEP, LEAST)
+    still = [i for i in wins if not moves(keyed, i) and moves(plain, i)]
+    if len(still) > 1 or wins[-1] in still:
+        return False, 'the build stands still %d frames into play while the original goes on: it hangs or has stopped' % (still[0] * STEP)
+    if sum(moves(keyed, i) for i in wins) * 2 < len(wins):
+        return False, 'nothing moves in more than half of the run, in the original neither: the keys do not play the game'
+    return True, why
+
+
+def item_plays(ctx, made=None):
+    import playtest
+    import runner
+    name, go = made or ctx['emulator']
+    if not name:
+        return [go]
+    got = files_of(ctx, ctx['record']())
+    if not got:
+        return ['no build to start: the item "same game" comes first']
+    start, keys, _ = runner._pace_inputs(ctx)
+    why = ''
+    for again in (0, AGAIN):
+        steps, begin = timeline(start or '', keys, PLAY, again)
+        rest = timeline(start or '', keys, 0)[0] + [('', PLAY // 3)]
+        out = os.path.join(ctx['alpha'], 'play%d' % bool(again))
+        keyed, own = go(got[1], steps, begin, os.path.join(out, 'build'))
+        idle, _ = go(got[1], rest, begin, os.path.join(out, 'no_keys'))
+        plain, _ = go(got[0], steps, begin, os.path.join(out, 'original'))
+        sheet = os.path.join(ctx['alpha'], 'play.png')
+        playtest.sheet([('build', keyed), ('no keys', idle), ('original', plain)], sheet)
+        ok, why = judge_play([p.tobytes() for p in keyed], [p.tobytes() for p in idle], own, [p.tobytes() for p in plain])
+        ctx['shown'] = (sum(bool(x) for x in own), len(own))
+        if ok:
+            ctx['evidence'].update(emulator=name, frames=len(keyed) * STEP)
+            ctx['say']['plays'] = '%s, %s frames of play, original beside it: %s; look at %s' % (name, format(len(keyed) * STEP, ','), why, sheet)
+            return []
+    return ['%s: %s. Look at %s; start keys and play keys: the notes\' `Pace start` and `Pace keys`' % (name, why, sheet)]
+
+
+def item_figures(ctx):
+    n, of = ctx.get('shown') or (0, 0)
+    if n * 4 < of or not n:
+        return ['sprites are on show in %d of %d pictures of play: the main figures must be sprites' % (n, of)]
+    ctx['say']['figures'] = 'sprites on show in %d of %d pictures of play' % (n, of)
+    return []
+
+
+def item_speed(ctx, measure=None):
+    """Never a FAIL: a figure, or why there is none."""
+    import bulkmode
+    import speedtest
+    got, miss = files_of(ctx, ctx['record']()), bulkmode.emu_missing()
+    if not got or miss and not measure:
+        r = {'result': '', 'why': 'only JNext measures it, and it is not set up' if got else 'no build'}
+    else:
+        try:
+            r = (measure or speedtest.pair)(got[0], got[1], os.path.join(ROOT, 'games', ctx['slug'] + '.md'), os.path.join(ctx['alpha'], 'speed'))
+        except Exception as e:              # noqa: BLE001 - said, never a stop
+            r = {'result': '', 'why': '%s: %s' % (type(e).__name__, str(e)[:200])}
+    if r.get('result') == speedtest.OK:
+        from nexclash import speedtag
+        ctx['speed'] = dict({k: r[k] for k in ('pace', 'worst', 'frames', 'updates') if k in r}, how='alpha check (tools/speedtest.py --pair)')
+        ctx['say']['speed'] = speedtag.say(r['pace'])
+    else:
+        ctx['evidence']['speed'] = 'not measured: %s' % str(r.get('why'))[:300]
+        ctx['say']['speed'] = 'speed ' + ctx['evidence']['speed']
+    return []
+
+
+# ------------------------------------------------------------------------------------------- the check
+
+def check(ctx, fast=False, out=print, items=FAST, slow=None):
+    """-> exit status. Every quick item is asked, so all that is to do is seen at once; the slow ones only when those pass."""
+    t0, bad, ctx['say'], ctx['evidence'] = time.time(), 0, {}, {'compared': int(QUICK)}
+    log = os.path.join(ctx['alpha'], 'RESULT.txt')
+    lines = []
+
+    def tell(name, got, took):
+        nonlocal bad
+        bad += bool(got)
+        for x in ['PASS %-9s %s%s' % (name, ctx['say'].get(name, ''), '' if took < 1 else ' (%d s)' % took)] if not got else ['FAIL %-9s %s' % (name, g) for g in got]:
+            lines.append(x.rstrip())
+            out(x.rstrip())
+
+    def ask(name, fn):
+        t, buf = time.time(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf) if name in dict(items) else contextlib.nullcontext():      # the reused steps' own prints
+                got = fn(ctx)
+        except (Exception, SystemExit) as e:        # noqa: BLE001 - said with its item, never a pass
+            got = ['could not be checked: %s: %s' % (type(e).__name__, str(e)[:300])]
+        return name, got, time.time() - t
+    for name, fn in items:
+        tell(*ask(name, fn))
+    if not bad and not fast:
+        same, rest = (slow or SLOW)[0], (slow or SLOW)[1:]
+        tell(*ask(*same))
+        if not bad:
+            with ThreadPoolExecutor(2) as pool:                                          # an emulator run each
+                for r in [f.result() for f in [pool.submit(ask, *x) for x in rest]]:
+                    tell(*r)
+            if not bad:
+                tell(*ask('figures', item_figures))
+    end = 'ALPHA CHECK: %s (%d s)' % ('%d item(s) to do; then run this again (nothing is counted)' % bad if bad else
+                                       'the quick items pass; without --fast it checks the rest and gives the mark' if fast else 'PASS', time.time() - t0)
+    if not bad and not fast:
+        lines.append(ctx['mark']())
+        out(lines[-1])
+        lines.append('OPEN FOR BETA, none of it a stop: ' + '; '.join(alpha.OPEN.values()))
+        out(lines[-1])
+    out(end)
+    with open(log, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines + [end]) + '\n')
+    return 1 if bad else 0
+
+
+SLOW = (('same game', item_same), ('plays', item_plays), ('speed', item_speed))
+
+
+def context(folder, want=None):
+    """The run folder's context as the runner's own steps take it -> (ctx, None) or (None, why)."""
+    import marks
+    import runner
+    run_ = runner.load(folder)
+    if not run_:
+        return None, 'no RUN.json in %s: python tools/runner.py -d FOLDER init --grade alpha --snapshot GAME.z80 --rzx PLAY.rzx' % folder
+    if run_.get('grade') != alpha.MARK:
+        return None, 'this run is for a beta: python tools/runner.py -d FOLDER check'
+    if not run_.get('snapshot') or not os.path.isfile(run_['snapshot']):
+        return None, 'the run\'s snapshot is not there: runner.py check --snapshot FILE'
+    if not run_.get('rzx') and os.path.isfile(runner._machine_rzx({'rundir': folder})):
+        run_['rzx'] = runner._machine_rzx({'rundir': folder})
+    if not run_.get('rzx') or not os.path.isfile(run_['rzx']):
+        return None, 'the comparison needs a recording: runner.py check --rzx FILE (stage A0 makes one when there is none)'
+    ctx = runner.context(folder, run_, runner.ALPHA_STAGES, 'AL')
+    ctx.update(alpha=os.path.join(folder, 'alpha'), emulator=emulator(want), record=lambda: marks.load(run_['game']))
+    ctx['mark'] = lambda: marks.alpha_passed(ROOT, run_['game'], ctx['evidence'], ctx.get('speed'))
+    os.makedirs(ctx['alpha'], exist_ok=True)
+    return ctx, None
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('-d', '--dir', default='.')
+    ap.add_argument('--fast', action='store_true', help='the quick items alone')
+    ap.add_argument('--emulator', choices=('jnext', 'overspec'), help='default: JNext when it is set up, else OverSpec')
+    ap.add_argument('--selfcheck', action='store_true')
+    a = ap.parse_args(argv)
+    if a.selfcheck:
+        bad = selfcheck()
+        print('\n'.join('FAIL ' + x for x in bad) or 'alphacheck selfcheck: PASS')
+        return 1 if bad else 0
+    ctx, why = context(os.path.abspath(a.dir), a.emulator)
+    if why:
+        print('alphacheck: ' + why)
+        return 2
+    return check(ctx, a.fast)
+
+
+def selfcheck():
+    return ['not written yet']
+
+
+if __name__ == '__main__':
+    sys.exit(main())
