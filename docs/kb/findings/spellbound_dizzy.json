@@ -1,0 +1,16 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "Dizzy stays over the inventory box and its text",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "faults d NOT NOTICED on OR draws",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "game's verifier took over 4 h CPU for quick 2000",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "TWO-GROUNDS",
+   "fatal": true,
+   "what": "one colour/outline choice over two grounds: rings lost half their lines",
+   "state": "counted",
+   "cause": "one choice for the whole figure",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-30",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "a figure's black dots take the cell's ink, white over space; one choice for a whole figure (by its middle) loses half of a ring across the floor's edge: choose cell by cell. Seen by eye on the sheet; no check found it, the checker held the same rule.",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-30",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "whole verify started before lint/rules: Motos lost 25 minutes",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "a build that returns astray never comes back and the check hangs; every run of game code has an instruction limit, and one simulator is kept for all runs (building one costs far more than a run).",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-30",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "hiding sprites at the printer alone is not enough where a partial copy (parts screen) leaves printed cells standing: sprite copies of the screen's own cells go in front until a copy brings those cells again.",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "written below SP before the room was taken, an interrupt pushed over them and the slowdown option crashed. Lower the stack pointer first, then write.",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "hook code, variables or page placed where the machine or the game loses them",
+   "despite": "check"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "what": "retries: [local: at the hooks; cost 3 rounds; a routine set between a branch and its target]",
+   "state": "counted",
+   "evidence": "games/motos.md Friction",
+   "cause": "hook over a jump target, a second entry, data or a loop head",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the speed test read 0.9992 while looppace over the whole recording found the parts screen at 0.6017 and the main loop at 0.9443: the copy hook made all figures anew at every copy, on the parts screen six times running. Run looppace over the whole recording before the look is called done.",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-30",
+   "by": "builder",
+   "class": "PORT-LOWBYTE",
+   "what": "music written to Fuller ports 0x3F/0x5F may be heard on the DACs (board test open)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "many dithered gaps made the recipe 16 KB; startpics flood() from the edge costs nothing a picture.",
+   "state": "counted",
+   "evidence": "games/motos.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  }
+ ]
+}

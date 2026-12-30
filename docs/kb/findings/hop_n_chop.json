@@ -1,0 +1,94 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "the look's item h read the bird's and the player's black body, all inside the game's mask, as filled gaps. The `Game mask` lines now name the game's own masks (34 pictures, each held in its mask, read by 0xE700)",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "0 rounds and a pass, because the state carried the recording's running T count and every frame ended at once. Now 0 rounds fail. Warning sign: counts nobody reads",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "the first build passed 6,000 compared frames and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and pixel bytes do not tell. Cost: one round. Warning sign: a colour with equal ink and paper in a room",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the divergence check found buffer, HL and R changed at every draw (797 of 872 passes). LD (BC),A at the store, BC in the ROM, keeps the figure off the screen with nothing else touched; R, A', F' go back by constants measured per hook: 0 of 872",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "it never moves the player, so his pictures could not be read from it; key runs in the simulator showed them. Cost: small. Warning sign: one position in all 2,573 player draws",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "two enemies were found, there are five; found by entering all 52 rooms and logging the drawer. Cost: none before the build. Warning sign: untouched memory just below the picture table",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "the plain build hung in JNext after the first key: the Next runs its own 48K ROM there. It now carries Sinclair's ROM (tailplace.PlainAltrom). Warning sign: 23 % of the time in the ROM",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "build ran on the Next ROM or start state differs from the original machine",
+   "despite": "check"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "SPRITE-BUDGET",
+   "what": "the design planned 155 patterns of 4 bits, the sprite memory holds 128; mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it",
+   "state": "counted",
+   "evidence": "games/hop_n_chop.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  }
+ ]
+}

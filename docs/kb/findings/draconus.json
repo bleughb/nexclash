@@ -1,0 +1,59 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "pieces cut round dots, no 1-dot margin",
+   "state": "counted",
+   "evidence": "games/draconus.md Lessons L70",
+   "cause": "cut rule",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FRONT-SCENERY",
+   "what": "scenery animation 0xF059 draws in front: 29 figure dots in 15 passes, no cut planned",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "GAPS-BY-DRAWING",
+   "fatal": true,
+   "what": "bubble (0xC09B frames 35-38) filled solid: 63,423 lit original dots turned black",
+   "state": "counted",
+   "cause": "design fills closed gaps solid",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "R constants and interrupt fetches, 4 rebuilds",
+   "state": "counted",
+   "evidence": "games/draconus.md Friction L77",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "TAIL-OVER-SETUP",
+   "fatal": true,
+   "what": "converter's own tail choice falls inside the back buffer 0x6600-0x7A9F; notes give no reason for 0xBFA6",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

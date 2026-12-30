@@ -1,0 +1,47 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-03",
+   "by": "owner",
+   "class": "A-COLOUR",
+   "what": "Enhanced Thor looked like a devil; armour not grey",
+   "state": "counted",
+   "evidence": "games/spellbound_magic_knight.md Enhanced second version",
+   "cause": "characters named from name order, coloured as whole figures",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "checks prove the layer equals the model, not that colours suit"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-06",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "49.45 interrupts a second vs 50.00; gap 60.8 ms",
+   "state": "counted",
+   "cause": "hooks DI for their whole run",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "replay runs no interrupt inside a hook"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-29",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.4",
+   "stage": "released",
+   "what": "white ring round figures",
+   "state": "counted",
+   "cause": "design default of the time",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner rule came later"
+   }
+  }
+ ]
+}

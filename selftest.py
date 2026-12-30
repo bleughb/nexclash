@@ -845,13 +845,14 @@ def run_one(rec, action, src, work, human):
 
 def saves_owed(rec, d, lines):
     """The game's saves go to the SD card, or its notes say why not (nexclash/sdengine.py owed()). -> failures"""
-    from nexclash import sdengine
+    from nexclash import findings, sdengine
     snap, engine = os.path.join(d, rec['inputs']['snapshot']['name']), rec.get('engine')
     if not engine or not os.path.isfile(snap):
         return 0
     text = lambda *p: open(os.path.join(HERE, *p), encoding='utf-8', errors='replace').read() if os.path.isfile(os.path.join(HERE, *p)) else ''  # noqa: E731
     source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
-    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), json.loads(text('docs', 'audit_open.json'))['sd'])
+    late = findings.new_versions(rec['name'], rec, findings.read(os.path.join(HERE, findings.OPEN), {'versions': {}})['versions'])        # the list of old engines helps no new version
+    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), [] if late else json.loads(text('docs', 'audit_open.json'))['sd'])
     if fault or line:
         lines.append('%s %s: %s' % ('FAIL' if fault else 'OPEN', rec['name'], fault or line))
     return 1 if fault else 0
@@ -1939,6 +1940,8 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    from nexclash import hooklib                # the speed pins: also in the tool checks, which say it half an hour later
+    bad += ci_known_open(hooklib.speed_audit_check()[1])
     bad += shared_name_rules()
     planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
     got = shared_name_rules(planted, {'rom'})
@@ -2263,6 +2266,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
           'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
               'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    from nexclash import standcheck as _stc
+    stb = side.call(_stc.selfcheck)
+    print('%-4s tools: standcheck (sprites left on, or wrongly off) on the same made-up box: quiet on the build that clips, each fault of the '
+          'other two found from the original\'s screen alone; a warning until its day, never a stop for a released game%s' % (
+              'OK' if not stb else 'FAIL', '' if not stb else ' (%s)' % stb[:3]))
+    wcb = wcb + stb
     from nexclash import beamcheck as _bc
     bcb = _bc.selfcheck()
     print('%-4s tools: beamcheck on a made-up figure of two parts: set together it passes; its second part set after or in the beam, or '

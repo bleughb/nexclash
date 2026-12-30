@@ -1,0 +1,60 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "stale generated views failed B2 (rebelstar 12-22, zynaps 12-20), counted attempt each",
+   "state": "counted",
+   "evidence": "games/rebelstar.md Lessons L79",
+   "cause": "views not run after mkrecord",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-22",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look item e failed opaque tile sprites",
+   "state": "counted",
+   "evidence": "games/rebelstar.md Lessons L76",
+   "cause": "look measure",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "R off by 121 with nested hooks",
+   "state": "counted",
+   "evidence": "games/rebelstar.md Lessons L81",
+   "cause": "nested deltas",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "pass address inside redraw / hook on CALL in wrapper: SP, R off",
+   "state": "counted",
+   "evidence": "games/rebelstar.md Lessons L78",
+   "cause": "resume point",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "redraw longer than a frame waited one frame too long",
+   "state": "counted",
+   "evidence": "games/rebelstar.md Lessons L80",
+   "cause": "line wrap",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,495 @@
+{
+ "game": "El Capitan Trueno (1990)(Dinamic)(ES)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.fig.plot.main",
+   "addr": "0x82DF",
+   "bytes": "ddcb0346",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.fig.plot_next",
+   "addr": "0x82E3",
+   "bytes": "c8dde5cd",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.task.main",
+   "addr": "0x8865",
+   "bytes": "3a08e61f",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.task_next",
+   "addr": "0x8868",
+   "bytes": "1fd03f17",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.shake.main",
+   "addr": "0x887D",
+   "bytes": "3f1f3208",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.shake_next",
+   "addr": "0x8882",
+   "bytes": "01081011",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.attr_source",
+   "addr": "0x889B",
+   "bytes": "213cf1d9",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.attr_next",
+   "addr": "0x889E",
+   "bytes": "d9cd1589",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.commit.main",
+   "addr": "0x88A2",
+   "bytes": "2108e6cb",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.copy.commit_next",
+   "addr": "0x88A5",
+   "bytes": "cbce2198",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.new.main",
+   "addr": "0x6410",
+   "bytes": "2160ef11",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.new_next",
+   "addr": "0x6413",
+   "bytes": "1140e906",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.clear.main",
+   "addr": "0xA207",
+   "bytes": "21005801",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.clear_next",
+   "addr": "0xA20A",
+   "bytes": "010003cd",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.code.main",
+   "addr": "0x5DCD",
+   "bytes": "cd0e5e01",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.code_next",
+   "addr": "0x5DD0",
+   "bytes": "01081011",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.shift_out",
+   "addr": "0x5E0E",
+   "bytes": "0608c521",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.fade_attrs",
+   "addr": "0x5E33",
+   "bytes": "06072100",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.fade.main",
+   "addr": "0x984D",
+   "bytes": "cd335eaf",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.fade_next",
+   "addr": "0x9850",
+   "bytes": "af0821f1",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.show",
+   "addr": "0x5FCA",
+   "bytes": "cdfd5f3e",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.loop",
+   "addr": "0x5FCD",
+   "bytes": "3e01cd95",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.print",
+   "addr": "0x5FFD",
+   "bytes": "cdf05fc5",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.first_item",
+   "addr": "0x5FF0",
+   "bytes": "0605fdcb",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.next_item",
+   "addr": "0x6008",
+   "bytes": "e521a1a1",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.credits",
+   "addr": "0x5FE9",
+   "bytes": "06052158",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.game.start.main",
+   "addr": "0x607F",
+   "bytes": "cd1f98ed",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.game.start_next",
+   "addr": "0x6082",
+   "bytes": "ed7bfb60",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.game.init",
+   "addr": "0x981F",
+   "bytes": "21005801",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.render.ready.main",
+   "addr": "0x89FA",
+   "bytes": "2108e6cb",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.render.ready_next",
+   "addr": "0x89FD",
+   "bytes": "cbc6cda1",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.panel.portraits",
+   "addr": "0x95C3",
+   "bytes": "dd21e996",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.panel.draw_one",
+   "addr": "0x97E1",
+   "bytes": "3a23e6dd",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.wait.delay",
+   "addr": "0xA18F",
+   "bytes": "1b7ab320",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.sound.effect",
+   "addr": "0xA43D",
+   "bytes": "4f878787",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.sound.play",
+   "addr": "0xA440",
+   "bytes": "879121b4",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.text.glyph.main",
+   "addr": "0xA2C2",
+   "bytes": "26006f29",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.text.glyph_next",
+   "addr": "0xA2CC",
+   "bytes": "3a54a1cb",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.text.print",
+   "addr": "0xA30C",
+   "bytes": "4e234623",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.pause.begin",
+   "addr": "0xA375",
+   "bytes": "c301a516",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.pause.jump_operand",
+   "addr": "0xA376",
+   "bytes": "01a51600",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.pause.window",
+   "addr": "0xA501",
+   "bytes": "cddaa5af",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.pause.item.main",
+   "addr": "0xA621",
+   "bytes": "cd1fe9d0",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.pause.item_next",
+   "addr": "0xA624",
+   "bytes": "d02126e9",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.sword.count",
+   "addr": "0xE91F",
+   "bytes": "3a34e6a7",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.cheat.lives",
+   "addr": "0x7A1F",
+   "bytes": "772147e6",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.cheat.sword_1",
+   "addr": "0x9A12",
+   "bytes": "3a34e6a7",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.cheat.sword_2",
+   "addr": "0x9A2C",
+   "bytes": "3a34e687",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.cheat.sword_3",
+   "addr": "0x9A73",
+   "bytes": "3a34e6a7",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.cheat.sword_4",
+   "addr": "0x9A9B",
+   "bytes": "3a34e6a7",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.plot.map_operand.main",
+   "addr": "0x87BE",
+   "bytes": "60efdd19",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.handler_table_operand",
+   "addr": "0x604C",
+   "bytes": "985fcdf0",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.handlers",
+   "addr": "0x618D",
+   "bytes": "3aa361ee",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.key_handlers.main",
+   "addr": "0x5F98",
+   "bytes": "70606960",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.key_handlers_high",
+   "addr": "0x5F9A",
+   "bytes": "696090a6",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.item_count",
+   "addr": "0x5FF1",
+   "bytes": "05fdcb13",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.text_pointer",
+   "addr": "0x5FFA",
+   "bytes": "d15ec9cd",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.menu.colour_byte",
+   "addr": "0xD615",
+   "bytes": "a240a000",
+   "mask": "ffffffff"
+  },
+  {
+   "name": "local.screen.window_attrs",
+   "kind": "value",
+   "value": "0x5841"
+  },
+  {
+   "name": "local.text.font",
+   "kind": "value",
+   "value": "0x5C65"
+  },
+  {
+   "name": "local.text.code_list",
+   "kind": "value",
+   "value": "0x5DF3"
+  },
+  {
+   "name": "local.text.credit_list",
+   "kind": "value",
+   "value": "0x5E58"
+  },
+  {
+   "name": "local.menu.blank_item",
+   "kind": "value",
+   "value": "0x5ED1"
+  },
+  {
+   "name": "local.text.key_table",
+   "kind": "value",
+   "value": "0x5F13"
+  },
+  {
+   "name": "local.text.continue_word",
+   "kind": "value",
+   "value": "0xE904"
+  },
+  {
+   "name": "local.sword.price_list",
+   "kind": "value",
+   "value": "0xE92B"
+  },
+  {
+   "name": "local.pause.draw_list",
+   "kind": "value",
+   "value": "0xE8B2"
+  },
+  {
+   "name": "local.fig.table",
+   "kind": "value",
+   "value": "0xE290"
+  },
+  {
+   "name": "local.fig.spare_place",
+   "kind": "value",
+   "value": "0xE604"
+  },
+  {
+   "name": "local.fig.spare_end",
+   "kind": "value",
+   "value": "0xE606"
+  },
+  {
+   "name": "local.copy.flags",
+   "kind": "value",
+   "value": "0xE608"
+  },
+  {
+   "name": "local.screen.mode",
+   "kind": "value",
+   "value": "0xE60B"
+  },
+  {
+   "name": "local.fg.cell_map",
+   "kind": "value",
+   "value": "0xEF60"
+  },
+  {
+   "name": "local.fg.clean_attrs",
+   "kind": "value",
+   "value": "0xEF98"
+  },
+  {
+   "name": "local.fg.work_attrs",
+   "kind": "value",
+   "value": "0xF13C"
+  },
+  {
+   "name": "local.fg.work_pixels",
+   "kind": "value",
+   "value": "0xF2E0"
+  },
+  {
+   "name": "local.panel.record_1.main",
+   "kind": "value",
+   "value": "0x96E9"
+  },
+  {
+   "name": "local.panel.record_1_state",
+   "kind": "value",
+   "value": "0x96EA"
+  },
+  {
+   "name": "local.panel.record_2.main",
+   "kind": "value",
+   "value": "0x96F1"
+  },
+  {
+   "name": "local.panel.record_2_state",
+   "kind": "value",
+   "value": "0x96F2"
+  },
+  {
+   "name": "local.panel.record_3.main",
+   "kind": "value",
+   "value": "0x96F9"
+  },
+  {
+   "name": "local.panel.record_3_state",
+   "kind": "value",
+   "value": "0x96FA"
+  },
+  {
+   "name": "local.build.tail",
+   "kind": "value",
+   "value": "0xA6C9"
+  },
+  {
+   "name": "local.plot.row_code.main",
+   "kind": "value",
+   "value": "0x85FA"
+  },
+  {
+   "name": "local.plot.row_code_end",
+   "kind": "value",
+   "value": "0x864D"
+  },
+  {
+   "name": "local.plot.map_operand_end",
+   "kind": "value",
+   "value": "0x87C0"
+  }
+ ]
+}

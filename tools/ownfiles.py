@@ -174,6 +174,31 @@ def named_only_here(root, slug, base, head):
     return {p for p in mine if p.startswith(('nexclash/', 'asm/', 'docs/profiles/', 'docs/sites/', 'games/')) and '/lib/' not in p}
 
 
+OPEN = 'docs/audit_open.json'
+
+
+def off_the_lists(root, slug, base, head):
+    """The only change in docs/audit_open.json is this game's own places going out of it (an update that cures a fault must take them out)."""
+    try:
+        was, now = (json.loads(blob(root, ref, OPEN) or '{}') for ref in (base, head))
+        rec = json.loads(blob(root, head, 'docs/records/%s.json' % slug) or '{}')
+    except ValueError:
+        return False
+    names = {slug, rec.get('engine')} | {p.split('/')[-1] for p in named_only_here(root, slug, base, head)}
+    if set(was) != set(now) or was == now:
+        return False
+    for k, old in was.items():
+        new = now[k]
+        if new == old:
+            continue
+        if type(new) is not type(old) or not isinstance(old, (list, dict)):
+            return False
+        gone = [x for x in old if x not in new]
+        if not set(gone) <= names or [x for x in old if x not in gone] != list(new) or (isinstance(old, dict) and any(old[x] != new[x] for x in new)):
+            return False
+    return True
+
+
 def game_problems(root, slug, base, head):
     """The files between base and head that the game `slug` does not own. -> [one line each]"""
     import runner
@@ -189,6 +214,8 @@ def game_problems(root, slug, base, head):
                             if x.startswith('+') and not x.startswith('+++')]
     bad = runner.foreign_files(slug, rows, added, texts)
     own = named_only_here(root, slug, base, head) | other_dumps(root, slug, base, head) if bad else ()
+    if any(b.split(': ')[0] == OPEN for b in bad) and off_the_lists(root, slug, base, head):
+        own = own | {OPEN}
     return [b for b in bad if b.split(': ')[0] not in own]
 
 
@@ -326,7 +353,8 @@ def _selfcheck():
         git(t, 'init', '-q', '-b', 'main')
         old = {'id': 'lesson.a', 'claim': 'c', 'evidence': [{'game': 'games/o.md', 'text': 'x'}]}
         put({'STATUS.md': 's\n', 'docs/records/o.json': '{"own_modules": ["o"]}\n', 'tools/x.py': 'a\n', 'docs/kb/lessons/a.json': json.dumps(old),
-             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'docs/targets.csv': 'a\n'})
+             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'docs/targets.csv': 'a\n',
+             OPEN: '{"note": "n", "sd": ["o", "p"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'})
         git(t, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
         own = {'docs/records/g.json': '{}\n', 'games/g.md': '# g\n', 'nexclash/g.py': 'x\n', 'asm/g_hooks.asm': 'x\n', 'docs/targets.csv': 'a\ng\n',
                'docs/kb/lessons/n.json': json.dumps(dict(old, id='lesson.n'))}
@@ -345,6 +373,14 @@ def _selfcheck():
                 ('a shared page, another branch name', 'my-game', dict(own, **{'docs/BULK.md': 'c\n'}), 'game', 1, True),
                 ('another game\'s evidence', 'add-g', dict(own, **{'docs/kb/lessons/a.json': json.dumps(dict(old, evidence=[]))}), 'game', 1, True),
                 ('an old game, no tool', 'fix-o', {'docs/records/o.json': '{"a": 1}\n', 'docs/BULK.md': 'c\n'}, 'game', 1, True),
+                ('its own place taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["p"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                 'game', 0, True),
+                ('another game taken off a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["o"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                 'game', 1, True),
+                ('a number on a list changed', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["p"], "speed": {"o_hooks.asm": 3, "p_hooks.asm": 1}}\n'},
+                 'game', 1, True),
+                ('a place added to a list', 'fix-o', {'docs/records/o.json': '{"engine": "o"}\n', OPEN: '{"note": "n", "sd": ["o", "p", "q"], "speed": {"o_hooks.asm": 2, "p_hooks.asm": 1}}\n'},
+                 'game', 1, True),
                 ('a tool with one record', 'fix-tool', {'docs/records/o.json': '{"a": 1}\n', 'tools/x.py': 'c\n'}, 'other', 0, False),
                 ('a toolkit branch', 'toolkit-a', {'tools/x.py': 'c\n'}, 'toolkit', 0, False),
                 ('a toolkit branch with a game', 'toolkit-a', dict(own, **{'tools/x.py': 'c\n'}), 'toolkit', 1, False)):

@@ -1,0 +1,114 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/magicland_dizzy.md Friction L241",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-01",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "first replays failed every plot: verifiers read ink as palette",
+   "state": "counted",
+   "evidence": "games/magicland_dizzy.md Friction L238",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.5",
+   "stage": "released",
+   "what": "inventory box: Dizzy vanished where the original keeps him beside it (shipped NXC is 1.4)",
+   "state": "open",
+   "evidence": "games/magicland_dizzy.md v1.5",
+   "cause": "box hook hid the sprites for the whole box",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "v128/1.3 verify compared hook events, not the original picture"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "version": "1.4",
+   "stage": "released",
+   "fatal": true,
+   "what": "48K plain build had start-up code on the pick-up routine 0x7A73: no item could be picked up",
+   "state": "counted",
+   "cause": "builder took bytes no instruction touched in its own short recording",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "boot check and short recording never ran pick-up"
+   }
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "magicland plain build tail on code 0x7A73: no item could be picked up",
+   "state": "counted",
+   "evidence": "games/magicland_dizzy.md Lessons L192",
+   "cause": "untouched in the toolkit's own recording only",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "A-WINDOW",
+   "version": "1.6",
+   "stage": "released",
+   "what": "1.5 took outer rope columns as solid and hid too much; not in shipped NXC 1.4",
+   "state": "open",
+   "evidence": "games/magicland_dizzy.md v1.6",
+   "cause": "model of the box wrong",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "no window check then"
+   }
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.4",
+   "stage": "released",
+   "what": "5 pixel tests of v128/v13 fail (ghost pixels from the original eraser); record stays PARTIAL",
+   "state": "open",
+   "evidence": "games/magicland_dizzy.md lines 93, 117",
+   "cause": "original eraser holes not reproduced",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "accepted, waits for the owner"
+   }
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "clip window keeps one rectangle; box with gap beside frame",
+   "state": "counted",
+   "evidence": "games/magicland_dizzy.md Lessons L189",
+   "cause": "clip model one rectangle",
+   "despite": "none"
+  }
+ ]
+}

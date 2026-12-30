@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-25",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "version": "1.1",
+   "stage": "released",
+   "what": "1.0 ran at 0.956",
+   "state": "open",
+   "evidence": "games/krakout.md 1.1",
+   "cause": "about 370 T per hook entry/exit at 3.5 MHz for every figure",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 beta: no whole-recording replay or speed gate then"
+   }
+  }
+ ]
+}

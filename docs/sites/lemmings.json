@@ -1,0 +1,136 @@
+{
+ "game": "Lemmings (1991)(Psygnosis)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.draw.call",
+   "addr": "0xA23D",
+   "bytes": "cd0a81c1",
+   "mask": "ffffffff",
+   "note": "CALL 0x810A in the draw loop: a record's picture into the hidden screen. Patched: CALL r_draw"
+  },
+  {
+   "name": "local.number.call",
+   "addr": "0xA98C",
+   "bytes": "cd0d81c3",
+   "mask": "ffffffff",
+   "note": "CALL 0x810D: the bomber's number over his head. Patched: CALL r_num"
+  },
+  {
+   "name": "local.flip.call",
+   "addr": "0xCAB1",
+   "bytes": "cd0481cd",
+   "mask": "ffffffff",
+   "note": "CALL 0x8104 in the interrupt: the screens change places. Patched: CALL r_flip",
+   "bank": 0
+  },
+  {
+   "name": "local.draw.figure",
+   "addr": "0x810A",
+   "bytes": "c38783c32585",
+   "mask": "ffffffffffff",
+   "note": "JP to the figure drawer"
+  },
+  {
+   "name": "local.draw.mark",
+   "addr": "0x810D",
+   "bytes": "c32585c33285",
+   "mask": "ffffffffffff",
+   "note": "JP to the drawer of an 8 x 8 mark (cursor, number)"
+  },
+  {
+   "name": "local.show.screen",
+   "addr": "0x8104",
+   "bytes": "c3f682c32683",
+   "mask": "ffffffffffff",
+   "note": "JP to the flip"
+  },
+  {
+   "name": "local.scratch.area",
+   "addr": "0x7D80",
+   "bytes": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "zero bytes nothing reads or writes, never paged out: the resident hooks"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0xCE9A",
+   "note": "the lemmings' pictures in bank 0, to 0xE9B1; live data, nothing compared"
+  },
+  {
+   "name": "local.numbers",
+   "kind": "value",
+   "value": "0xF062",
+   "note": "seven digits of 8 bytes in bank 0; live data, nothing compared"
+  },
+  {
+   "name": "local.cursors",
+   "kind": "value",
+   "value": "0xCA1D",
+   "note": "the cross's mask and shape, the box's shape and mask, 8 bytes each; live data, nothing compared"
+  },
+  {
+   "name": "local.var.leaving",
+   "kind": "value",
+   "value": "0xF575",
+   "note": "0xFF while a level is played, a count of the fade after; live data, nothing compared"
+  },
+  {
+   "name": "local.var.scroll",
+   "kind": "value",
+   "value": "0xF55C",
+   "note": "the view's place in the level, in dots; live data, nothing compared"
+  },
+  {
+   "name": "local.var.ink",
+   "kind": "value",
+   "value": "0x5B77",
+   "note": "the level's attribute byte; live data, nothing compared"
+  },
+  {
+   "name": "local.cursor.x",
+   "kind": "value",
+   "value": "0xF56A",
+   "note": "the cursor's x less 8; live data, nothing compared"
+  },
+  {
+   "name": "local.cursor.y",
+   "kind": "value",
+   "value": "0xF56B",
+   "note": "the cursor's line; live data, nothing compared"
+  },
+  {
+   "name": "local.cursor.kind",
+   "kind": "value",
+   "value": "0xF56F",
+   "note": "bit 0: the box, a lemming is under the cursor; live data, nothing compared"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x8C3D",
+   "note": "records of 20 bytes; live data, nothing compared"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0xF595",
+   "note": "the number of the level's own records; live data, nothing compared"
+  },
+  {
+   "name": "local.var.bankm",
+   "kind": "value",
+   "value": "0x8301",
+   "note": "the last value of port 0x7FFD; live data, nothing compared"
+  },
+  {
+   "name": "local.var.shown",
+   "kind": "value",
+   "value": "0x8306",
+   "note": "8: bank 7 is shown, bank 5 is drawn; live data, nothing compared"
+  }
+ ]
+}

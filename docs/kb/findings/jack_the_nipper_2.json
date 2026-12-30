@@ -1,0 +1,39 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand-made probes for missing shared commands (census by caller/frame, parity and pool-size replay, two-machine timer, picture maker, side-by-side sheet, key lister, pass timer)",
+   "state": "counted",
+   "evidence": "games/jack_the_nipper_2.md Friction L221",
+   "cause": "no shared command; repeated across 17 bullets",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "jack_the_nipper_2: dropped CALL cc return address cost a trace",
+   "state": "counted",
+   "evidence": "games/jack_the_nipper_2.md Friction L218",
+   "cause": "hook on conditional call",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "later repair",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "bubble_bobble, jack_the_nipper_2, pentagram: other dumps built with the engine never start / run live code at tail",
+   "state": "counted",
+   "evidence": "games/jack_the_nipper_2.md Lessons L181",
+   "cause": "other dump starts in BASIC; one tail address for all dumps",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "stack in slot 1 page stopped conversion on one emulator with DivMMC automapping",
+   "state": "counted",
+   "evidence": "games/contact_sam_cruise.md Lessons L136",
+   "cause": "stack below 0x4000 with interrupts on; simulator and other emulator lack it",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/contact_sam_cruise.md Lessons L134",
+   "cause": "shadow set in use",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hooks covered other bytes: jumps into the middle, JP over next instruction, loop's own jump (contact_sam, impossaball, pinball)",
+   "state": "counted",
+   "evidence": "games/contact_sam_cruise.md Lessons L137",
+   "cause": "hook longer than the instruction/flow not read",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "outline differs per picture; lying/moved pictures differ from file or table; black hand in one moved tile",
+   "state": "counted",
+   "evidence": "games/contact_sam_cruise.md Lessons L131",
+   "cause": "design read pictures from one table/file",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "black man in suit shown magenta",
+   "state": "counted",
+   "evidence": "games/contact_sam_cruise.md Lessons L127",
+   "cause": "dark clothes given a colour by rule",
+   "despite": "none"
+  }
+ ]
+}

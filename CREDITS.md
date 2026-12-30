@@ -96,3 +96,7 @@ was read for ideas only and no code was copied.
 - https://fuse-emulator.sourceforge.net - Fuse.
 - https://github.com/frno7/psgplay (frno7) - psgplay, for the SNDH music trace.
 - https://github.com/python-pillow/Pillow, https://github.com/numpy/numpy, https://github.com/python-jsonschema/jsonschema, https://github.com/tox-dev/filelock, https://github.com/astral-sh/ruff, https://github.com/cli/cli - Python packages and developer tools (docs/DEPENDENCIES.md).
+
+## Contributed conversions
+
+- Leonid (Leonis Silver) - El Capitan Trueno, part 1: the conversion, its hooks, its redrawn look and its play tests.

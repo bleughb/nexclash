@@ -1,0 +1,84 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "A-WINDOW",
+   "what": "figure on show under GAME OVER where original hides by ink=paper",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L117",
+   "cause": "comparisons did not look at attribute hiding",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "figure leaving left drawn at right edge",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L120",
+   "cause": "forced scenes never went there",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-26",
+   "by": "look",
+   "class": "HOOK-REGS",
+   "fatal": true,
+   "what": "frank_n_stein title froze: displaced CALL made from hook, callee reads its return address",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L116",
+   "cause": "callee reads return address",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "shadow filled only at screen clear, mid-level start had none",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L122",
+   "cause": "state assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-26",
+   "by": "builder",
+   "class": "ROM-PATHS-EARLY",
+   "fatal": true,
+   "what": "plain build froze at first death sound: ROM BEEPER continues in second ROM",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L124",
+   "cause": "plain build on Next ROM",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "site names rules failed first B1",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L123",
+   "cause": "rules not run before",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-26",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "ROM reads for sound noise not listed",
+   "state": "counted",
+   "evidence": "games/frank_n_stein_re_booted.md Lessons L121",
+   "cause": "note named only BEEPER",
+   "despite": "none"
+  }
+ ]
+}

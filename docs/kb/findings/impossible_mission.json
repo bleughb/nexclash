@@ -1,0 +1,145 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "droids drawn under the black curtain 0x683D-0x685F show as sprites",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "time-up leaves sprites on the end picture (0xB152 not hooked)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "stale figures after dissolve 0xB00F, buffer wipe 0x9161, electricity toggle",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "electricity pictures held extra dots; the mask was copied before holes were added.",
+   "state": "counted",
+   "evidence": "games/impossible_mission.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "retries: [local: at B1; cost 1 stop; site names HAND_BUF and HAND_BUF_OLD, one the start of the other] no counted attempt lost; [repair: look check item c took an outline in the room's colour for ink of the figure] 1 precheck; [local: at the speed; the robots' wait of 48 lines was too long, 0.954 in their room] 2 rebuilds",
+   "state": "counted",
+   "evidence": "games/impossible_mission.md Friction",
+   "cause": "slip in assembler or build code",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "electricity draw left out of draws not caught",
+   "state": "counted",
+   "cause": "model has its own stops",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "outline on/off by screen has no hook",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "3 of 4 free ranges live: 0xB1A0-0xB57B, 0x6260-0x6564, 0x6569-0x682F",
+   "state": "counted",
+   "cause": "\"not touched in the recording\" taken as free",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-PATCH-OVERLAP",
+   "fatal": true,
+   "what": "4 hook sites cover a loop target (0x8E19, 0xAEE4, 0xAFCD, 0x7C31)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "PACE-UNDER-FLOOR",
+   "fatal": true,
+   "what": "0.954 in one room; official meter said not measured",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "the wait with interrupts on ran the frame handler the original's DI had lost, rooms 0.90; held off again it is 1.00.",
+   "state": "counted",
+   "evidence": "games/impossible_mission.md Lessons",
+   "cause": "time estimated on paper or in a simulator without the machine costs",
+   "despite": "rule"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "0x8E5A runs once a robot, twenty times in a quarter second and then not at all, so the meter's thirds compared nothing; 0x8E52, once a round of the robots, beats every 2 frames in both builds.",
+   "state": "counted",
+   "evidence": "games/impossible_mission.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "sprite move and the game's own redraw on different sides of the beam (XOR under sprite)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-06",
+   "by": "later repair",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.2",
+   "stage": "released",
+   "what": "every overlap the wrong way round (Centred view / sprites)",
+   "state": "counted",
+   "evidence": "games/quazatron.md Session 10",
+   "cause": "sprite priority direction inverted (now NextReg 0x15 0x41)",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "verify did not judge overlap"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-06",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "version": "1.1",
+   "stage": "released",
+   "fatal": true,
+   "what": "LD A,I read twice back to back, second trusted",
+   "state": "counted",
+   "evidence": "games/quazatron.md Interrupts",
+   "cause": "pair read is not safe",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "audit did not yet reject the pair form"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "REGISTER-RESET-RELIANCE",
+   "version": "1.6",
+   "stage": "released",
+   "what": "see-through index 0xE3 not written; relied on reset value",
+   "state": "counted",
+   "evidence": "games/quazatron.md Stage log",
+   "cause": "NextReg 0x4B assumed",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "emulators start with reset values"
+   }
+  }
+ ]
+}
