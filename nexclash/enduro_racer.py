@@ -1,0 +1,550 @@
+"""Enduro Racer (Activision, 1987, 48K): riders, vehicles, the player and his dust as hardware sprites in colours of their own.
+
+    python -m nexclash.enduro_racer TAPE.z80 OUT.nex [--option NAME ...]     the state after the tape (tap2sna.py) -> a .nex
+    python -m nexclash.enduro_racer --start TAPE.z80 START.z80               the start state nxc.py make --start takes
+    python -m nexclash.enduro_racer --check RECORDING.rzx [--quick FRAMES]   the checks
+
+asm/enduro_racer_hooks.asm says what each hook does, games/enduro_racer.md what was measured. The check runs every update of the recording
+twice from the recorded state, as the game and as patched, and works out for itself what the sprites have to show: each plot by the game's own
+plotter alone on an empty buffer, each body by a flood fill of its own, the covering by distance, the order by distance."""
+import argparse
+import functools
+import os
+import random
+import sys
+from collections import Counter
+
+from . import bankednext, enginekit, hooklib, hwaddr, sitetable, sk, z80n
+
+RECORD = 'enduro_racer'
+T = sitetable.load(RECORD)
+S = T.site
+HOOK_PAGE, SHAPE6, INK7, SHAPE7, STORE6 = 24, 25, 26, 27, 28       # 8K pages, as in the source
+ENTRY = 0x8106                          # LD SP,0 / IM 2 / EI / CALL the screen clear: where the loaded game starts
+BUFFER, ROWS = S('buffer.base'), S('local.rows.table')
+RIDERS = 0xA69C                         # in the game's loop: CALL the riders, the first of an update's plots
+SHOWN = S('local.backdrop.call')        # and the first instruction after the copy
+KINDS = ('player', 'rider', 'vehicle', 'dust')
+MAXTILE, MAXFIG = 64, 12
+CMP = tuple(hooklib.CMP)                # every register but R (one LD A,R at ADA6 draws a random number), T and MEMPTR
+DECISIONS = {'figures': 'player bright red, other riders bright magenta, vehicles bright blue, dust grey; their lines in the colour, the body black',
+             'scenery': 'the original', 'depth': 'nearer scenery covers a figure, by the distances the game keeps',
+             'pace': 'the original\'s: the time its plots take is waited out', 'outline': 'none'}
+OPTIONS = {'Original colours': (('opt_colour', 1, 0),)}
+
+
+def load_profile():
+    return enginekit.load_profile(RECORD)
+
+
+def is_enduro_racer(snap):
+    return T.accepts(snap)
+
+
+# site, the opcode, the hook
+SITES = (('local.riders.bytes', 0xCD, 'h_r29'), ('local.riders.dots', 0xCD, 'h_r53'), ('local.player.bytes', 0xC2, 'h_p29'),
+         ('local.player.dots', 0xC3, 'h_p53'), ('local.extras.dots', 0xC3, 'h_x53'), ('local.scenery.call', 0xCD, 'h_sdist'),
+         ('local.scenery.plot', 0xC3, 'h_scn'), ('local.copy.call', 0xCD, 'h_show'), ('local.stage.call', 0xCD, 'h_stage'),
+         ('local.over.entry', 0xC3, 'h_over'), ('screen.clear', 0xC3, 'h_clear'), ('local.irq.in', 0xCD, 'h_isr_in'),
+         ('local.irq.out', 0xCD, 'h_isr_out'))
+NOP_AFTER = {'local.irq.out': 1}        # POP IY / POP IX are four bytes
+
+
+class Patch(object):
+    """The hooks and the sites, for z80tonex.convert. options: names of OPTIONS to have on."""
+    name = RECORD
+    uses_printer_buffer = False
+    altrom = setup_call = None
+    stub_extra = hook_page_data = b''
+
+    def __init__(self, options=(), profile=None):
+        hooks = (profile or load_profile())['hooks']
+        self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
+        self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
+        for o in options:
+            for name, old, new in OPTIONS[o]:
+                a = self.syms[name] - 0x2000
+                if self.code[a] != old:
+                    raise ValueError('an option does not find its byte at %s' % name)
+                self.code[a] = new
+        self.slot1 = (HOOK_PAGE, self.syms['regblock'])
+        # the pages the hooks fill themselves are named too: nothing else may take them
+        self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
+        self.sites = []
+        for name, op, hook in SITES:
+            at, to = S(name), self.syms[hook]
+            self.sites.append((at, T.expected(name), bytes([op, to & 255, to >> 8]) + b'\0' * NOP_AFTER.get(name, 0)))
+
+    def writes(self, peek):
+        out = []
+        for a, old, new in self.sites:
+            if bytes(peek(a + i) for i in range(len(new))) != old[:len(new)]:
+                raise ValueError('not the game\'s bytes at $%04X' % a)
+            out.append((a, new))
+        return out
+
+    def apply(self, snap):
+        for a, data in self.writes(enginekit.peek(snap)):
+            for i, b in enumerate(data):
+                bank = {1: 5, 2: 2, 3: 0}[(a + i) // hwaddr.BANK_SIZE]
+                page = bytearray(snap.banks[bank])
+                page[(a + i) % hwaddr.BANK_SIZE] = b
+                snap.banks[bank] = bytes(page)
+
+
+def start_state(tape_z80, out):
+    """The state after the tape, at the game's first own instruction."""
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    s = Snapshot.get(tape_z80)
+    if s.pc != ENTRY:
+        raise ValueError('not stopped at $%04X (tap2sna.py --start %d)' % (ENTRY, ENTRY))
+    write_snapshot(out, list(s.ram(-1)), ['pc=%d' % ENTRY, 'sp=%d' % s.sp, 'i=%d' % s.i, 'iy=%d' % s.iy], ['border=0', 'im=2', 'iff=0'])
+
+
+def build(z80, out, options=(), browser=False):
+    from . import z80tonex
+    z80tonex.convert(str(z80), str(out), patch=Patch(options), quiet=True, keep_printer_buffer=browser)
+    with open(out, 'rb') as f:
+        nex = z80tonex.automap_off(f.read())
+    with open(out, 'wb') as f:
+        f.write(nex)
+    return out
+
+
+# ---- the machines of the check
+class Next(hooklib.NextModel):
+    """The Next with the hooks' pages. The simulator's 64K are what is mapped; a page that goes out is kept in `pages`."""
+
+    def __init__(self, sim, pages, speed=0):
+        self.pages, self.slots = pages, {1: HOOK_PAGE, 6: 0, 7: 1}
+        self.palette, self.pal_at, self.pal_half = {}, 0, None
+        hooklib.NextModel.__init__(self, sim, speed=speed)
+        low_z80n().install(sim, self.nextreg)
+
+    def nextreg(self, reg, v):
+        if 0x50 <= reg <= 0x57:
+            slot = reg - 0x50
+            old, at, m = self.slots[slot], slot * 8192, self.sim.memory
+            if slot not in (6, 7) or v in self.slots.values() and v != old:
+                raise ValueError('page %d put at slot %d while it is in another' % (v, slot))
+            if v != old:
+                self.pages[old] = m[at:at + 8192]
+                m[at:at + 8192] = self.pages.pop(v)
+                self.slots[slot] = v
+        elif reg == 0x40:
+            self.pal_at, self.pal_half = v, None
+        elif reg == 0x44:
+            if self.pal_half is None:
+                self.pal_half = v
+            else:
+                self.palette[self.pal_at] = self.pal_half << 1 | v & 1
+                self.pal_at, self.pal_half = (self.pal_at + 1) & 255, None
+        hooklib.NextModel.nextreg(self, reg, v)
+
+    def picture(self):
+        """What the sprites show: {row: [256 colour numbers]}, the rows with a dot only; 0: nothing there."""
+        out = {}
+        for x, y, a2, a3, a4 in self.attrs:
+            if not a3 & 0x80:
+                continue
+            x += (a2 & 1) * 256
+            at, pal = (a3 & 63) * 256 + (a4 >> 6 & 1) * 128, a2 >> 4
+            for r in range(16):
+                for c in range(8):
+                    b = self.pattern[at + r * 8 + c]
+                    for i, v in enumerate((b >> 4, b & 15)):
+                        px, py = x + 2 * c + i - 32, y + r - 32
+                        if v and 0 <= px < 256 and 0 <= py < 192:
+                            out.setdefault(py, [0] * 256)[px] = pal * 16 + v
+        return out
+
+
+def go(sim, stop, at=None, limit=4000000, irq=None):
+    """Run to an address in `stop`. at: {address: function called before the instruction}. irq: T between interrupts, a function."""
+    ops, m, r, n = sim.opcodes, sim.memory, sim.registers, 0
+    pc = r[24]
+    due = irq() if irq else None
+    while pc not in stop:
+        if at and pc in at:
+            at[pc]()
+        prev = pc
+        ops[m[pc]]()
+        pc = r[24]
+        n += 1
+        if n > limit:
+            raise ValueError('did not get to its end: at %04X' % pc)
+        if irq:
+            due -= 1
+            if due <= 0 and r[26] and sim.accept_interrupt(r, m, prev):
+                pc = r[24]
+                due = irq()
+
+
+class Quiet(object):
+    """No key, no stick, for the game alone."""
+    def read_port(self, registers, port, *_):
+        return 0 if port & 255 == 0x1F else 0xFF
+
+    def write_port(self, registers, port, value, *_):
+        pass
+
+
+@functools.lru_cache(maxsize=1)
+def low_z80n():
+    """The Z80N instructions with writes below 0x4000: the hooks' page is there."""
+    return bankednext._writable(z80n)
+
+
+def machine(memory, registers=None, patched=False):
+    from skoolkit.simulator import Simulator
+    sim = (sk.rw_simulator() if patched else Simulator)(list(memory))
+    sim.set_tracer(Quiet())
+    if registers:
+        for i, v in enumerate(registers[:29]):
+            sim.registers[i] = v
+    return sim
+
+
+def filled(data, w):
+    """A picture's shape, w bytes a row: every dot that clear dots do not join to the outside."""
+    rows, W = [int.from_bytes(bytes(data[i:i + w]), 'big') for i in range(0, len(data), w)], w * 8 + 2
+    clear = [(1 << W) - 1] + [~(v << 1) & ((1 << W) - 1) for v in rows] + [(1 << W) - 1]
+    out = [1 << (W - 1)] + [0] * (len(clear) - 1)
+    while True:
+        new = [(v | v << 1 | v >> 1 | (out[i - 1] if i else 0) | (out[i + 1] if i + 1 < len(out) else 0)) & clear[i] for i, v in enumerate(out)]
+        if new == out:
+            break
+        out = new
+    return b''.join((~(v >> 1) & ((1 << w * 8) - 1)).to_bytes(w, 'big') for v in out[1:-1])
+
+
+def row_of(m, row):
+    a = m[ROWS + 2 * row] | m[ROWS + 1 + 2 * row] << 8
+    return int.from_bytes(bytes(m[a:a + 32]), 'big')
+
+
+def alone(sim, entry, shape=None):
+    """What one plot draws: the game's own plotter from this moment on a copy with an empty buffer. shape: (address, bytes a row, the shape)
+    put in the picture's place first. -> {row: 256 dots}"""
+    m = list(sim.memory)
+    m[BUFFER:ROWS] = [0] * (ROWS - BUFFER)
+    one = machine(m, sim.registers)
+    one.memory[0x5B00:0x5B02] = m[0x5B00:0x5B02]
+    r = one.registers
+    m = one.memory
+    if shape:
+        a, data = shape
+        m[a:a + len(data)] = data
+        if r[4] == 0x80:                # a turned picture: turned again
+            keep = list(r)
+            r[4], r[5], r[12], r[24] = a >> 8, a & 255, (r[12] - 40) & 0xFFFF, S('local.mirror.entry')
+            m[r[12]:r[12] + 2] = [0, 0]
+            go(one, (0,))
+            r[:] = keep
+    sp = (r[12] - 40) & 0xFFFF
+    r[12], r[24] = sp, entry
+    m[sp:sp + 2] = [0, 0]
+    top, rows = r[7], r[2]
+    go(one, (0,))
+    return {y: v for y in range(top, min(192, top + rows)) for v in [row_of(m, y)] if v}
+
+
+class Template(object):
+    """The hooks' pages as the set-up leaves them, made from the game as loaded (`first`: 64K)."""
+
+    def __init__(self, patch, first):
+        self.patch, self.first = patch, bytes(first)
+        m = image(patch, first, patch.code)
+        sim = machine(m, patched=True)
+        self.model = n = Next(sim, blank_pages())
+        sim.registers[12], sim.registers[24] = 0xFFF0, S('screen.clear')
+        go(sim, (S('local.clear.go'),))
+        self.hooks, self.pages, self.palette = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}, dict(n.palette)
+        self.left = bytes(sim.memory[0x4000:0x10000])
+        self.regs = {k: n.nr.get(k) for k in (0x15, 0x4B, 0x43)}
+
+
+def blank_pages():
+    return {p: [0xA5] * 8192 for p in (SHAPE6, INK7, SHAPE7, STORE6)}
+
+
+def image(patch, memory, hooks):
+    """A 64K image of the game with the sites and the hooks' page in."""
+    m = list(memory)
+    for a, data in patch.writes(lambda x: memory[x]):
+        m[a:a + len(data)] = data
+    m[0x2000:0x4000] = hooks
+    return m
+
+
+def next_from(tpl, memory, registers, rng=None):
+    """The patched machine in the recorded state, the set-up long done. rng: which pattern half is on show and how many sprites are."""
+    p = tpl.patch
+    sim = machine(image(p, memory, tpl.hooks), registers, patched=True)
+    pages = {k: list(v) for k, v in tpl.pages.items()}
+    for k in (INK7, SHAPE7):
+        pages[k][ROWS - 0xE000:ROWS - 0xE000 + 384] = memory[ROWS:ROWS + 384]
+    n = Next(sim, pages)
+    n.palette = dict(tpl.palette)
+    if rng:
+        sim.memory[p.syms['v_half']], sim.memory[p.syms['v_shown']] = rng.choice((0, 32)), 64
+        for a in n.attrs[:64]:
+            a[:] = [rng.randrange(256), rng.randrange(256), 0, 0xC0, 0x80]
+    return sim, n
+
+
+# ---- what an update has to show
+class Plots(object):
+    """The plots of one update of the original, each worked out alone."""
+
+    def __init__(self, sim, first):
+        self.sim, self.first, self.figures, self.scenery = sim, first, [], []
+        self.dist = 0
+        self.time, self.began = [], None
+        self.at = {S('local.riders.bytes'): lambda: self.figure('r'), S('local.riders.dots'): lambda: self.figure('r'),
+                   S('local.player.bytes'): lambda: self.figure('p', not sim.registers[1] & 0x40), S('local.player.dots'): lambda: self.figure('p'),
+                   S('local.extras.dots'): lambda: self.figure('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): self.scene}
+
+    def noted(self):
+        self.dist = self.sim.registers[0]
+
+    def scene(self):
+        r, m = self.sim.registers, self.sim.memory
+        keep = r[0]
+        r[0] = m[(r[8] << 8 | r[9]) + 3]
+        self.scenery.append((self.dist, alone(self.sim, r[10] << 8 | r[11])))
+        r[0] = keep
+
+    def figure(self, who, really=True):
+        if not really:
+            return
+        r, m = self.sim.registers, self.sim.memory
+        ix, iy = r[8] << 8 | r[9], r[10] << 8 | r[11]
+        entry = S('local.plotter.bytes' if r[24] in (S('local.riders.bytes'), S('local.player.bytes')) else 'plotter.entry')
+        if who == 'x':
+            kind, a, w, h = 3, r[4] << 8 | r[5], r[0], r[2]
+        else:
+            kind, a, w, h = (1 + (m[iy] & 1) if who == 'r' else 0), m[ix + 3] | m[ix + 4] << 8, m[ix + 2] & 127, m[ix + 1] & 127
+        dist = m[iy + 4] if who == 'r' else m[S('local.var.player.distance')]
+        body = filled(self.first[a:a + w * h], w)
+        self.figures.append((dist, kind, alone(self.sim, entry), alone(self.sim, entry, (a, body))))
+
+    def ink(self):
+        """Every figure's dots together, as the original has them in its buffer."""
+        out = {}
+        for _, _, ink, _ in self.figures:
+            for y, v in ink.items():
+                out[y] = out.get(y, 0) | v
+        return out
+
+    def picture(self, colour=True):
+        """{row: [256 colour numbers]} the sprites have to show."""
+        out = {}
+        for dist, kind, ink, body in sorted(self.figures, key=lambda f: -f[0]):     # sorted() keeps the plots' order at one distance
+            cut = {}
+            for d, dots in self.scenery:
+                if d < dist:
+                    for y, v in dots.items():
+                        cut[y] = cut.get(y, 0) | v
+            for y in set(ink) | set(body):
+                i, b = ink.get(y, 0) & ~cut.get(y, 0), body.get(y, 0) & ~cut.get(y, 0)
+                if i | b if colour else i:
+                    line = out.setdefault(y, [0] * 256)
+                    for x in range(256):
+                        bit = 1 << (255 - x)
+                        if i & bit:
+                            line[x] = kind * 16 + 1
+                        elif colour and b & bit:
+                            line[x] = kind * 16 + 2
+        return out
+
+
+PLOTTER = (S('local.plotter.bytes'), S('local.plotter.end') + 5)         # its code: it writes its own operands
+
+
+# written before they are read, by every plot and copy (update() with `more` updates in a row shows nothing comes of them): the stack
+# pointer the plotter and the copier put away, and where a picture is turned and shifted
+SCRATCH = tuple(range(S('local.var.stack'), S('local.var.stack') + 2)) + tuple(range(S('local.picture.copy'), S('local.picture.copy') + 256))
+
+
+def compare(c, o, p, n, plots, before, tpl, tag, colour=True, irq=False):
+    """The two machines after one update."""
+    a, b, sp = o.memory, p.memory, o.registers[12]
+    for i in CMP:
+        if o.registers[i] != p.registers[i]:
+            c['%s: register %d!' % (tag, i)] += 1
+    if n.slots != {1: HOOK_PAGE, 6: 0, 7: 1}:
+        c['%s: pages left %s!' % (tag, n.slots)] += 1
+        return
+    if n.nr[7] & 3:
+        c['%s: speed left!' % tag] += 1
+    skip = set()
+    for at, _, new in tpl.patch.sites:
+        skip.update(range(at, at + len(new)))
+    covered = any(d < f[0] for f in plots.figures for d, _ in plots.scenery)
+    skip.update(SCRATCH)
+    if covered:                         # a piece drawn again leaves the plotter's own operands as that piece's
+        skip.update(range(*PLOTTER))
+    if irq:
+        skip.update(IRQ_VARS)
+    if a[0x5800:BUFFER] != b[0x5800:BUFFER] or a[ROWS:] != b[ROWS:]:
+        for at in list(range(0x5800, BUFFER)) + list(range(ROWS, 0x10000)):
+            if a[at] != b[at] and at not in skip and not sp - 120 <= at < sp:
+                c['%s: memory %04X!' % (tag, at)] += 1
+    ink, scene = plots.ink(), {}
+    for _, dots in plots.scenery:
+        for y, v in dots.items():
+            scene[y] = scene.get(y, 0) | v
+    for y in range(40, 192):
+        was, got, orig = row_of(before, y), row_of(b, y), row_of(a, y)
+        if got != was | scene.get(y, 0):
+            c['%s: buffer row!' % tag] += 1
+        if orig != got | ink.get(y, 0):
+            c['%s: buffer row and figures are not the original\'s!' % tag] += 1
+    for y in range(192):
+        at = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+        orig, got = (int.from_bytes(bytes(m[at:at + 32]), 'big') for m in (a, b))
+        if orig != got | ink.get(y, 0) & orig or got & ~orig or (y >= 40 and orig & ~got & ~ink.get(y, 0)):
+            c['%s: screen row!' % tag] += 1
+    want, got = plots.picture(colour), n.picture()
+    if want != got:
+        c['%s: sprites!' % tag] += 1
+        c['%s: sprite dots off' % tag] += sum(x != y for r in set(want) | set(got) for x, y in zip(want.get(r, [0] * 256), got.get(r, [0] * 256)))
+    c['sprite dots'] += sum(1 for r in want.values() for x in r if x)
+    c['figures'] += len(plots.figures)
+    c['pieces of scenery'] += len(plots.scenery)
+    c['updates with a covered figure'] += covered
+
+
+def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
+    """One update, from the first plot to behind the copy, in both. -> Counter; keys ending in ! are failures."""
+    c, rng = Counter(updates=1), random.Random(seed)
+    o = machine(memory, registers)
+    plots = Plots(o, tpl.first)
+    plots_at = plots.at
+    t0 = o.registers[25]
+    go(o, (SHOWN,), plots_at)
+    p, n = next_from(tpl, memory, registers, rng)
+    start = n.now()
+    go(p, (SHOWN,), irq=irq)
+    if irq:
+        c['with interrupts'] += 1
+    compare(c, o, p, n, plots, memory, tpl, 'update', colour, bool(irq))
+    if not irq:
+        c['T original'] += o.registers[25] - t0
+        c['T patched'] += round(n.now() - start)
+        off = round(n.now() - start) - (o.registers[25] - t0)
+        c['T off, most'] = 0
+        c['worst'] = 0
+        c.late = off
+    if over and not irq:                # play could end here: the picture has to be the original's then
+        regs = list(p.registers)
+        p.registers[24] = S('local.over.entry')
+        go(p, (S('local.over.go'),))
+        if o.memory[0x4000:0x5800] != p.memory[0x4000:0x5800]:
+            c['end of play: the picture is not the original\'s!'] += 1
+        if n.picture():
+            c['end of play: sprites left!'] += 1
+        if [p.registers[i] for i in range(2, 13)] != regs[2:13] or p.registers[0]:
+            c['end of play: registers!'] += 1
+    return c
+
+
+IRQ_VARS = ()                           # what the game's interrupt routine writes: filled in by irq_vars()
+
+
+def irq_vars(memory, registers):
+    """The addresses the game's interrupt routine changes: the original with and without interrupts."""
+    a, b, rng = machine(memory, registers), machine(memory, registers), random.Random(1)
+    go(a, (SHOWN,))
+    go(b, (SHOWN,), irq=lambda: rng.randrange(300, 3000))
+    return {i for i in range(0x4000, 0x10000) if a.memory[i] != b.memory[i]} | set(range(0x6560, 0x6590))
+
+
+# ---- the whole recording
+def _slice(work):
+    patch, first, states, irq = work
+    tpl, out, lates = Template(patch, first), Counter(), []
+    for frame, memory, registers in states:
+        try:
+            c = update(tpl, memory, registers, seed=frame)
+            lates.append(c.late)
+        except ValueError as e:
+            c = Counter({'%s!' % e: 1})
+        out.update({k: v for k, v in c.items() if k not in ('worst', 'T off, most')})
+    return out, lates
+
+
+JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
+
+
+def recorded(rzx_path, stop=None, each=1, part=(0, 1)):
+    """The states at the first plot of every update (`each`-th one) of the recording's updates in this part. -> first memory, states, frames, lost"""
+    from . import rzx
+    first, states, frame, seen = [], [], [0], [0]
+
+    def at(pc, sim):
+        if not first:
+            first.append(bytes(sim.memory[0:65536]))
+        k = seen[0]
+        seen[0] += 1
+        if k % each == 0 and k // each % part[1] == part[0]:
+            states.append((frame[0], bytes(sim.memory[0:65536]), list(sim.registers[:29])))
+
+    def end(sim):
+        frame[0] += 1
+    frames, lost = rzx.trace(str(rzx_path), [RIDERS], at, stop, on_frame_end=end)
+    return first[0], states, frames, lost
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, each=1, part=(0, 1)):
+    """Every update of the recording (of its first `stop` frames) -> (Counter, examples, states)."""
+    import multiprocessing
+    first, states, frames, lost = recorded(rzx_path, stop, each, part)
+    count, lates = Counter(frames=frames), []
+    if lost:
+        count['the recording lost its way: %s!' % lost] += 1
+    jobs = [(patch, first, states[i:i + 25], None) for i in range(0, len(states), 25)]
+    with multiprocessing.get_context('spawn').Pool(JOBS) as pool:
+        for i, (c, late) in enumerate(pool.imap(_slice, jobs)):
+            count.update(c)
+            lates += late
+            if progress:
+                progress(frames * (i + 1) // len(jobs))
+    lates.sort()
+    if lates:
+        count['pace: T later than the original, median'] = lates[len(lates) // 2]
+        count['pace: most early'], count['pace: most late'] = lates[0], lates[-1]
+    return count, {}, [s[1:] for s in states[::max(1, len(states) // max(1, collect))]][:collect]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog='python -m nexclash.enduro_racer', description=__doc__.split('\n')[0])
+    ap.add_argument('z80', nargs='?')
+    ap.add_argument('out', nargs='?')
+    ap.add_argument('--check', metavar='RZX')
+    ap.add_argument('--quick', type=int, metavar='FRAMES')
+    ap.add_argument('--each', type=int, default=1)
+    ap.add_argument('--part', default='0/1')
+    ap.add_argument('--start', action='store_true', help='write the start state nxc.py make --start takes, not a .nex')
+    ap.add_argument('--option', action='append', default=[], choices=sorted(OPTIONS))
+    a = ap.parse_args(argv)
+    if a.check:
+        count, _, _ = verify(Patch(), a.check, a.quick, each=a.each, part=tuple(int(x) for x in a.part.split('/')))
+        for k, v in sorted(count.items()):
+            print('%-60s %s' % (k, v))
+        bad = [k for k in count if k.endswith('!')]
+        print('Result    : %s' % ('FAILED' if bad else 'PASSED'))
+        return 1 if bad else 0
+    if not a.out:
+        ap.error('a .z80 and an output file, or --check')
+    if a.start:
+        start_state(a.z80, a.out)
+    else:
+        build(a.z80, a.out, a.option)
+    print('written', a.out)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
