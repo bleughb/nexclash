@@ -6,6 +6,11 @@
    "n": 1,
    "stage": "B1",
    "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "window gate: Window gate"
   }
  ]
 }

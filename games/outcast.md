@@ -21,13 +21,16 @@ Stage: built and checked, not released. Next: the counted stage checks, then a t
 
 ## Patch plan (STANDARD 4-5)
 - Chosen: none: own design (the three figure draws are left out; each notes a sprite, and the end of the pass shows them). Rejected: a change of the scenery copy at 0xC459: the figures are not drawn there.
-- Routine 0xC620: figure plotter. Evidence: masked, 3 bytes wide, 24 or 32 lines; called from the draws at 0xE7B4 and 0xDAEC
-- Routine 0xE425: figure plotter. Evidence: the shot's 8 x 8 picture
-- Routine 0xC459: screen copier. Evidence: LDI from the window buffer 0xB540 to screen lines 48-127, once a main-loop pass
-- Routine 0xC5D3: screen filler. Evidence: clears lines 0-47 behind the beam, by the stack
+- Routine 0xC620: figure plotter. Evidence: 0xC626 LD (DE),A
+- Routine 0xE425: figure plotter. Evidence: 0xE42D LD (DE),A
+- Routine 0xC459: screen copier. Evidence: 0xC487 LDI
+- Routine 0xC5D3: rectangle filler. Evidence: 0xC5E0 PUSH DE
+- What they do: 0xC620 is masked, 3 bytes wide, 24 or 32 lines, called from the draws at 0xE7B4 and 0xDAEC; 0xE425 draws the shot's 8 x 8 picture; 0xC459 copies the window buffer 0xB540 to screen lines 48-127 once a main-loop pass; 0xC5D3 clears lines 0-47 behind the beam, by the stack.
 - Render model: the figures are drawn by the interrupt (0xE6D1) straight onto the screen, every frame: shots, player, enemies; the scenery behind them is copied in by the main loop.
 - Figure plotters: none: the hooks stand at the calls (0xE7B4, 0xDAEC, 0xE425) and the masked drawer at 0xC620 is then not called for a figure; the three draws are every draw of a figure in the recording (151,388)
-- Drawn over figures: 0xE72C: an 8 x 8 marker cell printed after the shots (a shot's sprite is cut in that cell); 0xC58E: the text at the end of the game
+- Drawn over figures: 0xE72C-0xE74B: an 8 x 8 marker cell printed after the shots; a shot's sprite is cut in that cell
+- Drawn over figures: 0xC58E-0xC5C1: the text at the end of the game; the sprites in the sky are off while it stands
+- Joystick: none: the game reads Kempston itself (0xC3EE IN A,(0x1F), item 2 of its own menu)
 - Hooks: 0xE7B4 (player), 0xDAEC (enemies, birds, bursts), 0xE425 (shots), 0xE705 (end of the pass: the sprites are shown), the other draw places outside the interrupt (pause, ending, the travel map) and the screen clears and changes (sprites off).
 - Pace: the interrupt waits by the lines drawn, so a pass is paced by processor time: the hooks burn the time of the drawing they leave out.
 - Registers: left out of the compare behind the draws: A F BC DE HL A'F' (tools/deadcheck.py: PASS over 8,000 frames); 0xDB4B is an operand stored before each use (0xDB05).
