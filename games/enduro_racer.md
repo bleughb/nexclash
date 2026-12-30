@@ -65,7 +65,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 ## Pacing measurement
 - Pace pass: 0xA951
 - Pace keys: K:4
-- OverSpec, the demonstration, 148 updates with the same values in both: 8.268 frames an update in the original, 8.258 in the build: -0.13 %.
+- OverSpec, the demonstration, 152 updates with the same values in both: 8.316 frames an update in the original, 8.306 in the build: -0.11 %.
 - The simulator, runs of 12 updates with the interrupts of a 48K: within 0.5 %. The time the original's plots take is worked out for each (`owe`) and waited out before the copy.
 - The least time to spare in an update: 2,094 T of 3.5 MHz; what runs over is taken off the next.
 
