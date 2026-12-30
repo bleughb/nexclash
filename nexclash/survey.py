@@ -1097,9 +1097,9 @@ def fanout_check():
 def selfcheck():
     """Made-up Z80 headers: an unmodelled machine (Pentagon, +3) or a cut-short snapshot is a one-line refusal, a
     48K / 128K snapshot is read as before. -> failures."""
-    import tempfile
     from skoolkit.snapshot import Snapshot
-    bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
+    from . import leftovers
+    bad, t = [], leftovers.folder('nexclash_survey_hw_')
 
 
     def z80(hw, banks, v3=True):
