@@ -3,6 +3,16 @@
  "stages": [],
  "stops": [
   {
+   "n": 2,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "`- Pace original:` reads `plain"
+  },
+  {
    "n": 1,
    "stage": "B1",
    "stop": "reach, simulator, original"
