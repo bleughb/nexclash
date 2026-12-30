@@ -616,6 +616,15 @@ def selfcheck():
             thin = copy.deepcopy(r)
             del thin['mark']['history'][-1]['evidence'][k]
             want(marks.problems(thin), 'an alpha ' + what)
+        import feasibility
+        from nexclash import records
+        want('looking for someone' in records.mark_cell(r) and 'looking for someone' not in records.mark_cell(dict(r, mark={'mark': 'beta', 'version': '1.0'})), 'the lists: %s' % records.mark_cell(r))
+        later = dict(copy.deepcopy(r), status={'version': '1.1'}, outputs={'sprites': {'md5': '3' * 32}})
+        later['mark'] = {k: v for k, v in later['mark'].items() if k != 'board'}
+        marks.demote(later, 'it stops', 'a player\'s report of 2026-02-01', '1.1', '2026-02-01', tmp, False)
+        want(marks.shown(later).startswith('alpha') and alpha.let_off(later), 'a proven regression of an alpha: %s' % marks.shown(later))
+        asked = lambda now, was: bool(feasibility.check_records({'z.json': now}, was, tmp))
+        want(not asked(r, {}) and asked(dict(r, mark=None), {}) and asked(dict(r, mark={'mark': 'beta'}), {'z.json': r}), 'the feasibility evidence: an alpha has it open, its beta is asked')
         marks.stage_passed(tmp, 'zed', 'B2')
         r = marks.load('zed', tmp)
         want(marks.level(r) == 'beta' and not alpha.let_off(r) and alpha.title('Zed', r) == 'Zed', 'B2 raises an alpha: %s' % marks.level(r))
