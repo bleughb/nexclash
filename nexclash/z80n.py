@@ -47,7 +47,8 @@ instruction works properly at all cpu speeds" - the handler models the fixed cor
 hook needs core 3.02.02+ (set the .nex header's core version) until a newer board run says more.
 
 Not modelled, as for every SkoolKit instruction: contention, 28 MHz wait states (BRIEFING A1).
-Memory writes skip 0x0000-0x3FFF, the same ROM guard as every SkoolKit write.
+Memory writes skip 0x0000-0x3FFF as every SkoolKit write does, but on nexclash.sk.rw_simulator() they are kept. A hook page in slot 0 or 1
+that writes there on SkoolKit's own simulator stops with sk.LowWriteError (sk.guard_low_writes).
 ED B6 is in the core's decoder as "LDIRSCALE" with its scaling part commented out (unfinished,
 undocumented). Boards: it runs as LDIRX (nxsuite Z04: N-Go 3.03.00 and KS3 3.03.03, docs/kb/hardware).
 install(strict=False) runs it so (game code after a lost lockstep, Elite's hookdiff run 2026-12-21);
@@ -55,6 +56,8 @@ strict=True raises Z80NError (a hook must write ED B4).
 """
 from skoolkit.simulator import R2
 from skoolkit.simtables import ADD, AND
+
+from . import sk
 
 A, F, B, C, D, E, H, L, SP, PC, T = 0, 1, 2, 3, 4, 5, 6, 7, 12, 24, 25
 
@@ -224,12 +227,18 @@ def install(sim, nextreg=None, strict=True):
         R[15] = R2[R[15]]; R[25] += 13
         R[PC] = ((R[PC] + 2) & 0xC000) | v << 6     # top bits of the address after JP (C)
 
+    def store(at, v):
+        if at > 0x3FFF or getattr(sim, 'low_writes', False):    # low_writes: sk.rw_simulator(), or a memory that decides itself
+            mem[at] = v
+        else:
+            sk.low_write(sim, at, R[PC])
+
     def block(hl_step, repeat, pattern=False):
         def f():
             hl, de, bc, a = R[H] << 8 | R[L], R[D] << 8 | R[E], (R[B] << 8 | R[C]) - 1, R[A]
             v = mem[hl & 0xFFF8 | R[E] & 7] if pattern else mem[hl]
-            if v != a and (de > 0x3FFF or getattr(sim, 'low_writes', False)):    # low_writes: a memory that models Layer 2 write paging
-                mem[de] = v
+            if v != a:
+                store(de, v)
             hl = (hl + hl_step) % 65536
             de = (de + 1) % 65536                   # DE counts up for LDDX / LDDRX too
             bc %= 65536
@@ -245,8 +254,7 @@ def install(sim, nextreg=None, strict=True):
 
     def ldws():
         hl, de = R[H] << 8 | R[L], R[D] << 8 | R[E]
-        if de > 0x3FFF:
-            mem[de] = mem[hl]
+        store(de, mem[hl])
         R[L] = (R[L] + 1) & 255
         R[D], R[F] = ADD[R[D]][1]                   # flags of ADD D,1: CF = (D was $FF)
         done(2, 14)
@@ -274,7 +282,7 @@ def install(sim, nextreg=None, strict=True):
         for op in NOPS:                             # also where a strict install came first (nextboot.boot's simulator)
             ed[op] = lambda: done(2, 8)
         ed[0xB6] = block(1, True)                   # as LDIRX: nxsuite Z04 on two 3.03 boards
-    return sim
+    return sk.guard_low_writes(sim)
 
 
 def selfcheck():
