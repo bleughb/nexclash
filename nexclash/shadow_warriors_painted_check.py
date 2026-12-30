@@ -292,7 +292,7 @@ class Paintings:
     def score(self, mem, cells):
         """The best score on the title, as the panel would have it, at its place there"""
         said = [(k, self.char(mem, 3, 24 + k)) for k in range(5) if (3, 24 + k) in cells]             # not-address: the panel's cells
-        return {(0, 27): (1, 'H'), (0, 28): (1, 'I'), **{(1, 27 + k): (1, c) for k, c in said}} if said else {}
+        return {(0, 27): (1, 'H'), (0, 28): (1, 'I'), **{(1, 27 + k): (1, {'O': '0'}.get(c, c)) for k, c in said}} if said else {}         # the game's letter O is its 0
 
     def text(self, mem, letters, title=None):
         """The letters that stand on the game's screen below the panel -> their dots in 256 x 320, -1 beside them. letters: {(row, column): (lettering, character)}"""
