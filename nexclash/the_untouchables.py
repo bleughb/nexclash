@@ -27,6 +27,8 @@ BANK, PAGE = 0x4000, 0x2000                     # not-address: a 128K bank, a Ne
 SCREEN = 0x4000                                 # not-address: the screen
 ROM_PAGE = 46                                   # not-address: the Next pages with the 128K's ROM 1 (and the hooks) and ROM 0
 PG_PART, PG_PIC, PG_TAPE = 48, 24, 54           # not-address: Next pages: a part's page each, the patterns, the tape's parts
+ULA = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # the screen's colours, RRRGGGBB
+ATTRS = 0x5800                                  # not-address: the attributes, the whole screen from its first cell
 LIFT = 0x8000                                   # not-address: where a tape page's first byte lies in the game
 FRONT = 0x700                                   # not-address: where a part's first byte stands in its first bank
 BLOCK = 30436                                   # not-address: bytes of a part on the tape
@@ -476,7 +478,7 @@ class Next(hooklib.NextModel):
     """hooklib's Next with a RAM page at slot 2 or 3 (0x4000-0x7FFF) over the game's own."""
 
     def __init__(self, sim, patch, **k):
-        self.pages, self.palette, self.at, self.half, self.window, self.wat = {}, [0] * 512, 0, 0, [0, 255, 0, 191], 0
+        self.dim, self.pages, self.palette, self.at, self.half, self.window, self.wat = {}, {}, [0] * 512, 0, 0, [0, 255, 0, 191], 0
         for b, v in patch.extra_banks.items():
             for i in (0, 1):
                 self.pages[2 * b + i] = bytearray(v.ljust(BANK, b'\0')[i * PAGE:(i + 1) * PAGE])
@@ -501,6 +503,9 @@ class Next(hooklib.NextModel):
             self.slots[s] = v
         elif reg == 0x40:                       # not-address: a NextReg number
             self.at, self.half = v, 0
+        elif reg == 0x41 and self.nr.get(0x43, 0) >> 4 == 6:       # not-address: the sprites' second palette
+            self.dim[self.at] = v
+            self.at = self.at + 1 & 255
         elif reg == 0x44:                       # not-address: a NextReg number
             self.palette[2 * self.at + self.half] = v
             self.half ^= 1
@@ -676,13 +681,27 @@ class Checker:
             self.fail('the part from memory is not the tape\'s', ('%04X' % pc,))
         self.c['parts from memory'] += pc == at_('tape.block')
 
+    def faded(self):
+        """The sprites are shown from the second palette (a fade's)"""
+        return bool(self.nx.nr.get(0x43, 0) & 8)        # not-address: a NextReg number
+
     def fill(self, R, mem):
         flat = bytes(mem)
+        on = self.nx.nr.get(0x15, 0) & 1        # not-address: a NextReg number
         o, p = self.go(R, flat, R[24] + 3), self.go(R, flat, R[24] + 3, {R[24]: self.patch.sites[3][2]})
         self.same('fill', R, flat, o, p, (15,), [(R[24], R[24] + 3), (R[12] - 10, R[12])])
-        whole = (R[6] << 8 | R[7]) in (at_('fill.view.a'), at_('fill.view.b')) and R[2] >= 28        # not-address: columns of the view
+        whole = (R[6] << 8 | R[7]) in (at_('fill.view.a'), at_('fill.view.b'), ATTRS) and R[2] >= 28        # not-address: columns of the view
         self.c['the view is filled'] += whole
-        if whole and self.nx.nr.get(0x15, 0) & 1:       # not-address: a NextReg number
+        ret = int(mem[R[12]]) | int(mem[R[12] + 1 & 0xFFFF]) << 8
+        ink, paper = R[0] & 7, R[0] >> 3 & 7
+        if whole and mem[ret] == 0xD9 and mem[ret + 1 & 0xFFFF] == 0x10 and ink != paper:     # not-address: EXX / DJNZ
+            self.c['steps of a fade'] += 1
+            if on:                              # the original's figure dots stay in its picture: ours take the step's colours
+                b = R[0] >> 3 & 8
+                want = [ULA[b + (ink if i & 15 in (BLACK, INSIDE) else paper)] for i in range(64)]       # not-address: entries
+                if not self.nx.nr.get(0x15, 0) & 1 or not self.faded() or [self.nx.dim.get(i) for i in range(64)] != want:        # not-address: as above
+                    self.fail('the figures do not fade with their scene')
+        elif whole and self.nx.nr.get(0x15, 0) & 1:     # not-address: a NextReg number
             self.fail('the figures stay when the view is filled')
 
     last_copy, still = 0, None
@@ -692,10 +711,10 @@ class Checker:
         if n - self.last_copy < 25 or n % 5 or not self.last_copy or not self.nx.nr.get(0x15, 0) & 1 or not any(a[3] & 0x80 for a in self.nx.attrs):       # not-address: frames, NextReg
             return
         y1, v = VIEW[self.part][2] // 8, m.view()
-        now = bytes(v[0x5820:0x5820 + 32 * y1]) + bytes(v[0x4020:0x4040])      # not-address: the view's attributes and a line of its dots
-        if self.still and self.still[0] == self.last_copy and self.still[1] != now:
+        now = (b'' if self.faded() else bytes(v[0x5820:0x5820 + 32 * y1])) + bytes(v[0x4020:0x4040])      # not-address: the view's attributes and a line of its dots
+        if self.still and self.still[0] == (self.last_copy, self.faded()) and self.still[1] != now:
             self.fail('the figures stay on a view that is no longer theirs', (self.part, n - self.last_copy))
-        self.still = self.last_copy, now
+        self.still = (self.last_copy, self.faded()), now
 
     def wipe(self, R, mem):
         flat = bytes(mem)
@@ -806,6 +825,8 @@ class Checker:
         self.c['T of a list'] = max(self.c['T of a list'], int(p[2]))
         self.c['passes'] += 1
         self.c['passes part %d' % self.part] += 1
+        if self.faded():
+            self.fail('the figures keep a fade\'s colours')
         now = int(mem[at_('p4.scroll')]) if self.part == 4 else 0
         if any(it['shift'] != now for it in self.items):
             self.fail('the view moved between a draw and its copy', (now,))
@@ -893,7 +914,7 @@ def free_run(patch, z80, part, frames=300, collect=0, chk=None):
 
 def hook_times(checker):
     """The patched places' 3.5 MHz T: (the original's, the build's), the draws that were timed"""
-    return checker.c['T original'], checker.c['T build']
+    return checker.chk.c['T original'], checker.chk.c['T build']
 
 
 # ---- unit cases and broken builds ----------------------------------------------------------------------------------------
@@ -1035,14 +1056,22 @@ def unit_tests(patch, states, neg=False, enough=None):
 
 
 def fill_case(chk, k):
-    """The view filled with the figures on show: they go"""
-    chk.nx.nr[0x15] = 1                         # not-address: a NextReg number
+    """The view and the whole screen filled with the figures on show: a clear takes them off; a fade's step gives them
+    its colours, its last step takes them off"""
     mem = bytearray(0x10000)                    # not-address: the whole memory
     mem[SCREEN:LIFT] = bytes(chk.patch.bank5)
-    R = [0] * 29
-    v = at_('fill.view.b' if k in (3, 5) else 'fill.view.a')
-    R[6], R[7], R[2], R[3], R[12], R[24], R[26] = v >> 8, v & 255, 32 if k in (3, 5) else 28, 18, 0xFFF0, at_('fill.entry'), 0       # not-address: the filler's call
-    chk.fill(R, _np().frombuffer(bytes(mem), _np().uint8))
+    entry, old, _new = chk.patch.sites[3]       # the original's own first instruction, whether this build was applied to a state or not
+    mem[entry:entry + 3] = old
+    fader, plain = 0x9000, 0x9004               # not-address: made-up callers, one of them a fade's
+    mem[fader:fader + 2] = b'\xd9\x10'
+    view = at_('fill.view.b' if k in (3, 5) else 'fill.view.a'), 32 if k in (3, 5) else 28, 18
+    for v, wide, rows in (view, (ATTRS, 32, 24)):
+        for ret, attr in ((plain, 0x68), (fader, 0x68), (fader, 0x50), (fader, 0x00)):       # not-address: attributes
+            chk.nx.nr[0x15] = 1             # not-address: a NextReg number. The palette stays as the last step left it: the next list must undo it
+            R = [0] * 29
+            R[0], R[6], R[7], R[2], R[3], R[12], R[24], R[26] = attr, v >> 8, v & 255, wide, rows, 0xFFF0, at_('fill.entry'), 0       # not-address: the filler's call
+            mem[0xFFF0:0xFFF2] = ret.to_bytes(2, 'little')  # not-address: the made-up stack
+            chk.fill(R, _np().frombuffer(bytes(mem), _np().uint8))
 
 
 def negative_patches(tape):
@@ -1052,6 +1081,8 @@ def negative_patches(tape):
     return [('a drawer adds no sprite', p(poke={'figure': b'\xb7\xc9'})), ('cuts are not made', p(poke={'cut.turn': ret, 'cut.four': b'\x3e\x04\xed\x31\xc9'})),
             ('upside down is not seen', p(poke={'upwards': ret})), ('the list is not reset', p(poke={'fresh': ret})),
             ('the last list\'s sprites stay', p(poke={'show.neg_left': b'\x18\x08'})), ('the figures stay on a filled view', p(poke={'h_fill.neg_fill': bytes(4)})),
+            ('the figures stay when the whole screen fades', p(poke={'h_fill.neg_all': bytes(3)})),
+            ('the figures keep their colours over a fade', p(poke={'h_fade.neg_dim': bytes(3)})), ('a fade\'s colours stay', p(poke={'show.neg_bright': bytes(4)})),
             ('a part is not patched', p(poke={'h_part.neg_patch': b'\x09\x00'})), ('the figures stay on a wiped view', p(poke={'h_wipe.neg_wipe': bytes(4)})), ('IX is lost', p(poke={('leave', 7): bytes(4)})),
             ('no time is given back', p(poke={'settle': ret})), ('the window ends at the same line in every part', p(poke={('begin.rows', 4): b'\x3e\xe8\x00'})),
             ('part 1: the way a man faces is not seen', p(poke={'h1_man.way': bytes(3)}))]

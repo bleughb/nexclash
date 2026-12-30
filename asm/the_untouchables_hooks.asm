@@ -1504,6 +1504,8 @@ show:   HLIB_SPEED_IN_ABC v_spd
         call fresh
         ld hl,v_pass
         inc (hl)
+.neg_bright:
+        nextreg 0x43,0x00                       ; not-address: the figures' own colours again, after a fade
         nextreg 0x15,0x01                       ; not-address: sprites on, inside the window (over the border it would not cut)
         ld hl,(v_keep)                          ; what the bullets left over of it is not the next pass's
         ld a,h
@@ -1533,13 +1535,19 @@ fresh:  xor a
         ret
 
 ; ================= the play area is filled: the figures go =================
-; JP from the first bytes of the attribute filler: LD DE,32 / PUSH HL
+; JP from the first bytes of the attribute filler: LD DE,32 / PUSH HL. A clear takes the figures off. A scene's fade (the
+; filler called by a part's fade routine, which goes on with EXX / DJNZ) leaves them: the original's figure dots stay in
+; the picture while the paper changes, so the sprites take the fill's two colours from the second sprite palette until the
+; next list. Its last step (ink = paper) takes them off. The last scene's fade fills the whole screen, from its first cell
 h_fill: ld de,32
         push af
         ld a,h
         cp high SITE_LOCAL_FILL_VIEW_A
         jr nz,.no
         ld a,l
+.neg_all:
+        or a                                    ; the whole screen
+        jr z,.yes
         cp low SITE_LOCAL_FILL_VIEW_A
         jr z,.yes
         cp low SITE_LOCAL_FILL_VIEW_B
@@ -1547,10 +1555,92 @@ h_fill: ld de,32
 .yes:   ld a,b                                  ; the whole width
         cp 0x1C
         jr c,.no
+        push hl
+        push bc
+        ld hl,6
+        add hl,sp                               ; the caller's return address
+        ld c,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,c
+        ld a,(hl)
+        cp 0xD9                                 ; EXX
+        jr nz,.off
+        inc hl
+        ld a,(hl)
+        cp 0x10                                 ; DJNZ
+        jr nz,.off
+        ld hl,5
+        add hl,sp                               ; the filler's A: the attribute
+        ld a,(hl)
+        call h_fade
+        jr nz,.kept
+.off:
 .neg_fill:
         nextreg 0x15,0x00                       ; not-address: sprites off until the next list
+.kept:  pop bc
+        pop hl
+        ld de,32
 .no:    pop af
         jp SITE_LOCAL_FILL_ENTRY+3
+
+; A = the attribute of a fade's step -> Z: ink and paper are one; else the sprites are on the second palette in those two
+; colours. Spoils BC, DE, HL
+h_fade: ld c,a
+        and 7
+        ld b,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 7
+        cp b
+        ret z
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 0x0F                                ; paper, with bright
+        call .rgb
+        ld e,a
+        ld a,c
+        and 7
+        bit 6,c
+        jr z,.dim
+        or 8
+.dim:   call .rgb
+        ld d,a
+        nextreg 0x43,0x68                       ; not-address: write and show the sprites' second palette
+        nextreg 0x40,0x00
+        ld b,64                                 ; the four kinds' entries
+        ld c,0
+.all:   ld a,c
+        and 15
+        cp 1                                    ; the figure's black dots
+        jr z,.ink
+        cp 4                                    ; the dark dots inside a body
+        jr z,.ink
+        ld a,e
+        jr .put
+.ink:   ld a,d
+.put:
+.neg_dim:
+        nextreg 0x41,a
+        inc c
+        djnz .all
+        nextreg 0x43,0x08                       ; not-address: still shown, no longer written
+        or 1
+        ret
+.rgb:   ld hl,.ula
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        ret
+.ula:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6      ; the screen's colours as the Next shows them
+        db 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 
 ; CALL from part 1's end, in place of LD IX,nn (its fourth byte stays: LD A,H, and A is dead there): the view is blotted out dot by dot
 h_wipe:

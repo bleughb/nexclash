@@ -73,15 +73,15 @@
  "outputs": {
   "plain": {
    "file": "the_untouchables.nex",
-   "md5": "c45125dda6dfd7eadca652446977318f"
+   "md5": "3f14d5b8a488e7dc49b0ea323c467813"
   },
   "sprites": {
    "file": "the_untouchables_sprites.nex",
-   "md5": "3ff9220be7a1435d900f71522ef4eeab"
+   "md5": "31f3b001391222b61b4a2e180d00636b"
   },
   "nooutline": {
    "file": "the_untouchables_nooutline.nex",
-   "md5": "258ec97c01118e13ed064b6741129c6b"
+   "md5": "ceb02702e2526c3fcad478ce0d8a4cc4"
   }
  },
  "repro": [],
@@ -133,8 +133,8 @@
  "built_from": {
   "sources": "d25204eefcd437b5",
   "outputs": {
-   "sprites": "3ff9220be7a1435d900f71522ef4eeab",
-   "nooutline": "258ec97c01118e13ed064b6741129c6b"
+   "sprites": "31f3b001391222b61b4a2e180d00636b",
+   "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
   }
  },
  "results": [
@@ -144,7 +144,85 @@
    "scope": "2,000 frames of the recording and the five parts, 700 frames each from their start",
    "evidence": "games/the_untouchables.md#results",
    "status": "pass",
-   "build": "3ff9220b"
+   "build": "31f3b001"
   }
- ]
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/startpics.asm": "608368b4aceb79b2",
+   "asm/startpics_pairs.asm": "d0d305bb15726ec3",
+   "asm/the_untouchables_hooks.asm": "f30e242608dd52c1",
+   "docs/profiles/startpics_pairs.json": "409b95fa94a5d725",
+   "docs/profiles/the_untouchables.json": "26c344266128b38d",
+   "docs/sites/the_untouchables.json": "40968d99585c29f4",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/the_untouchables.py": "8e7314ac4fab822f",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "176bf0125c792090",
+   "proof": "48a71d5620218071",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "91fa15d6f46ced6c"
+  },
+  "date": "2026-12-31",
+  "accepted": "the_untouchables",
+  "via": "registered"
+ }
 }

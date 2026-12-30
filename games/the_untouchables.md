@@ -41,6 +41,10 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - The sprites stand inside the window of NextReg 0x19 (0x15 = 1: over the border the window would not cut): the view of part 1 has 14 rows, of part 4 16, of the others 18.
 - Clears without the drawers: the filler 0x6E90 with the view's address (0x5822 or 0x5820) and 28 columns or more takes the sprites off; so does 0x75DD, and in part 1 0xA406, where its end blots the view
   out dot by dot without the filler.
+- Scene fades: a part's fade routine calls the same filler eight times, five frames apart (bright cyan, cyan, bright red, red, bright blue, blue, black; EXX / DJNZ after the call).
+  The figure dots stay in the original's picture while the paper changes, so the sprites stay too and take each step's ink and paper from the second sprite palette;
+  the black step takes them off, and the next list shows the first palette again. The fade behind the last scene fills the whole screen from its first cell
+  (24 rows), not the view. A new scene's own colour fill (not from a fade routine) takes the sprites off as before. Painted figures fade as their dots' two colours.
 - Figure plotters: 0xA8BB-0xAA57: part 1's men and things; 0xB1EF-0xB23E: part 1's bullets; 0xC84B-0xC961: part 2; 0xC499-0xC671: part 3; 0xC88C-0xCB71: part 4; 0xC685-0xC871: part 5
 - Drawn over figures: 0xB186-0xB236: part 2's portrait, drawn after the figures; the build cuts the sprites where it stands
 - New feature: Figures in their own colours in all five parts
@@ -72,6 +76,14 @@ part 2: 0xC84B men, 0xCAA0 flashes, 0xBD07 bullets, 0xB959 the agent; part 3: 0x
 - Pace start: 130-142:1; 430-442:1
 - Pace keys: P,O,Q,A,SPACE
 - Pace pass: 0xA2AC
+- Pace loop: 0xA266: 1.0000 worked out over the recording: 3956 waits, 494 with hook work, 0 end a frame late, part 1
+- Pace loop: 0xA7C9: 1.0000 worked out over the recording: 304 waits, 2 with hook work, 0 end a frame late (few waits: over the whole loop), part 1
+- Pace loop: 0xAE66: 1.0000 worked out over the recording: 2926 waits, 639 with hook work, 0 end a frame late, part 2
+- Pace loop: 0xAC25: 1.0000 worked out over the recording: 1169 waits, 129 with hook work, 0 end a frame late, part 3
+- Pace loop: 0xB113: 1.0000 worked out over the recording: 6764 waits, 496 with hook work, 0 end a frame late, part 3
+- Pace loop: 0xB5FA: 1.0001 worked out over the recording: 6911 waits, 323 with hook work, 0 end a frame late, part 4
+- Pace loop: 0xB13A: 1.0000 worked out over the recording: 469 waits, 35 with hook work, 0 end a frame late, part 5
+- Pace loop: 0xB254: 1.0000 worked out over the recording: 3934 waits, 1 with hook work, 0 end a frame late (few waits: over the whole loop), part 5
 
 ## Exits
 IX, IY, the other register set (but A and F of it behind part 1's men), SP, I and R are the original's at every exit; so are IFF and, at 0xC7B6, the flags (its caller reads them). The rest is left as
@@ -106,6 +118,12 @@ it falls. The instruction that writes each before anything reads it (found by ru
   With keys: part 1 3.924 / 3.886, part 2 4.713 / 4.455, parts 3 to 5 1.00. The plays of part 2 part at pass 58 (random numbers); the 55 passes before that take the same time to 228 T.
 - The start-up makes the pictures of the five parts in 2.1 seconds from the tape's bytes; the NXC carries none.
 
+- 2026-12-31: the whole verify found the figures (the car) left in full colour over the fade behind the last scene (frames 62112 to 62147); repaired as under Scene fades,
+  at every scene's fade. Picture by picture over frames 62098 to 62144 the car now fades with the scene. 3 new planted faults.
+- Loop pace over the whole recording (the lines under Pace pass): 1.0000 in every part's waiting loop that does hook work, so the 45 frames more that part 2 took in 1,230 on an emulator
+  come from the plays parting at pass 58, not from the hooks. Part 1's two lines are from a run over the start state's own waits; parts 2 to 5 from a second run with their
+  HALTs named (an address that is a wait in one part is plain code in another, so that run's counts are of passes by the address).
+
 ## Hardware checklist
 1. Part 1: the player in dark grey and cream, gangsters brown and tan; at the view's sides they go behind the frame. Part 2: the portrait covers the men when he leans out.
 2. Part 3: men cut off cleanly at doorways and windows; no sprite left when the text comes.
@@ -117,6 +135,7 @@ it falls. The instruction that writes each before anything reads it (found by ru
 - [kb lesson.drawer-time-as-a-formula: fourteen drawers of four parts] worked: lines, columns and steps between characters give a drawer's T with no error, so each hook can pay it back itself.
 - [kb lesson.displaced-loop-entries: an unlisted man given back to the game] failed at first: three drawers jump back into their own first bytes, so the patched jump must be taken out while they run.
 - [kb lesson.sprite-window-over-border: parts 1 and 4 in an emulator] failed at first: with sprites allowed over the border the clip window does nothing, and the model had applied it all the same; the first emulator pictures showed men on the frame.
+- [local: the fade behind the last scene, frame 62112 of the recording] failed at first: short runs never reach it; it fills the whole screen, not the view's address, and figures that are not in the screen's dots must fade with it, not vanish.
 - [local: the portrait's side in part 2 is a variable the game moves on after drawing] failed in the checker: the game moves its variable after drawing; the place must be read when the portrait is drawn.
 
 ## Friction
@@ -135,4 +154,5 @@ it falls. The instruction that writes each before anything reads it (found by ru
 
 ## Stage log
 - 2026-12-30 B1: hooks for parts 2 to 5, start-up pictures, tape from memory, verify, unit cases, planted faults, painting, outline option.
+- 2026-12-31 B1: the sprites fade with their scene.
 - 2026-12-30 B1: part 1 converted, part 4's window, first emulator pictures and speeds of all parts, the start-up maker's step for pairs.
