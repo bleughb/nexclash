@@ -24,6 +24,7 @@ ENTRY = 0x8106                          # LD SP,0 / IM 2 / EI / CALL the screen 
 BUFFER, ROWS = S('buffer.base'), S('local.rows.table')
 RIDERS = 0xA69C                         # in the game's loop: CALL the riders, the first of an update's plots
 SHOWN = S('local.backdrop.call')        # and the first instruction after the copy
+SOUND = S('local.irq.sound')            # the interrupt routine's timed loop for the beeper
 KINDS = ('player', 'rider', 'vehicle', 'dust')
 MAXTILE, MAXFIG = 64, 12
 CMP = tuple(hooklib.CMP)                # every register but R (one LD A,R at ADA6 draws a random number), T and MEMPTR
@@ -397,6 +398,12 @@ def without(memory, registers, chance):
     return q
 
 
+# what the game's interrupt routine keeps for itself (the tune's place, the sounds' counters, its way back, its stack): with interrupts these
+# run on with their number, in the original too
+IRQ_VARS = tuple(a for x, y in ((0x643A, 0x643B), (0x6460, 0x6460), (0x6524, 0x6525), (0x6560, 0x6590), (0x67FC, 0x67FC), (0x6817, 0x6837),
+                                (0x6852, 0x6852)) for a in range(x, y + 1))
+
+
 def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
     """The two machines after one update. want: the one of without()."""
     a, b, sp = o.memory, p.memory, o.registers[12]
@@ -448,7 +455,11 @@ def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True):
     p, n = next_from(tpl, memory, registers, rng)
     start = n.now()
     draw = iter(chance)
-    go(p, (SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))}, irq=irq)
+    speeds = Counter()
+    go(p, (SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0)), SOUND: lambda: speeds.update([n.nr[7] & 3])}, irq=irq)
+    if set(speeds) - {0}:
+        c['update: the sound loop at another speed!'] += 1
+    c['rounds of the sound loop'] += speeds[0]
     c['falls'] += len(chance)
     if irq:
         c['with interrupts'] += 1
@@ -517,15 +528,164 @@ def in_a_row(tpl, memory, registers, updates=12, timed=False):
     return c, o.registers[25], n.now()
 
 
-IRQ_VARS = ()                           # what the game's interrupt routine writes: filled in by irq_vars()
+# ---- what the recording does not reach
+def pictures(m):
+    """{address: (bytes a row, rows)} of every figure's picture, from the game's tables."""
+    out = {}
+    for base, each, n, k in ((S('gfx.table'), 21, 7, 5), (S('local.player.table'), 9, 10, 1)):
+        for i in range(n):
+            for v in range(k):
+                a = base + each * i + 1 + 4 * v
+                out[m[a + 2] | m[a + 3] << 8] = (m[a + 1] & 127, m[a] & 127)
+    for a, w in (('a', 5), ('b', 3)):
+        at = S('local.extras.dust.' + a)
+        out[m[at + 1] | m[at + 2] << 8] = (m[at + 4], m[at + 5])
+    a, b = S('local.extras.splash.a'), S('local.extras.splash.b')
+    out[m[a + 1] | m[a + 2] << 8], out[m[b + 1] | m[b + 2] << 8] = (m[a + 4], m[a + 5]), (m[a + 4], m[b + 4])
+    return out
 
 
-def irq_vars(memory, registers):
-    """The addresses the game's interrupt routine changes: the original with and without interrupts."""
-    a, b, rng = machine(memory, registers), machine(memory, registers), random.Random(1)
-    go(a, (SHOWN,))
-    go(b, (SHOWN,), irq=lambda: rng.randrange(300, 3000))
-    return {i for i in range(0x4000, 0x10000) if a.memory[i] != b.memory[i]} | set(range(0x6560, 0x6590))
+def setup_test(patch, first):
+    """The shapes and the copies the set-up makes, against a fill of our own."""
+    c, m = Counter(), first
+    tpl, want = Template(patch, first), bytearray(first)
+    for a, (w, h) in pictures(m).items():
+        want[a:a + w * h] = filled(m[a:a + w * h], w)
+        c['shapes'] += 1
+    if bytes(tpl.pages[SHAPE6]) != bytes(want[0xC000:0xE000]):
+        c['set-up: shapes at C000!'] += 1
+    for page, src in ((INK7, m), (SHAPE7, want)):
+        got = tpl.pages[page]
+        if got[:0xB00] != bytes(src[0xE000:0xEB00]) or any(got[0xB00:0x1E00]):
+            c['set-up: page %d!' % page] += 1
+    if any(tpl.left[S('start.tail') - 0x4000:S('start.tail') - 0x4000 + 168]):
+        c['set-up: the start-up code is still there!'] += 1
+    if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0}:
+        c['set-up: registers!'] += 1
+    return c
+
+
+def stage_test(tpl, memory, registers):
+    """A new stage: the rows' addresses in the copies, the registers kept."""
+    c, rng = Counter(stages=1), random.Random(3)
+    m = bytearray(memory)
+    m[ROWS:ROWS + 384] = bytes(rng.randrange(256) for _ in range(384))
+    p, n = next_from(tpl, memory, registers, rng)
+    p.memory[ROWS:ROWS + 384] = list(m[ROWS:ROWS + 384])
+    p.registers[24] = S('local.stage.call')
+    was = list(p.registers)
+    go(p, (S('local.stage.entry'),))
+    if any(bytes(n.pages[k][0x1E00:0x1F80]) != bytes(m[ROWS:ROWS + 384]) for k in (INK7, SHAPE7)):
+        c['stage: rows!'] += 1
+    if [p.registers[i] for i in range(12)] != was[:12] or p.registers[12] != was[12] - 2 or n.slots != {1: HOOK_PAGE, 6: 0, 7: 1} or n.nr[7] & 3:
+        c['stage: registers!'] += 1
+    if n.picture():
+        c['stage: sprites left!'] += 1
+    return c
+
+
+def full_test(tpl, memory, registers, what):
+    """A list that is full: the figures are drawn as the game draws them; a piece of scenery not noted covers nothing."""
+    c = Counter({'lists full': 1})
+    o = machine(memory, registers)
+    plots = Plots(o, tpl.first)
+    chance = []
+    plots.at[S('local.chance')] = lambda: chance.append(o.registers[15])
+    go(o, (SHOWN,), plots.at)
+    p, n = next_from(tpl, memory, registers)
+    sym, m, draw = tpl.patch.syms, p.memory, iter(chance)
+    m[sym['v_fresh']] = 0
+    if what == 'tiles':
+        m[sym['n_tile']] = MAXTILE
+    elif what == 'store':
+        end = sym['STORE_END'] - 3
+        m[sym['v_store']:sym['v_store'] + 2] = [end & 255, end >> 8]
+    else:
+        m[sym['n_scn']] = 32
+        for i in range(32):
+            m[sym['scns'] + sym['SCN'] * i] = 255                   # farther than anything
+        plots.scenery = []
+    go(p, (SHOWN,), {S('local.chance'): lambda: p.registers.__setitem__(15, next(draw, 0))})
+    if what == 'scenery':
+        if n.picture() != plots.picture():
+            c['full scenery list: sprites!'] += 1
+    elif n.picture() or p.memory[BUFFER:ROWS] != o.memory[BUFFER:ROWS] or p.memory[0x4000:0x5800] != o.memory[0x4000:0x5800]:
+        c['full %s: not as the original draws it!' % what] += 1
+    if any(o.registers[i] != p.registers[i] for i in CMP):
+        c['full %s: registers!' % what] += 1
+    return c
+
+
+def beeper_test(tpl, memory, registers, seed):
+    """Interrupts at any instruction, far more often than they come: the picture the same, the game's sound loop at the game's speed."""
+    rng = random.Random(seed)
+    r = list(registers)
+    r[26] = 1
+    return update(tpl, memory, r, seed, irq=lambda: rng.randrange(20, 900), over=False)
+
+
+def unit_tests(patch, first, states, say=None):
+    c = Counter()
+    c.update(setup_test(patch, first))
+    tpl, off = Template(patch, first), Template(Patch(('Original colours',)), first)
+    if any(off.palette.get(k * 16 + 1) for k in range(4)):
+        c['original colours: not black!'] += 1
+    for i, (memory, registers) in enumerate(states):
+        c.update(stage_test(tpl, memory, registers))
+        for what in ('tiles', 'store', 'scenery'):
+            c.update(full_test(tpl, memory, registers, what))
+        x = beeper_test(tpl, memory, registers, i)
+        c.update({k.replace('update:', 'interrupts:'): v for k, v in x.items() if k.endswith('!') or k == 'with interrupts'})
+        x = update(off, memory, registers, i, colour=False)
+        c.update({k.replace('update:', 'original colours:'): v for k, v in x.items() if k.endswith('!')})
+        c['original colours'] += 1
+        c.update(in_a_row(tpl, memory, registers, 6)[0])
+    return c
+
+
+def negative_patches(patch=None):
+    """{fault: patch with it}: what the check must not pass."""
+    out = {}
+
+    def fault(name, at, was, now):
+        q = Patch()
+        a = q.syms[at] - 0x2000 if isinstance(at, str) else at - 0x2000
+        a = q.code.index(bytes(was), a)
+        q.code[a:a + len(was)] = bytes(now)
+        out[name] = q
+    fault('nothing covers a figure', 'cover', [0x3A], [0xC9])
+    fault('the nearest figure behind', 'sprites', [0xB9, 0x38], [0xB9, 0x30])
+    fault('no shapes', 'shape', [0xCB, 0xB8], [0xC9, 0x00])
+    fault('a register lost', 'h_show', [0xD9, 0xC5], [0x00, 0xC5])
+    fault('old sprites stay', 'commit', [0xED, 0x92, 0x34], [0xED, 0x92, 0x35])
+    fault('the copy left dirty', 'grab', [0xAF, 0x18], [0x00, 0x18])
+    fault('a text covers nothing', 'h_text', [0x32], [0x3A])
+    fault('scenery at a figure\'s distance covers it', 'cover', [0xB9, 0x30], [0xB9, 0x28])
+    fault('page left mapped', 'cover1', [0xED, 0x91, 0x57, 1], [0xED, 0x91, 0x57, INK7])
+    q = Patch()
+    q.sites = [x for x in q.sites if x[0] != S('local.irq.in') and x[0] != S('local.irq.out')]
+    out['the interrupt routine at 28 MHz'] = q
+    return out
+
+
+def negatives(first, states):
+    """-> {fault: what caught it, or None}"""
+    out = {}
+    for name, q in negative_patches().items():
+        hit = None
+        try:
+            tpl = Template(q, first)
+            for i, (memory, registers) in enumerate(states):
+                x = update(tpl, memory, registers, i)
+                if name.startswith('the interrupt'):
+                    x.update(beeper_test(tpl, memory, registers, i))
+                hit = next((k for k in x if k.endswith('!')), None)
+                if hit:
+                    break
+        except ValueError as e:
+            hit = str(e)
+        out[name] = hit
+    return out
 
 
 # ---- the whole recording

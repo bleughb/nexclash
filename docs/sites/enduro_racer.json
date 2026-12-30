@@ -34,6 +34,7 @@
   {"name": "local.text.a", "addr": "0xA91C", "bytes": "cd6c83214687", "note": "CALL 836C in an update, over the figures: EXTENDED PLAY; patched: CALL h_text"},
   {"name": "local.text.b", "addr": "0xA928", "bytes": "cd6c833a245e", "note": "the same: LAP TIME"},
   {"name": "local.chance", "addr": "0xADA6", "bytes": "ed5fe60c", "note": "LD A,R / AND 12: which way a fall goes, the only read of R"},
+  {"name": "local.irq.sound", "addr": "0x687F", "bytes": "d3fe5f7e2ce6", "note": "OUT (FE),A in the interrupt routine: the loop that makes the engine noise by its own length"},
   {"name": "gfx.table", "addr": "0x917E", "bytes": "05bc039bdc2e85ded62f049ad4b0038bd2b886eece", "note": "riders and vehicles: 7 sizes of 21 bytes: distance, then 5 pictures of rows, bytes, address"},
   {"name": "local.player.table", "addr": "0x9127", "bytes": "063a03eddb0a0188c9", "note": "the player: 10 pictures of 9 bytes: +1 rows, +2 bytes, +3 address, +5 the wheel that turns"},
   {"name": "local.var.stack", "kind": "value", "value": "0x7C38", "note": "word: SP kept by the plotter and the copier"},
