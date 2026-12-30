@@ -43,7 +43,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - Masks: the game's own; gaps between arms and legs stay open as in the original.
 - Player colour: chosen ink 6, bright 0: owner, 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"; tan is Next (6,4,3 of 7), ink 6 only the nearest Spectrum name. The original draws every wrestler alike, white (0x47) with black lines: none has a colour of his own.
 - Colours kept: #DB926D, #6D4924, #92B6DB, #494992: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
-- Figure colours: player tan with a brown shade, opponent pale blue with a dark blue shade; the black drawn inside a wrestler takes the shade, so trunks and
+- Figure colours: by type: both sides use the same pictures (91 are shared by all), the player is always tan with a brown shade, the opponent always pale blue with a dark blue shade; the black drawn inside a wrestler takes the shade, so trunks and
   boots that are black in the original are dark blue. One colour a wrestler, taken from the bank he is drawn from, never from the screen.
 - One picture with two bodies: a rare hold is drawn by the game as one picture of the player's set. Both bodies are tan there (14 passes in match 3).
 - Depth: draw order; ropes in front of or behind a wrestler as the game decides (depth 0x74).
@@ -57,7 +57,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - New feature: Opponents load from memory, no tape prompts
 - New feature: The wrestlers in colours of their own
 - New feature: NXC option: no figure outlines
-- Figure colours: by role, not by wrestler: the player tan (brown inside), the opponent pale blue (dark blue inside), outline black; the same wrestler's pictures can stand on either side.
+- Colours go by role, not by wrestler: the same wrestler's pictures can stand on either side; the outline is black.
 - Colours chosen: tan 6,4,3; brown 3,2,1; pale blue 4,5,6; dark blue 2,2,4; black (nine-bit, 0 to 7 each). The look sheet of five opponents was looked at.
 - Outline option: `No figure outlines` (NXC), off by default: the default keeps the game's own black ring.
 - Later parts: served: the tape's 50 blocks lie in the build's own pages and answer the loader's block routine 0xBBA0; checked through all five matches, the ending, a lost game and the next one, with each of the three wrestlers
@@ -85,6 +85,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - The 128K's own ROM 1 stands in the alternate ROM; the hooks lie in its keypad code, the start-up tail in its zeros at 0x3C98.
 
 ## For the look
+- Front scenery: the wrestler lying on the mat, frame 3569 near x 176 y 176: his own bare thigh, set dots in the original too; the mat behind it is plain as well, so the two look alike. Nothing hides him there.
 - look_pictures (engine): the parts of the three wrestlers and five opponents, read from the tape beside the start state (or in the reference folder), name the
   game's own shape and black inside, so that they are not taken for filled gaps.
 
