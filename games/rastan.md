@@ -8,8 +8,8 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 
 ## New features
 - New feature: All twelve parts in memory, no tape prompts
-- New feature: Figures in the arcade's colours, round by round
-- New feature: The title's hero and GAME OVER in colour too
+- New feature: Enhanced colours: figures in the arcade's, by round
+- New feature: Enhanced colours: the title's hero, GAME OVER too
 - New feature: A pad works from the title on, its second button jumps
 
 ## Next session
@@ -75,7 +75,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Blitter evaluation: not used because the hooks have tens of thousands of T to spare in every update at 28 MHz without it, and need no second path for older cores.
 
 ## Approved defaults
-- Pace: the original's. Colours: on, with the original's drawing, untouched, as the other choice of the menu's line.
+- Pace: the original's. Everything optional is off at the start (the owner, 2026-12-30): the game comes with the original's own drawing, untouched; "Enhanced colours" is a line of the menu.
 - Controls: the game's keys and its three modes; a pad (port 0x1F) always works beside them, from the title on: button 1 starts and strikes, button 2 jumps. G and H together are not a step down, so the menu in play opens.
 - Colours: the arcade's, by part (the owner, 2026-12-30). Version 1.0 had one colour a kind, chosen for contrast.
 - The menu between the parts stays: it is the game's own, and the controls can be changed there.
@@ -111,10 +111,10 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 
 ## Hardware checklist
 Build: the patch from the NexClash menu.
-1. The hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
+1. Everything untouched in the menu: the plain original, black figures, the title's hero grey. With Enhanced colours on: the hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
 2. The pace, the clicks and the tune as in the original.
 3. A part's end: the next part without a word about the tape; the same after GAME OVER.
-4. Enhanced colours off: black figures as in the original, the title's hero white.
+4. Enhanced colours off again: black figures as in the original, the title's hero grey.
 5. G+H in play, each line on and off; the game goes on where it was.
 6. The title's hero and his axe in colour; GAME OVER readable over the figures, and the figures fading out with the picture.
 7. A pad from the title on: start, all directions, strike, jump with the second button.
@@ -149,5 +149,5 @@ Build: the patch from the NexClash menu.
 ## Stage log
 - 2026-12-29: engine, checks, patch. Painting support; the builds without paint are the same bytes.
 - 2026-12-30: 1.1: the arcade's colours, by part. Type 0x0B is the horned fighter's sword: it has the weapon's colour now, not a boss's.
-- 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. Checked whole and stamped: twelve recordings, 38 of 38 planted faults caught.
+- 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. Checked whole and stamped: twelve recordings, 38 of 38 planted faults caught. "Enhanced colours" starts off (the owner: "default is no enhancements"); the builds are the same.
 - 2026-12-30: tools/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
