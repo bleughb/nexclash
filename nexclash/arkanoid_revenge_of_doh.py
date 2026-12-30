@@ -20,7 +20,7 @@ import json
 import os
 import zlib
 
-from . import enginekit, figoutline, hooklib, hwaddr, joystick, lookcheck, runchecks, scenerypaint, seethrough, sitetable
+from . import enginekit, figoutline, hooklib, hwaddr, joystick, lookcheck, runchecks, scenerypaint, seethrough, sitetable, spritecheck
 
 ENGINE = RECORD_NAME = 'arkanoid_revenge_of_doh'
 T = sitetable.load(ENGINE)
@@ -645,7 +645,7 @@ class Rig:
                 setattr(self.nm, k, copy.deepcopy(getattr(like.nm, k)))
             self.page[:] = like.page                    # (the set-up writes the balls' patterns into it)
         self.psite = {a + k: b for a, old, new in patch.sites for k, b in enumerate(new)}
-        self.model, self.worn, self.own = Model(), set(), lookcheck.Own()
+        self.model, self.worn, self.own, self.passes = Model(), set(), lookcheck.Own(), spritecheck.Passes()
 
     def run(self, get, regs, pc, stops, sp, speed=None, at=None, line=None):
         from . import simpool
@@ -921,15 +921,22 @@ def look(rig, oview, mem, c, frame=0):
     masks = {i: {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for u, v in art.mask[k]
                  if 0 <= x + u < 256 and 0 <= y + v < 192} for i in want}
     later = {(x + u, y + v) for x, y in rig.model.burst for u in range(24) for v in range(19)}     # not-address: a burst's box
+    real = rig.shown()                                # the Next's own sprites, not the model's
+    lit, have = [], []
     for i in sorted(want, reverse=True):
         area = masks[i]
         if rig.model.face and i < FIRST['capsule']:
             area = {q for q in area if not (FACE[0] <= q[0] < FACE[1] and FACE[2] <= q[1] < FACE[3])}
         rig.own.add(frame, art.info[want[i][0]][0], ink & area, o & area, area, covered=later)
+        if o & area - later:                            # the original shows some of it: a sprite of its sixteen must stand there
+            lit.append(i)
+            pal = 16 * (1 if FIRST['bat_trail'] <= i < FIRST['bat'] else FIGURES.index(art.info[want[i][0]][0]))
+            have += [i] if any(q in real and real[q] & 0xF0 == pal for q in area) else []
         ring = {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for (u, v), n in art.val[k].items() if n == RING}
         c['figure dots under the outline of a figure in front'] += len((ring & ringed - later) & o & set().union(*(
             masks[j] for j in want if j < i)))
         later |= masks[i] | ring & ringed
+    rig.passes.add(frame, lit, have)
     for i in sorted(want):
         for k, x, y in places(rig.patch, i, want[i]):
             here = {(x + u, y + v) for u, v in art.mask[k]}
@@ -1171,6 +1178,9 @@ def _verify_rec(patch, r, quick, say, first):
     say('Look      : %s' % lookcheck.own(runchecks.RUN, own, source='screen'))
     if own.wrong or not own.figures:
         fails['a figure is not drawn as the original draws it'] = 1
+    say('Shown     : %s' % spritecheck.report(runchecks.RUN, verify.last.passes))
+    if verify.last.passes.without or not verify.last.passes.figures:
+        fails['figures without a sprite'] = verify.last.passes.without
     for k in ALWAYS:
         if not c['seen ' + k]:
             fails['no %s event in the window' % k] = 1
