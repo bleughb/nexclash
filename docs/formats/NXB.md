@@ -74,6 +74,24 @@ palette layout, its `fits`), five strips of 32 lines (8,192 bytes, Layer 2 row a
 The lengths add up to the entry, less 10. The recipe's export is an indexed PNG 256 x 160 shown in the patch's
 palette (`params.palette`, a bank span; `params.fill`, the number an empty strip holds); only the numbers are read back.
 
+### `nxc.bomb-jack-painted-zx0@1`
+
+Everything "Painted scenery" of Bomb Jack shows, 11 entries. Colours are two bytes each, as NEXTREG 0x44 takes them (bit 7 of the second:
+in front of the sprites); lengths are u16 little-endian; every stream is ZX0 (v2, standard) and unpacks to exactly 8,192 bytes; streams
+stand one after another, their lengths add up to the entry less its head. Layer 2 is 256 x 192: 0 to 79 the place or the page, 80 to 145
+the fixed colours, 190 to 222 the panel, 255 see-through; columns 0 to 207 are the window, 208 to 255 the panel.
+
+| Kind, number | Head | Streams |
+|---|---|---|
+| 0, 0 to 4: a place | 180 bytes: colours 0 to 79, the platforms' four in this place, six lengths | six: 256 x 192, 32 lines a page; 255 in the panel's columns |
+| 1, 0 menu, 1 high scores, 2 name entry, 3 bonus | as a place; the platforms' four are 0 | as a place |
+| 2, 0: panel, letters, platforms | 218 bytes: colours 80 to 145, colours 190 to 222, ten lengths | ten: the six pages of a 256 x 192 picture with the panel, 255 in the window; four pages of parts |
+| 3, 0: the figures | 939 bytes: 256 sprite colours, the hooks' table of 98 blocks (4 bytes: left pattern, its column, right pattern or 255, palette offset), 15 platform patterns, 4 score labels as blocks, two lengths | two: 128 patterns of 4 bits |
+
+The pages of parts: three alphabets (yellow, ice blue, pink) of 96 glyphs of 64 bytes for the codes 32 to 127; behind the first the
+digits of both players and the panel without them, behind the second a life of each player and the panel without them; the fourth
+has GAME OVER, 128 x 40, 15 platform tiles of 8 x 6 and the players' names, 46 x 8, plain and lit. asm/bomb_jack_shared.asm has the places.
+
 ## The patch's side
 
 The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
@@ -156,6 +174,15 @@ entry is room n's picture (kind 0, the game's own room number, 1 to 127), in the
 16K each (what the two buffers hold). `fits` is `rooms.` and the CRC-32 of the set-up's painted palette (pal9): a pack
 painted for another palette layout is another pack. The game reads a room's entry as William walks in; a room the
 pack lacks, or one that fails its CRC, shows the game's own tiles.
+
+### Bomb Jack
+
+The reader's page is page 26 (bank 13's lower half), the drawing page 27, the reader's buffer pages 60 to 67, Layer 2 pages 48 to 53, the
+picture on show without its texts 54 to 59, the parts 68 to 71. INF1 `nxb=bomb-jack-1986 bombjack.places.1 1 13:1024` (Painted scenery is
+choice 1). The start-up reads the whole pack once and closes the file: the nine pictures stay packed in pages 72 to 89, two each, and
+are unpacked from there at a level's start or when a page comes up; nothing is read from the card after the start. All pages are below
+90, so a 1MB Next holds them. An entry that cannot be read leaves its part the game's own: a place or a page: the game's picture in the
+painted panel's window, the figures over it; the figures: those of the clash fix; the parts: no painting at all.
 
 ## Recipes
 
