@@ -11,6 +11,18 @@
    "note": "DI / LD SP,DB00 / LD A,DF / LD I,A: the first instruction after the tape"
   },
   {
+   "name": "local.start.tune",
+   "addr": "0xED24",
+   "bytes": "cd5ee1d978c30c",
+   "note": "the start menu's loop: CALL the title tune, every look at the keys; patched: CALL f_pad. The buffer takes this memory in play"
+  },
+  {
+   "name": "local.start.go",
+   "addr": "0xED55",
+   "bytes": "3afffe872814",
+   "note": "0 pressed: the controls chosen by the byte at local.start.choice"
+  },
+  {
    "name": "main.loop",
    "addr": "0x81FE",
    "bytes": "2a0a80225d46cd4f",
@@ -143,6 +155,18 @@
    "kind": "value",
    "value": "0xE8F0",
    "note": "four bars of four bytes: change, level, screen place"
+  },
+  {
+   "name": "local.start.choice",
+   "kind": "value",
+   "value": "0xFEFF",
+   "note": "the start menu's line, 0 to 3; 2 is Kempston"
+  },
+  {
+   "name": "local.title.tune",
+   "kind": "value",
+   "value": "0xE15E",
+   "note": "the title tune's step"
   }
  ]
 }

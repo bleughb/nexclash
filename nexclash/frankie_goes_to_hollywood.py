@@ -24,6 +24,7 @@ START, STACK = S('start.entry'), 0x5FFE                  # not-address: the tape
 FIGURE, REST, COPY, COPY_REST, ISR = S('plotter.entry'), S('local.plot.rest'), S('local.copy.entry'), S('local.copy.rest'), S('isr.entry')
 ENDS = tuple(S('local.plot.end') + n for n in (0x0B, 0x10, 0x15))      # not-address: the three returns of the plotters' common end
 HERO, CAT, LOWER = S('local.pictures.hero'), S('local.pictures.cat'), S('local.hero.lower')
+TUNE, GO, CHOICE = S('local.start.tune'), S('local.start.go'), S('local.start.choice')
 LAST, OPEN, RECT, FRAME = S('local.dirty.last'), S('local.window.open'), S('local.window.rect'), S('local.window.frame')
 TAIL_ADDR = 0x5A80                      # not-address: the screen's last colour rows, which the game clears before it reads any of the screen
 HOOK_PAGE, HOOK_BANK, STORE_BANKS = 22, 11, (11, 12)     # not-address: the hooks' page and the finished patterns' (23 to 25)
@@ -55,7 +56,7 @@ class Patch(object):
         self.code, self.stub_extra, self.setup_call = bytearray.fromhex(hooks['hooks']), bytes.fromhex(hooks['setup']), y['setup']
         self.code[y['v_solid'] - y['hooks_org']] = int(edge)
         self.slot1 = (HOOK_PAGE, y['regblock'])
-        self.sites = [(FIGURE, 3, y['f_fig']), (COPY, 3, y['f_copy']), (ISR, 3, y['i_wrap'])]
+        self.sites = [(FIGURE, 3, y['f_fig'], 0xC3), (COPY, 3, y['f_copy'], 0xC3), (ISR, 3, y['i_wrap'], 0xC3), (TUNE, 3, y['f_pad'], 0xCD)]      # JP, or CALL
 
     @property
     def extra_banks(self):
@@ -64,10 +65,10 @@ class Patch(object):
     def apply(self, snap):
         if not is_frankie_goes_to_hollywood(snap):
             raise ValueError('not this release of the game')
-        for a, n, to in self.sites:
+        for a, n, to, op in self.sites:
             bank = {1: 5, 2: 2, 3: 0}[a // hwaddr.BANK_SIZE]
             page = bytearray(snap.banks[bank])
-            page[a % hwaddr.BANK_SIZE:a % hwaddr.BANK_SIZE + n] = bytes([0xC3, to & 255, to >> 8])
+            page[a % hwaddr.BANK_SIZE:a % hwaddr.BANK_SIZE + n] = bytes([op, to & 255, to >> 8])
             snap.banks[bank] = bytes(page)
 
 
@@ -160,6 +161,11 @@ class Next(hooklib.NextModel):
         self.pages, self.low = {p: [0] * 0x2000 for p in STORE_PAGES}, 0xFF
         self.rom = [0] * 0x2000
         hooklib.NextModel.__init__(self, sim, **k)
+
+    pad = 0xFF
+
+    def read_port(self, regs, port):
+        return self.pad if port & 0xFF == 0x1F else hooklib.NextModel.read_port(self, regs, port)
 
     def nextreg(self, reg, v):
         if reg == 0x50 and v != self.low:
@@ -269,8 +275,9 @@ class Checker(object):
         their picture has to be the one the game's own data asks for, and each of its dots lit in the game's buffer."""
         m, peek = self.m, ram.__getitem__
         m[0x4000:0x10000] = list(ram[0x4000:])
-        for a, n, to in self.patch.sites:
-            m[a:a + n] = [0xC3, to & 255, to >> 8]
+        for a, n, to, op in self.patch.sites:
+            if a != TUNE:                       # in play the buffer is there
+                m[a:a + n] = [op, to & 255, to >> 8]
         view = bytearray(ram)
         figs = []
         for regs, stack, *_ in calls:
@@ -478,6 +485,14 @@ def unit_tests(patch, ram, enough=None):
         if [chk.R[i] for i in (2, 3, 4, 5, 16, 18, 19, 20, 21, 22, 23)] != [r[i] for i in (2, 3, 4, 5, 16, 18, 19, 20, 21, 22, 23)] or chk.R[SP] != sp + 2 \
                 or (chk.R[6] << 8 | chk.R[7]) != rec + 1 or m[rec] != r[3]:
             chk.fail('the game cannot draw it itself')
+        chk.c['unit cases'] += 1
+    # the start menu: the pad's FIRE alone starts with Kempston, anything else goes on round the loop
+    m[S('local.title.tune')], sp = 0xC9, 0xDAF0  # not-address: RET in the tune's place, any stack
+    for pad in (0xFF, 0, 1, 2, 4, 8, 0x11, 0x18, 0x20, 0x10):                   # not-address: what the port gives
+        m[CHOICE], m[sp], m[sp + 1], chk.nm.pad = 0, (TUNE + 3) & 255, (TUNE + 3) >> 8, pad
+        chk.run(y_['f_pad'], sp, GO if pad == 0x10 else TUNE + 3)
+        if m[CHOICE] != (2 if pad == 0x10 else 0) or chk.R[SP] != sp + 2:
+            chk.fail('the pad at the start menu', pad)
         chk.c['unit cases'] += 1
     # no place left for finished patterns: the last one is used again, and what it held is made again when it is wanted; interrupts off all through
     chk.fresh()

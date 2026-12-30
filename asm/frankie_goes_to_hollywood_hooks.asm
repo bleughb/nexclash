@@ -96,6 +96,18 @@ regblock: DS 32                                 ; the start registers, written b
         DS 96
 stack_top:
 
+; ================= the start menu, with a pad =================
+; CALL in its loop. FIRE alone picks Kempston and starts, as 3 and then 0 do. No pad reads as FF: every direction at once, so not that.
+f_pad:  call SITE_LOCAL_TITLE_TUNE
+        in a,(0x1F)
+        and 0x1F
+        cp 0x10
+        ret nz
+        pop af                                  ; not back into the loop
+        ld a,2
+        ld (SITE_LOCAL_START_CHOICE),a
+        jp SITE_LOCAL_START_GO
+
 ; ================= the interrupt =================
 ; JP at the handler's first three bytes (PUSH AF / PUSH BC / PUSH DE)
 i_wrap: push af
