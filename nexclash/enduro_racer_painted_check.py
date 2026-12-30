@@ -484,6 +484,7 @@ def update(tpl, memory, registers, seed=0, irq=None, original=None, line=None):
         c[k] += v
     c['pictures'] += len(plots.objects)
     c['letters over the view'] += len(plots.texts)
+    c['pictures turned'] += sum(o[4] for o in plots.objects)
     c['marks'] += len(plots.marks)
     return c
 
@@ -724,7 +725,7 @@ def _slice(work):
         except (ValueError, er.low_z80n().Z80NError) as e:
             c = Counter({'%s!' % e: 1})
         out.update(c)
-        letters.append(c['letters over the view'])
+        letters.append((c['letters over the view'], c['pictures turned']))
         where += [(frame, k) for k in c if k.endswith('!')]
     return out, lates, where, letters
 
@@ -746,8 +747,8 @@ def verify(patch, rzx_path, stop=None, collect=0, each=1, part=(0, 1)):
     lates.sort()
     if lates:
         count['late, median'], count['late, least'], count['late, most'] = lates[len(lates) // 2], lates[0], lates[-1]
-    # for the unit tests and the planted faults: some of all, and the two with the most letters over the view
-    order = [i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)] + sorted(range(len(seen)), key=lambda i: -seen[i])[:2]
+    # for the unit tests and the planted faults: some of all, the two with the most letters over the view and with the most turned pictures
+    order = [i * (len(states) - 1) // max(1, collect - 1) for i in range(collect)] + [i for k in (0, 1) for i in sorted(range(len(seen)), key=lambda i: -seen[i][k])[:2]]
     return count, examples, first, [states[i][1:] for i in dict.fromkeys(order)] if states else []
 
 
