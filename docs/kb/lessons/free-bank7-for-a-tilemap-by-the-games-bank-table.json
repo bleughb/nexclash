@@ -1,0 +1,33 @@
+{
+ "id": "lesson.free-bank7-for-a-tilemap-by-the-games-bank-table",
+ "kind": "method",
+ "claim": "A tilemap over the ULA can tint single dots of a 128K game. It fits only in bank 5 or the first 8K of bank 7: move bank 7's packed data to a bank the game never pages by one byte in its bank table, and in the table's source copy.",
+ "limit": "Bank 7 is never shown, its data is read through a table. Map the page into slot 0 only while the game itself holds interrupts off: a 7FFD write puts the ROM back. Seen in the simulator only.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-30: map pack of bank 7 sent to bank 6 by one byte; 15 zones and 3 pack swaps by the game's own keys as the original; 784 copies with 1.3 million trail dots on their dots, pace 0.9998.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "tilemap",
+  "bank 7",
+  "128K",
+  "map pack",
+  "trail",
+  "bank table"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
