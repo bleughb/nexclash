@@ -1,0 +1,30 @@
+{
+ "game": "mag_the_magician",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-30",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "games/GAME.md still holds template text"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "notes form: docs/kb/lessons/screen-reading-loop-breaks-lock-step.json"
+  }
+ ]
+}
