@@ -196,7 +196,7 @@ read:   ld hl,(G_FRAC)
         jr nz,.see
         or (ix+17)
         jr nz,.none
-.see:
+.see:   ld a,(ix+1)
         ld hl,(s1_p)
         add a,h
         ld h,a

@@ -32,6 +32,9 @@ S_LEN   EQU w_at - s0_p
         S_ s0_hop, 6                            ; how high a hit car is off the road
         S_ s1_hop, 6
         S_ s1_place, 6                          ; where the cars are across, between the states
+        S_ v_hop, 6                             ; and how high
+        B_ v_up                                 ; the player's car
+        B_ d_same                               ; this car was there in the state before
 ; ---- the view being built
         B_ v_f                                  ; the time between the states, 256ths
         B_ v_full                               ; 1: S1 itself

@@ -72,11 +72,20 @@ things: ld a,(v_pack)
         ld a,16
         add hl,a
         djnz .tu
-.car0:  ld hl,(S_CAR)
+.car0:  ld a,(s0_up)
+        ld l,a
+        ld h,0
+        ld a,(s1_up)
+        ld e,a
+        ld d,h
+        call lerp
+        ld a,l
+        ld (v_up),a
+        ld hl,(S_CAR)
         ld a,h
         ld h,0
         ld (d_x),hl
-        ld hl,s1_up
+        ld hl,v_up
         sub (hl)
         ld (d_feet),a
         ld a,(s1_look)
@@ -87,7 +96,7 @@ things: ld a,(v_pack)
         ld a,c
         and 15
         call draw.size
-        ld a,(s1_up)
+        ld a,(v_up)
         cp 3
         jr c,.rows
         ld hl,(S_CAR)                           ; in the air: its shadow stays below
@@ -481,9 +490,9 @@ car:    inc hl
         sub s1_cars & 255                       ; not-address
         rrca
         rrca
-        add a,s1_hop & 255                      ; not-address
+        add a,v_hop & 255                       ; not-address
         ld l,a
-        ld h,s1_hop >> 8
+        ld h,v_hop >> 8
         ld a,(d_feet)
         sub (hl)
         ld (d_feet),a
@@ -584,13 +593,16 @@ order:  ld hl,d_order
         ld a,(hl)
         ld (d_type),a
         or a
-        jr z,.no
+        jp z,.no
         ld a,l
         sub s1_cars - s0_cars
         ld l,a
         ld b,(hl)
+        xor a
+        ld (d_same),a
         ld a,(d_type)
-        cp b
+        xor b
+        and 0x7F                                ; the other side of the same picture is the same thing
         jr nz,.new                              ; it was not there before
         dec l
         ld b,(hl)                               ; and where across
@@ -620,6 +632,8 @@ order:  ld hl,d_order
         call lerp
         pop de
         ld c,l
+        ld a,1
+        ld (d_same),a
 .new:   ld a,(d_xr)
         ld l,a
         ld h,s1_place >> 8
@@ -629,6 +643,28 @@ order:  ld hl,d_order
         add a,s1_place & 255                    ; not-address
         ld l,a
         ld (hl),c
+        push de
+        sub s1_place - s1_hop                   ; its height
+        ld l,a
+        ld e,(hl)
+        ld a,(d_same)
+        or a
+        jr z,.hop
+        push hl
+        ld a,l
+        sub s1_hop - s0_hop
+        ld l,a
+        ld l,(hl)
+        ld h,0
+        ld d,h
+        call lerp
+        ld e,l
+        pop hl
+.hop:   ld a,l
+        add a,v_hop - s1_hop
+        ld l,a
+        ld (hl),e
+        pop de
         ex de,hl
         ld de,(v_p)
         or a
@@ -646,7 +682,7 @@ order:  ld hl,d_order
         inc b
         ld a,b
         cp 6
-        jr nz,.car
+        jp nz,.car
         ret
 .insert: ld a,h
         or a
