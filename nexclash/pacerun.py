@@ -63,6 +63,14 @@ class Refused(ValueError):
     pass
 
 
+class BadKey(ValueError):
+    """A held key that cannot be read (held_keys)."""
+
+
+TAP_FORM = 'KEY/DOWN:EVERY, e.g. P/6:90 = 6 frames down in every 90'
+TAPPED = re.compile(r'^([^/]+)/(\d+):(\d+)$')
+
+
 def _read_tables():
     """Memory reads (opcode fetches, operands, data) of each instruction without a prefix, and of each ED one (both ED fetches in)."""
     main = [1] * 256
@@ -128,9 +136,47 @@ def addr(text):
 def held_keys(keys):
     """The one reader of held keys (the notes' `Pace keys`, --keys), for the dry run, the pace, the divergence check, the look and
     the emulator meter: 'K:LEFT, K:UP' or a list -> ['K:LEFT', 'K:UP'], spaces and case aside. None or no key at all -> None:
-    the caller then holds KEYS (default_held)."""
+    the caller then holds KEYS (default_held). A key may be tapped instead of held (TAP_FORM; tap()); BadKey for a tap
+    that cannot be read, for a key given twice and tapped, or for one whose opposite direction is held too."""
     ks = [k.strip().upper() for k in (keys.split(',') if isinstance(keys, str) else keys or ()) if k.strip()]
+    if any('/' in k for k in ks):
+        names = [tap(k)[0] if '/' in k else k for k in ks]
+        for k in ks:
+            if '/' not in k:
+                continue
+            key = tap(k)[0]
+            other = [o for x, y in OPPOSED for a, o in ((x, y), (y, x)) if a == key and o in names]
+            if other or names.count(key) > 1:
+                raise BadKey('tapped key %s: %s is in the held keys too; give it once, without its opposite (%s)' % (
+                    k, other[0] if other else key, TAP_FORM))
     return ks or None
+
+
+def tap(token):
+    """'P/6:90' -> ('P', 6, 90): down the first 6 frames of every 90, counted from the frame the held keys begin."""
+    m = TAPPED.match(token)
+    if m:
+        key, down, every = m.group(1).strip(), int(m.group(2)), int(m.group(3))
+        try:
+            key_ports([key])
+        except Refused:
+            pass
+        else:
+            if 0 < down < every:
+                return key, down, every
+    raise BadKey('tapped key %r: write %s (a known key, DOWN at least 1 and less than EVERY)' % (token, TAP_FORM))
+
+
+def tapped(keys, t):
+    """The keys down t frames after the held keys began: plain ones, and tapped ones in their DOWN frames."""
+    if not any('/' in k for k in keys):
+        return keys
+    out = []
+    for k in keys:
+        key, down, every = tap(k) if '/' in k else (k, 1, 1)
+        if t % every < down:
+            out.append(key)
+    return out
 
 
 def default_held(keys):
@@ -232,6 +278,8 @@ def key_ports(keys):
     low, k = collections.Counter(), 0
     for key in keys:
         key = 'CAPS' if key == 'SHIFT' else key
+        if '/' in key:
+            raise Refused('%r is a tapped key: this run holds its keys all the time and cannot tap (give it without /)' % key)
         if key in KEMPSTON:
             k |= KEMPSTON[key]
             continue
@@ -297,15 +345,23 @@ def snapshot_of(z80):
 
 
 class Paging128:
-    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) for run()'s Ports."""
+    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) and its sound chip's registers,
+    which read back (0xFFFD; snap: the snapshot's own), for run()'s Ports. A game may keep a mark there (Tai-Pan:
+    register 15 holds 0xE5, anything else restarts the machine)."""
 
-    def __init__(self, mem, value):
+    def __init__(self, mem, value, snap=None):
         self.mem, self.value = mem, value
+        self.sel = getattr(snap, 'outfffd', 0) or 0
+        self.ay = list(getattr(snap, 'ay', None) or [0] * 16)
 
     def read_port(self, regs, port):
-        return 0xFF
+        return self.ay[self.sel] if port & 0xC002 == 0xC000 and self.sel < 16 else 0xFF
 
     def write_port(self, regs, port, value, *x):
+        if port & 0xC002 == 0xC000:
+            self.sel = value
+        elif port & 0xC002 == 0x8000 and self.sel < 16:
+            self.ay[self.sel] = value
         if port & 0x8002 == 0 and not self.value & 0x20:
             self.mem.out7ffd(value)
             self.value = value
@@ -323,7 +379,7 @@ def original_sim(z80, allow128=False, contended=False):
             raise Refused('%s: a 128K snapshot; the pace ratio comes from the emulator meter (the 128K frame and contention '
                           'are not modelled here)' % os.path.basename(str(z80)))
         sim = from_snapshot(Simulator, snap)
-        sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
+        sim.set_tracer(Paging128(sim.memory, snap.out7ffd, snap))
         return sim, snap
     if contended:
         from .sk import contended_simulator
@@ -414,10 +470,14 @@ def rom_writes_text(got):
 
 def schedule(start, keys, warm):
     """start: '5-9:SPACE; 40-44:ENTER' (simrun.parse_keys: 0-based frames, inclusive); keys: held from frame `warm` on.
+    A tapped key (tap()) is down in its frames only, counted from `warm`.
     -> [(first, last or None, keys)]"""
     from .simrun import parse_keys
     out = [(a, b, sorted(k)) for a, b, k in parse_keys(start)]
     held = held_keys(keys)
+    for key, down, every in [tap(k) for k in held or () if '/' in k]:       # a tapped key: its own rows, over the plain ones
+        out += [(warm + i * every, warm + i * every + down - 1, [key]) for i in range((LEAD_CAP + 4 * FRAMES) // every)]
+    held = [k for k in held or () if '/' not in k]
     if held:
         sets = turns(held)
         last = warm
@@ -1032,10 +1092,12 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         text = start_keys(start)
         parsed = parse_keys(text)
         held = default_held(keys) if keys is None else held_keys(keys) or []
-        key_ports(held)
-        from .jnext import jnext_key                     # A224: what the emulator meter cannot press is refused here too
-        for k in sorted({k for _, _, ks in parsed for k in ks} | set(held)):
+        names = [tap(k)[0] if '/' in k else k for k in held]
+        key_ports(names)
+        from .jnext import jnext_key, tap_check          # A224: what the emulator meter cannot press is refused here too
+        for k in sorted({k for _, _, ks in parsed for k in ks} | set(names)):
             jnext_key(k)
+        tap_check(held)
     except ValueError as e:                              # Refused too: an unknown key name
         return ['the keys: %s' % e], lines
     after = max([(b if b is not None else a) + 1 for a, b, _ in parsed] or [0])
@@ -1086,6 +1148,8 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
 
     def judge(who, counts, first, mark):
         n, late = counts.get(p, 0), counts.get(p, 0) - mark.get(p, 0)
+        hint = ('. A key the game wants let go and pressed again: tap it (%s)' % TAP_FORM
+                if who == 'original' and n and not late and held and not any('/' in k for k in held) else '')
         want = max(1, (frames - max(0, first.get(p, after) - after)) // DRY_EVERY)
         lines.append('  %-9s %4d passes of 0x%04X (want %d or more from the first), first at frame %s, %d in the last quarter' % (
             who + ':', n, p, want, first.get(p, '-'), late))
@@ -1094,10 +1158,10 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
                     'Fix `- Pace start:` (keys that leave the title and any screens after it) or `- Pace pass:`' % (who, p, where)]
         if n < want:
             return ['%s: 0x%04X ran only %d times %s (want %d: once every %d frames from its first pass): it is not the main '
-                    'loop, or the game waits on a screen the keys do not leave' % (who, p, n, where, want, DRY_EVERY)]
+                    'loop, or the game waits on a screen the keys do not leave' % (who, p, n, where, want, DRY_EVERY) + hint]
         if not late:
             return ['%s: 0x%04X stopped running before the last quarter: the game left play (game over, a screen waiting for '
-                    'a key); change `- Pace start:` / `- Pace keys:`' % (who, p)]
+                    'a key); change `- Pace start:` / `- Pace keys:`' % (who, p) + hint]
         return []
     probs = []
     if osim is None:
@@ -1622,6 +1686,21 @@ def selfcheck():
     pg.write_port(None, 0x7FFD, 0x16)
     if (paged, m128[0xC000], pg.read_port(None, 0x7FFD)) != (3, 4, 0xFF):
         bad.append('pacerun: 128K paging: bank %d then %d after the lock' % (paged, m128[0xC000]))
+    # the sound chip's registers read back, the snapshot's own before any write, in the original and in the build's model
+    from types import SimpleNamespace
+    from .nextboot import NextPorts
+    pg = Paging128(m128, 0x10, SimpleNamespace(outfffd=15, ay=[0] * 15 + [0xE5]))
+    got = [pg.read_port(None, 0xFFFD)]
+    pg.write_port(None, 0xFFFD, 7)
+    pg.write_port(None, 0xBFFD, 0x38)
+    got.append(pg.read_port(None, 0xFFFD))
+    nx = NextPorts({'ports': {}, 'p7ffd': 0x20, 'sel': 0}, None)
+    got.append(nx.read_port(None, 0xFFFD))                            # nothing written yet: an empty port
+    nx.write_port(None, 0xFFFD, 15)
+    nx.write_port(None, 0xBFFD, 0xE5)
+    got.append(nx.read_port(None, 0xFFFD))
+    if got != [0xE5, 0x38, 0xFF, 0xE5]:
+        bad.append('pacerun: the sound chip does not read back: %s' % got)
     # the keyboard: a held key reads low only on its own half-row
     p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
     if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \
@@ -1634,6 +1713,7 @@ def selfcheck():
     if [held_keys(x) for x in ('K:LEFT, K:UP', 'k:left,K:UP ,', [' K:LEFT', 'K:UP'], '', ' , ', None, [])] != [want_] * 3 + [None] * 4 \
             or default_held('') != KEYS.split(',') or schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)[-1] != (20, None, want_):
         bad.append('pacerun: held keys: %r, %r' % (held_keys('K:LEFT, K:UP'), schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)))
+    bad += _tap_check()
     beam = Ports(None, [], lambda: bt[0], {'sel': 0x1F})
     got = []
     for bt in ([0], [63 * LINE_T], [64 * LINE_T], [(64 + 247) * LINE_T]):
@@ -1647,6 +1727,39 @@ def selfcheck():
     bad += _hook_page_check()
     bad += _read_waits_check()
     bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check() + _lost_check()
+    return bad
+
+
+def _tap_check():
+    """Tapped keys: the frames they are down in, with plain and opposite keys; bad forms refused with the right one; plain
+    keys give the schedules they always gave."""
+    from .simrun import held_at
+    bad = []
+    rows = [(a, b, set(k)) for a, b, k in schedule('5-9:0', ['SPACE', 'p/6:90'], 20)]
+    got = [''.join(sorted(held_at(rows, f))) for f in (19, 20, 25, 26, 109, 110, 115, 116, 20 + 90 * 100)]
+    if got != ['', 'PSPACE', 'PSPACE', 'SPACE', 'SPACE', 'PSPACE', 'PSPACE', 'SPACE', 'PSPACE']:
+        bad.append('pacerun: tapped key frames: %r' % got)
+    rows = [(a, b, set(k)) for a, b, k in schedule('', ['O', 'P', 'M/2:5'], 0)]
+    got = [''.join(sorted(held_at(rows, f))) for f in (0, 2, 5, TURN, TURN + 2)]
+    if got != ['MO', 'O', 'MO', 'MP', 'P']:
+        bad.append('pacerun: a tapped key beside opposite keys: %r' % got)
+    if tapped(['A', 'K:FIRE/1:3'], 0) != ['A', 'K:FIRE'] or tapped(['A', 'K:FIRE/1:3'], 1) != ['A']:
+        bad.append('pacerun: tapped(): %r' % tapped(['A', 'K:FIRE/1:3'], 1))
+    if schedule('5-9:0', ['SPACE', 'K:UP'], 20) != [(5, 9, ['0']), (20, None, ['SPACE', 'K:UP'])] \
+            or len(schedule('', ['O', 'P'], 0)) != (LEAD_CAP + 4 * FRAMES) // TURN + 1 or schedule('', [], 0) != []:
+        bad.append('pacerun: plain keys no longer give the schedule they gave')
+    for x in ('P/0:90', 'P/90:90', 'P/91:90', 'NOPE/6:90', 'P/6', 'P/:9', '/6:90', 'P,P/6:90', 'O,P/6:90', 'P/6:90,P/2:9'):
+        try:
+            held_keys(x)
+            bad.append('pacerun: tapped key %r was taken' % x)
+        except BadKey as e:
+            if TAP_FORM not in str(e):
+                bad.append('pacerun: tapped key %r: the message shows no form: %s' % (x, e))
+    try:
+        key_ports(['P/6:90'])
+        bad.append('pacerun: a tapped key was held')
+    except Refused:
+        pass
     return bad
 
 
@@ -1897,7 +2010,7 @@ def main(argv=None):
     ap.add_argument('--profile', help='docs/profiles/<slug>.json: hook names')
     ap.add_argument('--at', type=addr, help='the pass address, 0xA432 or A432 (default: picked from the hooked sites)')
     ap.add_argument('--frames', type=int, help='frames (default %d; a dry run %d after the start keys)' % (FRAMES, DRY_FRAMES))
-    ap.add_argument('--keys', help='keys held in the second run, comma separated (default %s)' % KEYS)
+    ap.add_argument('--keys', help='keys held in the second run, comma separated (default %s); KEY/6:90 taps one' % KEYS)
     ap.add_argument('--start', default='', help="keys that start the game, the same frames in both runs: 'SPACE then ENTER' "
                     "or '5-9:SPACE; 40-44:ENTER' (0-based frames)")
     ap.add_argument('--dry-run', action='store_true', help='try the start keys, held keys and pass address first (the build is '
@@ -1911,6 +2024,10 @@ def main(argv=None):
             print(x)
         print('pacerun selfcheck: %s' % ('FAIL' if b else 'PASS'))
         return 1 if b else 0
+    try:
+        held_keys(a.keys)
+    except BadKey as e:
+        ap.error(str(e))
     if a.time is not None:
         got = routine_times(a.z80, a.time, a.start, held_keys(a.keys) or ())
         for plain, waits in got:

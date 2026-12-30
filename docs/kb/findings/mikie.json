@@ -1,0 +1,124 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "hook or plot mode on self-modified bytes (majikazo, pang, quadrax, mikie)",
+   "state": "counted",
+   "evidence": "games/mikie.md Lessons L88",
+   "cause": "patched operands not listed at design",
+   "despite": "rule"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "what": "mkrecord rebuilt the record without its pace-limiter entry",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-21",
+   "by": "design check",
+   "class": "CHECK-WRONG",
+   "what": "look item e matches by pass count: flags figures from another moment after divergence",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-21",
+   "by": "owner",
+   "class": "CHECK-WRONG",
+   "what": "look item c demands an outline on figures that already contrast",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "cheaper silhouette; graphics in hook's slot; hide cases hung 15 min; cache reuse 5% (mikie, monty, scuba)",
+   "state": "counted",
+   "evidence": "games/mikie.md Lessons L79",
+   "cause": "design assumption",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "patterns from dump with swapped-out overlay, 669 differences",
+   "state": "counted",
+   "evidence": "games/mikie.md Lessons L87",
+   "cause": "state dependent graphics",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "mikie pace 0.90: RNG in wait loop; 100-frame pause pushed by 2200 T hooks",
+   "state": "counted",
+   "evidence": "games/mikie.md Lessons L89",
+   "cause": "interrupt-counted waits",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "hand scripts: caller/frame-bucket census, reader census, plot box per call, dry run does not say which screen, pace gives one ratio (hyper_sports, bcbill, mikie)",
+   "state": "counted",
+   "evidence": "games/mikie.md Friction L96",
+   "cause": "missing command",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "standing answers changed under a running batch; MD5 printed before file finished",
+   "state": "counted",
+   "evidence": "games/mikie.md Friction L100",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-21",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "survey hid SP-data plotter 0xAA92 under top (2.8M stores)",
+   "state": "counted",
+   "evidence": "games/mikie.md Lessons L76",
+   "cause": "SP used as data pointer",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-21",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "asm2profile -D names substitute inside longer names",
+   "state": "counted",
+   "evidence": "games/mikie.md Friction L95",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

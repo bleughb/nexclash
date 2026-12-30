@@ -1,0 +1,70 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-07",
+   "by": "board",
+   "class": "ROM-PATHS-EARLY",
+   "version": "1.3",
+   "stage": "released",
+   "fatal": true,
+   "what": "start-up failed on NextZXOS v2.10 ROM3 (fix-ups patched in after build)",
+   "state": "counted",
+   "evidence": "games/new_zealand_story.md",
+   "cause": "build depended on a ROM3 layout",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "only one firmware tried"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "version": "1.4",
+   "stage": "released",
+   "fatal": true,
+   "what": "1.3: interrupt between OUT 0x243B and IN 0x253B left NR 0x53 selected, read as speed: game ran at 28 MHz from then (1 of 4 runs of 800)",
+   "state": "counted",
+   "evidence": "games/new_zealand_story.md line 71",
+   "cause": "NR select/read not safe against interrupt",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "the pace cap hid it; rare"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-11-08",
+   "by": "check",
+   "class": "PACE-TOO-FAST",
+   "version": "1.4",
+   "stage": "released",
+   "what": "cap held nearly every update at 80-82 ms while original varies 63-114",
+   "state": "counted",
+   "evidence": "games/new_zealand_story.md Pace",
+   "cause": "fixed cap instead of the original time",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.x pace judged on average"
+   }
+  },
+  {
+   "id": "F4",
+   "date": "2026-11-30",
+   "by": "owner",
+   "class": "OUTLINE-RULE",
+   "version": "1.6",
+   "stage": "released",
+   "what": "white outline removed",
+   "state": "counted",
+   "cause": "design default",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "owner taste"
+   }
+  }
+ ]
+}

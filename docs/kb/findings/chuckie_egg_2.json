@@ -1,0 +1,103 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "faults d FAULT on an OR-drawing game",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-WINDOW",
+   "fatal": true,
+   "what": "sprites stay over screen wipes 0x9028 and 0x9059",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "0xA629-0xA632 is the tenth high score (insert 0x9E65): the tail there is overwritten",
+   "state": "counted",
+   "cause": "no high score entered",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "hook entries planned in ROM 1 code at 0x386E",
+   "state": "counted",
+   "evidence": "games/chuckie_egg_2.md Lessons L80",
+   "cause": "128K ROM has code there",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-PATCH-OVERLAP",
+   "fatal": true,
+   "what": "settle at 0x7EFF cannot be patched (0x7F01 is a routine entry) and is not in hooks",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "ink skip has no hook (0x8082)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "evidence line cited LD (HL),A for LD (DE),A",
+   "state": "counted",
+   "evidence": "games/chuckie_egg_2.md Friction L94",
+   "cause": "notes error",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "2000-frame verify ended 4 frames before play",
+   "state": "counted",
+   "evidence": "games/chuckie_egg_2.md Friction L94",
+   "cause": "window not stretched to first figure",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "TWO-GROUNDS",
+   "fatal": true,
+   "what": "\"inside = room paper (5C8D)\" wrong: 109 of 1,039 figure cells differ",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

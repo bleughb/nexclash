@@ -1,0 +1,36 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-11-30",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "version": "1.1",
+   "stage": "released",
+   "what": "hook read (IY+d) while its page was at 0x6000: wrong byte when IY in 0x6000-0x7FFF",
+   "state": "counted",
+   "evidence": "games/hysteria.md Lessons bolt IY",
+   "cause": "own page mapped over game data",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "1.0 took colour from the screen so the wrong read did not show; default 1.1 is 1.0 byte for byte"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "version": "1.1",
+   "stage": "released",
+   "what": "single LD A,I reads in hooks could leave interrupts off; shipped NXC 1.1 predates the repair",
+   "state": "open",
+   "cause": "single IFF read idiom; version number not raised",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "audit list not cleared until 12-30"
+   }
+  }
+ ]
+}

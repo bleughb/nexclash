@@ -1,0 +1,111 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-COLOUR",
+   "what": "stray red dots in faces (poses 7, 37, 49) after the drop-areas rule",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "CHECK-WRONG",
+   "what": "looppace gives a false low figure where the loop never waits",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "fatal": true,
+   "what": "suit text claim wrong: top right is the belt, suit names are at 0x9D26",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "design.json hooks, sites and figures do not describe the build",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-LEFT-OUT-DATA",
+   "what": "\"original suits\" option has no plan",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "ball picture noted at 0xAC74 after the interrupt changed it; note at 0xAC1B (35 dots)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "A there is the column; the whole dot x is in the word the game pushed.",
+   "state": "counted",
+   "evidence": "games/ik_plus.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "a restore with one fetch more when interrupts were on than off shifted R; both ways now fetch the same.",
+   "state": "counted",
+   "evidence": "games/ik_plus.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "INTERRUPTS",
+   "what": "DI in the hooks, long or short, loses the interrupt that comes inside it; the hooks now leave the interrupt state alone and send an interrupt through hlib_r_isr.",
+   "state": "counted",
+   "evidence": "games/ik_plus.md Lessons",
+   "cause": "interrupt lost, moved or assumed absent",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-30",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "it charges the delay behind a bout with the whole bout's hook time.",
+   "state": "counted",
+   "evidence": "games/ik_plus.md Lessons",
+   "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
+   "despite": "rule"
+  }
+ ]
+}

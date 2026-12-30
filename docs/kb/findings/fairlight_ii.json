@@ -1,0 +1,135 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "sheet draws black figures as silhouettes: a wrong format inside cannot be seen",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "neighbours guessed 0xED80 inside frame 0xEC92",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "bright yellow for a man the original draws white looked garish; an outline in the room's paper follows the game's own buffer colour, not the screen. Cost: one repair round",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "side-touching dots only left corner dots in the body's colour; a flood ate the white coat through line gaps. Two steps plus lone specks worked. Cost: one repair round",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "player",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "built .nex did not start, though the replay had passed",
+   "state": "counted",
+   "cause": "replays start in play",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "the start check looked only at the first instruction, so a build that never started passed; watch the ports for a few frames. Cost: one build",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "a check passed because it did not look at the faulty thing or shared the build model",
+   "despite": "check"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "engine's P.build gives another MD5 than the full build: first precheck fails after its long part",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "masks read the wrong way round; a sheet in mask colour showed it.",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "picture, mask or coordinate format assumed wrong",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the obvious main loop is an interpreter run many times a frame; counting each CALL target found the pace pass.",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "copying windows left coloured rests after moves longer than the margin. Cost: one build",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "old dots stayed where a thing had come in front since, though every window was right: also check at the end of a pass that a figure stands where its dots are. Cost: one build",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "the original overlap, clip, wipe or colour-cell rule was not modelled",
+   "despite": "rule"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "SPRITE-BUDGET",
+   "what": "65 pictures do not fit 256 places by one factor; step on to the next free place. Cost: minutes",
+   "state": "counted",
+   "evidence": "games/fairlight_ii.md Lessons",
+   "cause": "sprite or pattern capacity not counted before design",
+   "despite": "rule"
+  }
+ ]
+}

@@ -66,7 +66,7 @@
   },
   "nooutline": {
    "file": "draconus_nooutline.nex",
-   "md5": "8e66bb2b4bdf11401cea8c439a9f648e"
+   "md5": "261d3061d57df61bdd3e5632f9e514b9"
   }
  },
  "repro": [],
@@ -104,7 +104,7 @@
   "sources": "06109c3b4d7b8a88",
   "outputs": {
    "sprites": "ce1a51e402fb25c6f0572b2ba5e26dcb",
-   "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+   "nooutline": "261d3061d57df61bdd3e5632f9e514b9"
   }
  },
  "speed": {
@@ -306,7 +306,7 @@
     "build": "ce1a51e402fb25c6f0572b2ba5e26dcb",
     "note": "not recorded",
     "builds": {
-     "nooutline": "8e66bb2b4bdf11401cea8c439a9f648e"
+     "nooutline": "261d3061d57df61bdd3e5632f9e514b9"
     },
     "mark": "beta",
     "earned": "2026-12-29",

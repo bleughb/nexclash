@@ -1128,6 +1128,8 @@ class NextPorts:
         st = self.st
         if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
             return st['zxndma'].read(port)
+        if port & 0xC002 == 0xC000:                            # the sound chip's register reads back what was written
+            return st.get('ay', {}).get(st.get('ay_sel', 0), 0xFF)
         if port == 0x243B:
             return st['sel']
         if port != 0x253B:
@@ -1141,6 +1143,10 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port & 0xC002 == 0xC000:
+            st['ay_sel'] = value
+        elif port & 0xC002 == 0x8000 and st.get('ay_sel', 0) < 16:
+            st.setdefault('ay', {})[st.get('ay_sel', 0)] = value
         if port & 0xFF in (0x6B, 0x0B) and st.get('zxndma') is not None:
             st['zxndma'].write(port, value)
         if port == 0x123B and value & 0x10:                     # bit 4: the bank offset, the switches keep their state

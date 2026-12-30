@@ -1,0 +1,124 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/inside_outing.md Lessons L165",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "kinds compares with the commonest scenery ink, not the one beside the figure",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "neighbours --plant cannot plant with 2-byte headers",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "START-KEYS",
+   "what": "start wants a figure drawn with no keys; first room is still",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-28",
+   "by": "player",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "built .nex did not start, though the replay had passed",
+   "state": "counted",
+   "cause": "replays start in play",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-28",
+   "by": "builder",
+   "class": "HOOK-SITE-WRONG",
+   "fatal": true,
+   "what": "a table value meaning \"none\" equals the empty dot",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "OUTLINE-RULE",
+   "fatal": true,
+   "what": "outline dots of covered figure parts show on their own",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "entry 0 meant both no outline and empty dot",
+   "state": "counted",
+   "evidence": "games/inside_outing.md Lessons L168",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "8 of 94310 forced boxes wrong at clip edges",
+   "state": "counted",
+   "evidence": "games/inside_outing.md Lessons L166",
+   "cause": "recording had none",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "HOOK-PAGE",
+   "fatal": true,
+   "what": "RAM-page flag set before alt ROM filled from that page",
+   "state": "counted",
+   "evidence": "games/inside_outing.md Lessons L167",
+   "cause": "order; model set the flag itself",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "INPUT-WRONG",
+   "what": "saved PC inside build's own jump",
+   "state": "counted",
+   "evidence": "games/inside_outing.md Lessons L169",
+   "cause": "unit state",
+   "despite": "none"
+  }
+ ]
+}

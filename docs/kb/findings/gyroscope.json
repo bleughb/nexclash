@@ -1,0 +1,61 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-22",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "emulator meter counted set-up pass / title as play (gyroscope, preliminary_monty)",
+   "state": "counted",
+   "evidence": "games/gyroscope.md Lessons L93",
+   "cause": "pass address also runs before start",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-24",
+   "by": "builder",
+   "class": "A-WINDOW",
+   "what": "figures switched off under boxes/bonus/game over, and colour wipe effect (gyroscope, impossaball)",
+   "state": "counted",
+   "evidence": "games/gyroscope.md Lessons L90",
+   "cause": "hide places not compared with what original draws after",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail/hook place on title picture, tune, menu text, key-definition code, loaded-and-read bytes (gauntlet3, gyroscope, impossaball, operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/gyroscope.md Lessons L89",
+   "cause": "untouched in the looked-at window or front end only; bytes not looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "fall hook +3700 T a step, lost life 141 vs 133 frames",
+   "state": "counted",
+   "evidence": "games/gyroscope.md Lessons L92",
+   "cause": "sound eats frame; simulator per-hook figures looked harmless",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "sprites written while beam is in the picture: border assumed after HALT; before copy; room colour wipe (gyroscope, impossaball, nosferatu 14 of 53 room changes)",
+   "state": "counted",
+   "evidence": "games/gyroscope.md Lessons L91",
+   "cause": "beam position assumed; check at hook return never sees beam",
+   "despite": "none"
+  }
+ ]
+}

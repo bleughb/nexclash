@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "look",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "no figures shown, though the replay had passed",
+   "state": "counted",
+   "cause": "replays start in play",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-28",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "what": "retries: [local: B2 attempt 1 failed quick 20000 (tail 0x622C read at frame 17290; images rewritten in place under the cache); check stops on a rules line, on Default lines and on a look fault] fixed before attempt 2",
+   "state": "counted",
+   "evidence": "games/bounty_bob_strikes_back.md Friction",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "1.0 reads own ROM bytes at 0x38EC (228 of 149,018 frames): not visible to lockstep",
+   "state": "counted",
+   "cause": "original run over the Sinclair ROM",
+   "despite": "none"
+  }
+ ]
+}
