@@ -20,6 +20,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
 | Arc of Yesod, The (1985)(Thor Computer Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Arkanoid (1987)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arkanoid%20%281987%29%28Imagine%29/Arkanoid%20%281987%29%28Imagine%29.nxc) | Bronze | Nov 2026 |
+| Arkanoid - Revenge of Doh (128K) | not yet | Beta | Dec 2026 |
 | Army Moves (1987)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Army%20Moves%20%281987%29%28Imagine%29%28128K%29%5Bre-release%5D/Army%20Moves%20%281987%29%28Imagine%29%28128K%29%5Bre-release%5D.nxc) | Bronze | Nov 2026 |
 | Atic Atac (1983)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Atic%20Atac%20%281983%29%28Ultimate%20Play%20The%20Game%29/Atic%20Atac%20%281983%29%28Ultimate%20Play%20The%20Game%29%5Ba8%5D%5Ba8%5D.nxc) | Bronze | Oct 2026 |
 | Atom Ant (1990)(Hi-Tec)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Atom%20Ant%20%281990%29%28Hi-Tec%29%2848K-128K%29/Atom%20Ant%20%281990%29%28Hi-Tec%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
@@ -318,6 +319,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Wizard's Lair (1985)(Bubble Bus) | not yet | Beta | Dec 2026 |
 | Yie Ar Kung-Fu (1985)(Imagine Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Zombie Calavera Prologue (2010)(Ubhres Productions)(ES) | not yet | Beta | Dec 2026 |
+| Zona 0 (128K) | not yet | Beta | Dec 2026 |
 | Zorro (1986)(U.S. Gold) | not yet | Beta | Dec 2026 |
 | Zynaps (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
 <!-- end generated -->
