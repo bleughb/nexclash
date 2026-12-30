@@ -86,6 +86,8 @@
   {"name": "local.pictures.main", "kind": "value", "value": "0x7800", "note": "pictures from here to 93FF, taken for any"},
   {"name": "local.pictures.end", "kind": "value", "value": "0x9400", "note": ""},
   {"name": "local.compose.end", "kind": "value", "value": "0x66E6", "note": "behind the copies"},
+  {"name": "local.rope.cells", "kind": "value", "value": "0x5C14", "note": "the ropes' own copies of cells, 9 bytes each, up to the composer's"},
+  {"name": "local.rope.records", "kind": "value", "value": "0xE7DE", "note": "three ropes of 12 pieces, 9 bytes each, 0x72 apart; +7: the pointer put back after the copy"},
   {"name": "local.compose.width.a", "kind": "value", "value": "0xA693", "note": "an operand the composition sets: a figure's width in view"},
   {"name": "local.compose.width.b", "kind": "value", "value": "0xA70F", "note": "the same"},
   {"name": "local.compose.width.c", "kind": "value", "value": "0xA786", "note": "the same"},

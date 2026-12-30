@@ -302,6 +302,10 @@ def next_from(tpl, memory, registers, rng=None):
         sim.memory[tpl.patch.syms['v_half']], sim.memory[tpl.patch.syms['v_shown']] = half, 64
         for k, a in enumerate(n.attrs[:64]):
             a[:] = [rng.randrange(256), rng.randrange(256), 0, 0xC0 | half + k >> 1, 0x80 | (k & 1) << 6]
+        for a in SCRATCH:                   # what the check leaves out of its comparison holds anything here: were it read before it is written, the game would go on differently
+            sim.memory[a] = rng.randrange(256)
+        for i in SPENT:
+            sim.registers[i] = rng.randrange(256)
     return sim, n
 
 
@@ -433,6 +437,9 @@ def screen(m):
 # written by the original's composition alone and read by nothing else: its copies, the places in them it notes, three operands it sets
 SCRATCH = set(range(S('local.compose.list'), S('local.compose.end'))) | set(range(S('local.compose.free.list'), S('local.compose.free.list') + 4)) | {S('local.compose.width.' + k) for k in 'abc'}
 SCRATCH |= {FIGS + 33 * k + i for k in range(13) for i in (0x1B, 0x1C, 0x1D, 0x1E)} | {OBJS + 12 * k + i for k in range(8) for i in (8, 9)}
+# a rope copies the cells it hangs over: in the original with a small object in them, in the build without; the copies and the pointers it puts back
+SCRATCH |= set(range(S('local.rope.cells'), S('local.compose.list'))) | {S('local.rope.records') + 0x72 * r + 9 * k + i for r in range(3) for k in range(12) for i in (7, 8)}
+SPENT = (16, 17, 20, 21)                # A'F' as the last small object, DE' as the last copy left them
 
 
 def chances(m):
@@ -496,7 +503,6 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
     go(o, (DONE,))
     t1 = o.registers[25]
     p, n = next_from(tpl, memory, registers, rng)
-    p.registers[20], p.registers[21] = rng.randrange(256), rng.randrange(256)       # DE' is what the last copy left there: nothing reads it
     if room != MAXTILE:
         y = tpl.patch.syms
         for name, v in (('v_fresh', 0), ('n_rec', 0), ('n_comp', 0), ('n_tile', MAXTILE - room), ('v_owed', 0), ('v_rec', y['recs']), ('v_comp', y['comps'])):
@@ -538,7 +544,7 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
     if o.registers[24] != p.registers[24]:
         c['update: goes on elsewhere!'] += 1
     for i in CMP:
-        if o.registers[i] != p.registers[i] and i not in (20, 21) and whole:
+        if o.registers[i] != p.registers[i] and i not in SPENT and whole:
             c['update: register %d!' % i] += 1
     if n.slots != {0: 255, 1: HOOK_PAGE}:
         c['update: pages left!'] += 1

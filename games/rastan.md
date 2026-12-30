@@ -75,7 +75,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 
 ## Dependency investigation
 - After every update, run on to the same place of the next one, all memory and every register but R are the original's. Left different on purpose, each written before it is read: the composer's copies (0x5D58-0x66E5), its notes of them, the pointers small
-  objects save, DE' after the last copy (set to random values in the check).
+  objects save, the ropes' copies of cells (0x5C14-0x5D57) and the pointers they save (a rope over a small object copies it in the original), A'F' after the last small object, DE' after the last copy. The check sets every one of these bytes and registers of
+  the build to random values before each update, so a read of one would show.
 - Nothing but the composer and the copier reads the copies; the collision test works with the records.
 - 0x5B00 to 0x7FFF: only the start-up code's 168 bytes, cleared. 0x8000 to 0xFFFF: no byte is taken from the game.
 
@@ -92,10 +93,11 @@ Build: the patch from the NexClash menu.
 6. A pad from the title on: start, all directions, strike, jump with the second button.
 
 ## Lessons
-- [local: at the design; no cost] worked: every picture of this game has a paper rim of its own, so a black outline needs no added dots. Look at the masks first.
-- [local: at the first check of the logic after an update; cost 2 runs] failed: the code that comes with a part reads R too. Look for LD A,R in every loaded part, not only in the main program.
-- [local: at the unit test of the next game; cost 1 run] failed: a tune that ends with any key hangs a player with a pad. Follow each wait to its key read, also in loaded code.
-- [local: the time of the original's drawing was exact on the simulator and 1.5 % short in the emulator] failed: a 48K's memory waits belong to the original's time. Measure with contention.
+- [local: this game's 170 pictures all have a paper rim one dot wide of their own, seen when they were rendered at the design] worked: with that rim a black outline needs no added dots. Look at the masks first.
+- [local: at the first check of the game's memory after an update; cost 2 runs; ten bytes of chance differed that no LD A,R of the main program explained] failed: the code that comes with a part reads R too. Look for LD A,R in every loaded part, not only in the main program.
+- [local: at the unit test of the next game; cost 1 run; with a pad alone the title waited for a key for ever] failed: a tune that ends with any key hangs a player with a pad. Follow each wait to its key read, also in loaded code.
+- [local: at the full run; cost 1 run; 4 of 22,215 updates differed in bytes no sample had touched: a weapon across a rope, a new last row of a small object] failed: a list of harmless leftovers made from samples. List them from the code that writes them, and plant random values there instead of only leaving them out.
+- [local: at the pace measurement in the emulator; cost 2 attempts; a time exact on the simulator was 1.5 % short there] failed: a 48K's memory waits belong to the original's time. Measure with contention.
 
 ## Friction
 - reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
