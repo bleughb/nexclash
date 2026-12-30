@@ -857,8 +857,13 @@ def check(ctx=None):
         w = visiblecheck.stored_problem(json.load(open(p, encoding='utf-8')))
         if w:
             bad.append('%s: %s' % (os.path.basename(p), w))
-    for w in pw:
+    import stoplog
+    game = stoplog.branch_game(ROOT) if '--all' not in sys.argv else ''        # on a game's branch: its own, and how many others
+    mine = [w for w in pw if not game or re.search(r'games/%s\.md' % re.escape(game), w)]
+    for w in mine:
         print('learncheck: WARNING ' + w)
+    if len(mine) < len(pw):
+        print('learncheck: %d warning(s) on other games (--all shows them)' % (len(pw) - len(mine)))
     return bad
 
 
