@@ -1656,7 +1656,7 @@ none:   xor a                   ; no figures from here on
         ld (v_ready),a
         ld (v_on),a
         ld c,a
-        jr hide
+        jr hide_sprites
 show:   ld a,(v_new)
         ld (v_show),a
         or a
@@ -1686,7 +1686,7 @@ show:   ld a,(v_new)
         inc hl
         nextreg 0x78,a
         djnz .s
-.shown: call hide
+.shown: call hide_sprites
         ld a,(v_queued)
         or a
         jr z,.none
@@ -1726,7 +1726,7 @@ show:   ld a,(v_new)
 .none:  xor a
         ld (v_ready),a
         ret
-hide:   ld a,(v_shown)          ; C = the sprites that stay; those behind them go
+hide_sprites:   ld a,(v_shown)          ; C = the sprites that stay; those behind them go
         sub c
         ld b,a
         ld a,c

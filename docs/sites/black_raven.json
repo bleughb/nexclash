@@ -335,7 +335,7 @@
    "note": "HALT before the bars of the panel are coloured"
   },
   {
-   "name": "local.music.stack",
+   "name": "local.tune.stack",
    "kind": "value",
    "value": "0xEFD5",
    "note": "the music keeps SP in its LD SP here (bank 6)"
