@@ -645,7 +645,7 @@ class Rig:
                 setattr(self.nm, k, copy.deepcopy(getattr(like.nm, k)))
             self.page[:] = like.page                    # (the set-up writes the balls' patterns into it)
         self.psite = {a + k: b for a, old, new in patch.sites for k, b in enumerate(new)}
-        self.model, self.worn, self.own, self.passes = Model(), set(), lookcheck.Own(), spritecheck.Passes()
+        self.model, self.worn, self.own, self.passes, self.due = Model(), set(), lookcheck.Own(), spritecheck.Passes(), None
 
     def run(self, get, regs, pc, stops, sp, speed=None, at=None, line=None):
         from . import simpool
@@ -750,6 +750,7 @@ def event(rig, pc, get, R, c, speed=None, at=None, line=None):
         rig.nm.c['upload into a shown pattern!'] = 0
     if kind in DRAWS and not at and (kind != 'creature' or (R[hooklib.H] << 8 | R[hooklib.L]) < BURST):
         fl += _leaves(get, pc, R, c)
+    on_stage(rig)
     rig.model.step(kind, R, get, rig.patch)
     if kind in ('bat', 'life', 'clear') or kind == 'top' and not rig.waiting():
         fl += _sprites(rig, kind, get, c)
@@ -774,6 +775,14 @@ def seen(get, want):
         a = get(hwaddr.ATTR + 32 * (y >> 3) + (x >> 3))
         return a & 7 != a >> 3 & 7
     return {q: v for q, v in want.items() if q[0] >= CLIP or cell(*q)}
+
+
+def on_stage(rig):
+    """The Next's own sprites, not the model's, for the figures of the finished pass: the hook at the loop's top moves them, right after the
+    picture; a figure under the beam a hook later."""
+    if rig.due and not rig.waiting():
+        (frame, due), rig.due, real = rig.due, None, rig.shown()
+        rig.passes.add(frame, [i for i, _, _ in due], [i for i, pal, area in due if any(q in real and real[q] & 0xF0 == pal for q in area)])
 
 
 def _sprites(rig, kind, get, c):
@@ -921,22 +930,19 @@ def look(rig, oview, mem, c, frame=0):
     masks = {i: {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for u, v in art.mask[k]
                  if 0 <= x + u < 256 and 0 <= y + v < 192} for i in want}
     later = {(x + u, y + v) for x, y in rig.model.burst for u in range(24) for v in range(19)}     # not-address: a burst's box
-    real = rig.shown()                                # the Next's own sprites, not the model's
-    lit, have = [], []
+    due = []                                          # judged when the next hook has moved the sprites (on_stage)
     for i in sorted(want, reverse=True):
         area = masks[i]
         if rig.model.face and i < FIRST['capsule']:
             area = {q for q in area if not (FACE[0] <= q[0] < FACE[1] and FACE[2] <= q[1] < FACE[3])}
         rig.own.add(frame, art.info[want[i][0]][0], ink & area, o & area, area, covered=later)
         if o & area - later:                            # the original shows some of it: a sprite of its sixteen must stand there
-            lit.append(i)
-            pal = 16 * (1 if FIRST['bat_trail'] <= i < FIRST['bat'] else FIGURES.index(art.info[want[i][0]][0]))
-            have += [i] if any(q in real and real[q] & 0xF0 == pal for q in area) else []
+            due.append((i, 16 * (1 if FIRST['bat_trail'] <= i < FIRST['bat'] else FIGURES.index(art.info[want[i][0]][0])), area))
         ring = {(x + u, y + v) for k, x, y in places(rig.patch, i, want[i]) for (u, v), n in art.val[k].items() if n == RING}
         c['figure dots under the outline of a figure in front'] += len((ring & ringed - later) & o & set().union(*(
             masks[j] for j in want if j < i)))
         later |= masks[i] | ring & ringed
-    rig.passes.add(frame, lit, have)
+    rig.due = (frame, due)
     for i in sorted(want):
         for k, x, y in places(rig.patch, i, want[i]):
             here = {(x + u, y + v) for u, v in art.mask[k]}
