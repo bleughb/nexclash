@@ -6,7 +6,7 @@
     python tools/ownfiles.py --selfcheck                                            made-up repositories, planted faults
 
 A game's pull request may hold: its own files (tools/runner.py OWN_FILES: engine, hooks, sites, profile, notes, record, its
-docs/kb files; and what its record alone names as its modules or data), its one row of docs/targets.csv, NEW files in docs/kb/lessons/, and evidence of its own added to an existing
+docs/kb files; and what its record alone names as its modules or data), its one row of docs/targets.csv, its own lines ADDED to CREDITS.md, NEW files in docs/kb/lessons/, and evidence of its own added to an existing
 lesson. Never a generated view (tools/group_merge.py writes them when it merges the games), a card, a stage page, another
 shared page or shared code. The one way round is the label `shared-files` on the pull request, set by a maintainer.
 
@@ -211,7 +211,7 @@ def game_problems(root, slug, base, head):
             rows.append((p, int(a) if a.isdigit() else 0, int(d) if d.isdigit() else 0))
             if runner.learncheck.lesson_file(p):
                 texts[p] = (blob(root, base, p) or '', blob(root, head, p))
-            if p in runner.REGISTRY:
+            if p in runner.ADDED_READ:
                 added[p] = [x[1:] for x in text(root, 'diff', '-U0', '--no-renames', base, head, '--', p).splitlines()
                             if x.startswith('+') and not x.startswith('+++')]
     bad = runner.foreign_files(slug, rows, added, texts)
@@ -360,7 +360,7 @@ def _selfcheck():
         old = {'id': 'lesson.a', 'claim': 'c', 'evidence': [{'game': 'games/o.md', 'text': 'x'}]}
         put({'STATUS.md': 's\n', 'docs/records/o.json': '{"own_modules": ["o"]}\n', 'docs/records/o_ed1.json': '{"edition": "o"}\n',
              'tools/x.py': 'a\n', 'docs/kb/lessons/a.json': json.dumps(old),
-             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'docs/targets.csv': 'a\n',
+             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'CREDITS.md': '# C\n\n- o\n\n## D\n', 'docs/targets.csv': 'a\n',
              OPEN: places()})
         git(t, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
         own = {'docs/records/g.json': '{}\n', 'games/g.md': '# g\n', 'nexclash/g.py': 'x\n', 'asm/g_hooks.asm': 'x\n', 'docs/targets.csv': 'a\ng\n',
@@ -376,6 +376,8 @@ def _selfcheck():
                 ('a tool its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"data": ["tools/x.py"]}\n', 'tools/x.py': 'x\n'}), 'game', 1, True),
                 ('a view', 'add-g', dict(own, **{'STATUS.md': 't\n'}), 'game', 1, False),
                 ('a card row', 'add-g', dict(own, **{'docs/techniques/p.md': '# p\n## Evidence\n- a\n- games/g.md: b\n'}), 'game', 1, True),
+                ('its credit', 'add-g', dict(own, **{'CREDITS.md': '# C\n\n- o\n- g (h) - G: map\n\n## D\n'}), 'game', 0, True),
+                ('a credit of another changed', 'add-g', dict(own, **{'CREDITS.md': '# C\n\n- g\n\n## D\n'}), 'game', 1, True),
                 ('shared code', 'add-g', dict(own, **{'tools/x.py': 'b\n'}), 'game', 1, True),
                 ('a shared page, another branch name', 'my-game', dict(own, **{'docs/BULK.md': 'c\n'}), 'game', 1, True),
                 ('another game\'s evidence', 'add-g', dict(own, **{'docs/kb/lessons/a.json': json.dumps(dict(old, evidence=[]))}), 'game', 1, True),
