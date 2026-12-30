@@ -38,6 +38,12 @@
    "text": "Two negatives passed unseen on 2000 frames because the first cavern change is near frame 4000.",
    "quote": "Choose each negative's replay length from when its hook first runs",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/shadow_warriors.md",
+   "text": "A control that leaves a hook out passed: the check ran the hook's code at every place the recording comes to, by the hook's label. It now goes where the patch's own bytes at that place lead, and does nothing where they are the game's.",
+   "quote": "The check ran a hook at every place the recording comes to, hooked or not",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

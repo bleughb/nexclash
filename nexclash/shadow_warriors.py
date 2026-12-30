@@ -7,6 +7,7 @@ import json
 import os
 
 from . import figoutline, figpaint, hooklib, hwaddr, nextboot, scenerypaint, sitetable, tailplace
+from . import shadow_warriors_music as sm
 from . import shadow_warriors_painted as pp
 
 GAME = 'shadow_warriors'
@@ -27,6 +28,10 @@ SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row',
          'local.round.unpack': (0xCD, 't_unpack', 3),
          'local.view.fade': (0xCD, 't_fade', 3), 'keys.read': (0xC3, 't_pad', 3), 'local.pause.call': (0xD4, 't_pause', 3)}
 PAINTED_SITES = {'local.char.entry': (0xC3, 't_char', 3), 'local.boxes.call': (0xC3, 't_box', 3)}       # with "Painted scenery" beside them
+# the first load of a round, 'local.round.behind', also changes the two places of the interrupt's sound service: they run before it
+MUSIC_SITES = {'local.figure.call': (0xC4, 'mu_fig'), 'local.page.fade': (0xCD, 'mu_text'), 'local.over.flag': (0xCD, 'mu_over'),
+               'local.ready.leave': (0xC3, 'mu_next'), 'local.pause.look': (0xCD, 'mu_key'), 'local.round.behind': (0xCD, 'mu_first')}
+ROW_POLL = 3                                            # "Atari ST music" also has the second half of the hooked copy row's six bytes, NOPs without it
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -65,10 +70,10 @@ class Patch:
     tail_addr = S('local.tile.pool')    # the start-up's tail: the plotter writes there before it reads; the bytes under the stack are code
     max_tail = 128
 
-    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False, rules=None, scenery=False, pack_bank=None, paint_poke=None):
+    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False, rules=None, scenery=False, pack_bank=None, paint_poke=None, music=None, music_poke=None):
         """thin: the figures without their outlines. rules: a paint file's "figures" section. poke: {(label, offset): bytes}, shape_poke: the same in the silhouettes' page, unhook: sites left
         alone (planted faults). scenery: "Painted scenery" on; pack_bank: the pack reader's and the painted hooks' pages, in every build of a set that
-        has the line (True: made here, without a pack's path); paint_poke: poke in them"""
+        has the line (True: made here, without a pack's path); paint_poke: poke in them. music: "Atari ST music" on (shadow_warriors_music.Music); music_poke: poke in its pages"""
         self.prof = prof or load_profile()
         self.scenery = scenery
         h = self.prof['painted_hooks' if scenery else 'hooks']
@@ -82,12 +87,38 @@ class Patch:
             shape_poke = {('s_thin', 0): b'\x01', **(shape_poke or {})}
         self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for n, (op, label, size) in {**SITES, **(PAINTED_SITES if scenery else {})}.items() if n not in unhook]
+        self.music, home = music, [bytes(PAGE)] * 3
+        if music:
+            m = self.prof['music_hooks']
+            self.music_syms = z = {k: int(v, 16) for k, v in m['syms'].items()}
+            home, self.music_report = music.pages(z, bytes.fromhex(m['mus']))
+            pnt = self.prof['painted_hooks']['syms']['pnt.HLIB_V_PACE']
+            debts = b''.join((2 * PAGE + a + 4).to_bytes(2, 'little') for a in (y['v_pace'], int(pnt, 16)))         # lib/hlib_pace.asm: + 4 is the debt
+            home[0] = home[0][:z['mu_debt']] + debts + home[0][z['mu_debt'] + 4:]
+            for (label, off), v in dict(music_poke or {}).items():
+                if z[label] < PAGE:
+                    home[0] = home[0][:z[label] + off] + v + home[0][z[label] + off + len(v):]
+            to = lambda op, label: bytes([op]) + z[label].to_bytes(2, 'little')
+            self.sites += [(S(n), T.expected(n)[:3], to(op, label)) for n, (op, label) in MUSIC_SITES.items() if n not in unhook]
+            self.row_poll = S('local.copy.row') + ROW_POLL, bytes(3), to(0xCD, 'mu_row')
+            self.sites += [self.row_poll] if 'row poll' not in unhook else []
         self.extra_banks = {}
         tailplace.bring_rom128(self, ALT_PAGE, REGS_ROM)
         high, at = bytearray(self.page), y['ROM_ORG'] - PAGE
         if not KEYPAD <= y['ROM_ORG'] <= y['rom_end'] < ZEROS or any(high[ZEROS - PAGE:REGS_ROM - PAGE + 20]):     # not-address: registers
             raise ValueError('the hooks\' or the start-up\'s place in the 128K\'s ROM 1 is not as expected')
         high[at:at + len(self.rom_code)] = self.rom_code
+        gate = y['MU_GATE'] - PAGE
+        if high[gate] != 0xC9:
+            raise ValueError('no RET at %04X in the 128K\'s ROM 1' % y['MU_GATE'])
+        if music:
+            code, at = bytes.fromhex(m['mus_rom']), z['MU_ROM'] - PAGE
+            if not y['rom_end'] <= z['MU_ROM'] <= z['mu_rom_end'] < ZEROS or z['MU_GATE'] != y['MU_GATE']:
+                raise ValueError('the music\'s place in the 128K\'s ROM 1 is not as expected')
+            high[at:at + len(code)], high[gate:gate + 3] = code, bytes.fromhex(m['mus_gate'])
+            for (label, off), v in dict(music_poke or {}).items():
+                if z[label] >= PAGE:
+                    high[z[label] - PAGE + off:z[label] - PAGE + off + len(v)] = v
         page = bytearray(PAGE)
         page[y['v_sp']:y['v_sp'] + len(self.code)] = self.code
         page[y['SLOTOF']:y['KEYLO']] = b'\xff' * (y['KEYLO'] - y['SLOTOF'])
@@ -109,7 +140,7 @@ class Patch:
             shapes[y[label] + off:y[label] + off + len(v)] = v
         self.page, self.hook_page, self.shape_page = bytes(high), bytes(page), bytes(shapes)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE),
-                            SHAPE_PAGE // 2: self.shape_page + bytes(PAGE), MASK_PAGE // 2: bytes(2 * PAGE), RING_PAGE // 2: bytes(2 * PAGE)}
+                            SHAPE_PAGE // 2: self.shape_page + home[0], MASK_PAGE // 2: home[1] + home[2], RING_PAGE // 2: bytes(2 * PAGE)}
         if scenery or pack_bank:
             both = bytearray(pack_bank if isinstance(pack_bank, bytes) else pp.reader_bank(self.prof['painted_hooks']))
             for (label, off), v in dict(paint_poke or {}).items():
@@ -133,6 +164,8 @@ class Patch:
                 raise ValueError('unexpected code at %04X' % a)
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[0] = bytes(ram[2 * RAM:])
+        if self.music:
+            snap.banks[5] = bytes(ram[:RAM])
         if pp.PACK_BANK in self.extra_banks:
             y = {k: int(v, 16) for k, v in self.prof['painted_hooks']['syms'].items()}
             snap.banks[5], self.extra_banks[pp.PACK_BANK] = pp.start_panel(y, snap.banks[5], self.extra_banks[pp.PACK_BANK], self.scenery)
@@ -207,8 +240,10 @@ def build(z80, out, name, say=print, pack_path=None):
     """The plain build, the sprite build, the one without outlines and, where the paintings are, the one with "Painted scenery" and its pack, with their
     boot checks -> (ok, the sprite patch, (the pack, what is in it) or None). pack_path: a test build's, for a start without a loader"""
     from . import z80tonex as zt
-    good, main, pack = True, None, None
+    good, main, pack, music = True, None, None, None
     look = {}
+    if sm.folder():
+        music = sm.Music(os.path.join(sm.folder(), sm.FILE))
     if pp.folder():
         pack = pp.picture_pack(pp.folder())[:2]
         look = {'pack_bank': pp.reader_bank(load_profile()['painted_hooks'], pack_path)}
@@ -217,6 +252,8 @@ def build(z80, out, name, say=print, pack_path=None):
     kinds = [('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules(), **look)), ('No outline', '_nooutline', Patch(rules=figure_rules(), thin=True, **look))]
     if pack:
         kinds.append(('Painted', '_painted', Patch(rules=figure_rules(), scenery=True, **look)))
+    if music:
+        kinds.append(('Music', '_music', Patch(rules=figure_rules(), music=music, **look)))
     for label, ending, patch in kinds:
         path = os.path.join(out, name + ending + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
@@ -232,7 +269,10 @@ def build(z80, out, name, say=print, pack_path=None):
         if pack:
             toggles[pp.TOGGLE] = {'logic': False, 'what': 'the streets, the figures, the panel and the texts painted, from the picture pack beside the patch', 'default': name + '_painted.nex',
                                   'loading': None, 'colours': {}}
+        if music:
+            toggles[sm.TOGGLE] = {'logic': False, 'what': 'the tunes of the Atari ST version on the second AY; the game\'s own effects stay', 'default': name + '_music.nex', 'loading': None, 'colours': {}}
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
+    build.music = music
     return good, main, pack
 
 
@@ -271,6 +311,27 @@ def auto_painted(a, rec, pack, say, plant):
     bad.update(small)
     say('Painted   : %d cut figures, %d lists of more than fit -> %s' % (u['figures at the edges'], u['more figures than fit'], 'PASS' if not bad else 'FAIL %s' % bad))
     return not fails and not bad and (not plant or all(pc.negatives(paint, pack, rec, say).values()))
+
+
+def auto_music(a, rec, music, say, plant):
+    """The same recording with "Atari ST music" on, against the tunes and the scenes"""
+    from . import shadow_warriors_music_check as mc
+    ok = mc.apart(music)
+    say('Music     : its bytes are the same with every other line, and no other line changes one of them: %s' % ('PASS' if ok else 'FAILED'))
+    stop = getattr(a, 'quick', None)
+    k = mc.verify(Patch(rules=figure_rules(), music=music), rec, stop=stop)
+    more = mc.exits(k)
+    fails = {n: v for n, v in {**k.c, **more}.items() if n.endswith('!') and not (stop and n == 'game over: never looked at!')}
+    if not k.c['frames compared']:
+        fails['nothing checked'] = 1
+    say('Music     : %d frames; %d ticks compared, in time to %.2f of a frame; %s; memory, registers and the first AY as without it -> %s' % (
+        k.c['frames'], k.c['frames compared'], k.off, ', '.join('tune %s' % n.split()[-1] for n in sorted(k.c, key=lambda n: (len(n), n)) if n.startswith('heard: ')), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    for n, v in k.ex.items():
+        say('            %s: %s' % (n, str(v)[:300]))
+    t, u = mc.tunes(Patch(music=music)), mc.cases(Patch(music=music))
+    bad = {n: v for n, v in {**t.c, **u.c}.items() if n.endswith('!')}
+    say('Music     : %d tunes, %d frames of them, and what no recording shows -> %s' % (len(sm.TUNES), t.c['frames of the tunes'], 'PASS' if not bad else 'FAIL %s' % bad))
+    return ok and not fails and not bad and (not plant or all(mc.negatives(music, rec, say).values()))
 
 
 def auto(a, z80, name, out, say):
@@ -324,6 +385,8 @@ def auto(a, z80, name, out, say):
         ok = ok and not fails and not bad and not odd and not lost
         if pack:
             ok = auto_painted(a, r, pack[0], say, not i) and ok
+        if build.music:
+            ok = auto_music(a, r, build.music, say, not i) and ok
         if not i and states:
             outcomes = {}
             for n, p in ck.negative_patches().items():

@@ -23,6 +23,7 @@ PG_SHP  EQU 28                                  ; not-address: the silhouettes' 
 PG_MASK EQU 30                                  ; not-address: and 31: the silhouettes, 8 bytes for each cell of a stream, at slot 5
 PG_RING EQU 32                                  ; not-address: and 33: a painted build's outlines, in the same way
 ROM_ORG EQU 0x3900                              ; not-address: in the keypad code of the 128K's ROM 1
+MU_GATE EQU 0x38BF                              ; not-address: a RET in ROM 1's keypad code; with "Atari ST music" the player's (shadow_warriors_music.asm)
 HSTACK  EQU 0x2000                              ; not-address: the hooks' stack
 PATS    EQU 0x2000                              ; not-address: PG_PAT at slot 1
 SLOTOF  EQU 0x0900                              ; not-address: stream address less BASE * 256 -> pattern slot, 0xFF none
@@ -109,7 +110,8 @@ x_made: ld sp,(s_sp)
         ret
         IFDEF PAINTED
 ; from the painted page: a job D, E of the pack's reader (nxb_job)
-x_job:  ld (p_jsp),sp
+x_job:  call MU_GATE
+        ld (p_jsp),sp
         nextreg 0x50,PG_SHP
         ld sp,SSTACK
         call mk_job

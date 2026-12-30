@@ -219,6 +219,130 @@
    "kind": "value",
    "value": "0xC8C7",
    "note": "the map's row at the view's upper edge; read by the painted build"
+  },
+  {
+   "name": "local.sound.irq",
+   "addr": "0x5B23",
+   "bank": 5,
+   "bytes": "cd3e5b3a6bd5",
+   "mask": "ffffffffffff",
+   "note": "the interrupt's CALL of the sound service; with \"Atari ST music\" the first load patches it: CALL"
+  },
+  {
+   "name": "local.sound.begin",
+   "addr": "0x5B56",
+   "bank": 5,
+   "bytes": "cd1af2cda2f2",
+   "mask": "ffffffffffff",
+   "note": "the service is to start the sound A, its driver's bank paged in; with \"Atari ST music\" the first load patches it: CALL"
+  },
+  {
+   "name": "local.figure.call",
+   "addr": "0xF1CA",
+   "bank": 0,
+   "bytes": "c4eaf1fd7e07",
+   "mask": "ffffffffffff",
+   "note": "one figure of a pass, interrupts on: CALL NZ; patched with \"Atari ST music\" only: CALL NZ"
+  },
+  {
+   "name": "local.page.fade",
+   "addr": "0xCADB",
+   "bank": 0,
+   "bytes": "cdd6f2e1",
+   "mask": "ffffffff",
+   "note": "a page of texts begins with the view's fade, HL = its texts; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.over.flag",
+   "addr": "0xF23B",
+   "bank": 0,
+   "bytes": "32defe3e47",
+   "mask": "ffffffffff",
+   "note": "the game is over: no last enemy any more; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.ready.leave",
+   "addr": "0xE118",
+   "bank": 0,
+   "bytes": "c3d6f2f5af",
+   "mask": "ffffffffff",
+   "note": "the end of GET READY: JP to the view's fade; patched with \"Atari ST music\" only: JP"
+  },
+  {
+   "name": "local.pause.look",
+   "addr": "0xFE71",
+   "bank": 0,
+   "bytes": "cd58d1d479fe",
+   "mask": "ffffffffffff",
+   "note": "once an update: is H down; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.round.behind",
+   "addr": "0xFEB8",
+   "bank": 0,
+   "bytes": "1100bc01c800",
+   "mask": "ffffffffffff",
+   "note": "the round load behind its first instruction; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.sound.service",
+   "kind": "value",
+   "value": "0x5B3E",
+   "note": "the interrupt's sound service"
+  },
+  {
+   "name": "local.sound.start",
+   "kind": "value",
+   "value": "0xF21A",
+   "note": "the sound driver's start of the sound A, in the bank the service pages in"
+  },
+  {
+   "name": "local.sound.plays",
+   "kind": "value",
+   "value": "0xF192",
+   "note": "in the driver's bank, 7: not 0 while it plays"
+  },
+  {
+   "name": "local.figure.draw",
+   "kind": "value",
+   "value": "0xF1EA",
+   "note": "a figure: clipping, then the plotter"
+  },
+  {
+   "name": "local.view.dark",
+   "kind": "value",
+   "value": "0xF2D6",
+   "note": "the view's fade, all its steps"
+  },
+  {
+   "name": "local.last.flag",
+   "kind": "value",
+   "value": "0xFEDE",
+   "note": "bit 7: at the last enemy of the round in bits 0-2; 0 in the street"
+  },
+  {
+   "name": "local.round.digit",
+   "kind": "value",
+   "value": "0x5CB7",
+   "note": "the round's number, a character"
+  },
+  {
+   "name": "local.round.place",
+   "kind": "value",
+   "value": "0xBC00",
+   "note": "where the round load keeps what its source lies over: the site's own LD DE"
+  },
+  {
+   "name": "local.text.continue",
+   "kind": "value",
+   "value": "0xCA93",
+   "note": "the texts of the page that offers to go on"
+  },
+  {
+   "name": "local.text.finished",
+   "kind": "value",
+   "value": "0xCAB1",
+   "note": "and of the last page"
   }
  ]
 }

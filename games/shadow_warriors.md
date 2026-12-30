@@ -3,7 +3,7 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.4. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. Next: a test on a board.
+Stage: 0.5. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). Next: a test on a board.
 - Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
 - Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
 - Now: behind every hook all registers, flags, the stack and the interrupts' state are compared with the game's own code from the same moment; what differs must be proved dead (both runs go on with the game's code until every register is the same, by the same way, with the same memory). All twelve loads are in it, and 0.2's fault is a planted fault.
@@ -63,7 +63,32 @@ The pack is made from a folder of paintings (NEXCLASH_PAINTINGS): six streets of
 - Pace in OverSpec, both from the same moment of the recording with the dice (LD A,R, five places) held still, so that every update is the same. Frames for 120 updates, every line off against Painted scenery: round 2 from frame 12,000: 723 and 722, from 18,000: 687 and 687; round 5 from 58,780: 959 and 959, from 58,820: 939 and 940.
 - Proof (shadow_warriors_painted_check.py): over the recording every picture is compared with one worked out from the paintings, the panel and the texts with what the game's own screen says; each text's picture and its fade dot for dot, too; memory and registers behind each hook as for the other build. The first 3,000 frames also on a Next with 1 MB.
 
+## Atari ST music (0.5)
+A line of its own, off by default. The ST version's tunes (Matt Furniss; the SNDH archive's Shadow_Warriors.sndh, 15 tunes) on the second AY; the game's own effects stay on the first, its own three tunes are not started. The kept trace of the file is made once and is not here: NEXCLASH_MUSIC names its folder (shadow_warriors_music.py says how). Without it the builds have no such line.
+- Which tune where: title 1, GET READY 2, streets 3, 6, 8, 11, 10, 9, last enemies 4, 7, 9, 4, 7, 4, round clear 5, continue 12, game over 13, the end 15; 14 has no place. Told by comparing the sound of three recordings of the ST version with the file's tunes; GET READY and the end are guesses. Round 4 here (the caves) is the ST's fifth, round 5 (the train) its fourth.
+- The tunes: no envelope, no sampled drum. Each is cut into what is played once and what goes round, exact to the note; seven streams a part, packed (nexclash/ymtune.py): 18,958 bytes with 24,000 frames.
+- Memory: the player in page 23, tunes there and in 24 and 25 (the start-up's ROM pages, free behind it), seven rings of 2K in 21 and 29, which the reader needs only while it works: then nothing plays and the tune begins anew behind it. In the build all of it lies in 29 to 31, and the first load of a round takes it to its places. So it runs with 1 MB, and the line combines with every other: `apart()` proves that its bytes are the same in all builds and no other line's.
+- Clock: the game's interrupt, but half of the time the game has the interrupts off when it comes. Two CTC channels count on from the last interrupt that was taken; the plotter's caller (0xF1CA) and the copier's rows look at them. The count is read twice: channel 1 goes round just when an interrupt comes, and a single look lost a frame now and then.
+- A page's tune begins 10 frames behind the page's sound: with 1 MB the page's picture is read 7 frames behind it, and that cut the tune off.
+- observed: an interrupt between the game's two writes for an effect (0xE11D, 0xE12C) finds sound number 0, the title tune: the original then plays its title tune in the street up to the next effect (once in the recording, frame 17,170). With the line on the title is believed only when two interrupts in a row ask for it.
+- In the pause (H) the tune stands, and goes on behind it; so it does under the G+H menu, which knows the first AY only.
+- A tick takes about 6 lines. It is a debt that the figures' waits give back. Frames for 120 updates in OverSpec from the same moment, with the line and every line off: 723 and 723, 687 and 687, 959 and 959.
+- Proof (shadow_warriors_music_check.py): every frame of every tune and its way round through the player; along the recording each place the line changes, by the recording's clock: the tune is the scene's, in time to a frame, and the game's memory and registers are as without the line.
+
 ## Cheats (each run in OverSpec against a run without it)
 - Infinite lives: 0xD76A and 0xDA99 = 0xB6. Immunity: 0xDFB4 = 0xC9. Infinite credits: 0xF2BD and 0xFE21 = 0. Published, but for 0xFE21.
 - Infinite energy: 0xDA88 = 0xB6, 0xDA8E = 7: the bar stays full (the published pair leaves it at 0).
 - Harder: half energy: 0xCB25 = 2, 0xDA97 = 2. Harder: one life: 0xCB26 = 1.
+
+## Lessons
+- [kb lesson.negative-control-must-reach-path] The check ran a hook at every place the recording comes to, hooked or not, so a build without the copier's look at the clock passed. It now goes where the patch's own bytes lead; without that look a fifth of the ticks come two at once.
+- [tool nexclash/ymtune.py] Another version's tunes: trace, conversion, exact loops, streams and packing are shared; a game brings its table of scenes and its player.
+- [local: Shadow Warriors clock] A CTC channel that goes round just when the interrupt comes was read between its two states: one look lost a frame now and then, and only a model of the CTC with its phase showed it. Read it, its counter, and it again.
+- [local: Shadow Warriors sound number] A game's "no sound" and its title tune can be the same number: ask twice before believing it.
+
+## Technique use
+- patch.pace-limiter: used (lib/hlib_pace.asm: each figure waits the original's own time; since 0.5 the music's ticks are part of the debt).
+- patch.display-atomic-switch: used (painted street and figures change at the same line).
+
+## Lesson use
+- lesson.negative-control-must-reach-path: helped (each planted fault run once by itself: one was not caught).
