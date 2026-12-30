@@ -95,8 +95,8 @@ class Patch(object):
     tail_addr = S('start.tail')         # the converter's own choice, below the loader's stack, is the scenery's tables
     stub_extra = hook_page_data = b''
 
-    def __init__(self, options=(), profile=None, rules=None, pack=None, music=None):
-        """pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings.
+    def __init__(self, options=(), profile=None, rules=None, pack=None, music=None, move=False):
+        """move: "Enhanced movement" is on. pack: bank 8 of the painted set (enduro_racer_painted.reader_bank), the same in every build of it; None: there are no paintings.
         music: enduro_racer_music.Music: "Atari ST music" is on; False: the menu has that line, and it is off; None: there is no such line"""
         profile = profile or load_profile()
         hooks = profile['hooks']
@@ -124,6 +124,7 @@ class Patch(object):
         self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
         if pack:
             self.extra_banks[pp.PACK_BANK] = pack
+            self.extra_banks.update(pp.moved_banks(profile['moved_hooks'], move, music))
         if music is not None:                   # the player and the tunes, and its rings
             self.extra_banks.update(music.banks if music else {k: bytes(16384) for k in MUSIC_BANKS})
         self.music, self.sites = music, []

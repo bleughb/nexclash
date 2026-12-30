@@ -52,7 +52,12 @@ p_setup:
         or a
         ret z
         jp off
-.on:    nextreg 0x54,PG_TAB
+.on:
+    IFDEF MOVE
+        ld hl,mv_tables
+        call m21r
+    ENDIF
+        nextreg 0x54,PG_TAB
         ld a,(v_43)
         or 0x20                                 ; the sprites' first palette
         nextreg 0x43,a
@@ -159,7 +164,11 @@ j_art:  ld hl,2                                 ; kind 2, number 0: the art
 p_clear: push de
         ld a,(v_ready)
         or a
+    IFDEF MOVE
         call z,p_setup
+    ELSE
+        call z,mv_look
+    ENDIF
         ld a,(v_off)
         or a
         call nz,off
@@ -837,6 +846,13 @@ p_panel: ld a,(v_off)
         ldir
         call panel
         call hlib_pace_open
+    IFDEF MOVE
+        ld a,(SITE_LOCAL_VAR_TURN)
+        ld (v_turn),a
+        ld hl,mv_empty
+        call m21r
+        ld a,1
+    ELSE
         ld hl,roads                             ; no road yet
         ld de,ROAD
         ld bc,80 * 256
@@ -865,6 +881,7 @@ p_panel: ld a,(v_off)
         xor a
         ld (v_quiet),a
         inc a
+    ENDIF
         ld (v_fresh),a
         ld (v_flip),a
         ret
@@ -938,3 +955,31 @@ b_at:   dw 0
 b_wide: db 0
 t_page: db 0
 map:    ds 32 * 24                              ; the cells on show, 0xFF none
+
+    IFNDEF MOVE
+; "Enhanced movement": with the line on, and on a core whose DMA has the second dimension (3.03), the three pages of the build with it take the places
+; of this one's (enduro_racer_moved.asm); it goes on there. If not, all stays as it is. In the place of p_setup, once
+mv_look: ld bc,0x243B
+        ld a,1
+        out (c),a
+        inc b
+        in a,(c)
+        cp 0x33
+        jp c,p_setup
+        nextreg 0x56,PG_MHOOK
+        ld a,(MV_LINE + 0xA000)                 ; not-address: slot 1's place at slot 6
+        or a
+        jr nz,.on
+        nextreg 0x56,GAME6
+        jp p_setup
+.on:    ld hl,(v_sp)
+        ld (MV_SP + 0xA000),hl                  ; not-address
+        ld a,(v_speed)
+        ld (MV_SPEED + 0xA000),a                ; not-address
+        di
+        ld hl,0xC000                            ; not-address: slot 6
+        ld de,hooks_org
+        ld bc,0x2000
+        ldir
+        jp hooks_org
+    ENDIF

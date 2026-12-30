@@ -27,9 +27,9 @@ IRQ_LINE = 248                          # the beam's line at an interrupt (50 Hz
 class Painted(er.Patch):
     """The build with "Painted scenery" on: the painted hooks' page at 0x2000. pack: bank 8 (reader_bank)."""
 
-    def __init__(self, options=(), profile=None, pack=None, music=None):
+    def __init__(self, options=(), profile=None, pack=None, music=None, move=False):
         hooks = (profile or er.load_profile())['painted_hooks']
-        er.Patch.__init__(self, options, profile, rules={}, pack=pack or pp.reader_bank(hooks), music=music)
+        er.Patch.__init__(self, options, profile, rules={}, pack=pack or pp.reader_bank(hooks), music=music, move=move)
         old, self.syms = self.syms, {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.pack = self.extra_banks[pp.PACK_BANK]
         self.code = bytearray(self.pack[pp.PAGE:])
@@ -252,6 +252,7 @@ def rest(patch, pages=None):
     out = {p: [0xA5] * pp.PAGE for p in list(range(er.HOOK_PAGE, er.HOOK_PAGE + 6)) + list(range(pp.L2A, pp.LAST + 1))}
     out.update({pp.SKY + i: list(b) for i, b in enumerate(pages or ())})
     out[pp.READ] = list(patch.pack[:pp.PAGE])
+    out.update({2 * b + i: list(patch.extra_banks[b][pp.PAGE * i:pp.PAGE * (i + 1)]) for b in pp.MOVED_BANKS if not pages for i in (0, 1)})
     out.update(er.music_pages(patch))
     return out
 
@@ -262,11 +263,11 @@ def paintings():
     return pp.picture_pack(pp.folder())
 
 
-def boot(patch, first, card=None, line=0, start=None):
+def boot(patch, first, card=None, line=0, start=None, make=None):
     """The game's first clear of the screen on a machine with this card: the pack read, everything set up. start: another stack and place that lead
     there. -> the simulator, the machine"""
     sim = er.machine(er.image(patch, first, patch.code), patched=True)
-    n = Card(sim, rest(patch), {NXB: paintings()[0]} if card is None else card, line=line)
+    n = (make or Card)(sim, rest(patch), {NXB: paintings()[0]} if card is None else card, line=line)
     r, m = sim.registers, sim.memory
     r[12], r[14], r[24], r[27], ops, k = 0xFFF0, 0xB2, S('screen.clear'), 2, sim.opcodes, 0      # not-address: I; IM 2, as the game has them
     if start:

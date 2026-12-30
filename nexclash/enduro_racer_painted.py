@@ -237,14 +237,35 @@ def picture_pack(paint):
     return data, rows, art, pages
 
 
-def reader_bank(hooks, path=None):
-    """Bank 8 as every build of the set has it: the reader's page with the way in at its end, the painted hooks' page"""
+def _reader(hooks, name, path=None):
+    """The reader's page with the way in at its end. name: its block"""
     from . import nxb
     y = {k: int(v, 16) for k, v in hooks['syms'].items()}
-    page = nxb.reader_page(bytes.fromhex(hooks['pack']), y, PACK_BASE, (GAME_ID, FITS, CODEC), path)
-    way = bytes.fromhex(hooks['way'])
+    page = nxb.reader_page(bytes.fromhex(hooks[name[0]]), y, PACK_BASE, (GAME_ID, FITS, CODEC), path)
+    way = bytes.fromhex(hooks[name[1]])
     page[y['PACKRUN'] - PACK_BASE:y['PACKRUN'] - PACK_BASE + len(way)] = way
-    return bytes(page) + bytes.fromhex(hooks['painted']).ljust(PAGE, b'\0')
+    return bytes(page)
+
+
+def reader_bank(hooks, path=None):
+    """Bank 8 as every build of the set has it: the reader's page, the painted hooks' page"""
+    return _reader(hooks, ('pack', 'way'), path) + bytes.fromhex(hooks['painted']).ljust(PAGE, b'\0')
+
+
+MOVE_TOGGLE = 'Enhanced movement'
+MREAD, MHOOK, MCODE, MOVED_BANKS = 36, 37, 43, (18, 21)     # the asm's PG_MREAD, PG_MHOOK, PG_MCODE: Layer 2's pictures come there later
+MOVE_LINE = 0x1FFF                                    # not-address: in the page of hooks: 1 with the line on
+
+
+def moved_banks(hooks, on=False, music=None):
+    """What "Enhanced movement" brings along, in every build of the set: the pack's reader and the page of hooks assembled for it, the page of the
+    pictures in between (asm/enduro_racer_moved.asm). mv_look puts them in place when the line is on and the machine's core can do it."""
+    y = {k: int(v, 16) for k, v in hooks['syms'].items()}
+    page = bytearray(bytes.fromhex(hooks['ahead']).ljust(PAGE, b'\0'))
+    if music:
+        page = bytearray(music.dress(page, y, HOOK))
+    page[MOVE_LINE] = int(on)
+    return {MREAD // 2: _reader(hooks, ('reader', 'reader_way')) + bytes(page), MCODE // 2: bytes(PAGE) + bytes.fromhex(hooks['move']).ljust(PAGE, b'\0')}
 
 
 # ---- what a view has to show ------------------------------------------------------------------------------------------------

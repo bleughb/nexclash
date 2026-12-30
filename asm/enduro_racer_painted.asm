@@ -14,6 +14,7 @@
 ; The panel is hardware sprites in front of Layer 2, with a palette of its own: the sky turns behind it.
 ; Slots 4 and 6 are the hooks' own while they work: the interrupt routine and its table are in slots 2, 3 and 5, the stack in 7.
 ; Without a pack (none, a bad one, the card's error) nothing is painted: the game shows its own picture.
+; MOVE (a second build of this source): the same with "Enhanced movement", pictures in between the game's own (enduro_racer_ahead.asm, _move.asm).
         DEVICE ZXSPECTRUMNEXT
         DEFINE PAINTED
 PG_READ EQU 16                                  ; not-address: 8K pages. The pack's reader, at slot 7: bank 8's lower page (INF1 nxb 8:1024)
@@ -24,6 +25,12 @@ PG_SKY  EQU 44                                  ; not-address: five skies of fou
 PG_TAB  EQU 64                                  ; not-address: the tables below
 PG_HUD  EQU 65                                  ; not-address: the panel's 48 patterns; behind them the letters for the view
 PG_GLY  EQU 67                                  ; not-address: the panel's letters and digits, 64 bytes each
+PG_MREAD EQU 36                                 ; not-address: until the pack is read, for "Enhanced movement": the reader's page of that build,
+PG_MHOOK EQU 37                                 ; not-address: its page of hooks, the last byte 1 with the line on, and the page of the pictures in between
+PG_MCODE EQU 43                                 ; not-address
+MV_SP   EQU 0x3FFC                              ; not-address: what mv_look hands over there: the game's stack, its speed
+MV_SPEED EQU 0x3FFE                             ; not-address
+MV_LINE EQU 0x3FFF                              ; not-address
 PG_OBJ  EQU 68                                  ; not-address: the objects, to page 95 at most, the last of a Next with 1 MB
 GAME4   EQU 4                                   ; not-address: the game's pages in slots 4, 6 and 7
 GAME6   EQU 0
@@ -82,9 +89,55 @@ STAGE      EQU SITE_LOCAL_VAR_STAGE
         nextreg 0x07,a
         ENDM
 
+    IFDEF MOVE
+        MACRO MINE n                            ; so many sixteenths of a line at 28 MHz were the hooks' own. HL the sum
+        ld hl,(v_mine)
+        add hl,n
+        ld (v_mine),hl
+        ENDM
+    ENDIF
+        MACRO COPY_OWED                         ; what the copy takes: the same for all, and more for each row above 64
+        ld a,(SITE_LOCAL_VAR_TOP)
+        ld b,a
+        ld a,(SITE_LOCAL_VAR_TOP + 1)
+        cp b
+        jr c,.t
+        ld a,b
+.t:     ld b,a
+        ld a,64
+        sub b
+        ld hl,COPY_T & 0xFFFF
+        ld c,COPY_T >> 16
+        jr z,.u
+        jr c,.u
+        ld b,a
+        add a,7
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld d,a
+        ld e,COPY_8
+        mul d,e
+        add de,80
+        add hl,de
+        jr nc,.v
+        inc c
+.v:     ld de,COPY_ROW
+.l:     add hl,de
+        jr nc,.n
+        inc c
+.n:     djnz .l
+.u:     ex de,hl
+        call owe_add
+        ENDM
+
         MMU 1,PG_HOOK
         ORG 0x2000
 hooks_org:
+    IFDEF MOVE
+        jp mv_in                                ; from the other build's page, which this one has just taken the place of
+    ENDIF
 ; ---- a plot. In the game's registers: B rows, A bytes, DE picture, H x, carry x - 256, L row, IX its record
 h_r29:  ld (s_hl),hl
         ld hl,PLOT29
@@ -132,6 +185,18 @@ h_x53:  ld (s_hl),hl
         jr plot
 h_sdist:
         ld (v_sdist),a
+    IFDEF MOVE                                  ; who it is: its place in the stage's list, above the way back
+        ld (s_hl),hl
+        push de
+        ld hl,6
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_sid),de
+        pop de
+        ld hl,(s_hl)
+    ENDIF
         jp SITE_LOCAL_SCENERY_ENTRY
 h_scn:  ld a,(ix+3)                             ; the instruction this stands in for; carry goes on
         ld (s_hl),hl
@@ -145,6 +210,22 @@ h_scn:  ld a,(ix+3)                             ; the instruction this stands in
 plot:   ld (s_kind),a
         ld (s_de),de
         ld (s_bc),bc
+    IFDEF MOVE
+        ld (s_sp),sp
+        call qroom
+        jr z,.now
+        call begin
+        call place
+        push af
+        call c,owe_none
+        pop af
+        call nc,owe
+        call note
+        MINE PLOT_OWN
+        ld hl,(s_ent)
+        jp putoff
+.now:
+    ENDIF
         SPEED_IN
         call hlib_debt_open
         call begin
@@ -189,6 +270,10 @@ note:   ld a,(n_note)
         mul d,e
         ld hl,notes
         add hl,de
+    IFDEF MOVE
+        ld (nt_at),hl
+        ld hl,nt_one
+    ENDIF
         ld a,(s_dist)                           ; the farther first; at the same distance scenery is behind a figure
         cp 126
         jr c,.k
@@ -229,6 +314,37 @@ note:   ld a,(n_note)
         inc hl
         ld a,(s_bc + 1)
         ld (hl),a
+    IFDEF MOVE                                  ; its distance, and who it is, for the next update: the place in the stage's list, the record, the how manieth dust
+        inc hl
+        ld a,(s_dist)
+        ld (hl),a
+        inc hl
+        ld a,b
+        and 0x0F
+        cp 3
+        jr c,.w
+        ld de,(v_sid)
+        jr nz,.wd
+        ld a,(n_dust)
+        inc a
+        ld (n_dust),a
+        ld e,a
+        ld d,1
+        jr .wd
+.w:     ld a,b
+        and 0x7F
+        ld e,a
+        ld d,0
+.wd:    ld (hl),e
+        inc hl
+        ld (hl),d
+        nextreg 0x56,PG_WORK
+        ld hl,nt_one
+        ld de,(nt_at)
+        ld bc,NOTE
+        ldir
+        nextreg 0x56,GAME6
+    ENDIF
         ret
 
 ; begin: the first plot after a picture was shown empties the lists
@@ -239,10 +355,19 @@ begin:  ld a,(v_fresh)
         ld (v_fresh),a
         ld (n_note),a
         ld (n_text),a
+    IFDEF MOVE
+        ld (n_dust),a
+        ld a,(v_gen)                            ; the lists of the last picture are kept
+        xor 1
+        ld (v_gen),a
+    ENDIF
         ret
 
         INCLUDE "enduro_racer_time.asm"
 
+    IFDEF MOVE
+        INCLUDE "enduro_racer_ahead.asm"
+    ELSE
 ; ---- the picture is ready: CALL h_show stands for the CALL of the copier
 h_show: push af
         push bc
@@ -256,40 +381,7 @@ h_show: push af
         ld a,(v_on)
         or a
         call nz,render
-        ld a,(SITE_LOCAL_VAR_TOP)               ; what the copy takes: the same for all, and more for each row above 64
-        ld b,a
-        ld a,(SITE_LOCAL_VAR_TOP + 1)
-        cp b
-        jr c,.t
-        ld a,b
-.t:     ld b,a
-        ld a,64
-        sub b
-        ld hl,COPY_T & 0xFFFF
-        ld c,COPY_T >> 16
-        jr z,.u
-        jr c,.u
-        ld b,a
-        add a,7
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        ld d,a
-        ld e,COPY_8
-        mul d,e
-        add de,80
-        add hl,de
-        jr nc,.v
-        inc c
-.v:     ld de,COPY_ROW
-.l:     add hl,de
-        jr nc,.n
-        inc c
-.n:     djnz .l
-.u:
-        ex de,hl
-        call owe_add
+        COPY_OWED
         pop iy
         pop ix
         pop hl
@@ -334,6 +426,7 @@ h_show: push af
         pop af
         ret
 
+    ENDIF
 ; owed14: HL = v_owed / 14, a sixteenth of a line
 owed14: ld hl,(v_owed)
         ld a,(v_owed + 2)
@@ -355,6 +448,7 @@ owed14: ld hl,(v_owed)
         ld hl,0xFFFF
         ret
 
+    IFNDEF MOVE
 ; ---- the picture that is not on show
 render: ld a,(v_flip)                           ; the one before was not shown yet (interrupts off for long)
         or a
@@ -384,6 +478,7 @@ render: ld a,(v_flip)                           ; the one before was not shown y
         nextreg 0x56,GAME6
         jp hlib_pace_tick
 
+    ENDIF
 ; palette: the stage's colours into the palette of Layer 2 that is not on show; the flip changes over
 palette:
         nextreg 0x54,PG_TAB
@@ -428,6 +523,24 @@ flip:   ld hl,v_flip                           ; bit 0 the picture, bit 1 the cr
         ld (v_show),a
         srl a
         nextreg 0x12,a
+    IFDEF MOVE                                  ; the sky as far round as it has turned, the ground not: rows 0 to 111 by the Copper
+        ld a,(v_tdst)
+        nextreg 0x16,a
+        ld h,a
+        ld (v_tshow),a
+        ld a,(v_raw)
+        ld (v_cop),a
+        or a
+        jr z,.nc
+        nextreg 0x61,COP_TURN                   ; its number for the frames to come
+        ld a,0xC0
+.nc:    nextreg 0x62,a
+        or a
+        jr z,.np
+        ld a,h
+        nextreg 0x60,a
+.np:
+    ENDIF
         ld hl,v_newpal
         ld a,(hl)
         or a
@@ -478,6 +591,7 @@ dm_up:  db 0xC3,0x54,0x02,0x50,0x02,0x82
 DM_SET  EQU $ - dm_up
 dm_fix: db 0xC3,0x64,0x02,0x50,0x02,0x82
 
+    IFNDEF MOVE
 ; ---- the sky: 112 rows, turned as the game turns its backdrop
 sky:    call dma_up
         ld a,(v_turn)                           ; dot x shows x - turn
@@ -1202,6 +1316,7 @@ texts:  ld a,(n_text)
         pop bc
         djnz .t
         ret
+    ENDIF
 ; letter: A its glyph (0xFF: a blank) at column C, row B, of the picture whose first page is L; PG_HUD + 1 at slot 4.
 ; v_plate not 0: on a dark cell, as the game writes over what is there. AF, BC, DE, HL lost; slot 6 changed
 letter: ld d,a
@@ -1275,6 +1390,38 @@ h_glyph:
         ld a,(v_on)
         or a
         jr z,.out
+    IFDEF MOVE
+        ld a,(v_fast)
+        or a
+        jr z,.slow
+        ld a,c                                  ; the panel's come with the picture, by refresh
+        cp 40
+        jr c,.panel
+        ld a,h                                  ; over the view: noted, and the game's own put off
+        call glyph
+        pop de
+        pop bc
+        pop af
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld hl,(g_hl)
+        call quiet
+        jr z,.now                               ; (the list was full: it is at its own time again)
+        ld de,GLYPH_T
+        ld c,0
+        call owe_add
+        ld hl,q_glyph
+        call putoff
+        inc b                                   ; as the game's routine leaves it
+        ret
+.now:   call back
+        jp q_glyph
+.panel: MINE GLYPH_OWN
+        jr .out
+.slow:
+    ENDIF
         push hl
         push bc
         SPEED_IN
@@ -1392,13 +1539,27 @@ glyph:  ld l,a
         add a,l
         ld hl,textlist
         add hl,a
+    IFDEF MOVE
+        nextreg 0x56,PG_WORK
+    ENDIF
         ld (hl),b
         inc hl
         ld (hl),c
         inc hl
         ld (hl),e
+    IFDEF MOVE
+        nextreg 0x56,GAME6
+    ENDIF
         ret
-.shown: ld a,1
+.shown:
+    IFDEF MOVE
+        push bc
+        push de
+        call flat                               ; the sky's rows as they are seen
+        pop de
+        pop bc
+    ENDIF
+        ld a,1
         ld (v_plate),a
         ld a,(v_dst)                            ; the last picture: the next interrupt may still have to show it
         ld l,a
@@ -1422,6 +1583,11 @@ h_big:  push af
         ld a,(v_on)
         or a
         jr z,.out
+    IFDEF MOVE
+        ld a,(v_fast)                           ; the panel's come with the picture, by refresh
+        or a
+        jr nz,.out
+    ENDIF
         push de
         push hl
         SPEED_IN
@@ -1662,16 +1828,50 @@ h_road: ld a,(v_on)
         push hl
         push ix
         push iy
+    IFDEF MOVE
+        call qroom
+        jr z,.slow
+        call hlib_pace_tick
+        ld hl,(HLIB_V_PACE + 2)
+        push hl
+        call begin
+        ld hl,mv_road
+        call m21on
+        call find_marks
+        pop hl
+        call mine
+        call .marked
+        jr nz,.out
+        ld hl,0                                 ; its place in the list: the dots
+        call qadd
+        call mark
+        jr .out
+.marked: ld a,(STAGE)                           ; Z: a stage with marks
+        cp 2
+        ret z
+        cp 4
+        ret
+.slow:  SPEED_IN
+        call hlib_debt_open
+        call begin
+        ld hl,mv_road
+        call m21on
+        call find_marks
+        call .marked
+        call z,dots
+    ELSE
         SPEED_IN
         call hlib_debt_open
         call begin
         call road
         call find_marks
+    ENDIF
         ld a,ROAD_COST
         call hlib_debt_close
         SPEED_OUT
         xor a
         ld (v_busy),a
+.out:
         pop iy
         pop ix
         pop hl
@@ -1680,551 +1880,9 @@ h_road: ld a,(v_on)
         pop af
         ret
 
-; road: the game's list, one distance a row, into roads
-road:   ld hl,roads                             ; not known yet
-        ld de,ROAD
-        ld b,80
-.c:     ld (hl),0x80
-        add hl,de
-        djnz .c
-        xor a
-        ld (r_got),a
-        ld a,(SITE_LOCAL_ROAD_SCROLL)
-        cpl
-        ld (r_ph),a
-        ld a,(SITE_LOCAL_ROAD_FIRST)
-        cp 80
-        jp nc,.ends
-        ld (r_n),a
-        ld ix,SITE_LOCAL_ROAD_LIST
-        ld d,a
-        ld e,ROAD
-        mul d,e
-        ld hl,roads
-        add hl,de
-        push hl
-        pop iy
-.dist:  ld a,(r_n)
-        cp 80
-        jp nc,.ends
-        ld a,(ix+0)
-        ld (r_d),a
-        cp 0xFF
-        jp z,.ends
-        ld b,1                                  ; so many rows of it
-.run:   ld a,(ix+1)
-        inc ix
-        ld hl,r_d
-        cp (hl)
-        jr nz,.len
-        inc b
-        ld a,b
-        cp 80
-        jr c,.run
-.len:   ld a,b
-        ld (r_l),a
-        ld a,(hl)
-        cp 0xFE
-        jp z,.none
-        call middle
-        jp c,.none
-        ld (r_c),hl
-        ld a,(r_got)                            ; the first and the last distance, for what is above and below
-        or a
-        ld a,(r_d)
-        jr nz,.dl
-        ld (r_d1),a
-        ld (r_got),a                            ; not 0: a distance is 1 or more where a road is first seen
-.dl:    ld (r_dl),a
-        call half
-        push hl
-        ld bc,(r_c)
-        add hl,bc
-        ld (r_r),hl
-        pop de
-        ld h,b
-        ld l,c
-        or a
-        sbc hl,de
-        ld (r_lx),hl
-        ld a,(r_d)                              ; the kerb by the scale, the band by how far the player has come
-        ld l,a
-        ld h,high SITE_LOCAL_ROAD_SCALE
-        ld a,(hl)
-        srl a
-        cp 0x70
-        jr c,.w
-        ld a,0x70
-.w:     rrca
-        rrca
-        rrca
-        and 0x0F
-        inc a
-        ld (r_k),a
-        ld a,(r_d)
-        ld hl,r_ph
-        add a,(hl)
-        cpl
-        rrca
-        rrca
-        and 1
-        ld (r_b),a
-        ld hl,0
-        ld (r_sl),hl
-        ld (r_sr),hl
-        ld a,(r_l)
-        dec a
-        jr z,.rows
-        ld a,(ix+0)                             ; to the next distance's place, a row at a time
-        cp 0xFF
-        jr nz,.d2
-        xor a
-.d2:    ld (r_d2),a
-        call middle
-        jr c,.rows
-        push hl
-        ld a,(r_d2)
-        call half
-        ex de,hl
-        pop hl
-        push hl
-        or a
-        sbc hl,de
-        ld bc,(r_lx)
-        or a
-        sbc hl,bc
-        push de
-        call step
-        ld (r_sl),hl
-        pop de
-        pop hl
-        add hl,de
-        ld bc,(r_r)
-        or a
-        sbc hl,bc
-        call step
-        ld (r_sr),hl
-.rows:  xor a
-        ld (r_fl),a
-        ld (r_fr),a
-        ld a,(r_l)
-        ld b,a
-.row:   ld a,(r_b)
-        ld (iy+0),a
-        ld a,(r_k)
-        ld (iy+1),a
-        ld hl,(r_lx)
-        ld (iy+2),l
-        ld (iy+3),h
-        ex de,hl
-        ld hl,(r_sl)
-        ld a,(r_fl)
-        add a,l
-        ld (r_fl),a                             ; the carry stays through all of this
-        ld l,h
-        ld h,0
-        bit 7,l
-        jr z,.p1
-        dec h
-.p1:    adc hl,de
-        ld (r_lx),hl
-        ld hl,(r_r)
-        ld (iy+4),l
-        ld (iy+5),h
-        ex de,hl
-        ld hl,(r_sr)
-        ld a,(r_fr)
-        add a,l
-        ld (r_fr),a                             ; the carry stays through all of this
-        ld l,h
-        ld h,0
-        bit 7,l
-        jr z,.p2
-        dec h
-.p2:    adc hl,de
-        ld (r_r),hl
-        ld de,ROAD
-        add iy,de
-        ld a,(r_n)
-        inc a
-        ld (r_n),a
-        cp 80
-        jr nc,.ends
-        djnz .row
-        jp .dist
-.none:  ld a,(r_l)                              ; rows with no road
-        ld b,a
-        ld de,ROAD
-.nr:    add iy,de
-        ld a,(r_n)
-        inc a
-        ld (r_n),a
-        djnz .nr
-        jp .dist
-.ends:
-; the rows the list leaves out. Between two: the nearer one's place. Above the first: as the road goes on, to nothing at the horizon, or only
-; the ground when the first is near (a hill's top). Below the last: as the road comes on
-        ld iy,roads                             ; the first
-        ld b,80
-        ld de,ROAD
-.f:     bit 7,(iy+0)
-        jr z,.first
-        add iy,de
-        djnz .f
-        ld iy,roads                             ; none at all: ground
-        ld b,80
-.g:     ld (iy+0),0x40
-        ld (iy+2),128
-        ld (iy+3),0
-        add iy,de
-        djnz .g
-        ret
-.first: ld a,80
-        sub b
-        ld (r_n),a                              ; its row
-        call above
-        ; between: from the bottom up
-        ld iy,roads + 79 * ROAD
-        ld b,80
-        ld c,0                                  ; rows below the last
-.b:     bit 7,(iy+0)
-        jr z,.last
-        inc c
-        ld de,-ROAD
-        add iy,de
-        djnz .b
-.last:  ld a,c
-        ld (r_l),a
-        push iy
-        jr .n
-.m:     bit 7,(iy+0)
-        jr z,.n
-        push iy
-        pop hl
-        ld d,h
-        ld e,l
-        add hl,ROAD
-        push bc
-        ld bc,6
-        ldir
-        pop bc
-.n:     ld de,-ROAD
-        add iy,de
-        djnz .m
-        pop iy
-; below the last (IY): what the four rows before it did, a fourth of it a row
-below:  ld a,(r_l)
-        or a
-        ret z
-        ld ixl,a
-        ld l,(iy+2)                             ; not four rows of road: straight down
-        ld h,(iy+3)
-        cp 76
-        jr nc,.str
-        bit 6,(iy+0 - 4 * ROAD)
-        jr z,.four
-.str:   ld (r_lx),hl
-        ld l,(iy+4)
-        ld h,(iy+5)
-        ld (r_r),hl
-        ld hl,0
-        ld (r_sl),hl
-        ld (r_sr),hl
-        jr .on
-.four:  ld c,(iy+2 - 4 * ROAD)
-        ld b,(iy+3 - 4 * ROAD)
-        ld (r_lx),hl
-        or a
-        sbc hl,bc
-        ld (r_sl),hl
-        ld l,(iy+4)
-        ld h,(iy+5)
-        ld c,(iy+4 - 4 * ROAD)
-        ld b,(iy+5 - 4 * ROAD)
-        ld (r_r),hl
-        or a
-        sbc hl,bc
-        ld (r_sr),hl
-.on:    ld hl,(r_lx)                            ; in fourths
-        add hl,hl
-        add hl,hl
-        ld (r_lx),hl
-        ld hl,(r_r)
-        add hl,hl
-        add hl,hl
-        ld (r_r),hl
-        ld a,(iy+1)
-        ld (r_k),a
-        ld a,(r_dl)                             ; the bands go on, 16 rows each
-        add a,a
-        add a,a
-        ld (r_d),a
-.r:     ld de,ROAD
-        add iy,de
-        ld a,(r_d)
-        dec a
-        ld (r_d),a
-        sra a
-        sra a
-        ld hl,r_ph
-        add a,(hl)
-        cpl
-        rrca
-        rrca
-        and 1
-        ld (iy+0),a
-        ld a,(r_k)
-        ld (iy+1),a
-        ld hl,(r_lx)
-        ld de,(r_sl)
-        add hl,de
-        ld (r_lx),hl
-        sra h
-        rr l
-        sra h
-        rr l
-        ld (iy+2),l
-        ld (iy+3),h
-        ld hl,(r_r)
-        ld de,(r_sr)
-        add hl,de
-        ld (r_r),hl
-        sra h
-        rr l
-        sra h
-        rr l
-        ld (iy+4),l
-        ld (iy+5),h
-        dec ixl
-        jr nz,.r
-        ret
-; above the first row (IY, r_n): its left kerb moves as between it and the next, and the road is five dots narrower a row
-above:  ld a,(r_n)
-        or a
-        ret z
-        ld b,a
-        ld l,(iy+2)
-        ld h,(iy+3)
-        ld (r_lx),hl
-        ex de,hl
-        ld l,(iy+4)
-        ld h,(iy+5)
-        or a
-        sbc hl,de
-        ld (r_c),hl                             ; how wide
-        ld a,(r_d1)
-        cp 100
-        jr nc,.far
-        ld de,(r_lx)                            ; a hill's top: the ground behind it
-        srl h
-        rr l
-        add hl,de
-        ex de,hl
-.g:     push bc
-        ld bc,-ROAD
-        add iy,bc
-        pop bc
-        ld a,b
-        rrca
-        rrca
-        and 1
-        or 0x40
-        ld (iy+0),a
-        ld (iy+2),e
-        ld (iy+3),d
-        djnz .g
-        ret
-.far:   ld hl,0                                 ; twice how far the middle moves a row
-        bit 7,(iy+0 + ROAD)
-        jr nz,.mid                              ; the row behind it is a gap
-        ld l,(iy+2 + ROAD)
-        ld h,(iy+3 + ROAD)
-        ld e,(iy+4 + ROAD)
-        ld d,(iy+5 + ROAD)
-        add hl,de
-        ld de,(r_lx)
-        or a
-        sbc hl,de
-        ld e,(iy+4)
-        ld d,(iy+5)
-        or a
-        sbc hl,de
-        ex de,hl
-        ld hl,0
-        or a
-        sbc hl,de
-.mid:   ld (r_sl),hl
-        ld hl,(r_lx)                            ; twice the middle
-        ld e,(iy+4)
-        ld d,(iy+5)
-        add hl,de
-        ld (r_lx),hl
-        ld a,(iy+0)
-        ld (r_b),a
-.u:     ld de,-ROAD
-        add iy,de
-        ld a,(r_b)
-        ld (iy+0),a
-        ld (iy+1),1
-        ld hl,(r_c)
-        add hl,-5
-        bit 7,h
-        jr z,.p
-        ld hl,0
-.p:     ld (r_c),hl
-        ex de,hl
-        ld hl,(r_lx)
-        push bc
-        ld bc,(r_sl)
-        add hl,bc
-        pop bc
-        ld (r_lx),hl
-        push hl
-        or a
-        sbc hl,de
-        sra h
-        rr l
-        ld (iy+2),l
-        ld (iy+3),h
-        pop hl
-        add hl,de
-        sra h
-        rr l
-        ld (iy+4),l
-        ld (iy+5),h
-        djnz .u
-        ret
-
-; middle: the road's middle at distance A -> HL, signed. Carry: no road is seen there. AF, BC, DE lost
-middle: ld e,a
-        ld h,high SITE_LOCAL_ROAD_CURVE
-        ld a,e
-        or low SITE_LOCAL_ROAD_CURVE
-        ld l,a
-        ld a,(hl)
-        cp 0xFF
-        scf
-        ret z
-        ld l,a
-        ld h,0
-        ld a,(SITE_LOCAL_ROAD_OFFSET + 1)
-        ld c,a
-        ld b,0
-        ld a,(SITE_LOCAL_ROAD_OFFSET)
-        cp 0xC6
-        jr nz,.sub
-        add hl,bc
-        jr .v
-.sub:   or a
-        sbc hl,bc
-.v:     ld a,h                                  ; 384 and more: the other side
-        or a
-        jr z,.pos
-        jp m,.pos
-        ld a,l
-        cp 0x80
-        jr c,.pos
-        dec h
-        dec h
-.pos:   ld a,h
-        rlca
-        and 1
-        ld b,a                                  ; 1: to the left
-        jr z,.abs
-        ld a,l
-        neg
-        ld l,a
-        ld a,0
-        sbc a,h
-        ld h,a
-.abs:   ld a,(SITE_LOCAL_ROAD_SIDE)
-        cp 0x28
-        jr nz,.s
-        ld a,b
-        xor 1
-        ld b,a
-.s:     push bc
-        ld d,high SITE_LOCAL_ROAD_SCALE
-        ld a,(de)
-        ld c,a                                  ; |v| * scale * 4 / 256
-        ld d,l
-        ld e,a
-        mul d,e
-        ld b,h
-        ld h,d
-        ld l,e
-        ld a,b
-        or a
-        jr z,.lo
-        ld d,b
-        ld e,c
-        mul d,e
-        ld a,e
-        add a,h
-        ld h,a
-.lo:    xor a                                   ; HL * 4, its upper two bytes
-        add hl,hl
-        rla
-        add hl,hl
-        rla
-        ld l,h
-        ld h,a
-        pop bc
-        ex de,hl
-        ld hl,128
-        ld a,b
-        or a
-        jr nz,.min
-        add hl,de
-        or a
-        ret
-.min:   or a
-        sbc hl,de
-        or a
-        ret
-; half: half of the road at distance A -> HL
-half:   or low SITE_LOCAL_ROAD_HALF
-        ld l,a
-        ld h,high SITE_LOCAL_ROAD_HALF
-        ld l,(hl)
-        ld h,0
-        ret
-; step: HL / r_l in 256ths of a dot, rounded to the lower -> HL. AF, BC, DE lost
-step:   bit 7,h
-        push af
-        jr z,.p
-        ld a,l
-        neg
-        ld l,a
-        ld a,0
-        sbc a,h
-        ld h,a
-.p:     ld a,(r_l)                              ; HL:0 / C, 24 bits by 8
-        ld c,a
-        xor a
-        ld e,a                                  ; the answer's low byte comes in here
-        ld b,24
-.l:     sla e
-        adc hl,hl
-        rla
-        jr c,.s
-        cp c
-        jr c,.n
-.s:     sub c
-        inc e
-.n:     djnz .l
-        ld h,l                                  ; HL E: the answer's upper byte is 0 (a dot's 256ths fit in 16 bits)
-        ld l,e
-        pop af
-        ret z
-        ld a,h
-        cpl
-        ld h,a
-        ld a,l
-        cpl
-        ld l,a
-        ret
-
+    IFNDEF MOVE
+        INCLUDE "enduro_racer_road.asm"
+    ENDIF
 ; find_marks: the game's marks on the ground (stages 3 and 5), in the place of its own routine: the same dots into its picture, the same
 ; variables behind it, the places into marklist, and the T it takes for them added to v_owed. A distance at a time from the nearest: how many
 ; go by its scale, each at a random place on a line around the road's middle. Stage 3: a dot on the road's inner half. Stage 5: a dot on the
@@ -2258,7 +1916,12 @@ find_marks:
         ld ix,SITE_LOCAL_ROAD_LIST
         ld a,(SITE_LOCAL_ROAD_FIRST)
         ld e,a
+    IFDEF MOVE
+        call m_newlist
+        nextreg 0x54,a                          ; the game's page there is done with
+    ELSE
         nextreg 0x54,PG_TAB                     ; the game's page there is done with
+    ENDIF
         ld b,0
 .last:  ld a,(ix+1)
         inc a
@@ -2489,6 +2152,7 @@ find_marks:
         ld a,l
         ld (bc),a
         inc bc
+    IFNDEF MOVE                                 ; the dots themselves: dots
         and 7
         push de
         ld de,dotbits
@@ -2508,6 +2172,7 @@ find_marks:
         ld h,d
         or (hl)
         ld (hl),a
+    ENDIF
 .none8: pop hl
         exx
         dec b
@@ -2536,6 +2201,7 @@ find_marks:
         ld a,(de)
         ld iyh,a
         pop de
+    IFNDEF MOVE
         ld a,l
         rrca
         rrca
@@ -2549,6 +2215,7 @@ find_marks:
         inc l
         cpl
         ld (hl),a
+    ENDIF
         pop hl
         add hl,185
         ld a,iyh
@@ -2562,6 +2229,9 @@ find_marks:
         INCLUDE "enduro_racer_keys.asm"
 
 h_stage:                                        ; a stage is set up: what was noted is never shown, and no debt from before
+    IFDEF MOVE
+        call settle
+    ENDIF
         push hl
         push af
         ld hl,0
@@ -2614,6 +2284,9 @@ far:    ld (v_sp),sp
 .go:    jp (hl)
 
 h_clear:                                        ; the screen is about to be pushed out to the left
+    IFDEF MOVE
+        call settle
+    ENDIF
         push bc
         push de
         push hl
@@ -2623,6 +2296,12 @@ h_clear:                                        ; the screen is about to be push
         ld e,(hl)
         inc hl
         ld d,(hl)
+    IFDEF MOVE
+        push de
+        call flat                               ; the picture on show as it is seen, without the Copper
+        call shown
+        pop de
+    ENDIF
         ld hl,p_clear
         call far
         SPEED_OUT
@@ -2766,6 +2445,12 @@ off:    ld bc,0x123B
         ld (v_off),a
         ld (v_l2),a
         ld (v_y1),a
+    IFDEF MOVE
+        ld (v_tdst),a
+        ld (v_raw),a
+        ld (v_cop),a
+        nextreg 0x62,a
+    ENDIF
         out (c),a
         nextreg 0x15,a
         nextreg 0x16,a
@@ -2790,9 +2475,34 @@ h_irq:  ld (i_sp),sp                            ; JP h_irq stands for LD HL,(the
         dec a
         ld (v_off),a
         call z,off
-.on:    ld a,(v_flip)
+.on:
+    IFDEF MOVE
+        ld hl,v_ticks
+        inc (hl)
+        ld a,(v_flip)
+        or a
+        jr z,.mid
+        ld (hl),0                               ; the game's own picture: the frames are counted from here
+        call flip
+        jr .in
+.mid:   ld a,(v_due)
+        or a
+        jr z,.in
+        cp (hl)
+        jr nz,.in
+        xor a
+        ld (v_due),a
+        inc a
+        ld (v_flip),a
+        call flip
+.in:    ld a,(v_fast)                           ; the engine's sound goes by the step the player sees
+        or a
+        call z,shadows
+    ELSE
+        ld a,(v_flip)
         or a
         call nz,flip
+    ENDIF
         INCLUDE "enduro_racer_irq.asm"
 
 HLIB_PACE_NL EQU 312
@@ -2824,7 +2534,9 @@ v_speed: db 0
 i_sel:   db 0
 i_speed: db 0
 i_busy:  db 0
+    IFNDEF MOVE
 v_owed:  ds 3                                   ; T the original takes for its plots and its copy, of this update
+    ENDIF
 v_sdist: db 0
 v_tmp:   db 0
 v_pace:  ds 26
@@ -2851,6 +2563,7 @@ v_rise:  db 0                                   ; and which row of the picture i
 v_bc:    dw 0
 v_de:    dw 0
 g_hl:    dw 0
+    IFNDEF MOVE
 g_d:     db 0
 g_page:  db 0
 g_band:  db 0
@@ -2876,6 +2589,7 @@ r_r:     dw 0
 r_lx:    dw 0
 r_sl:    dw 0
 r_sr:    dw 0
+    ENDIF
 m_ptr:   dw 0
 m_row:   db 0
 m_left:  db 0
@@ -2891,6 +2605,7 @@ f_col:   db 0
 f_w:     db 0
 f_row:   db 0
 f_rows:  db 0
+    IFNDEF MOVE
 o_kind:  db 0
 o_addr:  dw 0
 o_x:     dw 0
@@ -2915,20 +2630,40 @@ NOTE    EQU 8                                   ; key, kind, address (2), x (2),
 n_note:  db 0
 n_text:  db 0
 keys:    ds MAXNOTE
+    ELSE
+NOTE    EQU 11                                  ; the same, distance, who (2)
+v_sid:   dw 0
+v_tdst:  db 0                                   ; how far round the sky of the picture being made is, and of the one on show
+v_tshow: db 0
+v_raw:   db 0                                   ; that picture's sky is turned by the Copper
+v_cop:   db 0                                   ; and the one's on show
+nt_at:   dw 0
+nt_one:  ds NOTE
+notes    EQU 0xD400                             ; not-address: in PG_WORK at slot 6
+textlist EQU notes + MAXNOTE * NOTE
+        ASSERT textlist + MAXTEXT * 3 <= 0xD800 ; not-address: the second list of marks
+    ENDIF
+    IFNDEF MOVE
 notes:   ds MAXNOTE * NOTE
 textlist: ds MAXTEXT * 3
 roads:   ds 80 * ROAD
+    ENDIF
          ds 64
 stack:
 regblock: ds 96                                 ; the start-up code's
 page_end:
         ASSERT page_end <= 0x4000               ; not-address: one page
+    IFDEF MOVE
+        ASSERT page_end <= 0x3FD8               ; not-address: the player of the ST tunes has its place there
+    ENDIF
         DISPLAY "painted hooks' page ends at ",/H,page_end
 
         INCLUDE "enduro_racer_pack.asm"         ; and enduro_racer_pages.asm in it
 
+    IFNDEF MOVE
         MMU 1,PG_HOOK
         SAVEBIN "enduro_racer_painted.bin",hooks_org,page_end - hooks_org
         MMU 7,PG_READ
         SAVEBIN "enduro_racer_pack.bin",0xE000,pack_end - 0xE000        ; not-address: the reader's page at slot 7
         SAVEBIN "enduro_racer_way.bin",PACKRUN,3
+    ENDIF
