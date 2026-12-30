@@ -251,13 +251,7 @@
   },
   "date": "2026-12-30",
   "accepted": "roller_coaster",
-  "via": "registered",
-  "visible_colour": {
-   "method": "colour cells of the play area at every compared pass: the second screen against the cells the figures' paints colour",
-   "checked": 14500224,
-   "figure": 0,
-   "original": 857876
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "7cca0002f17f3e00260caca3ad4be09b",
