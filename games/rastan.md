@@ -8,7 +8,7 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 
 ## New features
 - New feature: All twelve parts in memory, no tape prompts
-- New feature: The hero and each kind of enemy in a colour of their own, round by round as in the arcade
+- New feature: Figures in the arcade's colours, round by round
 - New feature: A pad works from the title on, its second button jumps
 
 ## Next session
