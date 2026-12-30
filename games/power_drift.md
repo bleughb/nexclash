@@ -50,6 +50,10 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - Pace start: 5-9:Y; 100-110:0; 250-260:0; 400-410:0; 550-560:0; 700-710:0
 - Pace keys: 6, 7, 8, 9
 - Pace pass: 0xB986
+- Look moment 1: the field just after the start: a white car right, a blue one behind it, a maroon one left, small cream, dark green and orange ones far off, a slate one cut by the left edge and by the gear picture as in the original; the player's green car in front; all in the original's places.
+- Look moment 2: the player's car alone on the track, solid green, grey tyres, brown hair, same place; road, cacti, hills and panel the same.
+- Look moment 3: the same scene five seconds on by the game's clock, the clock the same on both sides; the car solid green.
+- Look moment 4: the same, two portraits in the row above changed places on both sides alike; the car solid green.
 
 ## Results
 - Whole machine recording (6,000 frames): 1,058 passes, 1,058 views and 1.6 million vehicle dots compared, no vehicle dot left on the game's screen, no sprite left after a clear.
