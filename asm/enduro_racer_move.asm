@@ -2250,6 +2250,8 @@ mv_road: ld hl,roads
         ret
 ROAD    EQU 12
         INCLUDE "enduro_racer_road.asm"
+mv_refresh:
+        INCLUDE "enduro_racer_refresh.asm"
 
 ; ---- at the start
 ; the pack's tables: rows a page behind each picture, rows left in its first page behind each place; and nothing from before

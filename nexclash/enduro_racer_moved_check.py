@@ -309,13 +309,15 @@ class Pair(object):
         self.follow = bool(keys)                # the original after the build, with the keys that one has read
         self.began = 0, 0                       # each one's time when this update began
         self.owned, self.shown, self.held, self.drawn, self.snap, self.redone = 0, [], None, [0, 0], 0, 0
-        self.updates, self.behind, self.digits, self.home = 0, 0, None, r[12]
+        self.updates, self.behind, self.sprites, self.printed, self.home = 0, 0, None, False, r[12]
         self.shadow = []                        # the original's 5CEA and 7C34: when they changed
         self.at = {S('local.chance'): lambda: self.chance(self.p, 1), self.y['h_snap']: self.snapped, self.y['redo']: self.again}
         self.states, self.saw, self.reading, self.late = [], {}, None, []
         for k, (at, d) in enumerate(READINGS):
             self.at[at + 3] = lambda k=k, p=self.p: self.saw.__setitem__(k, p.registers[4])
         self.at[self.y['copy']] = self.steered
+        for k in ('h_glyph', 'h_big'):          # at the game's speed its panel is printed as the game prints it
+            self.at[self.y[k]] = lambda p=self.p: setattr(self, 'printed', self.printed or not p.memory[self.y['v_fast']])
 
     def t_o(self):
         return self.o.registers[25] - self.o0 + self.waits
@@ -422,9 +424,8 @@ class Pair(object):
 
         def before():
             n.in_irq = True
-            if self.digits:
-                ck.check_panel(c, "the game's picture", self.tpl.art, n, self.digits)
-                self.digits = None
+            if self.sprites is not None and (n.panel() != self.sprites).any() and not self.printed:
+                c['the panel changed without its picture!'] += 1
             self.was = n.nr.get(0x12), p.memory[y['v_new']], p.memory[y['v_due']]
             if self.held is not None:
                 v = n.view()
@@ -438,7 +439,8 @@ class Pair(object):
                 own = bool(self.was[1])
                 self.shown.append(Picture(self.t_p(), own, self.held, 256 if own else p.memory[y['frac_']] + 1))
                 if own:
-                    self.late.append((self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1))
+                    self.late.append((self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1, n.panel()))
+                    self.sprites, self.printed = n.panel(), False
         self.run(p, (er.SHOWN,), self.at, self.t_p, before, after)
         if self.follow:
             self.states.append(self.original())
@@ -446,19 +448,22 @@ class Pair(object):
         while self.late:
             self.game(self.states[self.owned], *self.late.pop(0))
             self.owned += 1
-        self.digits = plots.after               # the panel has its numbers by now
         self.updates += 1
         c['updates'] += 1
         self.same(plots)
         return plots
 
-    def game(self, plots, held, colours, sprites, display):
+    def game(self, plots, held, colours, sprites, display, panel):
         """The game's own picture as it came on show: every dot of it, its colours and the panel"""
         c, art, m, tag = self.c, self.tpl.art, plots.memory, 'the game\'s picture'
         stage = min(m[S('local.var.stage')], 4)
         want = pp.scene(art, stage, m[S('local.var.turn')], plots.rows, plots.marks, plots.objects, plots.texts, m[S('local.var.countdown')],
                         art.sizes if self.p.memory[self.y['v_big']] else None)
         c['pictures of the game'] += 1
+        digits = ck.game_panel(plots.after)
+        c['digits in the panel'] += len(digits)
+        if (panel != ck.panel(art, digits)).any():
+            c['%s: the panel!' % tag] += 1
         off = held != want
         if off.any():
             c['%s: dots!' % tag] += 1

@@ -557,7 +557,7 @@ def packs():
             'on a card that fails once, in the pages': (good, 1, 1, 1, None, failing({4})),
             'on a card that fails once, in the race': (good, 1, 1, 1, None, failing({calls // 2 + 4})),
             'on a card that fails for good': (good, 0, 0, 0, 1, failing(range(0, 9999))),
-            'on a card that fails for good after the title': (good, 0, 0, 0, 3, failing(range(calls // 2 + 4, 9999)))}
+            'on a card that fails for good after the title': (good, 0, 0, 0, 1, failing(range(calls // 2 + 4, 9999)))}
 
 
 def failing(calls):

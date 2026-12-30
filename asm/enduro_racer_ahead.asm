@@ -727,8 +727,9 @@ h_key2: ld a,(v_fast)
         MINE KEYS_OWN
         call so_far
         ld (v_t2),hl
+        ld hl,v_ev
+        set 0,(hl)
         ld a,1
-        ld (v_ev),a
         ld (v_rd2),a
         pop de
         pop bc
@@ -741,14 +742,16 @@ h_key3: call settle
 ; poll: the steering's keys at the original's moment, whatever is being drawn. All lost but IX, IY; slot 4 as it was
 poll:   call now16                              ; (the clock wants to be looked at once a frame)
         ld a,(v_ev)
-        or a
-        ret z
+        bit 1,a
+        call nz,.fade
+        rra
+        ret nc
         ld de,(v_t2)
         or a
         sbc hl,de
         ret c
-        xor a
-        ld (v_ev),a
+        ld hl,v_ev
+        res 0,(hl)
         ld bc,0x243B
         ld a,0x54
         out (c),a
@@ -761,6 +764,22 @@ poll:   call now16                              ; (the clock wants to be looked 
         ld (v_d2),a
         pop af
         nextreg 0x54,a
+        ret
+; a crash that dies away, one step an update: in its own time too. Slots 3 and 5 are the game's here. A, HL kept
+.fade:  push hl
+        push af
+        ld de,(v_ft)
+        or a
+        sbc hl,de
+        jr c,.not
+        ld hl,v_ev
+        res 1,(hl)
+        ld hl,(SITE_LOCAL_VAR_NOISE)
+        call fading
+        ld a,(SITE_LOCAL_VAR_NOISE)             ; and into the copy the step may be done again from
+        ld (sn_copy + SN_NOISE),a
+.not:   pop af
+        pop hl
         ret
 ; decide: when they have been read: was the step worked out with the right ones? If not it is done again from the copy, and this does not return.
 ; All lost
@@ -904,6 +923,7 @@ redo:   ld hl,ranges
         db n
         dw from
         ENDM
+SN_NOISE EQU 8 * 2 + 13 + 22 + 2                 ; where 6462 is in it
 ranges: RANGE SITE_LOCAL_STEER_FROM_A,2
         RANGE SITE_LOCAL_STEER_FROM_B,2
         RANGE SITE_LOCAL_STEER_FROM_C,2
@@ -1019,8 +1039,20 @@ h_hit:  call settle                             ; JP h_hit stands for LD (6462),
 h_noise: call settle                            ; JP h_noise for LD A,(7C2F): a noise the processor makes
         ld a,(SITE_LOCAL_VAR_AY)
         jp SITE_LOCAL_NOISE_ENTRY + 3
-h_fade: call settle                             ; JP h_fade, 2 NOP for LD A,H; DEC A; LD (6463),A: the crash dies away on the AY
-        ld a,h
+h_fade: ld a,(v_fast)                           ; JP h_fade, 2 NOP for LD A,H; DEC A; LD (6463),A: the crash dies away on the AY
+        or a
+        jr z,fading
+        MINE KEYS_OWN                           ; nothing of it is read before the next update: POLL does it when it is time
+        call so_far
+        ld (v_ft),hl
+        ld de,FADE_T
+        ld c,0
+        call owe_add
+        ld hl,v_ev
+        set 1,(hl)
+        ret
+FADE_T  EQU 325                                 ; T of the original's
+fading: ld a,h
         dec a
         ld (SITE_LOCAL_VAR_NOISE + 1),a
         jp SITE_LOCAL_SOUND_FADING + 5
@@ -1115,7 +1147,7 @@ h_show: push af
         ld (v_turn),a
         ld a,(v_l2)
         or a
-        call nz,refresh
+        call nz,later
         call shadows
         ld a,(SITE_LOCAL_VAR_CRASH)
         ld (v_jump),a
@@ -1502,7 +1534,8 @@ ls_xn:  db 0xFF
 ls_x:   ds 6
 v_fast: db 0                                    ; the step is ahead of its time
 v_redo: db 0
-v_ev:   db 0                                    ; bits 0 and 1: the first and the second reading are still to come
+v_ev:   db 0                                    ; still to come: bit 0 the second reading, bit 1 a step of a crash's sound, before it
+v_ft:   dw 0                                    ; when
 v_dec:  db 0
 v_snap: db 0
 v_rd2:  db 0

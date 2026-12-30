@@ -515,7 +515,17 @@ pairs:  ld b,0                                  ; 256 colours of two bytes at HL
         ret
 
 ; flip: the new picture on show. In the interrupt routine, so in the frame's edge. AF, BC, HL lost
-flip:   ld hl,v_flip                           ; bit 0 the picture, bit 1 the credits have risen
+    IFDEF MOVE                                  ; and the panel's digits that go with it
+flip:   call .pic
+        ld a,(v_pn)
+        or a
+        jp nz,digits
+        ret
+.pic:
+    ELSE
+flip:
+    ENDIF
+        ld hl,v_flip                            ; bit 0 the picture, bit 1 the credits have risen
         ld a,(hl)
         ld (hl),0
         rra
@@ -1641,88 +1651,70 @@ h_big:  push af
 
 ; ---- refresh: the panel's digits as the game has them on its own screen, once an update: an old one cannot stay, whatever happened.
 ; A digit is known by two of its lines, one XOR the other. All lost but the index registers
-refresh: ld hl,fields
-.f:     ld a,(hl)                               ; its place in a third of the screen, cell row and column; 0 the end
+    IFDEF MOVE
+refresh: ld hl,mv_refresh
+        jp m21
+    ELSE
+refresh:
+        INCLUDE "enduro_racer_refresh.asm"
+    ENDIF
+
+    IFDEF MOVE
+; later: REFRESH, but what has changed is only noted; digits: and now made, by the flip of its picture. At 28 MHz whatever the game runs at
+later:  ld a,(v_pn)
         or a
-        ret z
-        ld e,a
+        call nz,digits
+        inc a
+        ld (v_later),a
+        call refresh
+        xor a
+        ld (v_later),a
+        ret
+digits: ld bc,0x243B
+        in a,(c)
+        push af
+        ld hl,0x0754                            ; not-address: registers 7 and 0x54
+        call .rd
+        push de
+        ld hl,0x5656                            ; not-address
+        call .rd
+        push de
+        nextreg 7,3
+.l:     ld hl,v_pn
+        dec (hl)
+        ld e,(hl)
+        ld d,0
         inc hl
-        ld d,(hl)                               ; how many, bit 7 in ice, bit 6 large
-        inc hl
-        push hl
-.c:     push de
-        ld l,e
-        bit 6,d
-        jr nz,.large
-        ld h,0x41                               ; not-address: line 1
+        add hl,de
         ld a,(hl)
-        ld h,0x43                               ; not-address: line 3
-        xor (hl)
-        ld hl,thinof + 9
-        call .find
-        jr c,.next
-        jr nz,.t
-        bit 7,d
-        jr z,.t
-        add a,ICE
-.t:     call .to
-        call cell
-        jr .next
-.large: inc l
-        ld h,0x47                               ; not-address: line 7, its right half
-        ld a,(hl)
-        add hl,31
-        ld h,0x40                               ; not-address: line 8, its left half
-        xor (hl)
-        ld hl,largeof + 9
-        call .find
-        jr c,.next
-        jr nz,.b
-        add a,a
-        add a,a
-        add a,BIG
-.b:     call .to
-        call h_big.two
-        inc b
-        call h_big.two
-.next:  pop de
-        inc e
-        bit 6,d
-        jr z,.n
-        inc e
-.n:     dec d
+        call cell.half
+        ld a,(v_pn)
+        or a
+        jr nz,.l
+        pop de
+        ld a,e
+        nextreg 0x56,a
+        pop de
+        ld a,e
+        nextreg 0x54,a
         ld a,d
-        and 0x0F
-        jr nz,.c
-        pop hl
-        jr .f
-; A in the table that ends at HL: Z, A the digit; NZ, A 0xFF: nothing there; carry: not a digit
-.find:  ld bc,10
-        cpdr
-        jr nz,.un
-        ld a,c
-        cp a
+        and 3
+        nextreg 7,a
+        pop af
+        ld bc,0x243B
+        out (c),a
+        xor a
         ret
-.un:    cp 1
-        ccf
-        ret c
-        dec a
+.rd:    ld bc,0x243B
+        out (c),h
+        inc b
+        in d,(c)
+        dec b
+        out (c),l
+        inc b
+        in e,(c)
         ret
-.to:    ld b,a                                  ; the place E -> C its column, B its row
-        ld a,e
-        and 31
-        ld c,a
-        ld a,e
-        swapnib
-        rrca
-        and 7
-        ld e,a
-        ld a,b
-        ld b,e
-        ret
-fields: db 0x25,7,0x39,0x87,0x79,3,0x67,0x41,0x6D,0x42,0                        ; best score, score, speed, stage, time
-thinof: db 0x5E,0x40,0x3B,0x30,0x90,0x01,0x41,0x78,0x81,0xFB
-largeof: db 0x81,0x16,0x63,0x0B,0xA4,0x7B,0x67,0x62,0x61,0x7D
+    ENDIF
 
 ; cell: glyph A (0xFF: nothing) into the panel at column C, row B (cells): noted, and its half of a sprite's pattern made again. All lost
 cell:   ld e,a
@@ -1738,6 +1730,35 @@ cell:   ld e,a
         ret z
         ld (hl),e
         res 0,l                                 ; the half's left cell (cells is on an even address)
+    IFDEF MOVE
+        ld a,(v_later)
+        or a
+        jr z,.now
+        ld a,l                                  ; not yet: noted for the moment its picture comes on show
+        sub low cells
+        ld hl,v_pn
+        ld e,(hl)
+        ld d,0
+        inc (hl)
+        inc hl
+        add hl,de
+        ld (hl),a
+        ret
+.half:  ld l,a                                  ; A such a note
+        and 31
+        ld c,a
+        ld a,l
+        rlca
+        rlca
+        rlca
+        and 3
+        inc a
+        ld b,a
+        ld h,0
+        ld de,cells
+        add hl,de
+.now:
+    ENDIF
         ld (.h + 1),hl
         ; the pattern: row / 2 * 16 + column / 2, bit 7 its lower half
         ld a,b
@@ -1850,10 +1871,12 @@ h_road: ld a,(v_on)
         call qadd
         call mark
         jr .out
-.marked: ld a,(STAGE)                           ; Z: a stage with marks
+.marked: ld a,(STAGE)                           ; Z: a stage with marks. From 4 on, as the game has it: it is 5 for a moment when the last race ends
         cp 2
         ret z
         cp 4
+        ret c
+        cp a
         ret
 .slow:  SPEED_IN
         call hlib_debt_open
@@ -2561,6 +2584,9 @@ v_pace:  ds 26
 v_dst:   db PG_L2A                              ; the first page of the picture being made
 v_show:  db PG_L2A                              ; and of the one on show
     IFDEF MOVE
+v_later: db 0                                   ; the panel's digits are only noted:
+v_pn:    db 0                                   ; how many halves,
+         ds 32                                  ; their places in cells
 v_big:   db 0                                   ; the sizes in between are in the second megabyte
 v_new:   db 0                                   ; the game's own picture is ready: 1 until its frame in the original has come, 2 until it is shown
     ENDIF
