@@ -14,7 +14,7 @@
 ;   h_over h_end h_done    play stops: the figures go into the screen as the original leaves them there, sprites off
 ;   h_clear     a cleared screen has no sprites; the first one of all makes the tables
 ;   h_load      a part comes from its pages, not from the tape: no messages, no key
-;   h_keys h_start h_wait  a pad works whichever controls are chosen, a second button jumps
+;   h_keys h_start h_wait h_tune   a pad works whichever controls are chosen, a second button jumps
 ;   h_isr       an interrupt inside a hook runs at the game's speed, and its time is not the hook's
 ;
 ; Every picture has a rim of paper one dot wide: that rim is the black outline here, the ink stays black, the paper inside takes the figure's
@@ -1062,6 +1062,12 @@ h_load: SPEED_IN
         ld (v_busy),a
         ld hl,SITE_LOCAL_IRQ_JUMP               ; the game's own last step
         ld (SITE_LOCAL_TUNE_VECTOR),hl
+        ld a,0xCD                               ; a button ends the part's tune as any key does
+        ld hl,h_tune
+        ld (SITE_LOCAL_TUNE_KEY_A),a
+        ld (SITE_LOCAL_TUNE_KEY_A + 1),hl
+        ld (SITE_LOCAL_TUNE_KEY_B),a
+        ld (SITE_LOCAL_TUNE_KEY_B + 1),hl
         ei                                      ; as the loader leaves it
         ret
 PART    EQU 13568                               ; bytes
@@ -1114,6 +1120,24 @@ h_wait: call button
         ret nc
         rrc c                                   ; the instructions this stands in for
         jp SITE_LOCAL_KEYS_WAIT_LOOP
+
+; the tune's look at all keys, SUB A / IN A,(FE): a new button is every key. It is not used up here: the menu starts the game with it, as it does
+; with a 0 that is still down. Everything but AF kept
+h_tune: push hl
+        ld hl,v_fire
+        in a,(0x1F)
+        and 0x30
+        jr nz,.down
+        ld (hl),a
+.keys:  pop hl
+        xor a
+        in a,(0xFE)
+        ret
+.down:  ld a,(hl)
+        or a
+        jr nz,.keys
+        pop hl
+        ret
 
 ; ---- the interrupt routine makes the clicks of the beeper by its own length: at the game's speed also when it comes inside a hook, and its
 ; time is left out of the hook's

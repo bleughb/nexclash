@@ -26,6 +26,7 @@ ENTRY = 0xBCE8                          # DI / LD SP,0 / sets up IM 2: where the
 TOP, DONE = S('local.objects.call'), S('local.update.end')      # an update's first drawing, and behind its last step
 COPIED = S('local.restore.call')        # the first instruction after the copy to the screen
 BASE = S('local.part.base')
+TUNE = S('local.tune.key.a'), S('local.tune.key.b')              # where the feeder makes a part's tune look at the pad too
 FIGS, OBJS = S('local.figures.table'), S('local.objects.table')
 KINDS = ('hero', 'weapon', 'beast', 'four arms', 'soldier', 'bat', 'wizard', 'horned', 'snake', 'lizard', 'shield', 'boss', 'item', 'burst', 'own shot', 'shot')
 BY_TYPE = {1: 'beast', 2: 'four arms', 3: 'four arms', 4: 'soldier', 5: 'soldier', 6: 'bat', 7: 'wizard', 8: 'wizard', 9: 'horned', 10: 'horned', 12: 'snake', 13: 'lizard',
@@ -94,6 +95,9 @@ class Patch(object):
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
         self.page = bytes(self.code)
         self.parts = parts
+        for d in parts or ():
+            if len(d) != PART or any(d[a - BASE:a - BASE + 3] != b'\x97\xDB\xFE' for a in TUNE):
+                raise ValueError('a part without its tune')
         self.extra_banks = {HOOK_PAGE // 2: bytes(self.code) + bytes(8192)}
         for k, d in enumerate(parts or ()):
             self.extra_banks[PART_BANK + k] = d.ljust(hwaddr.BANK_SIZE, b'\0')
@@ -173,7 +177,9 @@ class Next(hooklib.NextModel):
         hooklib.NextModel.nextreg(self, reg, v)
 
     def read_port(self, regs, port, *_):
-        return self.pad if port & 255 == 0x1F else super().read_port(regs, port)
+        if port & 255 == 0x1F:
+            return self.pad(self.now()) if callable(self.pad) else self.pad
+        return super().read_port(regs, port)
 
     def picture(self):
         """What the sprites show: {row: [256 colour numbers]}, the rows with a dot only; 0: nothing there."""
@@ -222,9 +228,9 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
                     pc, frame = r[24], frame + 1
             elif clock() >= frame * 69888 + 32:
                 frame += 1                  # interrupts off for all of it: lost
-        if irq:
+        if irq and r[26]:                   # counted from the handler's end: two never come closer than its own way out
             due -= 1
-            if due <= 0 and r[26] and sim.accept_interrupt(r, m, prev):
+            if due <= 0 and sim.accept_interrupt(r, m, prev):
                 pc = r[24]
                 due = irq()
 
@@ -293,21 +299,31 @@ def next_from(tpl, memory, registers, rng=None):
 class Figures(object):
     """The figures and small objects of one update of the original, from the records its own composition works with."""
 
-    def __init__(self, sim):
-        self.sim, self.objects, self.figures = sim, [], []
+    def __init__(self, sim, room=MAXTILE):
+        self.sim, self.objects, self.figures, self.room = sim, [], [], room
         self.at = {S('local.object.put'): self.object, S('local.figure.put'): self.figure}
+
+    def fits(self, tiles):
+        """Whether it becomes sprites: what finds no room any more is composed as the original does it."""
+        if tiles > self.room:
+            return False
+        self.room -= tiles
+        return True
 
     def object(self):
         r, m = self.sim.registers, self.sim.memory
         iy, pic = r[10] << 8 | r[11], m[r[12]] | m[(r[12] + 1) & 0xFFFF] << 8
+        if not self.fits(1):
+            return False
         self.objects.append((KINDS.index('own shot' if m[iy] & 0x80 else 'shot'), m[iy + 1], m[iy + 2], bytes(m[pic:pic + 8]), m[iy] & 4))
+        return True
 
     def figure(self):
         r, m = self.sim.registers, self.sim.memory
         iy = r[10] << 8 | r[11]
         f = m[iy:iy + 33]
-        if not f[3] or not f[4]:
-            return
+        if not f[3] or not f[4] or not self.fits((f[9] + 1) // 2 * ((f[8] + 1) // 2)):
+            return False
         slot = (iy - FIGS) // 33
         turned = f[0] >> 1 & 1
         x, w, h = f[5] | f[6] << 8, f[9], f[8]
@@ -321,6 +337,7 @@ class Figures(object):
         kind = 'hero' if slot < 2 else 'weapon' if slot == 2 else ('item' if h == 2 else 'burst') if t == 255 else 'item' if t & 128 else BY_TYPE.get(t, 'boss')
         inky = pic in INKY or slot > 2 and t in INKY_TYPES
         self.figures.append((KINDS.index(kind), left, top, w, h, turned, inky, pic, bytes(m[(pic + i) & 0xFFFF] for i in range(16 * w * h))))
+        return True
 
     def cells(self):
         """{(column, row): of the view} a small object stands on"""
@@ -365,15 +382,19 @@ class Figures(object):
         return {y: v for y, v in out.items() if any(v)}
 
 
-def without(memory, registers):
-    """The screen the patched copy has to make: the original's own list of cells before a figure or a small object is in it."""
-    m = list(memory)
-    a = S('local.object.put')
-    m[a:a + 4] = [0xE1, 0xC3, S('local.object.next') & 255, S('local.object.next') >> 8]        # POP HL / JP: the next object
-    a = S('local.figure.put')
-    m[a:a + 3] = [0xC3, S('local.figure.next') & 255, S('local.figure.next') >> 8]
-    q = machine(m, registers)
-    go(q, (S('local.copy.call'),))
+def without(memory, registers, room=MAXTILE):
+    """The screen the patched copy has to make: the original's own list of cells with what became sprites left out."""
+    q = machine(memory, registers)
+    f, r = Figures(q, room), q.registers
+
+    def object_():
+        if f.object():
+            r[12], r[24] = (r[12] + 2) & 0xFFFF, S('local.object.next')
+
+    def figure():
+        if f.figure():
+            r[24] = S('local.figure.next')
+    go(q, (S('local.copy.call'),), {S('local.object.put'): object_, S('local.figure.put'): figure})
     return shown(q.memory)
 
 
@@ -445,15 +466,16 @@ def p_sym(name):
     return Patch().syms[name]
 
 
-def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare=None):
+def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare=None, room=MAXTILE, whole=True):
     """One update in both, on to the same place of the next one. -> Counter; keys ending in ! are failures.
-    prepare: what to do to both memories first. leaving: how many of the ways out of play are tried after it."""
+    prepare: what to do to both memories first. leaving: how many of the ways out of play are tried after it. room: sprites left for it.
+    whole: False: only to behind the copy and the restoring."""
     c, rng = Counter(updates=1), random.Random(seed)
     if prepare:
         memory = bytearray(memory)
         prepare(memory)
     o = machine(memory, registers)
-    f = Figures(o)
+    f = Figures(o, room)
     chance = []
     dice = chances(memory)
     note = {a: lambda: chance.append(o.registers[15]) for a in dice}
@@ -464,11 +486,17 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
     t1 = o.registers[25]
     p, n = next_from(tpl, memory, registers, rng)
     p.registers[20], p.registers[21] = rng.randrange(256), rng.randrange(256)       # DE' is what the last copy left there: nothing reads it
+    if room != MAXTILE:
+        y = tpl.patch.syms
+        for name, v in (('v_fresh', 0), ('n_rec', 0), ('n_comp', 0), ('n_tile', MAXTILE - room), ('v_owed', 0), ('v_rec', y['recs']), ('v_comp', y['comps'])):
+            p.memory[y[name]] = v & 255
+            if name in ('v_owed', 'v_rec', 'v_comp'):
+                p.memory[y[name] + 1] = v >> 8
     start, speeds = n.now(), Counter()
     at = {S('local.irq.body'): lambda: speeds.update([n.nr[7] & 3])}
     go(p, (COPIED,), at, irq=irq)
     got = screen(p.memory)
-    want = without(memory, registers) if on else original
+    want = without(memory, registers, room) if on else original
     if got[0] != want[0]:
         c['update: screen!'] += 1
     if got[1] != want[1]:
@@ -489,15 +517,17 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
     if irq and set(speeds) - {0}:
         c['update: the click at another speed!'] += 1
     c['interrupts'] += sum(speeds.values())
-    ends = (TOP,) + ENDS + (S('screen.clear'),)
+    ends = (TOP,) + ENDS + (S('screen.clear'),) if whole else (DONE,)
     go(o, ends, note)
     draw = iter(chance)
     go(p, ends, at | {a: lambda: p.registers.__setitem__(15, next(draw, 0)) for a in dice}, irq=irq)
     c['chance'] += len(chance)
-    if o.registers[24] != TOP:
+    if o.registers[24] not in (TOP, DONE):
         c['updates that end play'] += 1
+    if o.registers[24] != p.registers[24]:
+        c['update: goes on elsewhere!'] += 1
     for i in CMP:
-        if o.registers[i] != p.registers[i] and i not in (20, 21):
+        if o.registers[i] != p.registers[i] and i not in (20, 21) and whole:
             c['update: register %d!' % i] += 1
     if n.slots != {0: 255, 1: HOOK_PAGE}:
         c['update: pages left!'] += 1
@@ -510,7 +540,7 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
         for i in range(0x5B00, STACK):
             if a[i] != b[i] and i not in SCRATCH and i not in sites and i not in clicks:
                 c['update: memory %04X!' % i] += 1
-    if leaving and on:
+    if leaving and on and room == MAXTILE:
         leave(c, p, n, 'end of play', original, f.cells(), ENDS[-leaving:])
     return c
 
@@ -535,6 +565,235 @@ def paced(tpl, memory, registers, updates=8):
             v = S('local.var.updates')
             s.memory[v] = (s.memory[v] + 1) & 255
     return o.registers[25], n.now(), done
+
+
+# ---- what the recordings do not reach
+COLOURS = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (5, 3, 1), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
+           'lizard': (3, 7, 0), 'shield': (6, 4, 6), 'boss': (3, 2, 7), 'item': (7, 0, 4), 'burst': (7, 3, 0), 'own shot': (2, 4, 7), 'shot': (7, 2, 0)}
+
+
+def setup_test(patch, first):
+    c, tpl = Counter(), Template(patch, first)
+    at = S('start.tail') - 0x4000
+    if any(tpl.left[at:at + 168]) or tpl.left[:at] != bytes(image(patch, first, patch.code)[0x4000:0x4000 + at]):
+        c['set-up: memory!'] += 1
+    if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0} or tpl.window != [0, 255, 16, 143]:
+        c['set-up: registers!'] += 1
+    for k, name in enumerate(KINDS):
+        r, g, b = COLOURS[name]
+        if (tpl.palette.get(16 * k + 1), tpl.palette.get(16 * k + 2)) != (0, r << 6 | g << 3 | b):
+            c['set-up: colours!'] += 1
+        c['colours'] += 1
+    return c
+
+
+def part_pages(parts):
+    """{8K page: its bytes} of the parts, as the build holds them."""
+    banks = Patch(parts=parts).extra_banks
+    return {2 * b + i: list(banks[b][8192 * i:8192 * i + 8192]) for b in range(PART_BANK, PART_BANK + PARTS) for i in (0, 1)}
+
+
+def fed(d):
+    """A part as the feeder leaves it: the word the original's loader sets too, and the two looks at the pad."""
+    d = bytearray(d)
+    to = p_sym('h_tune')
+    for a, new in ((S('local.tune.vector'), (S('local.irq.jump') & 255, S('local.irq.jump') >> 8)),) + tuple((a, (0xCD, to & 255, to >> 8)) for a in TUNE):
+        d[a - BASE:a - BASE + len(new)] = bytes(new)
+    return bytes(d)
+
+
+def load_test(tpl, memory, registers, parts):
+    """Every part by its letter: its bytes where the tape puts them, nothing else changed, no text and no key."""
+    c = Counter()
+    for k in range(PARTS):
+        p, n = next_from(tpl, memory, registers)
+        n.pages.update(part_pages(parts))
+        m, r = p.memory, p.registers
+        m[S('local.var.part')] = 0x41 + k
+        r[12], r[24], r[26] = 0xFFF0, S('local.load.call'), 0
+        was = list(m)
+        go(p, (S('local.load.back'), S('local.text.entry'), S('local.keys.wait.any')))
+        want = list(was)
+        want[BASE:BASE + PART] = fed(parts[k])
+        c['parts loaded'] += 1
+        if r[24] != S('local.load.back') or m[:0x2000] != want[:0x2000] or m[0x4000:0xFFE0] != want[0x4000:0xFFE0]:
+            c['part %s!' % chr(0x41 + k)] += 1
+        if n.slots != {0: 255, 1: HOOK_PAGE} or n.nr[7] & 3 or not r[26] or r[12] != 0xFFF0:
+            c['a part: pages, speed, interrupts or stack!'] += 1
+    return c
+
+
+def next_game(tpl, memory, registers, parts, start, letter, credits=1):
+    """From the end of play or of a part to the next update of play, by the pad's button alone, against the original with a tape that is always at
+    the right place: the same part, the same memory; no text of the loader."""
+    c, texts = Counter(), []
+    m0 = bytearray(memory)
+    m0[S('local.var.part')], m0[S('local.var.credits')], m0[S('local.var.loaded')] = 0x41 + letter, credits, 0xFF        # and not the first load
+    r0 = list(registers)
+    r0[12], r0[24], r0[25], r0[26] = 0xFFF0, start, 0, 1
+    p, n = next_from(tpl, m0, r0)
+    n.pages.update(part_pages(parts))
+    n.pad = lambda t: 16 if t % 2000000 < 300000 else 0
+    p.registers[24] = start
+    stop, seen = (TOP,), []
+    texts_at = {S('local.text.entry'): lambda: texts.append(p.registers[6] << 8 | p.registers[7]), S('local.load.back'): lambda: seen.append(bytes(p.memory[BASE:BASE + PART])),
+                S('local.menu.entry'): lambda: c.update({'menu with sprites!': bool(n.picture())}), S('main.loop'): lambda: setattr(n, 'pad', 0)}
+    chance = chances(memory)
+    go(p, stop, texts_at | {a: lambda: p.registers.__setitem__(15, 77) for a in chance}, limit=60000000, clock=n.now)
+    o = machine(m0, r0)
+    q = o.registers
+
+    class Player(Quiet):
+        def read_port(self, regs, port, *_):
+            return 0 if port & 255 == 0x1F else 0xE0 if q[25] % 2000000 < 300000 else 0xFF
+
+    def tape():
+        o.memory[BASE:BASE + PART] = parts[o.memory[S('local.var.part')] - 0x41]
+        v = S('local.tune.vector')
+        o.memory[v], o.memory[v + 1] = S('local.irq.jump') & 255, S('local.irq.jump') >> 8
+        q[12], q[24], q[26] = (q[12] + 2) & 0xFFFF, S('local.load.back'), 1
+    o.set_tracer(Player())
+    go(o, stop, {S('local.load.entry'): tape, S('main.loop'): lambda: o.set_tracer(Quiet())} | {a: lambda: q.__setitem__(15, 77) for a in chance}, limit=60000000, clock=lambda: q[25])
+    c['games started'] += 1
+    c['parts loaded on the way'] += len(seen)
+    v = S('local.var.part')
+    c['%s -> part %s' % (chr(0x41 + letter), chr(p.memory[v]))] += 1
+    if seen and seen[-1] != fed(parts[p.memory[v] - 0x41]):
+        c['the next game: not its part!'] += 1
+    if any(S('local.load.entry') <= t < BASE for t in texts):
+        c['the next game: a text of the loader!'] += 1
+    skip = set(SCRATCH) | {x + i for x, _, new in tpl.patch.sites for i in range(len(new))} | set(range(S('local.load.entry'), BASE)) | set(range(0xC0E8, 0xC0FA)) | {a + i for a in TUNE for i in range(3)}
+    bad = [a for a in range(0x5B00, STACK) if o.memory[a] != p.memory[a] and a not in skip]
+    if bad:
+        c['the next game: memory %04X (%d bytes)!' % (bad[0], len(bad))] += 1
+    return c
+
+
+class Keys(object):
+    """Keys held (row, bit), the pad beside them; the rest from the machine's own model."""
+    G, H = (0xFD, 4), (0xBF, 4)
+
+    def __init__(self, keys=(), pad=0, inner=None):
+        self.keys, self.pad, self.inner = tuple(keys), pad, inner
+
+    def read_port(self, registers, port, *_):
+        if port & 255 == 0x1F:
+            return self.pad
+        if port & 1:
+            return self.inner.read_port(registers, port) if self.inner else 0xFF
+        v = 0xFF
+        for row, bit in self.keys:
+            if not port >> 8 & ~row & 0xFF:
+                v &= ~(1 << bit)
+        return v
+
+    def write_port(self, registers, port, value, *_):
+        if self.inner and port & 1:
+            self.inner.write_port(registers, port, value)
+
+
+def keys_test(tpl, memory, registers):
+    """The controls in the three modes, with every key and every button alone and G and H together; the menu's 0 and the waits for a key."""
+    c, rows = Counter(), [255 & ~(1 << i) for i in range(8)]
+    held = [()] + [((r, b),) for r in rows for b in range(5)] + [(Keys.G, Keys.H), (Keys.G, Keys.H, (0xFB, 0))]
+    call, iy = S('local.keys.call'), FIGS
+    for mode in (1, 2, 3):
+        m = bytearray(memory)
+        m[S('local.keys.mode') + 1] = mode
+        r = list(registers)
+        r[10], r[11], r[12], r[24] = iy >> 8, iy & 255, 0xFFF0, call
+        o, (p, n) = machine(m, r), next_from(tpl, m, r)
+        for keys, pad in [(k, 0) for k in held] + [(k, 1 << b) for k in ((), held[1], held[-1]) for b in range(8)] + [((), 0x15), ((), 0x29)]:
+            for s in (o, p):
+                s.set_tracer(Keys(keys, pad if s is p else 0))
+                s.registers[24] = call
+                go(s, (call + 3,))
+            want = o.memory[iy + 13] & (0x1B if Keys.G in keys and Keys.H in keys else 0x1F) | pad & 0x1F | (8 if pad & 32 else 0)
+            c['controls'] += 1
+            if p.memory[iy + 13] != want or [p.registers[i] for i in (8, 9, 10, 11, 12)] != [o.registers[i] for i in (8, 9, 10, 11, 12)]:
+                c['controls, mode %d!' % mode] += 1
+    zero = (0xEF, 0)
+    for entry, back, script, want in ((S('local.menu.start'), 5, [((), 0), ((), 0)], [1, 1]), (S('local.menu.start'), 5, [((zero,), 0)], [0]), (S('local.menu.start'), 5, [((), 16), ((), 16), ((), 0), ((), 16), ((), 16)], [1, 1, 1, 0, 1]),
+                                      (S('local.menu.start'), 5, [((), 0), ((), 32)], [1, 0]), (S('local.menu.start'), 5, [((), 0), ((), 3)], [1, 1])):
+        p, n = next_from(tpl, memory, registers)
+        p.memory[tpl.patch.syms['v_fire']] = 1                 # as a cleared screen leaves it
+        for (keys, pad), carry in zip(script, want):
+            p.set_tracer(Keys(keys, pad))
+            p.registers[12], p.registers[24] = 0xFFF0, entry
+            go(p, (entry + back,))
+            c['looks at the menu\'s start'] += 1
+            if p.registers[1] & 1 != carry:
+                c['the menu\'s start!'] += 1
+    for script, want in (([((), 0)] * 20 + [(((0xFD, 1),), 0)], 20), ([((), 16)] * 9 + [((), 0)] * 9 + [((), 16)], 18), ([((), 16)] * 30 + [(((0x7F, 0),), 16)], 30)):
+        p, n = next_from(tpl, memory, registers)
+        p.memory[tpl.patch.syms['v_fire']] = 1
+        looks = [0]
+
+        def look():
+            p.set_tracer(Keys(*script[min(looks[0] // 8, len(script) - 1)]))
+            looks[0] += 1
+            if looks[0] > 2000:
+                raise ValueError('the wait does not end')
+        p.registers[12], p.registers[24] = 0xFFEE, S('local.keys.wait.any')
+        p.memory[0xFFEE:0xFFF0] = [0xAE, 0xA1]
+        go(p, (0xA1AE,), {S('local.keys.wait.loop'): look})
+        c['waits for a key'] += 1
+        if (looks[0] - 1) // 8 != want:
+            c['the wait for a key!'] += 1
+    return c
+
+
+SHAPES = ((2, 2), (2, 3), (2, 4), (3, 2), (3, 3), (3, 4), (4, 2), (4, 3), (4, 4), (4, 5), (4, 8), (5, 2), (5, 5), (5, 6), (6, 1), (6, 3), (6, 4), (8, 1), (1, 1), (7, 3))
+
+
+def scatter(rng):
+    """Any figure anywhere, half out of view, turned or not, its picture any bytes of the game; any small objects."""
+    def do(m):
+        vx, vy = (m[S('local.var.view.x') + i] | m[S('local.var.view.x') + i + 1] << 2 for i in (0, 2))
+        for k in range(13):
+            a = FIGS + 33 * k
+            w, h = rng.choice(SHAPES)
+            x, y, pic = 2 * vx + rng.randrange(-14, 68), vy + rng.randrange(-8, 17), rng.randrange(0x7800, 0x9400)
+            m[a] = (rng.random() < 0.5) | rng.choice((0, 2))
+            m[a + 5], m[a + 6], m[a + 7], m[a + 8], m[a + 9], m[a + 12] = x & 255, x >> 8 & 255, y & 255, h, w, 16 * w
+            m[a + 16] = rng.choice(tuple(range(20)) + (0x81, 0x82, 0x83, 255, 255))
+            m[a + 23], m[a + 24], m[a + 25], m[a + 26] = pic & 255, pic >> 8, 16 * w * h & 255, 16 * w * h >> 8
+            if rng.random() < 0.2:
+                pic = rng.choice(sorted(INKY))
+                m[a + 23], m[a + 24], m[a + 25], m[a + 26] = pic & 255, pic >> 8, 0, 0
+        for k in range(8):
+            a = OBJS + 12 * k
+            m[a:a + 6] = bytes((rng.randrange(256) & 0x87, rng.randrange(32), rng.randrange(16), rng.choice((0, 1, 255)), rng.choice((0, 1, 255)), rng.randrange(8)))
+    return do
+
+
+def click(m):
+    m[S('local.irq.body') + 1] = 60
+
+
+def unit_tests(patch, first, states, parts):
+    c, tpl, off = Counter(), Template(patch, first), Template(Patch(('Original colours',)), first)
+    c.update(setup_test(patch, first))
+
+    def told(x, name):
+        c.update({k.replace('update', name): v for k, v in x.items() if k.endswith('!')})
+        c[name] += 1
+    for i, (memory, registers) in enumerate(states):
+        rng = random.Random(1000 + i)
+        for k in range(12):
+            told(update(tpl, memory, registers, 100 * i + k, prepare=scatter(rng), whole=False, leaving=0), 'figures anywhere')
+        for room in (0, 1, 3, 7, 12, 20):
+            told(update(tpl, memory, registers, i, room=room), 'no room for sprites')
+        told(update(tpl, memory, registers, i, leaving=3), 'every way out of play')
+        for k in range(3):
+            told(update(tpl, memory, registers, i, prepare=click, irq=lambda: rng.randrange(60, 900), leaving=0), 'interrupts anywhere')
+        told(update(off, memory, registers, i, on=False), 'original colours')
+    c.update(keys_test(tpl, *states[0]))
+    c.update(load_test(tpl, *states[0], parts))
+    memory, registers = states[-1]
+    for start, letter, credits in ((S('local.over.text'), 2, 3), (S('local.over.text'), 2, 1), (S('local.part.end'), 2, 4), (S('local.part.end'), 11, 4)):
+        c.update(next_game(tpl, memory, registers, parts, start, letter, credits))
+    return c
 
 
 def boot_check(nex, z80, patch):
