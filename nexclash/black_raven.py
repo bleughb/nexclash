@@ -209,6 +209,8 @@ def look_pictures(snapshot):
             d = picture(banks, r, i)
             ink = pick(d == LINE)
             out.append(('%s:%X:%d' % (KINDS[r.kind], r.a + i * r.step, r.turned), ink, pick((d == LINE) | (d == FILL)), ink, pick(d != 0)))
+            if KINDS[r.kind] == 'arrow':                # a black hand in the artist's white line: seen the other way round too
+                out.append(('arrow:%X:%d:fill' % (r.a + i * r.step, r.turned), pick(d == FILL), pick(d == FILL), ink, pick(d != 0)))
     return out
 
 
