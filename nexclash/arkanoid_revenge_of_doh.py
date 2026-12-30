@@ -1159,6 +1159,7 @@ def negative_patches(patch):
 
 # ---- auto --------------------------------------------------------------------------------------------------------------------
 
+SHORTEST = 4500                      # not-address: frames; the recording's titles last about 2,000, a shorter run compares no figure
 ALWAYS = ('bat', 'top', 'ball')     # what every window that reaches play holds; the rest is counted and unit tested
 
 
@@ -1224,8 +1225,10 @@ def auto(a, z80, name, out, say):
     ok, patch, toggles = build(z80, out, name, say)
     outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    quick = getattr(a, 'quick', None)
+    quick = quick and max(quick, SHORTEST)
     for i, r in enumerate(list(a.rzx or [])):
-        ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok
+        ok = _verify_rec(patch, r, quick, say, i == 0) and ok
     if not a.rzx:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
