@@ -2003,7 +2003,7 @@ def main(argv=None):
         if a.cmd == 'version':                      # a repair without its reason is not finished (the CI asks the same of the record)
             sys.path.insert(0, ROOT)
             from nexclash import findings
-            why = findings.version_problem(a.game, a.version)
+            why = findings.version_problem(a.game, a.version) or findings.saves_problem(r)
             if why:
                 print('version: refused: ' + why)
                 return 1

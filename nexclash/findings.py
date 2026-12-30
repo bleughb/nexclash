@@ -258,6 +258,11 @@ def later_versions(rec):
     return [(v, h[v]) for v in order[1:]]
 
 
+def new_versions(game, rec, kept):
+    """Those of them this rule asks about: dated from STRICT on, or with no day and not on the list `kept` of the older ones"""
+    return [v for v, day in later_versions(rec) if v not in kept.get(game, ()) and not (day and day < STRICT)]
+
+
 def tally(all_files, reg):
     """-> {class: {games, fatal, n, rule, check, open, unknown}}"""
     out = {}
@@ -310,13 +315,23 @@ def problems(root=ROOT):
         game = os.path.basename(p)[:-5]
         if re.search(r'_ed[0-9a-f]{8}$', game):          # an edition: its base game's finding says it
             continue
-        for v, day in later_versions(read(p)):
-            if v in kept.get(game, ()) or day and day < STRICT:
-                continue
+        for v in new_versions(game, read(p), kept):
             why = version_problem(game, v, root, everyone.get(game, {'findings': []}))
             if why:
                 bad.append('docs/records/%s.json: %s' % (game, why))
+            why = saves_problem(read(p), root)
+            if why:
+                bad.append('docs/records/%s.json: %s: %s' % (game, v, why))
     return bad
+
+
+def saves_problem(rec, root=ROOT):
+    """A new version of a game whose saves still go to tape (nexclash/sdengine.py update_problem) -> why it is refused, or None"""
+    p = os.path.join(root, 'docs', 'audit_open.json')
+    if not os.path.isfile(p) or rec.get('engine') not in read(p).get('sd', ()):
+        return None
+    from . import sdengine
+    return sdengine.update_problem(rec, root)
 
 
 def module_of(ref):
@@ -496,6 +511,13 @@ def selfcheck():
         os.remove(os.path.join(t, OPEN))
         write(os.path.join(t, DIR, 'g.json'), {'findings': [dict(f, version='1.2', why_not_caught={'A1': UNKNOWN})]})
         want(not problems(t), 'a new version with its finding: %s' % problems(t))
+        os.mkdir(os.path.join(t, 'nexclash'))                        # its engine is on the list of those that still save to tape
+        for src, sd, n in (('', ['g'], 1), ('sdengine.install(self, X)', ['g'], 0), ('', [], 0)):
+            write(os.path.join(t, 'docs', 'audit_open.json'), {'sd': sd})
+            write(os.path.join(t, 'docs', 'records', 'g.json'), dict(rec, engine='g'))
+            with open(os.path.join(t, 'nexclash', 'g.py'), 'w') as q:
+                q.write(src)
+            want(len(problems(t)) == n, 'a new version that saves to tape (%s, %s): %s' % (src, sd, problems(t)))
         write(os.path.join(t, DIR, 'g.json'), {'findings': [dict(f, version='1.2', why_not_caught={'A1': 'x'}, fatal=True, **{'class': 'WIPE'})]})
         want(any('WIPE was fatal' in x for x in problems(t)), 'a fatal class with neither check nor task: %s' % problems(t))
         write(os.path.join(t, REGISTER), {'classes': {'X': {'means': 'a made-up one', 'enforced_by': [dict(ok, by='docs/DESIGN_CHECK.md')]}}})

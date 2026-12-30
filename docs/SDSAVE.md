@@ -1024,7 +1024,8 @@ never gets here. Nothing shared knows a game or an address.
   and 2, every card call against the hardware layout; each saved byte changed, loaded, the whole memory as before; a load of nothing. It
   fails when a saved block holds the build's own code: such a game needs the engine to put its bytes back for the save (as Tir Na Nog's tape hook).
 - **The check**: `selftest.py --game` fails an engine whose start state holds a save routine (a ROM call, a copy, a saver's shape) and that neither
-  installs this nor has `- SD save: not added: <why>` in its notes. Engines from before: docs/audit_open.json "sd", shrink-only.
+  installs this nor has `- SD save: not added: <why>` in its notes. Engines from before: docs/audit_open.json "sd", shrink-only;
+  a new version of one (`tools/marks.py version`, CI) is refused until it does either.
 - Per game: the call, `proof` in the unit tests, a `- New feature:` line, `asm/sdengine.asm`, `asm/sdsave.asm` and both profiles in the record's `shared_data`.
 
 **Tape code of its own**: `EngineTape(kind, site, start, length, orig, flag, ei, then, name, buf)`, the engine's facts, in its own file.

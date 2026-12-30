@@ -845,13 +845,14 @@ def run_one(rec, action, src, work, human):
 
 def saves_owed(rec, d, lines):
     """The game's saves go to the SD card, or its notes say why not (nexclash/sdengine.py owed()). -> failures"""
-    from nexclash import sdengine
+    from nexclash import findings, sdengine
     snap, engine = os.path.join(d, rec['inputs']['snapshot']['name']), rec.get('engine')
     if not engine or not os.path.isfile(snap):
         return 0
     text = lambda *p: open(os.path.join(HERE, *p), encoding='utf-8', errors='replace').read() if os.path.isfile(os.path.join(HERE, *p)) else ''  # noqa: E731
     source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
-    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), json.loads(text('docs', 'audit_open.json'))['sd'])
+    late = findings.new_versions(rec['name'], rec, findings.read(os.path.join(HERE, findings.OPEN), {'versions': {}})['versions'])        # the list of old engines helps no new version
+    fault, line = sdengine.owed(engine, snap, source, text('games', rec.get('doc') or '-'), [] if late else json.loads(text('docs', 'audit_open.json'))['sd'])
     if fault or line:
         lines.append('%s %s: %s' % ('FAIL' if fault else 'OPEN', rec['name'], fault or line))
     return 1 if fault else 0
