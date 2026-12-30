@@ -2,8 +2,9 @@
 Every picture the build shows (the scenery without figures + the sprite layer) must be, dot for dot, the scenery alone outside the figures' silhouettes and the
 original's inside them; the silhouettes are worked out here a second time, on whole graphics (silhouette()). Nothing of the game's memory may change."""
 import collections
+import random
 
-from . import hooklib, rzx, shadow_warriors as G
+from . import figpaint, hooklib, lookcheck, rzx, shadow_warriors as G, spritecheck
 from .sk import rw_simulator
 
 PC, SP, TT = 24, 12, 25
@@ -17,6 +18,7 @@ STOP = 0x0038                           # not-address: where a hook's end is cau
 INKS = [0, 5, 0x140, 0x145, 0x28, 0x2D, 0x168, 0x16D, 0, 7, 0x1C0, 0x1CF, 0x38, 0x3F, 0x1F8, 0x1FF]           # not-address: 9-bit colours
 
 
+MASKS = (G.MASK_PAGE, G.MASK_PAGE + 1, G.RING_PAGE, G.RING_PAGE + 1)
 FRAME = 70908                           # not-address: T a frame of a 128K
 TABLES = (0x8172, 0x829E, 0x84C8, 0x85CA, 0x88D2, 0x8AE4, 0x8CC8, 0x8EB6)       # not-address: where a round's tables of graphics may be
 AS_THEY_ARE = (0x84C8, 0x8CC8)          # not-address: the tables of things: their black is their own shade, smoke and shadow
@@ -24,6 +26,7 @@ HAND = {0x8182: (11, lambda x, y: x >= 8 or x == 7 and y >= 3), 0x8186: (11, lam
         0x8192: (20, lambda x, y: True)}        # not-address: the platform on chains; graphic: its height, the cells whose black stays
 UNPACK_T = {0: 12357535, 1: 11395730, 2: 11638913, 3: 12385536, 4: 12620436, 5: 12315945, 0x80: 5635184, 0x81: 5951038, 0x82: 5938016,
             0x83: 5635246, 0x84: 5951110, 0x85: 6188793}        # not-address: T of the game's unpacker without the 128K's memory waits, by round
+UNPACK_LINES = {1: 61142, 5: 66119, 0x80: 30324}                # not-address: and with them, in video lines, as the recording shows it
 
 
 def _np():
@@ -87,7 +90,8 @@ def sea(wall):
 
 
 def silhouette(mem, g, table, thin=False):
-    """A graphic -> four pictures of its dots: ink, the black that stays, all black of the original, the cells' colour bytes; None if there is none"""
+    """A graphic -> five pictures of its dots: ink, the black that stays, all black of the original, the cells' colour bytes, the outline (part of the
+    black that stays); None if there is none"""
     np, c = _np(), cells(mem, g)
     if c is None:
         return None
@@ -104,9 +108,8 @@ def silhouette(mem, g, table, thin=False):
             ink[part] = d
         by_hand[part] = table in AS_THEY_ARE or g in HAND and HAND[g][0] == h and HAND[g][1](x, y)
     out = sea(grown(ink, False))
-    if thin:
-        out = grown(out, True)
-    return ink, black & (~out | by_hand), black, own
+    ring = grown(out, True) & black & ~out & ~by_hand
+    return ink, black & (~out | by_hand) & ~(ring & thin), black, own, ring & (not thin)
 
 
 class Next(hooklib.NextModel):
@@ -211,7 +214,9 @@ def wraps(ram, r):
 
 
 class Checker:
-    def __init__(self, patch, collect=0):
+    def __init__(self, patch, collect=0, thin=False, rules=None):
+        """thin, rules: what the picture is to look like (nothing is asked of the patch): no outlines; a paint file's figures"""
+        self.thin, self.rules, self.painted = thin, rules or {}, bool(rules)
         self.patch, self.c, self.ex, self.collect, self.states = patch, collections.Counter(), {}, collect, []
         self.rom = patch.altrom_low[1] + patch.page
         self.sim = rw_simulator()(bytearray(self.rom + bytes(0xC000)), {}, config={'int_active': 0})
@@ -220,6 +225,7 @@ class Checker:
         self.wait = patch.syms['hlib_pace_wait']
         self.clean, self.most = None, collections.Counter()
         self.shapes, self.where, self.drawn = {}, None, []
+        self.seen, self.own_dots = spritecheck.Passes(), lookcheck.Own()
         self.skip_wait, self.waits, self.wrapped = True, [], set()
 
     def fail(self, k, *info):
@@ -232,7 +238,7 @@ class Checker:
         if self.where is None:
             self.where = tables(mem)
         if g not in self.shapes:
-            self.shapes[g] = silhouette(mem, g, self.where.get(g))
+            self.shapes[g] = silhouette(mem, g, self.where.get(g), self.thin)
         return self.shapes[g]
 
     def judge(self, got, clean, want, plots, wrapped, mem, *info):
@@ -245,21 +251,37 @@ class Checker:
             if f is None:
                 self.fail('a figure that is no graphic', hex(g))
                 continue
-            ink, black, old, own = f if not col & 15 else tuple(a[:, ::-1] for a in f)
-            t = np.array([m[S('local.ink.table') + (col >> 4 & 7) * 8 + i] & 7 if i else 0 for i in range(8)])[own & 7]
-            t = np.where((own & 0x40 != 0) & (t > 0), t + 8, t)
+            ink, black, old, own, ring = f if not col & 15 else tuple(a[:, ::-1] for a in f)
+            t = np.array([m[S('local.ink.table') + (col >> 4 & 7) * 8 + i] & 7 if i else 0 for i in range(8)])
+            entry = np.array([t[i & 7] + (8 if i & 8 and t[i & 7] else 0) for i in range(16)])          # palette entry -> colour of the ULA
+            t, dark = entry[(own & 7) + np.where((own & 0x40 != 0) & (own & 7 != 0), 8, 0)], np.zeros(ink.shape, np.int32)
+            if self.painted:
+                look = figpaint.rule_for(self.rules, next(k for a, k in G.TABLES if g < a))
+                if look.get('body', 7) != 7:
+                    t = np.full(ink.shape, entry[look['body']])
+                if look.get('inside', 8) != 8:
+                    dark[:] = inks[entry[look['inside']]]
+                line = look.get('outline', 1)
+                dark[ring] = 0 if line < 2 else inks[entry[line]]
+                black = black & ~(ring & (line == 0))
             top, left = y * 8, (x - 10) * 8
             a = np.s_[max(top, 0):max(min(top + ink.shape[0], 112), 0), max(left, 0):max(min(left + ink.shape[1], 216), 0)]
             b = np.s_[a[0].start - top:a[0].stop - top, a[1].start - left:a[1].stop - left]
             if a[0].stop <= a[0].start or a[1].stop <= a[1].start:
                 continue
-            pic[a] = np.where(ink[b], inks[t[b]], np.where(black[b], 0, pic[a]))
+            pic[a] = np.where(ink[b], inks[t[b]], np.where(black[b], dark[b], pic[a]))
             mine[a] = np.where(ink[b] | black[b], n, mine[a])
             its[a] = np.where(ink[b] | old[b], n, its[a])
         for col, row in wrapped:                        # what the original draws of a figure past a row's end, at the other side of the next
             its[row * 8:row * 8 + 8, col * 8:col * 8 + 8] = 999
         c['pictures compared'] += 1
         c['dots compared'] += got.size
+        in_cells = lambda q: q.reshape(VIEW_H, 8, VIEW_W, 8).any((1, 3))     # noqa: E731
+        beside = mine < 0
+        shared = in_cells(beside) & in_cells(~beside)
+        c['cells a figure shares with the scenery'] += int(shared.sum())
+        c['of them, scenery dots changed: build'] += int((shared & in_cells(beside & (got != clean) & (its < 999))).sum())
+        c['of them, scenery dots changed: original'] += int((shared & in_cells(beside & (want != clean) & (its < 999))).sum())
         c['dots of figures'] += int((mine >= 0).sum())
         c['dots of scenery the original has black'] += int(((mine < 0) & (its >= 0) & (its < 999)).sum())
         c['dots of a figure under another one\'s black'] += int(((mine >= 0) & (its > mine) & (its < 999)).sum())
@@ -267,9 +289,10 @@ class Checker:
                        ('a figure\'s dot is not the original\'s', (mine >= 0) & (its == mine) & (got != want)),
                        ('scenery without a figure is not the original\'s', (its < 0) & (got != want)),
                        ('scenery beside a figure is not the scenery', (mine < 0) & (got != clean))):
-            if bad.any():
+            if bad.any() and not (self.painted and 'original' in k):
                 ys, xs = np.nonzero(bad)
                 self.fail(k, *info, int(bad.sum()), (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())), len(plots))
+        return mine, its
 
     def unpack(self, regs, mem, turns=None):
         """The round load's CALL of the unpacker, mem: the memory behind it (0x4000 on). What the patch has at the site runs; the game's own unpacker is
@@ -341,9 +364,9 @@ class Checker:
                 self.fail(what + ': the game\'s memory changed', [hex(a) for a in bad[:6]])
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=False):
     """first: the frame from which pictures are compared (the hooks run from the round's load before it on)"""
-    k = Checker(patch, collect)
+    k = Checker(patch, collect, thin)
     y, c = patch.syms, k.c
     fr = [0]
     sig = {PLOT: G.T.expected('plotter.entry')[:3], COPY: G.T.expected('copier.entry')[:3], MAPPED: b'\xc9\xe5\xc5', LOAD: G.T.expected('local.round.load')[:3],
@@ -424,7 +447,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0):
                 c['pictures where the original wraps a figure round'] += bool(k.wrapped)
                 c['sprite dots'] += int((lay >= 0).sum())
                 now = bytes(m[a] for a in range(0x10000))
-                k.judge(np.where(lay >= 0, lay, k.clean), k.clean, view(now), k.drawn, k.wrapped, now, fr[0])
+                got, want = np.where(lay >= 0, lay, k.clean), view(now)
+                mine, its = k.judge(got, k.clean, want, k.drawn, k.wrapped, now, fr[0])
+                k.seen.add(fr[0], np.unique(mine[mine >= 0]).tolist(), np.unique(mine[(mine >= 0) & (lay >= 0)]).tolist())
+                if c['pictures compared'] % 8 == 1:             # dot by dot once more as lists, an eighth of the pictures: ink as the original's screen shows it
+                    for n, f in enumerate(k.drawn):
+                        at = (mine == n) & (its == n)
+                        k.own_dots.add(fr[0], next(name for a, name in G.TABLES if f[0] < a), np.flatnonzero(at & (got > 0)).tolist(), np.flatnonzero(at & (want > 0)).tolist())
 
     def frame(_s):
         fr[0] += 1
@@ -464,17 +493,19 @@ def cleaned(ram, regs):
 
 
 def original(ram, regs):
-    """The game's own plotter from its first instruction on -> memory"""
+    """The game's own plotter from its first instruction on -> memory, and the figure it drew: [] when nothing of it is in the view"""
     s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
     for i in range(26):
         s.registers[i] = regs[i]
     s.registers[TT] = 0
     ret = s.memory[regs[SP]] | s.memory[regs[SP] + 1] << 8
-    s.registers[PC], n = ENTRY, 0
+    s.registers[PC], n, drew = ENTRY, 0, []
     while s.registers[PC] != ret and n < 400000:
+        if s.registers[PC] == PLOT:
+            drew = [figure(s.memory[0x4000:], s.registers)]
         s.opcodes[s.memory[s.registers[PC]]]()
         n += 1
-    return s.memory[0x4000:]
+    return s.memory[0x4000:], drew
 
 
 def to_end(ram, regs, pc, ret):
@@ -491,14 +522,103 @@ def to_end(ram, regs, pc, ret):
     return bytes(s.memory[0x4000:]), [v for i, v in enumerate(s.registers[:24]) if i not in (14, 15)]
 
 
-def begin(patch, ram, regs):
-    """A checker behind a round's load"""
-    k = Checker(patch)
+def begin(patch, ram, regs, **look):
+    """A checker behind a round's load. The silhouettes of one round's graphics are worked out by the hooks once and then handed on"""
+    k = Checker(patch, **look)
+    key = bytes(ram[0x5CE0 - 0x4000:0x9100 - 0x4000])           # not-address: the round's cells, colours, tables and streams
+    known = patch.__dict__.setdefault('known_masks', {})
+    if key in known:
+        for n, d in zip(MASKS, known[key]):
+            k.next.lib[n][:] = d
+        k.next.lib[G.HOOK_PAGE][patch.syms['v_ready']] = 1
     sp = regs[SP] - 2
     m = bytearray(ram)
     m[sp - 0x4000:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
     k.run(patch.syms['t_load'], [sp if i == SP else v for i, v in enumerate(regs)], m, {STOP})
+    if key not in known:
+        k.run(patch.syms['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})
+        known[key] = [bytes(k.next.lib[n]) for n in MASKS]
+        copy(k, ram, regs)
+        k.run(patch.syms['t_load'], [sp if i == SP else v for i, v in enumerate(regs)], m, {STOP})
     return k
+
+
+def made_up(ram, seed):
+    """ram with other graphics in every table: random pictures, sizes up to the largest, rows with gaps and empty rows; 8182 is 11 cells high, as the one
+    with cells kept by hand"""
+    rnd, m = random.Random(seed), bytearray(0x4000) + bytearray(ram)
+    pictures, attrs = S('local.cell.pictures'), S('local.cell.attrs')
+    for i in range(1, 0x410):                           # not-address: the number of cell pictures
+        kind = rnd.randrange(5)
+        d = [rnd.randrange(256) if kind < 2 else 0 if kind == 2 else rnd.randrange(256) & rnd.randrange(256) & rnd.randrange(256) if kind == 3 else 0xFF << rnd.randrange(8) & 255 for _ in range(8)]
+        m[pictures + i * 8:pictures + i * 8 + 8] = bytes(d)
+        m[attrs + i] = 0x40 if rnd.randrange(3) == 0 else rnd.randrange(1, 8) | rnd.choice((0, 0x40))
+    ends = TABLES[1:] + (0x90F8,)                       # not-address
+    for b, end in zip(TABLES, ends):
+        sizes = [(1, 1)] * 4 + [(13, 11)] if b == TABLES[0] else [(rnd.randrange(1, 18), rnd.randrange(1, 22)) for _ in range(rnd.randrange(2, 8))]
+        p, full = b + 4 * len(sizes), []
+        for w, h in sizes:
+            words = []
+            left = (end - p) // 2 // (len(sizes) - len(full)) - 3 * h
+            for _row in range(h):
+                x, row = 0, []
+                while x < w and left > 0:
+                    skip = min(rnd.choice((0, 0, 0, 0, 1, 2, 7)), w - 1 - x)
+                    row.append(skip | rnd.randrange(1, 0x400) * 8 + pictures)
+                    x, left = x + skip + 1, left - 1
+                    if rnd.randrange(9) == 0:
+                        break
+                if row and x < w:
+                    row[-1] |= 0x8000                   # not-address: the row's last cell
+                while x < w and not row or row and x < w and not row[-1] & 0x8000:
+                    row.append(7)                       # an empty cell behind seven more: past the row's end or on to the next
+                    x += 8
+                words += row
+            if p + 2 * len(words) > end:
+                w, h, words = 1, 1, [pictures + 8]
+            full.append((w, h, p))
+            m[p:p + 2 * len(words)] = b''.join(v.to_bytes(2, 'little') for v in words)
+            p += 2 * len(words)
+        for i, (w, h, q) in enumerate(full):
+            m[b + 4 * i:b + 4 * i + 4] = bytes((w, h, q & 255, q >> 8))
+    return m[0x4000:]
+
+
+def shape_cases(patch, ram, regs, c, done):
+    """The silhouettes the hooks make at a round's load against silhouette(): the round of the state, then graphics that no round has; each load's time"""
+    np = _np()
+    k = begin(patch, ram, regs)
+    for turn, a in enumerate((1, 0x80, 5, 5)):
+        real = turn < 2
+        mem = bytearray(ram) if real else made_up(ram, turn)
+        src, pool = S('local.round.source') - 0x4000, S('local.tile.pool') - 0x4000
+        mem[pool:pool + 200] = mem[src:src + 200]       # as at this place in the game: the bytes under the packed graphics are at the pool
+        mem[src:src + 200] = b'\x55' * 200
+        rg = list(regs)
+        rg[0] = a
+        took = k.unpack(rg, mem)
+        mem[src:src + 200] = mem[pool:pool + 200]
+        c['loads'] += 1
+        late = 0 if took is None else took / 228 - UNPACK_LINES[a]
+        if late < -200 or real and late > 200:          # the made-up pictures are harder than any the game has: they may take longer
+            c['a load takes another time!'] += 1
+        m, masks = bytes(0x4000) + bytes(mem), bytes(k.next.lib[G.MASK_PAGE] + k.next.lib[G.MASK_PAGE + 1])
+        for g, b in tables(m).items():
+            if cells(m, g) is None:
+                continue
+            ink, black, old, _own, _ring = silhouette(m, g, b)
+            c['silhouettes'] += 1
+            for (x, y), p in cells(m, g)[2].items():
+                part, o = np.s_[y * 8:y * 8 + 8, x * 8:x * 8 + 8], (p - 0x8100) * 4                     # not-address: the first mask is this address's
+                got = np.unpackbits(np.frombuffer(masks[o:o + 8], np.uint8).reshape(8, 1), axis=1) == 1
+                if (got & ink[part]).any() or ((got & old[part]) != (old[part] & ~black[part])).any():
+                    c['a silhouette!'] += 1
+                    shape_cases.ex = (turn, hex(g), x, y)
+        if done():
+            break
+    for a, v in list(k.c.items()) + list(k.next.c.items()):
+        if a.endswith('!') and 'shown pattern' not in a:
+            c[a] += v
 
 
 def copy(k, ram, regs):
@@ -520,17 +640,15 @@ def pick(states, n=10):
     return [s for pair in zip(*way) for s in pair][:n]
 
 
-def unit_tests(patch, states, places=None, enough=None):
-    """-> Counter; keys that end in ! are faults"""
-    np, c, y = _np(), collections.Counter(), patch.syms
-    done = lambda: enough and sum(v for a, v in c.items() if a.endswith('!')) >= enough     # noqa: E731
-    # figures at every edge, both ways round, against the game's own plotter
+def cut_figures(patch, states, c, done, places=None, **look):
+    """Figures at every edge, both ways round, against the game's own plotter"""
+    np = _np()
     for n, (ram, regs) in enumerate(states):
         base = cleaned(ram, regs)
         base[S('local.mirror.table') + 0x90 - 0x4000] = 9
         scene, ix = view(bytes(0x4000) + bytes(base)), regs[8] << 8 | regs[9]
         w, h = ram[(regs[10] << 8 | regs[11]) - 0x4000], ram[(regs[10] << 8 | regs[11]) + 1 - 0x4000]
-        k = begin(patch, ram, regs)                     # one for all places: a pattern made for the whole figure is met again by the cut one
+        k = begin(patch, ram, regs, **look)                     # one for all places: a pattern made for the whole figure is met again by the cut one
         for x, yy in places or ((9, 2), (10 - w // 2, 3), (11 - w, 0), (10 - w, 5), (36 - w // 2, 4), (35, 1), (20, -1), (20, -2), (21, 1 - h), (20, -h), (22, 13), (23, 14 - h // 2), (12, 13 - h)):
             if x < 0 or x + w > 47:
                 continue
@@ -540,7 +658,8 @@ def unit_tests(patch, states, places=None, enough=None):
             tab = m[at + 3] & 15
             if tab:                                     # a mirrored one's place comes from a table: its own offset taken off again
                 m[at], m[at + 1] = (x - ram[at + 6] + ram[at]) & 255, (yy - ram[at + 7] + ram[at + 1]) & 255
-            want = view(bytes(0x4000) + bytes(original(m, regs)))
+            its, drew = original(m, regs)
+            want = view(bytes(0x4000) + bytes(its))
             ret = m[regs[SP] - 0x4000] | m[regs[SP] + 1 - 0x4000] << 8
             for a, old, new in patch.sites:
                 if a == PLOT:
@@ -549,18 +668,43 @@ def unit_tests(patch, states, places=None, enough=None):
             if R[PC] != ret:
                 c['a cut figure is refused!'] += 1
             copy(k, m, regs)
-            got = np.where(k.next.layer() >= 0, k.next.layer(), scene)
             c['figures at the edges'] += 1
             c['mirrored ones of them'] += bool(tab)
-            if (got != want).any():
+            before = sum(v for a, v in k.c.items() if a.endswith('!'))
+            k.judge(np.where(k.next.layer() >= 0, k.next.layer(), scene), scene, want, drew, (), bytes(0x4000) + bytes(m), n, x, yy)
+            if sum(v for a, v in k.c.items() if a.endswith('!')) > before:
                 c['a cut figure differs from the game\'s!'] += 1
-                c.setdefault('first', 0)
-                unit_tests.ex = (n, x, yy, w, h, bool(tab), int((got != want).sum()))
+                cut_figures.ex = (n, x, yy, w, h, bool(tab), k.ex)
             if done():
-                return c
-        for a, v in k.next.c.items():
+                return
+        for a, v in list(k.c.items()) + list(k.next.c.items()):
             if a.endswith('!') and 'shown pattern' not in a:
                 c[a] += v
+
+
+def look_tests(states):
+    """The build without outlines, and painted ones: each kind in colours of its own -> Counter"""
+    c = collections.Counter()
+    rules = {'ninja': {'body': 12, 'inside': 9, 'outline': 14}, 'fighter': {'outline': 0}, 'heavy': {'outline': 10}, 'boss': {'inside': 5}, 'thing': {'body': 13, 'inside': 3}}
+    for name, p, look in (('no outlines', G.Patch(thin=True), dict(thin=True)), ('no outlines, as painted', G.Patch(rules={'*': {'outline': 0}}), dict(thin=True)),
+                          ('painted', G.Patch(rules=rules), dict(rules=rules))):
+        n = c['figures at the edges']
+        cut_figures(p, states, c, lambda: False, ((10, 2), (20, -1), (35, 4)), **look)
+        if c['figures at the edges'] == n:
+            c['no figure looked at: %s!' % name] += 1
+    return c
+
+
+def unit_tests(patch, states, places=None, enough=None):
+    """-> Counter; keys that end in ! are faults"""
+    c, y = collections.Counter(), patch.syms
+    done = lambda: enough and sum(v for a, v in c.items() if a.endswith('!')) >= enough     # noqa: E731
+    shape_cases(patch, *states[0], c, done)
+    if done():
+        return c
+    cut_figures(patch, states, c, done, places)
+    if done():
+        return c
     if not c['mirrored ones of them'] or c['mirrored ones of them'] == c['figures at the edges']:
         c['the states hold figures of one direction only!'] += 1
     # the same figures again and again: the list and the new patterns run full, the game draws the rest itself, nothing is half done
@@ -654,8 +798,20 @@ def negative_patches():
         if page.count(find) != 1:
             raise ValueError('a planted fault has %d places: %s' % (page.count(find), find.hex()))
         return G.Patch(poke={('v_sp', i + at - p.syms['v_sp']): new})
-    rom = p.rom_code
-    return {'the edge cells are drawn solid': poke(bytes.fromhex('3e88ed5b'), b'\x00', 1),
+    rom, shp = p.rom_code, p.shapes
+
+    def shapes(find, new, at=0):
+        i = shp.index(find)
+        if shp.count(find) != 1:
+            raise ValueError('a planted fault has %d places: %s' % (shp.count(find), find.hex()))
+        return G.Patch(shape_poke={('s_sp', i + at): new})
+    return {'the figures have no outline': G.Patch(thin=True),
+            'the silhouettes stay those of the round before': G.Patch(unhook=('local.round.unpack',)),
+            'the smoke kept by hand is cut off': G.Patch(shape_poke={('hand', 0): b'\0\0'}),
+            'the sea goes round one corner only': shapes(bytes.fromhex('c8cd'), b'\xc9'),
+            'the sea does not come in at the right edge': shapes(bytes.fromhex('28390601'), b'\0', 3),
+            'the round\'s load is over too soon': G.Patch(shape_poke={('s_times', 0): bytes(32)}),
+            'the edge cells are drawn solid': poke(bytes.fromhex('3e88ed5b'), b'\x00', 1),
             'a mirrored figure one cell off': poke(bytes.fromhex('3d3d814f'), b'\x00'),
             'the odd first row is not seen': poke(bytes.fromhex('cb4128'), b'\x18', 2),
             'a list of 128 is taken for a longer one': poke(bytes.fromhex('fe80d2'), b'\xff', 1),

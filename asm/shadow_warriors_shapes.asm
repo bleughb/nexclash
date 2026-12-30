@@ -16,6 +16,7 @@ LINES   EQU 311
 s_sp:   DW 0
 s_spd:  DB 0
 s_thin: DB 0                                    ; 1: no outlines
+s_ring: DB 0                                    ; 1: a painted build: the outlines go into masks of their own
 s_left: DW 0                                    ; lines of the original's time still to come
 s_last: DW 0
 s_graph: DW 0
@@ -51,7 +52,7 @@ hand:   DW 0x8182                               ; round 6, the last enemy breath
 mk_open: HLIB_SPEED_IN_ABC s_spd
         call s_line
         ld (s_last),hl
-        nextreg 0x07,2
+        nextreg 0x07,2                          ; speed: inside the hook: mk_load sets 28 MHz again and gives the caller's back
         jp x_open
 ; ---- it has ended: A = the round, + 0x80 its second part
 mk_load: nextreg 0x07,3
@@ -159,7 +160,7 @@ shapes: push ix
         ldir
         call s_tickk
         inc a
-        cp PG_MASK + 2
+        cp PG_RING + 2
         jr nz,.c
         ld hl,groups
 .g:     ld e,(hl)
@@ -261,12 +262,21 @@ shape:  ld (s_graph),de
         call flood
         ld a,(s_thin)
         or a
-        jr z,.thick
-        ld hl,SEAS                              ; no outlines: the sea takes one dot more, but no ink (P_OUT)
+        ld a,PG_MASK
+        jr nz,.more                             ; no outlines
+        call .out
+        ld a,(s_ring)
+        or a
+        ret z
+        ld a,PG_RING
+.more:  push af                                 ; the sea takes one dot more, but no ink (P_OUT)
+        ld hl,SEAS
         ld de,WALLS
         xor a
         call grow
-.thick: call s_tick
+        pop af
+.out:   ld (p_out.pg + 1),a
+        call s_tick
         ld hl,(s_graph)                         ; cells kept by hand?
         ld bc,0xFFFF                            ; not-address: the last row and column
         call held
@@ -401,7 +411,7 @@ p_out:  ld a,(s_any)
         rlca
         rlca
         and 1
-        add a,PG_MASK
+.pg:    add a,0
         nextreg 0x55,a
         ld a,h
         and 0x1F

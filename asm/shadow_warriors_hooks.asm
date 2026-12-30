@@ -20,6 +20,7 @@ PG_HOOK EQU 26                                  ; not-address: 8K page of the ho
 PG_PAT  EQU 27                                  ; not-address: the new patterns of a pass, 64 of 128 bytes, at slot 1
 PG_SHP  EQU 28                                  ; not-address: the silhouettes' code, at slot 0
 PG_MASK EQU 30                                  ; not-address: and 31: the silhouettes, 8 bytes for each cell of a stream, at slot 5
+PG_RING EQU 32                                  ; not-address: and 33: a painted build's outlines, in the same way
 ROM_ORG EQU 0x3900                              ; not-address: in the keypad code of the 128K's ROM 1
 HSTACK  EQU 0x2000                              ; not-address: the hooks' stack
 PATS    EQU 0x2000                              ; not-address: PG_PAT at slot 1
@@ -34,6 +35,8 @@ LIST    EQU 0x1B00                              ; not-address: 128 sprites of 5 
 ROW0    EQU 0x1D80                              ; not-address: two rows of cells, 16 bytes a column: graphic (2), colour byte, stream address (2)
 ROW1    EQU ROW0 + 8                            ; the row below
 COL     EQU 16
+LIMITS  EQU 0x1EA0                              ; not-address: a painted build: address behind a table of graphics, its kind's colours in KINDS
+KINDS   EQU 0x1EC0                              ; not-address: body (0: the cells' own), inside, outline (an entry twice in a byte)
 NIB     EQU 0x1F00                              ; not-address: four dots -> two bytes of dot masks
 NSPR    EQU 128
 NNEW    EQU 64
@@ -41,7 +44,7 @@ MAXW    EQU 17                                  ; cells of the widest figure
 CLEAR   EQU 8                                   ; the entry no cell uses: bright black
 FIRST   EQU 9                                   ; table column of the first block seen
 COLS    EQU 28                                  ; columns a block can stand in
-OWN     EQU 17                                  ; the hook's own way in and out, in sixteenths of a line (measured)
+OWN     EQU 23                                  ; the hook's own way in and out, in sixteenths of a line (measured)
 CROW    EQU 0xE2 + 2 * 5                        ; not-address: IX low behind row 5 of the copy
 ; the original's time, in units of 4 T: a figure, a row, a skip, a skipped cell, a cell of the edge, an own cell
         MACRO TIMES a, b, c, d, e, f
@@ -275,6 +278,8 @@ v_vis:  DB 0                                    ; rows the original draws, still
 v_left: DB 0                                    ; rows of the graphic, still to come
 v_bx:   DB 0
 v_slot: DB 0
+v_paint: DB 0                                   ; 1: KINDS has other colours than the game's
+v_body: DB 0
 v_ready: DB 0                                   ; 1: there are silhouettes
 v_str:  DW 0
 v_t:    DW 0, 0, 0, 0, 0, 0                     ; the times that hold for this figure
@@ -304,6 +309,9 @@ hk_plot: push bc
         nextreg 0x51,PG_PAT
         ld a,(v_n)
         ld (v_n0),a
+        ld a,(v_paint)
+        or a
+        call nz,kind
         ld a,(ix+6)
         ld (v_x0),a
         ld a,(iy+0)
@@ -400,6 +408,32 @@ p_game: nextreg 0x55,HOME5
         pop bc
         jp x_game
 
+; the painted colours of the figure IY
+kind:   push iy
+        pop de
+        ld hl,LIMITS
+.l:     ld a,e
+        sub (hl)
+        inc hl
+        ld a,d
+        sbc a,(hl)
+        inc hl
+        jr c,.got
+        inc hl
+        jr .l
+.got:   ld l,(hl)
+        ld a,(hl)
+        ld (v_body),a
+        inc l
+        ld a,(hl)
+        ld (cellp.i1),a
+        ld (cellp.i2),a
+        inc l
+        xor (hl)
+        ld (cellp.x1),a
+        ld (cellp.x2),a
+        ret
+
 clear_rows: ld hl,ROW0 + 1                      ; a graphic's high byte 0: an empty cell. One column more than the figure is wide
         ld de,8
         ld a,(v_w)
@@ -449,7 +483,7 @@ read_row: ld a,(v_left)
         jr c,.at
         inc hl                                  ; past the row's end: as the game, the next row
         inc hl
-        jr .end
+        jp .end
 .at:    inc hl
         ld a,(hl)
         or a
@@ -490,6 +524,11 @@ read_row: ld a,(v_left)
         jr z,.col
         or 8
 .col:   ld e,a
+        ld a,(v_body)
+        or a
+        jr z,.cc
+        ld e,a
+.cc:    ld a,e
         add a,a
         add a,a
         add a,a
@@ -713,29 +752,100 @@ give:   ld a,(v_new)
         add a,PATS >> 8
         ld d,a
         push ix
-        call cell
+        call cellp
         ld bc,COL
         add ix,bc
         ld a,e
         add a,4 - 64
         ld e,a
-        call cell
+        call cellp
         ld bc,8 - COL
         add ix,bc
         ld a,e
         sub 4
         ld e,a
-        call cell
+        call cellp
         ld bc,COL
         add ix,bc
         ld a,e
         add a,4 - 64
         ld e,a
-        call cell
+        call cellp
         pop ix
         pop de
         ld a,e
         or a
+        ret
+; the bytes of the cell at IX in the masks from page C on -> HL, at slot 5
+mask:   ld l,(ix+3)
+        ld a,(ix+4)
+        sub BASE
+        ld h,a
+        add hl,hl
+        add hl,hl
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 1
+        add a,c
+        nextreg 0x55,a
+        ld a,h
+        and 0x1F
+        or MASKW >> 8
+        ld h,a
+        ret
+; CELL, and in a painted build its black dots in the kind's colours: those of the outline (PG_RING) and those inside
+cellp:  call cell
+        ld a,(v_paint)
+        or a
+        ret z
+        ld c,PG_RING
+        call mask
+        ld a,e
+        sub 64
+        ld e,a
+.r:     ld c,(hl)
+        inc l
+        push hl
+        ld b,4
+.b:     sla c
+        sbc a,a
+.x1:    EQU $ + 1
+        and 0
+.i1:    EQU $ + 1
+        xor 0
+        and 0xF0
+        ld l,a
+        sla c
+        sbc a,a
+.x2:    EQU $ + 1
+        and 0
+.i2:    EQU $ + 1
+        xor 0
+        and 0x0F
+        ld h,a
+        ld a,(de)
+        and 0xF0
+        jr z,.hi
+        ld l,0
+.hi:    ld a,(de)
+        and 0x0F
+        jr z,.lo
+        ld h,0
+.lo:    ld a,(de)
+        or l
+        or h
+        ld (de),a
+        inc e
+        djnz .b
+        pop hl
+        ld a,e
+        add a,4
+        ld e,a
+        ld a,l
+        and 7
+        jr nz,.r
         ret
 ; a cell at IX -> 8 lines of 4 bytes at DE, 8 apart; DE moves on by 64
 cell:   ld a,(ix+1)
@@ -789,23 +899,8 @@ cell:   ld a,(ix+1)
         pop af
         dec a
         jr nz,.l
-        ld l,(ix+3)                             ; what lies outside the silhouette is made transparent: 8 bytes, 1 bits
-        ld a,(ix+4)
-        sub BASE
-        ld h,a
-        add hl,hl
-        add hl,hl
-        ld a,h
-        rlca
-        rlca
-        rlca
-        and 1
-        add a,PG_MASK
-        nextreg 0x55,a
-        ld a,h
-        and 0x1F
-        or MASKW >> 8
-        ld h,a
+        ld c,PG_MASK                            ; what lies outside the silhouette is made transparent: 8 bytes, 1 bits
+        call mask
         xor a
         DUP 7
         or (hl)

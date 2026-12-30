@@ -1,11 +1,12 @@
 """Shadow Warriors (Ocean 1990, 128K): everything its figure plotter draws as hardware sprites, in the cells' own colours; a pad; the original's pace.
-Hooks: asm/shadow_warriors_hooks.asm; places: docs/sites/shadow_warriors.json; facts and proof: games/shadow_warriors.md. The picture is the
-original's dot for dot (its figures stand on whole cells and carry their own colours): there is no colour clash here to take away."""
+Hooks: asm/shadow_warriors_hooks.asm, asm/shadow_warriors_shapes.asm; places: docs/sites/shadow_warriors.json; facts and proof: games/shadow_warriors.md.
+The original's figures stand on whole cells, black round their ink. Here the scenery comes up to each figure's outline: the silhouettes are worked out in
+play, at each round's load, from the player's own copy; no .nex or patch holds them."""
 import hashlib
 import json
 import os
 
-from . import hooklib, hwaddr, nextboot, sitetable, tailplace
+from . import figoutline, figpaint, hooklib, hwaddr, nextboot, scenerypaint, sitetable, tailplace
 
 GAME = 'shadow_warriors'
 CMP = tuple(r for r in hooklib.CMP_R if r != 15)        # R: read by the game behind a HALT or a wait only (games/shadow_warriors.md)
@@ -13,7 +14,12 @@ T = sitetable.load(GAME)
 S = T.site
 RAM = hwaddr.BANK_SIZE
 PAGE = 0x2000                                           # not-address: a Next memory page
-ALT_PAGE, HOOK_PAGE, PAT_PAGE, SHAPE_PAGE, MASK_PAGE = 24, 26, 27, 28, 30     # not-address: Next pages (the asm's); MASK_PAGE and the next
+ALT_PAGE, HOOK_PAGE, PAT_PAGE, SHAPE_PAGE, MASK_PAGE, RING_PAGE = 24, 26, 27, 28, 30, 32      # not-address: Next pages (the asm's); the last two are pairs
+EMPTY = 8                                               # the palette entry of a sprite's empty dot
+# figure kinds, by the table their graphics are in (the end of the table's room: the kind): each round brings its own pictures
+TABLES = ((0x829E, 'boss'), (0x84C8, 'fighter'), (0x85CA, 'thing'), (0x88D2, 'heavy'), (0x8CC8, 'ninja'), (0x8EB6, 'thing'), (0xFFFF, 'ninja'))
+KINDS = ('ninja', 'fighter', 'heavy', 'boss', 'thing')
+OWN = {'body': 7, 'inside': EMPTY, 'outline': 1}        # a paint file's numbers that stand for the game's own: each cell's colour, black, black
 ZEROS, REGS_ROM = 0x3C98, 0x3CCD                        # not-address: zeros of the 128K's ROM 1 from here on; the start-up's registers in them
 KEYPAD = 0x386E                                         # not-address: from here to those zeros ROM 1 has its keypad code, never run here
 SITES = {'plotter.entry': (0xC3, 't_plot', 3), 'local.copy.row': (0xCD, 't_row', 6), 'local.round.load': (0xCD, 't_load', 3),
@@ -36,6 +42,19 @@ def nibbles():
     return bytes(sum(m for k, m in ((3, 0xF0), (2, 0x0F)) if (n >> (2 * (1 - i)) & 3) >> (k - 2) & 1) for n in range(16) for i in (0, 1))
 
 
+def painted(rules):
+    """A paint file's "figures" section -> (15 bytes: five kinds' body, inside and outline, no outline anywhere)"""
+    out, bare = bytearray(), []
+    for k in KINDS:
+        v = dict(OWN, **figpaint.rule_for(rules or {}, k))
+        v['body'] = 0 if v['body'] == OWN['body'] else v['body']
+        v['inside'] = 0 if v['inside'] == OWN['inside'] else v['inside']
+        v['outline'] = {OWN['outline']: 0, 0: EMPTY}.get(v['outline'], v['outline'])
+        bare.append(v == {'body': 0, 'inside': 0, 'outline': EMPTY})
+        out += bytes((v['body'], v['inside'] * 0x11, v['outline'] * 0x11))
+    return bytes(out), all(bare)
+
+
 class Patch:
     name = 'Shadow Warriors: the figures -> hardware sprites in the cells\' own colours'
     uses_printer_buffer = keep_printer_buffer = True    # the game's interrupt and paging code is there
@@ -44,14 +63,18 @@ class Patch:
     tail_addr = S('local.tile.pool')    # the start-up's tail: the plotter writes there before it reads; the bytes under the stack are code
     max_tail = 128
 
-    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False):
-        """thin: the figures without their outlines. poke: {(label, offset): bytes}, shape_poke: the same in the silhouettes' page, unhook: sites left
+    def __init__(self, prof=None, poke=None, unhook=(), shape_poke=None, thin=False, rules=None):
+        """thin: the figures without their outlines. rules: a paint file's "figures" section. poke: {(label, offset): bytes}, shape_poke: the same in the silhouettes' page, unhook: sites left
         alone (planted faults)"""
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = y = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code, self.code, self.shapes = (bytes.fromhex(h[k]) for k in ('rom', 'code', 'shapes'))
-        if thin:
+        self.rules = figpaint.check_rules(rules or {})
+        kinds, bare = painted(self.rules)
+        self.thin = thin or bare                # all of them without: masks alone, nothing to do in play
+        self.painted = any(kinds) and not bare
+        if self.thin:
             shape_poke = {('s_thin', 0): b'\x01', **(shape_poke or {})}
         self.sites = [(S(n), T.expected(n)[:size], (bytes([op]) + y[label].to_bytes(2, 'little')).ljust(size, b'\0'))
                       for n, (op, label, size) in SITES.items() if n not in unhook]
@@ -65,6 +88,11 @@ class Patch:
         page[y['v_sp']:y['v_sp'] + len(self.code)] = self.code
         page[y['SLOTOF']:y['KEYLO']] = b'\xff' * (y['KEYLO'] - y['SLOTOF'])
         page[y['NIB']:y['NIB'] + 32] = nibbles()
+        if self.painted:
+            page[y['KINDS']:y['KINDS'] + len(kinds)] = kinds
+            page[y['LIMITS']:y['LIMITS'] + 3 * len(TABLES)] = b''.join(a.to_bytes(2, 'little') + bytes([y['KINDS'] + 3 * KINDS.index(k) & 255]) for a, k in TABLES)
+            page[y['v_paint']] = 1
+            shape_poke = {('s_ring', 0): b'\x01', **(shape_poke or {})}
         for (label, off), v in dict(poke or {}).items():
             a = y[label] + off
             if a >= PAGE:
@@ -77,7 +105,7 @@ class Patch:
             shapes[y[label] + off:y[label] + off + len(v)] = v
         self.page, self.hook_page, self.shape_page = bytes(high), bytes(page), bytes(shapes)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.altrom_low[1], HOOK_PAGE // 2: self.hook_page + bytes(PAGE),
-                            SHAPE_PAGE // 2: self.shape_page + bytes(PAGE), MASK_PAGE // 2: bytes(2 * PAGE)}
+                            SHAPE_PAGE // 2: self.shape_page + bytes(PAGE), MASK_PAGE // 2: bytes(2 * PAGE), RING_PAGE // 2: bytes(2 * PAGE)}
 
     def apply(self, snap):
         if not snap.is128 or not snap.port7ffd & 0x10 or snap.port7ffd & 7:
@@ -97,6 +125,62 @@ class Patch:
         snap.banks[0] = bytes(ram[2 * RAM:])
 
 
+# ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
+
+COLOURS = 'docs/profiles/shadow_warriors_colours.json'  # a painted colour map; none yet: the game's own colours
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='the round\'s graphics are cut into patterns in play, from the player\'s copy', kinds=KINDS, body=OWN['body'], inside=OWN['inside'],
+                          outline=OWN['outline'], bare={'thing': 'its black is its own shade, smoke or shadow: no outline to paint'}),
+            'note': 'only the "figures" section: a kind\'s body, inside and outline in one of the sixteen colours (1-7, bright 9-15); body 7, inside 8 and '
+                    'outline 1 stand for the game\'s own'}
+scenery_map = scenerypaint.ula_map
+
+
+def _own_build(nex):
+    """The banks of a sprite build of this version, painted or not; ValueError for another file"""
+    from . import recolour as rc
+    have, p = rc.banks(nex), Patch()
+    y = p.syms
+    hook, shape = have.get(HOOK_PAGE // 2, b''), have.get(SHAPE_PAGE // 2, b'')
+    if bytes(hook[y['v_ready']:y['LIMITS']]) != p.hook_page[y['v_ready']:y['LIMITS']] or bytes(shape[y['s_times']:PAGE]) != p.shape_page[y['s_times']:]:
+        raise ValueError('not a Shadow Warriors sprite build of this version')
+    return have
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section as data: the kinds' colours, and whether the silhouettes are made with an outline. No code changes."""
+    from . import recolour as rc
+    _own_build(nex)
+    new = Patch(rules=rules)
+    return rc.splice(nex, {k: new.extra_banks[k] for k in (HOOK_PAGE // 2, SHAPE_PAGE // 2)})[0]
+
+
+def recolour(nex, cmap):
+    """The figures' patterns are made in play: the map holds only the "figures" section (dress_figures)"""
+    _own_build(nex)
+    if cmap:
+        raise ValueError('Shadow Warriors: only the "figures" section can be painted')
+    return nex, {'banks changed': []}
+
+
+def colour_identity(peek):
+    """What a paint file's keys mean: the kinds, in the game whose unpatched named code bytes these are"""
+    hooked, d = {S(n) for n in SITES}, hashlib.md5()
+    for k in sorted(T.sites):
+        if T.expected(k) and S(k) not in hooked:
+            d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
+    d.update(json.dumps([KINDS, TABLES], sort_keys=True).encode())
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(), 'geometry': None}
+
+
+def figure_rules():
+    p = os.path.join(ROOT, COLOURS)
+    if not os.path.exists(p):
+        return None
+    with open(p) as f:
+        return json.load(f).get('figures')
+
+
 class Plain(tailplace.Plain128):
     """The conversion alone, with the 128K's ROMs; the start-up tail as in the sprite build"""
     uses_printer_buffer, tail_addr = True, S('local.tile.pool')
@@ -107,10 +191,11 @@ class Plain(tailplace.Plain128):
 
 
 def build(z80, out, name, say=print):
-    """The plain build and the sprite build, with their boot checks -> (ok, the sprite patch)"""
+    """The plain build, the sprite build and the one without outlines, with their boot checks -> (ok, the sprite patch)"""
     from . import z80tonex as zt
     good, main = True, None
-    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch())):
+    for label, ending, patch in (('Plain', '', Plain()), ('Sprites', '_sprites', Patch(rules=figure_rules())),
+                                 ('No outline', '_nooutline', Patch(rules=figure_rules(), thin=True))):
         path = os.path.join(out, name + ending + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         tail = conv[1], conv[1] + len(conv[2])
@@ -118,7 +203,10 @@ def build(z80, out, name, say=print):
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
-        good, main = good and not bad, patch
+        good = good and not bad
+        main = patch if ending == '_sprites' else main
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': dict(figoutline.toggle(name + '_nooutline.nex'))}, f, indent=1)
     return good, main
 
 
@@ -136,30 +224,44 @@ def unit_tests(patch, states):
 
 def auto(a, z80, name, out, say):
     """Build and prove (nexclash.py)"""
-    from . import runchecks
+    from . import lookcheck, runchecks, spritecheck, visiblecheck
     from . import shadow_warriors_check as ck
     say('Game      : %s' % name)
     say('Engine    : %s (everything the figure plotter draws as sprites; the scenery stays the game\'s)' % GAME)
     ok, patch = build(z80, out, name, say)
-    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}, f, indent=1)
     for i, r in enumerate(list(a.rzx or [])):
         c, ex, states = ck.verify(patch, r, stop=getattr(a, 'quick', None), collect=400)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if not c['plot'] or not c['pictures compared'] or not c['sprite dots']:
             fails['nothing checked'] = 1
+        chk = ck.verify.last
+        text = spritecheck.report(runchecks.RUN, chk.seen, declared='')
+        if chk.seen.without or not chk.seen.figures:
+            fails['figures without a sprite'] = chk.seen.without
+        looks = lookcheck.own(runchecks.RUN, chk.own_dots, source='screen')
+        if chk.own_dots.wrong or not chk.own_dots.figures:
+            fails['a figure is not drawn as the original draws it'] = 1
+        cells = [c['cells a figure shares with the scenery'], c['of them, scenery dots changed: build'], c['of them, scenery dots changed: original']]
+        if visiblecheck.report(runchecks.RUN, 'cells of the view that hold a figure and scenery: scenery dots unlike the scenery without figures', *cells).get('status') == 'fail':
+            fails['scenery beside a figure'] = cells[1]
         say('Verify    : %s  %d frames; %d figures, at most %d sprites and %d new patterns an update; %d pictures dot for dot -> %s' % (
             os.path.basename(str(r)), c['frames'], c['plot'], c['most sprites'], c['most new patterns'], c['pictures compared'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            %d cells shared by a figure and scenery: scenery changed in %d of them, in the original in %d' % tuple(cells))
+        say('            %s; %s' % (text, looks))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
         states = ck.pick(states)
         u = ck.unit_tests(patch, states) if states else {'no state for the unit cases!': 1}
         bad = {k: v for k, v in u.items() if k.endswith('!')}
-        say('Unit      : %d cut figures, %d more than fit, %d fade steps, %d pad and %d pause cases -> %s' % (
-            u.get('figures at the edges', 0), u.get('figures handed to the game', 0), u.get('fade steps', 0), u.get('pad cases', 0), u.get('pause cases', 0),
+        say('Unit      : %d silhouettes, %d cut figures, %d more than fit, %d fade steps, %d pad and %d pause cases -> %s' % (
+            u.get('silhouettes', 0), u.get('figures at the edges', 0), u.get('figures handed to the game', 0), u.get('fade steps', 0), u.get('pad cases', 0), u.get('pause cases', 0),
             'PASS' if not bad else 'FAIL %s' % bad))
-        ok = ok and not fails and not bad
+        looks = ck.look_tests(states) if states and not i else {}
+        odd = {k: v for k, v in looks.items() if k.endswith('!')}
+        if looks:
+            say('Looks     : %d cut figures without outlines and painted -> %s' % (looks['figures at the edges'], 'PASS' if not odd else 'FAIL %s' % odd))
+        ok = ok and not fails and not bad and not odd
         if not i and states:
             outcomes = {}
             for n, p in ck.negative_patches().items():
