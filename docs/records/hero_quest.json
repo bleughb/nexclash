@@ -37,7 +37,11 @@
   "asm/lib/hlib_late.asm",
   "asm/lib/hlib_r.asm",
   "asm/startpics_more.asm",
-  "docs/profiles/startpics_more.json"
+  "docs/profiles/startpics_more.json",
+  "asm/sdengine.asm",
+  "asm/sdsave.asm",
+  "docs/profiles/sdengine.json",
+  "docs/profiles/sdsave.json"
  ],
  "rebuild": {
   "args": [
@@ -55,7 +59,7 @@
   ],
   "auto_record": false,
   "minutes": 40,
-  "note": "auto: at every patched place the original against the build from the same state (registers with R, memory); the sprite layer against the figures the original draws; unit cases with interrupts inside the hooks; 18 planted faults"
+  "note": "auto: at every patched place the original against the build from the same state (registers with R, memory); the sprite layer against the figures the original draws; unit cases with interrupts inside the hooks; 18 planted faults; the SD save cases with one planted fault"
  },
  "outputs": {
   "plain": {

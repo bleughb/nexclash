@@ -81,6 +81,7 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Effects: none beyond the figures above.
 - New feature: Solid figures in one colour each
 - New feature: Thin figure outlines (option: No figure outlines)
+- New feature: saves go to the SD card (SIGMAR-1.TAP and so on)
 - Routine lines: none
 - Joystick: none: the start file reads Kempston itself at 0xFDE0 (not tried)
 - Load and save blocks: the player's blocks 0x65E0 (13 bytes), 0x65ED (13) and 0x665E (26) hold nothing of the build; the listed 0x665E-0xBEDD is no tape call (0x644D jumps to 0x64E6, which flips 10 bytes).
@@ -93,6 +94,18 @@ Moving figures: yes. Heroes, monsters and a pointer in one isometric room at a t
 - Speed revisit: 2026-12-29, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 - Look: agent-judged 2026-12-29, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-29, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+
+## SD save
+From 1.2, the sprite builds; the plain build keeps the tape.
+
+- The game's tape code: 0x6513 (DI, SCF, CALL 0x04C6) and 0x651D (to JP 0x0562). A save is two blocks without headers: 13 bytes at 0x65ED (flag 0x30: the hero's name and number) and his 26 bytes (flag 0x31). A load reads the 13 bytes to 0x65E0 and tries the next until name and number are the ones the menu stands on; it looks at SPACE only when a load fails. A quest tape is 1,024 bytes to 0x4000 (flag 0x32, the menu's LOAD OTHER); the game never saves one.
+- A load from the card gets the newest block of its flag and length, so with one file a second hero saved would be handed out for the first one, for ever. Each hero, by name and number, has a file of his own: SIGMAR-1.TAP, GRUGNI-2.TAP, LADRIL-3.TAP, ZOLTAN-4.TAP, with NAME PLAYER's letters (BD____-1.TAP). A quest tape's block is looked for in HEROQST.TAP. The file holds the game's own tape blocks.
+- `card_sv` / `card_ld` (asm/hero_quest_hooks.asm, in the ROM's keypad code) write the file's name into the module's page before each call; the shared module is as it is (nexclash/sdengine.py).
+- A hero the card does not have, or a name never saved, goes on to the tape, as the original: SPACE gives up.
+- Bank 6 holds a second copy of the tape code (0xE56B: CALL 0x04C6), left by the tape's loading; nothing calls it. A call from it would reach the card like any ROM call.
+- Proof on the card model (`card_cases`, IM 2): the game's own code saves two heroes, loads each, saves one again, renames one, asks for one never saved; a quest block loads. Planted: a save that does not name its file.
+- Proof under NextZXOS (OverSpec, 2026-12-30): saved at the game's menu, NextZXOS started again, loaded: the 13 bytes are back; a renamed hero made BD____-1.TAP; a hero never saved waited for the tape and SPACE led back, as did LOAD OTHER. Not yet on a board.
+- The build as the engine alone writes it starts with DivMMC automap on, and the card is never reached then: only finished builds (the converter's last step) save.
 
 ## results
 Whole recording (34,032 frames) against the original from the same states: PASSED; 6,529 sprite layers dot for dot; 9,873 figures against the original's own dots; no black dot the original lacks; 568 unit cases; 19 of 19 planted faults caught; all three builds boot in the simulator.
@@ -136,9 +149,13 @@ The figures are written into the view buffer alone and the next pass builds it a
 ## 1.1 (2026-12-30): the open places of every figure
 1.0 opened only see-through patches of the game's mask of 6 dots or more in the lower part: slots beside weapons and between shins stayed filled, and some bent legs were see-through (owner). Art only: the hooks, the memory use and the pace are 1.0's; the pictures made at start-up follow the table.
 
+## 1.2 (2026-12-30): saves go to the SD card
+The player's saves go to the SD card ("SD save" above). Art, hooks and pace are 1.1's: the pictures made at start-up are the same.
+
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-29 design checked on the recording (depth order, cuts, look).
 - 2026-12-30 engine built: hooks, pictures made at start-up, outline option, verify, unit cases, planted faults, painting.
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 - 2026-12-30 version 1.1: figures drawn again from the table; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-30 version 1.2: saves go to the SD card.
