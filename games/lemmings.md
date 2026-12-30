@@ -34,6 +34,9 @@ Stage: B1 done on the simulator (quick runs). Next: the whole verify, pace and p
 - Clothes: four blues were laid side by side on every ground; RGB333 4,6,7 is the one that reads on the two bright blue levels and is still blue on black.
 - Number: as a sprite in light grey; in the ground's ink it runs into the ceiling and the lemming.
 - Figure outline: shape: one dot up, down, left and right in the paper of the level (0x5B77, black on 58 levels, blue on 2). It cuts the lemming free from ground of the same brightness and does not show on open ground. NXC option `No figure outlines`.
+- Game mask: cross: picture 0xCA25, mask 0xCA1D, 8x8, rows, clear, bank 0: 0xCA00 CALL 0x8110 cuts the mask out of the screen (0x8576 AND (HL)), 0xCA08 CALL 0x810D puts the cross into the hole (0x854C OR (HL)): its ring and corner dots are the game's
+- Game mask: box: picture 0xCA2D, mask 0xCA35, 8x8, rows, clear, bank 0: the same two calls at 0xCA11 and 0xCA19
+- Colours kept: #48B648, #91DAFF, #DAB691: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
 - Gaps: every gap between arm, leg, pick and body is open; no picture has a filled place.
 - Design asks: effects, see-through, outlines, colour none
 - See-through effect: no: the plotter ORs, so scenery showed through a lemming; no rule of the game uses it

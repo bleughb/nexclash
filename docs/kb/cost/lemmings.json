@@ -1,0 +1,11 @@
+{
+ "game": "lemmings",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  }
+ ]
+}
