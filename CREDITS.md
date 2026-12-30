@@ -93,6 +93,7 @@ was read for ideas only and no code was copied.
 - https://mdf200.itch.io/cspect (Mike Dailly) - CSpect emulator.
 - https://www.mamedev.org - MAME.
 - https://github.com/damieng-zx/zx84 (Damien Guard) - ZX84 emulator (MIT): the floating-bus timing of nexclash/floatbus.py, the ideas of the beam log and the reboot trap, and the reference count for Arkanoid and Terra Cresta.
+- https://github.com/retro-computer-tv/spectrum-racing-the-ula (Retro Computer TV) - three small programs that race the ULA (MIT): the known answers of nexclash/ulacheck.py.
 - https://fuse-emulator.sourceforge.net - Fuse.
 - https://github.com/frno7/psgplay (frno7) - psgplay, for the SNDH music trace.
 - https://github.com/python-pillow/Pillow, https://github.com/numpy/numpy, https://github.com/python-jsonschema/jsonschema, https://github.com/tox-dev/filelock, https://github.com/astral-sh/ruff, https://github.com/cli/cli - Python packages and developer tools (docs/DEPENDENCIES.md).
