@@ -48,8 +48,15 @@ hook runs the game's own address helper at 28 MHz, and the commit hook does the 
 reaches; the restore goes on from the last clear flag; R as the original's). On the same 1,500 frames: +1.8 % of the time before, -0.5 % now.
 JNext reads 0.979 (worst third 0.934; the aliens are random, so no two runs are quite alike). Still open: the last 2 %.
 
+## The released files (2026-12-29)
+The released .z80 and the tapes hold the figure graphics at 0xE000; the game's first lines (LDIR at 0x8BB8) move them to 0x5C00. A build made from such
+a state took its patterns from 0x5C00 before the move, and the bat, the ball and the effects were rubbish on the screen. `krakout.moved_in()` now
+takes them from where they are. The published build, made from a state in play, is the same bytes.
+The pictures 41, 42 and 72 to 78 differ between the reference snapshot and the released files (another edition); each build has its own file's.
+
 ## Lessons
 - [kb lesson.pace-repay-places: a scan the game always makes over empty cells] worked (1.1): exact, one branch, and R by a count of the flags.
+- [local: at the build from a released file; cost 1 rework; pictures cut out before the game has moved them] failed: the released files hold the figure graphics at 0xE000 until the game's first lines copy them to 0x5C00, where the builder read them. A builder that reads pictures from memory has to look where they are in the state it is given, not where they are in play.
 - [local: this engine's cell map and tile restore pairing] Dirty-flag cell map plus tile restore means figures vanish from the buffer after each copy, so hooks must read the object table, not the buffer.
 - [local: the recording is 438,614 frames, not the 5,001 the stage-0 notes said] A full verify of it is about an hour; negative controls are cut to 1,600 frames.
 - [local: image 0-5 of the graphics table lie in the ROM's system variables] A static pattern cannot follow bytes the ROM rewrites: those figures are left to the ULA (counted by the truth the same way).
