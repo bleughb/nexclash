@@ -257,7 +257,7 @@
   "deps": {
    "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
    "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
    "asm/wwf_wrestlemania_hooks.asm": "827ef4840a5b0e62",
    "docs/profiles/wwf_wrestlemania.json": "f07826dcebf0ebb5",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
@@ -299,12 +299,12 @@
    "nexclash/recolour.py": "a08c1023ad7a105a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "132ee0eb04f01565",
-   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/startpics.py": "eb00a3d93a1ac058",
@@ -315,7 +315,7 @@
    "nexclash/wholescan.py": "f4bb330ffb510c25",
    "nexclash/wwf_wrestlemania.py": "c9f4b1e75934d8a4",
    "nexclash/wwf_wrestlemania_check.py": "1186862a83305df3",
-   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80n.py": "dc9c158f0676527e",
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
@@ -324,7 +324,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "6bb5a073e7c01e10"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "accepted": "wwf_wrestlemania",
   "via": "registered"
  }
