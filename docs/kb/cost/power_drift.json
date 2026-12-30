@@ -1,0 +1,11 @@
+{
+ "game": "power_drift",
+ "stages": [],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "hook_times: hook_times fails"
+  }
+ ]
+}

@@ -473,7 +473,8 @@ def unit_tests(patch, states=(), enough=None):
 
 def hook_times(checker):
     """The passes' total 3.5 MHz T: (the original's, the build's)."""
-    return checker.c['T original'], checker.c['T build']
+    c = checker.chk.c                       # the replay's function follower() keeps the checker under this name
+    return c['T original'], c['T build']
 
 
 def auto(a, z80, name, out, say):
