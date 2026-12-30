@@ -28,6 +28,8 @@ PG_GLY  EQU 67                                  ; not-address: the panel's lette
 PG_MREAD EQU 36                                 ; not-address: until the pack is read, for "Enhanced movement": the reader's page of that build,
 PG_MHOOK EQU 37                                 ; not-address: its page of hooks, the last byte 1 with the line on, and the page of the pictures in between
 PG_MCODE EQU 43                                 ; not-address
+SHOW_AFTER EQU 1                                 ; frames every picture of the race comes later than the original's: so there is time for each of those in between
+EDGE    EQU 40                                  ; lines
 MV_SP   EQU 0x3FFC                              ; not-address: what mv_look hands over there: the game's stack, its speed
 MV_SPEED EQU 0x3FFE                             ; not-address
 MV_LINE EQU 0x3FFF                              ; not-address
@@ -2483,20 +2485,34 @@ h_irq:  ld (i_sp),sp                            ; JP h_irq stands for LD HL,(the
         inc (hl)
         ld a,(v_flip)
         or a
+        jr nz,.now
+        ld a,(v_new)                            ; the game's own picture
+        or a
         jr z,.mid
-        ld (hl),0                               ; the game's own picture: the frames are counted from here
-        call flip
+        dec a
+        jr nz,.own
+        ld (hl),a                               ; the frame it has in the original: the frames are counted from here,
+        ld a,2
+        ld (v_new),a
         jr .in
+.own:   ld a,(hl)                               ; and it comes on show a little later, as all of them do
+        cp SHOW_AFTER
+        jr c,.in
+        ld a,(v_owe)                            ; (it is still being drawn)
+        or a
+        jr nz,.in
+        ld hl,v_new
+        jr .show
 .mid:   ld a,(v_due)
         or a
         jr z,.in
         cp (hl)
         jr nz,.in
-        xor a
-        ld (v_due),a
-        inc a
+        ld hl,v_due
+.show:  ld (hl),0
+        ld a,1
         ld (v_flip),a
-        call flip
+.now:   call flip
 .in:    ld a,(v_fast)                           ; the engine's sound goes by the step the player sees
         or a
         call z,shadows
@@ -2544,6 +2560,9 @@ v_tmp:   db 0
 v_pace:  ds 26
 v_dst:   db PG_L2A                              ; the first page of the picture being made
 v_show:  db PG_L2A                              ; and of the one on show
+    IFDEF MOVE
+v_new:   db 0                                   ; the game's own picture is ready: 1 until its frame in the original has come, 2 until it is shown
+    ENDIF
 v_flip:  db 0                                   ; 1: the next interrupt shows it
 v_newpal: db 0                                  ; with the other palette
 v_43:    db 0

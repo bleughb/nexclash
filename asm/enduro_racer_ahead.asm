@@ -1051,9 +1051,7 @@ h_show: push af
         ld a,(v_on)
         or a
         jr z,.copy
-        ld a,(v_flip)                           ; the one before was not shown yet (interrupts off for long)
-        or a
-        call nz,shown
+        call shown                              ; the one before is not on show yet (interrupts off for long)
         ld hl,mv_prep
         call m21
         ld hl,mv_last
@@ -1075,8 +1073,24 @@ h_show: push af
         call hlib_pace_wait
         call hlib_pace_open                     ; the next one's time begins
         ld a,(v_on)
-        ld (v_flip),a                           ; the next interrupt shows it, and counts the frames from there
-        ld hl,0
+        ld (v_new),a                            ; the next interrupt is its frame, and SHOW_AFTER frames later it comes on show
+        ld hl,(HLIB_V_PACE + 14)                ; the lines the interrupts of this update took, by their number
+        ld de,(v_held)
+        ld (v_held),hl
+        or a
+        sbc hl,de
+        ld a,(v_ticks)
+        ld e,a
+        ld d,0
+        dec a
+        cp 16
+        jr nc,.held                             ; (a first one)
+        ld a,d
+.each:  inc a
+        sbc hl,de
+        jr nc,.each
+        ld (v_irqt),a
+.held:  ld hl,0
         ld (v_owed),hl
         ld (v_mine),hl
         xor a
@@ -1086,6 +1100,7 @@ h_show: push af
         ld (v_dec),a
         ld (v_rd2),a
         ld (v_snap),a
+        ld (v_copied),a
         ld (q_n),a
         ld (q_p),a
         ld (q_lim),a
@@ -1108,7 +1123,14 @@ h_show: push af
         ld (v_fast),a
         or a
         jr z,.slow
-        ld sp,(m_sp)
+        ld a,(v_owe)
+        or a
+        jr z,.drawn
+        ld hl,mv_last
+        call m21
+        xor a
+        ld (v_owe),a
+.drawn: ld sp,(m_sp)
         call mark
         ld hl,0
         call mine
@@ -1185,8 +1207,9 @@ m21on:  ld (p_sp),sp
         ld sp,(p_sp)
         ret
 ; shown: the picture that is ready on show at the lower edge, whether interrupts are on or not. AF, BC, DE, HL lost
-shown:  ld a,(v_flip)
-        or a
+shown:  ld a,(v_new)
+        ld hl,v_flip
+        or (hl)
         ret z
         call hlib_line
         ld a,h
@@ -1196,13 +1219,19 @@ shown:  ld a,(v_flip)
         sub 192
         cp 40
         jr nc,shown
-        ld a,(v_flip)
-        or a
-        call nz,flip
-        ret
+        ld hl,v_new
+        ld a,(hl)
+        ld (hl),0
+        ld hl,v_flip
+        or (hl)
+        ret z
+        ld (hl),1
+        jp flip
 ; flat: the picture on show with its sky as it is seen, into the other one, which the next interrupt shows: the Copper's part is over. All lost
 flat:   ld a,(v_l2)
-        ld hl,v_flip
+        ld hl,v_new
+        or (hl)
+        inc hl                                  ; v_flip
         or (hl)
         ret z
         call shown
@@ -1269,7 +1298,7 @@ mv_run: call so_far
 .loop:  call poll
         call decide
         ld a,(v_due)                            ; one is ready and waits for its frame, or the last update's is not on show yet
-        ld hl,v_flip
+        ld hl,v_new
         or (hl)
         jr nz,.draw
         call next
@@ -1279,9 +1308,10 @@ mv_run: call so_far
         call m21
         call took
         ld a,(v_t)
-        ld b,a
         add a,2
         ld (v_t),a
+        add a,SHOW_AFTER - 2
+        ld b,a
         di                                      ; still in time?
         ld a,(v_ticks)
         cp b
@@ -1291,20 +1321,49 @@ mv_run: call so_far
 .late:  ei
         jr .loop
 .draw:  call play
+        call c,ended
         jr .loop
 .last:  ld a,(v_ev)
         or a
         jr nz,.draw
         call play
         jr nc,.loop
+        call ended
+        jr nz,.loop
+        call now16                              ; does it fit in before the update's end?
+        ex de,hl
+        ld hl,(v_tgt)
+        or a
+        sbc hl,de
+        jr c,.owe
+        ex de,hl
+        ld hl,(v_took)
+        call x16
+        ex de,hl
+        sbc hl,de
+        jr c,.owe
+        ld hl,mv_last
+        jp m21
+.owe:   ld a,1                                  ; no: it is drawn at the next one's start, before the keys are read. It is on show SHOW_AFTER frames later
+        ld (v_owe),a
+        ret
+; ended: Z: all that was put off is drawn, and the game's own copy is done. It may be long before the update's end
+ended:  ld a,(v_dec)                            ; (the keys are read: nothing is done again)
+        dec a
+        ret nz
         ld a,(q_p)
         ld hl,q_n
         cp (hl)
-        jr c,.loop
+        ret nz
+        ld hl,v_copied
+        ld a,(hl)
+        dec a
+        ret z
+        ld (hl),1
         call altsout
         call copy
-        ld hl,mv_last
-        jp m21
+        xor a
+        ret
 
 ; next: the next picture in between: V_T, two frames each from the last update's, FRAC_ how far it is. Carry: none any more, the game's own is next
 next:   call frames
@@ -1318,6 +1377,7 @@ next:   call frames
         ccf
         ret c
 .in:    ld a,b                                  ; the lines until its interrupt
+        add a,SHOW_AFTER
         sub (hl)
         jr c,.late
         jr z,.late
@@ -1326,7 +1386,7 @@ next:   call frames
         jr z,.l
         push bc
         ld b,a
-        ld de,HLIB_PACE_NL - 30
+        call nl
 .a:     add hl,de
         djnz .a
         pop bc
@@ -1355,10 +1415,8 @@ next:   call frames
         ld a,l
         dec a
         ld (frac_),a
-        call hlib_line
+        ld hl,(HLIB_V_PACE + 2)                 ; (looked at by FRAMES just now)
         ld (v_from),hl
-        ld a,(v_ticks)
-        ld (v_from + 2),a
         or a
         ret
 ; frames: A = the frame in which the game's own picture comes, from the last one's (0) on. V_LEFT the lines to the next interrupt
@@ -1373,6 +1431,8 @@ frames: call now16
 .q:     srl h
         rr l
         djnz .q
+        ld de,EDGE                              ; near an interrupt it is taken to come behind it: a picture too many does no harm
+        add hl,de
         push hl
         call hlib_line
         ex de,hl
@@ -1389,31 +1449,32 @@ frames: call now16
         or a
         sbc hl,de
         ret c
-        ld de,HLIB_PACE_NL - 30                 ; what an interrupt routine takes, about, is not the game's time
+        call nl
+        or a
 .f:     inc a
         or a
         sbc hl,de
         jr nc,.f
         ret
-; took: what a picture takes, for the next one's sake, in lines, and 12 to spare
-took:   call hlib_line
+; took: what a picture takes, for the next one's sake, in lines without the interrupts', and 12 to spare
+took:   call hlib_pace_tick
+        ld hl,(HLIB_V_PACE + 2)
         ld de,(v_from)
         or a
         sbc hl,de
-        ld a,(v_from + 2)
-        ld b,a
-        ld a,(v_ticks)
-        sub b
-        jr z,.z
-        ld b,a
-        ld de,HLIB_PACE_NL
-.a:     add hl,de
-        djnz .a
-.z:     bit 7,h
-        jr z,.k
-        ld hl,200
-.k:     add hl,12
+        ld de,12
+        add hl,de
         ld (v_took),hl
+        ret
+; nl: DE = a frame's lines without what an interrupt takes, as measured in the last update. F lost
+nl:     push hl
+        ld hl,(v_irqt)
+        ex de,hl
+        ld hl,HLIB_PACE_NL
+        or a
+        sbc hl,de
+        ex de,hl
+        pop hl
         ret
 
 ; ---- its variables
@@ -1449,6 +1510,8 @@ rw_sum: dw 0
 v_jump: db 1                                    ; no pictures in between: something does not go on from where it was
 pad_keys EQU h_keys
 v_ticks: db 0                                   ; interrupts since the game's last picture came on show
+v_owe:  db 0                                    ; the game's own picture is still to be drawn
+v_copied: db 0                                  ; the game's own copy is done
 v_due:  db 0                                    ; the one that shows the picture in between
 v_t:    db 0
 frac_:  db 0
@@ -1461,7 +1524,9 @@ v_tgt:  dw 0
 v_esn:  dw 0
 v_left: dw 0
 v_took: dw 215
-v_from: ds 3
+v_irqt: dw 20                                   ; lines an interrupt takes
+v_held: dw 0
+v_from: dw 0
 v_irql: dw 248                                  ; the line an interrupt comes in
 s_5cea: db 0
 s_7c34: db 0

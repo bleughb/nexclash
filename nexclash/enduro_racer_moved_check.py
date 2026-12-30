@@ -425,7 +425,7 @@ class Pair(object):
             if self.digits:
                 ck.check_panel(c, "the game's picture", self.tpl.art, n, self.digits)
                 self.digits = None
-            self.was = n.nr.get(0x12), p.memory[y['v_flip']], p.memory[y['v_due']]
+            self.was = n.nr.get(0x12), p.memory[y['v_new']], p.memory[y['v_due']]
             if self.held is not None:
                 v = n.view()
                 if v is None or (v != self.held).any():
