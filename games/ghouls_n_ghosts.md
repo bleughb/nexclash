@@ -44,6 +44,11 @@ Stage: engine, unit cases, planted faults, 3,000 frames, cuts and a trial run of
 - Roles: body 1, inside 2, outline 3; entries 4-15 of each sixteen are free for painting.
 - Speed: hooks at 28 MHz. The left-out blits' time is waited at the end of the list, behind the sprites' change. Where the hooks took longer than that, the game's logic 0x9173 runs at 28 MHz in that pass and what it saves is paid in; letters over the picture are drawn at 28 MHz, so that a line of text still stands before the beam comes.
 - Blitter evaluation: not used: a cached figure needs no upload; a cut one 128 bytes a pattern, 800 T of 3.5 MHz for the most seen in a pass
+- Colours kept: #244824, #486D6D, #6DB66D, #B6DAFF: owner 2026-12-29, "RE wwf, tan and pale blue are good enough - we determined in other games that these variations of colours can add a lot to games"
+- Look moment 1: the first graveyard, the knight standing right of a crouching zombie: both whole, the knight pale blue and the zombie soft green where the original shows both in the ground's yellow; gravestones, grass, earth and panel alike.
+- Look moment 2: the map of the five levels before play, no figure on it: both sides alike, the panel too.
+- Look moment 3: the same map: alike.
+- Look moment 4: the same map: alike; three of the four moments show no figure, so figures over scenery are judged by the replay and the emulator looks, not here.
 - New feature: Solid figures over the scenery, no colour clash
 - New feature: Figure outlines (option: none)
 - Joystick: none: the game reads the port itself (0xB3E3 IN A,(0x1F))
