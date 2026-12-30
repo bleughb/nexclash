@@ -3,7 +3,7 @@
 Techniques: patch.preserve-r
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: ghouls_n_ghosts.z80, ghouls_n_ghosts.rzx (a person's play of the whole game, 80,802 frames).
+Stage: B2 passed, beta 1.0. Next: a test on a board. The whole recording replayed identical; JNext and OverSpec looked at, menu, level, a hit and a death.
 
 ## Snapshot and start (0b)
 - Snapshot code: the start file is the recording's own state (128K, at the title); its key table at 0xB400 holds 6, 7, 9, 8, 0 (left, right, up, down, fire; the player of the recording set others at the menu).
@@ -109,3 +109,4 @@ Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inp
 - 2026-12-30 A1 and B1: design checked by another session, engine built, plain, sprite and no-outline builds start; unit cases, planted faults, 3,000 frames and seven cuts clean.
 - 2026-12-30 finishing: colours by level and type; a trial run of the whole recording found one late cut under a text, repaired.
 - 2026-12-30 the hit knight keeps his colour (type 2); looked at in JNext, 24 frames round the hit. One frame (981 there) shows a part of him while a new picture is made.
+- 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
