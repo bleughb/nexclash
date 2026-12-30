@@ -297,6 +297,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Turbo the Tortoise (1992)(Hi-Tec) | not yet | Beta | Dec 2026 |
 | Turmoil (1984)(Bug-Byte) | not yet | Beta | Dec 2026 |
 | Turrican II - The Final Fight (1991)(Rainbow Arts)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Turrican%20II%20-%20The%20Final%20Fight%20%281991%29%28Rainbow%20Arts%29%5B48-128K%5D/Turrican%20II%20-%20The%20Final%20Fight%20%281991%29%28Rainbow%20Arts%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
+| UFO: Enemy Unknown (128K) | not yet | - | Dec 2026 |
 | Under Ground (1988)(System 4)(ES) | not yet | Beta | Dec 2026 |
 | Underwurlde (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Underwurlde%20%281984%29%28Ultimate%20Play%20The%20Game%29/Underwurlde%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Uridium (1985)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Uridium%20%281985%29%28Hewson%20Consultants%29/Uridium%20%281985%29%28Hewson%20Consultants%29.nxc) | Beta | Dec 2026 |
