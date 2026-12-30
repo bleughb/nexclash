@@ -1755,16 +1755,37 @@ forks:  ld a,(s_side)
         ld h,a
         ld l,EOL
         push hl
-        ld h,e
-        ld l,0x16
-        push hl
         ld hl,(r_sc)
         SCROLL_
         ld a,b
         cp d
-        jr z,.t3
+        jr z,.t6
+        ; low byte and high bit are written half a dot apart, and what stands between them could be road: a third scroll first, that shows the
+        ; fields with either high bit: the columns 172 and 108, 128 from the road's middle, or those next to them
+        ld h,e
+        ld l,0x16
+        push hl
         ld h,d
         ld l,0x71
+        push hl
+        ld a,140
+        sub ixh
+        jr nc,.t5
+        cp -32
+        jr c,.t4
+        xor a
+        jr .t5
+.t4:    cp -64
+        jr c,.t7
+        ld a,255
+        jr .t5
+.t7:    add a,64
+.t5:    ld h,a
+        ld l,0x16
+        push hl
+        jr .t3
+.t6:    ld h,e
+        ld l,0x16
         push hl
 .t3:    ld a,ixh
         rrca
@@ -1823,20 +1844,25 @@ forks:  ld a,(s_side)
         add hl,bc
         jr nc,.l1
         add hl,hl
-        jr c,.ground
+        jp c,.ground
         add hl,hl
-        jr c,.ground
+        jp c,.ground
         ld a,ixl
         srl a
         add a,14
         cp h
-        jr c,.ground
+        jp c,.ground
 .l1:    ex de,hl
 .half2: ld a,ixl
         srl a
         ld (.half),a
         ld a,(r_look)
 .single: ld ixh,a                               ; HL = the scroll, A = the look
+        xor a
+        ld (.at),a
+        ld a,(.half)
+        cp 90
+        call nc,.wide
         SCROLL_
         ld a,0
 .half   EQU $ - 1
@@ -1866,7 +1892,31 @@ forks:  ld a,(s_side)
         ld h,a
         ld l,EOL
         push hl
-        ld a,e
+        ld a,0                                  ; another row from this dot on
+.at     EQU $ - 1
+        or a
+        jr z,.p3
+        ld d,a
+        jp m,.p4                                ; (that is: to the right of it nothing but fields)
+        ld a,R_GRND
+        jr .p5
+.p4:    ld a,e
+        ld e,R_GRND
+.p5:    sub iyl
+        sub 32
+        ld h,a
+        ld l,0x17
+        push hl
+        ld a,d
+        add a,a
+        or 0x80
+        ld l,a
+        ld a,iyl
+        ld h,a
+        push hl
+        xor a
+        ld (.at),a
+.p3:    ld a,e
         sub iyl
         sub 32
         ld h,a
@@ -1881,11 +1931,79 @@ forks:  ld a,(s_side)
         ld (r_sp),sp
         ld sp,(r_save)
         ret
+; one road as wide as the picture: does the picture's next copy show? A = half its width, HL = the scroll, kept -> .AT
+.wide:  push hl
+        ld c,a
+        ld de,-(MIDDLE - 128) * 64
+        add hl,de
+        ld a,h
+        rla
+        sbc a,a
+        add hl,hl
+        rla
+        add hl,hl
+        rla
+        ld d,a
+        ld e,h                                  ; DE = 128 - the middle
+        ld a,186
+        sub c
+        ld b,a                                  ; as far as it may go
+        bit 7,d
+        jr nz,.wl
+        ld a,d
+        or a
+        jr nz,.wr
+        ld a,e
+        cp b
+        jr c,.w0
+.wr:    ld a,140                                ; the right edge, 5 to 12 dots on: nothing but fields from there
+        add a,c
+        ld l,a
+        ld h,0
+        rl h
+        or a
+        sbc hl,de
+        ld a,1
+        bit 7,h
+        jr nz,.wx
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 31
+        jr nz,.w1
+        inc a
+.w1:    cp 31
+        jr nc,.w0
+.wx:    ld (.at),a
+.w0:    pop hl
+        ret
+.wl:    ld a,e                                  ; 128 + the way to the right: the left edge, 5 to 12 dots before it
+        neg
+        cp b
+        jr c,.w0
+        add a,123
+        jr c,.wm
+        sub c
+        jr c,.w0
+        jr .wn
+.wm:    sub c
+        jr nc,.wn1
+.wn:    rrca
+        rrca
+        rrca
+        and 31
+        jr z,.w0
+        cp 31
+        jr c,.wo
+.wn1:   ld a,31
+.wo:    or 0x80
+        jr .wx
 .ground: ld bc,0
         ld e,R_GRND
         ld a,(r_look)
         ld ixh,a
-        jr .put
+        jp .put
 .edges: ld a,(r_i)                              ; H = the lists' page
         add a,a
         ld l,a
