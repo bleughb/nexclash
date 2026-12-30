@@ -147,7 +147,7 @@ class Check:
             q = 5 if a < 0x8000 else 2                                                              # not-address: the bank that stands there
             self.hidden[q, a & 0x3FFF:(a & 0x3FFF) + len(new)] = True                               # not-address: in the bank
         self.hidden[2, 0x2000:0x3800] = True                                                        # not-address: the view buffer: seen on the screen
-        a = S('music.stack') & 0x3FFF                                                               # not-address: in the bank
+        a = S('tune.stack') & 0x3FFF                                                               # not-address: in the bank
         self.hidden[6, a:a + 2] = True                                                              # the music notes its stack: one address deeper here
         self.hidden[7, 0:0x1800] = True                                                             # not-address: the screen: compared as a picture
         a = S('plot.stack') & 0x3FFF                                                                # not-address: in the bank
