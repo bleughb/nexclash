@@ -15,7 +15,7 @@ import random
 import sys
 from collections import Counter
 
-from . import bankednext, enginekit, hooklib, hwaddr, sitetable, sk, z80n
+from . import bankednext, enginekit, figpaint, hooklib, hwaddr, scenerypaint, sitetable, sk, z80n
 
 RECORD = 'rastan'
 T = sitetable.load(RECORD)
@@ -40,6 +40,16 @@ DECISIONS = {'figures': 'one colour a kind, black lines and a black outline made
              'pace': 'the original\'s: the time its composition takes is waited out', 'multiload': 'the parts from memory, no messages and no key'}
 OPTIONS = {'Original colours': (('opt_colour', 1, 0),)}         # a byte of the hooks' page
 CHANGED = {'Original colours': 1}       # bytes of the build an option changes
+# painting (docs/COLOURS.md): a paint file's "figures" section gives each kind's body, inside and outline a colour, or leaves the outline out. The
+# build has none of it; a paint file puts asm/rastan_paint.asm into the two gaps of the hooks' page.
+COLOURS = 'docs/profiles/rastan_colours.json'   # a paint file for the build; none yet: the colours of asm/rastan_hooks.asm
+RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(made='the hooks make them in play from the pictures the game composes', kinds=KINDS, body=1, inside=2, outline=3),
+            'note': 'only the "figures" section, a kind at a time. body: the black lines, and the black dots inside a picture that is nearly all ink; inside: '
+                    'the coloured part; outline: the black dots with a clear dot beside them, 0 leaves them out. A shot has no body. 1 to 3: the kind\'s own '
+                    'black, colour, black; 4 to 15: white, grey, dark red, red, orange, yellow, green, dark green, cyan, blue, dark magenta, magenta'}
+PAINTS = ((0xFF, 1), (0xB6, 1), (0xA0, 0), (0xE0, 0), (0xF0, 0), (0xFC, 0), (0x1C, 0), (0x14, 0), (0x1F, 1), (0x03, 1), (0xA2, 1), (0xE3, 1))      # 4 to 15; not-address: RRRGGGBB and B
+scenery_map = scenerypaint.ula_map      # one ink on one paper a cell, in the screen's own cells
 
 
 def load_profile():
@@ -48,6 +58,18 @@ def load_profile():
 
 def is_rastan(snap):
     return T.accepts(snap)
+
+
+def figure_rules():
+    """The "figures" section of the build's paint file; {}: none"""
+    import json
+
+    from . import recolour
+    p = os.path.join(recolour.HERE, recolour.build_colours_path(COLOURS))       # an absolute one stays itself
+    if not os.path.exists(p):
+        return {}
+    with open(p) as f:
+        return figpaint.check_rules(json.load(f).get(figpaint.SECTION) or {})
 
 
 # site, the opcode, the hook, NOPs after it
@@ -76,7 +98,8 @@ def parts_of(tape):
 
 
 class Patch(object):
-    """The hooks, the sites and the parts, for z80tonex.convert. options: names of OPTIONS to have on."""
+    """The hooks, the sites and the parts, for z80tonex.convert. options: names of OPTIONS to have on. rules: a paint file's "figures" section (none
+    given: the build's own paint file's)."""
     name = RECORD
     uses_printer_buffer = False
     altrom, ram_slot1_after_alt = (0x2000, 0x2000), True        # Sinclair's ROM at 0 (the game reads some of it), the hooks' page at 0x2000
@@ -84,7 +107,7 @@ class Patch(object):
     tail_addr = S('start.tail')         # nothing of the game uses it
     stub_extra = hook_page_data = b''
 
-    def __init__(self, options=(), profile=None, parts=None):
+    def __init__(self, options=(), profile=None, parts=None, rules=None):
         hooks = (profile or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.code = bytearray(bytes.fromhex(hooks['hooks']).ljust(8192, b'\0'))
@@ -94,6 +117,8 @@ class Patch(object):
                 if self.code[a] != old:
                     raise ValueError('an option does not find its byte at %s' % name)
                 self.code[a] = new
+        self.code = bytearray(painted(self.code, figure_rules() if rules is None else rules))
+        self.look = _parts(self.code)[1] if _is_painted(self.code) else None            # painted: which kinds have their outline
         self.slot1 = (HOOK_PAGE, self.syms['regblock'])
         self.page = bytes(self.code)
         self.parts = parts
@@ -123,6 +148,134 @@ class Patch(object):
                 snap.banks[bank] = bytes(page)
 
 
+# ---- painting: the pictures are made in play, so a paint file changes the colours of the parts and which kinds have an outline
+@functools.lru_cache(maxsize=1)
+def _paint():
+    """-> the painting's two blocks as (place in the page, bytes), its symbols, its changes to the hooks as (place, the bytes there, the bytes instead)"""
+    h = load_profile()['paint_hooks']
+    syms, raw, links, i = {k: int(v, 16) for k, v in h['syms'].items()}, bytes.fromhex(h['links']), [], 0
+    while i < len(raw):
+        a, n = raw[i] | raw[i + 1] << 8, raw[i + 2]
+        links.append((a - 0x2000, raw[i + 4:i + 4 + n], raw[i + 4 + n:i + 4 + 2 * n]))
+        i += 4 + 2 * n
+    return [(syms[k] - 0x2000, bytes.fromhex(h[k])) for k in ('paint_a', 'paint_b')], syms, links
+
+
+def _is_painted(code):
+    return any(any(code[at:at + len(block)]) for at, block in _paint()[0])
+
+
+def _own():
+    """The build's own colours -> [[(RRRGGGBB, B) of the body, the inside, the outline] of each kind], where the insides are in the page"""
+    hooks = load_profile()['hooks']
+    at = int(hooks['syms']['colours'], 16) - 0x2000
+    c = bytes.fromhex(hooks['hooks'])[at:at + 2 * len(KINDS)]
+    return [[(0, 0), tuple(c[2 * k:2 * k + 2]), (0, 0)] for k in range(len(KINDS))], at
+
+
+def _parts(code):
+    """What a hooks' page shows -> the colours as _own has them, [1: the kind has its outline]"""
+    own, inside = _own()
+    if not _is_painted(code):
+        return own, [1] * len(KINDS)
+    syms = _paint()[1]
+    at = syms['p_bodies'] - 0x2000, inside, syms['p_rims'] - 0x2000
+    on = syms['p_lined'] - 0x2000
+    return [[tuple(code[a + 2 * k:a + 2 * k + 2]) for a in at] for k in range(len(KINDS))], [int(v != WITHOUT) for v in code[on:on + len(KINDS)]]
+
+
+WITHOUT = 0xA3                          # AND E, in the painting's tables: the kind's outline is left out
+
+
+def unpainted(code):
+    """A hooks' page without the painting's blocks"""
+    code = bytearray(code)
+    if _is_painted(code):
+        blocks, _, links = _paint()
+        for a, old, new in links:
+            if code[a:a + len(new)] != new:
+                raise ValueError('not a painted build of this version')
+            code[a:a + len(old)] = old
+        for at, block in blocks:
+            code[at:at + len(block)] = bytes(len(block))
+        own, at = _own()
+        code[at:at + 2 * len(KINDS)] = bytes(v for kind in own for v in kind[1])
+    return bytes(code)
+
+
+def painted(code, rules):
+    """A hooks' page with a paint file's rules on what it shows. All as it is without a paint file: the page without the painting's blocks."""
+    if any(':' in k for k in rules):
+        raise ValueError('figures: a kind\'s pictures are painted together (%s), one picture cannot be' % ', '.join(KINDS))
+    parts, lined = _parts(code)
+    own, inside = _own()
+    for k, kind in enumerate(KINDS):
+        for i, part in enumerate(figpaint.PARTS):
+            n = figpaint.rule_for(rules, kind).get(part)
+            if n is None:
+                continue
+            if part == 'outline':
+                lined[k] = int(n > 0)
+            parts[k][i] = own[k][n - 1] if 1 <= n <= 3 else PAINTS[n - 4] if n else own[k][i]
+    out = bytearray(unpainted(code))
+    if parts == own and all(lined):
+        return bytes(out)
+    blocks, syms, links = _paint()
+    for at, block in blocks:
+        if any(out[at:at + len(block)]):
+            raise ValueError('the painting\'s place is taken')
+        out[at:at + len(block)] = block
+    for a, old, new in links:
+        if out[a:a + len(old)] != old:
+            raise ValueError('not the hooks\' bytes at %04X' % (a + 0x2000))
+        out[a:a + len(new)] = new
+    for i, at in enumerate((syms['p_bodies'] - 0x2000, inside, syms['p_rims'] - 0x2000)):
+        out[at:at + 2 * len(KINDS)] = bytes(v for kind in parts for v in kind[i])
+    on = syms['p_lined'] - 0x2000
+    out[on:on + len(KINDS)] = bytes(0 if v else WITHOUT for v in lined)
+    return bytes(out)
+
+
+def _hooks_of(nex):
+    """-> the bank of a sprite build of this version, painted or not, that has the hooks; ValueError for another file"""
+    from . import recolour as rc
+    data, half = rc.banks(nex).get(HOOK_PAGE // 2), hwaddr.BANK_SIZE // 2
+    if data is None:
+        raise ValueError('not a Rastan sprite build')
+    if unpainted(data[:half])[1:] != Patch(rules={}).page[1:]:          # the first byte is the option for the original's colours
+        raise ValueError('not this version\'s Rastan sprite build')
+    return data
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section on a sprite .nex, over what it shows now. Nothing but the hooks' page changes, which the game never reads."""
+    from . import recolour as rc
+    data, half = _hooks_of(nex), hwaddr.BANK_SIZE // 2
+    return rc.splice(nex, {HOOK_PAGE // 2: painted(data[:half], rules) + data[half:]})[0]
+
+
+def recolour(nex, cmap):
+    """The build without paint: the pictures are made in play, so a map holds only the "figures" section (dress_figures)"""
+    from . import recolour as rc
+    data, half = _hooks_of(nex), hwaddr.BANK_SIZE // 2
+    if cmap:
+        raise ValueError('Rastan: only the "figures" section can be painted')
+    new, changed = rc.splice(nex, {HOOK_PAGE // 2: unpainted(data[:half]) + data[half:]})
+    return new, {'banks changed': changed}
+
+
+def colour_identity(peek):
+    """What a paint file's names mean: the kinds, in the game whose named bytes these are (those no build changes)"""
+    import hashlib
+    taken = {a + i for a, _, new in Patch(rules={}).sites for i in range(len(new))} | set(range(Patch.tail_addr, Patch.tail_addr + 256))      # the start-up code is there
+    d = hashlib.md5(repr(KINDS).encode())
+    for name in sorted(T.sites):
+        want = T.expected(name)
+        if want and not taken & set(range(S(name), S(name) + len(want))):
+            d.update(bytes(peek(S(name) + i) for i in range(len(want))))
+    return {'schema': 1, 'game': RECORD, 'engine': RECORD, 'keys': 'figure kind: body, inside, outline', 'inputs': d.hexdigest(), 'geometry': None}
+
+
 def start_state(tape_z80, out):
     """The state after the tape's main program, at the game's first own instruction."""
     from skoolkit.snapshot import Snapshot, write_snapshot
@@ -132,12 +285,12 @@ def start_state(tape_z80, out):
     write_snapshot(out, list(s.ram(-1)), ['pc=%d' % ENTRY, 'sp=%d' % s.sp, 'i=%d' % s.i, 'iy=%d' % s.iy], ['border=0', 'im=%d' % s.im, 'iff=0'])
 
 
-def build(z80, out, options=(), parts=None, browser=True):
+def build(z80, out, options=(), parts=None, browser=True, rules=None):
     """The .nex with these lines on. browser: the Next's NEXLOAD writes over 0x5B00-0x5BFF, where the game keeps variables: the start-up puts it back."""
     from . import z80tonex
     if not parts:
         raise ValueError('the twelve parts are missing: --tape')
-    z80tonex.convert(str(z80), str(out), patch=Patch(options, parts=parts), quiet=True, keep_printer_buffer=browser)
+    z80tonex.convert(str(z80), str(out), patch=Patch(options, parts=parts, rules=rules), quiet=True, keep_printer_buffer=browser)
     with open(out, 'rb') as f:
         nex = z80tonex.automap_off(f.read())
     with open(out, 'wb') as f:
@@ -315,8 +468,8 @@ def next_from(tpl, memory, registers, rng=None):
 class Figures(object):
     """The figures and small objects of one update of the original, from the records its own composition works with."""
 
-    def __init__(self, sim, room=MAXTILE):
-        self.sim, self.objects, self.figures, self.room = sim, [], [], room
+    def __init__(self, sim, room=MAXTILE, look=None):
+        self.sim, self.objects, self.figures, self.room, self.look = sim, [], [], room, look
         self.at = {S('local.object.put'): self.object, S('local.figure.put'): self.figure}
 
     def fits(self, tiles):
@@ -360,24 +513,26 @@ class Figures(object):
         return {(x, y) for _, x, y, _, _ in self.objects}
 
     def picture(self):
-        """{row: [256 colour numbers]} the sprites have to show: 1 black, 2 the kind's colour, and 16 a kind."""
+        """{row: [256 colour numbers]} the sprites have to show: 1 black, 2 the kind's colour, and 16 a kind. Painted: 3 the outline, if the kind has it."""
         out = {}
 
-        def put(kind, x, y, width, black, colour, turned):
-            if not 16 <= y < 144 or not black | colour:
+        def put(kind, x, y, width, black, edge, colour, turned):
+            if self.look and not self.look[kind]:
+                edge = 0
+            if not 16 <= y < 144 or not black | edge | colour:
                 return
             line = out.setdefault(y, [0] * 256)
             for i in range(width):
                 bit = 1 << (width - 1 - i)
-                if (black | colour) & bit:
+                if (black | edge | colour) & bit:
                     px = x + (width - 1 - i if turned else i)
                     if 0 <= px < 256:
-                        line[px] = kind * 16 + (2 if colour & bit else 1)
+                        line[px] = kind * 16 + (2 if colour & bit else 3 if self.look and edge & bit else 1)
         for kind, x, y, pic, _ in self.objects:
             rows = [0, 0] + [v << 1 for v in pic] + [0, 0]
             for i in range(1, 11):
                 v = rows[i]
-                put(kind, x * 8 - 1, y * 8 + 16 + i - 2, 10, (v << 1 | v >> 1 | rows[i - 1] | rows[i + 1]) & ~v, v, 0)
+                put(kind, x * 8 - 1, y * 8 + 16 + i - 2, 10, 0, (v << 1 | v >> 1 | rows[i - 1] | rows[i + 1]) & ~v, v, 0)
         for kind, left, top, w, h, turned, inky, _, d in self.figures:
             width, full = 8 * w, (1 << 8 * w) - 1
             mask, ink = [], []
@@ -389,12 +544,9 @@ class Figures(object):
             clear = [a & ~b for a, b in zip(mask, ink)]
             for y in range(8 * h):
                 paper = full & ~mask[y] & ~ink[y]
-                if inky:
-                    black, colour = paper, ink[y]
-                else:
-                    rim = clear[y] << 1 | clear[y] >> 1 | (clear[y - 1] if y else 0) | (clear[y + 1] if y + 1 < 8 * h else 0)
-                    black, colour = ink[y] | paper & rim, paper & ~rim
-                put(kind, left * 8, top * 8 + 16 + y, width, black, colour, turned)
+                rim = paper & (clear[y] << 1 | clear[y] >> 1 | (clear[y - 1] if y else 0) | (clear[y + 1] if y + 1 < 8 * h else 0))
+                black, colour = (paper & ~rim, ink[y]) if inky else (ink[y], paper & ~rim)
+                put(kind, left * 8, top * 8 + 16 + y, width, black, rim, colour, turned)
         return {y: v for y, v in out.items() if any(v)}
 
 
@@ -495,7 +647,7 @@ def update(tpl, memory, registers, seed=0, irq=None, on=True, leaving=1, prepare
         memory = bytearray(memory)
         prepare(memory)
     o = machine(memory, registers)
-    f = Figures(o, room)
+    f = Figures(o, room, tpl.patch.look)
     chance = []
     dice = chances(memory)
     note = {a: lambda: chance.append(o.registers[15]) for a in dice}
@@ -588,7 +740,7 @@ def paced(tpl, memory, registers, updates=8):
 
 
 # ---- what the recordings do not reach
-COLOURS = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (3, 2, 0), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
+OWN = {'hero': (7, 4, 2), 'weapon': (2, 4, 7), 'beast': (3, 2, 0), 'four arms': (4, 7, 4), 'soldier': (0, 3, 6), 'bat': (4, 2, 7), 'wizard': (0, 6, 0), 'horned': (7, 3, 5), 'snake': (0, 4, 0),
            'lizard': (3, 7, 0), 'shield': (6, 4, 6), 'boss': (3, 2, 7), 'item': (7, 0, 4), 'burst': (4, 0, 2), 'own shot': (2, 4, 7), 'shot': (5, 0, 2)}
 
 
@@ -599,11 +751,56 @@ def setup_test(patch, first):
         c['set-up: memory!'] += 1
     if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0} or tpl.window != [0, 255, 16, 143]:
         c['set-up: registers!'] += 1
-    for k, name in enumerate(KINDS):
-        r, g, b = COLOURS[name]
-        if (tpl.palette.get(16 * k + 1), tpl.palette.get(16 * k + 2)) != (0, r << 6 | g << 3 | b):
+    for k, name in enumerate(KINDS if patch.look is None else ()):
+        r, g, b = OWN[name]
+        if [tpl.palette.get(16 * k + i) for i in (1, 2, 3)] != [0, r << 6 | g << 3 | b, None]:
             c['set-up: colours!'] += 1
         c['colours'] += 1
+    return c
+
+
+PAINT_TESTS = ({'*': {'outline': 0}},           # every kind without its outline, else as it is: what the toolkit's own menu line makes
+               {'*': {'outline': 4}, 'hero': {'body': 14, 'inside': 9, 'outline': 6}, 'weapon': {'body': 2, 'inside': 1}, 'bat': {'body': 4, 'outline': 0}, 'horned': {'inside': 7, 'outline': 2},
+                'shield': {'body': 12, 'outline': 15}, 'boss': {'outline': 0}, 'item': {'body': 9, 'inside': 10}, 'burst': {'outline': 3}, 'own shot': {'outline': 0}, 'shot': {'outline': 8}})
+
+
+def palette_test(tpl, rules):
+    """The sprites' colours are the paint file's, and what it does not name the kind's own"""
+    c = Counter()
+    for k, kind in enumerate(KINDS):
+        own = 0, OWN[kind][0] << 6 | OWN[kind][1] << 3 | OWN[kind][2], 0
+        for i, part in enumerate(figpaint.PARTS):
+            n = figpaint.rule_for(rules, kind).get(part)
+            if n == 0:
+                continue                        # left out: no dot has it
+            want = own[i] if n is None else own[n - 1] if n < 4 else PAINTS[n - 4][0] << 1 | PAINTS[n - 4][1]
+            c['painted: colours'] += 1
+            if tpl.palette.get(16 * k + 1 + i) != want:
+                c['painted: the %s of the %s!' % (part, kind)] += 1
+    return c
+
+
+def paint_test(first, states):
+    """Painted builds: the colours are the paint file's, every dot of body, inside and outline where it has to be, all else and the pace the original's"""
+    c = Counter()
+    for rules in PAINT_TESTS:
+        tpl = Template(Patch(rules=rules), first)
+        c.update(palette_test(tpl, rules))
+        for i, (memory, registers) in enumerate(states):
+            rng = random.Random(2000 + i)
+            runs = [update(tpl, memory, registers, i, leaving=3)]
+            runs += [update(tpl, memory, registers, 100 * i + k, prepare=scatter(rng), whole=False, leaving=0) for k in range(3)]
+            runs.append(update(tpl, memory, registers, i, prepare=click, irq=lambda: rng.randrange(60, 900), leaving=0))
+            runs.append(update(tpl, memory, registers, i, room=7))
+            for x in runs:
+                c['painted updates'] += 1
+                c.update({k.replace('update:', 'painted:'): v for k, v in x.items() if k.endswith('!')})
+            x, y, _ = paced(tpl, memory, registers)
+            c['painted: T original'], c['painted: T patched'] = c['painted: T original'] + x, c['painted: T patched'] + y
+    if abs(c['painted: T patched'] - (1 + WAITS) * c['painted: T original']) > 0.005 * c['painted: T original']:
+        c['painted: the pace!'] += 1
+    tpl = Template(Patch(('Original colours',), rules=PAINT_TESTS[1]), first)
+    c.update({k.replace('update:', 'painted, original colours:'): v for k, v in update(tpl, *states[0], on=False).items() if k.endswith('!')})
     return c
 
 
@@ -813,6 +1010,7 @@ def unit_tests(patch, first, states, parts):
     memory, registers = states[-1]
     for start, letter, credits in ((S('local.over.text'), 2, 3), (S('local.over.text'), 2, 1), (S('local.part.end'), 2, 4), (S('local.part.end'), 11, 4)):
         c.update(next_game(tpl, memory, registers, parts, start, letter, credits))
+    c.update(paint_test(first, states))
     return c
 
 
@@ -820,9 +1018,9 @@ def negative_patches():
     """{fault: patch with it}: what the check must not pass."""
     out = {}
 
-    def fault(name, at, was, now):
-        q = Patch()
-        a = q.code.index(bytes(was), q.syms[at] - 0x2000)
+    def fault(name, at, was, now, rules=None):
+        q = Patch(rules=rules)
+        a = q.code.index(bytes(was), dict(q.syms, **_paint()[1])[at] - 0x2000)
         q.code[a:a + len(was)] = bytes(now)
         out[name] = q
     fault('no outline', 'byte', [0x2D, 0xA6], [0x2D, 0xB6])                                      # AND (HL), the line above -> OR
@@ -846,6 +1044,12 @@ def negative_patches():
     a = q.code.index(bytes([0xD6, 0x41, 0x87, 0xC6, PART_PAGE]), q.syms['h_load'] - 0x2000)
     q.code[a + 1] = 0x40                                                                         # the letter less one
     out['the next part instead of this one'] = q
+    fault('painted: the outline in the colour of the inside', 'p_dot', [0xC0, 0x3C], [0xC0, 0xB7], PAINT_TESTS[1])                    # INC A -> OR A
+    fault('painted: a kind\'s outline not left out', 'p_one', [0xED, 0x31], [0, 0], PAINT_TESTS[1])                                   # ADD HL,A: the hero's for every kind
+    fault('painted: the lines of an inky picture taken for its outline', 'p_ink', [0xB3, 0xA1], [0xB2, 0xA1], PAINT_TESTS[1])        # OR E -> OR D
+    fault('painted: a small object as any inky picture', 'p_one', [0x20, 0x0C], [0, 0], PAINT_TESTS[1])                               # JR NZ -> none
+    low = _paint()[1]['p_rims'] - _own()[1] - 0x2000 - 2 & 255
+    fault('painted: the outline\'s colour from the next kind', 'p_rim', [0xED, 0x34, low], [0xED, 0x34, low + 2], PAINT_TESTS[1])     # ADD HL,nn
     return out
 
 
@@ -856,6 +1060,8 @@ def negatives(first, states, parts):
         hit = None
         try:
             tpl = Template(q, first)
+            if name.startswith('painted'):
+                hit = next((k for k in palette_test(tpl, PAINT_TESTS[1]) if k.endswith('!')), None)
             if name.startswith('the next part'):
                 x = Counter()
                 try:
@@ -1042,9 +1248,18 @@ def auto(a, z80, name, out, say):
         changed = sum(x != y for x, y in zip(base, data)) if len(base) == len(data) else -1
         ok &= booted and changed == CHANGED[line]
         say('Colours   : "%s": the build with %d byte(s) changed%s' % (line, changed, '' if changed == CHANGED[line] else ', NOT %d' % CHANGED[line]))
-        sets[line] = os.path.basename(path)
+        sets[line] = dict(default=os.path.basename(path), loading=None)
+    bare, path = recolour(base, {})[0], at + '_painted_test.nex'        # the first of these is the menu line "Figure outline", which buildcore writes
+    for rules in PAINT_TESTS:
+        build(z80, path, parts=parts, rules=rules)
+        data, booted = told('Painted', path, boot_check(path, z80, Patch(parts=parts, rules=rules)))
+        os.remove(path)
+        same = dress_figures(bare, rules) == data and recolour(data, {})[0] == bare
+        ok &= booted and same
+        say('Painting  : a paint file on the finished build %s, %d bytes; and off again' % (
+            'gives the same .nex as building with it' if same else 'does NOT give the .nex building with it gives', sum(x != y for x, y in zip(bare, data))))
     with open(at + '_outputs.json', 'w') as f:
-        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
+        json.dump(dict(default=name + '_sprites.nex', loading=None, plain=name + '.nex', colours=sets, toggles={}, other=[]), f, indent=1)
     if a.rzx:
         ok &= prove(list(a.rzx), parts, say, getattr(a, 'quick', None))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

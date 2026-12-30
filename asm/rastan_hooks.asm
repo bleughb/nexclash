@@ -442,6 +442,7 @@ one:    xor a
         ld a,l
 .code:  ld (byte.how),hl
         ld (byte.how + 2),a
+.tiles:                                         ; the painting (rastan_paint.asm) comes back here
         ; its tiles of 2 by 2 cells, row by row
         ld a,(g_row)
         ld c,a
@@ -1214,7 +1215,7 @@ setup:  ld a,1
         add hl,hl
         add hl,hl
         ex de,hl
-        ld a,2
+.dot:   ld a,2
         bit 3,c
         jr nz,.put
         dec a
@@ -1245,7 +1246,7 @@ setup:  ld a,1
         ld a,(hl)
         inc hl
         nextreg 0x44,a
-        pop af
+.rim:   pop af
         add a,16
         djnz .k
         nextreg 0x43,0
@@ -1320,6 +1321,7 @@ g_pic:    dw 0
 recs:     ds RECORDS * REC
 comps:    ds 13 * 2
 attrs:    ds MAXTILE * 5
+free_a:                                         ; from here to PIX, and behind the start-up code's block to planes_at: empty, the painting's
           ALIGN 256
 PIX:      ds 512
 regblock: ds 96                                 ; the start-up code's
