@@ -103,7 +103,7 @@ never reaches 0x3902.
 
 ## Look (the same play on both sides)
 - Look moment 1: left the cyan hall with two men walking, solid red in the build with the original's black lines; right the red room, two men solid magenta before the two suits of armour, which stay scenery: same poses and places.
-- Look moment 2: left a fight: the man at arms solid green, the crowned prince solid red, swords white, in the original's places; right the crowned man on the stairway, solid magenta, same step.
+- Look moment 2: left a fight: the man at arms solid green, the crowned prince solid red, swords white, in the original's places; right the crowned man on the stairway, solid magenta, caught in another step of the same walk, a few dots off.
 - Look moment 3: left the same fight; right the magenta room: green man against the crowned magenta one, the white sword and mace crossed over the doorway as the original's black ones.
 - Look moment 4: left the fight, swords crossed between the arches; right the man at the foot of the stairs before the picture, solid magenta, the picture behind him; maps and texts the same.
 
