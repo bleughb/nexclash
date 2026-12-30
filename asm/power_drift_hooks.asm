@@ -791,11 +791,13 @@ h_end:  ld a,(SITE_LOCAL_PASS_FLAG)
         add hl,OWED_PASS
         bit 7,h
         jr nz,.done
-.burn:  ld a,h
+        ld a,h
         or l
         jr z,.done
-        dec hl
-        jr .burn
+.burn:  dec hl
+        ld a,h
+        or l
+        jr nz,.burn
 .done:  ld hl,0
         ld (v_owed),hl
         jp hk_exit
@@ -1224,7 +1226,7 @@ dma_len: dw 0
         db 0x82,0xCF,0x87
 dma_patl EQU $ - dma_pat
 
-; ---- times, 3.5 MHz T turned into turns of the wait's loop where they are used (one turn: 37 T at 28 MHz) ----
+; ---- times, 3.5 MHz T turned into turns of the wait's loop where they are used (one turn: 26 T at 28 MHz, 3.25 T) ----
 OWED_CALL EQU 1065                              ; not-address: turns: a drawer's call that is left out costs the hook so much
 OWED_BEAM EQU 88                                ; not-address: turns
 OWED_PASS EQU 4620                              ; not-address: turns

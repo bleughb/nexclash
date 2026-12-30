@@ -9,6 +9,7 @@ import os
 
 from skoolkit import CCMIOSimulator, CSimulator
 
+from .dma import READ_MIN_28
 from . import designsim as DS, figoutline, hooklib, lookcheck, power_drift as G, runchecks, spritecheck, visiblecheck
 
 S, PAGE, BANK, PAT = G.S, G.PAGE, G.BANK, G.PAT
@@ -169,7 +170,10 @@ class Next(hooklib.NextModel):
     def write_port(self, regs, port, value, *x):
         if port & 255 == 0x5B:                  # not-address: sprite patterns
             self.loads += self.pidx % PAT == 0
+        moved = self.dma.stats['bytes visited'] if port & 255 == 0x6B else 0            # not-address: the DMA's port
         hooklib.NextModel.write_port(self, regs, port, value, *x)
+        if port & 255 == 0x6B:                  # not-address: the DMA's port
+            self.real += (self.dma.stats['bytes visited'] - moved) * (READ_MIN_28 + 3) / self._mult()           # the machine stands still meanwhile
 
     def layer(self):
         """The sprites on show -> (128 x 256: colours' first entry + role, 0 none; sprites; most on a line)"""
@@ -376,12 +380,16 @@ class Checker:
         entry = m.reg('pc')
         for s in (1, 2, 3):
             mem[s * BANK:(s + 1) * BANK] = m.block[m.slots[s]:m.slots[s] + BANK]
+        if entry == self.patch.syms['s_slow']:
+            at = self.patch.syms['v_owed']
+            self.owed = int.from_bytes(nx.lib[G.PG_CODE][at:at + 2], 'little', signed=True)
         nx.real = nx.now()
         for i in range(29):
             r[i] = m.R[i]
         if m.R[DS.IFF]:
             self.fail('a hook with interrupts on')
-        nx.t_last, t0 = r[25], nx.now()
+        nx.t_last = r[25]
+        t0 = nx.now()
         ops, n, stub = self.sim.opcodes, 0, self.patch.syms['STUB_ORG']
         sp = r[12]
         back = mem[sp] | mem[sp + 1] << 8
@@ -570,8 +578,11 @@ class Recorded(DS.M):
 SEGMENTS = {WORK: (END,), OPENING: (WORK - 2,), L('race.over'): (L('race.over') + 3,), L('menu.in'): (L('menu.in') + 3,)}
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, chk=None):
-    chk = chk or Checker(patch)
+STOPS = set(SEGMENTS) | {e for v in SEGMENTS.values() for e in v}
+
+
+def follower(chk, collect=0):
+    """The hit() that hands every stretch of a run of the original (a recording, or play in the simulator) to the checker"""
     open_ = {}
 
     def hit(n, m):
@@ -587,14 +598,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, chk=None):
         if pc in SEGMENTS:
             m.log.clear()
             open_.update(at=pc, end=SEGMENTS[pc], block=bytes(m.block), regs=[int(v) for v in m.R], out=m.out7ffd, n=n)
-            if collect and len(chk.states) < collect and pc == WORK and chk.c['passes'] % 97 == 60:
+            if collect and len(chk.states) < collect and pc == WORK and chk.c['passes'] % 97 == 60:         # not-address: passes apart
                 chk.states.append((bytes(m.block), open_['regs'], m.out7ffd))
+        return False
+    return hit
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, chk=None):
+    chk = chk or Checker(patch)
 
     def each(n, _m):
         if progress and not n % 1000:           # not-address: frames between progress lines
             progress(n, chk.c)
-    stops = set(SEGMENTS) | {e for v in SEGMENTS.values() for e in v}
-    _m, n, err = DS.walk(rzx_path, stops, hit, each=each, last=stop)
+    _m, n, err = DS.walk(rzx_path, STOPS, follower(chk, collect), each=each, last=stop)
     chk.frame = n
     if err:
         chk.fail('replay stopped', (err,))
@@ -614,7 +630,8 @@ def segment(chk, q, log, end, n):
         t, b = chk.times
         chk.c['T original'] += t
         chk.c['T build'] += b
-        chk.passes.append((q['n'], n, q['regs'][25], t, b, dict(chk.cost), dict(chk.count), len(got[2].cars), chk.nx.loads))     # not-address: the clock's place
+        chk.passes.append((q['n'], n, q['regs'][25], t, b, dict(chk.cost), dict(chk.count), len(got[2].cars), chk.owed,
+                           chk.nx.lib[G.PG_CODE][chk.patch.syms['v_cuts']]))     # not-address: the clock's place
     elif q['at'] in (L('race.over'), L('menu.in')):
         chk.off(hex(q['at']))
 
