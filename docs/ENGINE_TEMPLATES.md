@@ -89,6 +89,9 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   `betadisk.run` on a `betadisk.Drive`. What it saves: `sdengine.install(..., tape=False)`.
 - More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
   player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
+- Patched code runs on `nexclash.sk.rw_simulator()`: SkoolKit's own Simulator drops every write below 0x4000. With `z80n.install` (or
+  `hooklib.NextModel`) on that one, a hook page in slot 0 or 1 that writes to such a page stops with LowWriteError. Not seen: a hook in
+  RAM (0x4000 up) that writes there, and a simulator without `z80n.install`. A drop that is right: `sim.low_drop = '<why>'`. Older engines (`sk.LOW_LEGACY`) get one WARN.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
   An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
 
