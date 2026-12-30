@@ -251,6 +251,23 @@ def owed(engine, z80, source, notes, known=()):
             '"- SD save: not added: <why>" in its notes' % (text, engine)), None
 
 
+def update_problem(rec, root=sdsave.ROOT, engines=None):
+    """A new version of a game released before the rule: its place on the list ends there. -> why the version is refused, or None"""
+    def text(*p):
+        p = os.path.join(root, *p)
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else ''
+    engine = rec.get('engine')
+    if engines is None:
+        engines = json.loads(text('docs', 'audit_open.json') or '{}').get('sd', ())
+    if engine not in engines:
+        return None
+    source = ''.join(text('nexclash', m + '.py') for m in sorted({engine, *(rec.get('own_modules') or [])}))
+    if answered(source, text('games', rec.get('doc') or '-')):
+        return None
+    return ('the game still saves to tape (%s), and a new version may not: sdengine.install (docs/SDSAVE.md), or the line "- SD save: not added: <why>" in its '
+            'notes; then take %s off the list' % (OPEN, engine))
+
+
 def open_problems(now, base, source, notes=lambda e: ''):
     """docs/audit_open.json "sd": the engines released before this rule, shrink-only. source(engine) -> its text or None. -> failures"""
     was = (base or {}).get('sd')
@@ -523,6 +540,16 @@ def selfcheck():
     text = {'a': 'x', 'b': 'sdengine.install(self'}
     for what, now, base, n in (('as before', ['a'], {'sd': ['a']}, 0), ('new list', ['a'], {}, 0), ('added', ['a'], {'sd': []}, 1), ('cured', ['b'], {'sd': ['b']}, 1)):
         ck(len(open_problems(now, base, text.get)) == n, 'open_problems():', what)
+    with tempfile.TemporaryDirectory() as t:                          # an old game's new version: refused until it saves to the card or says why not
+        for d in ('docs', 'nexclash', 'games'):
+            os.mkdir(os.path.join(t, d))
+        for what, src, notes, listed, want in (('still on tape', 'class Patch: pass', '', ['e'], True), ('installed', 'sdengine.install(self, X)', '', ['e'], False),
+                                               ('a reason', '', '- SD save: not added: the routine is never called in this version\n', ['e'], False),
+                                               ('not on the list', '', '', [], False)):
+            for p, s in (('docs/audit_open.json', json.dumps({'sd': listed})), ('nexclash/e.py', src), ('games/e.md', notes)):
+                with open(os.path.join(t, p), 'w', encoding='utf-8') as f:
+                    f.write(s)
+            ck((update_problem({'engine': 'e', 'doc': 'e.md'}, t) is not None) == want, 'update_problem():', what)
     return bad
 
 

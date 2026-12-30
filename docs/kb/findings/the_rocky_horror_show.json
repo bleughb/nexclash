@@ -1,0 +1,38 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/the_rocky_horror_show.md Lessons L132",
+   "cause": "survey 'untouched' from short window or one recording",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "hero in lift drawn by another routine; all pictures of plotter as sprites put rings on a face (rocky, tir_na_nog)",
+   "state": "counted",
+   "evidence": "games/the_rocky_horror_show.md Lessons L131",
+   "cause": "proof cannot name a figure never listed",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "two runs differ because game reads R: poses, placement, shots (thanatos, rocky, video_pool)",
+   "state": "counted",
+   "evidence": "games/the_rocky_horror_show.md Lessons L135",
+   "cause": "compare runs not aligned on R",
+   "despite": "none"
+  }
+ ]
+}

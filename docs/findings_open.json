@@ -1,0 +1,410 @@
+{
+ "note": "2026-12-31: versions released before a new version had to name what was wrong with the one before (nexclash/findings.py). Nothing is added by hand.",
+ "versions": {
+  "3d_stock_car_championship": [
+   "1.2"
+  ],
+  "action_force_2": [
+   "1.1"
+  ],
+  "alter_ego": [
+   "1.1"
+  ],
+  "altered_beast": [
+   "1.3"
+  ],
+  "amaurote": [
+   "1.1"
+  ],
+  "anarchy": [
+   "1.1"
+  ],
+  "antiquity_jones": [
+   "1.1"
+  ],
+  "arkanoid": [
+   "1.1"
+  ],
+  "arkanoid_ed093fe8": [
+   "1.1"
+  ],
+  "arkanoid_ed86f0e3": [
+   "1.1"
+  ],
+  "arkanoid_edc47b79": [
+   "1.1"
+  ],
+  "army_moves": [
+   "1.3"
+  ],
+  "atic_atac": [
+   "1.3",
+   "1.6",
+   "1.7"
+  ],
+  "avalon": [
+   "1.1"
+  ],
+  "avenger": [
+   "1.1"
+  ],
+  "batman": [
+   "1.3"
+  ],
+  "batman_the_caped_crusader": [
+   "1.1"
+  ],
+  "batman_the_movie": [
+   "1.1"
+  ],
+  "batty": [
+   "1.1"
+  ],
+  "bobby_bearing": [
+   "1.1"
+  ],
+  "bounty_bob_strikes_back": [
+   "1.1"
+  ],
+  "brian_bloodaxe": [
+   "1.1",
+   "1.2",
+   "1.3"
+  ],
+  "bruce_lee": [
+   "1.1"
+  ],
+  "bubble_bobble_edf7fe67": [
+   "1.1"
+  ],
+  "bugaboo_the_flea": [
+   "1.1"
+  ],
+  "cauldron": [
+   "1.1",
+   "1.4",
+   "1.5"
+  ],
+  "cisco_heat": [
+   "1.3"
+  ],
+  "city_connection": [
+   "1.1"
+  ],
+  "cobra": [
+   "1.5"
+  ],
+  "cobra_ed35b0a0": [
+   "1.1"
+  ],
+  "cobra_ed800e5a": [
+   "1.1"
+  ],
+  "cobra_edb02fd2": [
+   "1.1"
+  ],
+  "comando_tracer": [
+   "1.1"
+  ],
+  "contact_sam_cruise": [
+   "1.1"
+  ],
+  "crystal_kingdom_dizzy": [
+   "1.3"
+  ],
+  "cyclone": [
+   "1.3",
+   "1.4"
+  ],
+  "dizzy1": [
+   "1.2",
+   "1.4"
+  ],
+  "dizzy5": [
+   "1.1"
+  ],
+  "dizzy6": [
+   "1.3",
+   "1.4",
+   "1.5",
+   "1.6"
+  ],
+  "dun_darach": [
+   "1.1"
+  ],
+  "dynamite_dan": [
+   "1.1",
+   "1.4"
+  ],
+  "el_misterio_del_nilo": [
+   "1.1"
+  ],
+  "elevator_action": [
+   "1.1"
+  ],
+  "elite": [
+   "1.1"
+  ],
+  "exolon": [
+   "1.1",
+   "1.3"
+  ],
+  "fantastic_voyage": [
+   "1.1"
+  ],
+  "fantasy_world_dizzy": [
+   "1.3",
+   "1.4",
+   "1.6"
+  ],
+  "finders_keepers": [
+   "1.1",
+   "1.2"
+  ],
+  "finders_keepers_ed312117": [
+   "1.1"
+  ],
+  "finders_keepers_ed461b09": [
+   "1.1"
+  ],
+  "fist_ii_the_legend_continues": [
+   "1.1",
+   "1.2"
+  ],
+  "freddy_hardest": [
+   "1.1"
+  ],
+  "game_over": [
+   "1.4"
+  ],
+  "gauntlet": [
+   "1.4",
+   "1.7"
+  ],
+  "gauntlet_tape": [
+   "1.4"
+  ],
+  "green_beret": [
+   "1.2",
+   "1.5"
+  ],
+  "halls_of_the_things": [
+   "1.1"
+  ],
+  "heartland": [
+   "1.1"
+  ],
+  "heartland_ed7758a2": [
+   "1.1"
+  ],
+  "herberts_dummy_run": [
+   "1.5"
+  ],
+  "highway_encounter": [
+   "1.2"
+  ],
+  "hobgoblin": [
+   "1.1"
+  ],
+  "hyper_sports": [
+   "1.1"
+  ],
+  "impossaball": [
+   "1.1"
+  ],
+  "into_the_eagles_nest": [
+   "1.1"
+  ],
+  "into_the_eagles_nest_ed4e98fb": [
+   "1.1"
+  ],
+  "jasons_gem": [
+   "1.1"
+  ],
+  "jetpac": [
+   "1.3"
+  ],
+  "karnov": [
+   "1.1"
+  ],
+  "knight_tyme": [
+   "1.5",
+   "1.6"
+  ],
+  "kosmos": [
+   "1.1"
+  ],
+  "krakout": [
+   "1.1"
+  ],
+  "lode_runner": [
+   "1.1"
+  ],
+  "lunar_jetman": [
+   "1.1"
+  ],
+  "magicland_dizzy": [
+   "1.3",
+   "1.4",
+   "1.5",
+   "1.6"
+  ],
+  "marsport": [
+   "1.1",
+   "1.2"
+  ],
+  "match_day": [
+   "2.0",
+   "2.1",
+   "2.4"
+  ],
+  "nether_earth": [
+   "1.1"
+  ],
+  "new_zealand_story": [
+   "1.6",
+   "1.7"
+  ],
+  "nodes_of_yesod": [
+   "1.8"
+  ],
+  "north_star": [
+   "1.1"
+  ],
+  "north_star_ed1f8f89": [
+   "1.1"
+  ],
+  "pac_mania": [
+   "1.1"
+  ],
+  "pinball": [
+   "1.1"
+  ],
+  "pippo": [
+   "1.1"
+  ],
+  "pogo": [
+   "1.1",
+   "1.2"
+  ],
+  "quazatron": [
+   "1.3",
+   "1.6"
+  ],
+  "quazatron_ed268b47": [
+   "1.1"
+  ],
+  "rainbow_z80n": [
+   "1.3"
+  ],
+  "renegade": [
+   "1.4"
+  ],
+  "saboteur": [
+   "1.1"
+  ],
+  "scuba_dive": [
+   "1.1"
+  ],
+  "seymour": [
+   "1.1"
+  ],
+  "silkworm": [
+   "1.1"
+  ],
+  "sir_fred": [
+   "1.1",
+   "1.2",
+   "1.3",
+   "1.4",
+   "1.5"
+  ],
+  "sir_lancelot": [
+   "1.1"
+  ],
+  "space_harrier": [
+   "1.1"
+  ],
+  "spellbound_magic_knight": [
+   "1.4"
+  ],
+  "stormbringer": [
+   "1.2"
+  ],
+  "strike_force_cobra": [
+   "1.1"
+  ],
+  "super_tank_simulator": [
+   "1.2",
+   "1.3"
+  ],
+  "target_renegade": [
+   "1.2"
+  ],
+  "technician_ted": [
+   "1.1"
+  ],
+  "terra_cresta": [
+   "1.1",
+   "1.2"
+  ],
+  "thanatos": [
+   "1.1"
+  ],
+  "that_sinking_feeling": [
+   "1.3"
+  ],
+  "the_curse_of_sherwood": [
+   "1.1"
+  ],
+  "the_sacred_armour_of_antiriad": [
+   "1.1"
+  ],
+  "three_weeks": [
+   "1.3"
+  ],
+  "through_the_trap_door": [
+   "1.1"
+  ],
+  "thrust": [
+   "1.1",
+   "1.2"
+  ],
+  "thunderbirds": [
+   "1.1",
+   "1.2"
+  ],
+  "tir_na_nog": [
+   "1.1"
+  ],
+  "trashman": [
+   "1.1"
+  ],
+  "treasure_island_dizzy": [
+   "1.1",
+   "1.5"
+  ],
+  "turmoil": [
+   "1.1"
+  ],
+  "turrican_2": [
+   "1.0",
+   "1.1"
+  ],
+  "underground": [
+   "1.1"
+  ],
+  "video_pool": [
+   "1.1"
+  ],
+  "wheelie": [
+   "1.1"
+  ],
+  "where_time_stood_still": [
+   "1.1"
+  ],
+  "zorro": [
+   "1.1"
+  ]
+ }
+}

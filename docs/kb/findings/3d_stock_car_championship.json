@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-16",
+   "by": "builder",
+   "class": "DRAW-MODEL-WRONG",
+   "version": "1.2",
+   "stage": "released",
+   "what": "nxb reader nxb_l2_check accepted stream lengths that wrap past 64K",
+   "state": "counted",
+   "evidence": "games/3d_stock_car_championship.md 1.2 Reader fix",
+   "cause": "length check could wrap",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "found while building 1.2, before it shipped"
+   }
+  }
+ ]
+}

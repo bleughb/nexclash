@@ -1,0 +1,15 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "CHECK-WRONG",
+   "what": "rom48 ran a 128K game as 48K and read table data as code",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

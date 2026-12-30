@@ -1,0 +1,116 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "the site name `local.loop.exit.target` became `0x9409_TARGET` in the asm and the assembler stopped; renamed to `local.leave.target`. Warning sign: a site name whose last part is a hex literal; keep value sites named by what they are.",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "slip in assembler or build code",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first full run of the quick driver showed 22 mismatches in 46,627 frames: 19 at level starts (Dingo's walk-in plot is followed by the update's commit with no plot in between, so the shadow flag was cleared) and 3 at Ted leaving (new place the dummy (160,0), sprite left at the ghost). Fixed by setting Dingo shown at the end of the walk-in hook and hiding Ted with a branch-free test (R",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first full run reported 80 Ted entry mismatches (flag 0 from the hook, 1 from the independent model) because the hide-when-leaving rule was added to the hook but not to expected_entry. A 3,000 frame run could not see it (Ted leaves later). Cost one full run. Warning sign: a hook rule added after the last full run; add it to the independent model in the same edit.",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "the first truth model for the verify treated a plot whose old place equals its new place as \"the XOR cancels, so hide\": the second XOR of the same image leaves the figure drawn when old and new images differ, and stationary Dingo and Ted were hidden. Narrowed to monsters in state IX+7 = 2 (covered by a dropped object); Dingo, Ted and every other monster stay shown. Applies to any XOR plo",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "the game's own checker or model was wrong (no shared harness)",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "unit case or negative control did not reach the path",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-13",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the stage-0 note and the gate said the attribute stores were \"blind stores at 0xA564-0xA58C, 0xA593-97\" and the read-back \"not fully settled\"; the stores are inside a routine called from the monster plotter, but two more figure types (Dingo 0xC0FD..., Ted 0xC3EA...) paint through their own copies. The gate counted only the monsters.",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "fatal": true,
+   "what": "the analyst design put the commit at 0x93CD (`CALL 0x9460` before the HALT); the build showed that is the per-level init, run once, so the sprites were never committed per update. The commit moved to 0x9402 (the loop's end test) and the hide to the exit at 0x9409. Cost one rebuild. Warning sign: a \"call before the HALT\" read from a listing without checking how often the replay executes i",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "a screen writer, caller or reader was not listed",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the design built sprite patterns at build time from the snapshot; Dingo's images are static but the monsters' and Ted's shifted images (0x6000-0x77FF) are zero in the snapshot because the game builds them after load. Fixed by converting lazily from live RAM at the first show of a variant. Warning sign: a graphics area that is all zero in the start snapshot; check it before planning a bui",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "list of pictures, states or values taken only from what a recording or window showed",
+   "despite": "rule"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "A fault of this class (text left out)",
+   "state": "counted",
+   "evidence": "games/dingo.md Lessons",
+   "cause": "form, branch or working-folder rule tripped",
+   "despite": "rule"
+  }
+ ]
+}

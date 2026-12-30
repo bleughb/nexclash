@@ -308,11 +308,31 @@ def _say(line):
     print(line, flush=True)
 
 
+LONG = 'selftest.py --tools-ci'              # the half hour among steps of seconds
+
+
+def long_last(steps):
+    """The long step after the other steps of its own job: a fault that seconds show is told before the half hour starts."""
+    out = []
+    for i, s in enumerate(steps):
+        if not (s[1] and LONG in s[1]):
+            out.append(s)
+        job = s[0].split(' / ')[0]
+        if i + 1 == len(steps) or steps[i + 1][0].split(' / ')[0] != job:
+            out += [x for x in steps if x[1] and LONG in x[1] and x[0].split(' / ')[0] == job]
+    return out
+
+
 def execute(steps, runner=run_cmd, verbose=False, say=_say):
-    """Run the plan. -> (failed labels, skipped count, missing labels, seconds)"""
+    """Run the plan, the long step last in its job, and not at all once another check than the merge guard has failed (a moved
+    main says nothing about this branch's own files). -> (failed labels, skipped count, missing labels, seconds)"""
     failed, skipped, missing, t0 = [], 0, [], time.time()
     seen_pass = {}
-    for name, cmd, why in steps:
+    for name, cmd, why in long_last(steps):
+        if cmd and LONG in cmd and not verbose and any(not f.startswith('merge-guard') for f in failed):
+            skipped += 1
+            say('SKIPPED %s: not started, a shorter step has failed already: fix that first (-v runs it all the same)' % name)
+            continue
         if cmd is None:
             if why.startswith('already run above'):        # it ran: its result is that step's
                 src = why[len('already run above ('):-1]
@@ -501,6 +521,13 @@ def selfcheck():
     want(len(doctored) == len(real) + 1, 'doctored workflow: %d steps, want %d' % (len(doctored), len(real) + 1))
     failed, _, _, _ = execute(doctored, lambda cmd: (1, 'no') if 'planted_extra' in cmd else (0, 'ok'), say=lambda ln: None)
     want(failed == ['doccheck / Planted extra step'], 'a failing added step is not a FAIL: %s' % failed)
+    # the long step: after its job's other steps, and only while they pass
+    for fails, started in ((None, True), ('merge-guard', True), ('rulecheck.py', False)):
+        ran = []
+        failed, _, _, _ = execute(real, lambda cmd: (ran.append(cmd), (1 if fails and fails in cmd else 0, 'x'))[1], say=lambda ln: None)
+        n = [i for i, c in enumerate(ran) if LONG in c]
+        want(bool(n) == started and bool(failed) == bool(fails), 'the long step, %s fails: started %s, failed %s' % (fails, n, failed))
+        want(not n or n[0] > max(i for i, c in enumerate(ran) if 'tools/rulecheck.py' in c), 'the long step runs before a short one')
     planted = 'C:' + chr(92) + 'Users' + chr(92) + 'somebody' + chr(92) + 'games' + chr(92) + 'x.z80'
     got = message_problems('\x00aaa1111\nMerge: kept the copy in %s\n\x00bbb2222\nA game. Docs: docs/CHECKS.md, https://example.org/a/b\n'
                            'Co-Authored-By: A <noreply@anthropic.com>\n' % planted)

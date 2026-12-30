@@ -2,8 +2,7 @@
 
 **At each stage, incorporate or disposition reusable learning and keep the record consistent.**
 `python tools/learncheck.py` (doccheck, CI) checks structure; the session, substance.
-Failures, successes, retries, hand-overs, held games:
-docs/LEARNING_CAPTURE.md (games after its cut-off).
+Failures, retries, hand-overs, held games: docs/LEARNING_CAPTURE.md. Faults found: DESIGN_CHECK "Findings".
 
 ## 1. Source refresh and verification freeze
 Git: refresh before development or final verification (clean tree, nothing verifying).

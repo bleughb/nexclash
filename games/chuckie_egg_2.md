@@ -75,6 +75,7 @@ Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board.
 - Not proven: that no other code reads the colour cells (the hit test reads dots); the whole recording; an emulator; the hardware.
 
 ## Lessons
+- [local: at the rebuild of every game with start-up pictures; cost 1 look; the option's file had other bytes than its record] process: when the shared maker of start-up pictures changes, rebuild every game that uses it, options too, before the merge: a sample had left this one out.
 - [local: the draw's colour-cell loop 0x807A as the only draw hook] worked: one hook takes the picture and leaves the ink out; R needs the loop's fetches by the record's rows and width (hlib_r_add).
 - [local: cells alike in ink and paper keep the game's write] worked: the game hides its black bats on black that way; writing those cells keeps them hidden and samples nothing.
 - [local: a hole in ROM for the hooks' entries] failed: the 128K's ROM 1 has code at 0x386E up, which its IM 1 routine calls; the entries stand in the game's unused memory instead.
@@ -88,6 +89,7 @@ Stage: B2 passed, beta 1.1 (pictures made at start-up). Next: a test on a board.
 - 2026-12-29 engine built: unit cases, 15 planted faults, first 3,000 frames identical.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 - 2026-12-29: the pictures are made at start-up from the game's own banks (nexclash/startpics.py), in 0.86 s; the same picture bytes as before; bytes carried of the game: 46,437 to 101 (hook tables).
+- 2026-12-30 the no-outline option builds to other bytes: its pictures are now made at the start like the default's. Game and pictures are the same after the start-up; the record holds the new MD5.
 
 ## Friction
 - reuse: [local: an engine's Art, look and Next model] copied from another ready-made-picture engine

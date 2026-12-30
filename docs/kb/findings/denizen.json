@@ -1,0 +1,123 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-13",
+   "by": "check",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "pictures change per level / at run time / composed in memory / run pointer vs current (denizen, la_espada, elevator, scuba)",
+   "state": "counted",
+   "evidence": "games/denizen.md Lessons L92",
+   "cause": "pictures taken as fixed from snapshot",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start keys never reached play on emulator or survey (denizen, hudson_hawk, terramex, zombie, zynaps)",
+   "state": "counted",
+   "evidence": "games/denizen.md Lessons L96",
+   "cause": "menu polls between notes / waits release / simulator holds default keys",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "A-COLOUR",
+   "what": "player colour not settled; \"floor ink\" claim wrong (corners cyan 0x05)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "R counts, sprite counter lost, garbage figures in forced rooms",
+   "state": "counted",
+   "evidence": "games/denizen.md Friction L101",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-29",
+   "by": "look",
+   "class": "CHECK-WRONG",
+   "what": "look drew rotated sprites wrong (false alarm)",
+   "state": "counted",
+   "evidence": "games/denizen.md Friction L101",
+   "cause": "look tool",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "\"snapshot is a BASIC loader\" wrong: all loads done, entry 0xF488",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "floor and wall ink list incomplete over 64 rooms",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "OUTLINE-RULE",
+   "fatal": true,
+   "what": "\"art has its own black rim, add none\" wrong: lit dots beside see-through in all 12 alien pictures",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "rule"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-29",
+   "by": "design check",
+   "class": "PORT-LOWBYTE",
+   "fatal": true,
+   "what": "game's OUT (0xFF),A reaches the Next's Timex screen mode",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-29",
+   "by": "builder",
+   "class": "TOOL-WRONG",
+   "what": "plain 128K build had to subclass Plain128 to set start and key read",
+   "state": "counted",
+   "evidence": "games/denizen.md Friction L103",
+   "cause": "missing command",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-29",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "3 A1 stops one notes error at a time",
+   "state": "counted",
+   "evidence": "games/denizen.md Friction L101",
+   "cause": "check reports one error",
+   "despite": "none"
+  }
+ ]
+}

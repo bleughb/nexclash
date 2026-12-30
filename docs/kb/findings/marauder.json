@@ -1,0 +1,82 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-23",
+   "by": "look",
+   "class": "A-COLOUR",
+   "what": "figoutline.trim took the walkers' shadow for surround in three of eight poses, so it would have flickered; every pixel check passed, since the build and the check share that rule. Found by looking at original and build side by side. Cost: one rebuild",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "colour, ink/body or outline chosen without comparing each figure in each state with the original",
+   "despite": "check"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the survey called 0xAADB a back-buffer copier and listed four \"buffers\"; they are a tile table, a run of PUSH code and the object list. Cost: none, read before the design. Warning sign: the \"buffer\" addresses hold code",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "DESIGN-DATA-WRONG",
+   "what": "the pod's drawer halves x once more (0x8DCD), so its x is in pixels, not in 2-pixel units; found by drawing every picture on an empty screen",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "routine, table or address misread from code or an old note",
+   "despite": "rule"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-23",
+   "by": "builder",
+   "class": "FREE-NOT-FREE",
+   "what": "two places named unused at A0 / A1 because this recording never touched them (0x62E2, 0x76FD-0x7FF2) hold pick-up texts and data of the kind the game reads further on; overwriting them would have broken a later level unseen. Cost: one check. Warning sign: the bytes are not zero. The place used is one the game itself copies over before use",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "memory called free on a partial run or zero bytes",
+   "despite": "check"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "HOOK-REGS",
+   "what": "the first clear hook changed R just before the game seeds its random numbers from it, so the build's first game met other enemies than the original's with the same keys. Warning sign: the look's moments showed the enemies in other places. Cost: one precheck",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "hook not transparent: R, flags, registers or memory side effect",
+   "despite": "check"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "pictures cut out at build time through the drawer's pointers were wrong for the shifted poses: the buffers are filled during play and shared between enemy kinds. Cost: one attempt. Warning sign: 24-pixel wide noise in a 16-pixel figure",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PICTURE-IDENTITY",
+   "what": "the first look-up took the picture number from the object record; the car and the missile are shifted into a buffer after an update, for the next, so the record can already hold the next picture. Cost: one replay. Warning sign: a routine after the draw writes the graphic buffer",
+   "state": "counted",
+   "evidence": "games/marauder.md Lessons",
+   "cause": "picture identified or cached by something the game changes",
+   "despite": "rule"
+  }
+ ]
+}

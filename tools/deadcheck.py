@@ -890,7 +890,7 @@ def free_replay(z80, start, keys, frames, pcs, on_pc):
     start = pacerun.start_keys(start or '')
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else list(keys), after)
-    inner = pacerun.Paging128(sim.memory, snap.out7ffd) if is128 else None
+    inner = pacerun.Paging128(sim.memory, snap.out7ffd, snap) if is128 else None
     cyc, frame, ft = [snap.tstates], 0, 70908 if is128 else 69888
 
     def held(f):

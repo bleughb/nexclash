@@ -1,0 +1,15 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-28",
+   "by": "design check",
+   "class": "SHOWN-AT-THE-WRONG-MOMENT",
+   "what": "half-moved steps (10 of 404, 5 of 390), unproven",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

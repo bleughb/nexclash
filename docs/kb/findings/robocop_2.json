@@ -1,0 +1,135 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-20",
+   "by": "check",
+   "class": "BUILD-CODE-SLIP",
+   "what": "engine register/offset/flag/stack slips caught by verify or units (hudson_hawk, hyper_sports x4, nether x3, robocop x3, swiv, zynaps x2)",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L152",
+   "cause": "plain code errors",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "PACE-UNDER-FLOOR",
+   "what": "wait/pace targets from assumed contention, line rounding, interrupt-counted passes, simulator free time (brian, hobgoblin, nether, nosferatu, robocop_2)",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L156",
+   "cause": "timing taken from simulator or estimate, not measured in emulator",
+   "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-24",
+   "by": "check",
+   "class": "FREE-NOT-FREE",
+   "fatal": true,
+   "what": "tail/hook place on title picture, tune, menu text, key-definition code, loaded-and-read bytes (gauntlet3, gyroscope, impossaball, operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L159",
+   "cause": "untouched in the looked-at window or front end only; bytes not looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "timing judged with 48K frame constants on a 128K game",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-GAP-MISSED",
+   "fatal": true,
+   "what": "exits passes a hook that CALLs a routine setting SP (0xA92D)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F6",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "what": "melt stages without figures: check returned early, ran 9% long; another check count 0",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L155",
+   "cause": "check did not count what it looked at",
+   "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "CHECK-GAP-MISSED",
+   "what": "hero came out negative although every replay pixel agreed",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L151",
+   "cause": "replay in original colours cannot see ink/black swap",
+   "despite": "none"
+  },
+  {
+   "id": "F8",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "paint bound most_figures x largest picture (168 FAULT)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F9",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "run-time mirrored draw cannot be said in data; the alias made neighbours --plant miss",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2026-12-27",
+   "by": "builder",
+   "class": "CHECK-WRONG",
+   "what": "rcount measures only calls inside one frame (50 of 13,037)",
+   "state": "counted",
+   "cause": "not known yet",
+   "despite": "none"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-27",
+   "by": "look",
+   "class": "DRAW-MODEL-WRONG",
+   "what": "thin crosshair counted as double outline; mask black edge called inside so No-outline option did nothing (operation_wolf, robocop2)",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Lessons L157",
+   "cause": "outline rule; no replay sees paint option",
+   "despite": "none"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-27",
+   "by": "check",
+   "class": "START-KEYS",
+   "what": "start key pressed too early / keys never reached play",
+   "state": "counted",
+   "evidence": "games/robocop_2.md Friction L166",
+   "cause": "not known yet",
+   "despite": "none"
+  }
+ ]
+}

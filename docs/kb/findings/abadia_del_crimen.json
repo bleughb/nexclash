@@ -1,0 +1,43 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-09",
+   "by": "check",
+   "class": "CHECK-WRONG",
+   "what": "darkness-hook R constants, JR past hook, late pace window failed the full verify",
+   "state": "counted",
+   "evidence": "games/abadia_del_crimen.md Friction L192",
+   "cause": "first 2000 frames never reach them",
+   "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-16",
+   "by": "check",
+   "class": "CHECK-GAP-MISSED",
+   "version": "1.1",
+   "stage": "released",
+   "what": "first full 70 min verification failed: R constants, a JR past a hook, pace window late in game (before release)",
+   "state": "counted",
+   "evidence": "games/abadia_del_crimen.md Friction, Lessons",
+   "cause": "16-bit target of hlib_pace_waitk saturated, among others",
+   "despite": "none",
+   "why_not_caught": {
+    "released": "first 2,000 frames never reach them"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-23",
+   "by": "check",
+   "class": "TOOL-WRONG",
+   "what": "record MD5s not rebuildable on Windows (Raqm text layout)",
+   "state": "counted",
+   "evidence": "games/abadia_del_crimen.md Lessons L188",
+   "cause": "Pillow lays text a pixel apart",
+   "despite": "none"
+  }
+ ]
+}
