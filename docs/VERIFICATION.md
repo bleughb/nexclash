@@ -26,7 +26,7 @@ the pre-altrom toolkit byte for byte.
 Canonical record names (`auto` names outputs after its input); `altrom` where proven, dedicated
 builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-399 records: 28 silver, 113 bronze, 257 beta, 1 no mark.
+402 records: 28 silver, 113 bronze, 260 beta, 1 no mark.
 
 | Page | Records |
 |---|---|
@@ -35,20 +35,20 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 | [B](checksums/b.md) | 36 |
 | [C](checksums/c.md) | 36 |
 | [D](checksums/d.md) | 19 |
-| [E](checksums/e.md) | 9 |
+| [E](checksums/e.md) | 10 |
 | [F](checksums/f.md) | 13 |
 | [G](checksums/g.md) | 16 |
 | [H](checksums/h.md) | 25 |
 | [I](checksums/i.md) | 13 |
 | [J](checksums/j.md) | 7 |
 | [K](checksums/k.md) | 7 |
-| [L](checksums/l.md) | 8 |
+| [L](checksums/l.md) | 10 |
 | [M](checksums/m.md) | 27 |
 | [N](checksums/n.md) | 12 |
 | [O](checksums/o.md) | 8 |
 | [P](checksums/p.md) | 21 |
 | [Q](checksums/q.md) | 3 |
-| [R](checksums/r.md) | 18 |
+| [R](checksums/r.md) | 19 |
 | [S](checksums/s.md) | 41 |
 | [T](checksums/t.md) | 28 |
 | [U](checksums/u.md) | 4 |
@@ -56,7 +56,7 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 | [W](checksums/w.md) | 10 |
 | [X](checksums/x.md) | 0 |
 | [Y](checksums/y.md) | 2 |
-| [Z](checksums/z.md) | 4 |
+| [Z](checksums/z.md) | 3 |
 <!-- end generated -->
 
 ## Finish proof: a finished game checked without its recording - 2026-12-19
