@@ -11,11 +11,26 @@
   },
   "A-WINDOW": {
    "means": "a sprite stays on, or is taken off, at a clear, window, text, death or level change",
-   "task": {
-    "date": "2026-12-31",
-    "owner": "toolkit maintainers",
-    "what": "a check of every place that clears, covers or changes the screen in play against the moment the sprites go: under way in a branch of its own"
-   }
+   "enforced_by": [
+    {
+     "by": "nexclash/standcheck.py",
+     "since": "2026-12-30",
+     "state": "warning",
+     "proof": "finds five figures left over the text window in Finders Keepers 1.1, quiet on 1.2; the bat over the black panel in Arkanoid Revenge of Doh before its repair",
+     "good": 47,
+     "false": 2,
+     "strict_from": "2027-01-15"
+    },
+    {
+     "by": "nexclash/designstep_wipes.py",
+     "since": "2026-12-30",
+     "state": "warning",
+     "proof": "names both clears the design of The Curse of Sherwood had missed, one of them never reached by the recording",
+     "good": 0,
+     "false": 0,
+     "strict_from": "2027-01-15"
+    }
+   ]
   },
   "BUILD-CODE-SLIP": {
    "means": "a slip in the build's own code",
