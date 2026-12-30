@@ -2913,7 +2913,6 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     for s in shots:
         for p_ in left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through, s.get('around')):
             stood[p_] = stood.get(p_, 0) + 1
-    parted, views = [], []      # moments whose scenery differs, and whether each one's agrees (item g)
     moved_on = []               # ... moments not judged for item e: another state of a timing-random game
     kin = log.kin() if log else {}
     one = lambda lay, pts: (lambda a: kin.get(a, a))(figlog.art({p: lay[p] for p in pts}))      # noqa: E731    a figure, in any pose
@@ -3055,16 +3054,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if f:
             items['f'].append('frame %d%s: %d figure(s) in the background\'s own colour (first at %s)' % (s['frame'], at, len(f), f[0]))
         g = scenery_share(s['before_scr'], s['after_scr'], s['layer'])
-        views.append(g >= SCENERY_MATCH)
         if g < SCENERY_MATCH:
-            parted.append((s, 'frame %d%s: %.0f %% of the cells away from the figures agree%s' % (s['frame'], at, g * 100, _elsewhere(s))))
-    # a random game's two runs part (a hold's signs in one of them, wwf): the original shows the build's scenery at another frame of its run, and at
-    # half the moments or more the two agree as they stand
-    for s, said in parted:
-        if s.get('random') and (s.get('elsewhere') or (0, None))[1] is not None and s['elsewhere'][0] >= SCENERY_MATCH and 2 * sum(views) >= len(views):
-            notes.append('scenery out of step in a random game, not changed: ' + said)
-        else:
-            items['g'].append(said)
+            items['g'].append('frame %d%s: %.0f %% of the cells away from the figures agree%s' % (s['frame'], at, g * 100, _elsewhere(s)))
     if moved_on and not items['e']:
         items.unsure.setdefault('e', 'not comparable at frame %s: the game takes its figures\' places from its timing and the '
                                      'two pictures are in different states (the original shows figures the build has no sprite on, '
@@ -6394,13 +6385,6 @@ def selfcheck():
     rshot = dict(sshot, before_scr=elsewhere, after_scr=blank, layer=one_, random=True)
     got_ = [judge_items(shots_, 1.0, a) for shots_ in ([rshot], [dict(rshot, random=False)], [dict(rshot, before_scr=blank)],
                                                       [rshot, dict(rshot, frame=rshot['frame'] + 300)])]
-    # item g there: scenery the original shows at another frame, and the other moment agrees: said, no fault; not when the game is not random, when no
-    # frame shows it, or when most moments differ
-    part_ = dict(rshot, before_scr=_inked(blank, 2, 2, 20, 8), elsewhere=(0.94, 700))
-    same__ = dict(rshot, before_scr=blank, frame=rshot['frame'] + 300)
-    got_g = [bool(judge_items(shots_, 1.0, a)[0]['g']) for shots_ in ([part_, same__], [dict(part_, random=False), same__],
-                                                                     [dict(part_, elsewhere=(0.8, 700)), same__], [part_, dict(part_, frame=700), same__])]
-    want(got_g == [False, True, True, True], 'item g in a random game: %r' % got_g)
     want([bool(g_[0]['e']) for g_ in got_] == [False, True, True, True] and 'not comparable' in got_[0][0].unsure.get('e', '')
          and unmatched_figures(elsewhere, blank, one_) == [(16, 16)] and not unmatched_figures(elsewhere, elsewhere, one_),
          'item e in a timing-random game: %r' % [(bool(g_[0]['e']), g_[0].unsure.get('e')) for g_ in got_])
