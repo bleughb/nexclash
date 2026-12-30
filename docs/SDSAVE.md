@@ -1066,6 +1066,29 @@ never gets here. Nothing shared knows a game or an address.
   on, loaded: the place saved is back, and the file's blocks equal the memory. A number never saved: "TAPE ERROR". Not yet on a board.
 - Slots 2-6 must be the game's standard ones when its tape code runs (the cell restores slot 7 and 0 / 1 only).
 
+## Art programs
+
+`python -m nexclash.mouse build PROGRAM.z80 OUT.nex "..."` (docs/MOUSE.md) makes a mouse build that saves as any SD build does: every save in
+`<OUT>.TAP`, and each named one in `<NAME>.TAP`. Put the .nex in a folder of its own: its pictures go beside it.
+
+OCP Art Studio (48K) and Advanced Art Studio (128K) share their file code. `nexclash/artfiles.py` finds it by its shape and adds, in unused bytes of the
+build's ROM copy (0x3A10), what the module gives only to the ROM's own LOAD. The module itself is unchanged.
+
+- **Load / Verify / Merge file ...** read `<NAME>.TAP` when it is there (case ignored), else the program's file.
+- **Load / Verify / Merge next file** shows the folder's tape files on line 23 (up 7, down 6, ENTER). The program's own file gives its newest picture.
+- **A file not on the card:** "Not on card: play tape or SPACE". It listens to a real tape, as before; SPACE goes back.
+- **A damaged file:** a bad header falls back to the copy in the program's file; bad picture data gives the program's "Load error".
+- **A save the card refuses** says "Save error". The program itself never looked, so a full card would have lost the picture without a word.
+- How: the wanted header goes 17 bytes below the one loaded, on the program's stack, and the call seems to come from 0x0771, which holds a RET in
+  this build. So BASIC's own LOAD does not work in it; these programs never use it.
+
+Seen in an emulator, both under real NextZXOS and with the .nex loaded directly: two pictures saved, each loaded back by name, picked, verified and
+merged. The data loaded equals the data saved (48K compared byte for byte, 128K on the picture). A lone `<NAME>.TAP` loads. A missing file and a
+refused save were seen with direct loading only. AMX Art's SAVE PAGE and LOAD PAGE work with the module alone, also direct only.
+
+Not done: Microdrive ("M-Drive") and printing are as they were, and no board has run this. A name keeps 8 letters or digits on the card, so two long
+names with the same start share a file; the program's own file keeps both.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
