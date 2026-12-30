@@ -311,12 +311,6 @@
   },
   "date": "2026-12-30",
   "accepted": "rampage",
-  "via": "registered",
-  "visible_colour": {
-   "method": "figure dots in the game's back buffer at every draw: how many the build leaves there, the original beside it",
-   "checked": 480997,
-   "figure": 0,
-   "original": 427882
-  }
+  "via": "registered"
  }
 }
