@@ -66,8 +66,8 @@ module's head. NOT REACHED is no pass: record each window opened. `--gate` (B1; 
 that draws over a standing figure until `- Drawn over figures:` names it.
 
 ## standcheck: sprites left on, or wrongly off (simulator)
-`python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: no notes line; judges by the original's screen at EVERY
-frame of 8 windows round the recording's biggest picture changes. `left over`: the sprite stands and what
+`python -m nexclash.standcheck GAME.z80 BUILD.nex --rzx REC.rzx --out DIR`: no notes line; judges by the original's screen at every
+frame of 8 windows round its biggest picture changes. `left over`: the sprite stands and what
 the original had under it is gone. `hidden`: the original shows it, the build does not. Precheck row, pictures in `look/stand`. **A warning for now.** 72 released games:
 45 quiet, 3 true, 2 false alarms, 6 not settled, 16 not judged. Strict when 20 good games
 in a row give none and the 6 are settled.
