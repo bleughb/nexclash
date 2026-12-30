@@ -60,7 +60,7 @@ class Tracker:
         self.runs = {'timed': [[0, 0], 0, 0, 0], 'moving': [[0, 0], 0, 0, 0]}   # now (like the last, like the last but one), longest,
         #                                                                         the frame it ended, frames in all
         self.pcs, self.rows = collections.Counter(), collections.Counter()
-        self.before, self.loader = None, False              # what was counted when the polling began; the signal has come
+        self.undo, self.loader = None, False              # what was counted when the polling began; the signal has come
 
     def on_sim(self, sim):
         self.sim = sim
@@ -84,13 +84,13 @@ class Tracker:
         fr, i = getattr(tr, 'frames', None), getattr(tr, 'frame_index', -1)
         reads = bytes(tr.data[fr[i].start:fr[i].end]) if fr and 0 <= i < len(fr) else b''
         if not polling(reads):
-            self.before, self.loader = None, False
+            self.undo, self.loader = None, False
         elif not self.loader:
-            if self.before is None:
-                self.before = {k: [list(r[0])] + r[1:] for k, r in self.runs.items()}, self.pcs.copy(), self.rows.copy()
+            if self.undo is None:
+                self.undo = {k: [list(r[0])] + r[1:] for k, r in self.runs.items()}, self.pcs.copy(), self.rows.copy()
             if edges(reads) >= EDGES:
                 self.loader = True
-                self.runs, self.pcs, self.rows = self.before
+                self.runs, self.pcs, self.rows = self.undo
         return self.loader or len(reads) >= READS or (
             SAVE[0] <= self.sim.registers[24] < SAVE[1] and (len(mem) == 0x10000 or bool(getattr(mem, 'o7ffd', 0) & 16)))
 
@@ -253,7 +253,8 @@ def selfcheck():
         ('a game that waits for a key', 'timed', dict(frame=split, reads=lambda f: bytes([0xBF]) * (READS - 1))),
         ('a game that reads keys and a joystick', 'timed', dict(frame=split, reads=lambda f: bytes([0xBF, 0x00]) * 80)),
         ("the ROM's SAVE", None, dict(frame=split, pc=SAVE[0])))
-    bad = []
+    hooks = {h for h in ('on_sim', 'before', 'after', 'on_read', 'on_write', 'on_interrupt', 'on_frame', 'on_out') if hasattr(Tracker(), h)}
+    bad = [] if hooks == {'on_sim', 'on_out', 'on_frame'} else ['border finding: an attribute is taken for a hook of simrun: %s' % sorted(hooks)]
     for name, want, how in cases:
         t, js = play(**how), {}
         if len(t.lines(js)) != bool(want) or js['border']['kind'] != want:

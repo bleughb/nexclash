@@ -106,7 +106,7 @@ def selfcheck():
     blue = [(t - FIRST) // LINE for f in range(3, 20) for t, v in h.outs[f] if v == 1]
     if not blue or min(blue) != 64 or max(blue) != 127:
         bad.append('floating bus: blue border on lines %s, wanted 64 to 127' % ((min(blue), max(blue)) if blue else 'none'))
-    if h.border.verdict() != 'moving':                      # it follows the beam, on other lines each frame
+    if h.border.verdict() != 'timed':                       # two pictures that take turns: the loop is no divisor of the frame
         bad.append('floating bus: border finding %r' % h.border.verdict())
     h = play(STRIPES, True, 20)
     if {len(h.outs[f]) for f in range(3, 20)} != {28} or len({tuple(h.outs[f]) for f in range(3, 20)}) != 1:
