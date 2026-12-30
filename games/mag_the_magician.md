@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (beta). Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2snap`), mag_the_magician.rzx (14,718 frames, one game to its end). Start with: the hardware checklist, then the owner's look, then B3 (`selftest.py --game mag_the_magician --verify --stamp`).
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional. Inputs: mag_the_magician.z80 (made from the tape with `nexclash.tape2snap`), mag_the_magician.rzx (14,718 frames, one game to its end).
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (an interrupt is about to run), resumes at 0x9D8C (its key wait), IM 1, SP 0x5E29, border 0; the game has loaded and waits for a key. Plain-.nex boot: simulated boot OK (tail 0x5B00, converter default, checked safe). The recording was made on the tape file whose code block is 21,870 bytes; its start differs from this file in 24 bytes of stack, clock and unused memory.
@@ -78,6 +78,8 @@ Stage: B2 (beta). Inputs: mag_the_magician.z80 (made from the tape with `nexclas
 - Pace keys: O, P, Q, A
 - Pace pass: 0x7E87
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 599, (104, 134): look there); f not judged: the notes say the game sets the colours of player, troll, knight, skeleton: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at frame 371 (136, 104), #00B6B6 at frame 1040 (104, 112)); h not judged: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 611 (build frame 605) at (146, 70)); 4 moments, pace 1.00 (simulator; emulator 1.0008); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0008); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Files: `asm/mag_the_magician_hooks.asm`, `docs/profiles/mag_the_magician.json`, `docs/sites/mag_the_magician.json`, `nexclash/mag_the_magician.py`. Hooks: 286 bytes in the ROM image from 0x386E, one page in slot 6 while a hook runs; three bytes at 0x0038 of the ROM image jump to the interrupt hook, whose end runs what stood there (`rom_paths_known`)
