@@ -17,7 +17,7 @@ GAME_P2 EQU 10                                  ; not-address: the game's own pa
 CODE_ORG EQU 0x0000                             ; not-address: slot 0
 MASKS   EQU 0x2000                              ; not-address: slot 1
 MASKEND EQU 0x4000                              ; not-address: its end
-STORE   EQU 0x4000                              ; not-address: slot 2
+STORE   EQU 0x4000                              ; not-address: a size or count: slot 2
 SETUP_ORG EQU 0xD000                            ; not-address: the loader stub's setup origin
 STUB_ORG EQU SITE_LOCAL_STUB
 
@@ -692,7 +692,7 @@ road_cut: ld (o_y),a
         ret
 
 ; ---- how long the work took that differs from pass to pass: video lines (228 T), added up for the wait at the end of the pass ----
-video:  ld bc,0x243B
+video:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F                               ; not-address: NextReg: the video line's low byte
         out (c),a
         inc b
@@ -1021,7 +1021,7 @@ upload: srl a
         or 128                                  ; not-address: the second half
 .even:  ld (dma_src),hl
         ld (dma_len),bc
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld hl,dma_pat
         ld bc,(dma_patl << 8) | 0x6B            ; not-address: length, the DMA's port
