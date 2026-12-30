@@ -277,10 +277,10 @@
  "status": {
   "title": "Bomb Jack",
   "engine_col": "bomb_jack (bomb_jack.md)",
-  "build": "bomb_jack_sprites.nex 554ab4aa; 1.5: a menu line for painted places, panel, figures and pages from a pack; 1.6: the opening picture in it, and a menu line for the Atari ST version's tunes",
+  "build": "bomb_jack_sprites.nex 554ab4aa; 1.5: a menu line for painted places, panel, figures and pages from a pack; 1.6: the opening picture in it, and a menu line for the Atari ST version's tunes; 1.7: all lines of the menu on together, the scenery's hook gives back the speed it found",
   "software": "Verify + lockstep IDENTICAL on 16 script/search recordings; unit PASS; 18 negatives detected; both .nex reach gameplay in JNext 1.1.104 (no human recording)",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
-  "next": "hardware test of the painted build and the music"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good; 1.6, painted and with the music, 2026-12-30, good",
+  "next": "the points of the hardware checklist one by one"
  },
  "checks": [
   "asm2profile:bomb_jack"

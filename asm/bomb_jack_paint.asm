@@ -117,7 +117,8 @@ job:    ld (V_SP),sp
         ret
 
 ; CALL over CALL SCENERY at a level's start: HL = the scenery's list
-p_plc:  push af
+p_plc:  push af                                 ; the place of the caller's speed, for o_plc
+        push af
         ld a,(V_ON)
         or a
         jr z,.no
@@ -129,12 +130,24 @@ p_plc:  push af
         ld e,a
         ld d,0
         call job
+        ld bc,0x243B                            ; not-address
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld hl,9                                 ; not-address: past HL, DE, BC and AF: the high byte of the word under them
+        add hl,sp
+        ld (hl),a
+        nextreg 0x07,3
         pop hl
         pop de
         pop bc
         pop af
         jp o_plc
 .no:    pop af
+        inc sp
+        inc sp
         GOTO SCENERY
 
 ; the pages: CALL over LD HL,their first text. The menu's run with interrupts on, the bonus inside the interrupt routine

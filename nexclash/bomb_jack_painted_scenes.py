@@ -302,7 +302,7 @@ FAULTS = {
     'the interrupts stay off': ('paint', '        ei\n', '        nop\n', 'one'),
     'the hooks\' page not back after an interrupt': ('hooks', '        call 0x0038\n        nextreg 0x50,PAINTPG', '        call 0x0038', 'menu'),
     'an interrupt goes to the hooks\' page': ('hooks', 'o_irq:  nextreg 0x50,255', 'o_irq:  nop', 'menu'),
-    'the speed stays high after the scenery': ('hooks', '        call SCENERY\n        nextreg 0x07,0', '        call SCENERY', 'one'),
+    'the speed stays high after the scenery': ('hooks', '        ld a,h\n        nextreg 0x07,a\n        pop af', '        ld a,h\n        pop af', 'one'),
     'the window a column short': ('pack', '        ld bc,208 ', '        ld bc,207 ', 'one'),
     'the platforms\' colours one off': ('pack', '        nextreg 0x40,NTILE', '        nextreg 0x40,NTILE+1', 'one'),
     'the wrong page': ('pack', '        add a,NPLACES\n.n:', '        add a,NPLACES+1\n.n:', 'one'),

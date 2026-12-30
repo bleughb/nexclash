@@ -283,11 +283,15 @@ neg_y:  add a,32
 ; ---- the ways out of the page PAINTPG (asm/bomb_jack_paint.asm): the ROM back at slot 0, then on to the address on the stack ----
 o_ret:  nextreg 0x50,255
         ret
-; the hidden scenery at 28 MHz: what the pack took from the card's time comes back here
+; the hidden scenery at 28 MHz (p_plc): what the pack took from the card's time comes back here. The caller's speed is on the stack
 o_plc:  nextreg 0x50,255
-        nextreg 0x07,3
         call SCENERY
-        nextreg 0x07,0
+        ex (sp),hl
+        push af
+        ld a,h
+        nextreg 0x07,a
+        pop af
+        pop hl
         ret
         ENDIF
 ; 0x39FF-0x3A00 stay FF: the game runs IM 2 with I = 0x39, so the vector is read here and must stay 0xFFFF.

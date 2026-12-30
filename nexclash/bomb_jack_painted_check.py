@@ -24,6 +24,7 @@ from . import esxsim
 PATH = 'C:/GAMES/BOMBJACK.NXB'
 W, H = 208, 192
 OWN = 9                                             # no colour: the game's own screen shows there
+LOWER = 4                                           # the stack in a routine of the game that a hook calls: the way back into the hook and the speed the hook found
 SHOWS = {0x12, 0x14, 0x15, 0x16, 0x17, 0x18, 0x1C, 0x43, 0x68, 0x69, 0x70, 0x71}      # NextRegs that change what is seen at once
 
 
@@ -730,7 +731,7 @@ class Run:
                 self.called = None
                 back = mp[Rp[12]] | mp[Rp[12] + 1 & 65535] << 8
                 if lo <= back < hi and nx.nr[7] & 3 == 3 and nx.map == nx.home:
-                    self.called = Rp[12]             # a game's routine the hook calls at 28 MHz: what it leaves on the stack lies two bytes lower
+                    self.called = Rp[12]             # a game's routine the hook calls at 28 MHz: what it leaves on the stack lies four bytes lower
                 elif nx.map != nx.home or nx.nr[7] & 3 or nx.bad or nx.card.bad or nx.card.open or nx.nr[0x0A] & 0x10:
                     self.settled(hex(pc))
                     for k in range(8):
@@ -756,7 +757,7 @@ class Run:
         wait = self.tune and self.tune.wait          # interrupts are on in the build, in IM 1
         if wait and (Rp[26], Rp[27], Ro[26], Ro[27]) != (1, 1, 0, 2):
             self.fail('a wait without its interrupts', Rp[26], Rp[27], Ro[26], Ro[27], hex(Rp[24]))
-        diff = [i for i in bj.CMP if Ro[i] != Rp[i] and not (wait and i in (26, 27)) and not (0xEC53 <= Ro[24] <= (0xEC64 if i < 4 else 0xEC53) and 2 <= i <= 5) and not (i == 12 and self.called and Ro[12] == Rp[12] + 2)]
+        diff = [i for i in bj.CMP if Ro[i] != Rp[i] and not (wait and i in (26, 27)) and not (0xEC53 <= Ro[24] <= (0xEC64 if i < 4 else 0xEC53) and 2 <= i <= 5) and not (i == 12 and self.called and Ro[12] == Rp[12] + LOWER)]
         # BC': the last mask and graphics a plot read, here the blank figure's; the clash fix has it too. The game's EXX can carry
         # that very pair to BC (the picture unpacker, 0xE709, which reads B after loading it and C never): nothing else may differ there
         self.stale.update({i: (Ro[i], Rp[i]) for i in diff if i in (18, 19)})
@@ -873,7 +874,7 @@ class Run:
 
     def lower(self, dead):
         if self.called:
-            dead.update(range(self.called - 24, self.called + 2))
+            dead.update(range(self.called - 24, self.called + LOWER))
 
     def sounds(self, where):
         """An interrupt of a wait: the build's alone"""

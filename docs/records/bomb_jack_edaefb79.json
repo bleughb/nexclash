@@ -16,12 +16,22 @@
   "recordings": []
  },
  "modules": [
-  "bomb_jack"
+  "bomb_jack",
+  "bomb_jack_music",
+  "bomb_jack_music_check",
+  "bomb_jack_painted",
+  "bomb_jack_painted_check",
+  "bomb_jack_painted_scenes"
  ],
  "own_modules": [],
  "data": [
-  "docs/profiles/bomb_jack.json",
-  "asm/bomb_jack_hooks.asm"
+  "asm/bomb_jack_hooks.asm",
+  "asm/bomb_jack_music.asm",
+  "asm/bomb_jack_pack.asm",
+  "asm/bomb_jack_paint.asm",
+  "asm/bomb_jack_painted.asm",
+  "asm/bomb_jack_shared.asm",
+  "docs/profiles/bomb_jack.json"
  ],
  "shared_data": [],
  "rebuild": {

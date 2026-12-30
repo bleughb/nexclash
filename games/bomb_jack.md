@@ -3,7 +3,7 @@
 ## Next session
 Stage: 4 (hardware + colour)    State: stages 0-3 done unattended; never run on a Next or in CSpect.
 Inputs: the pilot's run folder (bomb_jack.z80 md5 08e760e8, recordings work/reference/bomb_jack/*.rzx)
-Start with: hardware checklist below on a real Next (JNext passes, work/jn.sh); then a human's answers to "Defaults taken".
+Start with: the points of the hardware checklist below one by one; then a human's answers to "Defaults taken".
 Read: this file. Open: everything under "Open".
 
 Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit` (recipe and results: docs/records/bomb_jack.json)
@@ -120,6 +120,8 @@ In OverSpec from the Browser (2026-12-30): one game step in every one of 2,480 f
 Found by them: GAME OVER left D and E changed, the colour cycle A and F, one of which the game then pushes (only a frame that ends in those few instructions shows it, so the check now compares every register right behind each hook that stands for an LD DE,nn); the pack's file stayed open in play, so the whole pack is read at the start and closed; the lit name went black with the window.
 1.6: the opening picture. The start-up reads it first and shows it on Layer 2 with the second palette, in the place of the game's own, which the build has black (its 768 colour cells are kept in page 27 and brought back under the painted one, or to be seen if that does not come). BASIC goes on waiting for its key as before; the game's first clear, 0xEC21, three frames behind the key, takes the picture away. From there the window is black beside the painted panel until the menu's picture comes: in 1.5 the game's own menu was seen being drawn for six frames. The border stays the game's black. Checked: all 49,152 dots at every frame's end and at every change of a register that alters what is seen, from the start-up's call to the first clear; a wrong bit in its entry and a pack without it show the game's own, dot for dot. The check once took a flash of an empty palette for the picture's end, and a fault made for it went unseen; until the first clear, black counts as wrong now, and the machine's palettes start with their colours, not black.
 
+1.7: a level's scenery is drawn at 28 MHz and then goes on at the speed the caller had (NEXTREG 7 read before, given back behind it); until 1.6 it went back to 3.5 MHz whatever it was. The speed stands on the game's stack for that long, two bytes deeper: 0xFFCE at the lowest, where the game itself goes down to 0xFFC0 elsewhere (measured on three recordings). The patch lets all its lines be on together: loaders before 26.12.31 refused a third one without a word.
+
 ## Atari ST music (1.6, 2026-12-30)
 A menu line, off at the start. The game has no music; its effects are the loudspeaker's and stay as they are. The seven tunes of the Atari ST version (Janko Mrsic Flogel, 1988) play on the first AY.
 **Which tune plays where is this patch's own order**: the file does not say, and nobody has compared it with the ST game. One table, `PLACES`, `OWN` and `OVER` in `nexclash/bomb_jack_music.py`: the five places 2, 3, 4, 5, 7, the five tunes that go round without a rest; menu, high scores, names and bonus 1; GAME OVER 6, once, then 1. The title is silent: BASIC waits there.
@@ -135,7 +137,7 @@ With G and H down the tune is silent and stands still, for the cheats' menu in p
 Checks: beside the original on the recordings and in the scenes, with the painting and with the clash fix alone: every write to the AY against the trace, which tune and which frame told from the original's steps; what the game sends to the loudspeaker; memory and registers at every frame's end, the interrupts of the waits excepted. A note never stands longer than four frames, where the game draws with interrupts off.
 In OverSpec from the Browser (2026-12-30): one game step in every frame, as the original; a level starts 1 or 2 frames later with the music, 3 or 4 with the painting too (120 to 122 for 118), the same with 1 MB and 2 MB: the waits' own loops run on, the player's time comes on top. The sound chip's writes as the emulator exports them are the trace's, tune by tune; the loudspeaker's bursts come as without the music.
 
-## Hardware checklist (nothing here has run on hardware; item 1-3, 8 passed in JNext)
+## Hardware checklist (1.6 played by the owner on a real Next, KS3, on 2026-12-30: good, no single point reported; item 1-3, 8 passed in JNext)
 1. Boot the .nex: loading screen, key, menu, 1 starts: PLAYER 1 START on the ULA, no sprites until the level shows.
 2. Interrupts run: the game moves at all. It takes its IM 2 vector from the alt ROM at 0x39FF, kept FF FF: a build that loses it hangs at once.
 3. Level 1: figures, bombs, platforms in their colours, whole; platform over the pyramid's edge one colour.
