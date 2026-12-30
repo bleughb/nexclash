@@ -1636,28 +1636,6 @@ def _closed_by_scenery(shot, layer, part, sp):
     return two if two.kind == 'outline' and len(two.colours) == 1 else sp
 
 
-PIECE_GAP = 4                # empty dots between two pieces that need not be one figure
-
-
-def _apart(part, sp):
-    """A part is several pieces, every two of them more than PIECE_GAP dots apart, and none has an outline (its dots at an edge) in two colours: a
-    helicopter and its shots whose sprites' boxes touch (rampage)"""
-    from nexclash import figsplit
-    left, pieces = set(part), []
-    while left:
-        todo, one = [left.pop()], set()
-        while todo:
-            x, y = todo.pop()
-            one.add((x, y))
-            for q in [(x + i, y + j) for i in range(-PIECE_GAP - 1, PIECE_GAP + 2) for j in range(-PIECE_GAP - 1, PIECE_GAP + 2)]:
-                if q in left:
-                    left.discard(q)
-                    todo.append(q)
-        pieces.append(one)
-    rim = {p for p in sp.line if any(q not in part for q in figsplit._near([p], figsplit.N4))}
-    return len(pieces) > 1 and all(len({part[p] for p in one & rim}) < 2 for one in pieces)
-
-
 def _cut_rows(part, layer, shown=None):
     """The dots of a strip's top and bottom line where something in front cuts the figure: beyond the line, over the strip's whole width, no dot of
     the layer for CUT_GAP lines at most, then the layer goes on under (over) CUT_SHOWN (or `shown`) of the line's dots. -> set of (x, y)"""
@@ -1791,7 +1769,7 @@ def outline_problems(layer, shot=None, own=None):
             rim = [p for p in s.line if any(q not in part for q in figsplit._near([p], figsplit.N4))]      # a dot further in is no outline
             goes_on = lambda p, part=part: any((p[0] + i, p[1] + j) in layer and (p[0] + i, p[1] + j) not in part for i in (-1, 0, 1) for j in (-1, 0, 1))
             s.colours = frozenset(c for c in s.colours if not (any(seam(p) for p in rim if part[p] == c) and all(goes_on(p) for p in rim if part[p] == c))) or s.colours
-        if len(s.colours) > 1 and s.kind == 'outline' and _apart(part, s):
+        if len(s.colours) > 1 and s.kind == 'outline' and figsplit.apart(part, s.line):
             s.kind, s.colours = 'unsure', frozenset()
             s.why = 'pieces well apart, each with an outline in one colour: several figures whose sprites touch, or one: look'
         each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
@@ -5883,7 +5861,7 @@ def selfcheck():
                 for y in range(12):
                     out_[x0 + x, 100 + y] = (W_ if two and rim_ == R_ and x > 5 else rim_) if x in (0, 11) or y in (0, 11) else Y_
         sp_ = figsplit.split(out_)
-        return len(sp_.colours) > 1, _apart(out_, sp_)
+        return len(sp_.colours) > 1, figsplit.apart(out_, sp_.line)
     got = [flight(8), flight(2), flight(8, True)]
     want(got == [(True, True), (True, False), (True, False)], 'figures apart in one part: %r' % got)
     # a black shadow the original draws at the figure's feet, past its yellow outline (the exploding fist): no second outline; the same
@@ -6036,6 +6014,15 @@ def selfcheck():
         col_ = ((0, 0, 0), (205, 205, 205))[f // 20 % 2]
         rims_.add(f, [(0, 10 + f, 10, col_, {**pts_, **{p_: col_ for p_ in fo_.outline(pts_)}})])
     want(any('outline in two colours' in t for t in judge_items([dict(shot, figures=rims_)], 1.0, a)[0]['c']), 'an outline that changes colour passed')
+    # a black-lined figure, later with a shot, a yellow line, whose sprite's box touches its own: two figures (rampage); the shot close by: one
+    def met(gap):
+        log_ = figlog.FigureLog(split_outline)
+        for f in range(40):
+            box_ = lambda x0, n_, col_: {(x0 + x, y): col_ if x in (0, n_ - 1) or y in (0, n_ - 1) else (0, 205, 205) for x in range(n_) for y in range(n_)}
+            one_ = [(0, 40, 40, (1,), box_(0, 14, (0, 0, 0)))]
+            log_.add(f, one_ + ([(1, 56, 40, (2,), {(gap - 2 + x, 4): (205, 205, 0) for x in range(6)})] if f >= 20 else []))
+        return 'outline in two colours' in ' '.join(log_.outlines())
+    want((met(7), met(2)) == (False, True), 'a figure and its shot, apart and close: %r' % ((met(7), met(2)),))
     # the defaults a build must show: an outline on single-colour sprites, a dark-white figure for the player
     blob = {(x, y): (205, 205, 205) for x in range(80, 96) for y in range(80, 100)}
     ring8 = {**blob, **{p_: (0, 0, 0) for p_ in fo_.outline(blob)}}
