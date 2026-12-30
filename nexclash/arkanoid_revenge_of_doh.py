@@ -59,6 +59,7 @@ NFIG, FSIZE = 59, 16
 LINES, T_LINE, INT_LINE = 311, 228, 248         # not-address: 128K timing: lines a frame, T a line, the interrupt's line
 FIELD = (64, 247, 8)            # not-address: the columns every pass draws again, and the first such line
 BATLINE = 176                   # not-address: the bat's line
+CLIP = 64                       # not-address: the sprite clip window's first column (the asm's CLIP_X0)
 RINGS = {16 * k + 3 for k in range(11)}                        # not-address: the palette entries of the outlines
 INK, INSIDE, RING = 1, 2, 3     # the pattern values, the same in every figure; a brick's second kind: 4
 CAPSULE_INKS = (INK,) + tuple(range(4, 16))     # a capsule's ink by its kind
@@ -751,7 +752,7 @@ def event(rig, pc, get, R, c, speed=None, at=None, line=None):
         fl += _leaves(get, pc, R, c)
     rig.model.step(kind, R, get, rig.patch)
     if kind in ('bat', 'life', 'clear') or kind == 'top' and not rig.waiting():
-        fl += _sprites(rig, kind, c)
+        fl += _sprites(rig, kind, get, c)
     elif kind == 'top':
         c['passes that begin with a figure under the beam'] += 1
     return fl
@@ -767,8 +768,18 @@ def _leaves(get, pc, R, c):
     return [] if ok and not cells else ['%s: its plot changes %d cells of the build\'s own screen' % (SITES[pc][1], len(cells))]
 
 
-def _sprites(rig, kind, c):
-    want, have, fl = layer(rig.patch, rig.model.on, rig.model.face), rig.shown(), []
+def seen(get, want):
+    """What of a sprite layer the original would show: left of the field only the dots in cells whose ink is not their paper."""
+    def cell(x, y):
+        a = get(hwaddr.ATTR + 32 * (y >> 3) + (x >> 3))
+        return a & 7 != a >> 3 & 7
+    return {q: v for q, v in want.items() if q[0] >= CLIP or cell(*q)}
+
+
+def _sprites(rig, kind, get, c):
+    model, have, fl = layer(rig.patch, rig.model.on, rig.model.face), rig.shown(), []
+    want = seen(get, model)
+    c['figure pixels hidden left of the field'] += len(model) - len(want)
     c['sprite pixels compared'] += len(want)
     if have != want:
         d = sorted(q for q in set(have) | set(want) if have.get(q) != want.get(q))
@@ -1066,7 +1077,20 @@ def unit_tests(patch, states, neg=None):
                     fl += event(rig, st[0], m.__getitem__, R, c, line=(k * 37 + 100 * turn) % LINES)
             note('a ball at the face of a boss round', fl)
 
+    def by_the_gate():
+        """The bat leaving by the side gate at a round's end, made up: from the field's edge into the panel."""
+        for x in (71, 56, 48, 35):                              # not-address: places
+            st, c, fl = states['bat'][0], collections.Counter(), []
+            rig, m, R = rig_of(st), bytearray(st[2]), list(st[1])
+            m[hwaddr.ATTR + 32 * 22:hwaddr.ATTR + 32 * 24] = (bytes(8) + bytes([0x47]) * 24) * 2   # not-address: black on black left of 64
+            R[hooklib.A] = x
+            for turn in range(2):
+                fl += event(rig, st[0], m.__getitem__, R, c, line=INT_LINE)
+            note('the bat by the side gate', fl)
+
     try:
+        if states.get('bat'):
+            by_the_gate()
         if states.get('ball') and states.get('bat'):
             at_the_face()
         if states.get('bat'):
@@ -1079,14 +1103,16 @@ def unit_tests(patch, states, neg=None):
 
 NEGATIVES = ('sprites never shown', 'figures not taken off', 'the beam not looked at', 'half steps left out', 'creature pictures not loaded',
              'outline missing', 'wrong figure colour', 'graphics left in the game', 'speed left up',
-             'the boss\'s face not looked at', 'an outline over a figure\'s own dot')
+             'the boss\'s face not looked at', 'an outline over a figure\'s own dot', 'the clip window left out')
 
 
 def _broken(patch, what):
     q = copy.copy(patch)
     q.page, setup = bytearray(patch.page), bytearray(patch.stub_extra)
     at = patch.at
-    if what == 'sprites never shown':
+    if what == 'the clip window left out':               # NEXTREG 0x19,0: the window from column 0
+        setup[patch.syms['neg_clip'] - SETUP_ORG + 3] = 0
+    elif what == 'sprites never shown':
         q.page[at('neg_put') + 3] = 0
     elif what == 'the boss\'s face not looked at':               # RET
         q.page[at('neg_face')] = 0xC9
@@ -1180,7 +1206,8 @@ def _verify_rec(patch, r, quick, say, first):
     say('Visible   : %d cells checked, %d hold a figure colour in the build, %d in the original' % (
         c['visible cells checked'], c['visible cells figure'], c['visible cells original']))
     for k in ('passes with figures', 'pictures compared', 'sprite pixels compared', 'most sprites', 'field pixels seen where the original has its wide rim',
-              'ink pixels the original hides under the wide rim of a figure in front', 'figure pixels in front of a burst', 'passes that begin with a figure under the beam'):
+              'ink pixels the original hides under the wide rim of a figure in front', 'figure pixels in front of a burst', 'passes that begin with a figure under the beam',
+              'figure pixels hidden left of the field'):
         say('            %s: %d' % (k, c[k]))
     for k in kinds:
         if c[k + 's']:

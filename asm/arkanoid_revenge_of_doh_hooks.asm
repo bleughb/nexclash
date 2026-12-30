@@ -21,6 +21,7 @@ SPAGE   EQU 11          ; not-address: the game's page in slot 3, where they are
 CWIN    EQU 0x6000      ; not-address: that slot
 KEPT    EQU 0x1F00      ; not-address: the last 256 bytes of the other figures' page: a copy of the game's 0x5B00-0x5BFF
 SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin
+CLIP_X0 EQU 64          ; not-address: the first column a figure is seen in
 HOOKS   EQU 0xA000      ; not-address: where the hooks run
 ATTRP   EQU 0x57        ; not-address: the sprite attribute port
 PATP    EQU 0x5B        ; not-address: the sprite pattern port
@@ -990,6 +991,13 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x41,a
         djnz .c
         nextreg 0x4B,0          ; 4-bit index 0 see-through
+; sprites are seen from column 64 on: left of the field the original's cells are black on black, so a figure that
+; leaves by the side gate vanishes behind the wall
+        nextreg 0x1C,2          ; not-address: the sprite clip window from its first value
+neg_clip: nextreg 0x19,CLIP_X0
+        nextreg 0x19,255
+        nextreg 0x19,0
+        nextreg 0x19,191
         ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
