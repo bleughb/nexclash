@@ -7,6 +7,8 @@ the same addresses, so the primary's engine can build them. An edition is its ow
 `docs/records/<name>.json` with `"edition": "<primary record>"`: its own inputs, recordings, outputs, build, stamps and
 verification. It carries the primary's `engine`, `modules`, `data`, `shared_data`, `pin`, `checks` and rebuild `args`
 (copied, kept equal by `editions.problems`, run by `selftest.py --rules`), no `own_modules`, rework, repro or canary.
+A repair of the engine has to reach them all: when the primary has a newer version and its asm, profile or module stamps differ from the
+edition's, `editions.problems` fails (`editions.behind`; no build made; known ones: `docs/audit_open.json` "editions_behind", shrink-only).
 Rebuild recipes that read the primary's recordings or stored decisions, tape sets and assets are not supported yet.
 STATUS.md, VERIFICATION.md and `verified.json` list an edition right after its primary (`edition_of` / `editions`
 in `verified.json`); games without editions are unchanged.

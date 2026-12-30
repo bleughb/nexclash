@@ -3,7 +3,8 @@
 An edition is its own record (docs/records/<name>.json, field `edition` = the PRIMARY record's name): its own snapshot,
 recordings, outputs, build and verification. It is built by the primary's engine; nothing is merged, and the engine and
 the primary's record are not touched. The record copies what makes the build the primary's (engine, modules, data, pin,
-rebuild args); problems() fails when a copy drifts. Without a verify recipe an edition is built, NOT verified, and its
+rebuild args); problems() fails when a copy drifts, or a repair of
+the engine reached the primary alone (behind()). Without a verify recipe an edition is built, NOT verified, and its
 status says so.
 
     python -m nexclash.records attach PRIMARY SNAPSHOT [--name NAME] [--label TEXT] [--work DIR]
@@ -28,6 +29,7 @@ import tempfile
 from . import records as R
 
 SAME = ('engine', 'modules', 'data', 'shared_data', 'pin', 'checks', 'rom_paths_known')   # copied from the primary, kept equal
+BEHIND = 'docs/audit_open.json editions_behind'
 NAME_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 
 
@@ -51,13 +53,52 @@ def dump_problems(recs, rows):
     return bad
 
 
+def version(rec):
+    """The newest version in a record's history as numbers, [] for none"""
+    rows = (rec.get('mark') or {}).get('history') or ()
+    return max(([int(p) if p.isdigit() else -1 for p in str(h.get('version')).split('.')] for h in rows), default=[])
+
+
+def behind(rec, primary):
+    """The engine files (the primary's asm, profiles and modules) that an edition was last built with in another form than its primary, by the two
+    records' own stamps, when the primary has a newer version: a repair of the engine that never reached the edition. No build is made. The
+    version alone says nothing (each record counts its own), nor do other files of the toolkit. -> [path]"""
+    if version(primary) <= version(rec):
+        return []
+    mine, its = ((r.get('checked') or {}).get('deps') or {} for r in (rec, primary))
+    files = {*primary.get('data', ()), *('nexclash/%s.py' % m for m in {*primary.get('modules', ()), *primary.get('own_modules', ())})}
+    return sorted(f for f in files if f in its and its[f] != mine.get(f))
+
+
+def behind_problems(recs, known, base=None):
+    """behind() over all records. known: docs/audit_open.json "editions_behind" {edition: why it waits}, shrink-only against `base`, the merge
+    base's list (None: not compared). -> [message]"""
+    by, bad, late = {r['name']: r for r in recs}, [], set()
+    for r in recs:
+        files = behind(r, by[r['edition']]) if r.get('edition') in by else []
+        if files:
+            late.add(r['name'])
+            if r['name'] not in known:
+                its, own = ('.'.join(map(str, version(x))) or 'none' for x in (by[r['edition']], r))
+                bad.append('%s: %s has version %s, and this edition (%s) was last built with an older %s: a repair of the engine may not have '
+                           'reached it. Build it again, look at it, new version, `selftest.py --game %s --stamp`' % (
+                               r['name'], r['edition'], its, own, ', '.join(files), r['name']))
+    bad += ['%s: %s needs its place no more: take it out!' % (BEHIND, n) for n in known if n not in late]
+    return bad + ['%s: %s was added since the merge base (shrink-only)!' % (BEHIND, n) for n in known if base is not None and n not in base]
+
+
 def problems(recs=None):
     """The rules of an edition record (selftest --rules). -> [message]"""
     bad = []
     if recs is None:
         recs = R.all_records()
+        with open(os.path.join(R.ROOT, 'docs', 'audit_open.json'), encoding='utf-8') as f:
+            known = json.load(f).get('editions_behind', {})
+        from .sites import base_file
+        got, was = base_file(R.ROOT, 'docs/audit_open.json')
+        bad += behind_problems(recs, known, json.loads(was).get('editions_behind') if got == 'ok' else None)
         with open(os.path.join(R.ROOT, 'docs', 'unsupported_dumps.json'), encoding='utf-8') as f:
-            bad = dump_problems(recs, json.load(f))
+            bad += dump_problems(recs, json.load(f))
     by = {r['name']: r for r in recs}
     for r in recs:
         p = r.get('edition')
@@ -354,6 +395,26 @@ def selfcheck():
         got = problems(rs)
         if not any(want in g for g in got):
             bad.append('editions.problems did not report %s (%s): %s' % (what, want, got))
+    # a repair of the engine that reached the main record alone, by versions and stamps
+    def at(r, ver, **files):
+        return dict(r, mark={'history': [{'version': v} for v in ver]},
+                    checked={'deps': dict({'docs/profiles/x.json': 'p1', 'nexclash/eng_a.py': 'm1', 'nexclash/common.py': 'c1'}, **files)})
+    asm = 'nexclash/eng_a.py'
+    new = {asm: 'm2'}
+    for what, main_, ed, known, base, want in (
+            ('the planted fault: main 1.2, edition 1.1, another engine module', at(a, ('1.0', '1.2'), **new), at(e1, ('1.0', '1.1')), {}, None, asm),
+            ('its profile alone', at(a, ('1.2',), **{'docs/profiles/x.json': 'p2'}), at(e1, ('1.1',)), {}, None, 'x.json'),
+            ('1.10 is newer than 1.9', at(a, ('1.10',), **new), at(e1, ('1.9',)), {}, None, asm),
+            ('an edition without a stamp', at(a, ('1.2',)), dict(e1, mark={'history': [{'version': '1.0'}]}), {}, None, asm),
+            ('built again with the same files', at(a, ('1.2',), **new), at(e1, ('1.1',), **new), {}, None, None),
+            ('a toolkit file of no engine', at(a, ('1.2',), **{'nexclash/common.py': 'c2'}), at(e1, ('1.1',)), {}, None, None),
+            ('no newer version', at(a, ('1.1',), **new), at(e1, ('1.1',)), {}, None, None),
+            ('known open', at(a, ('1.2',), **new), at(e1, ('1.1',)), {'aa_ed1': 'waits'}, {'aa_ed1': 'waits'}, None),
+            ('on the list and cured', at(a, ('1.2',), **new), at(e1, ('1.2',), **new), {'aa_ed1': 'waits'}, None, 'no more'),
+            ('put on the list', at(a, ('1.2',), **new), at(e1, ('1.1',)), {'aa_ed1': 'waits'}, {}, 'shrink-only')):
+        got = behind_problems([main_, ed], known, base)
+        if (len(got), want is None or want in got[0]) != (want is not None, True):
+            bad.append('an edition behind its primary, %s: %s' % (what, got))
     # the record `attach` makes
     try:
         new_record(dict(a, rebuild={'args': [], 'rzx': ['x.rzx']}), '/x/d.z80', 'q', None, None, 9, '3' * 32)
