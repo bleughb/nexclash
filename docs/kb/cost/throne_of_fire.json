@@ -1,0 +1,16 @@
+{
+ "game": "throne_of_fire",
+ "stages": [],
+ "stops": [
+  {
+   "n": 5,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, GAME.nex"
+  }
+ ]
+}

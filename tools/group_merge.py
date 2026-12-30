@@ -48,7 +48,7 @@ from ownfiles import GENERATED, blob, changed, git, is_ancestor, merge_base, tex
 
 MOST = 10
 # pages where a game only adds rows: both games' rows stay (settle_rows proves it)
-ROWS = ('docs/targets.csv', 'tools/probes/README.md', 'docs/techniques/*.md', 'docs/stages/*.md')
+ROWS = ('docs/targets.csv', 'CREDITS.md', 'tools/probes/README.md', 'docs/techniques/*.md', 'docs/stages/*.md')
 # never in the history of main, not even added and removed again on the branch (a merge commit brings the whole branch)
 GAME_DATA = ('.nex', '.nxc', '.z80', '.sna', '.szx', '.rzx', '.tap', '.tzx', '.pzx', '.csw', '.dsk', '.trd', '.scl', '.rom', '.zip')
 OURS = 'a check of the maintainers: '      # what follows is printed here only, never in the pull request: it may quote what it found
@@ -643,7 +643,7 @@ def selfcheck():
     les = lambda i, e, **k: dump(dict({'id': 'lesson.' + i, 'claim': 'c', 'evidence': e, 'words': ['w']}, **k))      # noqa: E731
     try:
         git(r, 'init', '-q', '-b', 'main')
-        put({'STATUS.md': 'o.json\n', 'docs/records/o.json': '{}\n', 'nexclash/o.py': 'x\n', 'games/o.md': '# o\n', 'tools/x.py': 'a\n', 'docs/targets.csv': 'h\no\n',
+        put({'STATUS.md': 'o.json\n', 'docs/records/o.json': '{}\n', 'nexclash/o.py': 'x\n', 'games/o.md': '# o\n', 'tools/x.py': 'a\n', 'docs/targets.csv': 'h\no\n', 'CREDITS.md': '# C\n\n- o\n\n## D\n',
              'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/kb/lessons/a.json': les('a', ev('o')), 'docs/kb/lessons/b.json': les('b', ev('o'))})
         old = text(r, 'rev-parse', 'HEAD')
 
@@ -651,10 +651,11 @@ def selfcheck():
             git(r, 'switch', '-q', '-C', 'add-' + n, base or old)
             return put(dict({'docs/records/%s.json' % n: '{"game": "%s"}\n' % n, 'games/%s.md' % n: '# %s\n- [kb lesson.b] worked: %s\n' % (n, n),
                              'nexclash/%s.py' % n: src, 'STATUS.md': 'stale %s\n' % n}, **(files or {})), 'work on ' + n)
-        rows = 'h\no\n%s\n'
+        rows, cred = 'h\no\n%s\n', '# C\n\n- o\n- %s\n\n## D\n'
         heads = {
-            'one': game('one', {'docs/kb/lessons/a.json': les('a', ev('o', 'one'), words=['w', 'v']), 'docs/targets.csv': rows % 'one'}),
-            'two': game('two', {'docs/kb/lessons/a.json': les('a', ev('o', 'two')), 'docs/targets.csv': rows % 'two', 'docs/kb/lessons/new.json': les('new', ev('two'))}),
+            'one': game('one', {'docs/kb/lessons/a.json': les('a', ev('o', 'one'), words=['w', 'v']), 'docs/targets.csv': rows % 'one', 'CREDITS.md': cred % 'one'}),
+            'two': game('two', {'docs/kb/lessons/a.json': les('a', ev('o', 'two')), 'docs/targets.csv': rows % 'two', 'CREDITS.md': cred % 'two',
+                                'docs/kb/lessons/new.json': les('new', ev('two'))}),
             'gap': game('gap', {'docs/kb/lessons/a.json': les('a', ev('gap'))}),                         # it took o's evidence out
             'faulty': game('faulty', src='BROKEN NAMED\n'), 'mute': game('mute', src='PRIVATE word\n'),
             'sly': game('sly', {'tools/x.py': 'hidden\n'}), 'claim': game('claim', {'docs/kb/lessons/a.json': les('a', ev('o'), claim='mine')}),
@@ -681,6 +682,7 @@ def selfcheck():
         want([e['game'][6:-3] for e in a['evidence']] == ['o', 'one', 'two', 'gap'] and a['words'] == ['w', 'v'], 'evidence united: %s' % a)
         want('evidence of games/o.md' in str(notes['gap']), 'removed evidence is not reported: %s' % notes)
         want(blob(r, head, 'docs/targets.csv') == 'h\no\none\ntwo\n', 'rows: %r' % blob(r, head, 'docs/targets.csv'))
+        want(blob(r, head, 'CREDITS.md') == '# C\n\n- o\n- one\n- two\n\n## D\n', 'credits of two games: %r' % blob(r, head, 'CREDITS.md'))
         want(blob(r, head, 'STATUS.md').split() == ['gap.json', 'o.json', 'one.json', 'two.json'], 'views: %r' % blob(r, head, 'STATUS.md'))
         want([s for s, _ in ownfiles.games_of_group(r, main, head)] == ['one', 'two', 'gap'] and all(is_ancestor(r, heads[x], head) for x in ('one', 'two', 'gap')),
              'each game has no merge commit of its own, or its head is not inside')

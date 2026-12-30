@@ -1,0 +1,36 @@
+{
+ "game": "outcast",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "divergence: divergence"
+  },
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "own files only"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "nobody wrote down a look at this design"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "window gate: Window gate"
+  },
+  {
+   "n": 1,
+   "stage": "B2",
+   "stop": "notes have no `Blitter evaluation:` line with measured numbers"
+  }
+ ]
+}
