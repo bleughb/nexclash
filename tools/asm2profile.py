@@ -57,6 +57,27 @@ def block_name(filename, name=None, have=()):
     return base[len(name) + 1:] if name and base.startswith(name + '_') and key not in have else key
 
 
+def collected_elsewhere(src, profiles=PROFILES, root=ROOT):
+    """The SAVEBIN names every profile's other sources write: a file included for its code is collected by its own profile."""
+    out = set()
+    for p in glob.glob(os.path.join(profiles, '*.json')):
+        with open(p, encoding='utf-8') as f:
+            text = f.read()
+        if '"source"' not in text:
+            continue
+        try:
+            d = json.loads(text)
+        except ValueError:
+            continue
+        for k, h in d.items() if isinstance(d, dict) else ():
+            if (k == 'hooks' or k.endswith('_hooks')) and isinstance(h, dict) and h.get('source'):
+                own = os.path.join(root, h['source'])
+                if os.path.isfile(own) and os.path.abspath(own) != os.path.abspath(src):
+                    with open(own, encoding='utf-8', errors='replace') as f:
+                        out.update(SAVEBIN.findall(f.read()))
+    return out
+
+
 def assemble(src, exe, defines=(), name=None, have=()):
     """-> ({key: bytes}, {symbol: value}). Keys: block_name()."""
     text = open(src).read()
@@ -84,6 +105,9 @@ def assemble(src, exe, defines=(), name=None, have=()):
             raise RuntimeError('sjasmplus %s:\n%s' % (src, msg.strip()))
         blocks = {}
         stray = sorted(set(f for f in os.listdir(tmp) if f.lower().endswith('.bin')) - set(names))
+        if stray:
+            others = collected_elsewhere(src)
+            stray = [f for f in stray if f not in others]
         if stray:   # a SAVEBIN in an INCLUDEd file: assembled but not collected (R-Type, 2026-11-17)
             sys.stderr.write('asm2profile: WARNING %s wrote %s, not collected: only SAVEBIN lines in the '
                              'top file become blocks\n' % (os.path.basename(src), ', '.join(stray)))
@@ -185,6 +209,15 @@ def selfcheck():
     if 'unclash zed' not in (site_name_warning('zed', ['local.a', 'local.a.row']) or '') or site_name_warning('zed', ['local.a', 'local.ab']):
         print('asm2profile selfcheck: FAIL site name warning')
         return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        for f, text in (('a.asm', ' SAVEBIN "x_hooks.bin",0,1\n'), ('b.asm', ' INCLUDE "a.asm"\n INCLUDE "c.inc"\n SAVEBIN "x_paint.bin",0,1\n'),
+                        ('p.json', '{"hooks": {"source": "a.asm"}, "paint_hooks": {"source": "b.asm"}}'), ('q.json', '{"source": 1}')):
+            with open(os.path.join(tmp, f), 'w') as h:
+                h.write(text)
+        got = [sorted(collected_elsewhere(os.path.join(tmp, f), tmp, tmp)) for f in ('a.asm', 'b.asm')]
+        if got != [['x_paint.bin'], ['x_hooks.bin']]:       # x_inc.bin of c.inc is in nobody's list: the warning stays
+            print('asm2profile selfcheck: FAIL files collected elsewhere %r' % got)
+            return 1
     try:
         exe = sjasm.find()
     except sjasm.Missing:
