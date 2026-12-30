@@ -10017,6 +10017,44 @@
     }
    ]
   },
+  "a94e65829e9553be6667a25ff104558b": {
+   "game": "Outcast",
+   "doc": "outcast.md",
+   "nex": {
+    "plain": "43c52d38d5407f4881ea15d60883c7d8",
+    "sprites": "7f7416d4f970194f668f5d9784d68456",
+    "nooutline": "c549476bf72893f7b66fda08f5219b7b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.996 of the original's speed",
+    "pace": 0.996,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "outcast",
+     "game": "Outcast",
+     "doc": "outcast.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "43c52d38d5407f4881ea15d60883c7d8",
+      "sprites": "7f7416d4f970194f668f5d9784d68456",
+      "nooutline": "c549476bf72893f7b66fda08f5219b7b"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.996 of the original's speed",
+      "pace": 0.996,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "e9cb908bc86661ff81732665741393cc": {
    "game": "Pac-Mania (128K)",
    "doc": "pac_mania.md",
@@ -13440,6 +13478,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "64726416590ed231fd6d9bd89a58ade9": {
+   "game": "Throne Of Fire (48K)",
+   "doc": "throne_of_fire.md",
+   "nex": {
+    "plain": "73de2c5d5083127c991bdcb20887cf13",
+    "sprites": "6096ee4afce841c9c0ecd069fa4c70fc",
+    "nooutline": "c0b8e886cb1724ee70f0b7feefab2363",
+    "bright": "efba311f0d97e6a4c6edb60ee9550728"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "throne_of_fire",
+     "game": "Throne Of Fire (48K)",
+     "doc": "throne_of_fire.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "73de2c5d5083127c991bdcb20887cf13",
+      "sprites": "6096ee4afce841c9c0ecd069fa4c70fc",
+      "nooutline": "c0b8e886cb1724ee70f0b7feefab2363",
+      "bright": "efba311f0d97e6a4c6edb60ee9550728"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-31"
      }
     }
    ]
