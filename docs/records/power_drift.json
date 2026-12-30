@@ -53,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 8,
-  "note": "auto: every pass of the recording run both ways, the screen with the sprites composed and compared with the original's dot for dot; unit cases for every heading, driver and vehicle; 24 planted faults; the option's build"
+  "note": "auto: every pass of the recording run both ways, the screen with the sprites composed and compared with the original's dot for dot; unit cases for every heading, driver and vehicle; 26 planted faults; the option's build; the pace of the recording and of a driven race on both kinds of machine, with and without the read wait at 28 MHz"
  },
  "outputs": {
   "plain": {
@@ -62,11 +62,11 @@
   },
   "sprites": {
    "file": "power_drift_sprites.nex",
-   "md5": "30a208292d4176b71d9a97ad12f65397"
+   "md5": "500d6496bfb560f8f786409d604dc3dd"
   },
   "nooutline": {
    "file": "power_drift_nooutline.nex",
-   "md5": "4b27225ce32b011e965efb4c0fc464a4"
+   "md5": "9ebe7b31bcdc0bfe37e63efafee17d60"
   }
  },
  "repro": [],
@@ -87,7 +87,7 @@
    "evidence": [
     "games/power_drift.md#pacing-measurement"
    ],
-   "coverage": "every pass of the recording in the simulator, and a JNext speed test",
+   "coverage": "every pass of the recording and of driven races from equal state, with and without the read wait at 28 MHz; JNext standing and driving",
    "result": "1.00 of the original"
   },
   "dependencies": {
@@ -101,10 +101,10 @@
   "next_experiment": "hardware: a whole race with rivals, smoke and a crash"
  },
  "built_from": {
-  "sources": "b366378659ad3b71",
+  "sources": "c63fbe9dfe1a3c44",
   "outputs": {
-   "sprites": "30a208292d4176b71d9a97ad12f65397",
-   "nooutline": "4b27225ce32b011e965efb4c0fc464a4"
+   "sprites": "500d6496bfb560f8f786409d604dc3dd",
+   "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
   }
  }
 }

@@ -56,10 +56,6 @@ s_fast: nextreg 0x07,3
 s_slow: nextreg 0x50,PG_CODE                    ; the places that come once a pass: the speed the game runs at is read again
         nextreg 0x51,PG_MASK
         jp hk_slow
-s_fill: nextreg 0x07,3                          ; the view's sky and ground at 28 MHz
-        call SITE_LOCAL_VIEW_FILL
-s_spd1: nextreg 0x07,0                          ; speed: inside the hook: hk_slow writes the game's own speed into this operand
-        ret
 s_out:  nextreg 0x50,0xFF
         nextreg 0x51,0xFF
 s_spd2: nextreg 0x07,0                          ; speed: inside the hook: hk_slow writes the game's own speed into this operand
@@ -79,7 +75,6 @@ hk_slow: ld (gsp),sp
         push af
         push bc
         HLIB_SPEED_IN_ABC v_speed
-        ld (s_spd1+3),a
         ld (s_spd2+3),a
         jr hk_in
 hk_fast: ld (gsp),sp
@@ -107,6 +102,7 @@ S_L     EQU hstack - 8
 S_H     EQU hstack - 7
 S_HL    EQU hstack - 8
 S_IXL   EQU hstack - 10
+S_AF    EQU hstack - 2
 hk_exit: pop iy
         pop ix
         pop hl
@@ -125,6 +121,47 @@ redirect: ld hl,(gsp)
         inc hl
         ld (hl),d
         jr hk_exit
+
+; ---- the view's sky and ground are filled at 28 MHz. How long the original takes depends on the hills: the filler goes down the list of the
+; horizon's heights from 0xE781 and leaves IX where it stopped. The time saved goes to the wait, in turns ----
+h_fill: call SITE_LOCAL_VIEW_FILL
+        ld (S_IXL),ix
+        ld (S_HL),hl
+        ld (S_DE),de
+        ld (S_BC),bc
+        push af
+        pop hl
+        ld (S_AF),hl
+        ld a,ixl
+        sub SITE_LOCAL_HORIZON & 255
+        cp FILL_FLAT
+        jr c,.few                               ; the ground begins high: all below is one plain field
+        ld de,FILL_LEVEL
+        jr z,.add                               ; no hill
+        ld b,a
+        ld hl,SITE_LOCAL_HORIZON
+        ld a,(hl)
+.min:   cp (hl)
+        jr c,.no
+        ld a,(hl)
+.no:    inc l
+        djnz .min
+        cpl
+        ld d,a                                  ; 255 less the lowest
+.neg_hills: ld e,FILL_DEEP
+        mul d,e
+        jr .add
+.few:   ld d,a
+        ld e,FILL_STEP
+        mul d,e
+        add de,FILL_HIGH
+.add:   ld (v_owed),de
+        jp hk_exit
+FILL_FLAT EQU 21                                ; heights the filler reads where the horizon is level
+FILL_LEVEL EQU 991                              ; not-address: turns: what each kind of horizon takes more than the shortest one
+FILL_DEEP EQU 9                                 ; not-address: turns: for each line of depth
+FILL_HIGH EQU 648                               ; not-address: turns
+FILL_STEP EQU 23                                ; not-address: turns: for each height that was read
 
 ; ---- a rival begins: IX = its place in the list of the pass, (IX+2) which one it is ----
 h_rival: ld a,(ix+2)
@@ -165,7 +202,7 @@ h_own:  ld a,(SITE_LOCAL_DRIVERS)
         ld hl,notab                             ; the aeroplane, which this release never loads: the game's own drawing
 .set:   ld (v_own),hl
         ld de,SITE_LOCAL_OWN_DRAW
-        jr redirect
+        jp redirect
 
 ; ---- a drawer: HL picture, DE buffer, B lines; IX = the place's line of `sites`: +0 where it keeps SP, +2 bytes wide (0: cut), +3 turned ----
 h_draw: ld hl,(gsp)
@@ -241,10 +278,16 @@ find:   ld a,c
 ; ---- something else is drawn: its set dots go out of every vehicle noted so far ----
 h_scen: ld a,(v_n)
         or a
-        jp z,hk_exit
+        jr nz,.neg_scen
+        ld hl,(v_owed)
+        ld de,(v_miss)
+        add hl,de
+        ld (v_owed),hl
+        jp hk_exit
 .neg_scen: ld (w_parts),a
         ld hl,(v_owed)
-        add hl,-OWED_SCEN
+        ld de,(v_scen)
+        add hl,de
         ld (v_owed),hl
         ld hl,(S_HL)
         ld (w_src),hl
@@ -366,7 +409,8 @@ note:   ld a,(v_n)
         mul d,e
         ld hl,(v_owed)
         add hl,de
-        add hl,-OWED_CALL
+        ld de,(v_call)
+        add hl,de
         ld (v_owed),hl
         ld hl,(gsp)                             ; out by the drawer's own way: EXX : RET
         ld (hl),SITE_LOCAL_DRAW_OUT & 255
@@ -557,9 +601,13 @@ cut_picture: call need_mask
         ret
 
 ; ---- one line of the road: B the right edge, C the left one (column pair, edge picture), DE' the line ----
-h_road: ld a,(v_n)
+h_road: ld hl,v_roads
+        inc (hl)
+        ld a,(v_n)
         or a
         jr z,.out
+        inc l                                   ; v_roadsn: with vehicles to hold it against
+        inc (hl)
         ld b,a
         exx
         ld a,e
@@ -733,6 +781,9 @@ h_text: ld de,(SITE_LOCAL_TEXT_PLACE)
         ld a,d
         cp 0xF0                                 ; not-address: the view's first byte, high half
         jr c,.out
+        ld hl,(v_owed)
+        add hl,-OWED_TEXT
+        ld (v_owed),hl
         ld a,(v_n)
         ld (w_parts),a
         call xy_of_de
@@ -751,12 +802,20 @@ h_text: ld de,(SITE_LOCAL_TEXT_PLACE)
 
 ; ---- beams and bridges: DE the first byte, B lines, H and L the end bytes' masks (a clear bit is written), the length in the code ----
 h_beam: ld a,(v_n)
+        ld d,a
+        ld a,(v_beamp)
+        ld e,a
+        mul d,e
+        ld hl,(v_beam)
+        and a
+        sbc hl,de
+        ld de,(v_owed)
+        add hl,de
+        ld (v_owed),hl
+        ld a,(v_n)
         or a
         jr z,.out
         ld (w_parts),a
-        ld hl,(v_owed)
-        add hl,-OWED_BEAM
-        ld (v_owed),hl
         ld de,(S_DE)
         call xy_of_de
         ld (w_x),hl
@@ -854,6 +913,9 @@ h_copy: ld hl,0x4811                            ; not-address: the site's own
         call prepare                            ; a stage's first view: no pass has ended, none is held for it
         ld hl,0
         ld (v_owed),hl
+        xor a
+        ld (v_roads),a
+        ld (v_roadsn),a
         ld (v_lines),hl
 .arm:   nextreg 0x62,0x40                       ; not-address: the list once, from its start
         xor a
@@ -861,38 +923,127 @@ h_copy: ld hl,0x4811                            ; not-address: the site's own
         ld (v_ready),a
         jp hk_exit
 
-; ---- the end of a pass: the sprites are made ready, then the pass is given the time that is left of the original's ----
+; ---- the view is drawn and the game's own rules follow: the pass is given the time that is left of the original's drawing, so that they
+; begin when they do in the original. Their code lies where the ULA makes the CPU wait, so how long they take depends on when they run.
+; The sprites are made ready first. While a text stands in the view its letters are drawn after the rules and still go over the vehicles:
+; then that is left to the end of the pass, and what it cost in the last pass is kept back ----
+h_logic: ld a,(SITE_LOCAL_LOGIC_FLAG)
+        ld (S_A),a
+        ld hl,0
+        ld (v_turns),hl
+        ld a,(SITE_LOCAL_TEXT_PLACES)
+        ld hl,SITE_LOCAL_TEXT_TIME
+        or (hl)
+        jr nz,.late
+        call ready
+        call left
+        jr .hold
+.late:  call left
+        ld de,(v_prep)
+        and a
+        sbc hl,de
+.hold:  bit 7,h
+        jp nz,hk_exit
+        ld (v_turns),hl
+        ex de,hl
+        ld hl,(v_owed)
+        and a
+        sbc hl,de
+        ld (v_owed),hl
+        ex de,hl
+.neg_logic: call burn
+        jp hk_exit
+
+; ---- the end of a pass: the sprites are made ready, then the pass is given the rest of the original's time ----
 h_end:  ld a,(SITE_LOCAL_PASS_FLAG)
         ld (S_A),a
-        ld a,(v_drawn)
+        call ready
+        call left
+        bit 7,h
+        jr nz,.done
+        ld de,(v_turns)
+        ex de,hl
+        add hl,de
+        ld (v_turns),hl
+        ex de,hl
+.neg_rest: call burn
+.done:  ld hl,0
+        ld (v_owed),hl
+        ld (v_lines),hl
+        xor a
+        ld (v_roads),a
+        ld (v_roadsn),a
+        jp hk_exit
+
+; the sprites, unless they are ready or nothing was drawn; the time is counted and kept for the next pass
+ready:  ld a,(v_drawn)
         or a
-        jr z,.idle
+        ret z
+        ld a,(v_ready)
+        or a
+        ret nz
+        ld a,(v_lines)
+        ld (v_was_l),a
         call clock_on
         call prepare
         call clock_off
-.idle:  ld a,(v_lines)
+        ld a,(v_lines)
+        ld hl,v_was_l
+        sub (hl)
+        add a,PREP_MORE
+        ld d,a
+        ld e,OWED_LINE
+        mul d,e
+        ld (v_prep),de
+        ret
+
+; -> HL = turns that are left of the original's time, negative: the hooks took longer
+left:   ld a,(v_lines)
         ld d,a
         ld e,OWED_LINE
         mul d,e
         ld hl,(v_owed)
         and a
         sbc hl,de
-        ld de,(v_owpass)
+        ld a,(v_roads)
+        ld d,a
+        ld a,(v_road)
+        ld e,a
+        mul d,e
+        and a
+        sbc hl,de
+        ld a,(v_roadsn)
+        ld d,a
+        ld e,ROAD_MORE
+        mul d,e
+        and a
+        sbc hl,de
+        ld de,(v_pass)
         add hl,de
-        bit 7,h
-        jr nz,.done
-        ld a,h
+        ret
+
+; HL turns of 26 clocks at 28 MHz; where memory waits a turn takes 31 and there are fewer
+burn:   ld a,(v_turn)
+        or a
+        jr z,.turn
+        ld e,a
+        ld d,l
+        mul d,e
+        ld c,d
+        ld e,a
+        ld d,h
+        mul d,e
+        ld b,0
+        ex de,hl
+        add hl,bc
+.turn:  ld a,h
         or l
-        jr z,.done
-        ld (v_turns),hl
+        ret z
 .burn:  dec hl
         ld a,h
         or l
         jr nz,.burn
-.done:  ld hl,0
-        ld (v_owed),hl
-        ld (v_lines),hl
-        jp hk_exit
+        ret
 
 ; ---- the race is over, or the menu begins: no sprite stays ----
 h_over: ld de,SITE_LOCAL_RACE_SOUND
@@ -909,6 +1060,8 @@ off:    nextreg 0x62,0                          ; the Copper stops
         ld (v_last),a
         ld (v_drawn),a
         ld (v_ready),a
+        ld (v_roads),a
+        ld (v_roadsn),a
         ld h,a
         ld l,a
         ld (v_owed),hl
@@ -1014,11 +1167,13 @@ waits:  call video
 .a:     ld hl,(v_lines)
         add hl,a
         ld (v_lines),hl
-        cp CAL_LINES
-        ld hl,OWED_PASS
+.neg_wait: cp CAL_LINES
+        ld hl,costs
         jr c,.set
-        ld hl,OWED_WAIT
-.set:   ld (v_owpass),hl
+        ld hl,costs_wait
+.set:   ld de,v_pass
+        ld bc,costs_wait - costs
+        ldir
         ret
 
 ; A = colours of a driver (16 times his number) -> HL = his heads, their page in slot 2
@@ -1351,15 +1506,32 @@ dma_len: dw 0
         db 0x82,0xCF,0x87
 dma_patl EQU $ - dma_pat
 
-; ---- times, 3.5 MHz T turned into turns of the wait's loop where they are used (one turn: 26 T at 28 MHz, 3.25 T) ----
-OWED_CALL EQU 70                                ; not-address: turns: a drawer's call that is left out costs the hook so much more than the drawer's own frame
-OWED_BEAM EQU 40                                ; not-address: turns: a line of a beam
-OWED_SCEN EQU 40                                ; not-address: turns: anything else that is drawn after a vehicle
+; ---- times in turns of the loop `burn`: 26 clocks of 28 MHz, 3.25 T of 3.5 MHz. What the hooks cost depends on the machine: core 3.02 and
+; JNext wait on every read at 28 MHz, core 3.03 does not; `waits` tells them apart by a timed loop. Measured by the check's own machine ----
+ROAD_MORE EQU 4                                 ; not-address: turns: a line of the road with vehicles to hold it against
+OWED_TEXT EQU 115                               ; not-address: turns: a letter
 OWED_LINE EQU 70                                ; not-address: turns: a video line
-OWED_PASS EQU 3930                              ; not-address: turns: the faster clear of the view, less all other hooks: no read wait at 28 MHz
-OWED_WAIT EQU 500                               ; not-address: turns: the same where 28 MHz reads wait and the hooks cost more
+PREP_MORE EQU 2                                 ; lines kept back beyond what the last pass needed
 CAL_TURNS EQU 2000                              ; not-address: turns timed to tell the two apart
 CAL_LINES EQU 31                                ; not-address: video lines they take: 28 without the wait, 34 with it
+costs:
+        dw 6395                                   ; not-address: turns: the faster clear of the view, less what every pass's hooks cost
+        dw -197                                   ; not-address: turns: a drawer's call that is left out: the hook, less the drawer's own frame
+        dw -39                                    ; not-address: turns: a line of a beam,
+        db 9                                      ; not-address: turns: and for each vehicle it is held against
+        dw -61                                    ; not-address: turns: anything else drawn after a vehicle
+        dw -36                                    ; not-address: turns: and before the first
+        db 31                                     ; not-address: turns: a line of the road
+        db 0                                  ; not-address: a turn takes 26 clocks
+costs_wait:
+        dw 6280                                   ; not-address: turns: the faster clear of the view, less what every pass's hooks cost
+        dw -217                                   ; not-address: turns: a drawer's call that is left out: the hook, less the drawer's own frame
+        dw -43                                    ; not-address: turns: a line of a beam,
+        db 12                                     ; not-address: turns: and for each vehicle it is held against
+        dw -72                                    ; not-address: turns: anything else drawn after a vehicle
+        dw -42                                    ; not-address: turns: and before the first
+        db 36                                     ; not-address: turns: a line of the road
+        db 215                                  ; not-address: 26 / 31 of 256: a turn takes 31 clocks
 
 npart_rival EQU 0
 npart_own EQU 1
@@ -1386,7 +1558,19 @@ v_owed: dw 0
 v_lines: dw 0                                   ; video lines the cuts and the sprites took
 v_from: db 0
 v_turns: dw 0                                   ; how long the last pass was held
-v_owpass: dw OWED_PASS                          ; the machine's own of the two, timed when a race begins
+v_prep: dw 1500                                 ; not-address: turns kept back for making the sprites ready
+v_was_l: db 0
+v_roads: db 0                                   ; lines of the road in this pass
+v_roadsn: db 0
+        ASSERT v_roads >> 8 == v_roadsn >> 8
+v_pass: dw 6395                                 ; not-address: turns: `costs` or `costs_wait`, chosen when a race begins
+v_call: dw -197                                 ; not-address: turns
+v_beam: dw -39                                  ; not-address: turns
+v_beamp: db 9                                  ; not-address: turns
+v_scen: dw -61                                  ; not-address: turns
+v_miss: dw -36                                  ; not-address: turns
+v_road: db 31                                   ; not-address: turns
+v_turn: db 0
 v_free: dw MASKS
 v_ymin: db 0xFF                                 ; not-address: lines the noted pictures lie between
 v_ymax: db 0

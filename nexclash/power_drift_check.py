@@ -94,6 +94,19 @@ class Machine(DS.M):
         return done[0]
 
 
+NOT_TAKEN = {0x10, 0x20, 0x28, 0x30, 0x38}      # not-address: DJNZ and JR cc
+
+
+class Memory(bytearray):
+    """64K that counts its reads: at 28 MHz each costs one clock more on core 3.02 and on JNext, none on core 3.03"""
+    reads = 0
+
+    def __getitem__(self, a):
+        if a.__class__ is int:
+            self.reads += 1
+        return bytearray.__getitem__(self, a)
+
+
 class Next(hooklib.NextModel):
     """hooklib's Next with slots 0 to 2, the Copper, the sprites' palette and clip window"""
 
@@ -116,7 +129,7 @@ class Next(hooklib.NextModel):
         elif now != self.lib[old]:
             self.c['a page of the pictures was written!'] += 1
         mem[at:at + PAGE] = self.held[s] if v in (255, 10) else self.lib[v]     # not-address: page numbers
-        self.slots[s] = v
+        self.slots[s] = self.sim.mmu[s] = v
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
@@ -169,7 +182,9 @@ class Next(hooklib.NextModel):
         if port & 255 == 0x5B:                  # not-address: sprite patterns
             self.loads += self.pidx % PAT == 0
         moved = self.dma.stats['bytes visited'] if port & 255 == 0x6B else 0            # not-address: the DMA's port
+        reads = self.sim.memory.reads
         hooklib.NextModel.write_port(self, regs, port, value, *x)
+        self.sim.memory.reads = reads           # the DMA's own time holds its reads
         if port & 255 == 0x6B:                  # not-address: the DMA's port
             self.real += (self.dma.stats['bytes visited'] - moved) * (READ_MIN_28 + 3) / self._mult()           # the machine stands still meanwhile
 
@@ -339,22 +354,24 @@ class Drawn:
 
 
 class Checker:
-    def __init__(self, patch, speed=0):
-        from .sk import _rw_simulator
+    def __init__(self, patch, speed=0, wait=False):
+        """wait: the machine whose memory waits on a read at 28 MHz"""
+        from .sk import contended_simulator
         if patch.art is None:
             raise ValueError('the patch has no pictures yet: apply() it to the snapshot first')
-        self.patch, self.speed = patch, speed
-        self.sim = _rw_simulator()(bytearray(0x10000), {}, config={'int_active': 0})       # not-address: 64K
+        self.patch, self.speed, self.wait = patch, speed, wait
+        self.sim = contended_simulator(rw=True)(Memory(0x10000), config={'int_active': 0})       # not-address: 64K
+        self.sim.mmu = [255, 255, 10, 11, 4, 5, 0, 1]           # not-address: the 128K's pages, bank 0 at the top as in a race
         self.nx = Next(self.sim, patch, speed=speed, fast=FAST, t_line=228, lines=311)       # not-address: the 128K's video
         self.c, self.ex, self.frame = collections.Counter(), collections.defaultdict(list), 0
         self.seen, self.own, self.passes, self.kinds, self.moments = spritecheck.Passes(), lookcheck.Own(), [], collections.Counter(), {}
-        self.keep = lambda n: False
+        self.keep, self.slow = lambda n: False, None                    # slow: the same passes on the machine that waits
         self.view, self.shown, self.pending, self.states, self.beams, self.full, self.held = None, None, None, [], [], False, 0
         self.dirt = _np().zeros(256, bool)
         stub = patch.syms['STUB_ORG']
         self.changed = [(patch.bank_of(a) * BANK + (a & BANK - 1), new) for a, _old, new in patch.sites] + [
             (5 * BANK + (stub & BANK - 1), bytes(patch.stub).ljust(64, b'\0'))]       # not-address: the free bytes there
-        self.entries = {stub + (patch.syms[n] - stub): self.hook for n in ('s_fast', 's_slow', 's_fill')}
+        self.entries = {stub + (patch.syms[n] - stub): self.hook for n in ('s_fast', 's_slow')}
         self.start()
 
     def start(self):
@@ -395,15 +412,30 @@ class Checker:
         ops, n, stub = self.sim.opcodes, 0, self.patch.syms['STUB_ORG']
         sp = r[12]
         back = mem[sp] | mem[sp + 1] << 8
-        fill = entry == self.patch.syms['s_fill']
-        speed, low = nx.nr[7], sp
+        speed = nx.nr[7]
+        sim, wait, began = self.sim, self.wait, int(m.R[25]) - t0        # not-address: the clock's place
         while n < 200000:                       # not-address: instruction budget
-            ops[mem[r[24]]]()
+            fast, mem.reads = nx.nr[7], 0
+            sim.clock = 0 if fast else int(began + nx.now()) % FRAME
+            pc = r[24]
+            if 14312 <= sim.clock < 58000 and mem[pc] == 0xED and mem[pc + 1] == 0x91:            # not-address: NEXTREG n,n, which SkoolKit does not know: its bytes wait too
+                sim.contend_48k(sim.clock, ((pc, 4), (pc + 1, 4), (pc + 2, 3), (pc + 3, 9)))
+            op = mem[pc]
+            ops[op]()
+            if fast == 3:
+                if op in NOT_TAKEN and r[24] == pc + 2:
+                    mem.reads += 1              # SkoolKit leaves out the byte of a jump it does not take
+                if wait:
+                    if nx.nr[7] == 3:
+                        r[25] += mem.reads      # not-address: the clock's place
+                    else:
+                        nx.real += mem.reads / FAST             # the switch back itself ran at 28 MHz
+            nx.real += sim.waits                # at 3.5 MHz only, whatever the speed is now
+            sim.waits = 0
             n += 1
             if nx.slots[0] == 255:              # not-address: the ROM's page
                 pc = r[24]
-                low = min(low, r[12]) if not fill else low
-                if pc == back if fill else pc >= BANK and not stub <= pc < stub + 64:
+                if pc >= BANK and not stub <= pc < stub + 64:
                     break
         else:
             self.fail('a hook does not come back', (hex(back),))
@@ -488,10 +520,8 @@ class Checker:
         for at, new in self.changed:
             if bytes(y[at:at + len(new)]) != new:
                 was = bytearray(new)
-                for n in ('s_spd1', 's_spd2'):                  # the speed the stub gives back
-                    i = self.patch.syms[n] + 3 - self.patch.syms['STUB_ORG']
-                    if len(new) == 64:                          # not-address: the stub's bytes
-                        was[i] = self.nx.nr[7] & 3
+                if len(new) == 64:                              # not-address: the stub's bytes; the speed it gives back
+                    was[self.patch.syms['s_spd2'] + 3 - self.patch.syms['STUB_ORG']] = self.nx.nr[7] & 3
                 if bytes(y[at:at + len(new)]) != bytes(was):
                     self.fail('a patched place was written', (hex(at),))
             y[at:at + len(new)] = x[at:at + len(new)]
@@ -567,7 +597,13 @@ class Checker:
         if self.keep(self.frame):
             self.moments[self.frame] = (theirs, ula, layer, self.shown)
 
+    def both_machines(self):
+        self.slow = self.slow or Checker(self.patch, wait=True)
+        return self
+
     def off(self, what):
+        if self.slow:
+            self.slow.off(what)
         n = self.nx.layer()[1]
         self.c['sprites left after a clear'] += n
         self.c['clears'] += 1
@@ -577,6 +613,10 @@ class Checker:
 
     def result(self):
         self.c['frames'] = self.frame
+        if self.slow:
+            for k in [k for k in self.slow.c if k.endswith('!')]:
+                self.c[k[:-1] + ', where reads wait!'] = self.slow.c[k]
+                self.ex[k[:-1] + ', where reads wait'] = self.slow.ex[k[:-1]]
         return self.c, dict(self.ex)
 
 
@@ -619,7 +659,7 @@ def follower(chk, collect=0):
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, chk=None):
-    chk = chk or Checker(patch)
+    chk = chk or Checker(patch).both_machines()
 
     def each(n, _m):
         if progress and not n % 1000:           # not-address: frames between progress lines
@@ -633,7 +673,24 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, chk=None):
     return (c, ex, chk.states) if collect else (c, ex)
 
 
+def driven(patch, state, frames=1200):
+    """A race the original drives on from `state`, steered to both sides: hills, posts and rivals that a car standing still never meets"""
+    chk = Checker(patch).both_machines()
+    m = DS.M(bytearray(state[0]), state[1], state[2], True)
+    m.keys_idle()
+    follow = follower(chk)
+
+    def hit(f, q):
+        follow(f, q)
+        return q.reg('pc') == L('race.over') + 3
+    DS.play(m, frames, STOPS, hit, keys=lambda f: ('9',) + ((), ('6',), ('7',))[f // 40 % 3])            # not-address: accelerate, left, right
+    return chk
+
+
 def segment(chk, q, log, end, n):
+    if chk.slow:
+        chk.slow.frame = n
+        segment(chk.slow, q, log, end, n)
     if q['at'] == OPENING:
         chk.view = None
     got = chk.both(q['block'], q['regs'], q['out'], log, end)
@@ -765,6 +822,28 @@ class Scene:
         self.chk.off(name)
 
 
+_HILLS = {}
+
+
+def hilly(state):
+    """The first pass between deep hills of a race driven on from `state`: the horizon's sixth height is under 100, level is 144"""
+    key = state[0], state[2]
+    if key not in _HILLS:
+        m = DS.M(bytearray(state[0]), state[1], state[2], True)
+        m.keys_idle()
+        _HILLS[key] = None
+
+        def hit(f, q):
+            if q.peek(L('horizon') + 5) < 100:                  # not-address: a height
+                _HILLS[key] = bytes(q.block), [int(v) for v in q.R], q.out7ffd
+                return True
+        DS.play(m, 3000, {WORK}, hit, keys=lambda f: ('9',))    # not-address: frames
+    return _HILLS[key]
+
+
+UNIT_STATES, UNIT_OVER = 3, 2500        # not-address: states looked at; T a pass may be off, under a twenty-eighth of a frame
+
+
 def unit_tests(patch, states=(), enough=None):
     """Every heading of every vehicle with and without smoke, every driver's head and colours, every rival at every edge and under road, posts,
     beams and the gear box, both ways out, four speeds. enough: stop at so many failures (a broken build)."""
@@ -777,18 +856,27 @@ def unit_tests(patch, states=(), enough=None):
             raise ValueError('unit cases need a state of a race')
         rivals = [p for p in patch.art.pictures if p['kind'] == 'rival']
         sc = Scene(chk, states[0])
-        t0 = 0, 0
         for s in range(4):
             chk.nx.set_speed(s)
             sc.go()
             sc.go()
         chk.nx.set_speed(0)
-        for _i in range(6):                     # the pass takes the original's time
-            sc.go()
-            t0 = t0[0] + chk.times[0], t0[1] + chk.times[1]
-        chk.c['unit pace, 1/1000'] = round(1000 * t0[0] / t0[1])        # not-address: thousandths
-        if not 0.97 < t0[0] / t0[1] < 1.03:
-            chk.fail('a pass does not take the original\'s time', t0)
+        for wait in (False, True):              # a pass takes the original's time, on both kinds of machine
+            k, over = Checker(patch, wait=wait), []
+            for st in list(states[:UNIT_STATES]) + [hilly(states[0])]:
+                if st is None:
+                    chk.fail('no hills met')
+                    continue
+                sc = Scene(k, st)
+                sc.go()
+                sc.go()
+                over.append(k.times[1] - k.times[0])
+            for w in [w for w in k.c if w.endswith('!')]:
+                chk.fail(w[:-1], k.ex[w[:-1]][:1])
+            for v in over:
+                if abs(v) > UNIT_OVER:
+                    chk.fail('a pass does not take the original\'s time', (wait, over))
+        sc = Scene(chk, states[0])
         for smoke in (0, 0x70):                 # not-address: smoke for some passes
             for h in range(16):
                 for _i in range(2 if smoke else 1):
@@ -875,7 +963,9 @@ NEGATIVES = (('a vehicle has another driver\'s colours', dict(poke={('h_rival.ne
              ('IY is lost', dict(poke={'hk_in.neg_iy': b'\xdd'})),
              ('IXL is not counted down', dict(poke={('note.neg_ixl', 1): b'\x01'})),
              ('a colour is another', dict(poke={'palette': {33: b'\x1c\0'}})),
-             ('the pass is not held', dict(unhook=('pass.end',))),
+             ('the pass is not held', dict(unhook=('pass.logic', 'pass.end'))),
+             ('the read wait at 28 MHz is not seen', dict(poke={('waits.neg_wait', 1): b'\xff'})),
+             ('the hills do not count', dict(poke={('h_fill.neg_hills', 1): b'\0\0'})),
              ('the view is not cleared faster', dict(unhook=('view.clear',))),
              ('one drawer has no hook', dict(unhook=('draw.w5',))),
              ('the cut drawer has no hook', dict(unhook=('draw.clip',))),
@@ -924,10 +1014,25 @@ def frames_of(passes):
 
 
 def pace(passes):
-    """-> (even, the tenth of the passes with most vehicles, the worst 50 in a row, passes late, early)"""
+    """-> (even, the tenth of the passes with most vehicles, the lowest and the highest STRETCH in a row, passes late, early, T over: mean, most)"""
     np = _np()
     o, b = frames_of(passes)
     busy = np.argsort([-q[7] for q in passes], kind='stable')[:max(1, len(passes) // 10)]
-    w = min(50, len(passes))
-    worst = min(o[i:i + w].sum() / b[i:i + w].sum() for i in range(len(passes) - w + 1))
-    return o.sum() / b.sum(), o[busy].sum() / b[busy].sum(), worst, int((b > o).sum()), int((b < o).sum())
+    w, over = min(STRETCH, len(passes)), np.array([q[4] - q[3] for q in passes])
+    runs = [o[i:i + w].sum() / b[i:i + w].sum() for i in range(len(passes) - w + 1)]
+    return o.sum() / b.sum(), o[busy].sum() / b[busy].sum(), min(runs), max(runs), int((b > o).sum()), int((b < o).sum()), int(over.mean()), int(abs(over).max())
+
+
+MACHINES = 'no read wait (core 3.03)', 'reads wait at 28 MHz (core 3.02, JNext)'
+STRETCH, EVEN, WORST, MEAN = 40, (0.98, 1.02), (0.96, 1.02), 1500       # not-address: passes; bounds of the pace; T a pass may be off on the average
+
+
+def paces(chk):
+    """Both machines of a run -> [(words, good)]"""
+    out = []
+    for name, k in zip(MACHINES, (chk, chk.slow)):
+        even, busy, low, high, late, early, mean, most = pace(k.passes)
+        good = EVEN[0] <= even <= EVEN[1] and busy >= EVEN[0] and WORST[0] <= low and high <= WORST[1] and abs(mean) <= MEAN
+        out.append(('pace, %s: %d passes, even %.4f, busiest %.4f, %d in a row %.3f to %.3f, %d late, %d early; T over %d, most %d' % (
+            name, len(k.passes), even, busy, STRETCH, low, high, late, early, mean, most), good))
+    return out

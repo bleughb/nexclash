@@ -32,9 +32,9 @@ INKS = (BODY, TYRE, HAIR, SMOKE_DARK)           # set dots in the original; all 
 KINDS = ('rival', 'car', 'bike', 'head', 'smoke')
 LISTS = dict(rival='rivtab', car='cartab', bike='biketab', head='headtab', smoke='smoketab')
 DRAWERS = ('w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w9', 'w8', 'm7', 'm9', 'm8', 'm6', 'm4', 'clip')        # as the asm's `sites`
-HOOKS = (('car.rival', 'h_rival', 's_fast'), ('car.own', 'h_own', 's_fast'), ('over.road', 'h_road', 's_fast'), ('over.gear', 'h_gear', 's_fast'),
-         ('over.beam', 'h_beam', 's_fast'), ('over.text', 'h_text', 's_text'), ('view.copy', 'h_copy', 's_slow'), ('pass.end', 'h_end', 's_slow'), ('race.over', 'h_over', 's_slow'),
-         ('menu.in', 'h_menu', 's_slow'))
+HOOKS = (('view.clear', 'h_fill', 's_fast'), ('car.rival', 'h_rival', 's_fast'), ('car.own', 'h_own', 's_fast'), ('over.road', 'h_road', 's_fast'), ('over.gear', 'h_gear', 's_fast'),
+         ('over.beam', 'h_beam', 's_fast'), ('over.text', 'h_text', 's_text'), ('view.copy', 'h_copy', 's_slow'), ('pass.logic', 'h_logic', 's_slow'), ('pass.end', 'h_end', 's_slow'),
+         ('race.over', 'h_over', 's_slow'), ('menu.in', 'h_menu', 's_slow'))
 
 
 def _np():
@@ -289,8 +289,6 @@ class Patch:
         for i, n in enumerate(DRAWERS):
             place('draw.' + n, y['thunks'] + 7 * i, 's_fast', 4)        # not-address: bytes of LD IX,nn : JP nn
             self.code[y['sites'] + 8 * i:y['sites'] + 8 * i + 2] = T.expected('local.draw.' + n)[2:4]
-        if 'view.clear' not in unhook:
-            self.sites.append((S('local.view.clear'), T.expected('local.view.clear')[:3], b'\xCD' + word(y['s_fill'])))
         fill = {}
         for p in pictures(self.prof):
             if p['driver'] in (None, 0):
@@ -499,8 +497,12 @@ def auto(a, z80, name, out, say):
         looks = lookcheck.own(runchecks.RUN, last.own, source='screen')
         if last.own.wrong or not last.own.figures:
             fails['a figure is not drawn as the original draws it'] = 1
-        even, busy, worst, late, early = K.pace(last.passes)
-        if not 0.98 < even < 1.02 or busy < 0.98:
+        paces = [('recording', w, good) for w, good in K.paces(last)]
+        if states:                              # the recording's car may stand still for long: a race is driven on from it
+            race = K.driven(patch, states[0])
+            fails.update({'driven: ' + k: v for k, v in race.result()[0].items() if k.endswith('!')})
+            paces += [('driven race', w, good) for w, good in K.paces(race)]
+        if not all(good for _, _, good in paces):
             fails['pace'] = 1
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
@@ -509,7 +511,8 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames; %d passes, %d views, %d vehicle dots; most pictures %d, sprites %d, on a line %d; %s -> %s' % (
             os.path.basename(str(r)), c['frames'], c['passes'], c['views compared'], c['vehicle dots compared'], c['most vehicle pictures'], c['most sprites'],
             c['most sprites on a line'], text, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            pace even %.4f, busiest %.4f, worst 50 passes %.3f, %d late, %d early' % (even, busy, worst, late, early))
+        for what, w, good in paces:
+            say('            %s: %s -> %s' % (what, w, 'PASS' if good else 'FAIL'))
         say('            ' + looks)
         for k, v in list(ex.items()) + list(K.UNIT_EX.items()):
             say('            %s: %s' % (k, str(v)[:300]))

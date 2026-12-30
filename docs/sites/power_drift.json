@@ -187,6 +187,13 @@
    "note": "the call of the filler of the view. Patched: CALL the stub that runs it at 28 MHz"
   },
   {
+   "name": "local.pass.logic",
+   "addr": "0xB9C3",
+   "bytes": "3ae3e7b7cc56decd",
+   "mask": "ffffffffffffffff",
+   "note": "the view is drawn, the game's own rules follow: LD A,(0xE7E3). Patched: CALL stub"
+  },
+  {
    "name": "local.pass.end",
    "addr": "0xBA12",
    "bytes": "3ae5e7b7ca84b9cd",
@@ -426,6 +433,24 @@
    "kind": "value",
    "value": "0xE44A",
    "note": "which text stands in the view, 3 none; live data, nothing compared"
+  },
+  {
+   "name": "local.logic.flag",
+   "kind": "value",
+   "value": "0xE7E3",
+   "note": "what that LD A reads; live data, nothing compared"
+  },
+  {
+   "name": "local.text.time",
+   "kind": "value",
+   "value": "0xE7B8",
+   "note": "the text on more time stands in the view; live data, nothing compared"
+  },
+  {
+   "name": "local.horizon",
+   "kind": "value",
+   "value": "0xE781",
+   "note": "the heights of the horizon, near to far, which the filler of the view reads; live data, nothing compared"
   },
   {
    "name": "local.pass.flag",
