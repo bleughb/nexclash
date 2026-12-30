@@ -34,18 +34,16 @@ LABHALF EQU 24          ; a label's right half: so many slots below its left one
         ASSERT $ == 0x38
         jp o_irq
 
-        MACRO KEEP
-        push af
-        push bc
-        push de
-        push hl
-        nextreg 0x07,3
+; the speed it was called at, for a routine that began with CALL fast. A lost
+        MACRO SLOW
+        ld a,(V_SPD)
+        nextreg 0x07,a
         ENDM
         MACRO BACK
         nextreg 0x54,GS4
         nextreg 0x55,GS5
         nextreg 0x56,GS6
-        nextreg 0x07,0
+        SLOW
         pop hl
         pop de
         pop bc
@@ -73,9 +71,9 @@ p_cls:  push af
         or a
         jr z,.no
         push bc
-        nextreg 0x07,3
+        call fast
         call black
-        nextreg 0x07,0
+        SLOW
         ld bc,0x123B            ; not-address: Layer 2's port: on from the first clear, or the game's own menu is seen before the painted one
         ld a,2
         out (c),a
@@ -105,6 +103,21 @@ black:  nextreg 0x43,0x10       ; Layer 2's first palette; the first ones are on
 .b:     nextreg 0x44,0
         nextreg 0x44,0
         djnz .b
+        ret
+
+; 28 MHz from here on; the speed it was, which the player may have chosen, is kept for SLOW. No register changes
+fast:   push af
+        push bc
+        ld bc,0x243B            ; not-address
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (V_SPD),a
+        pop bc
+        pop af
+        nextreg 0x07,3
         ret
 
 ; ==== a job of the reader's page: D = 0, E = the place; D = 1, E = the page. Interrupts are off ==================================
@@ -195,12 +208,12 @@ p_chr:  ld c,a
         or a
         jr z,.out
         push bc
-        nextreg 0x07,3
+        call fast
         call char
         nextreg 0x54,GS4
         nextreg 0x55,GS5
         nextreg 0x56,GS6
-        nextreg 0x07,0
+        SLOW
         pop bc
 .out:   ld hl,0xEC53
         push hl
@@ -430,11 +443,11 @@ p_liv:  push af
         push bc
         push de
         push hl
-        nextreg 0x07,3
+        call fast
         call lives
         nextreg 0x54,GS4
         nextreg 0x55,GS5
-        nextreg 0x07,0
+        SLOW
         pop hl
         pop de
         pop bc
@@ -515,7 +528,7 @@ p_act:  push af
         push bc
         push de
         push hl
-        nextreg 0x07,3
+        call fast
         nextreg 0x55,PARTS+3
         ld a,(PLAYER)
         ld b,a
@@ -534,7 +547,7 @@ p_act:  push af
         call .name
         nextreg 0x54,GS4
         nextreg 0x55,GS5
-        nextreg 0x07,0
+        SLOW
         pop hl
         pop de
         pop bc
@@ -563,7 +576,7 @@ p_tl:   push af
         push bc
         push de
         push hl
-        nextreg 0x07,3
+        call fast
         cp 15
         jr nc,.x
         nextreg 0x55,PARTS+3
@@ -605,7 +618,7 @@ p_go:   push af
         push hl
         xor a
         ld (V_SAVED),a
-        nextreg 0x07,3
+        call fast
         nextreg 0x54,LSHOW+2
         nextreg 0x55,PARTS+2
         ld de,0x9000+72
@@ -620,7 +633,7 @@ p_go:   push af
         jr nz,.l
         nextreg 0x54,GS4
         nextreg 0x55,GS5
-        nextreg 0x07,0
+        SLOW
         pop hl
         pop bc
 .no:    pop af
@@ -648,7 +661,7 @@ gvout:  push hl
         jp o_ret
 plate:  push bc
         push de
-        nextreg 0x07,3
+        call fast
         ld c,a
         nextreg 0x55,PARTS+3
         ld hl,0xA000+A_PLATE
@@ -667,7 +680,7 @@ plate:  push bc
         ld (V_MUTE),a
         nextreg 0x54,GS4
         nextreg 0x55,GS5
-        nextreg 0x07,0
+        SLOW
         pop de
         pop bc
         ret
@@ -679,7 +692,7 @@ p_lab:  push af
         push bc
         push de
         push hl
-        nextreg 0x07,3
+        call fast
         call bslot              ; B = the bomb's slot
         jr c,.x
         ld a,(XNEW)             ; its graphics, as the plot takes them: 48 further for each two dots
@@ -720,7 +733,7 @@ p_lab:  push af
         call xy
         jr .x
 .none:  nextreg 0x38,0
-.x:     nextreg 0x07,0
+.x:     SLOW
         pop hl
         pop de
         pop bc
@@ -761,7 +774,7 @@ p_cyc:  push af
         jr c,.out
         push bc
         push hl
-        nextreg 0x07,3
+        call fast
         ld a,(V_BEAT)
         inc a
         cp SHINE*NSHINE*2
@@ -811,7 +824,7 @@ p_cyc:  push af
         jr c,.n
         ld c,0
 .n:     djnz .i
-        nextreg 0x07,0
+        SLOW
         pop hl
         pop bc
 .out:   pop af

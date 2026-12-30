@@ -8,6 +8,7 @@ V_LAB   EQU 0x0005      ; not-address: 1: the score labels have patterns
 V_SP    EQU 0x0006      ; not-address: 2 bytes
 V_BEAT  EQU 0x0008      ; not-address: calls of the game's colour cycle
 V_OPEN  EQU 0x0009      ; not-address: 1: the painted opening picture is on show, with Layer 2's second palette
+V_SPD   EQU 0x000A      ; not-address: the speed a routine here was called at (NextReg 7), given back at its end
 V_LABS  EQU 0x0010      ; not-address: 4 score labels x 4: left pattern, column, right pattern, palette offset * 16
 A_CELLS EQU 0x1A00      ; not-address: the colour cells of the game's own opening picture, 768: bomb_jack.py puts them there; the build has it black
 V_FIX   EQU 0x1D00      ; not-address: colours NFIXAT to NFIXAT + NFIX - 1, two bytes each

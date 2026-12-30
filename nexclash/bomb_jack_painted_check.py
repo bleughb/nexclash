@@ -57,6 +57,7 @@ class Next:
         self.bad = []
         self.sel, self.twin, self.mode, self.guard = 0, None, 0xC0, None      # mode: NR 0x8C outside the build's code: the start-up is called while the ROM is copied
         self.music, self.keys, self.reg, self.ay = getattr(patch, 'ways', None), lambda port: 0xBF, 0, []        # what goes to the AY: (register, value)
+        self.fixed = False
         self.t = [0, 0, 0, 0]                        # the build's own code: T at each speed
         self.m[:0x4000] = self.alt
         from . import z80n
@@ -97,6 +98,8 @@ class Next:
                 if self.map[k] == 255:
                     self.copied(k)
         self.nr[r] = v
+        if r == 7 and self.map[0] == 255 and not v:
+            self.fixed = True                        # the hooks of the build without the painting go back to 3.5 MHz whatever they found
         if 0x50 <= r <= 0x57:
             self.slot(r - 0x50, v)
         elif r == 0x34:
@@ -545,7 +548,7 @@ class Run:
         for a, _old, new in patch.sites:
             self.p.memory[a:a + len(new)] = new
         self.site_bytes = {a + k for a, _old, new in patch.sites for k in range(len(new))} | {bj.TILEC}
-        self.dead, self.called, self.ahead = set(), None, 0
+        self.dead, self.called, self.back, self.ahead = set(), None, None, 0
         self.look = Look(paint, self.o.memory, patch.game, **look)
         self.at_site = {a for a, _old, _new in patch.sites}
         self.fewer = {a: n for a, n in FEWER.items() if a in self.at_site}
@@ -706,6 +709,13 @@ class Run:
             if pc < 0x4000 and (lo <= pc < hi or wlo <= pc < whi or nx.map[0] != 255):
                 was, n, way = Rp[15], 0, wlo <= pc < whi
                 self.inside = True
+                nx.fixed = False
+                if self.back and pc == self.back[0]:     # behind the game's routine that a hook called: the speed is the one that hook found
+                    found, self.back = self.back[1], None
+                elif nx.nr[7] & 3 == 0 and not self.back:
+                    found = nx.nr[7] = self.n % 3        # the speed the player may have chosen: another one each frame
+                else:
+                    found = nx.nr[7] & 3
                 if way:
                     nx.sel = chosen = self.n * 5 & 127
                 while nx.ours(lo, hi):
@@ -731,12 +741,18 @@ class Run:
                 self.called = None
                 back = mp[Rp[12]] | mp[Rp[12] + 1 & 65535] << 8
                 if lo <= back < hi and nx.nr[7] & 3 == 3 and nx.map == nx.home:
+                    self.back = back, found
                     self.called = Rp[12]             # a game's routine the hook calls at 28 MHz: what it leaves on the stack lies four bytes lower
-                elif nx.map != nx.home or nx.nr[7] & 3 or nx.bad or nx.card.bad or nx.card.open or nx.nr[0x0A] & 0x10:
+                    continue
+                if nx.nr[7] & 3 != found and not (nx.fixed and nx.nr[7] & 3 == 0):
+                    self.fail('the speed is not given back', hex(pc), nx.nr[7] & 3, found)
+                kept, nx.nr[7] = nx.nr[7], 0
+                if nx.map != nx.home or nx.bad or nx.card.bad or nx.card.open or nx.nr[0x0A] & 0x10:
                     self.settled(hex(pc))
                     for k in range(8):
                         nx.slot(k, nx.home[k])
-                    nx.nr[7] = 0
+                if self.back:                        # a hook inside the game's routine that another one called
+                    nx.nr[7] = kept
                 continue
             op = mp[pc]
             fc -= self.fewer.get(pc, 0)

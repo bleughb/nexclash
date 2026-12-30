@@ -269,9 +269,11 @@ def state(r, full=True):
 FAULTS = {
     'the window is not made black': ('paint', '        ld b,NLIT\n        call .b', '        ld b,1\n        call .b', 'one'),
     'black takes the lit name too': ('paint', '        ld b,NLIT\n        call .b', '        ld b,NLIT+8\n        call .b', 'two'),
-    'a page of the game is not given back': ('paint', '        nextreg 0x56,GS6\n        nextreg 0x07,0\n        pop bc\n.out', '        nextreg 0x07,0\n        pop bc\n.out', 'one'),
-    'the speed is not given back': ('paint', '        nextreg 0x54,GS4\n        nextreg 0x55,GS5\n        nextreg 0x07,0\n        pop hl\n        pop de\n        pop bc\n.no:    pop af\n        ld ix',
+    'a page of the game is not given back': ('paint', '        nextreg 0x56,GS6\n        SLOW\n        pop bc\n.out', '        SLOW\n        pop bc\n.out', 'one'),
+    'the speed is not given back': ('paint', '        nextreg 0x54,GS4\n        nextreg 0x55,GS5\n        SLOW\n        pop hl\n        pop de\n        pop bc\n.no:    pop af\n        ld ix',
                                     '        nextreg 0x54,GS4\n        nextreg 0x55,GS5\n        pop hl\n        pop de\n        pop bc\n.no:    pop af\n        ld ix', 'one'),
+    'a fixed speed is given back': ('paint', '        ld a,(V_SPD)\n        nextreg 0x07,a', '        nextreg 0x07,0', 'one'),
+    'the speed found is not kept': ('paint', '        ld (V_SPD),a\n', '', 'one'),
     'a digit one too high': ('paint', '        sub 16\n        cp 10', '        sub 15\n        cp 10', 'two'),
     'no third life': ('paint', '        ld a,3\n.few', '        ld a,2\n.few', 'places'),
     'the lives of the other player': ('paint', '.p1:    ld b,16', '        inc h\n.p1:    ld b,16', 'one'),
