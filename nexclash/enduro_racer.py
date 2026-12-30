@@ -34,9 +34,9 @@ DECISIONS = {'figures': 'player bright red, other riders bright magenta, vehicle
 OPTIONS = {'Original colours': (('opt_colour', 1, 0),),         # a byte of the hooks' page, or of the game
            'AY sound': (('local.var.ay', 0xFF, 0),)}
 # With the beeper the game still sets the AY chip's volumes, a note never changed on channel C: nothing to hear on a 48K, which has no AY, but a
-# Next has one. The volumes in these two tables are 0 unless "AY sound" is on.
+# Next has one. The volumes in these two tables, and in the crash's fade, are 0 unless "AY sound" is on.
 VOLUMES = ('local.sound.volumes', 'local.sound.crash')
-CHANGED = {'Original colours': 1, 'AY sound': 7}        # bytes of the build an option changes
+CHANGED = {'Original colours': 1, 'AY sound': 8}        # bytes of the build an option changes
 
 
 def load_profile():
@@ -93,6 +93,8 @@ class Patch(object):
         for name in VOLUMES if 'AY sound' not in options else ():
             old = T.expected(name)
             self.sites.append((S(name), old, bytes(0 if i & 1 and old[i - 1] in (8, 9, 10) else v for i, v in enumerate(old))))
+        if 'AY sound' not in options:
+            self.sites.append((S('local.sound.fade.value'), T.expected('local.sound.fade.value')[:1], b'\xAF'))
         for o in options:
             self.sites += [(S(name), bytes([old]), bytes([new])) for name, old, new in OPTIONS[o] if name not in self.syms]
 
@@ -736,7 +738,7 @@ def quiet(out):
 
 
 def sound_test(patch, first, memory, registers, interrupts=24):
-    """The game's interrupt routine while the game runs and while a hook does, the two tunes from their start, and a crash. "AY sound": the same
+    """The game's interrupt routine while the game runs and while a hook does, the two tunes from their start, and a crash to its end. "AY sound": the same
     values to the same ports as the original on a 128K; without it as on a 48K, and nothing to hear from the AY chip."""
     c = Counter()
     for options, ay in (((), 0xFF), (('AY sound',), 0)):
@@ -747,14 +749,19 @@ def sound_test(patch, first, memory, registers, interrupts=24):
                 m[S('local.var.tune.on')], m[S('local.var.tune.go')], m[S('local.var.over')] = 0, 1, tune
             o, (p, n) = machine(m, r), next_from(tpl, m, r)
             o.memory[S('local.var.ay')] = ay
-            for k in range(interrupts + 1):
+            for k in range(interrupts + 24):
                 sent = []
                 for s in (o, p):
                     if s is p:
                         s.memory[tpl.patch.syms['v_busy']] = k & 1
                     regs, log = list(s.registers), Keys()
                     s.set_tracer(log)
-                    if k == interrupts:                 # the last: a crash
+                    if k > interrupts:                  # and what the game does once an update until it is over
+                        sp = s.registers[12] = regs[12] - 2
+                        s.memory[sp], s.memory[sp + 1] = 0x86, 0xA1
+                        s.registers[24] = S('local.sound.fade')
+                        go(s, (0xA186,))
+                    elif k == interrupts:               # a crash
                         s.registers[24] = S('local.sound.hit')
                         go(s, (0xA186,))
                     else:

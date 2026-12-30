@@ -38,6 +38,8 @@
   {"name": "local.sound.volumes", "addr": "0x6432", "bytes": "0738080d090e0a0f", "note": "AY registers and values at a tune's start, with the beeper too: the mixer, the three volumes; patched: volumes 0, unless \"AY sound\" is on"},
   {"name": "local.sound.crash", "addr": "0xA15D", "bytes": "0707061f080f090f0a0f", "note": "the same for a crash: noise at full volume"},
   {"name": "local.sound.hit", "addr": "0xA179", "bytes": "326264d91e05", "note": "a crash: LD (6462),A and the table above to the AY"},
+  {"name": "local.sound.fade", "addr": "0xACA5", "bytes": "2a62647da7c87c3d", "note": "once an update while a crash is heard: the three volumes down, and at its end back up"},
+  {"name": "local.sound.fade.value", "addr": "0xACD6", "bytes": "7ded79", "note": "LD A,L / OUT (C),A: the volume; patched: XOR A, unless \"AY sound\" is on"},
   {"name": "keys.read", "addr": "0x85B0", "bytes": "16003ef7dbfee60820", "note": "the controls into D: bits 0 to 4 throttle, wheelie, left, right, brake, 5 pause, 6 quit; the menu of the keys writes its rows and masks"},
   {"name": "keys.scan", "addr": "0x84F3", "bytes": "01fe08111e05", "note": "any key: A = its code, FF for none"},
   {"name": "local.keys.delay", "addr": "0x86A5", "bytes": "10fe0d20fbc9", "note": "DJNZ / DEC C / JR NZ: a delay of BC"},
