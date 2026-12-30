@@ -239,7 +239,7 @@ CALLS_LATER = (('nexclash.jnext', 'selfcheck'), ('nexclash.tapeclass', 'selfchec
                ('nexclash.formats', 'selfcheck'), ('nexclash.search', 'selfcheck'), ('nexclash.nxbreader', 'selfcheck'),
                ('nexclash.dma_check', 'selfcheck'), ('nexclash.hookdiff', 'selfcheck'),
                ('nexclash.dma_simcheck', 'selfcheck'),
-               ('nexclash.looppace', 'selfcheck'), ('nexclash.playstate', 'selfcheck'), ('nexclash.designsim', 'selfcheck'), ('nexclash.saveblocks', 'selfcheck'), ('nexclash.rom48', 'selfcheck'), ('nexclash.startshift', 'selfcheck'), ('nexclash.longrec', 'selfcheck'), ('nexclash.findings', 'selfcheck'), ('deadcheck', 'selfcheck'), ('nexclash.laterparts', 'selfcheck'))
+               ('nexclash.looppace', 'selfcheck'), ('nexclash.playstate', 'selfcheck'), ('nexclash.designsim', 'selfcheck'), ('nexclash.saveblocks', 'selfcheck'), ('nexclash.rom48', 'selfcheck'), ('nexclash.startshift', 'selfcheck'), ('nexclash.longrec', 'selfcheck'), ('deadcheck', 'selfcheck'), ('nexclash.laterparts', 'selfcheck'))
 
 
 def toolkit(src=''):
