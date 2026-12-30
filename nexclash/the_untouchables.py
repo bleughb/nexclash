@@ -342,10 +342,10 @@ class Plain(Patch):
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
 
 COLOURS = 'docs/profiles/the_untouchables_colours.json'         # a painted colour map; none yet: the colours above
-PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 11))         # not-address: the patterns' banks
+PAT_BANKS = tuple(range(PG_PIC // 2, PG_PIC // 2 + 10))         # not-address: the patterns' banks
 OPEN = {n: 'the picture fills its box to the edge' for n in load_profile()['no_margin']}      # no room there for a ring round them
-RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(banks=PAT_BANKS, count=128 * 11, body=BODY, inside=INSIDE, outline=RING, open=OPEN),     # not-address: patterns
+RECOLOUR = {'game': 'the_untouchables', 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=PAT_BANKS, count=128 * 10, body=BODY, inside=INSIDE, outline=RING, open=OPEN),     # not-address: patterns
             'note': 'key = KIND:pPART_ADDRESS:line,byte of the picture; eight values 1-15, 0 = the default'}
 scenery_map = scenerypaint.ula_map
 
