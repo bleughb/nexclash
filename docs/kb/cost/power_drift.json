@@ -10,6 +10,11 @@
   {
    "n": 1,
    "stage": "B1",
+   "stop": "registers: deadcheck"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
    "stop": "window gate: Window gate"
   }
  ]

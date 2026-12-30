@@ -47,7 +47,7 @@ Stage: beta, version 1.0: built, verified against the recording in the simulator
 - SD save: not added: the game saves nothing to tape (its initials table lives in memory only)
 - Joystick: none: the game reads Kempston itself (its menu's choice 2, KEMPSTON JOYSTICK)
 - Controls: the game's own menu: 1 Sinclair joystick, 2 Kempston joystick, 3 cursor joystick, 4 keyboard, 5 define keys, 0 start
-- Pace start: 5-9:Y; 100-110:0; 250-260:0; 400-410:0; 550-560:0; 700-710:0; 900-2600:9
+- Pace start: 5-9:Y; 100-110:0; 250-260:0; 400-410:0; 550-560:0
 - Pace state: 0xE7F0, 0xE7F1
 - Pace keys: 6, 7, 8, 9, 0
 - Pace pass: 0xB986
