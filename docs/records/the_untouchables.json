@@ -49,7 +49,8 @@
   "asm/lib/hlib_late.asm",
   "asm/lib/hlib_iff.asm",
   "asm/startpics.asm",
-  "docs/profiles/startpics.json"
+  "asm/startpics_pairs.asm",
+  "docs/profiles/startpics_pairs.json"
  ],
  "rebuild": {
   "args": [
@@ -67,27 +68,27 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto: at every draw, copy, fill, part start and tape load of parts 2 to 5 the original against the build from one state (registers with R, all RAM, CPU speed); the sprite layer against the original's own picture bytes at every copy; the parts also alone from their start; unit cases for every picture, cut and edge; planted faults"
+  "note": "auto: at every draw, copy, fill, part start and tape load of the five parts the original against the build from one state (registers with R, all RAM, CPU speed); the sprite layer against the original's own picture bytes at every copy; the parts also alone from their start; unit cases for every picture, cut and edge; planted faults"
  },
  "outputs": {
   "plain": {
    "file": "the_untouchables.nex",
-   "md5": "e018771823a35080e2e7a9b1cea9c56a"
+   "md5": "c45125dda6dfd7eadca652446977318f"
   },
   "sprites": {
    "file": "the_untouchables_sprites.nex",
-   "md5": "5a8c2559e9c73488aa312ea60d9dd5d1"
+   "md5": "3ff9220be7a1435d900f71522ef4eeab"
   },
   "nooutline": {
    "file": "the_untouchables_nooutline.nex",
-   "md5": "bfc8b76fd6f7c9acf38167e88f6b4c9c"
+   "md5": "258ec97c01118e13ed064b6741129c6b"
   }
  },
  "repro": [],
  "status": {
   "title": "The Untouchables (128K)",
   "engine_col": "the_untouchables (the_untouchables.md)",
-  "build": "the_untouchables_sprites.nex (figures of parts 2 to 5 as sprites; part 1 as the original; option: no outlines)",
+  "build": "the_untouchables_sprites.nex (figures of all five parts as sprites; option: no outlines)",
   "software": "Built 2026-12-30.",
   "hardware": "Not tested.",
   "next": "The whole recording, then a test on a board."
@@ -116,7 +117,7 @@
    "evidence": [
     "games/the_untouchables.md#results"
    ],
-   "coverage": "every drawer of parts 2 to 5",
+   "coverage": "every drawer of the five parts",
    "result": "each hook takes the time of the drawer it stands for"
   },
   "dependencies": {
@@ -130,20 +131,20 @@
   "next_experiment": "hardware: each part, the portrait, the tape's parts from memory"
  },
  "built_from": {
-  "sources": "e283a8fcc772ee1c",
+  "sources": "d25204eefcd437b5",
   "outputs": {
-   "sprites": "5a8c2559e9c73488aa312ea60d9dd5d1",
-   "nooutline": "bfc8b76fd6f7c9acf38167e88f6b4c9c"
+   "sprites": "3ff9220be7a1435d900f71522ef4eeab",
+   "nooutline": "258ec97c01118e13ed064b6741129c6b"
   }
  },
  "results": [
   {
    "application": "the_untouchables.figures",
    "check": "the sprite layer against the original's picture bytes at every copy of the buffer",
-   "scope": "parts 2 to 5, 700 frames each from their start",
+   "scope": "2,000 frames of the recording and the five parts, 700 frames each from their start",
    "evidence": "games/the_untouchables.md#results",
    "status": "pass",
-   "build": "5a8c2559"
+   "build": "3ff9220b"
   }
  ]
 }
