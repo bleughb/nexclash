@@ -357,5 +357,57 @@
   "date": "2026-12-30",
   "accepted": "last_ninja_2",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "edb398dd275a52f50ed5d690018fd616",
+   "date": "2026-12-30",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9964,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "edb398dd275a52f50ed5d690018fd616",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "e2074c1f8a606e2c61bd060eec237962"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

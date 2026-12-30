@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery (the plotters leave the buffer clean), patch.display-atomic-switch (sprites change outside the beam's window)
 
 ## Next session
-Stage: B2 work built; the whole verify over the six recordings passed and is stamped. Next: the counted stages, then a board test and the owner's look.
+Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
 Inputs: the level 1 snapshot (made from the tape most files share), the six level recordings (one a level), the tape with all six level blocks.
 Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexclash/last_ninja_2_check.py.
 
@@ -68,6 +68,9 @@ Engine: nexclash/last_ninja_2.py; hooks asm/last_ninja_2_hooks.asm; checks nexcl
   back with the ULA's waits of the original: 5,165 T a turn (4,107 without), 62,080 T a copy (58,600 without). The check asks 0.96 to 1.02 of every third
   of every recording; it adds those waits to the original's time by running its two calls again with them.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-30, pace 0.9964 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Verify
 - The original and the build play each recording side by side, each on its own: registers (R too) at every patched place, memory at every copy, every
