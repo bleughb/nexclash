@@ -771,6 +771,100 @@ def unit_tests(patch, states=(), enough=None):
     return c
 
 
+# ---- saves on the SD card -----------------------------------------------------------------------------------------------------
+CARD_SAVE, CARD_SAVED = 0x5F1F, 0x5F62      # not-address: the game saves the hero the menu stands on: from here, to here
+CARD_LOAD, CARD_LOADED = 0x5F7F, 0x5FF2     # not-address: it loads one, comparing name and slot until they fit
+CARD_QUEST, CARD_QUESTED = 0x6546, 0x6552   # not-address: it loads a quest tape's 1,024 bytes
+CARD_DRAW = (0x8C21, 0x8D2B, 0x9D7A)        # not-address: the drawing and the pause in between, left out
+
+
+def card_cases(nex, patch):
+    """The game's own save and load code in the finished build, every card call held against what the hardware test proved (sdengine.Card),
+    IM 2: heroes A and B saved, each loaded, one saved again, one renamed, one never saved, a quest tape's block. -> faults"""
+    from . import sdengine
+    slot_at, heroes = S('local.hero.slot'), {0: 0x9100, 1: 0x9200}      # not-address: where this case keeps the two heroes' 26 bytes
+    names, renamed = S('local.hero.names'), {}                          # NAME PLAYER's letters, by slot
+    bad, files = [], {}
+
+    def run(at, slot):
+        m = sdengine.Card(nex, patch, files, p7ffd=0x10, im=2, game_area=False)           # not-address: the game's paging
+        for a in CARD_DRAW + (CARD_SAVED, CARD_LOADED, CARD_QUESTED):
+            m.poke(a, 0xC9)
+        # the hero's 26 bytes stand where the game's own 0x7B5F says (its IX): kept here at a place of the case's
+        for a, v in enumerate(b'\xDD\x21' + heroes.get(slot, 0x9300).to_bytes(2, 'little') + b'\xC9'):     # not-address: LD IX,nn / RET
+            m.poke(0x7B5F + a, v)                                        # not-address: the routine that gives a hero's place
+        m.poke(slot_at, slot)
+        for k, name in renamed.items():
+            text = (m.peek(names + 2 * k) | m.peek(names + 2 * k + 1) << 8) + 3
+            for a, v in enumerate(name):
+                m.poke(text + a, v)
+        return m, at
+
+    def go(m, at, what):
+        how, _R, b = m.call(at, {}, sp=0x6D70)                            # not-address: below the start's SP
+        bad.extend('%s: %s' % (what, x) for x in b[:2])
+        return how
+
+    def save(slot, mark):
+        m, at = run(CARD_SAVE, slot)
+        body = bytes((mark + i) & 255 for i in range(26))
+        for i, v in enumerate(body):
+            m.poke(heroes[slot] + i, v)
+        if go(m, at, 'save %d' % slot) != 'ret':
+            bad.append('save %d did not come back' % slot)
+        return bytes(m.peek(0x65ED + i) for i in range(13)), body          # not-address: the 13 bytes it saves first
+
+    def load(slot, want, what):
+        m, at = run(CARD_LOAD, slot)
+        how = go(m, at, what)
+        got = tuple(bytes(m.peek(a + i) for i in range(n)) for a, n in ((0x65E0, 13), (heroes[slot], 26)))    # not-address: loaded there
+        if how != 'ret' or got != want:
+            bad.append('%s: %s, not the hero asked for' % (what, how))
+
+    a, b = save(0, 0x10), save(1, 0x40)
+    load(0, a, 'load A with B saved after it')
+    load(1, b, 'load B')
+    load(0, a, 'load A again')
+    newer = save(0, 0x90)
+    load(0, newer, 'the same hero saved twice')
+    renamed[0] = b'BOB   '
+    bob = save(0, 0xB0)
+    load(0, bob, 'a renamed hero')
+    renamed.clear()
+    load(0, newer, 'the old name again, the renamed hero saved after it')
+    if sorted(files) != ['BOB___-1.TAP', 'GRUGNI-2.TAP', 'SIGMAR-1.TAP']:
+        bad.append('the files are %s' % sorted(files))
+    renamed[0] = b'NOBODY'
+    m, at = run(CARD_LOAD, 0)
+    if go(m, at, 'a name never saved') != 'tape':
+        bad.append('a name never saved: not on to the tape')
+    renamed.clear()
+    for slot, at, what in ((3, CARD_LOAD, 'a hero never saved'), (0, CARD_QUEST, 'a quest tape, none on the card')):
+        m, at = run(at, slot)
+        if go(m, at, what) != 'tape':
+            bad.append(what + ': not on to the tape')
+    data = bytes(i * 7 & 255 for i in range(1024))
+    check = 0x32                                                          # not-address: the quest tapes' flag byte
+    for v in data:
+        check ^= v
+    files[patch.sd.name] = (1026).to_bytes(2, 'little') + b'\x32' + data + bytes((check,))
+    m, at = run(CARD_QUEST, 0)
+    if go(m, at, 'a quest block on the card') != 'ret' or bytes(m.peek(0x4000 + i) for i in range(1024)) != data:    # not-address: the screen
+        bad.append('a quest block on the card does not load')
+    return bad
+
+
+def card_fault(z80):
+    """The planted fault: a save does not name its file, and goes where the last card call did. -> True when card_cases sees it"""
+    import tempfile
+    from . import z80tonex as zt
+    p = H.Patch(H.load_profile(), poke={('card_sv', 1): bytes(3)})      # not-address: the CALL after PUSH AF
+    with tempfile.TemporaryDirectory() as tmp:
+        nex = tmp + '/card.nex'
+        zt.convert(z80, nex, None, True, quiet=True, patch=p, keep_printer_buffer=True)
+        return bool(card_cases(nex, p))
+
+
 def negatives(y):
     """{name: poke}: a planted fault for every hook and rule"""
     ret, nop3 = b'\xc9', bytes(3)
