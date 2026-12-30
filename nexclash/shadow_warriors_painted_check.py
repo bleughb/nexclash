@@ -433,7 +433,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         ram = bytearray(m[a] for a in range(0x4000, 0x10000))
         k.clock(fr[0], r[ck.TT])
         if pc == ck.LOAD:
-            R = k.run(y['t_load'], list(r), ram, {ck.LOAD + 3, m[r[SP]] | m[r[SP] + 1] << 8})
+            R = k.run(y['t_load'], [v if i != SP else r[SP] - 2 for i, v in enumerate(r)], stopped(ram, r[SP] - 2, pc + 3), {pc + 3})
             k.same('load', ram, r[SP])
             if k.next.street_shown() or k.next.nr.get(0x15, 0) & 1 != bool(letters) or k.var('p_on'):
                 k.fail('the load leaves a picture on show', fr[0])
