@@ -2335,15 +2335,22 @@ def _edges_in(layer, part, pics, dots):
     out = _game_edges(part, pics)
     if pics and dots - out:
         out |= _game_edges({p: layer[p] for q in _parts(layer) if any(p in part for p in q) for p in q}, pics) & part.keys()
+    if pics and dots - out:                            # behind scenery (ring ropes, a fence): strips of a figure; or behind another known picture (two blasts)
+        front = set()
+        _game_edges(dict(layer), pics, seen=front)
+        out |= _game_edges(dict(layer), pics, cut=True, front=front) & part.keys()
     return out
 
 
-def _game_edges(part, pics):
+def _game_edges(part, pics, cut=False, front=frozenset(), seen=None):
     """The dots round a sprite figure's ink that the game's own artwork has: of every named picture with a mask (game_masks()) that stands in the
     figure, straight or turned round, the mask's dots that are not its ink. A figure in front may hide some of it (SHOWN of its ink at least
-    shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. -> set of pixels"""
+    shows, in one colour; the rest lies under dots of the part): two figures that touch are one part here. With `cut` the rest may also lie where
+    `part` (then the whole layer) has no dot at all, scenery in front of the figure hides it, or in `front`, another picture's place (CUT_SHOWN).
+    `seen` gets the places of all pictures found. -> set of pixels"""
     import numpy as np
     by, out = {}, set()
+    least = lambda ink: min(SHOWN * len(ink), max(CUT_SHOWN * len(ink), CUT_DOTS)) if cut else SHOWN * len(ink)        # noqa: E731
     for p, c in part.items():
         by.setdefault(c, set()).add(p)
     x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
@@ -2357,7 +2364,7 @@ def _game_edges(part, pics):
                 continue
             ends = np.array([q for q in ink if (q[0] - 1, q[1]) not in ink or (q[0] + 1, q[1]) not in ink])
             for c, has in by.items():
-                if len(has) < SHOWN * len(ink):
+                if len(has) < least(ink):
                     continue
                 by_x, by_y = ((sides[c][:, None, k] - ends[None, :, k]).ravel() - (ax, ay)[k] for k in (0, 1))
                 ok = (by_x >= 0) & (by_x < nx) & (by_y >= 0) & (by_y < ny)
@@ -2365,13 +2372,18 @@ def _game_edges(part, pics):
                 for k in np.argsort(-votes, kind='stable')[:3]:
                     dx, dy = int(k) % nx + ax, int(k) // nx + ay
                     at = {(x + dx, y + dy) for x, y in ink}
-                    if len(at & has) >= SHOWN * len(at) and at <= part.keys():
+                    n = len(at & has)
+                    if n >= SHOWN * len(at) and at <= part.keys() or cut and n >= least(ink) and all(
+                            p in has or p not in part or p in front for p in at):
                         out |= {(x + dx, y + dy) for x, y in own} - at
+                        if seen is not None:
+                            seen |= at | {(x + dx, y + dy) for x, y in own}
                         break
     return out & part.keys()
 
 
 SHOWN = 0.7                  # of a picture's ink that must show for its mask's dots to be known as the game's own
+CUT_SHOWN, CUT_DOTS = 0.5, 40    # behind scenery: this part of it is enough when so many dots show, each in its place and in one colour
 
 
 CUT_LEAST = 1 / 3            # of a picture's ink that must lie inside the clip window for a cut figure to be known by it
@@ -4966,6 +4978,23 @@ def _corner_cases(want):
     top_ = {p_: c_ for p_, c_ in lay_.items() if p_[1] < sorted(q_[1] for q_ in lay_)[len(lay_) // 2]}           # half the drawing on sprites of its own
     got = [_edges_in(lay_, top_, q_, ring_ & top_.keys()) & ring_ for q_ in (pics_, [])]
     want(got == [ring_ & top_.keys(), set()] and not _game_edges(top_, pics_), 'the edge dots of half a drawing: %r' % [len(g_) for g_ in got])
+    # behind scenery: strips of the figure show between bars that hide it; the picture is known by them. Too much hidden, or other dots beside it: not
+    bars_ = [Layer({p_: c_ for p_, c_ in lay_.items() if p_[1] % 8 >= n_}) for n_ in (1, 5)]
+    ring3_ = [ring_ & b_.keys() for b_ in bars_]
+    got = [set().union(*(_edges_in(b_, {p_: b_[p_] for p_ in q_}, pics_, r_) for q_ in _parts(b_))) & r_ for b_, r_ in zip(bars_, ring3_)]
+    want(got == [ring3_[0], set()] and ring3_[0] and ring3_[1], 'the edge dots of a figure behind bars: %r of %r' % ([len(g_) for g_ in got], [len(r_) for r_ in ring3_]))
+    # a second picture, blue, lies over 4 of 10 dots of the first: the first is known only while the second is a picture of the game too
+    disc_ = {(x_, y_) for x_ in range(20) for y_ in range(20)}
+    rim_ = {(x_, y_) for x_ in range(-1, 21) for y_ in range(-1, 21)} - disc_
+    over_ = {(x_, y_) for x_ in range(12, 26) for y_ in range(4, 24)}
+    pile_ = Layer({**dict.fromkeys(rim_, (0, 0, 0)), **dict.fromkeys(disc_, (205, 0, 0)), **dict.fromkeys(over_, (0, 0, 205))})
+    two_ = [('back', 0, 0, disc_, disc_ | rim_, True), ('front', 0, 0, over_, over_, True)]
+    got = [_edges_in(pile_, dict(pile_), q_, {(-1, -1)}) & rim_ for q_ in (two_, two_[:1])]
+    want(got == [rim_, set()], 'the edge dots of a figure behind another: %r of %d' % ([len(g_) for g_ in got], len(rim_)))
+    odd_ = next(p_ for p_ in sorted(body_) if p_ in bars_[0])                 # one dot of the drawing in another colour: another figure, not known
+    wrong_ = Layer({**bars_[0], odd_: (0, 0, 0)})
+    got = _game_edges(wrong_, pics_, cut=True)
+    want(not got and _game_edges(bars_[0], pics_, cut=True), 'a figure behind bars with a wrong dot is taken for the picture: %d' % len(got))
 
 
 def _look_window_cases(want):

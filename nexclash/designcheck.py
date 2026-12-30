@@ -1251,6 +1251,7 @@ def _hooks_check(folder, design, rec):
     told_ = dict(named, hidden={}, changes={'0x8120': 'the other routine'})
     _wanted(bad, 'hooks, a change only described', _ask(folder, told_, two, 'hooks'), True)
     _wanted(bad, 'hooks, a change said to be work', _ask(folder, dict(told_, changes={'0x8120': {'work': 'sprites off'}}), two, 'hooks'), False, 'changes 0x8120')
+    _wanted(bad, 'hooks, "readers" with the answer that the dots stay', _ask(folder, dict(told_, readers={'kept': 'no hook changes a screen write'}), two, 'hooks'), True)
     left = dict(base, hooks=design['hooks'] + [0x8200])
     _wanted(bad, 'hooks, a draw left out with no times', _ask(folder, left, rec, 'hooks'), None, '"pace": {"0x8200": {"2x16": ')
     _wanted(bad, 'hooks, the times given', _ask(folder, dict(left, pace={'0x8200': {'2x16': 1}}), rec, 'hooks'), True)
