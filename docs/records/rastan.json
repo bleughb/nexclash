@@ -1,0 +1,206 @@
+{
+ "name": "rastan",
+ "game": "Rastan (48K)",
+ "doc": "rastan.md",
+ "engine": "rastan",
+ "reference": "rastan",
+ "inputs": {
+  "snapshot": {
+   "name": "rastan.z80",
+   "md5": "dd3203d719849b74552729e68edf65b0",
+   "path": "rastan/rastan.z80",
+   "note": "the state after the tape's main program, before the first part: tap2sna.py -c machine=48 --start 48360 on the TOSEC .tzx, then python -m nexclash.rastan --start"
+  },
+  "recordings": [
+   {
+    "name": "rastan01.rzx",
+    "md5": "08d4ceb1e4c9eb44ae6140c8e9839d93",
+    "path": "rastan/rastan01.rzx",
+    "role": "verify: part A"
+   },
+   {
+    "name": "rastan02.rzx",
+    "md5": "5937b89834bc46e09161ef40a70d76d1",
+    "path": "rastan/rastan02.rzx",
+    "role": "verify: part B"
+   },
+   {
+    "name": "rastan03.rzx",
+    "md5": "f6669f47ae7d8e9587fd3735ab5abda4",
+    "path": "rastan/rastan03.rzx",
+    "role": "verify: part C"
+   },
+   {
+    "name": "rastan04.rzx",
+    "md5": "2c6ec7b3c3fd1d53ae8e1a9ab076e9b5",
+    "path": "rastan/rastan04.rzx",
+    "role": "verify: part D"
+   },
+   {
+    "name": "rastan05.rzx",
+    "md5": "62aaf38191ee5f70f4f5aae3b0ba6b76",
+    "path": "rastan/rastan05.rzx",
+    "role": "verify: part E"
+   },
+   {
+    "name": "rastan06.rzx",
+    "md5": "749d7f8a48c5a5145181afa1f7718caf",
+    "path": "rastan/rastan06.rzx",
+    "role": "verify: part F"
+   },
+   {
+    "name": "rastan07.rzx",
+    "md5": "e5376b3dec28ac708400f8fb1d1b4d76",
+    "path": "rastan/rastan07.rzx",
+    "role": "verify: part G"
+   },
+   {
+    "name": "rastan08.rzx",
+    "md5": "ae1ea04fce2171203c5aacbaef7c2259",
+    "path": "rastan/rastan08.rzx",
+    "role": "verify: part H"
+   },
+   {
+    "name": "rastan09.rzx",
+    "md5": "69419f3a5da5bb0f6fa1369dda90a9b0",
+    "path": "rastan/rastan09.rzx",
+    "role": "verify: part I"
+   },
+   {
+    "name": "rastan10.rzx",
+    "md5": "f9f9907f7ed6886e5c6c793c0eafe50b",
+    "path": "rastan/rastan10.rzx",
+    "role": "verify: part J"
+   },
+   {
+    "name": "rastan11.rzx",
+    "md5": "adac39923692d7b97578e5cc130ad5a5",
+    "path": "rastan/rastan11.rzx",
+    "role": "verify: part K"
+   },
+   {
+    "name": "rastan12.rzx",
+    "md5": "78c67905f09279644e116df49b5e0b2d",
+    "path": "rastan/rastan12.rzx",
+    "role": "verify: part L"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "TOSEC",
+    "files": [
+     {
+      "name": "Rastan Saga (1988)(Imagine).tzx",
+      "path": "rastan/Rastan Saga (1988)(Imagine).tzx",
+      "md5": "ebf9a1a98d77c37113cf9e22128f1fc7"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "rastan"
+ ],
+ "own_modules": [
+  "rastan"
+ ],
+ "data": [
+  "asm/rastan_hooks.asm",
+  "docs/profiles/rastan.json",
+  "docs/sites/rastan.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rastan01.rzx",
+   "rastan02.rzx",
+   "rastan03.rzx",
+   "rastan04.rzx",
+   "rastan05.rzx",
+   "rastan06.rzx",
+   "rastan07.rzx",
+   "rastan08.rzx",
+   "rastan09.rzx",
+   "rastan10.rzx",
+   "rastan11.rzx",
+   "rastan12.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every update of the twelve recordings as the original and as built, from the recorded state on to the next update: registers, all memory, the screen against the original without its figures, every sprite dot worked out from the original's records and pictures, the end of play after each; the time of both; figures anywhere, no room for sprites, interrupts anywhere, the twelve parts, the next game after GAME OVER and after a part, the controls; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rastan.nex",
+   "md5": "eba56a8183bb23d8b45748fc4749023f"
+  },
+  "sprites": {
+   "file": "rastan_sprites.nex",
+   "md5": "4e60c526715e1bdc42c2926f145091d4"
+  },
+  "colours_original": {
+   "file": "rastan_original_colours.nex",
+   "md5": "d1f48092cdb48333246dce8090c8b88a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rastan (48K)",
+  "engine_col": "rastan (rastan.md)",
+  "build": "rastan_sprites.nex (the hero, his weapon, enemies and shots in colours of their own; all twelve parts in memory; the original's own pace)",
+  "software": "Verified against the recordings",
+  "hardware": "Not tested.",
+  "next": "The hardware checklist."
+ },
+ "checks": [
+  "asm2profile:rastan"
+ ],
+ "techniques": [
+  {
+   "application": "rastan.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the time of the original's composition and copy waited out",
+   "phases": []
+  },
+  {
+   "application": "rastan.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rastan.md#pacing-measurement"
+   ],
+   "coverage": "3,142 updates in an emulator, every update of the recordings on the simulator",
+   "result": "+0.3 % updates in the same time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rastan.md#dependency-investigation"
+   ],
+   "coverage": "every update of the recordings",
+   "result": "nothing reads the composer's copies but the composer and the copier"
+  },
+  "decision": "figures as sprites made in play from the game's own pictures; the original's pace",
+  "next_experiment": "the hardware checklist on a real Next"
+ }
+}

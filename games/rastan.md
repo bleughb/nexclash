@@ -1,0 +1,115 @@
+# Rastan (Imagine, 1988, 48K) - engine: rastan
+
+The game loads its six rounds in twelve parts from the tape while it is played, and draws every figure as black lines on whatever colour the scenery has: the hero is hard to
+find on a wall. The build holds all twelve parts and draws the hero, his weapon, the enemies, shots and things to pick up as hardware sprites, each kind in one colour with a thin
+black outline. Everything else is the game's own, its pace too.
+
+Techniques: `patch.pace-limiter`, `patch.restore-speed`
+
+## New features
+- New feature: All twelve parts in memory, no tape prompts
+- New feature: The hero and each kind of enemy in a colour of their own
+- New feature: A pad works from the title on, its second button jumps
+
+## Next session
+Stage: built and verified against the twelve recordings; the patch packed. Inputs: rastan.z80 (the state after the tape's main program), the tape, rastan01.rzx to rastan12.rzx (one part each).
+Start with: the hardware checklist below, on a real Next. Ideas for later rounds are under "Approved defaults".
+
+## Snapshot and start (0b)
+- The state after the tape's main program: `tap2sna.py -c machine=48 --start 48360` on the TOSEC .tzx (MD5 ebf9a1a98d77c37113cf9e22128f1fc7), then `python -m nexclash.rastan --start`: PC 0xBCE8 (DI / LD SP,0 / sets up IM 2), interrupts off,
+  border 0. The game then loads part A itself, so the state is taken before any part is in memory.
+- Tail: 0x6500, in 423 bytes (0x64B7-0x665D) no recording touches; the set-up clears them.
+- NEXLOAD writes over 0x5B00-0x5BFF, where the game keeps variables: the build puts it back (`keep_printer_buffer`). Both boots checked.
+
+## The twelve parts
+- observed: 0xC10B loads the part whose letter is in (0x5B2D): a short block with the letter, then 13,568 bytes to 0xC300-0xF7FF, no packing. It prints SEARCHING, LOADING and STOP THE TAPE and waits for a key; before part A it also asks for the tape to be
+  rewound (0xBF3F). Its only call is at 0xBF4B.
+- observed: the game's own loader, fed with the tape's signal on the simulator, puts exactly the tape blocks' bytes there, all twelve.
+- Built: banks 16 to 27 hold a part each, from the bank's first byte on, so the patch takes them whole from the player's tape. 0xC10B maps two pages at 0 and copies; no text, no key. 0xBF3D goes past the rewind text always.
+- In a part three places are changed after the copy: the word the loader sets too (0xF498), and the tune's two looks at the keys (0xF464, 0xF4C1), which then see a pad's button.
+- The original's rule after GAME OVER is kept: four times the game goes on in the same part, then it starts with part A, by itself.
+
+## Suitability and coverage (stage 0)
+- Moving figures: yes. One composer (0xA4EB) draws 13 figures, another (0xA264) 8 small objects, into copies of the cells they stand on.
+- Decision: suitable.
+
+## Observations (basis; scope: the twelve recordings, 97,755 frames, 22,215 updates)
+- observed: the view is a list of 32 by 16 pointers to cells (0xF800, 8 bytes and a colour each), a ring that starts at (0x5B36). Order of an update: small objects, ropes (0xBB57), figures (0xA4EB), copy to the screen (0xABCC), the
+  list put back (0xA83E, 0xBCBB, 0xA241). The figures are the last writer before the copy, so no rope, water or portcullis is ever in front of one. Among figures a later slot covers an earlier one: enemies cover the hero.
+- observed: 170 different pictures, 1 to 8 cells wide and high, a mask and a picture byte alternating; a second set for the half cell. Each has a rim of paper one dot wide where it meets the background. The types 0x06, 0x0A, 0x10, 0x11 and four pictures
+  (0x93B6, 0x95F6, 0x9636, 0x96B6) are nearly all ink.
+- observed: at most 12 figures and 6 small objects an update, 52 sprites with their empty and hidden tiles counted; median 12.
+- observed: an update takes 3 to 8 frames, mostly 4.
+- observed: the game reads the ROM below 0x0600 (0xB20A: looking for a rope with a wrong mask) and R for chance in ten places and in the code of some parts.
+- observed: the interrupt routine (0xC0E5) clicks the beeper by a loop of its own length.
+
+## Patch plan (STANDARD 4-5)
+- Routine 0xA680: a figure is clipped and placed, every field the collision test reads is set, its composition starts. Hooked: noted instead, unless there is no room.
+- Routine 0xA2E6: the same for a small object. Its place in the list keeps its cell, and the record gets that cell, so the game's own restoring changes nothing.
+- Routine 0xABCC: screen copier. Evidence: 0xA1E1 calls it once an update. The sprites are made before it, it runs at 28 MHz, the sprites go on with it.
+- Chosen: the hooks make the patterns from the game's own pictures in play. patch.pace-limiter, patch.restore-speed.
+- The hooks' page (24) is at 0x2000 throughout, Sinclair's ROM below it. Pages 32 to 55: the parts.
+- See-through effect: none in the original: the masks clear the background inside a figure.
+- Player colour: chosen ink 2, bright 1 and green 4 of 7 (skin): no landscape colour is nearer than 44 (Lab), no enemy's colour nearer than 47. The weapon light blue.
+- Player figure: not told: the first two of 13 records are the hero, the third his weapon.
+- Figure outline: black, one dot: the rim of paper every picture has. No dot is added round a figure but for small objects.
+- Clean scenery: not needed: the scenery has one ink and one paper a cell and no figure writes a colour cell.
+- Figure mask: none.
+- Blitter evaluation: not used because the hooks have tens of thousands of T to spare in every update at 28 MHz without it, and need no second path for older cores.
+
+## Approved defaults
+- Pace: the original's. Colours: on, with the original's drawing, untouched, as the other choice of the menu's line.
+- Controls: the game's keys and its three modes; a pad (port 0x1F) always works beside them, from the title on: button 1 starts and strikes, button 2 jumps. G and H together are not a step down, so the menu in play opens.
+- Colours: hero orange skin, weapon light blue, beast brown, four-armed skeleton light green, soldier blue, bat violet, wizard green, horned fighter pink, snake dark green, lizard man lime, shield skeleton lilac, bosses indigo, things to pick up hot pink,
+  bursts and enemy shots crimson, the hero's shots light blue.
+- The menu between the parts stays: it is the game's own, and the controls can be changed there.
+- Later, not built: the arcade's colours; painted figures; an "Enhanced speed" (the hooks wait most of the time the original draws).
+
+## Pacing measurement
+- Pace pass: 0xA1ED
+- Pace keys: K:4
+- OverSpec, three parts, three starts each, 1,500 frames without a key: 3,152 updates in the build, 3,142 in the original: +0.3 %.
+- What the original takes to compose a figure was measured by its size in cells and is exact on the simulator: 471 T and 153 a row and 745 a cell, turned pictures 570, 199 and 1,041, half-cell pictures 44 more; the copy 157,558 T. A 48K's waits for
+  memory add 1.3 % of an update, counted in.
+- The picture of an update goes on at the start of the time the original takes to copy it, all at once; the original needs two frames for it.
+
+## Dependency investigation
+- After every update, run on to the same place of the next one, all memory and every register but R are the original's. Left different on purpose, each written before it is read: the composer's copies (0x5D58-0x66E5), its notes of them, the pointers small
+  objects save, DE' after the last copy (set to random values in the check).
+- Nothing but the composer and the copier reads the copies; the collision test works with the records.
+- 0x5B00 to 0x7FFF: only the start-up code's 168 bytes, cleared. 0x8000 to 0xFFFF: no byte is taken from the game.
+
+## Results
+RESULTS
+
+## Hardware checklist
+Build: the patch from the NexClash menu.
+1. The hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
+2. The pace, the clicks and the tune as in the original.
+3. A part's end: the next part without a word about the tape; the same after GAME OVER.
+4. Enhanced colours off: black figures as in the original.
+5. G+H in play, each line on and off; the game goes on where it was.
+6. A pad from the title on: start, all directions, strike, jump with the second button.
+
+## Lessons
+- [local: at the design; no cost] worked: every picture of this game has a paper rim of its own, so a black outline needs no added dots. Look at the masks first.
+- [local: at the first check of the logic after an update; cost 2 runs] failed: the code that comes with a part reads R too. Look for LD A,R in every loaded part, not only in the main program.
+- [local: at the unit test of the next game; cost 1 run] failed: a tune that ends with any key hangs a player with a pad. Follow each wait to its key read, also in loaded code.
+- [local: the time of the original's drawing was exact on the simulator and 1.5 % short in the emulator] failed: a 48K's memory waits belong to the original's time. Measure with contention.
+
+## Friction
+- reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
+- retries: [none: no counted run was lost]
+- environment: [none: nothing beyond the usual setup]
+- hand-rolled: [none: probes only]
+- scratch: [none: probes dropped]
+
+## Technique use
+- patch.pace-limiter: used
+- patch.restore-speed: used
+
+## Lesson use
+- [none: no shared lesson changed the design]
+
+## Stage log
+- 2026-12-29: engine, checks, patch.
