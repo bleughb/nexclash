@@ -541,9 +541,9 @@ class Machines:
         m[SCRATCH:SCRATCH + 3] = om[SCRATCH:SCRATCH + 3]
         if m[SCREEN:] != om[SCREEN:]:
             f.append('memory: %s' % ' '.join('%04X' % a for a in range(SCREEN, 65536) if m[a] != om[a])[:50])
-        told = self.told(pc, ro[T] - to)
-        self.t[NAMES[pc]] += int(t - told / (1, 2, 4, 8)[speed])
-        return f, t - told / (1, 2, 4, 8)[speed], om
+        told = self.told(pc, ro[T] - to)            # at another speed too: the hooks work at 28 MHz at the most, so what holds is that a game set faster is never slower than before
+        self.t[NAMES[pc]] += int(t - told)
+        return f, t - told, om
 
     def unread(self, ro, rb, om, diff):
         """The registers in diff are written before they are read: the original goes on with either, and they meet"""
@@ -686,6 +686,8 @@ class Check:
             self.w.text = False
         if pc in self.two.events:
             self.event(pc, m, R)
+        if pc == PLOT and not self.patch.figures:   # whether the build has a hook there or not
+            self.ink(bytes(m), list(R))
         self.wanted(pc, m, R)
         if pc in LOOKS:
             self.pending = pc
@@ -699,8 +701,6 @@ class Check:
         for q in faults:
             self.fail('%s: %s' % (NAMES[pc], q))
         self.until = (word(mem, R[SP]), (R[SP] + 2) & 0xFFFF) if END[pc] == RET else (pc + END[pc], None)
-        if pc == PLOT:
-            self.ink(mem, list(R))
 
     def wanted(self, pc, m, R):
         w = self.w
@@ -1010,7 +1010,7 @@ class Check:
                 c['of 1000 dots in their own colour, figure %d (report)' % t] = 1000 * self.own_colour[t] // n
                 if self.own_colour[t] * 2 < n:
                     self.fail('a figure is not in its colour', '%d: %d of %d dots' % (t, self.own_colour[t], n))
-        if worst > 0.03 or best < -0.03:
+        if worst > 0.03 or best < -0.03 and not self.speed:
             self.fail('the pace is another', '%.3f to %.3f' % (best, worst))
 
 

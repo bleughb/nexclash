@@ -75,13 +75,27 @@
  "outputs": {
   "plain": {
    "file": "barbarian_the_ultimate_warrior.nex",
-   "md5": "e69a04003e65ea7aca5be9baee6a7eb2"
+   "md5": "65b1bc8e4f63f183ad601831f44deae8"
   },
   "sprites": {
    "file": "barbarian_the_ultimate_warrior_sprites.nex",
-   "md5": "bec789df7542c322307f9f374da434d5"
+   "md5": "241a06fa6bb81175add8172afcd7fd42"
   }
  },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0601",
+   "to": "0x061A",
+   "why": "the computer's fighter looks up its answer behind the end of a table (0x9528) and so reads ROM bytes; they have to be Sinclair's. The build brings them: its own copy of the 48K ROM is at slot 0 for the whole game (page 46). Its own start code puts the page there behind the start-up tail's jump, and that jump is where this check looks, so it sees the Next's ROM. The engine's check compares every ROM byte the game reads, as it is read, with the page in place (barbarian_check.on_read), over the whole recording and in the scenes; the Next's own ROM there is one of its planted faults"
+  },
+  {
+   "image": 1,
+   "from": "0x0804",
+   "to": "0x0818",
+   "why": "as the first range"
+  }
+ ],
  "repro": [],
  "status": {
   "title": "Barbarian: The Ultimate Warrior",
@@ -89,7 +103,7 @@
   "build": "barbarian_the_ultimate_warrior_sprites.nex (clash fix at the original's pace); with the paintings and the tunes at hand also _enhanced, _painted, _music and the .nxb",
   "software": "replay of 1 recording (see the verify)",
   "hardware": "none",
-  "next": "owner play of the build; recordings of later arenas, the sorcerer and menus"
+  "next": "owner's play of the package on a real Next (the notes' hardware checklist); the \"2 Players\" tape"
  },
  "checks": [
   "asm2profile:barbarian_the_ultimate_warrior"
@@ -154,16 +168,16 @@
    "result": "no logic reads figure pixels; R is read once as a random source and not preserved"
   },
   "decision": "two-plane scratch redirect of the one plotter; figures as sprites from the copier's entry; one colour a figure type",
-  "next_experiment": "JNext pace meter on the build: penalty within 5 % in a fight"
+  "next_experiment": "owner's play on a real Next"
  },
  "results": [
   {
    "application": "barbarian_the_ultimate_warrior.redirect",
    "check": "replay IDENTICAL",
-   "scope": "the one recording",
+   "scope": "the one recording, and scenes no recording has",
    "evidence": "games/barbarian_the_ultimate_warrior.md",
    "status": "pass",
-   "build": "bec789df"
+   "build": "241a06fa"
   }
  ],
  "verified": {

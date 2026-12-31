@@ -173,8 +173,8 @@ class Machines(bc.Machines):
 class Heard:
     """What the second chip is to have: the tune the original's steps ask for, a step each hundredth of a second"""
 
-    def __init__(self, music, c, fail):
-        self.music, self.c, self.fail = music, c, fail
+    def __init__(self, music, c, fail, clock=True):
+        self.music, self.c, self.fail, self.clock = music, c, fail, clock           # clock: the game runs at 3.5 MHz, as the replay counts its time
         self.tune, self.at, self.hold, self.seen, self.fresh, self.late = None, 0, False, 0, True, collections.Counter()
         self.sum = self.n = 0
         self.last = None
@@ -211,7 +211,7 @@ class Heard:
         self.n += 1
         self.late[int(late // 5) * 5] += 1
         self.c['latest step, ms (report)'] = max(self.c['latest step, ms (report)'], round(late))
-        if self.tune == bm.FIGHT and late > LATE:
+        if self.tune == bm.FIGHT and late > LATE and self.clock:
             self.fail('a step is too late', '%.0f ms' % late)
         self.at, self.seen, self.fresh = self.at + k, asked, False
 
@@ -222,7 +222,7 @@ class MusicCheck(bc.Check):
     def __init__(self, patch, *a, **k):
         self.heard, self.effect_late = None, 0
         bc.Check.__init__(self, patch, *a, **k)
-        self.heard = Heard(patch.music, self.c, self.fail)
+        self.heard = Heard(patch.music, self.c, self.fail, not self.speed)
         self.watch |= {DELAY, LOOP, PAUSE, PAGE_FIRST}
 
     def on_sim(self, sim):
@@ -246,7 +246,7 @@ class MusicCheck(bc.Check):
         if pc == DELAY:
             more = abs(self.extra - extra)
             self.c['a delay is another by, T at most (report)'] = max(self.c['a delay is another by, T at most (report)'], round(more))
-            if more > 8000:                         # not-address: T: two milliseconds of a delay's hundred
+            if more > 8000 and not self.speed:      # not-address: T: two milliseconds of a delay's hundred
                 self.fail('a delay is not as long as it was', '%d T' % (self.extra - extra))
         if pc == KEY and self.heard.hold:           # the pause waits for a key: no time that the game has less of
             self.extra = extra

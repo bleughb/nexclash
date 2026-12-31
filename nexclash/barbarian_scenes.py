@@ -281,11 +281,12 @@ def _tune(p):
     p.more = {**p.more, 11: bytes(b)}
 
 
-ANY = 'any move'
+ANY, FAST = 'any move', 'any move, the game at 14 MHz'
 FAULTS = {                                          # name: (build, what finds it, the fault)
     'the clash fix does not wait for the original\'s time': ('fix', ANY, P('low', 0xCD, '47', 'c9')),         # not-address: hlib_pace_wait
     'the plotter\'s hook leaves 28 MHz': ('fix', ANY, P('page', 'neg_spd', 'f53a203ded9207', 'f53a203d000000')),
     'the copier\'s hook leaves 28 MHz': ('fix', ANY, P('page', 'neg_spc', 'f53a203ded9207', 'f53a203d000000')),
+    'a hook gives back 3.5 MHz, not the speed it found': ('fix', FAST, P('page', 'neg_spc', 'f53a203ded9207', 'f53e0000ed9207')),
     'the sprites a line low': ('fix', ANY, P('page', 'neg_y', 'c620', 'c621')),
     'the sprites eight dots to the right': ('fix', ANY, P('page', 'neg_x', '112000', '112800')),
     'a scratch plane shifted': ('fix', ANY, P('page', 'neg_h0', '7cd63e', '7cd63d')),
@@ -337,7 +338,8 @@ def caught(name):
     if scene == 'recording':
         ex = bc.play(bc.Check(patch, snap, bp.folder(), card), rzx=HAVE['rzx'], stop=PART)[1]
         return ex and str(ex[0][1:])
-    ex = play(patch, snap, HAVE['z80'], scene, card, bp.folder(), most=1, seed=3, frames=900 if scene == ANY else None)[1]       # not-address: frames
+    fast, scene = scene == FAST, ANY if scene == FAST else scene
+    ex = play(patch, snap, HAVE['z80'], scene, card, bp.folder(), most=1, seed=3, speed=2 * fast, frames=900 if scene == ANY else None)[1]       # not-address: frames
     return ex and str(ex[0][1:])
 
 
