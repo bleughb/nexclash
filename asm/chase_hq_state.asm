@@ -1,5 +1,12 @@
+NEAR    EQU 24                                  ; not-address: so near before the camera at the least: 256ths of a segment
 ; ---- the numbers of an update, read where the game has them: S1; the update before becomes S0
-d_state: call rest
+d_state: ld hl,FAST_ALL - COPY
+        call cap
+        call mus_game
+        ld a,(g_paint)
+        or a
+        jp z,pass                               ; the game's own picture: it comes when the original's would
+.paint: call rest
         call game_slots
         ld a,(s_reset)
         or a
@@ -237,7 +244,23 @@ read:   ld hl,(G_FRAC)
         ld l,a
         jr z,.c1
         dec h
-.c1:    ld a,l
+.c1:    ld a,(ix+1)                             ; in the first row the game shows a car wherever it is: beside the player's, too
+        dec a
+        jr nz,.c3
+        push de
+        ld de,(s1_p)
+        push hl
+        or a
+        sbc hl,de
+        ld bc,-NEAR
+        add hl,bc
+        bit 7,h
+        pop hl
+        jr z,.c4
+        ld hl,NEAR
+        add hl,de
+.c4:    pop de
+.c3:    ld a,l
         ld (de),a
         inc e
         ld a,h
@@ -275,7 +298,8 @@ read:   ld hl,(G_FRAC)
         ld bc,20
         add ix,bc
         pop bc
-        djnz .c
+        dec b
+        jp nz,.c
         ld a,(G_TURBOS)                         ; the turbos, and their wheels, that turn while one burns
         ld (s1_turbo),a
         ld a,(G_BURN)

@@ -2,9 +2,14 @@
 ; nexclash/chase_hq_art.py has the same page numbers and offsets.
 PG_READ EQU 16          ; not-address: the pack's reader, slot 7
 PG_HOOK EQU 16          ; not-address: once the pack is read: the hooks' page in place of the alternate ROM's, with the noise that is to be played
-NZ_BUF  EQU 0x2800      ; not-address: there: to 0x3FFF
+NZ_BUF  EQU 0xC800      ; not-address: there: to its end, at slot 6 while it is made
+NZ_DMA  EQU 0x2800      ; not-address: and at slot 1, where the DMA reads
+PG_SPK  EQU 44          ; not-address: Arcade speech's code, slot 7, and the noises instead of PG_HOOK
+PG_SAY  EQU 172         ; not-address: the phrases, to 219 at the most
 D_AY    EQU 0x80        ; not-address: the numbers of the two doors that are not the loop's
 D_NOISE EQU 0x81        ; not-address
+D_SAY   EQU 0x82        ; not-address
+D_PAUSE EQU 0x83        ; not-address
 D_SCR   EQU 0x90        ; not-address: the pages' doors
 PG_WORK EQU 17          ; not-address: numbers and lists, slot 0
 PG_CODE EQU 18          ; not-address: two: the drawing code, slots 2 and 3
@@ -16,15 +21,20 @@ PG_SIZE EQU 33          ; not-address: the things' sizes, slot 4
 PG_LIST EQU 34          ; not-address: two: lists of tiles and ladders, slots 5 and 6
 PG_MAP  EQU 36          ; not-address: where a tile's pattern is, slot 7
 PG_CLIP EQU 37          ; not-address: patterns cut off by a hill, slot 6
-PG_SKY  EQU 38          ; not-address: five times three: the skies
-PG_PAL  EQU 53          ; not-address
-PG_PANEL EQU 54         ; not-address: two: the panel as painted
-PG_LIGHT EQU 56         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
-PG_FACE EQU 57          ; not-address: the portraits, 32 x 40 each
-PG_NOISE EQU 58         ; not-address: the noises that are always the same, made once at the start
-PG_GATE EQU 60          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
-PG_TILE EQU 70          ; not-address: the tiles, 64 a page
-PG_SCR  EQU 139         ; not-address: the pages' code, slot 7
+PG_SKY  EQU 48          ; not-address: five times three: the skies
+PG_PAL  EQU 38          ; not-address
+PG_PANEL EQU 40         ; not-address: two: the panel as painted
+PG_LIGHT EQU 39         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
+PG_FACE EQU 42          ; not-address: the portraits, 32 x 40 each
+PG_NOISE EQU 43         ; not-address: the noises that are always the same, made once at the start
+PG_GATE EQU 64          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
+PG_TILE EQU 74          ; not-address: the tiles, 64 a page
+PG_SCR  EQU 45         ; not-address: the pages' code, slot 7
+PG_MUSIC EQU 23         ; not-address: the tunes, packed, until the start-up's end
+PG_TUNE1 EQU 64         ; not-address: ten: their frames, where there is 1 MB: no painting then,
+PG_TUNE2 EQU 162        ; not-address: and where there are 2
+PG_PLAY EQU 46          ; not-address: two that nothing here touches, also with 1 MB: the menu in play
+PG_LAST EQU 223         ; not-address: the last one of 2 MB
 PG_PIC  EQU 140         ; not-address: five times four: the pages, 256 columns of 128 dots each
 PICPAL  EQU 0x9800      ; not-address: PG_PAL at slot 4: their colours, 128 each
 PG_TEXT EQU 160         ; not-address: two: patterns of two letters each, 120 at most
@@ -77,6 +87,7 @@ G_ARROW EQU 0xA227
 G_LIGHT EQU 0xA228
 G_HUNT  EQU 0xA22E
 G_ARM   EQU 0xA22F
+G_LATE  EQU 0xA229
 G_OVER  EQU 0xA230
 G_TEXT  EQU 0xA231
 G_LEVEL EQU 0xA232

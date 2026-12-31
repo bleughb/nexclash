@@ -546,7 +546,7 @@ page:   ld hl,s_page
         ld a,d
         cp 0xE0                                 ; not-address
         jr nz,.c
-        ret
+        jp poll                                 ; (a tune goes on)
 .black: call view_black
 .col:   ; its colours, Layer 2's from 128 on, and those of the game's inks
         nextreg 0x54,PG_PAL
@@ -647,6 +647,7 @@ rows_back: ld a,(s_rows)
         ld a,ixl
         nextreg 0x56,a
         inc ixl
+        call poll
         ld hl,0xA000 + R_ROAD                   ; not-address
         ld de,0xC000 + R_ROAD                   ; not-address
         ld b,32

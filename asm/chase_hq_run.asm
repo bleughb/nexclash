@@ -18,7 +18,7 @@ SLOW_   EQU -26                                 ; not-address
 FAST_   EQU -56                                 ; not-address
 PARTLEN EQU 9                                   ; not-address
 parts:  PART 1000,1000,SLOW_,0,d_loop
-        PART 8009,6547,FAST_,3,nothing
+        PART 8009,6547,FAST_,3,d_open
         PART 1000,1000,SLOW_,0,nothing
         PART 8014,6468,FAST_ - 23,3,d_long
         PART 8005,6611,FAST_,3,nothing
@@ -31,13 +31,16 @@ parts:  PART 1000,1000,SLOW_,0,d_loop
         PART 8195,6673,FAST_,3,nothing
         PART 0,0,COPY,3,d_state
         PART 1000,1000,SLOW_,0,d_wait
-        DUP 4
+        PART 8006,6560,FAST_,3,d_out            ; (a stage is loaded in a tenth of a second then: the tune waits only so long)
+        DUP 3
         PART 1000,1000,0,0,d_out
         EDUP
         PART 8006,6560,FAST_,3,d_demo           ; the game drives by itself
         PART 0,0,COPY,3,d_state
         PART 8006,6560,FAST_,3,d_demo           ; and the drive that is over
         PART 0,0,COPY,3,d_state
+        PART 8006,6560,FAST_,3,d_brief          ; the briefing
+        PART 0,0,COPY,3,d_mon
 
 ; A = the door. Slots 2 and 3 are this code's, 4 to 7 the game's, before and after
 tick:   ld (g_door),a
@@ -45,6 +48,10 @@ tick:   ld (g_door),a
         jp z,ay_go
         cp D_NOISE
         jp z,noise_go
+        cp D_SAY
+        jp z,say_go
+        cp D_PAUSE
+        jp z,pause_go
         cp D_SCR
         jp nc,scr_go
         call advance
@@ -231,6 +238,33 @@ due_now: xor a
         rla
         ld (t_due),hl
         ld (t_due + 2),a
+; the update begins, as far as Enhanced speed looks at it
+d_open: ld hl,t_due
+        ld de,t_open
+        ld bc,3
+        ldir
+        ret
+; Enhanced speed: an update takes no longer than HL 16ths of a line of the original's time. FAST_ALL: what the parts with the picture take where
+; there is little in it, as version 1.8 had it
+FAST_ALL EQU 21120                              ; not-address: 86 ms
+cap:    ld a,(g_fast)
+        or a
+        ret z
+        ld de,(t_open)
+        add hl,de
+        ld a,(t_open + 2)
+        adc a,0
+        ld b,a                                  ; B, HL = until then
+        ex de,hl
+        ld hl,(t_due)
+        or a
+        sbc hl,de
+        ld a,(t_due + 2)
+        sbc a,b
+        ret m
+        ld (t_due),de
+        ld a,b
+        ld (t_due + 2),a
         ret
 game_slots: nextreg 0x54,4
         nextreg 0x55,5
@@ -261,6 +295,9 @@ d_loop: xor a
         ld (s_reset),a
         ld hl,(t_now)
         call due_now
+        ld a,(g_paint)
+        or a
+        ret z
         call tables                             ; the road's tables are in the game's memory by now
         jp game_slots
 ; ---- the same for the two loops that the game has besides, each with two doors: in the second one the player's car is not there
@@ -278,7 +315,18 @@ d_demo: ld a,(g_door)
         jr d_loop.new
 ; ---- the game's pages, chase_hq_screens.asm: A = D_SCR + which
 scr_go: sub D_SCR
-scr:    nextreg 0x57,PG_SCR
+scr:    ld c,a
+        push bc
+        cp 3                                    ; the monitor
+        ld c,1
+        call z,say_ev
+        pop bc
+        call mus_scr
+        ld a,(g_paint)
+        or a
+        ld a,c
+        jr z,.e
+        nextreg 0x57,PG_SCR
         call scr_run
         ld b,a
         res 7,b
@@ -293,11 +341,33 @@ scr:    nextreg 0x57,PG_SCR
         call cells.go
         pop bc
         djnz .c
-.e:     ld a,14
+.e:     call poll
+        ld a,14
         ld (g_prev),a
         xor a
         ld (g_speed),a
         jp game_slots
+; ---- the briefing: a loop of its own, too
+d_brief: ld a,(g_prev)
+        cp 23
+        jr z,pass
+        cp 14
+        jr z,pass
+        ld hl,(t_now)
+        jp due_now
+d_mon:  ld a,3
+        call scr
+        ld a,3
+        ld (g_speed),a
+; until the original is here
+pass:   call poll
+        call clock
+        call due
+        or a
+        sbc hl,de
+        bit 7,h
+        jr nz,pass
+        ret
 ; ---- the game has done something by itself: when that took long, what follows is a new beginning
 d_long: ld hl,(t_now)
         ld de,(t_mark)
@@ -318,13 +388,20 @@ d_out:  ld a,(v_pack)                           ; the queue is empty: the packet
         ld (s_want),a
         ld (n_on),a
         call ay_all
+        ld a,(g_door)
+        cp 14
+        call nz,leave
         ld a,(s_page)
         ld hl,s_on
         or (hl)
         ret z
 
 ; ---- the end of an update: time for views, until the original is here, too
-d_wait: ld hl,(c_updates)
+d_wait: ld hl,FAST_ALL
+        call cap
+        call .on
+        jp d_open
+.on:    ld hl,(c_updates)
         inc hl
         ld (c_updates),hl
         ld hl,(t_now)
@@ -617,6 +694,8 @@ poll:   push af
         push de
         push hl
         call ay_poll
+        call mus_poll
+        call say_poll
         ld a,(n_on)
         or a
         call nz,noise_poll
@@ -922,202 +1001,3 @@ stage:  ld (s_stage),a
         ld hl,(s1_turn)
         jp sky_all
 
-; ---- once, at the end of the start-up, with the pack in memory: the clock runs, and the game gets its doors
-start:  ld hl,w_at0
-        ld de,w_at0 + 1
-        ld bc,0x01FF - w_at0
-        ld (hl),0
-        ldir
-        ld hl,0x0402                            ; behind the game's SP, that the start-up keeps there
-        ld de,0x0403
-        ld bc,0x1FFF - 0x0402
-        ld (hl),0
-        ldir
-        nextreg 0x57,PG_MAP
-        ld hl,0xE000                            ; not-address: slot 7
-        ld de,0xE001                            ; not-address
-        ld bc,0x1FFF
-        ld (hl),0xFF
-        ldir
-        call text_new
-        ld bc,0x183B                            ; the clock: 28 MHz / 16 / 114 = 228 T states of the original
-        ld a,0x07
-        out (c),a
-        ld a,114
-        out (c),a
-        inc b
-        ld a,0x57                               ; 256 of them
-        out (c),a
-        xor a
-        out (c),a
-        inc b
-        ld a,0x57                               ; and 256 of those
-        out (c),a
-        xor a
-        out (c),a
-        ; how long do reads wait at 28 MHz? 16384 turns of 13 T states, two reads each: 117 lines, or 135
-        call clock
-        push hl
-        ld bc,64
-.t:     djnz .t
-        dec c
-        jr nz,.t
-        call clock
-        pop de
-        or a
-        sbc hl,de
-        ld a,l
-        sub 117
-        jr nc,.t1
-        xor a
-.t1:    cp SLOWEST
-        jr c,.t2
-        ld a,SLOWEST
-.t2:    ld (g_waits),a
-        or a
-        jr z,.t4
-        ld ix,parts
-        ld c,DOORS
-.t3:    ld l,(ix+0)
-        ld h,(ix+1)
-        ld e,(ix+2)
-        ld d,(ix+3)
-        ld b,a
-.t5:    sbc hl,de
-        djnz .t5
-        ld (ix+0),l
-        ld (ix+1),h
-        ld de,PARTLEN
-        add ix,de
-        dec c
-        jr nz,.t3
-.t4:    call game_slots
-        ld a,14
-        ld (g_prev),a
-        ld a,(cfg_moves)
-        ld (g_moves),a
-        ld hl,SND_PAINTED
-        or a
-        jr z,.t6
-        ld a,3                                  ; the noises do not stop the game: its first part is as fast as the others
-        ld (parts + 6),a
-        ld hl,(parts + PARTLEN)
-        ld (parts),hl
-        ld hl,FAST_ - 63
-        ld (parts + 4),hl
-        ld hl,D_NOISE_AT
-        ld (0x8939),hl
-        ld a,0xC3
-        ld (0x8938),a
-        ld hl,SND_MOVES
-.t6:    ld (a_delay),hl
-        ld hl,D_AY_AT
-        ld (0x8097),hl
-        ld a,0xC3
-        ld (0x8096),a
-        call sound_start
-        ; how long is a frame? Eight of them, from line 192 to line 192
-        ld hl,311
-        ld (f_lines),hl
-        call .line
-        push hl
-        ld b,8
-.t7:    push bc
-        call .line
-        pop bc
-        djnz .t7
-        pop de
-        or a
-        sbc hl,de
-        ld a,l
-        and 7
-        swapnib
-        add a,a
-        ld (f_ppart),a
-        ld a,l
-        srl h
-        rra
-        srl h
-        rra
-        srl h
-        rra
-        ld l,a
-        ld (f_period),hl
-        ld (f_lines),hl                         ; near enough: a line takes 0.98 to 1.0 of the clock's
-        ld de,-SHOW_END
-        add hl,de
-        ld (f_show),hl
-        call game_slots
-        ; the doors: the game's CALLs
-        ld hl,sites
-        ld de,doors_at
-        ld b,DOORS
-.s:     ld a,(hl)
-        inc hl
-        push hl
-        ld h,(hl)
-        ld l,a
-        inc hl
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        pop hl
-        inc hl
-        push hl
-        ld hl,DOORLEN
-        add hl,de
-        ex de,hl
-        pop hl
-        djnz .s
-        ; the pages: a word for each CALL and the number of its door, and the menu's interrupt, which waits already
-        nextreg 0x56,15                         ; the end is a program of its own, still in bank 7
-        ld hl,P_END_AT
-        ld (0xC001),hl                          ; not-address: 0x5C00
-        ld hl,P_ENDF_AT
-        ld (0xC027),hl                          ; not-address: 0x5C26
-        call game_slots
-        ld hl,pages_at
-        ld b,(sites - pages_at) / 4
-.g:     ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld a,(hl)
-        inc hl
-        push hl
-        ld h,(hl)
-        ld l,a
-        ex de,hl
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        pop hl
-        inc hl
-        djnz .g
-        ld a,1
-        call stage                              ; colours for the panel
-        ld a,6                                  ; and the page that is there now
-        jp scr
-; the time when line 192 begins -> HL
-.line:  call beam
-        ld a,d
-        or a
-        jr z,.l1
-        jr .line
-.l1:    ld a,e
-        cp 60
-        jr c,.line                              ; not yet through with the last one
-.l2:    call beam
-        ld a,d
-        or a
-        jr nz,.l2
-        ld a,e
-        cp 60
-        jr nc,.l2
-        call clock
-        or a
-        sbc hl,de
-        ret
-pages_at: dw 0xC59F,P_TITLE_AT, 0xC0ED,P_NAMES_AT, 0xFBA3,P_KEYS_AT, 0xC60C,P_LOGO_AT, 0xF7C1,P_IRQ_AT, 0xBDBE,P_IRQ_AT, 0x85B8,P_MON_AT
-sites:  dw 0x8444,0x8447,0x8453,0x8456,0x8462,0x846B,0x8471,0x8477,0x8489,0x849B,0x84A1,0x84A4,0x84BC,0x84BF,0x8401,0x873C,0x8212,0x83FC
-        dw 0x8228,0x827F,0x8772,0x8799

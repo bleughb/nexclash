@@ -13,6 +13,7 @@
         INCLUDE "chase_hq_tables.asm"
         INCLUDE "chase_hq_run.asm"
         INCLUDE "chase_hq_sound.asm"
+        INCLUDE "chase_hq_music.asm"
         INCLUDE "chase_hq_state.asm"
         INCLUDE "chase_hq_cells.asm"
 code_end:
@@ -21,6 +22,9 @@ code_end:
         MMU 7,PG_SCR
         INCLUDE "chase_hq_screens.asm"
         SAVEBIN "chase_hq_painted_scr.bin", 0xE000, scr_end - 0xE000
+        MMU 7,PG_SPK
+        INCLUDE "chase_hq_speech.asm"
+        SAVEBIN "chase_hq_painted_say.bin", 0xE000, speech_end - 0xE000
         MMU 7,PG_READ
         INCLUDE "chase_hq_pack.asm"
         SAVEBIN "chase_hq_painted_pack.bin", 0xE000, pack_end - 0xE000

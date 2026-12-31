@@ -11,6 +11,13 @@ w_at    = w_at + 2
 name_   EQU w_at
 w_at    = w_at + size_
         ENDM
+; the menu's lines, in the order of cfg_painted and so on; START leaves them alone
+g_paint EQU 0x0008                              ; not-address
+g_moves EQU 0x0009                              ; not-address
+g_music EQU 0x000A                              ; not-address
+g_fast  EQU 0x000B                              ; not-address
+g_say   EQU 0x000C                              ; not-address
+p_tune  EQU 0x000D                              ; not-address: the tunes' first page
 w_at    = 0x0010                                ; not-address: slot 0's first bytes stay free
 w_at0   EQU w_at
 ; ---- two states of the game. Positions are 8.8 segments; the lists begin with S0's segment
@@ -126,7 +133,6 @@ S_LEN   EQU w_at - s0_p
         W_ f_period
         W_ f_show                               ; lines behind line 192: from then on a view has to wait
         W_ f_lines                              ; the lines of a frame
-        B_ g_moves                              ; Enhanced movement is on
 ; ---- what goes on
         B_ s_reset                              ; the loop begins anew: no state before this one
         B_ s_want                               ; views of the state still to be built
@@ -254,6 +260,44 @@ w_at    = (w_at + 7) & -8
         B_ t_used                               ; patterns made of letters
         B_ t_left
         B_ t_page
+        S_ t_open, 3                            ; the original's time when the update began (Enhanced speed)
+        W_ m_next                               ; the line of the clock of the tune's next frame
+        B_ m_ev                                 ; the tune for what the game is at
+        B_ m_want                               ; the one to begin with now
+        B_ m_cur                                ; the one that plays
+        W_ m_left                               ; its frames that are left: 0: it is over
+        B_ m_page                               ; the next one's page,
+        W_ m_at                                 ; and its place
+        B_ m_hit                                ; the tune is quiet for a noise
+        W_ m_until                              ; until then
+        ; ---- Arcade speech
+        B_ p_noise                              ; where the noises are made
+        W_ y_next                               ; the line of the clock when more samples are due
+        W_ y_p                                  ; the sample that went out then, its address,
+        W_ y_pt                                 ; and that line
+        W_ y_sf                                 ; written so far
+        W_ y_n
+        W_ y_quiet                              ; so many samples until the whole ring is silent
+        B_ y_id                                 ; the phrase that is on, + 1, 0: none
+        B_ y_q                                  ; the one that follows, + 1
+        B_ y_q2                                 ; and one after that
+        W_ y_gap                                ; silence between them
+        B_ y_page                               ; the next byte's page,
+        W_ y_at                                 ; and place at slot 6
+        W_ y_left
+        W_ y_step                               ; the step * 16; the last sample
+        W_ y_nl                                 ; the noise: samples left,
+        W_ y_na                                 ; the next one
+        W_ y_nf                                 ; and where it goes
+        B_ y_off                                ; the DMA waits
+        B_ e_mon
+        B_ e_burn
+        B_ e_hunt
+        B_ e_over
+        B_ e_late
+        B_ e_level
+        B_ e_turn
+        B_ e_was                                ; G_LATE, an update ago
         ASSERT w_at <= 0x1F00
 w_text  EQU 0x0200                              ; not-address: pairs of letters: x, row, which. The stack never comes that far down (it needs less than 100 bytes)
 NTEXT   EQU 64                                  ; not-address

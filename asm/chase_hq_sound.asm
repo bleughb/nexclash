@@ -4,9 +4,9 @@
 ; to the DAC; its random numbers, its memory and its clock go on as if it had made the noise itself.
 SND_PAINTED EQU 100                             ; not-address: lines
 SND_MOVES EQU 460                               ; not-address
+AY_BACK EQU 3                                   ; not-address: steps of volume, 3 dB each
+SAY_BACK EQU 3                                  ; not-address: the same, while somebody speaks
 AY_COST EQU 0                                   ; not-address: 16ths of a line: the original's own writes, less what the door takes
-D_AY_AT EQU doors_at + DOORS * DOORLEN
-D_NOISE_AT EQU D_AY_AT + DOORLEN
 SAMPLE  EQU 188                                 ; not-address: T states of the original a sample: 18.6 kHz
 
 ay_go:  call advance
@@ -93,30 +93,126 @@ ay_out: ld a,11                                 ; HL = the last of the twelve
 .r:     ld b,0xFF
         out (c),a
         ld b,0xBF
-        outd
+        ld e,(hl)
+        dec hl
+        bit 3,a
+        call nz,.soft
+        out (c),e
         dec a
         jp p,.r
         ret
+.soft:  cp 11                                   ; Atari ST music leads: the engine and the siren step back
+        ret z
+        ld d,a
+        ld a,(g_music)
+        or a
+        ld a,e
+        jr z,.s1
+        sub AY_BACK
+        jr nc,.s1
+        xor a
+.s1:    ld e,a
+        ld a,d
+; and while somebody speaks or something breaks the tune does, too. A = the AY's register, E = its volume
+duck:   ld d,a
+        ld a,(y_id)
+        or a
+        jr nz,.d2
+        ld a,(m_hit)
+        or a
+        jr z,.d1
+.d2:    ld a,e
+        sub SAY_BACK
+        jr nc,.d0
+        xor a
+.d0:    ld e,a
+.d1:    ld a,d
+        ret
+; ---- what the game says by itself, 0x8136: samples on its AY, and it stands still for so long. They need its own speed, wherever the call is.
+; With Arcade speech it says nothing, and does not stop
+say_go: call advance
+        call ay_all
+        ld a,(g_say)
+        or a
+        jr z,.own
+        ld c,2
+        call say_ev
+        call clock
+        ld (t_mark),hl
+        ret
+.own:
+        call mus_stop
+        xor a
+        ld (g_speed),a
+        ld a,14
+        ld (g_prev),a
+        call clock
+        ld (t_mark),hl
+        ret
+; ---- the game's pause: nothing sounds
+pause_go: call ay_all
+        ld hl,say_x.hush
+        call say_on
+mus_stop: ld a,(g_music)
+        or a
+        ret z
+        jp mus_quiet
 
-; ---- the DAC: from its middle, where it stands after a reset, down to 0, as the beeper: nobody hears that
-sound_start: call n_ready
+; ---- the game goes to its pages, and its paging puts the ROM in the place where the DMA reads: it waits until the next POLL
+leave:  ld hl,say_x.wait
+        call say_on
+        jr mus_stop
+
+; ---- Arcade speech: chase_hq_speech.asm, in a page of its own. POLL comes here
+say_poll: ld a,(g_say)
+        or a
+        ret z
+        call clock
+        ld de,(y_next)
+        or a
+        sbc hl,de
+        bit 7,h
+        ret nz
+        ld de,77                                ; 5 ms from now on
+        call clock
+        add hl,de
+        ld (y_next),hl
+        ld hl,say_x.fill
+        jr say_x
+say_ev: ld hl,say_x.event                       ; C = what
+say_on: ld a,(g_say)
+        or a
+        ret z
+say_x:  ; HL = which of its ways in; slots 6 and 7 are as before afterwards
+        push bc
         ld bc,0x243B
-        ld a,8
+        ld a,0x56
         out (c),a
         inc b
         in a,(c)
-        or 8
-        nextreg 8,a
-        ld a,0x80
-.d:     out (0xDF),a
-        ld b,0
-.w:     djnz .w
-        dec a
-        jr nz,.d
-        out (0xDF),a
+        ld (.s6 + 3),a
+        dec b
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld (.s7 + 3),a
+        pop bc
+        nextreg 0x57,PG_SPK
+        call jphl
+.s6:    nextreg 0x56,0
+.s7:    nextreg 0x57,0
         ret
+.fill   EQU 0xE000                              ; not-address
+.event  EQU 0xE003                              ; not-address
+.hush   EQU 0xE006                              ; not-address
+.once   EQU 0xE009                              ; not-address
+.wait   EQU 0xE00C                              ; not-address
 
-noise_poll: ld de,(n_time)
+noise_poll: ld a,(g_say)                        ; with Arcade speech SAY_FILL sees to them
+        or a
+        ret nz
+        ld de,(n_time)
         call clock
         or a
         sbc hl,de
@@ -131,7 +227,7 @@ noise_poll: ld de,(n_time)
         otir
         ret
 .set:   db 0x83,0x7D
-        dw NZ_BUF
+        dw NZ_DMA
 .n:     dw 0
         db 0x54,0x02,0x68,0x22,47,0xCD
         dw 0x00DF
@@ -150,6 +246,8 @@ noise_go: call advance
         ld (n_time),hl
         xor a
         ld (n_on),a
+        ld a,(p_noise)
+        nextreg 0x56,a
         ld a,(g_a)
         cp 0x0F                                 ; 0x8A0F: every second time only
         jr nz,.any
@@ -169,16 +267,37 @@ noise_go: call advance
         ld de,0x0478
         or a
         sbc hl,de
-        jr nz,.make
+        jr nz,.burst
         call n_skid
         jr .on
-.known: call n_find
+.burst: call .hit
+        jr .make
+.hit:   ld a,1                                  ; not tyres and gravel: the tune steps back for it
+        ld (m_hit),a
+        ret
+.known: call .hit
+        ld hl,(SV_DE)                           ; 0x8960 with 12: another car, a post
+        ld a,h
+        cp 12
+        ld a,(g_a)
+        jr nz,.find
+        cp 0x60
+        ld c,3
+        call z,say_ev
+.find:
+        call n_find
         jr c,.on
 .make:  call n_make
 .on:    call due_add
         ld a,1
         ld (n_on),a
-.out:   call poll
+        ld b,4
+        bsrl de,b
+        ld hl,(n_time)
+        add hl,de
+        ld (m_until),hl
+.out:   nextreg 0x56,0
+        call poll
         call clock
         ld (t_mark),hl
         ret
@@ -651,70 +770,9 @@ n_put:  ld d,b
         ld b,0
         ret
 
-; ---- the noises that are the same every time are made at the start. 0x8960 turns its bytes by D bits: eight are none, twelve are four, so there are
-; two of each. PG_NOISE: eight times which it is, the game's registers after it, its length, its time and where it lies; then the samples
+; ---- the noises that are always the same: N_READY has made them. PG_NOISE: eight times which it is, the game's registers after it, its length, its
+; time and where it lies; then the samples
 NZ_ALL  EQU 8                                   ; not-address
-n_ready: ld hl,.which
-        ld iy,0xE000                            ; not-address: slot 7
-        ld de,0xE000 + 16 * NZ_ALL              ; not-address
-        ld b,NZ_ALL
-.n:     push bc
-        push de
-        ld a,(hl)
-        ld (g_a),a
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld (SV_DE),de
-        push hl
-        call n_key
-        push de
-        call n_make
-        ld (.due + 1),de
-        nextreg 0x57,PG_NOISE
-        pop de
-        ld (iy+0),e
-        ld (iy+1),d
-        push iy
-        pop de
-        inc e
-        inc e
-        ld hl,SV_HL
-        ld bc,7                                 ; HL, DE, BC, F
-        ldir
-        ld a,(g_a)
-        ld (de),a
-        inc e
-        ld hl,n_len
-        ldi
-        ldi
-.due:   ld hl,0
-        ld a,l
-        ld (de),a
-        inc e
-        ld a,h
-        ld (de),a
-        inc e
-        ex de,hl
-        pop bc                                  ; the list
-        pop de                                  ; the place
-        ld (hl),e
-        inc l
-        ld (hl),d
-        push bc
-        ld hl,NZ_BUF
-        ld bc,(n_len)
-        ldir
-        pop hl
-        nextreg 0x57,1
-        ld bc,16
-        add iy,bc
-        pop bc
-        djnz .n
-        ret
-.which: db 0x60,0,8, 0x60,0,12, 0x60,0,8, 0x60,0,12, 0xD9,0,8, 0xD9,0,3, 0x36,120,120, 0x36,200,200
 ; which noise it is -> DE
 n_key:  ld de,(SV_DE)                           ; D
         ld a,(g_a)
