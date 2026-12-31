@@ -5,7 +5,8 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
 
 1. Record an RZX (docs/RECORDING_CHECKLIST.md), then start the stage runner (the same lines as AGENTS.md; FOLDER outside the checkout):
    `python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx`, then `next` and `check` for each stage
-   (a maintainer with analysis done adds `--path maintainer --start B1`). Do not walk docs/PLAYBOOK.md by hand.
+   (a maintainer with analysis done adds `--path maintainer --start B1`). Little time or few tokens? Add `--grade alpha`: three short
+   stages, shown to players as EXPERIMENTAL, and anyone can take it on to a beta later (docs/BULK.md "Check marks"). Do not walk docs/PLAYBOOK.md by hand.
    Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
    Many games at once: bulk mode (`runner.py -d FOLDER mode bulk --answers FILE`, standing answers instead of per-game stops; docs/BULK.md).
    `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.

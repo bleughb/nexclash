@@ -44,7 +44,8 @@ def report(checks, seen, declared=''):
 
 def asks(rec, engine, source):
     """precheck: a new game (no check mark, not verified, sprites in its engine) whose engine never reports -> the line, or None"""
-    if rec.get('mark') or rec.get('verified') or 'spritecheck' in source or 'NO_SPRITES = True' in source:
+    from nexclash import alpha
+    if alpha.released(rec) or 'spritecheck' in source or 'NO_SPRITES = True' in source:
         return None
     return 'nexclash/%s.py never calls spritecheck.report(): passes in which a shown figure has no sprite are not counted (docs/ENGINE_CONTRACT.md)' % engine
 
