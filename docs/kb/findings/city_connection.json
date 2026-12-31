@@ -44,6 +44,24 @@
    "evidence": "games/city_connection.md Lessons",
    "cause": "time estimated on paper or in a simulator without the machine costs",
    "despite": "rule"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "builder",
+   "version": "1.2",
+   "class": "PICTURE-CARRIED",
+   "what": "the released sprite build carried pictures derived from the game (37,504 bytes of figure patterns, car pieces and the dots beside them)",
+   "evidence": "1.1 sprite build: nexclash.derived says 22016 proven + 15488 beside them; 1.2: pictures 0",
+   "new_class": {
+    "means": "a released build holds pictures made from the game although it could make them at start-up"
+   },
+   "repair": "1.2: the patterns are made at start-up from the player's copy; the install compares every byte",
+   "cause": "the engine was made on 2026-12-24, before the toolkit could make pictures at start-up (#1007, 2026-12-29): it wrote its patterns into the build",
+   "why_not_caught": {
+    "released": "no release check counts the derived pictures of a build, and the round that moved 14 games to start-up pictures did not take this one"
+   }
   }
  ]
 }

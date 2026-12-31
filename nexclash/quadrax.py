@@ -17,7 +17,8 @@ import hashlib
 import json
 import os
 
-from . import figoutline, hooklib, hwaddr, joystick, runchecks, scenerypaint, seethrough, sitetable, tailplace, visiblecheck
+from . import figoutline, hooklib, hwaddr, joystick, runchecks, scenerypaint, seethrough, sitetable, startauto, tailplace
+from . import visiblecheck
 from . import recolour as rc
 
 NAME = 'quadrax'
@@ -134,6 +135,16 @@ def picture_data(pics, outline=True, cmap=None):
     return b''.join(pages)
 
 
+def rects():
+    """Where each picture lies in the build's banks, for the start-up maker (startauto.py): 16 x 18 dots of 4 bits, 8 bytes a line."""
+    out = {}
+    for i in range(sum(k for _n, _a, k in SETS)):
+        name, _a, k = set_of(i)
+        page = PIC_PAGE + i // INPAGE
+        out['%s:%d' % (name, k)] = [(0, 0, 16, 18, page // 2, (page & 1) * 8192 + i % INPAGE * PICSIZE, 4, 8)]
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # The build
 # ---------------------------------------------------------------------------------------------
@@ -199,6 +210,13 @@ class Patch:
         tailplace.place(self, snap)
         data = self.pages(pics)
         self.extra_banks = {ALT_PAGE // 2: self.page + data[:8192], ALT_PAGE // 2 + 1: data[8192:]}
+        # the pictures are made at start-up from the player's own copy; painted colours go behind the recipe
+        self.start_pictures = startauto.auto(rects=rects(), plain=self.cmap and (lambda: self.unpainted(pics)), keep=NAME)
+
+    def unpainted(self, pics):
+        """{bank: bytes} of the picture banks without the colour map (startauto.py)"""
+        data = picture_data(pics, self.outline, {})
+        return {ALT_PAGE // 2: self.page + data[:8192], ALT_PAGE // 2 + 1: data[8192:].ljust(hwaddr.BANK_SIZE, b'\0')}
 
 
 def _checked(peek):
