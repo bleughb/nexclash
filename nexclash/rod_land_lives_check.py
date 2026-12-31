@@ -4,7 +4,7 @@
     python -m nexclash.rod_land_lives_check faults BUILD.nex PACK.nxb GAME.z80
 
 BUILD.nex is the finished patch's own build with these options and cheats (nxc.py PATCH GAME --bare --toggle .. --trainer .. -o BUILD.nex). CHEATS:
-none, lives, immunity or both; OPTIONS: painted, or anything else for a build without the pack's pictures.
+none, lives, immunity or both; OPTIONS: painted, or anything else for a build without the pack's pictures; with @1 behind it both run at 7 MHz, as after F8.
 
 Two girls play. The original, with the same POKEs in the game's own code, and the build run side by side (rod_land_pages_check.Duo) through the ways
 to lose a life: an enemy; the ball; what a boss, a stone and a drop set; both girls in one pass; a boss that stands there; the hurry monster when the
@@ -47,13 +47,15 @@ class Plain(Player):
 
 
 class Lives(pc.Duo):
-    def __init__(self, nex, pack, z80, cheats, painted, change=None):
+    def __init__(self, nex, pack, z80, cheats, painted, change=None, speed=0):
         player, pc.Player = pc.Player, Player if painted else Plain
         try:
             pc.Duo.__init__(self, nex, pack, z80, rp.folder(), change=change)
         finally:
             pc.Player = player
-        self.cheats, self.painted = cheats, painted
+        self.cheats, self.painted, self.speed = cheats, painted, speed
+        for m in (self.o, self.n):
+            m.nr[7] = speed                                     # the player's choice: every hook finds it and gives it back
         for c in ('lives', 'immunity'):
             for a, was, now in POKES[c]:
                 p, i = a >> 13 & 1, a & PAGE - 1                # not-address: bank 0
@@ -63,6 +65,7 @@ class Lives(pc.Duo):
                     self.o.pages[p][i] = now
                 if self.n.pages[p][i] != self.o.pages[p][i]:
                     self.fail('the build has not the cheats it is said to have', c, hex(a))
+        self.took, self.last_at, self.stops = np.zeros(2, int), (0, 0), 0
         self.spoil, self.stack, self.hits, self.passes = None, None, collections.Counter(), 0
         self.ways, self.way = {}, None
         self.lost0, self.first, self.blinked = set(), False, False
@@ -96,6 +99,7 @@ class Lives(pc.Duo):
         if a in ('hit1', 'hit2'):
             self.hits[a] += 1
         self.first |= a == 'loaded'
+        self.stops = 0 if a == 'loaded' else self.stops + (a == 'pass')
         if a in pc.KEYED:
             for m in (self.o, self.n):
                 m.press('5')
@@ -130,9 +134,11 @@ class Lives(pc.Duo):
             self.fail('interrupts', o.R[pc.IFF], n.R[pc.IFF])
         if o.slots != n.slots or o.o7 != n.o7:
             self.fail('memory slots differ', n.slots, o.slots)
-        if n.nr[7] & 3 and not self.first:                      # the build works out a scene's first pass at full speed, and waits at its end
+        if n.nr[7] & 3 != self.speed and not self.first:                      # the build works out a scene's first pass at full speed, and waits at its end
             self.fail('speed not given back', n.nr[7])
-        self.first = False
+        if not self.first and self.stops > 2:                   # from pass to pass, without the ones in which a scene is loaded and first shown
+            self.took += (o.frames - self.last_at[0], n.frames - self.last_at[1])
+        self.last_at, self.first = (o.frames, n.frames), False
         lo, sp = rl.STV - 0x8000, o.R[pc.SP] - 0x8000           # not-address: where bank 2 stands
         for p in (0, 1, 4, 5):
             if o.pages[p] == n.pages[p]:
@@ -240,6 +246,7 @@ class Lives(pc.Duo):
         for i in pc.SEED:
             self.n.pages[5][i] = self.n.m[0xA000 + i] = self.o.pages[5][i]                   # not-address: where page 5 stands
         self.play(2)
+        self.took[:] = 0
 
     def all(self, ways=None):
         touch = lambda *g: lambda: [self.poke(TOUCHED[i], 255) for i in g]                   # noqa: E731  # not-address: as the game sets it
@@ -308,7 +315,8 @@ class Lives(pc.Duo):
 def report(d, name):
     bad = any(k.endswith('!') for k in d.c)
     out = '%s: %s\n' % (name, 'FAULTS' if bad else 'OK') + ''.join('  file %s  MD5 %s\n' % q for q in d.md5.items())
-    out += '  %d passes side by side, %d frames; stack pointer %04X at every one\n' % (d.passes, d.o.frames, d.stack or 0)
+    # the simulator leaves out the original's waits for memory, so these frames are no measure of the pace
+    out += '  %d passes side by side in %d frames of the original, %d of the build; stack pointer %04X at every pass\n' % (d.passes, *d.took, d.stack or 0)
     out += ''.join('  %s: %s\n' % q for q in d.ways.items()) + ''.join('  %s: %s\n' % q for q in sorted(d.c.items()))
     return out + ''.join('  %s: %s\n' % (k, x) for k, v in d.ex.items() for x in v)
 
@@ -405,7 +413,7 @@ def faults(nex, pack, z80):
 
 def main(argv):
     if argv[0] == 'run':
-        d = Lives(argv[1], argv[2], argv[3], named(argv[4]), argv[5] == 'painted')
+        d = Lives(argv[1], argv[2], argv[3], named(argv[4]), argv[5].startswith('painted'), speed=int((argv[5] + '@0').split('@')[1]))
         try:
             d.start()
             d.all(argv[6:])
