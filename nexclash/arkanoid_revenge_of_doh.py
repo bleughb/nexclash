@@ -20,7 +20,8 @@ import json
 import os
 import zlib
 
-from . import enginekit, figoutline, hooklib, hwaddr, joystick, lookcheck, runchecks, scenerypaint, seethrough, sitetable, spritecheck
+from . import enginekit, figoutline, hooklib, hwaddr, joystick, lookcheck, runchecks, scenerypaint, seethrough, sitetable, spritecheck, startpics
+from . import recolour as rc
 
 ENGINE = RECORD_NAME = 'arkanoid_revenge_of_doh'
 T = sitetable.load(ENGINE)
@@ -207,6 +208,78 @@ def palette(inks=None):
     return bytes(out) + bytes([0, CAPSULES[0], BLACK, OUTLINE] + CAPSULES[1:])
 
 
+# ---- the pictures at start-up (startpics.py) -----------------------------------------------------------------------
+
+def _layers(ink, mask):
+    """How many layers of the mask's edge figoutline.trim() takes off"""
+    ink, body, n = set(ink), set(ink) | set(mask), 0
+    four = ((-1, 0), (1, 0), (0, -1), (0, 1))
+    while body:
+        edge = {(x, y) for x, y in body if any((x + dx, y + dy) not in body for dx, dy in four)}
+        off = edge - ink
+        if len(off) * 2 < len(edge):
+            break
+        off |= {(x, y) for x, y in body - ink if sum((x + dx, y + dy) in off for dx, dy in four) >= 2}
+        body -= off
+        n += 1
+    return n
+
+
+def recipe(get, outline):
+    """The patterns and the raw pictures as steps the start-up runs on the player's own copy"""
+    ink, body, out, off, corner = 1, 2, 4, 8, 16        # not-address: canvas bits
+    four = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    r = startpics.Recipe()
+    for name, k, (cols, rows_), at, value, a, wide, rows in sources(get):
+        r.size(max(8 * wide + 2, 16 * cols + 1), max(rows + 2, 16 * rows_ + 1))
+
+        def read(bit, a, wide=wide, rows=rows, invert=False):
+            """Pairs (mask, data), every second line from right to left"""
+            r.read(bit, a, wide, 1, byte=2, x=1, y=1, invert=invert,
+                   again=[(a + 4 * wide * j, 1, 1 + 2 * j, 0xFF) for j in range(1, (rows + 1) // 2)])
+            a += 4 * wide - 2
+            r.read(bit, a, wide, 1, byte=-2, x=1, y=2, invert=invert,
+                   again=[(a + 4 * wide * j, 1, 2 + 2 * j, 0xFF) for j in range(1, rows // 2)])
+
+        read(ink, a + 1)
+        read(body, a, invert=True)
+        if name == 'LASER':                             # two bullets 12 apart: one picture, two sprites
+            r.keep(11, 1, 8 * wide - 10, rows, 0)       # not-address: the columns from the tenth on
+        r.map({ink: ink | body})
+        for _layer in range(_layers(*pairs(get, a, wide, rows)) if name != 'LASER' else _layers(
+                *({q for q in s if q[0] < 10} for s in pairs(get, a, wide, rows)))):
+            r.map({0: out})
+            r.near(out, out | ink, off)
+            r.beside(off, four, 2, out | ink | off, corner)
+            r.map({body | off: out, body | corner: out})
+        r.map({out: 0})
+        if outline:
+            r.near(body, body, off)
+        r.map({ink | body: value, body: INSIDE, off: RING})
+        r.dest(CBANK if k[0] == 'C' else SBANK, 128 * k[1])     # not-address: bytes of a pattern
+        r.cut([(1 - at + 16 * c, 1 - at + 16 * q) for q in range(rows_) for c in range(cols)])
+        r.mark()
+    n = 0
+    for a, b in SPANS:                                  # the pictures as they are, for tools that read a build
+        while a < b:
+            m = min(b - a, 0x2000 - (n & 0x1FFF))       # not-address: up to the end of a page
+            r.copy(a, m, RBANK, n)
+            a, n = a + m, n + m
+    return r
+
+
+def empties():
+    """EMPTIED for the setup: (page, place in slot 3, pairs of mask $FF and data 0) per 8K page"""
+    out = bytearray()
+    for a, b in EMPTIED:
+        while a < b:
+            m = min(b - a, 0x2000 - (a & 0x1FFF))       # not-address: up to the end of a page
+            page = (10, 11, 4, 5, 0, 1)[(a >> 13) - 2]  # not-address: the pages of 4000-FFFF
+            out += bytes([page]) + (0x6000 + (a & 0x1FFF)).to_bytes(2, 'little') + (m // 2).to_bytes(2, 'little')  # not-address: slot 3
+            a += m
+    return bytes(out)
+
+
 # ---- the build ------------------------------------------------------------------------------------------------------
 
 class Patch:
@@ -279,8 +352,16 @@ class Patch:
         self.set_art(mem.__getitem__)
         self.rawget = mem.__getitem__
         self.sites = [(a, mem[a:a + len(new)], new) for a, new in self.new_sites()]
+        # the pictures stay in the file's copy of the game: the start-up makes the patterns from them and then empties them
+        later = [a for a, _b in EMPTIED]
         for a, old, new in self.sites:
-            ram[a - RAM:a - RAM + len(new)] = new
+            if a not in later:
+                ram[a - RAM:a - RAM + len(new)] = new
+        table = empties() if not self.plain and self.empty else b''
+        setup, o = bytearray(self.stub_extra), self.syms['colours'] - SETUP_ORG + len(self.palette)
+        setup[o:o + len(table) + 1] = table + b'\xFF'
+        self.stub_extra = bytes(setup)
+        self.start_pictures = None if rc.entries(self.cmap or {}) else recipe(mem.__getitem__, self.outline)
         snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * RAM:(k + 1) * RAM]) for k in range(3))
 
 
@@ -305,7 +386,10 @@ def boot_check(nex, z80, patch=None):
         exp = {'BC': s.bc, 'DE': s.de, 'HL': s.hl, 'AF': s.a * 256 + s.f, 'IX': s.ix, 'IY': s.iy, "BC'": s.bc_, "DE'": s.de_,
                "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1}
         bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-        ram = flat_of(s)
+        ram = bytearray(flat_of(s))
+        for a, _old, new in (patch.sites if patch is not None else ()):     # the start-up empties the pictures itself
+            if a >= RAM:
+                ram[a - SCREEN:a - SCREEN + len(new)] = new
         diffs = [a for a in range(SCREEN, 0x10000) if mem[a] != ram[a - SCREEN] and not TAIL <= a < TAIL_END]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))

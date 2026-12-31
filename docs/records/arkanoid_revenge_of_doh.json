@@ -56,19 +56,19 @@
  "outputs": {
   "plain": {
    "file": "arkanoid_revenge_of_doh.nex",
-   "md5": "17b38a28a1806e59630a308b61538c60"
+   "md5": "49e4a7ef6b95cd01cd7be0eeefbed05c"
   },
   "sprites": {
    "file": "arkanoid_revenge_of_doh_sprites.nex",
-   "md5": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+   "md5": "b7744b33d0f852902b7a115f28b681b2"
   },
   "nooutline": {
    "file": "arkanoid_revenge_of_doh_no_outline.nex",
-   "md5": "06593ea41342e81ca4821f79b1b5ddb2"
+   "md5": "e682941da22905a7610ac3ea4cc6058e"
   },
   "joystick": {
    "file": "arkanoid_revenge_of_doh_joystick.nex",
-   "md5": "13391566132be91d1291317278c0f223"
+   "md5": "2874bfbae786c51ea7af4236d8dbc4e2"
   }
  },
  "repro": [],
@@ -127,7 +127,7 @@
  "built_from": {
   "sources": "a79696d2351e49ef",
   "outputs": {
-   "sprites": "12b5dbedb3c680cd6aa08ebfa978ab0e"
+   "sprites": "b7744b33d0f852902b7a115f28b681b2"
   }
  },
  "results": [
@@ -142,21 +142,21 @@
  ],
  "checked": {
   "deps": {
-   "asm/arkanoid_revenge_of_doh_hooks.asm": "ba273d428231263f",
+   "asm/arkanoid_revenge_of_doh_hooks.asm": "999bf37809fc1993",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/arkanoid_revenge_of_doh.json": "9e96e79ed7be939c",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "docs/profiles/arkanoid_revenge_of_doh.json": "f705a201bb474bf8",
    "docs/sites/arkanoid_revenge_of_doh.json": "dda26d488c737f54",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/arkanoid_revenge_of_doh.py": "30e7b7bca340e478",
+   "nexclash/arkanoid_revenge_of_doh.py": "4eb5a739e8f7ffe8",
    "nexclash/bank128.py": "359f356eb3c13f19",
    "nexclash/build.py": "70327283cc5bd34b",
    "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
    "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -183,95 +183,35 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/seethrough.py": "1108b6f10b4db6fe",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "407453a970a9e3fb",
-   "nexclash/sitetable.py": "132ee0eb04f01565",
-   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startpics.py": "10c0822096b1d23c",
    "nexclash/tailplace.py": "a33843be5d74926c",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
-   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80n.py": "dc9c158f0676527e",
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "260c7b11a88e866b",
-   "proof": "1e507a1604e709ae",
+   "recipe": "f4aa2e8ecb017e05",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "b6d696141e210e52"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "accepted": "arkanoid_revenge_of_doh",
   "via": "registered"
- },
- "speed": {
-  "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
-  "pace": 0.9962,
-  "how": "the pace step of its B2 check (emulator)",
-  "date": "2026-12-30"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-30",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
-   ],
-   "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
-   "date": "2026-12-30",
-   "not_met": {
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
-    "player-colour": "8 of 22 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
-    "h": "the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
-   },
-   "pace": 0.9962,
-   "b2": "2026-12-30"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
-     "joystick": "13391566132be91d1291317278c0f223"
-    },
-    "mark": "beta",
-    "earned": "2026-12-30",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -352,5 +292,73 @@
    "figure": 0,
    "original": 1623105
   }
+ },
+ "speed": {
+  "build": "b7744b33d0f852902b7a115f28b681b2",
+  "pace": 0.9964,
+  "worst": 0.9936,
+  "how": "emulator (JNext), start + speed test against arkanoid_revenge_of_doh.nex",
+  "frames": 1134,
+  "updates": 356,
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-30",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+   "date": "2026-12-30",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "player-colour": "8 of 22 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1220, (147, 169): look there)",
+    "h": "the gaps of 3 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1309 (build frame 1312) at (217, 179))"
+   },
+   "pace": 0.9962,
+   "b2": "2026-12-30"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "12b5dbedb3c680cd6aa08ebfa978ab0e",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "06593ea41342e81ca4821f79b1b5ddb2",
+     "joystick": "13391566132be91d1291317278c0f223"
+    },
+    "mark": "beta",
+    "earned": "2026-12-30",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "b7744b33d0f852902b7a115f28b681b2",
+    "note": "Sprite pictures are made at start-up from your own copy"
+   }
+  ]
  }
 }
