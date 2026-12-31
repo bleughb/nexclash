@@ -6,6 +6,8 @@ The Next answers as a Kempston mouse, so a game that reads one needs no emulatio
   switch 79B2:00>01[,...]        the game reads one behind a switch its menu does not offer: the option's build sets the bytes
   patch x 8E2D a limit 18; left 848A (9595)|10; org EBA4; ram EBA0
                                  a game with a pointer or a bat and no mouse: hooks add the mouse where the game moves it
+  amx x AAC8 y AAD1 tick AAF0 buttons AAFC [init AA79] [limit 40]; set 87FF:00>04; org 5B40; ram 5BB6
+                                 the program drives an AMX mouse: each frame the Next's counts are given to its own two step routines
   none                           no option (keys only, or no use for one)
 
 Parts of a patch, all numbers hex, `;` between them:
@@ -16,8 +18,12 @@ Parts of a patch, all numbers hex, `;` between them:
   org ADDR; ram ADDR                              where the hooks go and 6 bytes for them: both free RAM, 128K: 0x4000-0xBFFF
 SITE: whole instructions from there on (3 bytes or more) move into the hook: none may jump, touch the stack, or be jumped into past the first.
 
-Without a mouse nothing moves: the counters stand still and the buttons read as up. An AMX mouse is another machine (Z80 PIO, an interrupt
-a step): amx() finds its readers, no route drives them. `python -m nexclash.mouse look|trial|selfcheck`.
+Parts of `amx`: x, y = the routines the two step interrupts run (IN A,(1F) / IN A,(3F) in them), tick = the one the frame's own interrupt runs
+(the vector at 0x??FF), buttons = every IN A,(DF); init = the routine
+that starts the mouse, called from the button read while IM 2 is not on yet (a snapshot taken past the program's own start of it); limit: the most steps an axis a frame
+(default 40), the rest is dropped; set: bytes that choose the AMX mouse, if any.
+
+Without a mouse nothing moves: the counters stand still and the buttons read as up. `python -m nexclash.mouse look|trial|build|selfcheck`.
 """
 import re
 import sys
@@ -35,15 +41,20 @@ FACTS = (
     ('no mouse: X = Y = 0 and the buttons up', 'core source (the counters\' reset values)'),
     ('NR 0x83 bit 5 enables the three ports (1 after a reset; no build writes it); NR 0x0A bits 1:0 = speed (reset 01), bit 3 swaps left and '
      'right: the user\'s own settings, left alone', 'core nextreg.txt'),
+    ('AMX mouse: a Z80 PIO; each step interrupts in IM 2 through a vector of its own, and IN A,(1F) (X) or IN A,(3F) (Y) then gives bit 0 = 0 for a '
+     'step right or up, 1 for left or down; IN A,(DF) bits 7-5 the buttons, 0 = pressed', 'read in the mouse code of OCP Art Studio and AMX Art; '
+     'the Advanced Art Studio reads the Kempston counters in the same places with the same directions. Which of bits 7-5 is which button: BUTTON_AMX'),
     ('the PS/2 socket must be set to Mouse in the Next\'s own settings (the default from core 3.00)', 'the Next manual, 3rd ed.'),
 )
 PORT = {'x': 0xFBDF, 'y': 0xFFDF, 'buttons': 0xFADF}
 BUTTON = {'right': 1, 'left': 2, 'middle': 4}             # port 0xFADF, 0 = pressed
+BUTTON_AMX = {'right': 5, 'middle': 6, 'left': 7}          # port 0xDF bits
 NOTE_KEY = '- Mouse:'
 MENU = 'Mouse'
-ROUTES = ('own', 'switch', 'patch', 'none')
+ROUTES = ('own', 'switch', 'patch', 'amx', 'none')
 RAM = 6                                                   # R, a byte, X seen, last X, Y seen, last Y
 LIMIT = 0x18
+AMX_RAM, AMX_LIMIT = 4, 0x40                             # X seen, last X, Y seen, last Y
 FEATURE = 'Mouse support: an option, off by default'
 
 
@@ -59,11 +70,48 @@ class Part(object):
 class Option(object):
     def __init__(self, route, pokes=(), parts=(), org=None, ram=None, text=''):
         self.route, self.pokes, self.parts, self.org, self.ram, self.text = route, list(pokes), list(parts), org, ram, text
+        self.amx, self.limit = {}, AMX_LIMIT
 
 
 _MOVE = re.compile(r'(x|y) ([0-9a-f]{4}) (?:(a)|\(([0-9a-f]{4})\) ([0-9a-f]{1,2})\.\.([0-9a-f]{1,2}))'
                    r'(?: limit ([0-9a-f]{1,2}))?(?: (/2|/4|\*2))?( flip)?$')
 _PRESS = re.compile(r'(left|right|middle) ([0-9a-f]{4}) \(([0-9a-f]{4})\)([|&])([0-9a-f]{1,2})$')
+
+
+def _pokes(text):
+    pokes = []
+    for p in text.split(','):
+        m = re.match(r'\s*([0-9a-f]{4}):([0-9a-f]{2})>([0-9a-f]{2})\s*$', p)
+        if not m:
+            raise ValueError('mouse switch %r: ADDR:OLD>NEW, all hex' % p)
+        pokes.append(tuple(int(x, 16) for x in m.groups()))
+    return pokes
+
+
+def _parse_amx(rest, text):
+    parts = [x.strip() for x in rest.split(';')]
+    m = re.match(r'x ([0-9a-f]{4}) y ([0-9a-f]{4}) tick ([0-9a-f]{4}) buttons ([0-9a-f]{4}(?:,[0-9a-f]{4})*)(?: init ([0-9a-f]{4}))?(?: limit ([0-9a-f]{1,2}))?$', parts[0])
+    if not m:
+        raise ValueError('mouse amx %r: x ADDR y ADDR tick ADDR buttons ADDR[,ADDR] [init ADDR] [limit N]' % parts[0])
+    opt, seen = Option('amx', text=text), set()
+    opt.amx = dict(zip(('x', 'y', 'tick'), (int(v, 16) for v in m.groups()[:3])))
+    opt.amx['buttons'] = tuple(int(v, 16) for v in m.group(4).split(','))
+    opt.amx['init'] = int(m.group(5), 16) if m.group(5) else None
+    opt.limit = int(m.group(6), 16) if m.group(6) else AMX_LIMIT
+    if not 1 <= opt.limit <= 0x7F or len(set(opt.amx.values())) != 5:
+        raise ValueError('mouse amx: limit 1..7F, different addresses')
+    for p in parts[1:]:
+        k, _, v = p.partition(' ')
+        if k in seen or k not in ('org', 'ram', 'set') or (k != 'set' and not re.match('[0-9a-f]{4}$', v)):
+            raise ValueError('mouse amx: %r is no part (docs/MOUSE.md)' % p)
+        seen.add(k)
+        if k == 'set':
+            opt.pokes = _pokes(v)
+        else:
+            setattr(opt, k, int(v, 16))
+    if opt.org is None or opt.ram is None:
+        raise ValueError('mouse amx: org ADDR and ram ADDR are missing')
+    return opt
 
 
 def parse(text):
@@ -77,13 +125,9 @@ def parse(text):
             raise ValueError('mouse option %r: %s takes nothing after it' % (text, route))
         return Option(route, text=t)
     if route == 'switch':
-        pokes = []
-        for p in rest.split(','):
-            m = re.match(r'\s*([0-9a-f]{4}):([0-9a-f]{2})>([0-9a-f]{2})\s*$', p)
-            if not m:
-                raise ValueError('mouse switch %r: ADDR:OLD>NEW, all hex' % p)
-            pokes.append(tuple(int(x, 16) for x in m.groups()))
-        return Option(route, pokes=pokes, text=t)
+        return Option(route, pokes=_pokes(rest), text=t)
+    if route == 'amx':
+        return _parse_amx(rest, t)
     parts, place = [], {}
     for p in (x.strip() for x in rest.split(';')):
         m, b, o = _MOVE.match(p), _PRESS.match(p), re.match(r'(org|ram) ([0-9a-f]{4})$', p)
@@ -117,7 +161,7 @@ def setting(notes):
     for line in (notes or '').splitlines():
         if line.startswith(NOTE_KEY):
             v, cut = line[len(NOTE_KEY):].strip(), None
-            m = re.match(r'(own|none)\b|(switch|patch)\s', v)
+            m = re.match(r'(own|none)\b|(switch|patch|amx)\s', v)
             if m:
                 cut = v.find(': ')
             route, why = (v, '') if cut is None or cut < 0 else (v[:cut], v[cut + 2:].strip())
@@ -133,9 +177,9 @@ def _w(v):
     return bytes([v & 255, v >> 8 & 255])
 
 
-def _span(mem, at):
+def _span(mem, at, first=0):
     """Whole instructions from `at` until >= 3 bytes -> (bytes, their R steps). ValueError: one cannot run from a hook."""
-    d, a, out, m1 = joy._dis(mem), at, bytearray(), 0
+    d, a, out, m1 = joy._dis(mem), at + first, bytearray(mem[at:at + first]), 0      # first: bytes the hook replaces, not runs
     while len(out) < 3:
         i = d.disassemble(a, a + 1, 'h')[0]
         op = i.operation.upper()
@@ -149,7 +193,8 @@ def _span(mem, at):
 
 
 def _step(p, ram):
-    """D = the step this pass, taken off the mouse's count; HL, A, E and F used. The rest over the limit stays for the next pass."""
+    """D = the step this pass, taken off the mouse's count; HL, A, E and F used. The rest over the limit stays for the next pass, but not of a
+    move of 64 or more: kept too, a fast hand's rest would pass 127 and read as a move back."""
     seen = ram + (2 if p.what == 'x' else 4)
     back = (p.what == 'y') != p.flip                                    # the count runs against the screen: last - now
     c = bytearray(b'\x01' + _w(PORT[p.what]) + b'\xED\x58')             # LD BC,port / IN E,(C)
@@ -158,7 +203,7 @@ def _step(p, ram):
     n = p.limit
     neg = bytes([0xFE, 256 - n, 0x30, 2, 0x3E, 256 - n])                # CP -n / JR NC,+2 / LD A,-n
     pos = bytes([0xFE, n + 1, 0x38, 2, 0x3E, n])                        # CP n+1 / JR C,+2 / LD A,n
-    c += b'\xB7' + bytes([0xFA, 0, 0])                                  # OR A / JP M,neg  (set below)
+    c += b'\x4F\xB7' + bytes([0xFA, 0, 0])                              # LD C,A / OR A / JP M,neg  (set below)
     fix = len(c) - 2
     c += pos + bytes([0x18, len(neg)])
     neg_at = len(c)
@@ -166,6 +211,7 @@ def _step(p, ram):
     if p.shift > 0:
         c += bytes([0xE6, 256 - (1 << p.shift)])                        # AND: whole steps only, the rest is not taken
     c += b'\x57\x7E' + (b'\x92' if back else b'\x82') + b'\x77'         # LD D,A / LD A,(HL) / SUB D or ADD A,D / LD (HL),A
+    c += b'\x79\xC6\x40\x17\x30\x01\x73'                                 # LD A,C / ADD A,64 / RLA / JR NC,+1 / LD (HL),E: -64..63 or the rest goes
     c += b'\xCB\x2A' * max(p.shift, 0) + b'\xCB\x22' * max(-p.shift, 0)     # SRA D ... or SLA D
     return c, fix, neg_at
 
@@ -202,21 +248,119 @@ def hook(p, orig, m1, org, ram):
     return bytes(c)
 
 
-def apply(banks, is128, port7ffd, opt):
+def _amx_frame(opt, org):
+    """What the frame's interrupt runs before the program's own tick: for each axis, the program's step routine once a count, A = 0 or 1 where it
+    would have read the port. The routines end in EI / RETI: the count is noted before the first call, so a nested frame does no harm. Over the limit the rest is dropped."""
+    a = opt.amx
+    c = bytearray(b'\xF5\xC5\xD5\xE5')                                              # PUSH AF BC DE HL
+    axis = org + 4 + 2 * 12 + 1 + 4 + 3
+    for k, port, seen in (('x', PORT['x'], opt.ram), ('y', PORT['y'], opt.ram + 2)):
+        c += b'\x21' + _w(seen) + b'\x01' + _w(port) + b'\x11' + _w(a[k]) + b'\xCD' + _w(axis)    # LD HL,seen / LD BC,port / LD DE,step / CALL axis
+    c += b'\xF3\xE1\xD1\xC1\xF1\xC3' + _w(a['tick'])                                 # DI / POP HL DE BC AF / JP tick
+    c += b'\xED\x78\x4F\x7E\x36\x01\x23\xB7\x20\x01\x71'                            # IN A,(C) / LD C,A / LD A,(HL) / LD (HL),1 / INC HL / OR A / JR NZ,+1 / LD (HL),C
+    c += b'\x79\x96\x71\x06\x00'                                                    # LD A,C / SUB (HL) / LD (HL),C / LD B,0
+    pos = org + len(c) + 7
+    c += b'\xB7\xF2' + _w(pos) + b'\xED\x44\x04'                                     # OR A / JP P,pos / NEG / INC B: A = counts, B = 1 for left or down
+    c += bytes([0xFE, opt.limit + 1, 0x38, 2, 0x3E, opt.limit]) + b'\xB7\xC8\x4F\x78'    # CP limit+1 / JR C,+2 / LD A,limit / OR A / RET Z / LD C,A / LD A,B
+    go = org + len(c) + 7
+    c += b'\xCD' + _w(go) + b'\x0D\x20\xFA\xC9\xD5\xC9'                               # CALL go / DEC C / JR NZ / RET / go: PUSH DE / RET (it keeps every register)
+    return bytes(c)
+
+
+def _amx_buttons(init=None, page=0):
+    """The Next's buttons in A as IN A,(DF) gives an AMX mouse's, all else kept. init: called first while I is not `page`."""
+    c = b'\xC5\xF5'
+    if init is not None:
+        c += b'\xD5\xE5\xED\x57' + bytes([0xFE, page, 0xC4]) + _w(init) + b'\xE1\xD1'    # PUSH DE HL / LD A,I / CP page / CALL NZ,init / POP HL DE
+    c += b'\x3E\xFA\xDB\xDF\x06\xFF'                                                  # LD A,FA / IN A,(DF) / LD B,FF
+    for k in ('right', 'left', 'middle'):                                          # port 0xFADF bits 0, 1, 2
+        c += b'\x1F\x38\x02\xCB' + bytes([0x80 | BUTTON_AMX[k] << 3])              # RRA / JR C,+2 / RES n,B
+    return c + b'\xF1\x78\xC1\xC9'                                                 # POP AF / LD A,B / POP BC / RET
+
+
+def _amx_edits(mem, opt):
+    """-> ([(addr, bytes)] of the program's own code, the hooks). ValueError: the code is not an AMX driver of the known shape."""
+    a, out = opt.amx, []
+    for k, port in (('x', 0x1F), ('y', 0x3F)):
+        b, i = bytes(mem[a[k]:a[k] + 12]), 0
+        while b[i] in (0xF5, 0xC5, 0xD5, 0xE5) or b[i] in (0x21, 0x2A):              # what leaves A as it came in: PUSH, LD HL,nn, LD HL,(nn)
+            i += 1 if b[i] not in (0x21, 0x2A) else 3
+            if i > 9:
+                break
+        if b[i:i + 2] != bytes([0xDB, port]):
+            raise ValueError('%04X: no IN A,(%02X) at the start of the %s step routine' % (a[k], port, k))
+        out.append((a[k] + i, b'\x00\x00'))                                         # A = the direction, set by the caller
+    m = bytes(mem)
+    outs = [i for i in range(max(0x4000, a['x'] - 0x200), a['x'] + 0x200) if m[i] == 0xD3 and m[i + 1] in (0x5F, 0x7F)]
+    if [m[i + 1] for i in outs] != [0x5F] * 3 + [0x7F] * 3:
+        raise ValueError('%04X: not the PIO\'s six OUTs near the step routines (%d found)' % (a['x'], len(outs)))
+    out += [(i, b'\x00\x00') for i in outs]                                         # other devices answer there on a Next
+    tick = _w(a['tick'])
+    refs = [i + 1 for i in range(0x4000, 0xFFFD) if m[i] == 0x21 and m[i + 1:i + 3] == tick]
+    if len(refs) != 1:
+        raise ValueError('%04X: LD HL,tick is there %d times, once wanted' % (a['tick'], len(refs)))
+    refs += [i for i in range(0x40FF, 0xFFFF, 256) if m[i:i + 2] == tick]           # the vector itself, when the snapshot runs in IM 2 already
+    out += [(i, _w(opt.org)) for i in refs]
+    page, code = m[refs[0] + 4], _amx_frame(opt, opt.org)
+    if a['init'] is not None and m[refs[0] + 2:refs[0] + 4] != b'\x22\xFF':         # LD HL,tick / LD (ppFF),HL
+        raise ValueError('%04X: the vector\'s place is not LD (xxFF),HL after LD HL,tick: init cannot be used' % refs[0])
+    if 0x76 in (opt.org >> 8, (opt.org + len(code)) >> 8):
+        raise ValueError('%04X: not in page 76: a step routine takes that byte for a HALT' % opt.org)
+    read = opt.org + len(code)
+    code += _amx_buttons(a['init'], page)
+    for at in a['buttons']:
+        if m[at:at + 2] != b'\xDB\xDF':
+            raise ValueError('%04X: no IN A,(DF)' % at)
+        orig, _ = _span(mem, at, first=2)
+        out.append((at, b'\xCD' + _w(opt.org + len(code)) + bytes(len(orig) - 3)))
+        code += b'\xCD' + _w(read) + orig[2:] + b'\xC9'                            # CALL read / the instructions moved / RET
+    left = [i for i in range(max(0x4000, a['x'] - 0x200), a['x'] + 0x200) if m[i:i + 2] == b'\xDB\xDF' and i not in a['buttons']]
+    if left:
+        raise ValueError('%s: another IN A,(DF) near by, not in the list: on a Next it reads some mouse port by chance' % ', '.join('%04X' % i for i in left))
+    return out, code
+
+
+ROM_FREE = (0x386E, 0x3D00)     # the 48K ROM's unused bytes, all FF: no program can write there
+
+
+def apply(banks, is128, port7ffd, opt, rom=None):
     """The option written into {bank: 16K}: the changed banks are new bytes objects. ValueError: a byte is not what the notes say, or the place for
-    the hooks is not zero. -> [(lo, hi)] the ranges changed (the hooks, their RAM, the sites or the switched bytes)."""
+    the hooks is not zero. rom: the build's own copy of the ROM's 0x2000-0x3FFF (a bytearray), which takes amx hooks with an `org` there. -> [(lo, hi)] the ranges changed (the hooks, their RAM, the sites or the switched bytes)."""
     class Snap(object):
         pass
     snap = Snap()
     snap.banks, snap.is128, snap.port7ffd = banks, is128, port7ffd
     mem, top = joy.snap_view(snap), (port7ffd & 7) if is128 else 0
     done = []
-    if opt.route == 'switch':
+    if opt.route in ('switch', 'amx'):
         for a, old, new in opt.pokes:
             if a < 0x4000 or mem[a] != old:
                 raise ValueError('%04X holds %02X, the notes say %02X' % (a, mem[a], old))
             mem[a] = new
             done.append((a, a + 1))
+    if opt.route == 'amx':
+        end = 0xC000 if is128 else 0x10000
+        edits, code = _amx_edits(mem, opt)
+        places = [(opt.org, opt.org + len(code)), (opt.ram, opt.ram + AMX_RAM)]
+        spans = [(a, a + len(b)) for a, b in edits] + places
+        if is128 and any(hi > end for _, hi in spans):
+            raise ValueError('a 128K program: its mouse code and the hooks lie at 4000-BFFF')
+        for i, (lo, hi) in enumerate(spans):
+            if any(lo < h2 and l2 < hi for l2, h2 in spans[i + 1:]):
+                raise ValueError('%04X-%04X: sites, hooks and their RAM overlap' % (lo, hi - 1))
+        if opt.org < 0x4000:
+            lo, hi = places.pop(0)
+            if rom is None or is128:
+                raise ValueError('%04X: hooks in the ROM only in a 48K program made with `build`' % lo)
+            if lo < ROM_FREE[0] or hi > ROM_FREE[1] or set(rom[lo - 0x2000:hi - 0x2000]) != {0xFF}:
+                raise ValueError('%04X-%04X is not free (FF) in the build\'s ROM' % (lo, hi - 1))
+            rom[lo - 0x2000:hi - 0x2000] = code
+        for lo, hi in places:
+            if lo < 0x4000 or hi > end or any(mem[lo:hi]):
+                raise ValueError('%04X-%04X is not free RAM (zero) in the build' % (lo, hi - 1))
+        for a, b in edits + [(opt.org, code)]:
+            mem[a:a + len(b)] = list(b)
+        done += spans
     elif opt.route == 'patch':
         end = 0xC000 if is128 else 0x10000
         at, todo = opt.org, []
@@ -245,17 +389,38 @@ def apply(banks, is128, port7ffd, opt):
     return done
 
 
-def variant(nex, opt, is128, port7ffd=0):
-    """A finished .nex with the option in: same length and layout, the default build untouched."""
+def boot_lost(nex, spans, banks, is128, pc, rom=None):
+    """The .nex booted as the Next's loader leaves memory (it writes over 0x5B00-0x5BFF; the start-up code puts its own tail somewhere): the
+    option's bytes that are not there when the game starts -> [address]."""
+    import os
+    import tempfile
+    from . import nextboot
+    fd, path = tempfile.mkstemp(suffix='.nex')
+    try:
+        with os.fdopen(fd, 'wb') as h:
+            h.write(nex)
+        st = nextboot.boot(path, nextboot.own_start(path, pc), nexload=True, after=nextboot._tail_addr(path))
+    finally:
+        os.remove(path)
+    want = (list(rom) if rom else [0] * 0x4000) + list(banks[5]) + list(banks[2]) + ([] if is128 else list(banks[0]))
+    return [a for lo, hi in spans for a in range(lo, hi) if a < len(want) and st['mem'][a] != want[a]]
+
+
+def variant(nex, opt, is128, port7ffd=0, pc=None):
+    """A finished .nex with the option in: same length and layout, the default build untouched. pc (the snapshot's): also booted, and refused
+    when the loader or the start-up code writes over the option's bytes."""
     from . import joyauto, nxc
     banks = dict(nxc.nex_banks(nex))
     before = dict(banks)
-    apply(banks, is128, port7ffd, opt)
+    spans = apply(banks, is128, port7ffd, opt)
     out = bytearray(nex)
     for b, data in banks.items():
         if data != before[b]:
             at = joyauto._bank_at(nex, b)
             out[at:at + 16384] = data
+    lost = boot_lost(bytes(out), spans, banks, is128, pc) if pc is not None else []
+    if lost:
+        raise ValueError('%04X-%04X: the loader or the start-up code writes there; choose another org / ram' % (lost[0], lost[-1]))
     return bytes(out)
 
 
@@ -266,7 +431,7 @@ def add(z80, out, name, m, notes, say):
     opt, why = setting(notes)
     if opt is None and why:
         say('Mouse     : no option made - %s' % why)
-    if opt is None or opt.route not in ('switch', 'patch') or not m.get('default') or MENU in m.get('toggles', {}):
+    if opt is None or opt.route not in ('switch', 'patch', 'amx') or not m.get('default') or MENU in m.get('toggles', {}):
         return []
     from . import z80tonex as zt
     snap, made = zt.Z80Snapshot(z80), {}
@@ -275,7 +440,7 @@ def add(z80, out, name, m, notes, say):
         if f is None:
             return None
         with open(os.path.join(out, f), 'rb') as h:
-            data = variant(h.read(), opt, snap.is128, snap.port7ffd if snap.is128 else 0)
+            data = variant(h.read(), opt, snap.is128, snap.port7ffd if snap.is128 else 0, snap.pc)
         stem = f[:-4]
         to = '%s_mouse_%s.nex' % (name, stem[len(name) + 1:] if stem.startswith(name + '_') else stem)
         made[to] = data
@@ -293,6 +458,37 @@ def add(z80, out, name, m, notes, say):
     m.setdefault('toggles', {})[MENU] = entry
     say('Mouse     : option "%s" made (%s)' % (MENU, opt.route))
     return [FEATURE]
+
+
+def build(z80, out, opt):
+    """A program with no engine here (an art program): its plain conversion with the option always on, written to `out`."""
+    from . import z80tonex as zt
+    snap = zt.Z80Snapshot(z80)
+    port = snap.port7ffd if snap.is128 else 0
+    patch = zt.plain_patch(snap, None, True)                                            # True: the loader leaves its own bytes at 0x5B00-0x5BFF
+    if patch is None:                                                                   # the machine's own ROMs: a program of this age calls them
+        from .tailplace import Plain128, PlainAltrom
+        patch = Plain128(True) if snap.is128 else PlainAltrom(True)
+        patch.tail_addr = None
+    want, rom = dict(snap.banks), None if snap.is128 else bytearray(patch.page)
+    spans = apply(want, snap.is128, port, opt, rom)                                     # refused before anything is written
+    if rom is not None and bytes(rom) != patch.page:
+        patch.page, patch.altrom = bytes(rom), (0x2000, 0x4000)
+    plain = patch.apply
+
+    def both(s):                                                                        # in the snapshot, before the conversion keeps its bytes
+        plain(s)
+        apply(s.banks, s.is128, port, opt, None if s.is128 else bytearray(b'\xFF' * 0x2000))
+    patch.apply = both
+    zt.convert(z80, out, quiet=True, patch=patch, keep_printer_buffer=True)
+    with open(out, 'rb') as h:
+        data = h.read()
+    lost = boot_lost(data, spans, want, snap.is128, snap.pc, bytes(0x2000) + bytes(rom) if rom is not None else None)
+    if lost:
+        import os
+        os.remove(out)
+        raise ValueError('%04X-%04X: the start-up code writes there; choose another org / ram' % (lost[0], lost[-1]))
+    return len(data)
 
 
 # ------------------------------------------------------------------------------------------- what a game reads
@@ -322,7 +518,7 @@ def report(found, notes=None):
                    'where`; a byte no menu sets: `%s switch ADDR:OLD>NEW: evidence`)' % (
                        ', '.join('%s at 0x%04X (bank %d)' % (w, a, b) for b, a, w in found['kempston'][:6]), NOTE_KEY, NOTE_KEY))
     if found['amx']:
-        out.append('- code like an AMX mouse driver at %s: the Next has no such mouse (docs/MOUSE.md)' % ', '.join(
+        out.append('- code like an AMX mouse driver at %s: the `amx` route gives it the Next\'s (docs/MOUSE.md)' % ', '.join(
             '0x%04X (bank %d)' % (a, b) for b, a in found['amx'][:4]))
     if opt is not None or why:
         out.append('- the notes: %s' % (opt.text if opt else why))
@@ -372,15 +568,19 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
     from .machine import Machine
     from .simrun import parse_keys, held_at
     from .z80tonex import load_snapshot
+    if 'up' in watch:                                                   # a position counted from the bottom of the screen
+        watch = dict(watch, y=watch['up'])
     s = load_snapshot(path)
     banks = dict(s.banks)
-    apply(banks, s.is128, s.port7ffd if s.is128 else 0, opt)
     mo, mp = Machine(path), Machine(path)
+    rom = None if s.is128 else bytearray(mp.sim.memory[0x2000:0x4000])
+    apply(banks, s.is128, s.port7ffd if s.is128 else 0, opt, rom)
     for m, src in ((mp, banks),):
         if m.is128:
             for b in range(8):
                 m.sim.memory.banks[b][:] = list(src[b])
         else:
+            m.sim.memory[0x2000:0x4000] = list(rom)
             m.sim.memory[0x4000:0x10000] = list(src[5]) + list(src[2]) + list(src[0])
         for a, v in pokes:
             m.sim.memory[a] = v
@@ -411,12 +611,13 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
             bad.append(text)
     base, still = go(mo), go(mp)
     axes = [k for k in ('x', 'y') if k in watch]
-    if opt.route == 'patch':
+    if opt.route in ('patch', 'amx'):
         say(all(a[k] == b[k] for a, b in zip(base, still) for k in axes), 'still: %s as the original over %d frames' % (' and '.join(axes), frames))
     else:                                                               # the game's own reader: the original does not run it
         say(all(b[k] == still[0][k] for b in still for k in axes), 'still: %s do not move over %d frames' % (' and '.join(axes), frames))
     for k, name, d, sign in (('x', 'right', (step, 0), 1), ('x', 'left', (-step, 0), -1), ('y', 'down', (0, -step), 1), ('y', 'up', (0, step), -1)):
         if k in watch:
+            sign = -sign if k == 'y' and 'up' in watch else sign
             run = go(mp, *d)
             most = max(sign * (r[k] - q[k]) for r, q in zip(run, still))
             say(most > 0 and all(sign * (r[k] - q[k]) >= 0 for r, q in zip(run, still)),
@@ -473,6 +674,73 @@ def _mem(banks):
     return [0] * 0x4000 + list(banks[5]) + list(banks[2]) + list(banks[0])
 
 
+_AMX = {0x8000: 'F5DB1FE521109018 07F5DB3FE5211190 E60120033418013 5E1F1FBED4D',      # the two steps: counters 9010, 9011
+        0x8100: 'D35FD35FD35FD37FD37FD37F' '21308122FFA0' '3EA0ED47C9',              # init: the PIO, LD HL,tick / LD (A0FF),HL, I = A0
+        0x8130: 'FBC9', 0x8140: 'DBDFF61F320290C9'}                                  # tick ; the buttons -> 9002
+AMX = 'amx x 8000 y 8009 tick 8130 buttons 8140 init 810c; org b000; ram b100'
+
+
+def _amx_selfcheck():
+    bad = []
+
+    def program(**other):
+        mem = [0] * 65536
+        for a, h in {**_AMX, **{int(k[1:], 16): v for k, v in other.items()}}.items():
+            b = bytes.fromhex(h.replace(' ', ''))
+            mem[a:a + len(b)] = list(b)
+        return {5: bytes(mem[0x4000:0x8000]), 2: bytes(mem[0x8000:0xC000]), 0: bytes(mem[0xC000:])}
+
+    def refuses(what, text=AMX, **other):
+        try:
+            apply(program(**other), False, 0, parse(text))
+        except ValueError:
+            return
+        bad.append('mouse amx: %s was taken' % what)
+    banks = program()
+    apply(banks, False, 0, parse(AMX))
+    mem, ms = _mem(banks), Mouse(_Still(), 250, 3)
+    mem[0x7000:0x7004] = [0xCD, 0x00, 0xB0, 0x00]                        # CALL the frame hook ; stop at 7003
+    mem[0x7010:0x7014] = [0xCD, 0x40, 0x81, 0x00]                        # CALL the button read ; stop at 7013
+    regs = dict(A=2, F=0x81, B=1, C=2, D=3, E=4, H=5, L=6)
+    got = []
+    for dx, dy in ((0, 0), (10, 5), (-3, -9), (0, 0), (100, 0), (-128, 0)):
+        ms.move(dx, dy)
+        _, r = _call(mem, 0x7000, 0x7003, ms, **regs)
+        got.append((mem[0x9010], mem[0x9011]))
+        if (r['a'], r['f'], r['bc'], r['de'], r['hl'], r['sp']) != (2, 0x81, 0x102, 0x304, 0x506, 0x7F00):
+            bad.append('mouse amx: the frame changes a register: %s' % r)
+    if got != [(0, 0), (10, 5), (7, 252), (7, 252), (71, 252), (7, 252)]:
+        bad.append('mouse amx: the steps %s' % got)
+    seen = []
+    for held in ((), ('left',), ('middle',), ('right',)):
+        ms.held = set(held)
+        sim, r = _call(mem, 0x7010, 0x7013, ms, **dict(regs, I=0x3F))
+        seen.append(mem[0x9002])
+        if sim.registers[14] != 0xA0 or (r['bc'], r['de'], r['hl']) != (0x102, 0x304, 0x506):
+            bad.append('mouse amx: init not run, or a register changed (I %02X)' % sim.registers[14])
+    if seen != [0xFF, 0x7F, 0xBF, 0xDF]:
+        bad.append('mouse amx: the buttons %s' % seen)
+    refuses('a step routine without its port', x8000='F500')
+    refuses('five OUTs', x8100='0000')
+    refuses('a tick named twice', x9100='213081')
+    refuses('RAM inside the hooks', AMX.replace('b100', 'b010'))
+    refuses('no buttons', x8140='0000')
+    refuses('a button read left out', x8160='DBDF')
+    in_rom, rom = parse(re.sub('org [0-9a-f]{4}', 'org 3b10', AMX.lower())), bytearray(b'\xFF' * 0x2000)
+    banks = program()
+    apply(banks, False, 0, in_rom, rom)
+    if rom[0x1B0F:0x1B11] == b'\xFF\xFF' or _w(0x3B10) not in banks[2] + banks[5] + banks[0]:
+        bad.append('mouse amx: hooks in the ROM are not there, or not reached')
+    refuses('hooks in the ROM without a ROM of its own', in_rom.text)
+    for what, text, r in (('a used place in the ROM', in_rom.text, bytearray(0x2000)), ('the ROM below its free bytes', in_rom.text.replace('org 3b10', 'org 3000'), rom)):
+        try:
+            apply(program(), False, 0, parse(text), r)
+            bad.append('mouse amx: %s was taken' % what)
+        except ValueError:
+            pass
+    return bad
+
+
 def selfcheck():
     """Made-up programs only -> problems."""
     bad = []
@@ -526,6 +794,8 @@ def selfcheck():
     want(x == [100, 101, 102, 101, 100], '/2 loses counts %s' % x)
     x = [a[0] - 2 * (i + 1) for i, a in enumerate(passes(DEMO.replace('limit 18', 'limit 18 *2 flip'), [(0, 0), (3, 0), (-1, 0)])[0])]
     want(x == [100, 94, 96], '*2 flip %s' % x)
+    x = [a[0] - 2 * (i + 1) for i, a in enumerate(passes(DEMO, [(0, 0)] + [(70, 0)] * 3 + [(0, 0)] * 2)[0])]
+    want(x == sorted(x) and x[-1] == x[-2] == 100 + 3 * 0x18, 'a hand faster than the limit turns the pointer back %s' % x)
     # buttons: 0 = pressed; the right one is not the left one; clear works too
     b = [passes(DEMO, [(0, 0)], held=h)[0][0][2] for h in ((), ('left',), ('right',), ('left', 'right'))]
     want(b == [3, 0x13, 3, 0x13], 'the left button %s' % b)
@@ -543,6 +813,7 @@ def selfcheck():
         refuses(lambda t=t: parse(t), repr(t))
     for op in (b'\xC9\x00\x00', b'\x18\x00\x00', b'\xF5\x00\x00', b'\x3E\x01\xCD\x00\x90'):
         refuses(lambda op=op: apply(_banks(op), False, 0, parse(DEMO)), 'a site with %s' % op.hex(' '))
+    bad += _amx_selfcheck()
     # the switch: the bytes named, no others; a build with another byte there is refused
     banks, was = _banks(), _banks()
     apply(banks, False, 0, parse('switch 9000:64>01'))
@@ -577,7 +848,7 @@ def main(argv):
         ap = argparse.ArgumentParser(prog='python -m nexclash.mouse trial')
         ap.add_argument('snapshot')
         ap.add_argument('option', help='the route as in the notes line, or the notes file')
-        ap.add_argument('--watch', required=True, help='x=ADDR,y=ADDR,left=ADDR:MASK (hex): what the mouse should change')
+        ap.add_argument('--watch', required=True, help='x=ADDR,y=ADDR,left=ADDR:MASK (hex): what the mouse should change; up=ADDR for a y counted from the bottom')
         ap.add_argument('--start', default='', help='start keys (as `Pace start`)')
         ap.add_argument('--split', type=int, default=0, help='frames before the trial starts')
         ap.add_argument('--frames', type=int, default=60)
@@ -600,6 +871,9 @@ def main(argv):
         bad, lines = trial(a.snapshot, opt, watch, a.start, a.split, a.frames, a.step)
         print('\n'.join(lines))
         return 1 if bad else 0
+    if argv[:1] == ['build'] and len(argv) == 4:
+        print('%s (%d bytes)' % (argv[2], build(argv[1], argv[2], parse(argv[3]))))
+        return 0
     if argv in ([], ['selfcheck']):
         bad = selfcheck()
         print('\n'.join(bad) or 'mouse: OK')
