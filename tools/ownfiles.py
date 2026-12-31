@@ -27,6 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 LABEL = 'shared-files'
 VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
     'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))   # nexclash/records.py VIEW_FILES (selfcheck: the same)
+VIEW_INPUTS = ('VERSION', 'docs/games_table.json') + tuple(             # what the views are made from; VERSION: a release has them current
+    'nexclash/%s.py' % m for m in ('records', 'recstore', 'alpha', 'speedtag', 'boardmark', 'editions', 'userflow'))
 GENERATED = VIEWS + ('docs/techniques/index.json',)                                # all a group's own commit may write
 GAME_LINE = re.compile(r'(?m)^Game: ([a-z0-9_]+)$')
 SHARED_TREES = ('tools/', '.github/', '.claude/')
@@ -270,6 +272,27 @@ def leaves_views(root):
         return False                                        # no git, no origin/main: a release package
 
 
+def views_old_on_main(root):
+    """True when views that are out of date cannot be this branch's doing: nothing they are made from (docs/records, VIEW_INPUTS) and no
+    view differs from main's, committed or not. A game's merge leaves them (leaves_views), and the next pull request failed for it: 10 of
+    22 failed first runs up to 2026-12-31. The next group merge, release or change of a record writes them. False on main itself, but not in
+    CI's run on main right after such a branch was merged."""
+    try:
+        head = 'HEAD'
+        if os.environ.get('GITHUB_EVENT_NAME') == 'push' and os.environ.get('GITHUB_REF') == 'refs/heads/main':
+            base = 'HEAD^1'
+        else:
+            parents = text(root, 'log', '-1', '--format=%P', 'HEAD').split()
+            if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and len(parents) == 2 and is_ancestor(root, parents[0], 'origin/main'):
+                head = parents[1]                           # CI checks out main with the pull request merged in
+            base = merge_base(root, 'origin/main', head)
+        files = set(changed(root, base, head))
+        dirty = text(root, 'status', '--porcelain', '--', 'docs/records', *VIEW_INPUTS + VIEWS)
+        return bool(files) and not dirty and not any(f in VIEW_INPUTS + VIEWS or f.startswith('docs/records/') for f in files)
+    except (GitError, OSError):
+        return False                                        # no git, no origin/main: a release package
+
+
 def one_game(root, base='origin/main', branch=None):
     """True only for a pull request of one game that holds nothing but the game's own files: CI then leaves out the checks of the tools,
     which such a change cannot break; its group's pull request (tools/group_merge.py) runs them all. Any doubt: False."""
@@ -430,6 +453,24 @@ def _selfcheck():
             with mock.patch.dict(os.environ, GITHUB_EVENT_NAME='push', GITHUB_REF='refs/heads/main'):
                 if leaves_views(t) != yes:
                     bad.append('the views on main after a merge: %s' % name)
+        # old views: not a branch's fault that changed nothing they are made from; its fault once it did, committed or not
+        for name, files, yes in (('a tool', {'tools/x.py': 'v\n'}, True), ('a record', {'docs/records/o.json': '{"a": 3}\n'}, False),
+                                 ('a view', {'STATUS.md': 'v\n'}, False), ('a release', {'VERSION': '9\n', 'tools/x.py': 'v\n'}, False)):
+            git(t, 'switch', '-q', '-C', 'toolkit-v', 'origin/main')
+            put(files)
+            if views_old_on_main(t) != yes:
+                bad.append('old views and a branch with %s' % name)
+            git(t, 'switch', '-q', '--detach', 'origin/main')
+            git(t, *ME, 'merge', '-q', '--no-ff', '-m', 'Merge pull request', 'toolkit-v')
+            with mock.patch.dict(os.environ, GITHUB_EVENT_NAME='pull_request'):
+                if views_old_on_main(t) != yes:
+                    bad.append('old views as CI sees them, a branch with %s' % name)
+            with mock.patch.dict(os.environ, GITHUB_EVENT_NAME='push', GITHUB_REF='refs/heads/main'):
+                if views_old_on_main(t) != yes:
+                    bad.append('old views on main after the merge of %s' % name)
+        git(t, 'switch', '-q', '--detach', 'origin/main')
+        if views_old_on_main(t):
+            bad.append('main itself was let off its old views')
         got = [report('game', 'g', ['tools/x.py: not a file of this game'], a) for a in (False, True)]
         if [x[0] for x in got] != [1, 0] or LABEL not in got[0][1][-1] or 'ALLOWED' not in got[1][1][0]:
             bad.append('the report: %r' % got)

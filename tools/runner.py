@@ -370,11 +370,12 @@ class Step:
     that is not repeated in a later attempt of the same stage (`check --rerun` forces it); echo: print the last N log lines on PASS;
     codes: exit statuses that may pass (need and refuse still apply; a step after it judges what the other codes mean);
     reuse: fn(ctx) -> a key of everything the command's result depends on, or None: a later check whose key is the same as
-    that of the step's last pass takes that pass (its log, its run folder) instead of running it again (`check --rerun` runs it)."""
-    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0, codes=(0,), reuse=None):
+    that of the step's last pass takes that pass (its log, its run folder) instead of running it again (`check --rerun` runs it);
+    free: a command whose fail is a list of things to do, shown whole and never counted (the alpha check)."""
+    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0, codes=(0,), reuse=None, free=False):
         self.show, self.argv, self.fn, self.need = show, argv, fn, tuple(need)
         self.refuse, self.env, self.once, self.echo, self.codes = tuple(refuse), env, once, echo, tuple(codes)
-        self.reuse = reuse
+        self.reuse, self.free = reuse, free
 
 
 # What each stage asks of the AI system that runs it, so a third party can pick one that suits (no model or vendor names here).
@@ -1604,16 +1605,18 @@ def _player_colour_answered(ctx, ans):
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
+    where = 'docs/stages/ALPHA.md "A1"' if _is_alpha(ctx['run']) else 'docs/stages/A1.md step 3'
     bad = not_user(ans)
     if bad:
         raise Need('the `Approved:` line says "%s": that is not the user\'s answer to the design question. Send them the question '
-                   '(docs/stages/A1.md step 3) and wait; silence, "keep going" or a standing instruction is no answer. Then write '
-                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % bad)
+                   '(%s) and wait; silence, "keep going" or a standing instruction is no answer. Then write '
+                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % (bad, where))
     if not approved_ok(ans):
-        raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
-                   'in the Patch plan of games/%s.md. Never decide it yourself%s' % (ctx['slug'], '. Show them %s with it' % ctx['player_sheet']
+        raise Need('the ONE design question is the user\'s (%s): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
+                   'in the Patch plan of games/%s.md. Never decide it yourself%s' % (where, ctx['slug'], '. Show them %s with it' % ctx['player_sheet']
                                                                                       if ctx.get('player_sheet') else ''))
-    _player_colour_answered(ctx, ans)
+    if not _is_alpha(ctx['run']):                    # an alpha's one question holds its colours; no sheet was shown
+        _player_colour_answered(ctx, ans)
     return None
 
 
@@ -2156,14 +2159,15 @@ def where_line(run, result):
             'they send the zips themselves (nothing was sent)' if run.get('path') == 'contributor' else 'nothing')
     if run.get('parked'):
         result = 'PARKED'
-    order = list(STAGE_WHAT)
+    what = ALPHA_WHAT if _is_alpha(run) else STAGE_WHAT
+    order = list(what)
     nxt, user = NEXT_BY.get(result, NEXT_BY['NEXT'])
     if user is None and run.get('mode') == 'bulk' and st in BULK_USER_PART:
         user = BULK_USER_PART[st]
     if user is None:
         user = 'nothing' if (st == 'B3' and run.get('path') == 'maintainer') else USER_PART.get(st, 'nothing')
     return 'WHERE: stage %s (%s, %s of %d). NEXT: %s. FROM THE USER: %s.' % (
-        st, STAGE_WHAT.get(st, '?'), order.index(st) + 1 if st in order else '?', len(order), nxt, user)
+        st, what.get(st, '?'), order.index(st) + 1 if st in order else '?', len(order), nxt, user)
 
 
 COST_MIN_GAMES = 5                       # fewer recorded games than this: "not enough data", never a number
@@ -3119,7 +3123,8 @@ def b2(ctx):
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
             Step(FINDINGS_STEP % 'each has its class and cause and is repaired', fn=lambda c: _findings(c, 'finish')),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
-            Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
+            Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record)] + (
+            [Step('the record holds what the alpha left out', fn=_alpha_debts)] if ctx['run'].get('alpha') else []) + [
             Step(JNEXT_STEP, fn=_b2_jnext_env),
             Step(PRECHECK_STEP, fn=_b2_precheck_gate),
             Step(LOOK_LINES_STEP, fn=_b2_look_lines),
@@ -4801,6 +4806,169 @@ STAGES = {'A0': Stage('A0', a0, page='A0.md'), 'A1': Stage('A1', a1, page='A1.md
           'B2': Stage('B2', b2, page='B2.md'), 'B3': Stage('B3', b3, page='B3.md')}
 
 
+# --- an alpha run (`init --grade alpha`; nexclash/alpha.py): three short stages; what they leave out is open for the beta run ---
+ALPHA_WHAT = {'A0': 'what the game does', 'A1': 'the one design question', 'AL': 'build it and the alpha check'}
+ALPHA_NOTES = ('tools', 'templates', 'alpha_notes.md')
+
+
+def _is_alpha(run):
+    return bool(run) and run.get('grade') == 'alpha'
+
+
+def _alpha_template(ctx):
+    p = _notes_file(ctx)
+    if not os.path.exists(p):
+        import shutil
+        shutil.copyfile(os.path.join(ROOT, *ALPHA_NOTES), p)
+    return None
+
+
+def _alpha_verdict(ctx):
+    """A0's own stops (hardware, a snapshot that is none, a known engine); its open calls are for the beta."""
+    return _a0_verdict(dict(ctx, report=[]))
+
+
+def _alpha_later(ctx):
+    """Only the stop that has a cure: a start file that cannot reach the whole game. What else may load later is not asked."""
+    if ctx.get('preview'):
+        return None
+    why = _later_parts(dict(ctx, report=[]))
+    return why if why and why.startswith('Later parts: this start file cannot') else None
+
+
+def _alpha_facts(ctx):
+    notes = _notes(ctx) or ''
+    todo = placeholder_lines(notes, ('Facts',))
+    return ('fill "## Facts" in games/%s.md from FOLDER/survey/scout.md: %s' % (ctx['slug'], ' | '.join(x.strip()[:70] for x in todo[:6]))) if todo else None
+
+
+_alpha_facts.notes = True
+
+
+def alpha_a0(ctx):
+    """A0's own steps that make the facts (tape, the machine's play and controls, the recording's proof, the survey); none of its paperwork."""
+    keep = {_a0_controls, _a0_recording_note, _a0_rzx_code}
+    steps = [s for s in a0(ctx) if s.fn in keep or s.argv and ('aim' not in s.argv and s.argv[0] != 'tools/stage_close.py')
+             or getattr(s.fn, '__name__', '') == '<lambda>']                        # the lambda: a recording dropped just now, said once
+    steps = [Step('games/<slug>.md exists (made from tools/templates/alpha_notes.md when there are no notes yet)', fn=_alpha_template)] + steps
+    if not any(s.argv and 'nexclash.survey' in s.argv for s in steps):
+        return steps
+    return steps + [
+        Step('the start file can reach the whole game', fn=_alpha_later),
+        Step('the game suits: not a known engine, no unsupported hardware', fn=_alpha_verdict),
+        Step('%s -m nexclash.scout <FOLDER>/survey <SNAPSHOT>   (the facts on one page: survey/scout.md)' % PY,
+             argv=['-m', 'nexclash.scout', _survey_dir(ctx), ctx['run'].get('snapshot') or 'GAME.z80'], once=True),
+        Step('"## Facts" in games/<slug>.md is filled', fn=_alpha_facts)]
+
+
+def alpha_a1(ctx):
+    return [Step('each drawing routine has its line, `Routine ADDR: role. Evidence: ADDR instruction`, and the instruction is there', fn=_a1_routines),
+            Step('the user\'s answer to the ONE design question is in the notes as `Approved:` (exit 2 until it is)', fn=_a1_approved),
+            Step('on branch add-<slug> (`git switch -c add-<slug>`); a release zip (no .git folder): nothing to do', fn=_a1_branch)]
+
+
+def alpha_al(ctx):
+    _need_inputs(ctx)
+    s, nxc = ctx['slug'], os.path.join(ctx['rundir'], 'nxc')
+    steps = [Step('%s tools/alphacheck.py -d <FOLDER>   (every item of an alpha, a few minutes; `--fast` alone: under a minute)' % PY,
+                  argv=['tools/alphacheck.py', '-d', ctx['rundir']], need=['ALPHA CHECK: PASS'], echo=40, free=True),
+             Step('%s nexclash.py patch <SNAPSHOT> -o <FOLDER>/nxc   (the .nxc, named [ALPHA], and its report; as a player makes it)' % PY,
+                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '-o', nxc], free=True),
+             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made)]
+    if ctx['run']['path'] == 'maintainer':
+        return steps
+    return steps + [
+        Step('(removes an older zip, so the zip below is this run\'s)', fn=_drop_zip),
+        Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
+             argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '--reference', '--journal',
+                   os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40, env=_ref_env(ctx), free=True),
+        Step('both zips exist and are valid archives (zip 1 toolkit files, zip 2 your game files)', fn=_zip_ok)]
+
+
+ALPHA_STAGES = {'A0': Stage('A0', alpha_a0, page='ALPHA.md'), 'A1': Stage('A1', alpha_a1, page='ALPHA.md'), 'AL': Stage('AL', alpha_al, page='ALPHA.md')}
+
+
+def page_part(text, name):
+    """One stage's part of the page all alpha stages share: its first lines, that `## NAME` section and the exit line."""
+    parts = re.split(r'(?m)^(?=## )', text.replace('\r\n', '\n'))
+    return ''.join(p for i, p in enumerate(parts) if not i or p.startswith('## %s\n' % name) or name == 'AL' and p.startswith('## EXIT line'))
+
+
+def beta_notes(notes, template):
+    """An alpha's notes with what the full template has more: sections it lacks, and in those it has the lines it lacks. The alpha's answer was
+    to another question: `Approved:` is kept under another name, for the beta's design needs its own."""
+    notes = re.sub(r'(?m)^- Approved:', '- Approved for the alpha:', notes)
+    key = lambda line: re.match(r'- (?:\[none: )?([A-Z][A-Za-z0-9 -]*?)(?= <|:)', line)
+    split = lambda t: re.split(r'(?m)^(?=## )', t.replace('\r\n', '\n'))
+    name = lambda p: p.split('\n')[0].split(' (')[0].strip()
+    have = split(notes)
+    for part in split(template)[1:]:
+        old = next((i for i, p in enumerate(have) if name(p) == name(part)), None)
+        if old is None:
+            have.append(part.rstrip('\n') + '\n\n')
+            continue
+        keys = {k.group(1) for k in map(key, ''.join(have).split('\n')) if k}
+        more = [x for x in part.split('\n') if key(x) and key(x).group(1) not in keys]
+        if more:
+            have[old] = have[old].rstrip('\n') + '\n' + '\n'.join(more) + '\n\n'
+    return ''.join(p if p.endswith('\n\n') else p.rstrip('\n') + '\n\n' for p in have).rstrip('\n') + '\n'
+
+
+def _steps_quiet(stage, ctx):
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return stage.steps(ctx)
+    except (Need, Park):
+        return []
+
+
+def cmd_grade(a, stages):
+    """`grade beta`: an alpha run becomes a beta run from the first thing the alpha left out; its survey, notes, build and record stay."""
+    t0, run = time.time(), load(a.dir)
+    if not run:
+        print('grade: no RUN.json in %s' % a.dir)
+        return 2
+    if a.grade == (run.get('grade') or 'beta'):
+        print('grade: this run is for %s already. Nothing was changed' % a.grade)
+        return 0
+    if a.grade == 'alpha':
+        print('grade: a beta run stays one: an alpha is chosen at `init --grade alpha` (a new folder). Nothing was changed')
+        return 2
+    if run.get('parked'):
+        print('grade: this run is parked: %s. First: %s' % (run['parked'], unpark_text(run, a.dir)))
+        return 2
+    from nexclash import alpha
+    old = context(a.dir, dict(run, stage='A0'), ALPHA_STAGES, 'A0')
+    done = [_steps_quiet(ALPHA_STAGES['A0'], old)[i].argv for i in run.get('once', {}).get('A0', []) if i < len(_steps_quiet(ALPHA_STAGES['A0'], old))]
+    run['alpha'] = {'passed': run['passed'], 'attempts': run['attempts'], 'to_beta': now()}
+    del run['grade']
+    run.update(stage='A0', passed={}, attempts={k: 0 for k in STAGES}, fails={}, pending=None, once={}, await_next=None)
+    run.pop('await_next')
+    ctx = context(a.dir, run, STAGES, 'A0')
+    run['once'] = {'A0': [i for i, s in enumerate(_steps_quiet(STAGES['A0'], ctx)) if s.once and s.argv in done]}
+    notes = _notes(ctx)
+    if notes is not None:
+        with open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8') as f:
+            _write_notes(ctx, beta_notes(notes, f.read()))
+    save(a.dir, run)
+    print('grade: %s is a beta run now, stage A0: every check of a beta, none left out. Kept: %d long step(s) of A0, the notes (the lines a beta '
+          'needs are added to games/%s.md), the build and its record; the mark stays alpha until B2 passes.\nWhat the alpha left out: %s\n'
+          'Next: python tools/runner.py -d %s next' % (run['game'], len(run['once']['A0']), run['game'], '; '.join(alpha.OPEN.values()), a.dir))
+    journal(a.dir, run, 'grade', 0, line='alpha -> beta', t0=t0, attempt=0, result='GRADE')
+    return 0
+
+
+def _alpha_debts(ctx):
+    """B2 of a run that began as an alpha: its record was let off what a beta's must hold."""
+    try:
+        with open(os.path.join(ROOT, 'docs', 'records', ctx['slug'] + '.json'), encoding='utf-8') as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return None                                  # the step that asks for the record says so
+    return None if rec.get('feasibility') else ('docs/records/%s.json has no `feasibility` yet (the alpha left it open): fill it in the SPEC and run '
+                                                '`python tools/mkrecord.py SPEC.json %s` (`--example` shows the form)' % (ctx['slug'], _ref_dir(ctx)))
+
+
 def _order(stages):
     return list(stages) + ['DONE']
 
@@ -5572,6 +5740,8 @@ def cmd_init(a, stages):
     if a.name:
         run['name'] = a.name
     set_start_key(run, sk, 'init')
+    if getattr(a, 'grade', None) == 'alpha':
+        run['grade'] = 'alpha'                       # absent: a beta run, as every run before
     if adopt:
         run['adopted'] = bool(why)                   # the record or engine was already there (resumed on its branch)
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
@@ -5614,6 +5784,8 @@ def page_text(stage, run, path):
             parts.append(open(os.path.join(ROOT, PAGES, 'MAINTAINER.md'), encoding='utf-8').read())
     else:
         parts = [st.text or '']
+    if _is_alpha(run):
+        parts = [page_part(parts[0], st.name)]
     return '\n'.join(parts).replace('<slug>', run['game'])
 
 
@@ -5648,12 +5820,13 @@ def cmd_next(a, stages):
     elif run['stage'] == 'DONE':
         print('DONE: every stage has passed')
     else:
-        st = stages[run['stage']]
+        st, lean = stages[run['stage']], _is_alpha(run)          # lean: an alpha is shown what an alpha needs
         print('Stage %s of game %s (%s path, attempt %d of %d)' % (st.name, run['game'], run['path'],
-                                                                 run['attempts'].get(st.name, 0) + 1, MAX_ATTEMPTS))
-        if tier_line(st.name):
+                                                                 run['attempts'].get(st.name, 0) + 1, MAX_ATTEMPTS) if not lean else
+              'Stage %s of game %s: an ALPHA (%s)' % (st.name, run['game'], ALPHA_WHAT[st.name]))
+        if tier_line(st.name) and not lean:
             print(tier_line(st.name))
-        for line in known_lines(st.name, measured_rows()):
+        for line in known_lines(st.name, measured_rows()) if not lean else []:
             print(line)
         ho = run.get('handover')
         if ho and ho.get('stage') == st.name:
@@ -5662,7 +5835,7 @@ def cmd_next(a, stages):
         ses = run.get('session')
         if ses:
             print('Session: %s, model %s (stated %s)' % (ses['assistant'], ses['model'], ses['since']))
-        else:
+        elif not lean:
             print('Session: not stated. State it once: ' + SESSION_HINT)
         if run.get('mode') == 'bulk':
             ans = run.get('answers') or {}
@@ -5672,9 +5845,9 @@ def cmd_next(a, stages):
         print(where_line(run, 'NEXT'))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
-        if st.name in ('A1', 'B1', 'B2'):
+        if st.name in ('A1', 'B1', 'B2') and not lean:
             print('\n' + TOOLS_TEXT)
-        every = _stage_lessons(st.name, run['game'], None)
+        every = _stage_lessons(st.name, run['game'], None) if not lean or getattr(a, 'lessons', False) else []
         got = every if getattr(a, 'lessons', False) else every[:6]
         if got:
             print('\n## Lessons for this stage and this kind of game\n' + '\n'.join(got))
@@ -5684,10 +5857,14 @@ def cmd_next(a, stages):
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
             for i, s in enumerate(steps, 1):
-                print('%d. %s' % (i, s.show))
+                print('%d. %s' % (i, s.show.split('   (')[0] if lean else s.show))
         except Need as e:
             print('(needs first: %s)' % e)
-        print('\n## Runner stop rule\nTwo failed attempts at this stage, or two fails with the same failing line, park the game '
+        if lean and st.name == 'A0':                 # said once; the alpha check says it again beside its PASS
+            from nexclash import alpha
+            print('\nNot asked of an alpha, open for beta: ' + '; '.join(alpha.OPEN.values()))
+        elif not lean:
+            print('\n## Runner stop rule\nTwo failed attempts at this stage, or two fails with the same failing line, park the game '
               '(check exits 3). Stop at the EXIT line; never start the next stage in this session.\n'
               'Stopping before the EXIT line (stage too hard for this model, session too long) spends no attempt: '
               'python tools/runner.py -d FOLDER stop --reason WHY --done ... --unproven ... --corrections ... --next-step ...')
@@ -5868,6 +6045,10 @@ def cmd_check(a, stages):
                         % (stage, i + 1, len(steps), line), line=line, tail=tail, result='KILLED')
         if res == 'fail':
             where_log = ' (log: %s)' % log if step.argv else ''
+            if step.free:                        # an alpha: the whole list at once, and try again as often as it takes
+                save(a.dir, run)
+                todo = [x.strip() for x in _log_lines(log) if re.match(r'\s*FAIL\b', x)] or [line] + (tail or [])[-8:]
+                return done(1, 'TO DO %s (nothing is counted):\n  %s%s' % (stage, '\n  '.join(todo), where_log), line=line, tail=tail, result='FAIL')
             if isinstance(line, NotCounted):
                 save(a.dir, run)
                 return done(NOT_COUNTED, 'NOT COUNTED %s: step %d of %d: %s  [not counted: not the game\'s fault; no attempt is '
@@ -5930,16 +6111,33 @@ def cmd_check(a, stages):
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
             out += '\n' + '\n'.join(echo_lines(shown, step.echo))
-    if stage == 'A0':          # what the machine played and the open calls in short (the notes hold them), cost, what else it could add
+    if _is_alpha(run):
+        out += '\n' + '\n'.join(alpha_end(ctx) if nxt == 'DONE' else [])
+        report[:] = []
+    elif stage == 'A0':          # what the machine played and the open calls in short (the notes hold them), cost, what else it could add
         out += '\n' + '\n'.join(ctx.get('pass_report', report) + cost_lines() + extras_lines(_clash_word(ctx)))
         report[:] = []
     if stage == 'B3':
         out += '\n' + '\n'.join(coverage_lines(ctx))
     if nxt == 'DONE' and run['path'] == 'contributor' and stage == 'B3':
         out += '\n' + '\n'.join(hand_in_lines(ctx))
-    if tier_advice(stage, nxt):
+    if tier_advice(stage, nxt) and not _is_alpha(run):
         out += '\n' + tier_advice(stage, nxt)
     return done(0, out, result='PASS')
+
+
+def alpha_end(ctx):
+    """What the last lines of an alpha run say: the files, how it goes out, how it goes on."""
+    from nexclash import userflow
+    from pathlib import Path
+    rp = _nxc_report(ctx)
+    try:
+        made = ['The .nxc: %s' % x for x in userflow.read_report_artifacts(rp, Path(rp).read_bytes())]
+    except (OSError, ValueError):
+        made = []
+    return made + (hand_in_lines(ctx) if ctx['run']['path'] == 'contributor' else
+                   ['For its PR: python tools/marks.py release %s --alpha --pr N --apply' % ctx['slug']]) + [
+        'To go on to a beta: python tools/runner.py -d %s grade beta' % ctx['rundir']]
 
 
 def _close_stage_line(ctx, stage):
@@ -7393,6 +7591,9 @@ def cmd_mode(a, stages):
     run = load(a.dir)
     if not run:
         print('mode: no RUN.json in %s' % a.dir)
+        return 2
+    if _is_alpha(run) and a.mode == 'bulk':
+        print('mode: refused. An alpha asks its user one question and takes no standing answers; a bulk run is for a beta (`grade beta` first)')
         return 2
     if a.mode == 'single':
         if a.answers:
@@ -10620,7 +10821,6 @@ def selfcheck_part(name):
 
 
 def main(argv=None, stages=None):
-    stages = stages or STAGES
     os.environ[stoplog.QUIET] = 'off'          # the journal of the run folder holds what its commands did
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
@@ -10645,6 +10845,8 @@ def main(argv=None, stages=None):
     p.add_argument('slug', nargs='?', help='internal name; default: made from the snapshot\'s file name')
     p.add_argument('--name', help='name of the files made for the player (default: the snapshot\'s file name)')
     p.add_argument('--path', choices=('contributor', 'maintainer'), default='contributor')
+    p.add_argument('--grade', choices=('alpha', 'beta'), default='beta', help='alpha: three short stages; it starts, it plays, the main figures have '
+                   'their colours, and it is shown as EXPERIMENTAL. beta (the default): every check')
     p.add_argument('--start', help='first stage (default A0, the true beginning); a maintainer who already has games/<slug>.md, the sites '
                    'and a branch starts at B1')
     p.add_argument('--adopt', action='store_true', help='maintainer path, --start B1 or later: resume a game whose record or engine '
@@ -10721,6 +10923,8 @@ def main(argv=None, stages=None):
     p = sub.add_parser('mode', parents=[common], help='single (default: the user answers each game) or bulk (the owner\'s standing answers; docs/BULK.md)')
     p.add_argument('mode', choices=('single', 'bulk'))
     p.add_argument('--answers', help='bulk: the owner\'s standing answers file (`- Standing answers: YYYY-MM-DD, <their words>`)')
+    p = sub.add_parser('grade', parents=[common], help='grade beta: turn an alpha run into a beta run, from the first thing the alpha left out')
+    p.add_argument('grade', choices=('alpha', 'beta'))
     p = sub.add_parser('batch-report', parents=[common], help='one report and one before / after gallery for many runner folders')
     p.add_argument('paths', nargs='*', help='runner folders, or folders searched for them (default: -d FOLDER)')
     p.add_argument('-o', '--out', help='folder for batch_report.md and batch_gallery.html (default: -d FOLDER)')
@@ -10748,10 +10952,12 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
+    if stages is None:                               # chosen once, here: a run's grade decides its stages
+        stages = ALPHA_STAGES if getattr(a, 'grade', None) == 'alpha' and a.cmd == 'init' or _is_alpha(load(a.dir)) else STAGES
     if a.cmd in ('check', 'precheck', 'early'):
         return locked({'check': cmd_check, 'precheck': cmd_precheck, 'early': cmd_early}[a.cmd], a, stages)
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
-            'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
+            'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'grade': cmd_grade, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck,
             'static': cmd_static, 'notes': cmd_notes, 'md5s': cmd_md5s,
             'spans': cmd_spans}[a.cmd](a, stages)

@@ -68,7 +68,10 @@
   {"port": "303B", "name": "Next sprite slot / flags", "what": "OUT: sprite slot for attribute and pattern upload; IN: bit 0 collision, bit 1 over 12 sprites on a line", "status": "hw"},
   {"port": "57", "name": "Next sprite attributes", "what": "OUT: 4 or 5 attribute bytes per sprite, auto-increment", "status": "hw"},
   {"port": "5B", "name": "Next sprite pattern", "what": "OUT: 256 bytes per 8-bit pattern, auto-increment", "status": "hw"},
-  {"port": "123B", "name": "Next Layer 2 access", "what": "OUT: bit 0 map for write, bit 1 Layer 2 visible, bit 2 map for read, bits 6-7 which third", "status": "hw"}
+  {"port": "123B", "name": "Next Layer 2 access", "what": "OUT: bit 0 map for write, bit 1 Layer 2 visible, bit 2 map for read, bits 6-7 which third", "status": "hw"},
+  {"port": "FBDF", "name": "Kempston mouse X", "what": "IN: 8-bit counter, up to the right, wraps; the Next's PS/2 mouse answers here (address lines 11-8 and the low byte decide)", "status": "doc"},
+  {"port": "FFDF", "name": "Kempston mouse Y", "what": "IN: 8-bit counter, up when the mouse goes up, wraps", "status": "doc"},
+  {"port": "FADF", "name": "Kempston mouse buttons", "what": "IN: bit 0 right, 1 left, 2 middle, 0 = pressed (the core's source; its port list says 1); bit 3 = 1; bits 7-4 the wheel", "status": "doc"}
  ],
  "timing": [
   {"name": "48K frame", "what": "69888 T = 312 lines x 224 T at 3.5 MHz, 50.08 Hz; interrupt at T 0, first display pixel at T 14336 (line 64)"},

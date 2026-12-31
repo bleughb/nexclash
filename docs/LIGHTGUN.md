@@ -1,0 +1,140 @@
+# Light guns and light pens: aim with the mouse or a joystick
+
+A light gun or pen looks at the picture tube. No Next screen shows it the beam, and the Next has no socket for it. `nexclash/lightgun.py` gives
+the program its answers from a sight on the screen, moved by the Next's mouse or a joystick. The player gets four ticks, all off:
+
+| Tick | Does |
+|---|---|
+| Aim with mouse | the mouse moves the sight, the left button fires |
+| Faster mouse | twice the distance |
+| Aim with joystick | joystick 1 moves the sight, fire shoots |
+| Faster joystick | a higher top speed; it still starts at one pixel a frame |
+
+Both aims may be on: both move the one sight. With both off, every read of the gun is the program's own.
+
+**No real mouse or board has checked any of this yet.** Checked: each read beside the program's own code in a simulator (`prove`), a made-up
+program for each kind of gun (`selfcheck`), and play in an emulator with a Next mouse and joystick, four of them started from the real NextZXOS.
+
+## Commands
+
+    python -m nexclash.lightgun look GAME.z80                 the places that may read a gun: leads to read, no more
+    python -m nexclash.lightgun prove GAME.z80 "LINE"         aims off: each read against the original code
+    python -m nexclash.lightgun nxc GAME.z80 OUT.nxc "LINE" [TITLE]       the patch with its four ticks
+    python -m nexclash.lightgun build GAME.z80 OUT.nex "LINE" mouse[=slow|normal|fast] joystick[=slow|normal|fast]
+    python -m nexclash.lightgun selfcheck                     made-up programs, and faults put in on purpose
+
+48K snapshots only. The slow speeds are for `build`: a patch holds four ticks at most.
+
+## How it answers
+
+No beam is timed. A program uses a gun in one of these ways, and the line says which read does which (the module's head has the grammar):
+
+- `trigger`: it asks for the trigger alone.
+- `lit`: it blacks the screen, lights one target after the other and asks each time if the gun sees light. The answer is the brightness under
+  the sight in the Spectrum's own screen memory: white, yellow, cyan or green is light.
+- `row`, `col`: it lights a strip and counts until the beam reaches the gun. The answer is light once the count has passed the sight.
+- `count`: the same, with the count kept in memory. The sight's line is written there.
+- `pen`: as `row`, and only while the very pixel under the sight is lit.
+- `beam`: it counts from the frame interrupt until the pen or gun sees light. The hook sets the counter to the sight's line and answers light.
+  The line says which registers count, which way, their value at the first line and the counts in 32 lines (7168 T / the loop's T).
+- `spot`: a routine of the program's own gives the pen's place. The whole routine is answered with the sight's.
+- `px`, `py`: the pen's own interface gives finished positions. The answer is the sight's, and the button is the pen's tip. These programs keep
+  interrupts off and ask many times a frame, so `px` also moves the sight, once each time the screen's line counter starts again.
+
+`key` makes the button press ENTER, SPACE or 1 too, for the pens ("point the pen, press a key"). A program that reads that key itself, without the
+ROM, needs the address of its read: `key enter D07B`.
+
+The hooks and their values are in the build's own copy of the ROM, so no memory of the game is used. The sight
+is one hardware sprite.
+
+## Finding a game's line
+
+1. Take the snapshot in play, with the gun chosen in the menu. `look` lists the reads.
+2. Read the code round each: which bit is tested, is there a counter in the loop, what is lit just before. `gun` is the kind of port.
+3. A read that checks "no light yet" before the target is lit, or looks if a gun is there, is a `trigger`: it must not see light.
+4. `prove`, then `build` with `mouse joystick` and play it: a hit must score **and a miss must not**.
+
+What cost time:
+
+- **The sight does not move**: the interrupt was not found, or play runs with interrupts off. Name `tick` places in the main loop, or `via` words.
+- **Clicks are missed**: a slow loop looks at the trigger a few times a second. A click is held for 8 frames.
+- **Every target counts as hit**: `lit` was put on the read before the target is drawn.
+- **A read in an unrolled loop**: name them all; equal ones share a hook.
+- **The program loses its way at once, with the aims off too**: the snapshot had stopped inside the bytes that a hook replaces. The build now
+  refuses that; in the ROM's key scan it starts the read again.
+
+## Guns
+
+| Game | Line | Seen in an emulator |
+|---|---|---|
+| Rookie | `gun aux; trigger 82BE; row 842D E up 6; lit 845C` | three targets hit, score up |
+| Solar Invasion | `gun aux; trigger BF61; row BF89 E up 6; lit BFBC; via B040,B012,B156,B28F,8081; tick B05D,B06C,B072,B078,B07B` | shots at the sight; a hit not seen for certain |
+| Robot Attack | `gun aux; trigger 8586; row 85AA E up 6; lit 85D9` | 500 to 900 |
+| Operation Wolf (gun version) | `gun aux; trigger 9BC8; row 9B01 E up 4; lit 9BAA; via A925,AA93,5D5E; tick A090` | the test strip at the sight |
+| The Living Daylights | `gun aux; trigger A59F; row BFC8 E up 4; lit C017` | the test strip at the sight |
+| Q's Armoury | `gun aux; trigger 8D22; row 8CAF E up 4; lit 8CF2` | score 5 |
+| Lord Bromley's Estate | `gun aux; trigger 88B0; row 883D E up 4; lit 8880` | a shot starts the level; a hit not tried (the code is as Q's Armoury) |
+| Bullseye | `gun aux; trigger 9A35; row 9BB7,9BCC E up 6; lit 9B0A` | a dart in the centre, bonus 200; the subject is chosen with the keys, as in the original |
+| Missile Ground Zero | `gun aux; trigger 96A6,A424; row F8EC E down A0; col F9ED,FA05 E down 5 /32; fine FA22; tick F83D,F91B` | explosions on the sight |
+| Billy the Kid | `gun aux; trigger 9B54,9949; lit 9A54,9A5C,9A64,9A6C,9A74,9A8E; set 991F:02>01` | 200 for a hit, 50 off for a miss |
+| American Turbo King | `gun aux; trigger 72B4,8DCB,AFC4; lit AE9C; row B3FE,B407,B410,B419,B422,B42B,B434,B43D,B446,B44F,B458,B461,B4BD L down C0; via 7427,AE0B,AF56,FDFE; set 7349:00>01,734B:01>00` | steers by shooting the arrows |
+| Jungle Warfare | `gun aux; trigger 96D3,980B; lit 9BEA,9BF3,9BFC,9C05,9C0E,9C17,9C20,9C29,9C32,9C3B,9C44,9C4D,9C81,9C8A,9C93,9C9C,9CA5,9CAE,9CB7,9CC0,9CC9,9CD2,9CDB,9CE4; tick 981C; set 978B:00>01,978D:01>00` | 125 a hit |
+| F-16 Fighting Falcon | `gun aux; trigger 7573,8771,A2EC; lit B0D1,B0DA,B0E3,B0EC,B0F5,B0FE,B107,B110,B119,B122,B12B,B134,B15D,B165,B16D,B175,B17D,B185,B18D,B195,B19D,B1A5,B1AD,B1B5; tick ABB2; set 7608:00>01,760A:01>00` | 50 a hit |
+| Bronx Street Cop | `gun aux; trigger 6AE4,8DFD; lit A4A0,A96B,A974,A97D,A986,A98F,A998,A9A1,A9AA,A9B3,A9BC,A9C5,A9CE,A9EF; via A408,A55A,A5A1,FDFE; set 6B79:00>01,6B7B:01>00` | 10 a hit, BAD SHOT for a bystander |
+| Mike Gunner | `gun gunstick; trigger DD84,6370; lit DD8E` | 220 a hit |
+| Space Smugglers | `gun gunstick; trigger 7860,5BDC,6284; lit 786A` | a hit on the wrong target is told off |
+| Cosmic Sheriff | `gun gunstick; trigger 779F,77B7,77C1,788C,78A4,78B1,9703; lit 96EA` | the target lit under the sight was shot; score not seen to rise |
+| Target Plus | `gun gunstick; trigger 6388; lit CBAA` | boxes light and shots count; a hit not seen for certain |
+| Solo | `gun sinclair; trigger B934; lit B964` | 500 a hit |
+| Guillermo Tell | `gun sinclair; trigger 782F; lit 785C` | 250 a hit |
+| Trigger | `gun sinclair; trigger 9AB6; lit 9AA5` | 250 a hit |
+| High Noon | `gun stack; trigger CAF8,D1C0,D87F,E07A; count CFEB EDA4 6` | 100 a hit |
+| Shooting Gallery | `gun stack; trigger DCAC,E2C2,E323; count DFC7 EDA4 6` | shots count; the moving ball was not hit yet |
+| Grouse Shoot | `gun stack; trigger DC4A,E255,E487,E614; count DEED EDA4 C` | the menu chosen by shooting |
+| Invasion Force | `gun stack; trigger 74B1,7AEA,7E15; beam 7E06 BC up A9 4B` | five shots at aliens, five hits; two beside them, none |
+
+Other names: Super Car Trans Am is American Turbo King, Glorious 12th is Grouse Shoot. All six games of the Magnum's own pack are here, and five
+of the Defender's six.
+
+## Pens
+
+| Program | Line | Seen in an emulator |
+|---|---|---|
+| DK'Tronics Light Pen v4.1 | `gun pen; pen F649 L up 0; key enter` | the cross follows, a line drawn |
+| DK'Tronics Light Pen v4.0 | `gun pen; pen F649 L up 0; key enter` | the code is v4.1's |
+| Light Pen (Apina) | `gun pen; pen F649 L up 0; key enter` | the code is v4.1's |
+| Light Pen (Ventamatic) | `gun pen; pen F649 L up 0; key enter` | the code is v4.1's |
+| Light Pen (JG Componentes) | `gun pen; pen 7649 L up 0; key enter` | the cross follows |
+| DK'Tronics Light Pen | `gun pen-ear; pen 7698 L up 0; key enter` | the cross follows |
+| DK'Tronics Light Pen MK2/3 | `gun pen-ear; pen FA57 L up 0; key enter` | commands chosen |
+| Tenkolek Light Pen | `gun pen-ear3; pen F8B6 L up 0; key enter` | colours chosen |
+| CAD-Master (+2 and +3 version, joystick port) | `gun pen-key; pen A333 E up 0; key space` | lines drawn between clicks |
+| CAD-Master (48K version, EAR socket) | `gun pen-ear; trigger A31E; pen A325 C up 0; key space` | lines drawn between clicks |
+| Trojan Light Pen | `gun pen-ear; trigger D172,E819; lit D190; beam E823; key 1` | both calibrations, the menu, D (draw) chosen, a mark at the sight |
+| Spectrum Doodler | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | dots at the sight, the line and colour menus opened |
+| Light Pen Turbo | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | a line drawn, the tool menu opened, the screen cleared |
+| PIN Lapiz Optico | `gun pen-ear3; beam DB0D HL down 184 40; key enter D07B; tick 0038,DF24` | dots and a line drawn at the sight |
+| Investronica Lapiz Optico | `gun pen-spot; trigger D766,A59C,A5A4; spot A580 up` | the menus, dots at the sight |
+| Pioro (Polish) | as Trojan: only the messages differ | as Trojan |
+| Datel Lightwriter | `gun pen; pen F649 L up 0; key enter` | the cross follows |
+| 3-D Graphics (option 1, pen) | `gun pen-ear; pen FA57 L up 0; key enter` | three corners placed at the sight, joined by lines |
+
+3-D Graphics: take the snapshot after the number of corners is typed. PIN: a white screen first (CAPS SHIFT and 7, 0, CAPS SHIFT and C).
+
+Trojan: take the snapshot at its white square, or its rows are wrong. At the black line, point just under it: the pen must see light. Its
+instructions tell owners to copy its 200 bytes at 59400 into programs of their own; a program that has them needs the same `trigger` (+17)
+and `beam` (+27) reads.
+
+Most search the screen for the pen themselves, a row and a pixel at a time, and stay as slow as they were.
+
+## Not done
+
+| Title | Why |
+|---|---|
+| Shooting Range | 128K only |
+| Bestial Warrior | it reads the gun's port for buttons only (bits 0, 3 and 4) and never asks for light: nothing to aim |
+| Gun Test (on Utils 2) | trigger and line answered right (`gun aux; trigger B502; row B4AB E up 2; lit B4D3`), but a shot plays a sound with a 128K command |
+| Advanced Pinball Simulator | sold with the Defender gun; the six snapshots looked at read keys and a joystick, no gun |
+| Make My Day, Industria 14, Hunting Mix, Acid Killer, Pim Pam Pum, Pistol Darts | on lists of gun games; the games database has them as never released |
+| Apple Jam | its tape also holds the DK'Tronics MK2/3 pen program (above); the game itself has no pen code |
+| Gunfighter, Sootland, Phaser | listed with a gun or pen somewhere, no gun code found or not looked at |

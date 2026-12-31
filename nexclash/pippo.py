@@ -70,7 +70,8 @@ TYPES = {1: ('player', 'the player', 0x00), 3: ('hat_face', 'grinning hat face',
          9: ('helmet', 'helmet', 0xE0), 10: ('tin', 'tin', 0x14), 11: ('wheel', 'wheel', 0xFF), 12: ('boot', 'boot', 0xA0),
          13: ('scissors', 'scissors', 0x1F), 14: ('dollar', 'dollar', 0x1C), 15: ('barrel', 'barrel', 0xA2),
          16: ('pencils', 'pencils', 0xFC), 17: ('one', 'figure 1', 0xE3), 18: ('two', 'figure 2', 0x1C),
-         19: ('three', 'figure 3', 0x1F), 20: ('four', 'figure 4', 0xFC), 21: ('clock', 'clock', 0xFF)}
+         19: ('three', 'figure 3', 0x1F), 20: ('four', 'figure 4', 0xFC), 21: ('clock', 'clock', 0xFF),
+         22: ('burst', 'burst', 0x9A)}         # its own pictures stay on the board: the colour is for its time as a spring
 
 
 def pal_at(t):
@@ -350,13 +351,14 @@ class Ns:
         self.bubble = None                      # the bubble's rectangle, till its view is shown
         self.message, self.wiped = None, 0      # what lies over the figures: a banner's or bubble's rectangle, steps of a picture change
         self.glide = {}                         # n: [picture, x, y, sprite x, sprite y, dx, dy, left, type]
+        self.due = None                         # (address, value): the colour byte the screen must have at the next interrupt (map_colours)
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs, q.pattern, q.nr = [list(a) for a in self.attrs], bytearray(self.pattern), dict(self.nr)
         q.state, q.view, q.glide = bytearray(self.state), self.view, {k: list(v) for k, v in self.glide.items()}
         q.apart, q.message, q.wiped, q.after, q.bubble = self.apart, self.message, self.wiped, self.after, self.bubble
-        q.cell, q.shown, q.pal, q.own = self.cell, self.shown, bytearray(self.pal), list(self.own)
+        q.cell, q.shown, q.pal, q.own, q.due = self.cell, self.shown, bytearray(self.pal), list(self.own), self.due
         return q
 
 
@@ -557,6 +559,20 @@ def board_colours(patch, ns, mem, view=False):
     ns.own = [ns.own[i] if patch.fix >> i & 1 else new[i] for i in range(3)]
 
 
+def map_colours(patch, ns, mem):
+    """The game's map has a tile's new number up to one interrupt before the screen has its colour, and the build reads the map.
+    -> (the player's colours by the map, (address, value) of the colour byte still to come), or None where the two agree."""
+    if not ns.cell:
+        return None
+    r, k = ns.cell
+    t, a = mem[BOARD + 7 * (r >> 2) + ((k - 1) >> 2)], hwaddr.ATTR + 32 * r + k     # not-address: as board_colours
+    v = mem[TILES + t]
+    if not t or v == mem[a]:
+        return None
+    new = INKS[v & 7 | v >> 3 & 8], INKS[v >> 3 & 15], INKS[v >> 3 & 15]
+    return [ns.own[i] if patch.fix >> i & 1 else new[i] for i in range(3)], (a, v)
+
+
 def expected_pixels(patch, places, rects=(), own=None):
     """{(x, y): colour} the sprites must show: places = [(picture, x, y, type)] back to front, on the screen.
     The colour is the record's type's, also while the thing is a spring. rects: what lies over them (over())."""
@@ -663,6 +679,9 @@ def irq_event(patch, mem, R, ns, speed=0, full=True, bubble=False):
         md = [a for a in md if a not in ns.apart]
     if md:
         f.append(('memory or screen differs', len(md), ['%04X' % a for a in md[:6]]))
+    if ns.due and so.memory[ns.due[0]] != ns.due[1]:
+        f.append(('the player has a colour his tile did not get', '%04X' % ns.due[0]))
+    ns.due = None
     model_tick(ns)
     board_colours(patch, ns, so.memory)         # a tile can get another colour between two views
     if copies:
@@ -677,18 +696,25 @@ def irq_event(patch, mem, R, ns, speed=0, full=True, bubble=False):
         f += g
         A0 = hwaddr.ATTR - hwaddr.SCREEN
         info.update(figs=figs, pixels=n)
-        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns), ns.own)
+        places = [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)]
+        want = expected_pixels(patch, places, over(ns), ns.own)
         info['cells'] = {(y >> 3) * 32 + (x >> 3) for x, y in want}
         a = hwaddr.ATTR
         info['held'] = sum(1 for c in info['cells'] if so.memory[a + c] != sp.memory[a + c])
     elif ns.glide or any(a[3] & 0x80 for a in ns.attrs):
         if not full and not any(g[7] or g[5] or g[6] for g in ns.glide.values()):
             return f, info
-        want = expected_pixels(patch, [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)], over(ns), ns.own)
+        places = [(ns.glide[k][0], ns.glide[k][3], ns.glide[k][4], ns.glide[k][8]) for k in order(ns.glide)]
+        want = expected_pixels(patch, places, over(ns), ns.own)
     else:
         return f, info
     got = sprite_pixels(ns, ns.pal)
     if want != got:
+        new = map_colours(patch, ns, so.memory)
+        if new and expected_pixels(patch, places, over(ns), new[0]) == got:
+            ns.due = new[1]                     # the next interrupt must show it
+            info['early'] = 1
+            return f, info
         bad = [q for q in set(want) | set(got) if want.get(q) != got.get(q)]
         col = sum(1 for q in bad if q in want and q in got)
         f.append(('sprite pixels differ from the figures', len(bad), 'colour only' if col == len(bad) else 'shape or place'))
@@ -828,6 +854,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             what, (fl, t, seen) = 'pass', draw_event(patch, mem, R, ns)
             over['draw'] += t
             c['figures noted'] += len(ns.view[0])
+            new = sorted({v[3] for v in ns.view[0].values()} - set(TYPES))
+            if new:
+                fl = list(fl) + [('a figure type TYPES does not name', new)]
             for v in seen:
                 c['pictures drawn %s' % ('by the build as sprites' if v[1] in SPRITE_PICS else 'left on the board')] += 1
             if collect and len(ns.view[0]) > c['most figures collected'] and c['states collected'] < 6 * collect:
@@ -839,6 +868,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if info['copy']:
                 bubble[0] = False
             over['copy' if info['copy'] else 'tick'] += info['T']
+            c['interrupts with the player\'s colour one before his tile\'s'] += info.get('early', 0)
             if 'figs' in info:
                 c['views shown'] += 1
                 c['figure pixels compared'] += info['pixels']
@@ -846,7 +876,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['visible colour cells holding a figure colour'] += info['held']
                 c['most figures in a view'] = max(c['most figures in a view'], len(info['figs']))
                 for p, _x, _y, t in info['figs'].values():
-                    c['views with: %s' % TYPES[t][1]] += 1
+                    c['views with: %s' % (TYPES[t][1] if t in TYPES else 'type %d, not named' % t)] += 1
                     c['views with a thing that is a spring for a while'] += p // 3 == SPRING != t
         elif pc == BUBBLE:
             what, (fl, _n) = 'bubble', bubble_event(patch, mem, R, ns)
@@ -971,6 +1001,25 @@ def board_cases(patch, state):
             c['board colour cases'] += 1
             for k in fl + f2:
                 c['board colours: %s FAIL!' % _name(k)] += 1
+        for got_it in (True, False):                        # the map one interrupt before the screen: fine if the screen follows, else a fault
+            ns, mem = Ns(patch), bytearray(mem)
+            mem[RECORDS:RECORDS + 45] = bytes(45)           # not-address: nine records
+            _record(mem, 0, 1, 9, 9, 0)                     # not-address: over tile 8 of the map
+            v = mem[BOARD + 8] = 1
+            cells = [hwaddr.ATTR + 32 * (4 + r) + 5 + k for r in range(4) for k in range(4)]        # not-address: that tile's
+            for a in cells:
+                mem[a] = level[1]                           # still the colour of tile 2
+            fl, _t, _s = draw_event(patch, mem, R, ns)
+            m2, r2 = _then_copy(ns.after, R)
+            f1, info = irq_event(patch, m2, r2, ns)
+            m3 = bytearray(m2)
+            m3[READY], m3[COUNT] = 0, 0
+            for a in cells if got_it else ():
+                m3[a] = level[v - 1]
+            f2 = [_name(k) for k in irq_event(patch, m3, r2, ns)[0]]
+            c['board colour cases'] += 1
+            if fl or f1 or not info.get('early') or (f2 != [] if got_it else 'the player has a colour his tile did not get' not in f2):
+                c['board colours: the map before the screen, %s FAIL!' % ('screen follows' if got_it else 'screen does not follow')] += 1
     return c
 
 
@@ -1329,16 +1378,22 @@ OPTIONS = (('Sprites', '_sprites.nex', {}, None), ('No outline', '_nooutline.nex
            ('See-through', '_original.nex', {'original': True}, seethrough.MENU), ('Steps', '_steps.nex', {'glide': False}, STEPS_MENU))
 
 
+class Plain(tailplace.PlainAltrom):
+    """The plain build: Sinclair's ROM as its alt ROM. 0x692D reads the ROM's 0x386E and shows the 3-2-1-GO countdown (0xFB00) only where it is
+    0xFF, which NextZXOS's ROM does not have there; so the start-up's register block stands higher in the free area and that byte stays."""
+    name = 'plain conversion (alt ROM = Sinclair\'s ROM, 0x386E as the game reads it)'
+    ORG = 0x3880                                # not-address: the ROM's free area
+
+
 def build(z80, out, name, say=print):
     """The plain build, the sprite build and one build an option, each booted. -> (ok, [(label, menu line, patch)])."""
     from . import z80tonex as zt
-    from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     path = lambda end: os.path.join(str(out), name + end)
     plain = path('.nex')
-    conv = zt.convert(str(z80), plain, None, True, quiet=True, keep_printer_buffer=True)
-    tail = conv[1], conv[1] + len(conv[2])
-    bad = check(plain, str(z80), None, tail) + check(plain, str(z80), None, tail, nexload=True)
+    rom = Plain(keep_printer_buffer=True)
+    zt.convert(str(z80), plain, None, True, quiet=True, patch=rom, keep_printer_buffer=True)
+    bad = tailplace.boot_check(plain, str(z80), rom) + tailplace.boot_check(plain, str(z80), rom, nexload=True)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok, patches, toggles = not bad, [], {}
     for label, end, kw, menu in OPTIONS:

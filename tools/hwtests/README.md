@@ -47,6 +47,14 @@ Reading the results: tests 2, 5 and 6 passing = C2 #34's design works (hooks may
 interrupts off; the game's handler is reached through a RETI trampoline or the game's own uniform
 table). Test 4 says whether a game handler that ends EI;RET needs the trampoline at all.
 
+## mousetest - the PS/2 mouse (docs/MOUSE.md)
+
+    python tools/hwtests/build.py mousetest -o OUTDIR
+
+Question: do the mouse's ports count and press the way `nexclash/mouse.py` takes them? The screen asks for nine things in turn (hands off, right,
+left, up, down, three buttons, wheel) and prints PASS, FAIL or SKIP (SPACE); then a pointer follows the mouse. Photograph the last screen. The
+results also lie at $7E00 ("NXMS", version, count, a byte a step). Run on an emulator with a Next mouse: all nine PASS. No board run yet.
+
 ## floatbus - what the floating bus gives, and when
 
     python tools/hwtests/build.py floatbus -o OUTDIR
