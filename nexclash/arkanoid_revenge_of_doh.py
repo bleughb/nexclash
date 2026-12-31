@@ -275,7 +275,7 @@ def empties():
         while a < b:
             m = min(b - a, 0x2000 - (a & 0x1FFF))       # not-address: up to the end of a page
             page = (10, 11, 4, 5, 0, 1)[(a >> 13) - 2]  # not-address: the pages of 4000-FFFF
-            out += bytes([page]) + (0x6000 + (a & 0x1FFF)).to_bytes(2, 'little') + (m // 2).to_bytes(2, 'little')  # not-address: slot 3
+            out += bytes([page]) + (0x6000 + (a & 0x1FFF)).to_bytes(2, 'little') + (m // 2).to_bytes(2, 'little')  # not-address: a place in slot 3
             a += m
     return bytes(out)
 
