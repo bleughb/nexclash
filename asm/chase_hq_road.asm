@@ -279,49 +279,55 @@ pick:   ld e,(hl)                               ; a word of a list, within -400 
         ld de,700
         ret
 
-; all of it in the tunnel, the road is seen as far as a bend lets it be, as the game has it: up to where one of its edges is about to turn back, from the slot 3 on,
-; or to the slot 8. There the opening stands as at the tunnel's end, with nothing but black behind it. A = the slot's kind -> 0 there
+; all of it in the tunnel, the road is seen as far as a bend lets it be, as the game has it (C0E1): up to where one of its edges is about to turn back, from the
+; slot 4 on, or to the slot 9. The edges are the left one and the third lane's end, and what is off the picture to the left counts as far to the right: the game
+; compares without a sign. There the opening stands as at the tunnel's end, with nothing but black behind it. A = the slot's kind -> 0 there
 bend:   ld c,a
         ld a,(g_in)
         or a
         ld a,c
         ret z
         ld a,(r_i)
-        cp 8
+        cp 9
         jr nc,.yes
-        cp 3
+        cp 4
         jr c,.no
+        push bc
         add a,a
         add a,w_r & 255                         ; not-address
-        ld b,a
-        call .two
-        jr c,.yes                               ; the right edge goes to the right
-        ld a,b
-        add a,w_l - w_r
-        call .two
-        jr c,.no
-        ld a,h
-        or l
-        jr z,.no
-.yes:   xor a                                   ; the left one to the left
-        ret
+        call .at
+        sub w_l - w_r - 2                       ; the slot behind it
+        push bc
+        push de
+        call .at
+        pop hl
+        or a
+        sbc hl,de                               ; C: the right one goes to the right
+        pop de
+        jr c,.y
+        ld h,b
+        ld l,c
+        sbc hl,de                               ; C: the left one to the left
+        jr c,.y
+        pop bc
 .no:    ld a,c
         ret
-.two:   ld l,a                                  ; an edge there and a slot further on -> C: it goes to the right. Z in HL: straight on
+.y:     pop bc
+.yes:   xor a
+        ret
+.at:    ld l,a                                  ; -> BC: the left edge there, DE: the third lane's end. A goes on by W_L - W_R
         ld h,w_r >> 8
         ld e,(hl)
         inc l
         ld d,(hl)
-        inc l
-        ld a,(hl)
-        inc l
-        ld h,(hl)
+        add a,w_l - w_r
         ld l,a
-        ex de,hl
-        or a
-        sbc hl,de
-        add hl,hl
-        ret
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        ld h,b
+        ld l,c
+        jp fit.three
 
 ; the tunnel's mouth and its end stand where a slot begins that is inside, or outside again. A = the slot's kind, R_I the slot
 gate:   and 0xC4

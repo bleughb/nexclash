@@ -46,7 +46,8 @@ PLAYER_X, PLAYER_FEET = 98, 185                         # where the car stands: 
 FULL = 79                                               # the row, counted from the bottom, at which a thing has its full size; fitted to the game's own sizes
 LAMP_UP, LAMP_OUT = 4.7, 26                              # how high they stand, times their size; how far out
 FULLS = {LAMP: 74, 'barrier': 49, 'building': 62, 'barrel_fire': 63, 'crate_front': 68, 'crate_side': 68, 'crate_yellow': 68, 'crate_yellow_side': 68, 'shrub': 68, 'sign_left': 69, 'sign_right': 69,
-         'scaffold': 70, 'palm': 74, 'speed_sign': 74, 'cactus': 75, 'cars': 76}
+         'scaffold': 96, 'palm': 74, 'speed_sign': 74, 'cactus': 75, 'cars': 76}
+TALLER = (45, 40, 32, 24, 16, 8)                        # a gantry's leg: the painted one, 121 dots, fits the game's at 70; so many more, up to 96
 # rows of Layer 2's picture (320 x 256): the panel, the sky, the road's lines
 R_PANEL, R_SKY, R_ROAD, SKYROWS = 0, 64, 160, 96
 C0 = 300                                                # the column of the road's middle in its lines (asm/chase_hq_road.asm: MIDDLE)
@@ -252,6 +253,12 @@ def fewer(pictures, n=15):
     return [[[last(c) for c in r] for r in p] for p in pictures]
 
 
+def taller(leg, n):
+    """a gantry's largest leg N dots taller, for the row that passes by: its lattice goes on every 16 dots, and the girder is above the picture there, as in the game"""
+    import numpy as np
+    return np.concatenate([leg[:1], leg[[1 + (y - n) % 16 for y in range(n)]], leg[1:]])
+
+
 class Things:
     """Every picture in tiles of 16 x 16, four bits a dot"""
 
@@ -264,6 +271,7 @@ class Things:
         self.where = {(x['stage'], x['side'], x['type']): (x['thing'], x['mirrored']) for x in j['is']}
         self.where.update({(s, side, 1): (LAMP, False) for s in TUNNELS for side in (0, 1)})
         self.where.update({(s, 1, 2): ('scaffold', False) for s in GANTRIES})
+        pics['scaffold'] = [taller(pics['scaffold'][0], n) for n in TALLER] + pics['scaffold']
         pics['beam'] = [self.beam(p, pics['scaffold'][0]) for p in pics['scaffold']]
         for n, l in ONCE.items():
             q = [pics[k][0] for k in l]

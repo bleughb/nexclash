@@ -9,6 +9,10 @@ Pending: hardware checklist; an RZX verifier for the current hook set; compiling
 
 ## New features
 - New feature: Faster road and scenery, original pace as an option
+- New feature: Painted scenery: road, sky, cars, panel and every page in 256 colours
+- New feature: Enhanced movement: up to 50 views a second at the original's pace
+- New feature: Tunes in the race, and voices, each with a line of its own
+- New feature: A pad works from the title on, beside the keys
 
 ## Facts
 - Main loop 8444, player update B063; road geometry B9F4 (called at 846B), road pixels C452 (8471), roadside and traffic 8F5F (849B), screen copy BC3E (84BC). Back buffer F000-FFFF: 128 rows of 32 bytes for screen rows 64-191.
@@ -25,7 +29,32 @@ Pending: hardware checklist; an RZX verifier for the current hook set; compiling
 - Banks: alt ROM sources at 45/44 (z80tonex ROM48_BANK / ROM128_0_BANK for this build only), so the default lists banks 0-45 and fits a 1MB Next; the colour sets list 0-109 (header byte 8 = 1792K, a 2MB Next), leaving 110-111 for the menu .nex.
 - DMA: Enhanced fills and copies use the zxnDMA from one template (E_DMA, both sources), interrupts already off in play; no core 3.03.00 DDMA or blitter path was evaluated for this engine (the pilot predates that rule); the default (Speed) uses no DMA.
 
+## Version 2.0: painted (asm/chase_hq_painted.asm and what it includes, nexclash/chase_hq_painted.py)
+The base build is the plain game: every line of the menu off, the start-up hands over the snapshot's memory, registers and speed; a pad is all that is added. Enhanced colours are 1.8's two sets, built
+by the engine above (chase_hq_painted.colours adds the pad). Beside them five lines: Painted scenery, Enhanced movement (needs the first), Atari ST music, Enhanced speed, Arcade speech.
+- Doors: the main loop at 8444 has a CALL for each part of an update; with a line on, those CALLs go to 30-byte doors in the hook page (alternate ROM, 0x2000; asm/chase_hq_hook.asm), which hand over to
+  the code of asm/chase_hq_run.asm. The game's own drawing still runs into its back buffer, at 28 MHz: its memory is the original's after every update, so nothing it reads can differ.
+- The picture is Layer 2, 320 x 256, written once: panel, sky, and the road seen straight on in 114 widths, a line each. The Copper chooses for each line of the view the row, the scroll and the band's
+  colours. The tunnel's mouth is a second picture. Everything that stands on the road is sprites: the nearest first, so that sprite 0 is on top and where there are more than 128 it is the farthest that go.
+- State: at 849B a door reads what the game has just worked out (position, place, bends, hills, cars, posts) into S1 (asm/chase_hq_state.asm). A view lies a part of the way from the last state to this one
+  (asm/chase_hq_view.asm); with Enhanced movement off there is one view an update, at its end.
+- Pace: each door knows how long the original takes for its part (`parts`, asm/chase_hq_run.asm: a constant and a share of what is drawn, from the original's own T states). The game's code runs at 28 MHz and the next
+  update waits until the original would have begun it. The clock is a CTC channel, one tick 228 T, 307 lines are 1/50 s.
+- Depth: the row a thing stands on decides, and in a row the part of the way: posts of a row stand behind every car nearer than it. The player's car is always the nearest.
+- Tunnels: the mouth and the end cut what is beyond them (clip window for Layer 2, tiles for the sprites). With no end in view the game cuts the road where one of its edges turns back, rows 4 to 8, or at row 9 (C0E1); so does
+  `bend` in asm/chase_hq_road.asm.
+- The game reads the ROM as data in one place only, 0x0000 to 0x0020: `LD A,(DE) / AND (HL) / INC L / OR (HL) / LD (DE),A` at C65C, C6A5, CA85, CAC8, CAE7 and CB29 while the road is clipped. What is read goes back to
+  the ROM and nothing comes of it. The build still leaves Sinclair's bytes there in both copies; own code lies at 0EAC-0F09 (the ROM 0 copy), 1000-106F (the colour builds), 2000-2B0D.
+- In play the game has ROM 0 selected, not the 48K ROM: a menu in play needs its way in in that copy as well.
+- Noises: the game makes them with timed loops on the beeper, and everything stands still meanwhile. With Enhanced movement they go to the DAC by DMA while views go on (`NZ_LEVEL`, asm/chase_hq_sound.asm); with music or
+  speech on too, the picture then stands as in the original. An update still ends when the original's would have.
+- Speech: phrases of 4 bits a sample in pages 172 to 219, played by the DMA; read from the card once, at the start. The game's own samples are left out while it is on.
+- Pages of memory: 16 to 223 with 2 MB (asm/chase_hq_shared.asm); bank 23 is left for the menu in play. With 1 MB the painting and the speech do nothing, the other lines work.
+- Own test means: nexclash/chase_hq_checks.py (`NEXCLASH_TMP=<folder> python -m nexclash.chase_hq_checks chase_hq.z80`): all 256 combinations of the game's keys with port 0x1F at 0x00 and 0xFF, all 254 pad values, the ROM's
+  bytes, in four builds; 14 planted faults, each found.
+
 ## Inputs
+- 2.0: `NEXCLASH_PAINTINGS`, `NEXCLASH_MUSIC` and `NEXCLASH_SPEECH`: folders with the paintings, the tunes' file and the phrases. They are never in this repository; without them those lines do nothing.
 - `chase_hq_art.bin`, 1,343,488 bytes: banks 9, 11, 15, 29-43 and 46-109 in that order, 16K each, the non-code pages of the published builds: painted portraits, lookup pages, steering atlas, figure and roadside colour records and their stage-1 caches, the dashboard pattern atlas and horizon strips. Jon Attree's painting compiled over the game's own graphics as captured from the running game by the pilot run's release builder (runs/chase_hq: build_release.py with its build_assets.py and build_polish.py), so it is game-derived and stays local. The default carries these pages too, as published, and never reads them. Every other bank is code from this repo or computed by the engine (lookup tables, bit patterns, the 128K ROM 0 page).
 - `chase_hq_loading.scr`: the 6,912-byte screen block of the archive tape (runs/chase_hq files/loading-source.tap, MD5 051b42a3).
 - Arcade reference material from the pilot run is not an input and is not in this repo or the art pages (the run's originality check: no 8x8 block of the 526 painted cells matches the 12 arcade frames).
