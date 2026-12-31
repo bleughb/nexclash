@@ -5,7 +5,7 @@
 ;   pages of their own. Then the file is closed: nothing is read while the game runs.
 ; If anything is not there or does not pass its checks, there is no painting at all: Layer 2 is off, the flag F_PNT is 0 and the game shows its own
 ; pictures from its opening screen on.
-; The build has that screen without its colours, so that it is not seen before the painted one; they are put back here in either case.
+; The game's own opening screen is to be seen until the painted one covers it.
 
         DEVICE NOSLOT64K
         OPT --zxnext
@@ -25,7 +25,6 @@ NXB_STACK EQU 0xFFF0            ; not-address: this page's end, below its way in
 
 j_at:   dw 0
 j_lens: ds 12
-j_cells: ds HW_ATTR_SIZE        ; the opening screen's colours: the build writes them
 
 nxb_job:
         ld bc,0
@@ -99,11 +98,7 @@ nxb_job:
         call layer
         xor a
         ld (F_PNT),a
-.end:   ld hl,j_cells           ; the game's opening screen has its colours again: under the painted one, or to be seen
-        ld de,HW_ATTR
-        ld bc,HW_ATTR_SIZE
-        ldir
-        ld a,(nxb_state)
+.end:   ld a,(nxb_state)
         dec a
         ret nz                  ; no pack, or refused, and closed at once
         ld a,2

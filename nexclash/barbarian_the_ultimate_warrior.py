@@ -41,6 +41,7 @@ MUSIC_BANK = 11             # "Atari ST music": the player and the tunes (asm: s
 Y_WAYS = 0x3400             # and "Painted scenery"'s ways in (asm: shared: Y_WIPE)
 PLANE0, PLANE1, PSIZE = 0x2000, 0x2C00, 0xC00
 TAIL_ADDR = hwaddr.PRINTER_BUFFER
+START = 0x89A8              # not-address: the program counter of a start state, where the tape's loader jumps to
 COLOURS = ('bright yellow (the player)', 'magenta (the opponent)', 'bright cyan (the third actor)',
            'white (objects: weapons, the floor piece, flying parts)')
 
@@ -120,15 +121,11 @@ class Patch(_PagePatch):
     rom_copy = True
 
     def apply(self, snap):
-        if self.painted:            # the opening screen's colours: with the start-up, which writes them; the build has that screen black
-            at, o = hwaddr.ATTR - hwaddr.SCREEN, int(self.prof['pack_hooks']['syms']['j_cells'], 16) - 0xE000        # not-address: slot 7
-            bank = bytearray(snap.banks[5])
-            self.reader[o:o + hwaddr.ATTR_SIZE] = bank[at:at + hwaddr.ATTR_SIZE]
+        if snap.pc == START:        # the tape's border is white; the game's first instructions make it black, the start-up takes longer than a moment
+            snap.border = 0
+        if self.painted:
             if self.started:        # what the start-up leaves when there is no pack
                 self.page = self.page[:F_PNT - 0x2000] + b'\0' + self.page[F_PNT - 0x1FFF:]
-            else:
-                bank[at:at + hwaddr.ATTR_SIZE] = bytes(hwaddr.ATTR_SIZE)
-                snap.banks[5] = bytes(bank)
             self.more[bp.PACK_BANK] = bytes(self.reader) + self.paint
         super().apply(snap)
 
