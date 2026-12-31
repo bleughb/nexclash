@@ -13,6 +13,7 @@ Techniques: `patch.pace-limiter`, `patch.restore-speed`
 - New feature: A pad works from the title on, its second button jumps
 - New feature: Painted scenery: view, panel, figures, from a pack
 - New feature: Painted scenery: title, menu and end pages too
+- New feature: Painted scenery: enemies walk in four steps
 
 ## Next session
 Stage: built and verified against the twelve recordings, with the painted scenery and the painted pages outside play; the patch and its picture pack made. Inputs: rastan.z80 (the state after the tape's main program), the tape, rastan01.rzx to rastan12.rzx (one part each).
@@ -92,6 +93,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - What the game changes itself is drawn over the level: the cells it writes into its list (stones, platforms, the portcullis: 16 cells) and the ropes that swing (their pieces, from the game's records). Everything else in the list is the level's own at every
   recorded update.
 - Figures: by the address of the original's picture, in the original's drawing order: a later one covers an earlier one. Nothing of the scenery is in front of a figure in the original, so nothing is here. A picture without a painting has its kind's one colour.
+- Steps: the pack can give a walker's painting four pictures in place of one. Nothing is counted for it: the step comes from what the game has anyway. By its place: the lowest two bits of its column in half cells, taken the other way round when it is turned
+  to the left, so that a paw stays where it is while the body goes on. With its legs: an enemy of two records (body, then legs) has the legs' step in the second record's byte 0x0E, 0 to 3, so the arms swing with them. Place, speed and what hits it are the game's own;
+  a part whose pages would not hold the steps is packed without them, whole.
 - The panel: drawn once, then only what changed (score, lives, round, heart, the six places, the bar's cells); the plate of GAME OVER. Its pictures stay in memory behind the tape's parts.
 - The pages outside play (asm/rastan_pages.asm): the title, the page after a castle and the end are whole pictures, the hero in them; his sprites are left out. A page is read when it comes, straight into Layer 2's first picture, 32 KB at most packed into the four pages behind it, so 1 MB is enough; only its colours are kept, for the fade. The original goes on drawing its own page behind it: a page that cannot be read shows that one.
 - The title stays on show while the next part is read behind it. The menu's lines are the game's own list in painted letters, the lit one in gold; they are drawn again when another is lit. The texts at the end the same, over the calm sky; the upper half's fade takes the letters alone, and the picture is read again over them for the credits.
@@ -140,6 +144,7 @@ Build: the patch from the NexClash menu.
 7. Painted scenery on, the .nxb beside the patch: the view moves without tears or old rows, the backdrop at half speed; the panel counts; G+H opens over it and goes again. A part's start takes up to 3 seconds more.
 8. The painted title: the menu's lit line changes with 1, 2, 3; it stays while a part is read; its fade; GAME OVER on its plate; after a castle the painted page.
 9. The same on a Next with 1 MB. Without the .nxb the line is grey and the game starts as without it.
+10. Painted scenery on: the lion's paws stay on the ground as it walks, to the left and to the right; the arms of the others swing with their legs, and body and legs stay together.
 
 ## Lessons
 - [local: this game's 170 pictures all have a paper rim one dot wide of their own, seen when they were rendered at the design] worked: with that rim a black outline needs no added dots. Look at the masks first.
@@ -178,4 +183,5 @@ Build: the patch from the NexClash menu.
 - 2026-12-30: 1.2: the figures outside play in colour too: title, the screens between and after the parts, GAME OVER, the fade; the panel's sword. "Enhanced colours" starts off (the owner: "default is no enhancements").
 - 2026-12-30: 1.3: the menu line Painted scenery: view, figures and panel from a pack beside the patch; its check with made-up pictures. Tried from the Browser with two loaders (26.12.29 and 26.12.30).
 - 2026-12-30: 1.4: the pages outside play painted: title and menu, after a castle, the end and the credits, the plate of GAME OVER. The pack's `fits` is rastan.parts.2 now, its codec @2: the menu line refuses a pack of 1.3. Tried from the Browser with both loaders.
+- 2026-12-30: 1.5: steps: a walker's painting can be four pictures, by its place or with its legs. The pack's `fits` is rastan.parts.3 now: the menu line refuses a pack of 1.4.
 - 2026-12-30: nexclash/rastan_levels.py: the twelve levels complete from the tape, checked against every view of the recordings (22,000 views, 11.2 million cells).
