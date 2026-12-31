@@ -216,7 +216,7 @@ class Patch:
     def unpainted(self, pics):
         """{bank: bytes} of the picture banks without the colour map (startauto.py)"""
         data = picture_data(pics, self.outline, {})
-        return {ALT_PAGE // 2: self.page + data[:8192], ALT_PAGE // 2 + 1: data[8192:].ljust(16384, b'\0')}
+        return {ALT_PAGE // 2: self.page + data[:8192], ALT_PAGE // 2 + 1: data[8192:].ljust(hwaddr.BANK_SIZE, b'\0')}
 
 
 def _checked(peek):
