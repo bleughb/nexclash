@@ -1,0 +1,22 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.1",
+   "class": "CHECK-GAP-MISSED",
+   "what": "the bonus round never ends: the flying thing passes through the fighter",
+   "evidence": "games/international_karate.md 1.1: JNext from the start of the first bonus round, original beside both builds",
+   "cause": "the hit test reads the screen, where our fighter is not; the read was noted as discarded",
+   "why_not_caught": {
+    "A1": "the value was not followed to 0x72E7",
+    "B2": "the check compared the composer, the commit and the clears, not this read"
+   },
+   "repair": "site 0x73D3 adds the fighters' ink from their work areas; every hit test of the recording is held against the original's result"
+  }
+ ]
+}

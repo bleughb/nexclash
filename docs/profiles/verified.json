@@ -2930,8 +2930,8 @@
    "game": "Chuckie Egg",
    "doc": "chuckie_egg.md",
    "nex": {
-    "plain": "daa588edf9cd3a913689da0439f32081",
-    "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
+    "plain": "23cb2675e67a902bba931df04f941147",
+    "sprites": "4aa68544cfb391b03162656effe2367e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2940,7 +2940,7 @@
     "text": "runs at 0.9906 of the original's speed",
     "pace": 0.9906,
     "worst": 0.9905,
-    "date": "2026-12-25"
+    "date": "2026-12-31"
    },
    "variants": [
     {
@@ -2950,8 +2950,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "daa588edf9cd3a913689da0439f32081",
-      "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
+      "plain": "23cb2675e67a902bba931df04f941147",
+      "sprites": "4aa68544cfb391b03162656effe2367e"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -2959,7 +2959,7 @@
       "text": "runs at 0.9906 of the original's speed",
       "pace": 0.9906,
       "worst": 0.9905,
-      "date": "2026-12-25"
+      "date": "2026-12-31"
      }
     }
    ]
@@ -6342,8 +6342,8 @@
    "nex": {
     "plain": "d74f75e6995eb0f54eaec2122a5164d0",
     "smooth": "e78f5999a362dcf7b3b3ef88bb05c3f4",
-    "steps": "51cdf7660045acd366642db189cdc528",
-    "loading": "4fe6cbe2446f444946db35245b1e581b",
+    "steps": "eda76a4bd73963663b72523449f1223d",
+    "loading": "b5cb9d1e467dc2fd6e1d56815ae41bce",
     "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
    },
    "proof": "differential",
@@ -6362,8 +6362,8 @@
      "nex": {
       "plain": "d74f75e6995eb0f54eaec2122a5164d0",
       "smooth": "e78f5999a362dcf7b3b3ef88bb05c3f4",
-      "steps": "51cdf7660045acd366642db189cdc528",
-      "loading": "4fe6cbe2446f444946db35245b1e581b",
+      "steps": "eda76a4bd73963663b72523449f1223d",
+      "loading": "b5cb9d1e467dc2fd6e1d56815ae41bce",
       "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
      },
      "grade": "player unconfirmed",
@@ -6384,8 +6384,8 @@
    "nex": {
     "plain": "16808458de05026f618eb6041fd5a3e6",
     "smooth": "5efd6d3dc23501d3fb31c158835f708a",
-    "steps": "135ac7d8d06db3d0dfc1f176fc3f0a2b",
-    "loading": "906079586bd7982010bcfa65f3884149",
+    "steps": "a303ef1fdfd1700340d590df3ae441b0",
+    "loading": "2ddd53dc573f396890154453d41532ae",
     "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
    },
    "proof": "rebuild only",
@@ -6404,8 +6404,8 @@
      "nex": {
       "plain": "16808458de05026f618eb6041fd5a3e6",
       "smooth": "5efd6d3dc23501d3fb31c158835f708a",
-      "steps": "135ac7d8d06db3d0dfc1f176fc3f0a2b",
-      "loading": "906079586bd7982010bcfa65f3884149",
+      "steps": "a303ef1fdfd1700340d590df3ae441b0",
+      "loading": "2ddd53dc573f396890154453d41532ae",
       "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
      },
      "grade": "none",
@@ -6423,8 +6423,8 @@
    "nex": {
     "plain": "19993cc673abc6f5ea6116c088a9b2a9",
     "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
-    "steps": "f1378953f7b0628a3edebd6ba6b2f3e1",
-    "loading": "1c227451738ec9138f75efd5576097ed",
+    "steps": "3cfff158c644e4a3f06f1fbb12a99603",
+    "loading": "4f9f334bf7195916d944aef594b6d2b1",
     "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
    },
    "proof": "rebuild only",
@@ -6443,8 +6443,8 @@
      "nex": {
       "plain": "19993cc673abc6f5ea6116c088a9b2a9",
       "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
-      "steps": "f1378953f7b0628a3edebd6ba6b2f3e1",
-      "loading": "1c227451738ec9138f75efd5576097ed",
+      "steps": "3cfff158c644e4a3f06f1fbb12a99603",
+      "loading": "4f9f334bf7195916d944aef594b6d2b1",
       "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
      },
      "grade": "none",
@@ -7373,16 +7373,13 @@
    "doc": "international_karate.md",
    "nex": {
     "plain": "e66fe3f837023b53a440e596e065b17f",
-    "sprites": "fd3ae4b119434556bddee9489fe75745"
+    "sprites": "64667901057f3fe76881ab54d299e06c"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9718 of the original's speed",
-    "pace": 0.9718,
-    "worst": 0.9728,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -7393,15 +7390,12 @@
      "proof": "differential",
      "nex": {
       "plain": "e66fe3f837023b53a440e596e065b17f",
-      "sprites": "fd3ae4b119434556bddee9489fe75745"
+      "sprites": "64667901057f3fe76881ab54d299e06c"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9718 of the original's speed",
-      "pace": 0.9718,
-      "worst": 0.9728,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]
@@ -10140,17 +10134,14 @@
    "doc": "pac_mania.md",
    "nex": {
     "plain": "bc15fe9dcd3a22845f7dc4452728a257",
-    "sprites": "e4be5991e042acae5b23b88faf3d1ede",
-    "enhanced": "e6f3e7cfcfce3104cb4c1e867a2b77f2"
+    "sprites": "a5478ba00757cc75eec305d2ba327e8e",
+    "enhanced": "44b8990d85937109eb5b1991324d1bfd"
    },
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0049,
-    "worst": 0.995,
-    "date": "2026-12-26"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -10161,16 +10152,13 @@
      "proof": "differential",
      "nex": {
       "plain": "bc15fe9dcd3a22845f7dc4452728a257",
-      "sprites": "e4be5991e042acae5b23b88faf3d1ede",
-      "enhanced": "e6f3e7cfcfce3104cb4c1e867a2b77f2"
+      "sprites": "a5478ba00757cc75eec305d2ba327e8e",
+      "enhanced": "44b8990d85937109eb5b1991324d1bfd"
      },
      "grade": "machine-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0049,
-      "worst": 0.995,
-      "date": "2026-12-26"
+      "text": "speed not measured"
      }
     }
    ]
@@ -11152,6 +11140,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "71ebedd5337b6bb4a5fbd053c5fdb195": {
+   "game": "Rampage (48K)",
+   "doc": "rampage.md",
+   "nex": {
+    "plain": "f596d75240e16e87112ba169c497ba2b",
+    "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+    "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+    "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9839 of the original's speed",
+    "pace": 0.9839,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "rampage",
+     "game": "Rampage (48K)",
+     "doc": "rampage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f596d75240e16e87112ba169c497ba2b",
+      "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+      "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+      "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9839 of the original's speed",
+      "pace": 0.9839,
+      "date": "2026-12-31"
      }
     }
    ]
@@ -12698,17 +12726,14 @@
    "doc": "spellbound_magic_knight.md",
    "nex": {
     "plain": "a3a71c4bc642afb58842e368ebf64682",
-    "sprites": "9c89ad385253830e0e073e3ed782a002",
-    "enhanced": "0e325f510a58f5b366faffb759ec18ec"
+    "sprites": "daeec63fa71f63e8b140fcfa887834e9",
+    "enhanced": "0cfa25612492cfc7091131d6b286d04e"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9999 of the original's speed",
-    "pace": 0.9999,
-    "worst": 0.9999,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -12719,16 +12744,13 @@
      "proof": "differential",
      "nex": {
       "plain": "a3a71c4bc642afb58842e368ebf64682",
-      "sprites": "9c89ad385253830e0e073e3ed782a002",
-      "enhanced": "0e325f510a58f5b366faffb759ec18ec"
+      "sprites": "daeec63fa71f63e8b140fcfa887834e9",
+      "enhanced": "0cfa25612492cfc7091131d6b286d04e"
      },
      "grade": "player unconfirmed",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9999 of the original's speed",
-      "pace": 0.9999,
-      "worst": 0.9999,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]

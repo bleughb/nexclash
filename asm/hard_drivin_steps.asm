@@ -629,6 +629,8 @@ g_last:
         dw 0xFDA8 : db 0x02,0x00        ; message timer 91CE
         dw 0xFDCE : db 0x02,0x00        ; message timer 91CF (practice)
         dw 0xE92E : db 0x3A,0xC9        ; obstacle-box crash test
+        dw 0xF503 : db 0x3A,0xC9        ; lap time 954B-954D: once an update, as the original
+        dw 0xFD6D : db 0x28,0x18        ; the start countdown 91DC ends when the car moves: after the clock's count, as the original
 G_LASTN EQU ($-g_last)/4
 
 sw_tab: db 4,2,4,1                      ; (unused: the prototype's switching variant; kept, the bytes = hd4's)
