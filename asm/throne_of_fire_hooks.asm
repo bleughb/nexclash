@@ -804,7 +804,12 @@ vw_f:   call lbase
         xor a
         ld (V_MIR),a
         pop hl
-        ld a,l                  ; 0x08, 0x10 ... -> picture 112 + 0, 1 ...
+        ld a,l                  ; 0x08, 0x10 ... 0x70 -> picture 112 + 0, 1 ... 13
+        cp 0x80                 ; 0xA8 and 0xB0 (the pictures 0xBFE8 + 0xC0 gives) take the free places of
+        jr c,vw_near            ; 0x18 and 0x20: past 127 the picture table is over
+neg_far:
+        sub 0x90
+vw_near:
         rrca
         rrca
         rrca

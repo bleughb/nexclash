@@ -69,6 +69,8 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 - observed: at most 12 figures and about 70 sprites (designer's census); a wrap over the right edge (column 31 to column 0, by address) never happens.
 - observed: the right-edge wrap is placed 8 lines lower; the game's address rule differs in character rows 7 and 15 (lines 56-63, 120-127). Never seen in play.
 - not seen: game over (0x8F1E never runs in the recording).
+- Since 1.1 the sprite patterns are made at start-up (2.7 s) from your own copy: the recipe is written by hand beside
+  look() in the engine (picture_recipe); the file carries no pictures (nexclash.derived: pictures 0).
 
 ## Lessons
 - [kb lesson.protected-colours-mark-scenery-in-front: ask at the design which scenery is drawn after the figures] failed: the old check passed because its model compared sprites with the list's whole pictures, never with what the original shows where scenery is in front.
@@ -82,6 +84,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 
 - [kb lesson.sprites-follow-in-every-loop] failed: the sprites were put once a pass of the main loop only; the jump and the fall run in loops of their own, up to 30 figure moves without it (a figure two moves or more ahead of its sprite in 26,887 of 161,553 recorded frames; 5,647 now, 6 moves at most, the game's own double moves in a pass): figures stood still, and in a new room (962 frames) they were seen twice, on the game's own screen and as sprites of the first moment. JNext and OverSpec show it alike: the build's fault, no emulator's.
 - [local: at the look check of the emulator pictures; cost 2 whole runs; the verify compared the pictures at 0x84D3 alone, the very place where the build refreshes them, so the model of the sprites was right each time it was asked and the whole recording passed] failed: it now follows the original's own figure calls: more than 6 moves or 6 frames before the sprites are put again fails by name, and so does a sprite beside the game's own screen. The old build fails within 200 frames.
+- [local: at the 1.1 pictures; cost 1 run; hand-written start-up recipe] failed: a picture 226 dots wide does not fit the maker's canvas; the moving lines are made one pattern at a time from the bytes that reach it.
 
 ## Friction
 - reuse: [local: the hook page and verifier scheme of technician_ted] taken over; the second screen is new.
