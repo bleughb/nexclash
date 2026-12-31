@@ -737,7 +737,8 @@ class Pair(object):
             by = (self.second[0] - self.start - self.seconds[0]) / 3500.0
             c['the steering read, ms beside the original: %d to %d' % (by // 5 * 5, by // 5 * 5 + 5)] += 1
             # the clock is looked at between the parts of the drawing, a part takes up to 12 ms. Where the picture before came late the build catches up
-            if not -5 - (self.lag - min(self.lags)) / 3500.0 < by < 15:
+            # An interrupt more or less before it, in one of the two, is 3 to 5 ms
+            if not -10 - (self.lag - min(self.lags)) / 3500.0 < by < 15:
                 c['the steering read at the wrong moment!'] += 1
             if self.waited is not None:         # it can pass between two looks at the clock; a look behind it has to see it
                 more = sum(self.start < t < self.waited for t in self.hits) - self.before       # interrupts more than the original's until there

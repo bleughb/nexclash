@@ -80,7 +80,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   4. 1 row: no right kerb where the edge is left of the middle of the screen, in a row of a run.
   Stage 5 has no edges in the original: the sand and the sea are painted by the road's list.
 - Pace in OverSpec against the original, in each stage from the same moments: 1.000, 1.002, 1.000, 1.001, 0.995; the finish scene 0.980.
-- 1.4: a pack that cannot be read is tried once more. After that "PAINTED SCENERY NOT LOADED" comes on the title with a number: 0 no pack, 1 nothing in it usable, also not the second time, 3 the pages could be read and the
+- 1.4: a pack that cannot be read is tried once more. After that "PAINTED SCENERY NOT LOADED" comes on the title with a number: 0 no pack that fits (or its head is damaged), 1 nothing in it usable, also not the second time, 3 the pages could be read and the
   race's pictures not.
 
 ## Atari ST music (asm/enduro_racer_music.asm, nexclash/enduro_racer_music.py, ymtune.py and _music_check.py)
