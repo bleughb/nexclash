@@ -1,0 +1,26 @@
+{
+ "game": "power_drift",
+ "stages": [],
+ "stops": [
+  {
+   "n": 2,
+   "stage": "B1",
+   "stop": "registers: deadcheck"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "hook_times: hook_times fails"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "window gate: Window gate"
+  }
+ ]
+}

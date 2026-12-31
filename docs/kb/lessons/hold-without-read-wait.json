@@ -1,0 +1,33 @@
+{
+ "id": "lesson.hold-without-read-wait",
+ "kind": "pitfall",
+ "claim": "A hold that gives back the original's time is worked out on both machines: 28 MHz with and without the read wait. Charge each hook what it costs there, pass by pass from equal state; one constant hides fast and slow passes in a good mean.",
+ "limit": "Games whose hooks run at 28 MHz and whose pass ends at an interrupt: a small excess is a whole frame. Code of the game in contended memory must start at its old moment, or it takes another time.",
+ "evidence": [
+  {
+   "game": "games/power_drift.md",
+   "text": "Held by fixed turns: 0.967 on JNext, while the simulator without the wait said 1.000. A constant for each machine made the standing car right, but 45 of 1,267 driven passes a frame early where reads wait. Hooks charged one by one, with the hold before the game's rules: 2 late, none early.",
+   "shown_on": "jnext",
+   "quote": "a hold worked out with a model of 8 times speed ran at 0.967"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "hold",
+  "read wait",
+  "28 MHz",
+  "3.02",
+  "JNext",
+  "pace",
+  "contended",
+  "equal state"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "lesson.drawer-time-as-a-formula",
+ "kind": "method",
+ "claim": "A masked drawer's T is an exact linear formula of its lines, bytes and character steps. Fit it on recorded draws; each hook then waits on the beam until that time is over, so no pass needs a fixed wait.",
+ "limit": "Holds for drawers without a branch on the picture's dots; counted in the simulator, not measured on a board.",
+ "evidence": [
+  {
+   "game": "games/the_untouchables.md",
+   "text": "Sixteen drawers in five parts, over 80,000 draws of a recording: error 0 T and 0 of R. The drawing a pass differs by a factor of ten between passes, so one fixed wait a pass would have been wrong.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "pace",
+  "drawer",
+  "formula",
+  "T states",
+  "beam",
+  "wait",
+  "refresh register"
+ ],
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
