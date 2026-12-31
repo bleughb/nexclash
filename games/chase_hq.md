@@ -70,16 +70,12 @@ lines beside it: Painted scenery, Enhanced movement (needs the first), Atari ST 
 In the .nxc, off by default, from the archive POK: Infinite credits 9C3E = 166, Infinite time 9C01 = 0 (bank 2); 1Hit to capture and Infinite turbos at their bank 3 source copies 350F = 62 and 30A5 = 0, which the game copies to B50F and B0A5 at its intro.
 
 ## Known issues
-- Pace, JNext, stage 1, against the original with the same input (negative = faster): Speed whole runs -8.0 to -18.8%; Enhanced [Speed] -6.4 to -14.1%; Enhanced [Orig. pace] whole -3.0 to +0.3%, quiet third -3.1 to +1.2%, busy third -5.0 to -0.3%, but 20-update stretches reach +13.4% in the heaviest scenes: there the Enhanced drawing alone takes longer than the original, which no limiter can pay back.
+- 1.x, Enhanced [Orig. pace]: whole runs -3.0 to +0.3 % (negative = faster), but stretches of 20 updates reach +13.4 % in the heaviest scenes: there the Enhanced drawing alone takes longer than the original.
 - The original's synchronous sound effects still stall play for up to about 0.8 s.
 - Enhanced road motion is approximate and frames can tear.
 
-## Evidence (1.x: pilot run runs/chase_hq, JNext 1.1.104 headless; emulator and simulator only; the full text with the pace table is in this file at commit f11e2b5c0)
-- 1.0 speed pass (the Speed hooks then, not these bytes): paired-hook RZX replay over 6 recordings, 37,500 frames, about 4,800 paired executions of each of 16 CALL sites, registers with R, writes and sound I/O. 3,300 native updates and 48 completed screens equal.
-- 1.1: native lockstep against the original, 4 driving scenes x 3 input trials: 57 player-state bytes and every AY and beeper write identical at every update; briefing and demo: registers with R, 384 game bytes and sound identical; six tunnel routes, stages 2, 4 and 5, capture and time-out: state identical. Tunnel crash: on 5 of 6 routes before the fix, 0 after.
-- 1.2 Orig. pace: 90 game addresses equal at every update in 6 runs, 6,200 updates. Whole runs -3.04 to +0.33 % (negative = faster), slowest stretch of 20 updates +1.2 to +13.4 %. Negatives read on the pace figure: limiter never waiting -18.64 %, road windows read as zero -8.60 %.
-- 1.3: the same in all three modes, 4 x 800 updates; Orig. pace within 0.04 points of 1.2, the others within 0.02. iff_off right in all 12 cases with an interrupt during the first read.
-- Real .NEXCLASH loader on private card copies (1.1, 1.2, 1.3; NextZXOS 26.11 and v2.09): output equal to nxc.py, menu, briefing and driving reached. 15-minute soak of Orig. pace: no freeze, loop or crash.
+## Evidence (1.x: pilot run, emulator and simulator only; the full text with the pace table is in this file at commit f11e2b5c0)
+- 1.0 to 1.3: replay over 6 recordings (37,500 frames), native lockstep beside the original in 4 scenes x 3 trials, six tunnel routes: state, registers with R and sound equal; tunnel crash on 5 of 6 routes before the fix, 0 after. Orig. pace: whole runs -3.04 to +0.33 %, slowest 20 updates +1.2 to +13.4 %.
 - This repo: `auto` boot-checks each build as the converter's loader and as NEXLOAD leaves the machine: every register with R and all 48K RAM at the game's PC, no tail exemption.
 
 ## Results of 2.0
@@ -119,6 +115,9 @@ Package .nxc MD5 @NXC@, .nxb MD5 0511a41413f2fbbdda178caac1601c3d, .nxcr MD5 @NX
 - patch.whole-altrom-image: used: Sinclair's 48K ROM and the 128K ROM 0 as whole alt ROM images, sources at banks 45/44.
 
 ## Open
+- ENTER sooner on the painted title (owner: about 10 s of waiting on the Next with the 2.0 start). Read before the title: 39 KB; behind it 625 KB: 232 KB of painting (1.0 MB unpacked) and 393 KB of voices. In the emulator, all lines on, 6.5 s: checksums 2.7, unpacking and
+  copying 2.4, the card 1.1 (a real card adds to that). The title, the options and the controls need the first 39 KB only. What it takes: the reader in steps from the title's and the options' loops; buffers that are not the Copper's page and the last tiles; a page of
+  its own that the noises do not take over; the way back to the original's pictures when a later part is damaged; `start` in two halves. First step: the voices alone behind the title, read straight into their pages; if they fail, only they are missing.
 - Hardware: everything in the checklist.
 - Verification in this repo: an RZX verifier and unit tests for the current 67 sites (the pilot's 1.0 replay covered the Speed hooks of that version only); until then the record has no verify recipe and is stamped "checked" (rebuild), not "verified".
 - Art pages: an in-repo colour map of the painting and an engine-side compiler, so `chase_hq_art.bin` is no longer an input.
