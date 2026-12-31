@@ -1604,6 +1604,46 @@
     }
    ]
   },
+  "56f91a2f8939e9a952167ca8e5cbd437": {
+   "game": "Black Raven (128K)",
+   "doc": "black_raven.md",
+   "nex": {
+    "plain": "1b5d1505c3a179085d00b68dcffa7433",
+    "sprites": "1f5f9d9509a75efe859d4f1ee1e978fa",
+    "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+    "faster": "1ae4d4b6861a9dd6a365210d7c625468"
+   },
+   "proof": "differential",
+   "grade": "player unconfirmed",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0014,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "black_raven",
+     "game": "Black Raven (128K)",
+     "doc": "black_raven.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1b5d1505c3a179085d00b68dcffa7433",
+      "sprites": "1f5f9d9509a75efe859d4f1ee1e978fa",
+      "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+      "faster": "1ae4d4b6861a9dd6a365210d7c625468"
+     },
+     "grade": "player unconfirmed",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0014,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "9795f4987077ac8651f59fb7a6afaa0c": {
    "game": "Bobby Bearing (48K)",
    "doc": "bobby_bearing.md",
@@ -13490,6 +13530,44 @@
       "text": "runs at 0.9881 of the original's speed",
       "pace": 0.9881,
       "date": "2026-12-28"
+     }
+    }
+   ]
+  },
+  "e8e6c634089ef8bbeef7f3e615bc485c": {
+   "game": "The Untouchables (Ocean, 128K)",
+   "doc": "the_untouchables.md",
+   "nex": {
+    "plain": "3f14d5b8a488e7dc49b0ea323c467813",
+    "sprites": "31f3b001391222b61b4a2e180d00636b",
+    "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "the_untouchables",
+     "game": "The Untouchables (Ocean, 128K)",
+     "doc": "the_untouchables.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3f14d5b8a488e7dc49b0ea323c467813",
+      "sprites": "31f3b001391222b61b4a2e180d00636b",
+      "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-31"
      }
     }
    ]
