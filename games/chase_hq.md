@@ -1,7 +1,7 @@
 # Chase H.Q. (Ocean, 1989, 128K)
 
 ## Next session
-Stage: 3 (2.1, painted: built and checked in the emulator), then 4 (hardware). Hardware: the published 1.8, the test copy 2.0 and two later ones have run on a Next; 2.1 has not ("Hardware checklist").
+Stage: 3 (2.1, painted: built and checked in the emulator), then 4 (hardware). Hardware: 1.8, the test copy 2.0 and two later ones have run on a Next; 2.1, in nxc since 2026-12-31, has not ("Hardware checklist").
 2.1: `nexclash/chase_hq_painted.py` makes the base build and one build for each of the five lines; the picture pack comes from the paintings, the tunes' file and the phrases ("Inputs"). None of them is in this repository, so no MD5 of a painted build is
 pinned here; the package's are in "Results of 2.1". Enhanced colours of 1.8 (`nexclash/chase_hq.py`) are not in 2.1 any more.
 1.x builds: `nexclash.py auto` writes `chase_hq.nex` (default), `chase_hq_speed.nex` (Enhanced [Speed]) and `chase_hq_orig_pace.nex` (Enhanced [Orig. pace]), each equal to `nxc.py PATCH GAME --bare [--colours NAME]` of the 1.3 review patch byte for byte,
