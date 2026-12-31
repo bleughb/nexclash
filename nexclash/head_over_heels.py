@@ -7,7 +7,7 @@ set where the game sets its attributes. Every shape is the Spectrum's own; a lit
 import hashlib
 import json
 from pathlib import Path
-from . import enginekit, z80tonex as Z, hooklib
+from . import enginekit, z80tonex as Z, hooklib, head_over_heels_music
 from .detectors import head_over_heels_ENTRIES as ENTRIES
 
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
@@ -253,11 +253,13 @@ class EnhancedPatch(OriginalPatch):
         super().apply(snap)
 
 
-def build(source, destination, assets=None, loading=None):
-    """Exact archive release; private assets opt into Enhanced, loading is a .scr."""
+def build(source, destination, assets=None, loading=None, music=None):
+    """Exact archive release; private assets opt into Enhanced, loading is a .scr, music the kept trace of head_over_heels_music.py."""
     if hashlib.md5(Path(source).read_bytes()).hexdigest() != SOURCE_MD5:
         raise ValueError('Unsupported Head Over Heels source')
     patch = EnhancedPatch(assets) if assets else OriginalPatch()
+    if music:
+        head_over_heels_music.add(patch, music)
     Z.convert(str(source), str(destination), patch=patch, quiet=True)
     if loading:
         screen = Path(loading).read_bytes()
@@ -315,15 +317,21 @@ def auto(a, z80, name, out, say):
         assets = adjacent
     if not loading and Path(z80).with_suffix('.scr').is_file():
         loading = Path(z80).with_suffix('.scr')
-    modes = [('Plain', None)] + ([('Enhanced', assets)] if assets else [])
+    music = adjacent / head_over_heels_music.FILE
+    music = music if music.is_file() else None
+    modes = [('Plain', None, None)] + ([('Enhanced', assets, None)] if assets else [])
+    if music:       # the line is made on the plain build; both together are built for their boot checks
+        modes += [('Music', None, music)] + ([('Both', assets, music)] if assets else [])
     ok = True
-    for label, data in modes:
-        destination = Path(out) / (name + ('_enhanced' if data else '') + '.nex')
-        patch = build(z80, destination, data, loading)
+    for label, data, tunes in modes:
+        destination = Path(out) / (name + ('_enhanced' if data else '') + ('_music' if tunes else '') + '.nex')
+        patch = build(z80, destination, data, loading, tunes)
         errors = boot_problems(destination, z80, patch); ok &= not errors
         say(f'{label:10}: {destination.name} {hashlib.md5(destination.read_bytes()).hexdigest()}')
         say(f'Boot      : {errors[:3] if errors else "PASS (128K RAM, registers/R, hidden ROM, NEXLOAD)"}')
-        if data:
+        if tunes and not data and getattr(a, 'rzx', None) and not getattr(a, 'quick', None):
+            ok &= head_over_heels_music.checks(z80, tunes, a.rzx, say)
+        if data and not tunes:
             for recording in getattr(a, 'rzx', []) or []:
                 counts, failures, states = verify(patch, recording, stop=getattr(a, 'quick', None), collect=1, progress=say)
                 units = unit_tests(patch, states)
@@ -342,6 +350,7 @@ def auto(a, z80, name, out, say):
                     say(f'Negative  : {fault}: ' + ('DETECTED' if caught else f'FAILED {failures[:1]}'))
     manifest = {'default': name + '.nex', 'plain': None, 'colours': {}}
     if assets: manifest['colours']['Enhanced'] = {'default': name + '_enhanced.nex'}
+    if music: manifest['toggles'] = {head_over_heels_music.TOGGLE: name + '_music.nex'}
     (Path(out) / (name + '_outputs.json')).write_text(json.dumps(manifest, indent=1) + '\n')
     say('Result    : ' + ('PASSED' if ok else 'FAILED'))
     return bool(ok)
