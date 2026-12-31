@@ -2920,6 +2920,7 @@ def tools_check(src, ci=False):
 
         rom_paths_check(src, ez, er, work, ok)
         altrom0_check(src, work, ok)
+        rom128_check(src, work, ok)
         rom3_v210_check(src, work, ok)
         automap_off_check(src, work, ok)
     finally:
@@ -2983,6 +2984,42 @@ def altrom0_check(src, work, ok):
                % (game, kind), zt.altrom0(p) == (0x3500, 0x3600) and bytes(st['alt'][0]) == bytes(want), zt.altrom0(p))
         finally:
             zt.ALTROM_FILL = fill
+
+
+def rom128_check(src, work, ok):
+    """A build may ask for the 128K's second ROM (patch.rom128 = True, z80tonex.whole_rom): a 128K game that reads ROM bytes as numbers past 0x0B51 needs
+    it. Chuckie Egg built with the whole fill: without the wish its ROM bank is Sinclair's 48K one; with it only that bank is another, and booted in the
+    Next model it reads the 128K's bytes outside its own, as nextboot.alt_image has them. Negative: the build without the wish is not taken for one."""
+    import copy
+    from nexclash import chuckie, nextboot as nb, z80tonex as zt
+    rec = R.load('chuckie_egg')
+    z80 = os.path.join(src, rec['inputs']['snapshot']['path'])
+    if not os.path.isfile(z80) or md5(z80) != rec['inputs']['snapshot']['md5']:
+        print('SKIP tools: the 128K\'s ROM on chuckie_egg (reference snapshot not found)')
+        return
+    fill, zt.ALTROM_FILL = zt.ALTROM_FILL, 'whole'
+    try:
+        made = {}
+        for wish in (False, True):
+            p = chuckie.ChuckiePatch()
+            if wish:
+                p.rom128 = True
+            nex = os.path.join(work, 'rom128_%d.nex' % wish)
+            zt.convert(z80, nex, quiet=True, patch=copy.deepcopy(p))
+            st = nb.boot(nex, zt.Z80Snapshot(z80).pc, sysrom=nb.system_rom3()[0])
+            made[wish] = (nb.load_nex(nex)[0], bytes(st['alt'][1]), bytes(nb.alt_image(p)))
+        lo, hi = chuckie.ChuckiePatch().altrom
+        out = [a for a in range(0x4000) if not lo <= a < hi]
+        old, new = bytes(zt.rom48()), zt.rom128_1()
+        same = [b for b in made[True][0] if bytes(made[True][0][b]) != bytes(made[False][0][b])]
+        ok('the 128K\'s ROM: a build that does not ask for it has Sinclair\'s 48K ROM in its bank, one that asks differs from it in that bank only',
+           bytes(made[False][0][zt.ROM48_BANK]) == old and bytes(made[True][0][zt.ROM48_BANK]) == new and same == [zt.ROM48_BANK], same)
+        ok('the 128K\'s ROM: chuckie_egg boots with it (0x0B52: %s), and as alt_image has it; negative: without the wish %s' % (
+            made[True][1][0xB52:0xB56].hex(), made[False][1][0xB52:0xB56].hex()),
+           all(made[True][1][a] == made[True][2][a] == new[a] for a in out) and all(made[False][1][a] == made[False][2][a] == old[a] for a in out)
+           and any(made[False][1][a] != new[a] for a in out), None)
+    finally:
+        zt.ALTROM_FILL = fill
 
 
 def automap_off_check(src, work, ok):
