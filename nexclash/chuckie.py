@@ -18,7 +18,9 @@ their screen pixel/attribute writes are removed; each plot sets one hardware spr
 duck 5, player 6); hen erase and screen clears hide sprites.
 """
 import collections
+import hashlib
 import os
+import sys
 
 from . import enginekit
 from .detectors import chuckie_load_profile as load_profile
@@ -61,15 +63,82 @@ def frame_rows(peek, p):
     return [peek(a - 2 * (15 - r)) << 8 | peek(a - 2 * (15 - r) + 1) for r in range(16)]
 
 
-def patterns(peek):
+# The 16 sprite colours: 1 the player's and the duck's yellow, 2 the hens' cyan (the game's own); 3-15 for a painted sheet:
+# black, white, bright white, yellow, cyan, red, green, blue, pink, orange, brown, grey, magenta. 0 = transparent.
+PALETTE = [0x00, 0xB4, 0x16, 0x00, 0xB6, 0xFF, 0xFC, 0x1F, 0xE0, 0x1C, 0x03, 0xF1, 0xF0, 0x88, 0x6D, 0xA2]
+BODY, HEN = 1, 2
+
+
+def patterns(peek, cmap=None):
+    """48 patterns of 16 x 16: today's colour where the game's picture has ink; a painted map (docs/COLOURS.md) changes any
+    pixel of them, the empty ones too (outlines, a second colour beside the ink). Then the 16 colours, twice."""
+    cmap = cmap or {}
     out = bytearray()
     for p in range(NPAT):
-        for row in frame_rows(peek, p):
-            for k in range(0, 16, 2):
-                hi = (row >> (15 - k)) & 1
-                lo = (row >> (14 - k)) & 1
-                out.append(hi << 4 | lo)
-    return bytes(out)
+        for r, row in enumerate(frame_rows(peek, p)):
+            px = [(HEN if p >= 32 else BODY) * (row >> (15 - k) & 1) for k in range(16)]
+            for b in range(2):
+                e = cmap.get('p%02d:%02d,%d' % (p, r, b))
+                if e:
+                    px[8 * b:8 * b + 8] = [new or old for new, old in zip(e[2], px[8 * b:8 * b + 8])]
+            out += bytes(px[k] << 4 | px[k + 1] for k in range(0, 16, 2))
+    return bytes(out) + bytes(set_palette(cmap)) * 2
+
+
+COLOURS = 'docs/profiles/chuckie_egg_colours.json'      # a painted colour map; none yet: the original's colours
+RECOLOUR = {'game': 'chuckie_egg', 'output': 'sprites', 'colours': COLOURS, 'clear': False, 'palette': True,
+            'note': 'key = pNN:line,byte of a 16 x 16 pattern (0-31 player and duck, 32-47 hens); eight values 1-15, 0 = as '
+                    'the game; "palette": the 16 sprite colours'}
+
+
+def set_palette(cmap):
+    """The 16 sprite colours (RRRGGGBB) a map asks for, else PALETTE."""
+    p = list((cmap or {}).get('palette') or PALETTE)
+    if len(p) != 16 or p[0] or any(type(v) is not int or not 0 <= v <= 255 for v in p):
+        raise ValueError('expected a palette of 16 bytes, the first 0 (transparent)')
+    return p
+
+
+def colour_identity(peek):
+    """The map's keys and the game bytes they follow: the 48 pictures."""
+    d = hashlib.md5(b''.join(row.to_bytes(2, 'big') for p in range(NPAT) for row in frame_rows(peek, p)))
+    return {'schema': 1, 'game': 'chuckie_egg', 'engine': 'chuckie', 'keys': 'chuckie-1: pNN:line,byte', 'inputs': d.hexdigest(),
+            'geometry': None}
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns and colours made again."""
+    from . import recolour as rc
+    have = rc.banks(nex)
+    peek = rc.nex_peek(nex)
+    if 11 not in have or 12 not in have or have[12][:8192] != ChuckiePatch().page or peek(39500) != 0xC3:
+        raise ValueError('not a Chuckie Egg sprite build of this version')
+    pats = patterns(peek, cmap)
+    out, changed = rc.splice(nex, {11: pats + bytes(16384 - len(pats))})
+    return out, {'banks changed': changed, 'map entries': len(rc.entries(cmap))}
+
+
+def sheets(z80, directory, cmap=None, name='ChuckieEgg'):
+    """The painting and the reference sheet (docs/COLOURS.md): each picture once, the player and duck, then the hens."""
+    from skoolkit.snapshot import Snapshot
+    from . import coloursheet
+    mem, figures = Snapshot.get(z80).memory, []
+    for p in range(NPAT):
+        rows = frame_rows(mem.__getitem__, p)
+        if not any(rows):
+            continue
+        ink = HEN if p >= 32 else BODY
+        px = [(k, r, 'p%02d:%02d,%d' % (p, r, k // 8), k % 8, on, ink * on) for r, row in enumerate(rows)
+              for k in range(16) for on in (row >> (15 - k) & 1,)]
+        figures.append(dict(group='hens' if p >= 32 else 'player and duck', count=1, parts=[dict(
+            id=p, w=16, h=16, dx=0, dy=0, dmir=0, pixels=px, entries={k[2]: [0, 'fig'] for k in px})]))
+    os.makedirs(directory, exist_ok=True)
+    for kind in ('PAINTING_SPRITES', 'REFERENCE_ALL_SPRITES'):
+        n = os.path.join(directory, '%s_%s' % (name, kind))
+        coloursheet.write(figures, n + '.png', n + '_layout.json', coloursheet.palette_rgb(set_palette(cmap)),
+                          {k: v for k, v in (cmap or {}).items() if k != 'palette'}, paint_clear=True,
+                          identity=colour_identity(mem.__getitem__))
+    return len(figures)
 
 
 def sprite_pixels(attr, pat):
@@ -96,7 +165,8 @@ def sprite_pixels(attr, pat):
 class ChuckiePatch:
     name = 'Chuckie Egg player/duck/hens -> hardware sprites (altrom, stateless hooks)'
 
-    def __init__(self, prof=None, rom_code=None):
+    def __init__(self, prof=None, rom_code=None, cmap=None):
+        self.cmap = cmap or {}
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.rom_code = rom_code or bytes.fromhex(h['rom'])
@@ -139,7 +209,7 @@ class ChuckiePatch:
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
         if any(ram[TAIL_ADDR - 0x4000:TAIL_ADDR - 0x4000 + 256]):
             raise ValueError('printer buffer is not empty in this snapshot (tail site)')
-        self.pats = patterns(lambda a: ram[a - 0x4000])
+        self.pats = patterns(lambda a: ram[a - 0x4000], self.cmap)
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
         snap.banks[5] = bytes(ram[0:16384])
@@ -165,6 +235,12 @@ class NextState:
         if 0x35 <= reg <= 0x39:
             self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
         self.events.append(('nr', reg, val))
+
+    def dots(self, i):
+        """The colour numbers of sprite i's 256 dots."""
+        a = self.attr[i]
+        at = (a[3] & 0x3F) * 256 + (128 if a[4] & 0x40 else 0)
+        return [v for b in self.pat[at:at + 128] for v in (b >> 4, b & 15)]
 
     def pixels(self, i):
         return sprite_pixels(self.attr[i], self.pat)
@@ -359,6 +435,11 @@ def event(patch, kind, get, R, ns, alt, Sim):
         else:
             got = {(x, y) for x, y in ns.pixels(spr) if 0 <= x < 256 and 0 <= y < 192}
             npx = len(drawn)
+            # the colour the figure shows = the original's ink (its attribute bytes hold paper colours of the board)
+            a, w = ns.attr[spr], HEN if kind == 'hd' else BODY
+            shown = {ns.pat[NPAT * 128 + (a[2] >> 4) * 16 + v] for v in set(ns.dots(spr)) - {0}}
+            if drawn and shown != {PALETTE[w]}:
+                f.append(('figure in another colour than the original', sorted(shown)))
             if got != drawn:
                 f.append(('sprite pixels differ from the original plot', len(got ^ drawn)))
         changed = [i for i in range(128) if ns.attr[i] != before[i] and i != spr]
@@ -484,10 +565,10 @@ def _rw():
 # Unit tests: every frame, edge positions, guards, hens outside the table, negative control
 # ---------------------------------------------------------------------------------------------
 
-def unit_tests(patch, states, neg=None):
+def unit_tests(patch, states, *negs):
     """states from verify(collect=n): (kind, registers, 64K memory, sprite attrs). Player/duck:
     frames 0-31 x edge positions; hens: A' 0-15 (via DE), x incl. >= 249, entries outside the
-    table; screen clears. neg: a broken patch that must FAIL."""
+    table; screen clears. negs: broken patches that must FAIL."""
     c = collections.Counter()
     alt = _alt(patch)
     Sim = _rw()
@@ -521,7 +602,7 @@ def unit_tests(patch, states, neg=None):
                             if fl and c['  fail example'] < 3:
                                 c['  fail example'] += 1
                                 c['  %s fr %d x %d y %d %s' % ('duck' if duck else 'player', fr, x, y, fl[:2])] += 1
-            if neg is not None:
+            for neg in negs:
                 fl0, npx = one(patch, kind, list(R), mem, attrs)
                 fl, _ = one(neg, kind, list(R), mem, attrs)
                 if not npx:
@@ -559,7 +640,7 @@ def unit_tests(patch, states, neg=None):
                             if fl and c['  hen fail example'] < 3:
                                 c['  hen fail example'] += 1
                                 c['  hen ap %d x %d h %d idx %d %s' % (ap, x, h, idx, fl[:2])] += 1
-            if neg is not None:
+            for neg in negs:
                 fl0, npx = one(patch, kind, list(R), mem, attrs)
                 fl, _ = one(neg, kind, list(R), mem, attrs)
                 if not npx:
@@ -590,11 +671,19 @@ def negative_patch(patch):
     import copy
     q = copy.copy(patch)
     p = bytearray(patch.pats)
-    out = bytearray(len(p))
-    for r in range(len(p) // 8):
+    out = bytearray(p)                          # the 16 colours behind the patterns stay
+    for r in range(NPAT * 16):
         row = int.from_bytes(p[8 * r:8 * r + 8], 'big')
         out[8 * r:8 * r + 8] = (row >> 4).to_bytes(8, 'big')
     q.pats = bytes(out)
+    return q
+
+
+def negative_colour(patch):
+    """Broken copy: player, duck and hens exchange their colours (colour check must fail)."""
+    import copy
+    q = copy.copy(patch)
+    q.pats = patch.pats[:NPAT * 128] + bytes([PALETTE[i] for i in (0, HEN, BODY)] + PALETTE[3:]) * 2
     return q
 
 
@@ -622,17 +711,20 @@ def contributor_features():
 def auto(a, z80, name, out, say):
     a.nxcr_features = contributor_features()
     import hashlib
-    from . import z80tonex as zt, rzx as RZ
+    from . import tailplace, z80tonex as zt, rzx as RZ
     from .nextboot import check
     say('Game      : %s' % name)
     say('Engine    : chuckie (Chuckie Egg: player/duck plotter 39500, hen plotter 37532 -> sprites)')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True)
-    bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
-    say('Plain     : %s  %s  boot %s  (tail 0x%04X = printer buffer, never touched in the reference RZX)' % (
-        os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
-    patch = ChuckiePatch()
+    rom = tailplace.PlainAltrom(keep_printer_buffer=True)   # Sinclair's ROM here too: the hens choose their way by its first 256 bytes (0x9133)
+    zt.convert(z80, plain, None, True, quiet=True, patch=rom)
+    bad = tailplace.boot_check(plain, z80, rom) + tailplace.boot_check(plain, z80, rom, nexload=True)
+    say('Plain     : %s  %s  boot %s' % (
+        os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    from . import recolour as rc
+    here = lambda p: p if os.path.isabs(p) else os.path.join(os.path.dirname(_HERE), p)
+    patch = ChuckiePatch(cmap=rc.load_map(here(rc.build_colours_path(COLOURS)), sys.modules[__name__]))
     spr = os.path.join(out, name + '_sprites.nex')
     conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch)
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
@@ -661,7 +753,7 @@ def auto(a, z80, name, out, say):
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:200]))
     if states:
-        u = unit_tests(patch, states, negative_patch(patch))
+        u = unit_tests(patch, states, negative_patch(patch), negative_colour(patch))
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf
         say('Unit      : player/duck %d, hens %d, hen erase %d, clears %d, negative control %d/%d -> %s' % (

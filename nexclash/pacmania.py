@@ -146,12 +146,21 @@ def start_state(snap):
 class PacPatch:
     name = 'Pac-Mania figures -> hardware sprites (altrom, commit at the end of the blit, R and speed restored)'
 
-    def __init__(self, prof=None, colours=None, fixed=None):
-        """colours: a colour map (None: the profile's, {}: none); fixed: palette slots 2-15 (None: FIXED)."""
+    def __init__(self, prof=None, colours=None, fixed=None, rows=None, spare_ink=None):
+        """colours: a colour map (None: the profile's, {}: none); fixed: palette slots 2-15 (None: FIXED);
+        rows: {record number: palette row} for figures with an ink of their own; spare_ink: row 8's ink (black in the game)."""
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.rom_code = bytes.fromhex(h['rom'])
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rows = dict(rows or {})
+        if self.rows:
+            code = bytearray(self.rom_code)
+            for n, row in self.rows.items():
+                if not 1 <= n <= 11 or not 0 <= row <= 15 or code[self.syms['rows'] - ROM_ORG + n] != 1:
+                    raise ValueError('rows: record %r, row %r' % (n, row))
+                code[self.syms['rows'] - ROM_ORG + n] = row * 16 + 2
+            self.rom_code = bytes(code)
         setup = bytearray.fromhex(h['setup'])
         off = self.syms['fixed'] - self.syms['setup']
         if bytes(setup[off:off + len(FIXED)]) != bytes(FIXED):
@@ -160,6 +169,8 @@ class PacPatch:
             if len(fixed) != len(FIXED):
                 raise ValueError('palette: %d slots, not %d' % (len(fixed), len(FIXED)))
             setup[off:off + len(FIXED)] = bytes(fixed)
+        if spare_ink is not None:
+            setup[self.syms['inks'] - self.syms['setup'] + 8] = spare_ink
         self.fixed = tuple(fixed) if fixed is not None else FIXED
         self.stub_extra = bytes(setup)
         self.setup_call = 0xD000
@@ -1052,10 +1063,55 @@ ENHANCED_FIXED = (0xE8, 0xE0, 0xF6, 0xF1, 0x1F, 0x27, 0xB7, 0xFC, 0x54, 0xBE, 0x
 SOURCE_MD5 = 'e9cb908bc86661ff81732665741393cc'     # Pac-Mania (1988)(Grandslam)(128K).z80
 
 
-def enhanced_patch():
+# Each ghost keeps one ink whatever its pose (1.2): record number -> palette row; its body is nibble 1 in the painted map
+GHOST_ROWS = {1: 13, 2: 10, 3: 10, 4: 10, 5: 10, 6: 10}      # 13 bright cyan (the jumper), 10 bright red
+
+
+def enhanced_patch(rows=None, spare_ink=None):
     """The Enhanced colour set: the painted map (docs/profiles/pac_mania_enhanced.json) and its palette."""
     from . import coloursheet as cs
-    return PacPatch(colours=cs.load(ENHANCED), fixed=ENHANCED_FIXED)
+    return PacPatch(colours=cs.load(ENHANCED), fixed=ENHANCED_FIXED, rows=rows or GHOST_ROWS, spare_ink=spare_ink)
+
+
+GHOST_POSES = {'walk': range(20, 32), 'look': range(45, 54), 'jump': range(54, 63)}
+
+
+def ghost_colours(patch, base):
+    """The painted set's ghosts, run through the build's own commit in every room colour: the body colour (the pose's
+    commonest nibble but black, through the palette) -> {record: {colour: [pose, ...]}}. One colour a ghost is right."""
+    out = {n: collections.defaultdict(set) for n in range(1, 7)}
+    inks = patch.stub_extra[patch.syms['inks'] - patch.syms['setup']:][:16]
+    for pose, frames in GHOST_POSES.items():
+        for f in frames:
+            pat = patch.pats[f * 128:f * 128 + 128]
+            body = collections.Counter(n for b in pat for n in (b >> 4, b & 15) if n not in (0, 15)).most_common(1)[0][0]
+            for att in (0x45, 0x02, 0x06, 0x43):
+                ns, _ = _commit(patch, base, [(40, 50, 0, 0)] + [(50 + 10 * i, 50, f, 0) for i in range(6)], 7, 'c1', att)
+                for n in range(1, 7):
+                    row = sprite_view(ns.attr[n])[3]
+                    out[n][inks[row] if body == 1 else patch.fixed[body - 2]].add(pose)
+    return {n: {c: sorted(p) for c, p in v.items()} for n, v in out.items()}
+
+
+def ghost_check(z80):
+    """[(what, passed)]: each ghost one colour in every pose; the same test must report the set before 1.2."""
+    from . import z80tonex as zt
+    out = []
+    for what, broken in (('one colour for each ghost in every pose', False), ('broken: the colour from the pose (before 1.2)', True)):
+        p = enhanced_patch()
+        s = zt.Z80Snapshot(str(z80))
+        p.apply(s)
+        base = bytes(65536 - 49152) + s.banks[5] + s.banks[2] + s.banks[0]
+        if broken:
+            pats = bytearray(p.pats)
+            for pose, nib in (('walk', 3), ('look', 14), ('jump', 6)):
+                for i in range(GHOST_POSES[pose][0] * 128, (GHOST_POSES[pose][-1] + 1) * 128):
+                    hi, lo = pats[i] >> 4, pats[i] & 15
+                    pats[i] = (nib if hi == 1 else hi) << 4 | (nib if lo == 1 else lo)
+            p.pats = bytes(pats)
+        one = all(len(v) == 1 for v in ghost_colours(p, base).values())
+        out.append((what, one != broken))
+    return out
 
 
 def boot_check(nex, z80, patch):
@@ -1139,6 +1195,9 @@ def auto(a, z80, name, out, say):
     for k, v in u.items():
         if k.startswith('  '):
             say('          %s' % k)
+    for what, good in ghost_check(z80):
+        ok = ok and good
+        say('Ghosts    : %-46s %s' % (what, ('DETECTED' if what.startswith('broken') else 'PASS') if good else 'FAIL'))
     if a.rzx:                                    # the play recording with rounds of several colours
         missed = negative_check(patch, base, next((r for r in a.rzx if 'rounds' in r), a.rzx[0]))
         ok = ok and not missed
