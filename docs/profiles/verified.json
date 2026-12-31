@@ -7373,16 +7373,13 @@
    "doc": "international_karate.md",
    "nex": {
     "plain": "e66fe3f837023b53a440e596e065b17f",
-    "sprites": "fd3ae4b119434556bddee9489fe75745"
+    "sprites": "64667901057f3fe76881ab54d299e06c"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9718 of the original's speed",
-    "pace": 0.9718,
-    "worst": 0.9728,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -7393,15 +7390,12 @@
      "proof": "differential",
      "nex": {
       "plain": "e66fe3f837023b53a440e596e065b17f",
-      "sprites": "fd3ae4b119434556bddee9489fe75745"
+      "sprites": "64667901057f3fe76881ab54d299e06c"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9718 of the original's speed",
-      "pace": 0.9718,
-      "worst": 0.9728,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]
@@ -12738,17 +12732,14 @@
    "doc": "spellbound_magic_knight.md",
    "nex": {
     "plain": "a3a71c4bc642afb58842e368ebf64682",
-    "sprites": "9c89ad385253830e0e073e3ed782a002",
-    "enhanced": "0e325f510a58f5b366faffb759ec18ec"
+    "sprites": "daeec63fa71f63e8b140fcfa887834e9",
+    "enhanced": "0cfa25612492cfc7091131d6b286d04e"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9999 of the original's speed",
-    "pace": 0.9999,
-    "worst": 0.9999,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -12759,16 +12750,13 @@
      "proof": "differential",
      "nex": {
       "plain": "a3a71c4bc642afb58842e368ebf64682",
-      "sprites": "9c89ad385253830e0e073e3ed782a002",
-      "enhanced": "0e325f510a58f5b366faffb759ec18ec"
+      "sprites": "daeec63fa71f63e8b140fcfa887834e9",
+      "enhanced": "0cfa25612492cfc7091131d6b286d04e"
      },
      "grade": "player unconfirmed",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9999 of the original's speed",
-      "pace": 0.9999,
-      "worst": 0.9999,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]
