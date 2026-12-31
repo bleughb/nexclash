@@ -352,6 +352,7 @@ K_WHEN  EQU K_LOADS + 5                         ; not-address: the line of the c
 K_SIZE  EQU 0x0500                              ; not-address
 packets EQU 0x0800                              ; not-address: to 0x1BFF
 NPACK   EQU 4                                   ; not-address
+EVERY   EQU 1                                   ; not-address: frames that each view is seen: 1 is 48 a second at the most, 2 is 24
 a_ring  EQU 0x1D00                              ; not-address: 16 times: when, the 12 registers
 ; what a door has saved, on W_STACK
 SV_AF   EQU w_stack - 4                         ; not-address

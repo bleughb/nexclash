@@ -244,9 +244,44 @@ d_open: ld hl,t_due
         ld bc,3
         ldir
         ret
-; Enhanced speed: an update takes no longer than HL 16ths of a line of the original's time. FAST_ALL: what the parts with the picture take where
-; there is little in it, as version 1.8 had it
+; Enhanced speed: an update takes 5/6 of the original's time, and never longer than FAST_ALL: what it takes where there is little in the picture, as
+; version 1.8 had it. That alone is a tenth at the start of the game, and two fifths in its last stage. CAP_PART: before the copy, whose time is known;
+; CAP: HL 16ths of a line at the most
 FAST_ALL EQU 21120                              ; not-address: 86 ms
+cap_part: ld a,(g_fast)
+        or a
+        ret z
+        ld hl,(t_due)
+        ld de,(t_open)
+        sbc hl,de
+        ld a,(t_open + 2)
+        ld e,a
+        ld a,(t_due + 2)
+        sbc a,e
+        ld de,COPY
+        jr nz,.all
+        add hl,de
+        jr c,.all
+        ld e,h
+        ld h,213                                ; / 256
+        ld d,h
+        mul d,e
+        ld a,e
+        ld e,l
+        ld l,a
+        ld a,d
+        ld d,h
+        mul d,e
+        ld h,a
+        ld a,d
+        add hl,a
+        ld de,FAST_ALL
+        or a
+        sbc hl,de
+        jr c,.less
+.all:   ld hl,0
+.less:  ld de,FAST_ALL - COPY
+        add hl,de
 cap:    ld a,(g_fast)
         or a
         ret z
@@ -458,7 +493,7 @@ views:  ld a,(q_count)
         call queue
         scf
         ret
-.moves: ; Enhanced movement: one for every frame, for the time when its frame begins to be seen
+.moves: ; Enhanced movement: one for every frame (EVERY = 1), for the time when its frame begins to be seen
         call clock
         ld de,-40
         or a
@@ -514,7 +549,9 @@ views:  ld a,(q_count)
         call build
         ld de,(f_time)
         call queue
+        DUP EVERY
         call f_next
+        EDUP
         scf
         ret
 ; the next frame

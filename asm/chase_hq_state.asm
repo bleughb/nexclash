@@ -1,7 +1,6 @@
 NEAR    EQU 24                                  ; not-address: so near before the camera at the least: 256ths of a segment
 ; ---- the numbers of an update, read where the game has them: S1; the update before becomes S0
-d_state: ld hl,FAST_ALL - COPY
-        call cap
+d_state: call cap_part
         call mus_game
         ld a,(g_paint)
         or a
