@@ -232,7 +232,7 @@
   }
  },
  "speed": {
-  "build": "901113124cdd493253d764a7e827aafe",
+  "build": "f6270a0d2c107f2091f63e6ad8622990",
   "pace": 1.0068,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
@@ -357,7 +357,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "901113124cdd493253d764a7e827aafe",
+   "build": "f6270a0d2c107f2091f63e6ad8622990",
    "date": "2026-12-28",
    "not_met": {
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
@@ -393,7 +393,7 @@
    {
     "version": "1.1",
     "date": "2026-12-29",
-    "build": "901113124cdd493253d764a7e827aafe",
+    "build": "f6270a0d2c107f2091f63e6ad8622990",
     "note": "the sprite pictures are made at start-up from the game"
    },
    {
