@@ -7,7 +7,10 @@ See tools/templates/feasibility.json. Links establish provenance, not technical 
 import json
 from pathlib import Path
 import subprocess
+import sys
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
 def text(value):
@@ -64,19 +67,20 @@ def check_records(current, previous, root):
     A new record may reuse an established engine only without adding own_modules.
     Existing records are not retroactively reassessed, even when edited.
     """
+    from nexclash import alpha
     engines = {}
     for rec in (previous or {}).values():
-        if rec.get('engine'):
+        if rec.get('engine') and not alpha.shown(rec):
             engines.setdefault(rec['engine'], set()).update(rec.get('own_modules', []))
     bad = []
     for path, rec in current.items():
         required = previous is not None and (
             'feasibility' in previous.get(path, {}) or
-            (path not in previous and (rec.get('engine') not in engines or
+            ((path not in previous or alpha.shown(previous[path])) and (rec.get('engine') not in engines or
              not set(rec.get('own_modules', [])).issubset(engines[rec['engine']]))))
         if 'feasibility' in rec:
             bad += ['%s: %s' % (path, p) for p in validate(rec['feasibility'], root)]
-        elif required:
+        elif required and 'feasibility' not in alpha.let_off(rec):      # an alpha has it open; its beta is asked as a new game
             bad.append('%s: feasibility evidence required (tools/templates/feasibility.json)' % path)
     return bad
 

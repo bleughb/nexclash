@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit
+from . import enginekit, sdengine
 
 RECORD = 'spellbound_magic_knight'
 ROM_ORG = 0x386E
@@ -25,6 +25,8 @@ V_SP, V_K, V_A, V_NS, V_NP, V_HID, V_HASC, V_OL, V_DROP = 0, 2, 3, 6, 7, 8, 9, 1
 SPRTAB, CACHE = 0x100, 0x40
 REVT = 0x500                    # 256 bytes, each byte bit-reversed: the fill's right-hand runs (asm build)
 HSTK = 0x1440
+HPG, TPG = 26, 27              # hook page; the table of the sites for a saved game (asm swap)
+CARD_FILE = 'SPELLBND.TAP'      # the game's save on the SD card
 PAGE_ORG = 0x9440
 CBLACK, CWHITE = 8, 15
 # index 0 transparent, 1-7 colours, 8 black, 9-15 bright colours
@@ -46,6 +48,9 @@ SITES = [  # (addr, original, kind, symbol)
     (0x6FA9, '3ac262', 'c3', 'e_rm'),
     (0x90F1, 'cd3c91', 'cd', 'e_wn'),
     (0x934E, '210000', 'c3', 'e_wp'),
+    (0x7FE6, '21976a', 'cd', 'e_ad'),
+    (0x68BE, 'cdc204', 'cd', 'e_sv'),
+    (0x68C9, 'cd5605', 'cd', 'e_ld'),
 ]
 # (address, original, register holding the value): stores that become NOP, one instruction for one
 PAINT = [(0xA68A, 0x71, 3), (0xA696, 0x71, 3), (0xA6A2, 0x71, 3),                # the Knight's cells
@@ -175,7 +180,11 @@ class SpellboundPatch:
         for a, old, op, sym in (sites if sites is not None else SITES):
             self.sites.append((a, bytes.fromhex(old), bytes.fromhex(op) + self.syms[sym].to_bytes(2, 'little')))
         self.data_sites = list(data_sites if data_sites is not None else DATA_SITES)
+        table = [(a + k, o, n) for a, old, new in self.sites for k, (o, n) in enumerate(zip(old, new)) if o != n] + self.data_sites
+        table = bytes((len(table),)) + b''.join(bytes((a & 255, a >> 8, o, n)) for a, o, n in table)
+        self.hpage[(TPG - HPG) * 0x2000:(TPG - HPG) * 0x2000 + len(table)] = table
         self._banks()
+        sdengine.install(self, CARD_FILE)
 
     def _banks(self):
         low = getattr(self, 'altrom_low', None)
@@ -450,8 +459,10 @@ def alt_image(patch):
 
 
 def alt_outside_hooks(patch):
-    """Addresses of the alt ROM image, outside the hook bytes, that are not Sinclair's 48K ROM (empty = whole image)"""
+    """Addresses of the alt ROM image, outside the hook bytes, that are not Sinclair's 48K ROM with the save module's jumps in its tape code
+    (empty = whole image)"""
     alt, rom = alt_image(patch), rom48_image()
+    rom = sdengine.low_image(None, patch.sd.tape, patch.sd.page) + bytes(rom[0x2000:])
     h0, h1 = getattr(patch, 'hook_range', patch.altrom)
     return [a for a in range(0x4000) if not h0 <= a < h1 and alt[a] != rom[a]]
 
@@ -755,11 +766,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
                 rec['kn'] = knight_state(lambda a: mp[a])
                 palette_check(*knight_addrs(rec['kn']), 3, 32, rec['kn']['attr'], ('Knight', rec['kn']['i']))
                 st['ktypes'] = st.get('ktypes', set()) | {rec['kn']['i']}
-            elif pc == 0x6FA9 or pc == 0x934E:
+            elif pc in (0x6FA9, 0x934E, 0x7FE6):
                 plots.clear()
                 smoke.clear()
                 balls.clear()
-                c['room builds' if pc == 0x6FA9 else 'wipes'] += 1
+                c[{0x6FA9: 'room builds', 0x934E: 'wipes', 0x7FE6: 'adverts'}[pc]] += 1
             elif pc == 0x90F1:
                 if not Rp[26]:
                     fail('interrupts off at the window site')
@@ -1321,6 +1332,158 @@ class _UPorts:
             raise ValueError('hook wrote port 0x%04X' % port)
 
 
+def save_case(nex, z80, patch):
+    """The game's save and load (0x68BE, 0x68C9) in the finished build on the card's model (sdengine.Card, as sdengine.proof uses it; the saved
+    block holds the load routine itself, so proof, which changes every saved byte before the load, cannot run it): one block of 0x5D00 from
+    0x5B00 with the game's own byte at every site; all of it changed but the load routine; loaded: the whole memory as before the save, our
+    hooks at the sites; a load with nothing saved goes to the tape. IM 1 and 2. -> [what is wrong], bytes saved"""
+    import tempfile
+    from . import z80tonex as zt
+    from .recolour import nex_offsets, splice
+    # the copy the model runs: the loading picture's two holds are 1 frame, not 250 (its start-up ends after 100,000 steps), and the set-up leaves
+    # the alternate ROM on, which the build's tail does after it (the model has no tail)
+    whole, setup = open(nex, 'rb').read(), bytes.fromhex(patch.prof['hooks']['setup'])
+    hold, off = b'\x21\xFA\x00', zt.nextreg(0x8C, 0)
+    o = nex_offsets(whole)[10]
+    b10 = whole[o:o + 16384]
+    if b10.count(setup) != 1 or (setup.count(hold), setup.count(off)) != (2, 1):
+        return ['the set-up is not the one expected'], 0
+    b10 = b10.replace(setup, setup.replace(hold, b'\x21\x01\x00').replace(off, zt.nextreg(0x8C, 0x80)))
+    fd, short = tempfile.mkstemp('.nex')
+    with os.fdopen(fd, 'wb') as fh:
+        fh.write(splice(whole, {10: b10})[0])
+    snap = zt.load_snapshot(z80)
+    sites = [(a + k, v) for a, old, new in patch.sites for k, v in enumerate(old)] + [(a, v) for a, v, _ in patch.data_sites]
+    at, size, code = 0x5B00, 0x5D00, range(0x68BE, 0x68D1)
+    sp = 0x5800                                             # as the load sets it (0x68C6): outside the block. It takes SP from 0x5C3D after
+    regs, out, saved = {'A': 0xFF, 'F': 1, 'IX': at, 'DE': size}, [], 0
+    try:
+        for im in (1, 2):
+            def card():
+                m = sdengine.Card(short, patch, {}, snap.port7ffd, im=im, game_area=False)
+                m.poke(0x5C3D, sp - 2 & 255)
+                m.poke(0x5C3E, sp - 2 >> 8)
+                return m
+
+            def ram(m):
+                stack = range(sp - 64, sp)
+                return {p: bytes(0 if p == 10 and 0x4000 + o in stack else v for o, v in enumerate(m.page(p))) for p in range(16)}
+            m = card()
+            before = ram(m)
+            how, _, bad = m.call(0x68BE, regs, sp=sp)
+            out += ['save: %s' % (b,) for b in bad] + ([] if how == 'ret' else ['save: %s' % how])
+            data = m.files.get(CARD_FILE, b'')
+            saved = len(data)
+            if [(f, len(x)) for f, x in m.blocks] != [(0xFF, size)] or saved != size + 4:
+                out.append('saved %s in %d bytes, wanted one block of %d' % ([(f, len(x)) for f, x in m.blocks], saved, size))
+                continue
+            wrong = [a for a, v in sites if data[3 + a - at] != v or v != snap.banks[5 if a < 0x8000 else 2][a & 0x3FFF]]
+            if wrong:
+                out.append("%d of %d site bytes in the saved block are not the game's, first 0x%04X" % (len(wrong), len(sites), wrong[0]))
+            if ram(m) != before:
+                out.append('the save changed the memory')
+            for a in range(at, at + size):
+                if a not in code:
+                    m.poke(a, m.peek(a) ^ 0x5A)
+            files = dict(m.files)
+            how, _, bad = m.call(0x68C9, regs, sp=sp)
+            out += ['load: %s' % (b,) for b in bad] + ([] if how == 'ret' else ['load: %s' % how])
+            now = ram(m)
+            lost = [(p, hex(o)) for p in before for o in range(0x2000) if before[p][o] != now[p][o]]
+            if lost or m.files != files:
+                out.append('after the load %d bytes are not as they were, first %s' % (len(lost), lost[:3]))
+            m = card()
+            how, _, bad = m.call(0x68C9, regs, sp=sp)
+            if how != 'tape' or bad or m.files:
+                out.append('a load with nothing saved: %s %s' % (how, bad[:2]))
+    finally:
+        os.unlink(short)
+    return out, saved
+
+
+def save_negatives():
+    """Two builds save_case must catch -> [(name, patch)]"""
+    out = []
+    for name, sym, off, was, b in (('hooks in the saved game', 'e_sv', 2, 0, 1), ('hooks not put back after a load', 'e_ld', 5, 1, 0)):
+        p = SpellboundPatch(colours={})
+        rc, i = bytearray(p.rom_code), p.syms[sym] - ROM_ORG + off
+        if rc[i] != was:
+            raise ValueError('save negative %s: byte %02X' % (name, rc[i]))
+        rc[i] = b
+        out.append((name, SpellboundPatch(colours={}, rom_code=bytes(rc))))
+    return out
+
+
+def save_checks(z80, nexs, say):
+    """save_case on the finished builds [(label, nex, patch)] and its two broken builds. -> all good"""
+    import tempfile
+    from . import z80tonex as zt
+    good = True
+    for label, nex, p in nexs:
+        bad, n = save_case(nex, z80, p)
+        say('Save      : %-8s %s one block, %d bytes, saved and loaded in IM 1 and 2%s' % (label, 'PASS' if not bad else 'FAILED', n, ''.join('\n  ' + x for x in bad[:4])))
+        good = good and not bad
+    fd, tmp = tempfile.mkstemp('.nex')
+    os.close(fd)
+    for name, p in save_negatives():
+        zt.convert(z80, tmp, quiet=True, patch=p)
+        hit = save_case(tmp, z80, p)[0]
+        say('Negative  : %-44s %s %s' % (name, 'DETECTED' if hit else 'NOT DETECTED', hit[0] if hit else ''))
+        good = good and bool(hit)
+    os.unlink(tmp)
+    return good
+
+
+def advert_case(st, broken=False):
+    """The site no recording reaches (0x7FE6, the two full-screen adverts of object 43), from a captured state with figures
+    shown: e_ad runs, then no sprite is shown, registers and memory are as after the original's LD HL,0x6A97. broken: the
+    build that leaves the figures there (1.4). -> [what is wrong]"""
+    from skoolkit.pagingtracer import Memory
+    from skoolkit.simulator import Simulator
+    from . import z80n
+    p = SpellboundPatch(colours={})
+    if broken:
+        rc, i = bytearray(p.rom_code), p.syms['e_ad'] - ROM_ORG
+        i = rc.index(b'\xCD' + p.syms['c_all'].to_bytes(2, 'little'), i)
+        rc[i:i + 3] = bytes(3)
+        p = SpellboundPatch(colours={}, rom_code=bytes(rc))
+    ns = _NS(p)
+    ns.H[:], ns.attr, ns.pat[:] = st['H'], [list(x) for x in st['attr']], st['pat']
+    m = Memory([list(b) for b in st['banks']], st['o7ffd'], '128K')
+    m.roms = (m.roms[0], list(rom48_image()))
+    m.memory[0] = m.roms[1]
+    err, sp = [], 0x667C
+    m[sp], m[sp + 1] = 0xE9, 0x7F                       # the site's CALL has pushed its return
+    was = [m[a] for a in range(0x4000, 0x10000)]
+    _patched_memory(m, p, ns, err)
+    sim = Simulator(m, {})
+    z80n.install(sim, ns.nextreg, strict=False)
+    sim.set_tracer(_UPorts(ns))
+    R = sim.registers
+    for i in range(12):
+        R[i] = 0x11 * (i + 1)
+    R[0], R[12], R[24], page = 1, sp, p.syms['e_ad'], ns.nr[0x54]
+    want = R[:6] + [0x6A, 0x97] + R[8:12]
+    shown = [i for i in range(128) if ns.attr[i][3] & 0x80]
+    n = 0
+    while R[24] != 0x7FE9 and n < 200000:
+        sim.opcodes[m[R[24]]]()
+        n += 1
+    bad = ['%s' % (e,) for e in err]
+    if not shown:
+        bad.append('no figure shown before the site: the case says nothing')
+    left = [i for i in range(128) if ns.attr[i][3] & 0x80]
+    if left:
+        bad.append('%d of %d figure sprites stay over the advert' % (len(left), len(shown)))
+    if R[24] != 0x7FE9 or R[12] != sp + 2 or list(R[:12]) != want:
+        bad.append('registers %s, wanted %s, PC %04X, SP %04X' % (list(R[:12]), want, R[24], R[12]))
+    if ns.nr[0x54] != page:
+        bad.append('slot 4 left at page %d' % ns.nr[0x54])
+    if any(was[a - 0x4000] != m[a] for a in range(0x4000, 0x10000) if not sp - 64 <= a < sp):
+        bad.append('memory changed')
+    return bad
+
+
 def unit_tests(patch, states, negatives=()):
     """Cases a recording may not reach, run on the hook code in the patched machine model."""
     c = collections.Counter()
@@ -1406,6 +1569,18 @@ def unit_tests(patch, states, negatives=()):
                 for e in mem_err:
                     fail('unit memory', e)
                 c['figure cases %s' % label] += 1
+    # the adverts: a state with figures shown, and the broken build the case must catch
+    for st in [s for s in states if any(x[3] & 0x80 for x in s['attr'])][:3]:
+        bad = advert_case(st)
+        for b in bad:
+            fail('advert case', b)
+        c['advert cases'] += 1
+        if any('stay over the advert' in b for b in advert_case(st, broken=True)):
+            c['advert control caught'] += 1
+        else:
+            fail('advert control missed')
+    if not c['advert cases']:
+        fail('no state for the advert case')
     # pool full: figures past the pattern limit are counted, no crash, no pattern overrun
     st = states[0]
     banks = [list(b) for b in st['banks']]
@@ -1696,19 +1871,19 @@ def _palette_negatives(z80, sprites_nex, rzxs, tmp):
     T = os.path.join(tmp, 'negpal.nex')
     res = []
     p = SpellboundPatch(colours=cm)
-    p.stub_extra = p.stub_extra[:-16] + bytes(PALETTE)
+    setup = len(bytes.fromhex(p.prof['hooks']['setup']))       # the palette lies behind the set-up; the save module's start behind both
+    p.stub_extra = p.stub_extra[:setup] + bytes(PALETTE) + p.stub_extra[setup + 16:]
     zt.convert(z80, T, quiet=True, patch=p)
     res.append(('Enhanced palette not loaded', bool(boot_check(T, z80, SpellboundPatch(colours=cm)))))
     p = SpellboundPatch(colours=cm)
     e = bytearray(p.stub_extra)
-    e[-16 + 2] ^= 1
+    e[setup + 2] ^= 1
     p.stub_extra = bytes(e)
     zt.convert(z80, T, quiet=True, patch=p)
     res.append(('skin entry wrong by one bit', bool(boot_check(T, z80, SpellboundPatch(colours=cm)))))
     out, _ = recolour(open(sprites_nex, 'rb').read(), cm)
     off = nex_offsets(out)
     b10 = bytearray(out[off[10]:off[10] + 16384])
-    setup = len(bytes.fromhex(load_profile()['hooks']['setup']))
     b10[0x1000 + setup:0x1000 + setup + 16] = bytes(PALETTE)
     open(T, 'wb').write(out[:off[10]] + bytes(b10) + out[off[10] + 16384:])
     res.append(('recolour without the palette bank', bool(boot_check(T, z80, SpellboundPatch(colours=cm)))))
@@ -1759,6 +1934,7 @@ def auto(a, z80, name, out, say):
     ok = ok and not bad
     say('Enhanced  : %s  %s  boot %s' % (os.path.basename(enh), hashlib.md5(open(enh, 'rb').read()).hexdigest(),
                                          'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    ok = save_checks(z80, [('default', spr, patch), ('Enhanced', enh, SpellboundPatch(colours=cm))], say) and ok
     say('ROM model : %s' % nextboot.rom_model())
     rzxs = list(a.rzx or [])
     quick = getattr(a, 'quick', None)

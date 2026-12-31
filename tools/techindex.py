@@ -191,7 +191,9 @@ def check():
         rec = json.load(open(r, encoding='utf-8'))
         where = 'docs/records/' + os.path.basename(r)
         apps = rec.get('techniques')
-        if apps is None:
+        sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+        from nexclash import alpha
+        if apps is None or not apps and 'intake' in alpha.let_off(rec):       # an alpha names no technique yet
             continue
         names = set()
         for a in apps:

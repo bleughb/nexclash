@@ -13,4 +13,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
 - Wheelie (Microsphere, 1983, 48K) (wheelie): `wheelie.nex` ce7f5c34d897936b0700ab11c456b58e, `wheelie_sprites.nex` 303da78b04cdd74319b1bbf0ceeafe3c; verified 2026-12-30
 - Wizard's Lair (48K) (wizard_s_lair): `wizard_s_lair.nex` 2fa83f1d1efaa96968bbca393b7fbc64, `wizard_s_lair_sprites.nex` 6026f723e36f8d0ddcba677a5fdf5d38; verified 2026-12-28 (machine-played)
+- WWF WrestleMania (128K) (wwf_wrestlemania): `wwf_wrestlemania.nex` 201e448bd9247ecbb3c25b3e8528274f, `wwf_wrestlemania_sprites.nex` f20ab40aac1be8f770b1b1461121c73f, `wwf_wrestlemania_nooutline.nex` a5ceaf76b39b4cd9fed10a89d240d0a1; verified 2026-12-31
 <!-- end generated -->

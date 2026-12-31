@@ -1892,9 +1892,465 @@ setup:  nextreg 0x15,0x00
         nextreg 0x19,255
         nextreg 0x19,0
         nextreg 0x19,143
+        call planes
         ret
+; ---- the tiles' two planes, from the tiles the start-up maker has made (they are not in the file) -----------------------------
+; ptab (the build appends it): 1 = make them (0: the file holds them, a painted build); for each picture one way round: info
+; (bit 0 a picture one cell wide, bit 1 glider or motorbike: nothing counts when covered, bit 2 turned round: its tiles are
+; not in the file either), tiles (0 ends the list), each tile's place (row * 16 + column), and for a turned picture each
+; tile's source among the tiles of the picture before it, which is this one as drawn; then the few dots that count and are not body: tile (2, high byte 255 ends), byte, bits.
+; A tile's body dots are set into a canvas of bits, 16 bytes a line with a dot of room all round; its planes are the 18 x 18
+; dots round it. Tiles at slot 2, planes at slot 3; interrupts are off.
+T0      EQU 0xE0                                ; not-address: the high byte of four tables of 256, then the canvas
+CANVAS  EQU 0xE4                                ; not-address: its high byte
+planes: ld hl,ptab
+        ld a,(hl)
+        or a
+        ret z
+        inc hl
+        ld (p_ptr),hl
+        nextreg 0x07,3                          ; speed: start-up
+        ld hl,0
+        ld (p_tile),hl
+        ld c,l                                  ; the tables: a byte of two dots -> which are the body's, at bits 7-6, 5-4 ...
+.t:     ld a,c
+        and 0xF0
+        cp 0x10
+        ld a,0
+        jr nz,.t1
+        ld a,0x80
+.t1:    ld e,a
+        ld a,c
+        and 0x0F
+        cp 1
+        ld a,e
+        jr nz,.t2
+        or 0x40
+.t2:    ld b,T0
+        ld (bc),a
+        rrca
+        rrca
+        inc b
+        ld (bc),a
+        rrca
+        rrca
+        inc b
+        ld (bc),a
+        rrca
+        rrca
+        inc b
+        ld (bc),a
+        inc c
+        jr nz,.t
+        ; the list of the dots of our own follows the pictures
+        ld hl,(p_ptr)
+.sk:    inc hl
+        ld a,(hl)
+        inc hl
+        or a
+        jr z,.sk2
+        ld e,a
+        dec hl
+        dec hl
+        bit 2,(hl)                              ; turned: the sources behind the places
+        inc hl
+        inc hl
+        jr z,.sk1
+        add hl,a
+.sk1:   ld a,e
+        add hl,a
+        jr .sk
+.sk2:   ld (p_exc),hl
+.pic:   ld hl,(p_ptr)
+        ld a,(hl)
+        ld (p_info),a
+        inc hl
+        ld a,(hl)
+        inc hl
+        or a
+        jp z,.done
+        ld (p_count),a
+        ld (p_list),hl
+        add hl,a
+        ld (p_ptr),hl
+        ld hl,p_info
+        bit 2,(hl)
+        jp z,.drawn
+        ; turned: each tile is a tile of the picture before, the other way round
+        ld hl,(p_ptr)
+        ld (p_src),hl
+        add hl,a
+        ld (p_ptr),hl
+        ld b,a
+        ld hl,(p_tile)
+        ld (p_dest),hl
+.tu:    push bc
+        ld hl,(p_src)
+        ld a,(hl)
+        inc hl
+        ld (p_src),hl
+        ld hl,(p_first)                         ; the picture before
+        add hl,a
+        call p_at
+        add a,PG_LIB
+        nextreg 0x52,a
+        set 6,h                                 ; not-address: slot 2
+        push hl
+        ld hl,(p_dest)
+        push hl
+        inc hl
+        ld (p_dest),hl
+        pop hl
+        call p_at
+        add a,PG_LIB
+        nextreg 0x53,a
+        ld a,h
+        or 0x60                                 ; not-address: slot 3
+        ld d,a
+        ld a,l
+        add a,7                                 ; a line's last byte
+        ld e,a
+        pop hl
+        ld b,16
+.tl:    DUP 8
+        ld a,(hl)
+        swapnib
+        ld (de),a
+        inc l
+        dec e
+        EDUP
+        ld a,e
+        add a,16
+        ld e,a
+        djnz .tl
+        pop bc
+        djnz .tu
+        ; the canvas cleared: the lines this picture's windows reach, 16 bytes each, by PUSH
+.drawn: ld hl,(p_count)                          ; L: tiles
+        ld h,0
+        ld de,(p_list)
+        add hl,de
+        dec hl
+        ld a,(hl)                               ; the last tile is in the lowest row
+        and 0xF0
+        add a,18                                ; not-address: lines of its window
+        ld b,a                                  ; lines
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,CANVAS
+        ld h,a
+        ld (p_sp),sp
+        ld sp,hl
+        ld de,0
+.cl:    DUP 8
+        push de
+        EDUP
+        djnz .cl
+        ld sp,(p_sp)
+        ld hl,(p_tile)
+        ld (p_first),hl
+        ; first: every tile's body dots onto the canvas
+        ld ix,(p_list)
+        ld a,(p_count)
+.in:    push af
+        ld hl,(p_tile)
+        call p_at
+        add a,PG_LIB
+        nextreg 0x52,a
+        set 6,h                                 ; not-address: slot 2
+        ld (p_sp),sp
+        ld sp,hl                                ; the tile's bytes, two at a time
+        ld a,(ix+0)
+        and 0x0F
+        add a,a
+        add a,17                                ; not-address: a line and a byte in
+        ld e,a
+        ld a,(ix+0)
+        swapnib
+        and 0x0F
+        add a,CANVAS
+        ld d,a                                  ; DE: its place on the canvas
+        ld a,16
+.row:   ex af,af'
+        DUP 2
+        pop bc
+        ld h,T0
+        ld l,c
+        ld a,(hl)
+        inc h
+        ld l,b
+        or (hl)
+        pop bc
+        inc h
+        ld l,c
+        or (hl)
+        inc h
+        ld l,b
+        or (hl)
+        ld (de),a
+        inc e
+        EDUP
+        ld a,e
+        add a,14
+        ld e,a
+        jr nc,.nc
+        inc d
+.nc:    ex af,af'
+        dec a
+        jr nz,.row
+        ld sp,(p_sp)
+        inc ix
+        ld hl,(p_tile)
+        inc hl
+        ld (p_tile),hl
+        pop af
+        dec a
+        jr nz,.in
+        ; then: each tile's planes from the canvas
+        ld hl,(p_first)
+        ld (p_tile),hl
+        ld ix,(p_list)
+        ld a,(p_count)
+.out:   push af
+        ld hl,(p_tile)
+        call p_at
+        add a,PG_PLANE
+        nextreg 0x53,a
+        ld a,h
+        or 0x60                                 ; not-address: slot 3
+        ld h,a
+        ld (p_dest),hl
+        ld de,64                                ; not-address: the body's plane behind the other
+        add hl,de
+        ex de,hl
+        ld a,(ix+0)
+        and 0x0F
+        add a,a
+        ld l,a
+        ld a,(ix+0)
+        swapnib
+        and 0x0F
+        add a,CANVAS
+        ld h,a
+        ld a,18
+.wl:    ex af,af'
+        ld a,(hl)
+        rrca
+        and 0x80
+        ld b,a
+        inc l
+        ld a,(hl)
+        ld c,a
+        srl a
+        or b
+        ld (de),a
+        inc e
+        ld a,c
+        rrca
+        and 0x80
+        ld b,a
+        inc l
+        ld a,(hl)
+        ld c,a
+        srl a
+        or b
+        ld (de),a
+        inc e
+        ld a,c
+        rrca
+        and 0x80
+        ld b,a
+        inc l
+        ld a,(hl)
+        and 0x80
+        rrca
+        or b
+        ld (de),a
+        inc e
+        ld a,l
+        add a,13                                ; not-address: the next line of the canvas
+        ld l,a
+        jr nc,.nc2
+        inc h
+.nc2:   ex af,af'
+        dec a
+        jr nz,.wl
+        ld a,(p_info)
+        and 2
+        jr nz,.next                             ; nothing counts when covered: the file's zeros stay
+        ld hl,(p_dest)
+        ld d,h
+        ld e,l
+        ld a,64                                 ; not-address: the body's plane
+        add hl,a
+        ld bc,54                                ; not-address: 18 lines of 3 bytes
+        ldir
+        ; the dots of our own
+.exc:   ld hl,(p_exc)
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        ld hl,(p_tile)
+        or a
+        sbc hl,bc
+        pop hl
+        jr nz,.cells
+        ld a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld (p_exc),hl
+        ld hl,(p_dest)
+        add hl,a
+        ld a,(hl)
+        or c
+        ld (hl),a
+        jr .exc
+        ; which of the window's cells hold such dots
+.cells: ld hl,(p_dest)
+        ld a,5
+        call p_or
+        call p_nib
+        ld (p_nibs),a
+        ld a,8
+        call p_or
+        call p_nib
+        swapnib
+        ld b,a
+        ld a,(p_nibs)
+        or b
+        ld (p_nibs),a
+        ld a,5
+        call p_or
+        call p_nib
+        ld (p_nibs + 1),a
+        ld hl,(p_dest)
+        ld a,54
+        add hl,a
+        ld de,(p_nibs)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+.next:  inc ix
+        ld hl,(p_tile)
+        inc hl
+        ld (p_tile),hl
+        pop af
+        dec a
+        jp nz,.out
+        jp .pic
+.done:  nextreg 0x52,10
+        nextreg 0x53,11
+        nextreg 0x07,0                          ; speed: start-up
+        ret
+; tile HL -> A = its page from the first, HL = its place in the page
+p_at:   ld a,l
+        and 63
+        ld e,a
+        ld a,l
+        rlca
+        rlca
+        and 3
+        ld d,a
+        ld a,h
+        add a,a
+        add a,a
+        or d
+        ld d,a                                  ; D: tile / 64
+        ld a,e
+        rrca
+        ld e,a
+        and 0x1F
+        ld h,a
+        ld a,e
+        and 0x80
+        ld l,a                                  ; HL = (tile and 63) * 128
+        ld a,d
+        ret
+; A lines of 3 bytes from HL or'ed into E, D, C; HL behind them
+p_or:   ld b,a
+        ld c,0
+        ld d,c
+        ld e,c
+.l:     ld a,(hl)
+        or e
+        ld e,a
+        inc hl
+        ld a,(hl)
+        or d
+        ld d,a
+        inc hl
+        ld a,(hl)
+        or c
+        ld c,a
+        inc hl
+        djnz .l
+        ret
+; E, D, C (dots 0-7, 8-15, 16-23 of a window) -> A: a bit for each of its cells across
+p_nib:  ld b,0
+        ld a,(p_info)
+        rrca
+        jr c,.thin
+        bit 7,e                                 ; dot 0 | 1-8 | 9-16 | 17
+        jr z,.w1
+        set 0,b
+.w1:    ld a,e
+        add a,a
+        jr nz,.w1y
+        bit 7,d
+        jr z,.w2
+.w1y:   set 1,b
+.w2:    ld a,d
+        add a,a
+        jr nz,.w2y
+        bit 7,c
+        jr z,.w3
+.w2y:   set 2,b
+.w3:    bit 6,c
+        jr z,.end
+        set 3,b
+        jr .end
+.thin:  ld a,e                                  ; dots 0-4 | 5-12 | 13-17
+        and 0xF8
+        jr z,.t1
+        set 0,b
+.t1:    ld a,e
+        and 0x07
+        jr nz,.t1y
+        ld a,d
+        and 0xF8
+        jr z,.t2
+.t1y:   set 1,b
+.t2:    ld a,d
+        and 0x07
+        jr nz,.t2y
+        ld a,c
+        and 0xC0
+        jr z,.end
+.t2y:   set 2,b
+.end:   ld a,b
+        ret
+p_ptr:  dw 0
+p_exc:  dw 0
+p_list: dw 0
+p_tile: dw 0
+p_first: dw 0
+p_dest: dw 0
+p_nibs: dw 0
+p_src:  dw 0
+p_sp:   dw 0
+p_info: db 0
+p_count: db 0
 PALBYTES EQU 448                                ; not-address: 14 rows of 16 colours, two bytes each
 colours: ds PALBYTES                            ; the build stores them
+ptab:
 setup_end:
 
         SAVEBIN "sab2_rom.bin",ROM_ORG,rom_end-ROM_ORG
