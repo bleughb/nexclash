@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, sprites stand where its plotter would have drawn).
 
 ## Next session
-Stage: B2 passed 2026-12-31 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 
 ## Snapshot and start (0b)
 - 48K, IM 1 (the ROM's routine; FRAMES counts the pass). Start file: the file a player has, `Rampage (1987)(Activision).z80` (MD5 71ebedd5337b6bb4a5fbd053c5fdb195), not the recording's start state (145 of its 147 chunks are in that state): all 55 hooked places hold the same bytes and the pictures, lists and planes made from the two are alike. No tape of the game was at hand: a tape start is not tried.
@@ -80,6 +80,7 @@ Stage: B2 passed 2026-12-31 (beta). Next: a test on a board; B3 is optional.
 ## Stage log
 - 2026-12-31: bar pictures removed (one colour a figure); divergence check passes; look: items c and g left are faults of the checker (a figure cut by the screen edge, two figures joined, an energy bar that shortened).
 - 2026-12-30: engine built from the checked design.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Friction
 - reuse: [local: at hooks; cost not measured; the engine is its own, the start-up pictures' steps and the figure outline option are the toolkit's]
