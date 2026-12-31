@@ -265,7 +265,7 @@ boot_resume: di
         nextreg 0x52,PG_CODE
         nextreg 0x53,PG_CODE + 1
         call start0
-        ld a,(g_paint)
+        ld a,(cfg_painted)
         or a
         call nz,dark                            ; the original's title is not to be seen
         nextreg 0x57,PG_READ

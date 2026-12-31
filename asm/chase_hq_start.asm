@@ -2,7 +2,9 @@
 ; in play: nothing of it is needed any more by then.
         ORG 0x2800
 ; ---- before anything else: the work page empty
-start0: ld hl,w_at0
+start0: xor a
+        ld (g_enter),a
+        ld hl,w_at0
         ld de,w_at0 + 1
         ld bc,0x01FF - w_at0
         ld (hl),0
@@ -77,7 +79,11 @@ dark:   ld hl,b_which                           ; as they are now
         dec bc
         ld (hl),0
         ldir
-        jp game_slots
+        call game_slots
+        ld a,(g_paint)
+        or a
+        ret nz
+        jr as_was                               ; 1 MB: it stays after all, and now it has its colours
 ; the pack is not there: the original's title again
 title_down: xor a
         ld (s_page),a
