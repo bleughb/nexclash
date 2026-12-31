@@ -19,6 +19,7 @@ call copy_back(sim, mem) before reading `mem` (writes do not reach it until then
 NEXCLASH_SIMPOOL=0 turns pooling off (A/B timing, or to rule it out when a check fails).
 """
 import os
+import weakref
 
 _POOL = {}
 _TABLES = ('opcodes', 'after_CB', 'after_DD', 'after_ED', 'after_FD', 'after_DDCB', 'after_FDCB')
@@ -29,7 +30,7 @@ class _Proxy(object):
     """Stand-in memory object; takes on the target's class and attributes per use."""
 
 
-_OK = {}
+_OK = weakref.WeakKeyDictionary()      # weak: an engine makes its overlay classes anew for every event; kept, they were 14 GB on Cookie
 
 
 def _poolable(mem):
@@ -93,3 +94,26 @@ def copy_back(sim, mem):
     """After machine(..., copy=True): the run's memory -> mem (no-op when sim runs on mem itself)."""
     if sim.memory is not mem:
         mem[:] = sim.memory
+
+
+def selfcheck():
+    """A thousand events with classes of their own, as the engines' overlays are: the pool may hold on to none of them. -> [problem]"""
+    import gc
+
+    class Sim:
+        def __init__(self, mem, regs):
+            self.memory, self.registers = mem, [0] * 30
+            for t in _TABLES:
+                setattr(self, t, [])
+
+    def event():
+        class Overlay:
+            def __getitem__(self, a):
+                return 0
+        machine(Sim, Overlay(), slot='selfcheck')
+        return weakref.ref(Overlay)
+    seen = [event() for _ in range(1000)]
+    gc.collect()
+    kept = sum(r() is not None for r in seen)
+    _POOL.pop((Sim, 'selfcheck'), None)
+    return ['the pool keeps %d of 1000 events\' classes: a long replay runs out of memory' % kept] if kept > 2 else []
