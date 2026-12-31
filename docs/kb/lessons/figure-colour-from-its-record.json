@@ -1,0 +1,28 @@
+{
+ "id": "lesson.figure-colour-from-its-record",
+ "kind": "method",
+ "claim": "When several figures share their pictures, a painted set takes the body colour from the figure's record and not from the picture: a palette row by record number, the body one nibble in every pose.",
+ "limit": "Only where the game keeps each figure in the same record; follow the records through a recording first.",
+ "evidence": [
+  {
+   "game": "games/pac_mania.md",
+   "text": "1.2: the jumping ghost turned red when it walked; a table of palette rows by record repaired it.",
+   "quote": "so the jumping ghost turned red when it walked",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "figure colour",
+  "palette row",
+  "ghosts",
+  "painted set"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}

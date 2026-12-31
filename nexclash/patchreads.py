@@ -87,11 +87,12 @@ def patch_reads_problem(p, root=None):
     if not hits:
         return None
     engine = type(p).__module__.rsplit('.', 1)[-1]
+    from nexclash import alpha
     records = []
     for path in glob.glob(os.path.join(root or ROOT, 'docs', 'records', '*.json')):
         with open(path, encoding='utf-8') as f:
             records.append(json.load(f))
-    released = not records or any(r.get('engine') == engine and (r.get('mark') or r.get('verified')) for r in records)     # no records: cannot tell
+    released = not records or any(r.get('engine') == engine and alpha.released(r) for r in records)     # no records: cannot tell
     return not released, ('a hook reads inside a patched site, where the build has its own JP / CALL: %s (read the bytes from an unpatched '
                           'instruction, or before the patch)' % '; '.join('at 0x%04X: 0x%04X, site 0x%04X' % h for h in hits[:4]))
 
