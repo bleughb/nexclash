@@ -10,9 +10,9 @@ Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stam
 Open: 48 or 25 views a second (`EVERY`, asm/chase_hq_work.asm), the owner's eye on the Next decides; the hardware checklist; an RZX verifier in the engine; compiling the art pages from an in-repo colour map.
 
 ## New features
-- New feature: Faster road and scenery, original pace as an option
-- New feature: Painted scenery: road, sky, cars, panel and every page in 256 colours
-- New feature: Enhanced movement: up to 50 views a second at the original's pace
+- New feature: Enhanced speed: the race a fifth faster, as an option
+- New feature: Painted scenery: road, sky, cars, panel and every page
+- New feature: Enhanced movement: up to 50 views a second, the same pace
 - New feature: Tunes in the race, and voices, each with a line of its own
 - New feature: A pad works from the title on, beside the keys
 

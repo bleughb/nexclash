@@ -1,7 +1,7 @@
 {
  "id": "lesson.numbers-rounded-on-the-way-tremble",
  "kind": "pitfall",
- "claim": "More pictures between two updates show every rounding: a row, an edge or a size that is rounded on the way, or a place that moves while the size stands, goes a dot to and fro and the picture flickers. Reckon in fractions, round once at the end, and step place and size together.",
+ "claim": "More pictures between two updates show every rounding: a row, edge or size rounded on the way, or a place that moves while the size stands, goes a dot to and fro and flickers. Keep fractions, round once, step place and size together.",
  "evidence": [
   {
    "game": "games/chase_hq.md",
