@@ -8,8 +8,8 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 ## Snapshot and start (0b)
 48K; PC 64812 (0xFD2C); IM 1, DI, I = 0x3F; SP 0xBFF8; border 5; single load.
 - Start keys (tested in the simulator from the clean file): SPACE three times (menu highlight to KEYBOARD), ENTER, ENTER (first trail), 1 (one player).
-- Controls: O left, P right, SPACE jumps, M throws oil (each pressed alone from a saved state on the road: SPACE lifts the car, M takes one from the OIL count; Z changed nothing); the menu's joystick choices are kept.
-- Gameplay reached: yes, the whole of course 1 in the recording.
+- Controls: O left, P right, SPACE jumps, M throws oil (each pressed alone on the road: SPACE lifts the car, M takes oil; Z nothing); joystick choices are kept.
+- Gameplay reached: yes, all of course 1 in the recording.
 - Recording proof: 159/163 chunks of City Connection (1988)(Lemos, Manuel)(PT)(en).z80 in the recording's start RAM (98%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -152,6 +152,7 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - [local: a hook at the head of a counting loop] failed: the site is reached at every turn of the wait in the original, 463 times a copy; the replay compared the copy 463 times until it asked for the loop's first count
 
 - [kb lesson.fades-need-sprites-off] worked: one bit set at the test for it played the whole warp beside the original, and showed a white car on a window faded to black. Look for every fade
+- [local: plain mask and picture rows] worked: finder.
 
 ## Friction
 - reuse: [none: toolkit survey and machine player used as they are]
@@ -177,3 +178,4 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - 2026-12-23 after B2: the warp forced; the car stood white on its black window for 6 frames: fixed.
 - 2026-12-24 stage B2 (one hook at the copy; a forced page showed a fade the recording never reaches).
 - 2026-12-26 1.1: the car black as in the original, dark white windows and rim.
+- 2026-12-31 1.2: start pictures.
