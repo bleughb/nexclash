@@ -276,19 +276,27 @@ display_own:
         jp row_irq_poll
 display_clear:
         ld a,L2_PAGE
-.page: ld (display_y),a
+.page:  ld (display_y),a
         nextreg 0x56,a
-        ld hl,0xC000
-        ld de,0xC001
-        ld bc,8191
-        ld (hl),0
-        ldir
+        ld hl,0xE000
+        ld de,0
+.block: di                      ; 256 dots with SP in the picture: 50 us, and a pulse in them is polled for below
+        ld (display_source),sp
+        ld sp,hl
+        DUP 128
+        push de
+        EDUP
+        ld sp,(display_source)
+        ei
         call row_irq_poll
-        call hlib_debt_tick     ; the whole screen takes longer than a frame
+        dec h
+        ld a,h
+        cp 0xC0
+        jp nz,.block
         ld a,(display_y)
         inc a
         cp L2_PAGE+6
-        jr nz,.page
+        jp nz,.page
         nextreg 0x15,0          ; the picture in front again (see wipe_begin)
         ret
 ; The wipe eats the game's own bitmap. With the ULA in front, its paper black and its ink see-through, exactly the
@@ -325,12 +333,10 @@ clear_column_two:
         ld a,2
 clear_column_start:
         ld (col_width),a
-        xor a
-        ld (col_mode),a
         ld hl,(0x3EE0)          ; original alternate DE
         call column_dest
         ld a,(0x3EED)
-        jp column_run
+        jp column_clear
 stored_column_one:
         ld a,1
         jr stored_column_start
@@ -338,14 +344,14 @@ stored_column_two:
         ld a,2
 stored_column_start:
         ld (col_width),a
-        ld a,1
-        ld (col_mode),a
+        ld a,2                  ; a wall's drawing is two bytes wide, whatever is seen of it
+        ld (col_step),a
         ld hl,(0x3EE4)
         ld (col_source),hl
         ld hl,(0x3EE6)
         call column_dest
         ld a,(0x3EED)
-        jp column_run
+        jp column_copy
 tiled_column_one:
         ld a,1
         jr tiled_column
@@ -406,8 +412,7 @@ tiled_column:                   ; a floor's pattern: 16 rows of two bytes, 256 d
 ui_pixels:
         ld a,(0x3EE8)
         ld (col_width),a
-        ld a,3
-        ld (col_mode),a
+        ld (col_step),a
         ld hl,(0x3EE6)
         ld (col_source),hl
         ; DrawSprite's own style number (A when it was called) lies under two saved pairs: 1 grey, 2 the scheme's
@@ -455,68 +460,98 @@ ui_pixels:
 .same:  pop bc
         djnz .letter
         ret
-.static:                        ; at most 24 rows, black where the drawing is see-through
+.static:                        ; black where the drawing is see-through
         ld hl,0x2000
         ld (col_dest),hl
-        ld de,0x2001
-        ld bc,1151
-        ld (hl),0
-        ldir
         ld a,(0x3EE5)           ; original H is the UI height
-column_run:
+        push af
+        call column_clear
+        pop af
+column_copy:                    ; A rows of col_width bytes, col_step apart, from col_source to the ring
         ld (col_rows),a
-.row:  ld a,(col_mode)
-        or a
-        jr z,.clear
+        ld a,(col_step)
+        ld hl,col_width
+        sub (hl)
+        add a,a
+        add a,a
+        add a,a
+        ld (.source+2),a
+        call column_cells
+        ld (.dest+2),a
+        ld bc,.cells
+        add hl,bc
+        ld (.enter+1),hl
         ld hl,(col_source)
         call shadow_read
+        ld a,(read_page)        ; the page after it as well: a drawing may lie across the two
+        inc a
+        nextreg 0x57,a
         ld de,(col_dest)
-        ld a,(col_width)
-        ld (col_left),a
-.byte: ld bc,8
-        ld a,SEE
+        exx
+        ld a,(col_rows)
+        ld b,a
+        exx
+.row:   ld a,SEE
+.enter: jp .cells
+.cells:
+        DUP 6
         DUP 8
         ldix
         EDUP
         res 3,d
-        call read_wrap
-        ld a,(col_left)
-        dec a
-        ld (col_left),a
-        jr nz,.byte
-        jr .next
-.clear:
-        ld hl,(col_dest)
-        ld a,(col_width)
-        add a,a
-        add a,a
-        add a,a
-        ld b,a
-        xor a
-.zero: ld (hl),a
-        inc hl
-        res 3,h
-        djnz .zero
-.next: call row_irq_poll
-        ld hl,(col_dest)
-        ld bc,48
-        add hl,bc
-        res 3,h
-        ld (col_dest),hl
-        ld a,(col_mode)
-        cp 3
-        ld a,2
-        jr nz,.step
-        ld a,(col_width)
-.step: ld c,a
-        ld b,0
-        ld hl,(col_source)
-        add hl,bc
-        ld (col_source),hl
-        ld a,(col_rows)
-        dec a
+        EDUP
+.source:
+        add hl,0x0000
+.dest:  add de,0x0000
+        res 3,d
+        exx
+        dec b
+        ld a,b
+        exx
+        jp z,row_irq_poll
+        and 7
+        call z,row_irq_poll
+        jp .row
+column_clear:                   ; A rows of col_width bytes black, from col_dest on
         ld (col_rows),a
-        jp nz,.row
+        call column_cells
+        ld (.dest+2),a
+        ld bc,.cells
+        add hl,bc
+        ld (.enter+1),hl
+        ld a,(col_rows)
+        ld b,a
+        ld hl,(col_dest)
+.row:   xor a
+.enter: jp .cells
+.cells:
+        DUP 6
+        DUP 8
+        ld (hl),a
+        inc hl
+        EDUP
+        res 3,h
+        EDUP
+.dest:  add hl,0x0000
+        res 3,h
+        dec b
+        jp z,row_irq_poll
+        ld a,b
+        and 7
+        call z,row_irq_poll
+        jp .row
+column_cells:                   ; HL = the code of the cells that a row of col_width leaves out of six, A = their dots
+        ld a,(col_width)
+        ld l,a
+        ld a,6
+        sub l
+        ld d,a
+        ld e,18
+        mul d,e
+        ex de,hl
+        add a,a
+        add a,a
+        add a,a
         ret
 column_dest:
         ld h,0
@@ -2003,8 +2038,18 @@ xor_pixels:
         jr nz,.row
         ret
 
-clear_pixels:
-        push ix
+clear_pixels:                   ; the whole screen: its colours are the picture's, and nothing is drawn from it
+        ld hl,(0x3EE4)
+        ld de,0x4000
+        and a
+        sbc hl,de
+        jr nz,.other
+        ld hl,(0x3EE8)
+        ld de,0x1800
+        and a
+        sbc hl,de
+        jp z,display_clear
+.other: push ix
         ld ix,(0x3EE8)
         ld hl,(0x3EE4)
         call shadow_write
@@ -2023,17 +2068,7 @@ clear_pixels:
         or ixl
         jr nz,.byte
         pop ix
-        ld hl,(0x3EE4)
-        ld de,0x4000
-        and a
-        sbc hl,de
-        ret nz
-        ld hl,(0x3EE8)
-        ld de,0x1800
-        and a
-        sbc hl,de
-        ret nz
-        jp display_clear
+        ret
 
 copy_setup:
         ld hl,(0x3EE6)
@@ -2163,11 +2198,10 @@ mirror_rows EQU 0x1F07
 mut_rows EQU 0x1F16
 mut_mask EQU 0x1F1A
 col_width EQU 0x1F20
-col_mode EQU 0x1F21
+col_step EQU 0x1F21
 col_rows EQU 0x1F22
 col_source EQU 0x1F23
 col_dest EQU 0x1F25
-col_left EQU 0x1F2A
 ui_style EQU 0x3738
 render_active EQU 0x3736
 render_speed EQU 0x3737
@@ -2190,10 +2224,10 @@ CARRY EQU 2*HLIB_PACE_NL*16             ; two frames: what a composing leaves ov
 RENDER_K EQU 104                        ; a composing's original time for its time at 28 MHz, in sixteenths
 ; What a hook takes outside its own two readings of the line, in 1/16 lines (measured hook by hook):
 COST_OUT EQU 53                         ; at the caller's clock
-COST_IN EQU 206                         ; inside a composing, times K as the composing's own time is
-COST_PLOT EQU 240                       ; the plot's
-COST_NONE EQU 117                       ; the end of a shift, which reads nothing
-COST_RENDER EQU 163                     ; the composing's own two hooks
+COST_IN EQU 200                         ; inside a composing, times K as the composing's own time is
+COST_PLOT EQU 230                       ; the plot's
+COST_NONE EQU 113                       ; the end of a shift, which reads nothing
+COST_RENDER EQU 158                     ; the composing's own two hooks
 ; What an interrupt takes longer than the game's own handler, less what a reading counts already:
 IRQ_OUT EQU 59                          ; in the game's code at its clock
 IRQ_IN EQU 109                          ; in a composing, its uncounted ends times K
