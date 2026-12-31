@@ -1,4 +1,4 @@
-"""The proof of Barbarian's "Atari ST music" (barbarian_music.py, asm/barbarian_the_ultimate_warrior_music.asm): barbarian_check.py goes on with a clock and
+"""The proof of Barbarian's "Atari ST music" (barbarian_the_ultimate_warrior_music.py, asm/barbarian_the_ultimate_warrior_music.asm): barbarian_the_ultimate_warrior_check.py goes on with a clock and
 three sound chips, and with the line's own places besides those of the figures and the painting.
 
 MusicCheck  over a recording or keys: at each of the line's places the original's code and the build's from the same state, as at every other hook: memory,
@@ -7,13 +7,13 @@ MusicCheck  over a recording or keys: at each of the line's places the original'
             registers that reaches the second chip has to be the next step of that tune, and as many steps on as hundredths of a second have passed
 tunes()     both tunes from the first step to well behind their way round
 stands()    the pause, G and H down: silence, and the tune goes on where it was
-The planted faults, each of which one of these must find: barbarian_scenes.py"""
+The planted faults, each of which one of these must find: barbarian_the_ultimate_warrior_scenes.py"""
 import collections
 
-from . import barbarian_check as bc
-from . import barbarian_music as bm
+from . import barbarian_the_ultimate_warrior_check as bc
+from . import barbarian_the_ultimate_warrior_music as bm
 from . import hwaddr
-from .barbarian_check import RET, S
+from .barbarian_the_ultimate_warrior_check import RET, S
 from .hooklib import IFF, PC, SP, A, T
 
 LOOP, DELAY_OUTER, KEY, BEEP = (S(n) for n in ('main.loop', 'local.delay.outer', 'local.key.down', 'local.beep.play'))

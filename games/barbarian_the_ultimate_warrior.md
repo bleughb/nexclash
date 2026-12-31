@@ -3,20 +3,21 @@
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.tail-restore`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 3, version 1.0 built with four lines (clash fix at the original's pace, Enhanced colours, Painted scenery, Atari ST music) and five cheats; the first patch of this game. Edition: the "1 Player" tape. Results and checks: "Version 1.0" below.
-Start with: the owner's play of the package on a real Next (the hardware checklist), then what he reports.
-Open: the "2 Players" tape (another program: demo, one player, two players, no sorcerer; same source, other addresses: a second sites table and profile); never played on hardware.
+Stage: 3, version 2.0: four lines (clash fix at the original's pace, Enhanced colours, Painted scenery, Atari ST music) and five cheats. Edition: the "1 Player" tape. Results and checks: "Version 2.0" below.
+Published in nxc: 1.0, the clash fix alone, the first build of 2026-12-13; 2.0, this one, as its update (2026-12-30).
+Start with: the owner had 2.0 on the card of a real Next on 2026-12-30 and asked for it to be published; how it plays there they have not said yet. So: the hardware checklist with them, then what they report.
+Open: the "2 Players" tape (another program: demo, one player, two players, no sorcerer; same source, other addresses: a second sites table and profile); no result from hardware yet.
 
-## Version 1.0 (2026-12-30)
+## Version 2.0 (2026-12-30)
 **The tape.** Two tapes were sold together, with a program each. This engine is for "1 Player" (the start state is its loader's jump, 0x89A8: `python -m nexclash.tapestart TAPE -o START.z80 --at 0x89A8`). The dumps that hold it: Palace's "Tape 2 of 2", Kixx's "Tape 2 of 2", a .tap named "2 Players [a]" although it holds the other one, and Erbe's side A twice (557 other bytes, all in the BASIC loader's leftovers at 0x5B00 to 0x649F, which the game never reads).
 
 **The lines**, all off at the start; ENTER alone gives the original.
 | Line | Files | What |
 |---|---|---|
-| Colour clash fix | `asm/..._hooks.asm` | the two scratch planes as before; new: the pace. Until now the fights ran about 20 % too fast: the copier's 48,700 T were done at 28 MHz and nobody waited. `asm/lib/hlib_pace.asm` now gives every hook the original's time |
-| Enhanced colours | `asm/..._figures.asm`, `nexclash/barbarian_painted.py` | the paintings of all figures as sprites over the game's own scenery. The plotter is the game's own again and draws into its buffer as ever; the copier shows the clean scenery instead of the buffer |
+| Colour clash fix | `asm/..._hooks.asm` | the two scratch planes as before; new: the pace. In 1.0 the fights ran too fast (Pace, below): the copier's 48,700 T were done at 28 MHz and nobody waited. `asm/lib/hlib_pace.asm` now gives every hook the original's time |
+| Enhanced colours | `asm/..._figures.asm`, `nexclash/barbarian_the_ultimate_warrior_painted.py` | the paintings of all figures as sprites over the game's own scenery. The plotter is the game's own again and draws into its buffer as ever; the copier shows the clean scenery instead of the buffer |
 | Painted scenery | `asm/..._painted.asm`, `asm/..._pack.asm` | opening picture, menu pages, throne room, arena, score line, life marks and serpents on Layer 2, from the .nxb (docs/formats/NXB.md). Goes with Enhanced colours, which it switches on |
-| Atari ST music | `asm/..._music.asm`, `nexclash/barbarian_music.py`, `asm/lib/ymplay.asm` | two tunes on the second AY |
+| Atari ST music | `asm/..._music.asm`, `nexclash/barbarian_the_ultimate_warrior_music.py`, `asm/lib/ymplay.asm` | two tunes on the second AY |
 
 The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$NEXCLASH_MUSIC`; without them the engine builds the clash fix alone.
 
@@ -34,7 +35,7 @@ The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$
 
 **The ST's tunes.** Tune 1 (3:35, goes round) in every fight, not begun again between them; tune 3 (0:48) on the menu's pages and at the end. The Spectrum has one beeper tune, on the first menu page and at the end picture, which is silent with the line on; its effects stay, on the MIC bit, a quarter as loud as on the EAR bit. A third, very short tune (the file's second) is not used. Tune 3 ends on the ST; that it begins again is our choice, because the Spectrum's does. The game has its interrupts off nearly all the time, so the steps are counted by a CTC timer, 100 a second, and the player is called from the waits: the pace's, the HALT, the delay, the keys, the effects.
 
-**Pace**: `HLIB_V_PACE`; each hook owes the original's own time, the copier's hook waits it out. The player's time is a debt like any other. A turn of the main loop ends in a HALT: a picture a few hundred T late comes a whole frame late, one a few hundred T early costs nothing. So the wait before the copier is shortened by what comes after it, `YPART` with the painted scenery and `ZPART` with the tunes. Before that 18 of 317 turns came a frame late with every line on (worst second 0.914 of the original's). Now, over 3,000 frames of the demo (652 turns, the package's own builds beside the original with R held): fix, fix and music, figures, painted: none late, worst second 0.999 to 1.000; every line on: one late, worst second 0.969; the whole run 1.001 to 1.004.
+**Pace**: `HLIB_V_PACE`; each hook owes the original's own time, the copier's hook waits it out. The player's time is a debt like any other. A turn of the main loop ends in a HALT: a picture a few hundred T late comes a whole frame late, one a few hundred T early costs nothing. So the wait before the copier is shortened by what comes after it, `YPART` with the painted scenery and `ZPART` with the tunes. Before that 18 of 317 turns came a frame late with every line on (worst second 0.914 of the original's). Now, over 3,000 frames of the demo (652 turns, the package's own builds beside the original with R held): fix, fix and music, figures, painted: none late, worst second 0.999 to 1.000; every line on: one late, worst second 0.969; the whole run 1.001 to 1.004. From the Browser, four other fights of 900 frames each: 210.75 turns on average, the original 209.25. The published 1.0 in the demo: 127 and 131 turns in 500 frames, the original 113, 113 and 119, so about an eighth too fast; 14 % in the speed test of 2026-12-25; a fifth in a first count over 3,000 frames (3.61 frames a turn for 4.36). The three differ because R chooses the fight.
 
 **Cheats**, found in the code; each tried beside the original (`Infinite energy`: 2,600 frames under blows at 12, without it 0; `No beheading`: forced blows to the neck, a head lost without it, energy with it).
 | Cheat | Bytes |
@@ -45,7 +46,7 @@ The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$
 | Harder: best opponents | 8BDE 3AFCB9>3E0700: every opponent answers as the eighth |
 | Harder: hits cost double (both) | 9945 0F>0E |
 
-**The check** (`nexclash/barbarian_check.py`, `_music_check.py`, `_scenes.py`; `auto` runs all of it): the original plays the recording; at every place of a hook its own code and the build's run from the same state. Compared: memory, every register (or shown to be written before it is read), the slots, the speed found and given back, the time; behind every change of the picture all 49,152 dots of the Next's picture against one laid from the paintings by the original's own steps, which knows none of the build's numbers; every step of the tunes on the second AY and when it comes. Then scenes no recording has, with some of the game's variables set: every menu page, pause, way out; every move of both fighters at every place; heads off and bodies dragged away; the last fight lost and won, the princess, the end; the pack missing, of the wrong length, with one byte wrong in its head, its index, each picture; the hooks entered at 7, 14 and 28 MHz: the same results, the speed given back, no hook longer than the original at 3.5 MHz (they work at 28 MHz at the most, so at 28 MHz the game gains less than the original would). 41 planted faults, each found. The flat shadow on the floor (lines 171 to 175) is left out of the paintings on purpose and counted apart; elsewhere at most 60 dots of the original's figure may lie beside its painting (most measured: 22).
+**The check** (`nexclash/barbarian_the_ultimate_warrior_check.py`, `_music_check.py`, `_scenes.py`; `auto` runs all of it): the original plays the recording; at every place of a hook its own code and the build's run from the same state. Compared: memory, every register (or shown to be written before it is read), the slots, the speed found and given back, the time; behind every change of the picture all 49,152 dots of the Next's picture against one laid from the paintings by the original's own steps, which knows none of the build's numbers; every step of the tunes on the second AY and when it comes. Then scenes no recording has, with some of the game's variables set: every menu page, pause, way out; every move of both fighters at every place; heads off and bodies dragged away; the last fight lost and won, the princess, the end; the pack missing, of the wrong length, with one byte wrong in its head, its index, each picture; the hooks entered at 7, 14 and 28 MHz: the same results, the speed given back, no hook longer than the original at 3.5 MHz (they work at 28 MHz at the most, so at 28 MHz the game gains less than the original would). 41 planted faults, each found. The flat shadow on the floor (lines 171 to 175) is left out of the paintings on purpose and counted apart; elsewhere at most 60 dots of the original's figure may lie beside its painting (most measured: 22).
 
 **Results (2026-12-30)**, all six builds from the tape's start state: the whole recording (28,340 frames) with the fix, the figures, the painted scenery, and that with the music: 0 faults; five scenes with each of the six: 0 faults; the starts and the other speeds as above: 0 faults. The same from the reference snapshot, with the toolkit's ROM check; all 41 planted faults found from either start. Worst second over the recording: fix 0.5 % slower than the original, painted 0.5 %, painted with music 1.1 %. The finished files' MD5s from the tape's start state: `_sprites` 91fee2fa, `_enhanced` dae9a344, `_painted` fbd745c9, `_music` 8b07d31d, picture pack 79c73fbf (70,347 bytes); from the reference snapshot (the record): plain 21e032e0, `_sprites` d827ea75.
 
@@ -73,24 +74,24 @@ Moving figures: yes. Basis: pixels redrawn in 99% of the 100 s analysed, and the
 - [local: stage-1 design drafted from this game only] Fighter figures are masked-composited into the same back buffer as scenery, so the question hinges on pixel ownership.
 - [local: one plotter, three callers, buffer restored from a clean scenery page each frame] two plot runs onto 0x00 and 0xFF planes give ink and opacity without any per-pixel owner tracking.
 - [none: no finding beyond the survey tables for the 0x8CA1 text printer being reached from three unseen sites]
-- [local: two sites of this engine; the rule is lesson.displaced-loop-entries, read too late] demonstrated (1.0): two JPs of three bytes at the start of a routine lay over the target of the routine's own loop (PUSH HL / PUSH BC, and the loop goes back to the third byte). Every picture looked right; only the comparison of registers and memory found it. The CALL is patched instead, and `barbarian_scenes.ways()` looks through code and tables for every way into a patched place, in every build.
-- [local: this engine's first build gave the copier's time away] demonstrated (1.0): a fix that runs the game's own copier at 28 MHz and does not wait makes the game a fifth too fast. A comparison of memory and dots alone passes; the time of every hook has to be compared too, by the second of play.
-- [local: the ROM as data, only in some moments of this game] demonstrated (1.0): a table read past its end (the picture of a body dragged out) takes its address from the ROM, so the opponent's answer hangs on Sinclair's bytes. Found by listing every data read below 0x4000 over the whole recording, with the reading instruction.
-- [local: a check that runs the game's own code between hooks] demonstrated (1.0): a site left out of the build was not seen, because where there is no hook the original's writes count as the build's own. The check now says which places a line has to have, and where a figure's dots have to be.
-- [local: a loop that ends in HALT] demonstrated (1.0): waits that are right to a few hundred T on average still lose a whole frame whenever the sum is late. The comparison hook by hook passes; count the turns of the main loop that take a frame more than the original's, over a run of the finished package.
-- [local: the check's own bookkeeping stood in the hook's event] demonstrated (1.0): the plotter left without its hook was not found, because the original's ink was only noted where the build had a hook. What a check compares with has to come from the original alone, hook or no hook; the planted fault "a site left out" shows it.
-- [local: what only forced scenes showed] demonstrated (1.0): four pictures of a body dragged to the right had no painting, and the tune stood still for a second under the rising sound at the sorcerer's end. 28,340 frames of recording have neither.
+- [local: two sites of this engine; the rule is lesson.displaced-loop-entries, read too late] demonstrated (2.0): two JPs of three bytes at the start of a routine lay over the target of the routine's own loop (PUSH HL / PUSH BC, and the loop goes back to the third byte). Every picture looked right; only the comparison of registers and memory found it. The CALL is patched instead, and `barbarian_the_ultimate_warrior_scenes.ways()` looks through code and tables for every way into a patched place, in every build.
+- [local: this engine's first build gave the copier's time away] demonstrated (2.0): a fix that runs the game's own copier at 28 MHz and does not wait makes the game too fast, by an eighth to a fifth here. A comparison of memory and dots alone passes; the time of every hook has to be compared too, by the second of play.
+- [local: the ROM as data, only in some moments of this game] demonstrated (2.0): a table read past its end (the picture of a body dragged out) takes its address from the ROM, so the opponent's answer hangs on Sinclair's bytes. Found by listing every data read below 0x4000 over the whole recording, with the reading instruction.
+- [local: a check that runs the game's own code between hooks] demonstrated (2.0): a site left out of the build was not seen, because where there is no hook the original's writes count as the build's own. The check now says which places a line has to have, and where a figure's dots have to be.
+- [local: a loop that ends in HALT] demonstrated (2.0): waits that are right to a few hundred T on average still lose a whole frame whenever the sum is late. The comparison hook by hook passes; count the turns of the main loop that take a frame more than the original's, over a run of the finished package.
+- [local: the check's own bookkeeping stood in the hook's event] demonstrated (2.0): the plotter left without its hook was not found, because the original's ink was only noted where the build had a hook. What a check compares with has to come from the original alone, hook or no hook; the planted fault "a site left out" shows it.
+- [local: what only forced scenes showed] demonstrated (2.0): four pictures of a body dragged to the right had no painting, and the tune stood still for a second under the rising sound at the sorcerer's end. 28,340 frames of recording have neither.
 
 ## Friction
 - reuse: [local: the three painted games before this one were the models] the pack's reader, the pace and the player of tunes came from `asm/lib`; what a painting's export, a check by the original's own steps and a package need was taken over from their files by hand
 - retries: [local: at the first whole recording; two runs of about 40 minutes] four pictures without a painting and the tune's standstill, both seen only in forced scenes; the scenes run first now
 - environment: [none: nothing had to be worked round]
-- hand-rolled: [local: this game's variables and keys] the forced scenes (`nexclash/barbarian_scenes.py`): its keys wait for places in the program, not for frames
+- hand-rolled: [local: this game's variables and keys] the forced scenes (`nexclash/barbarian_the_ultimate_warrior_scenes.py`): its keys wait for places in the program, not for frames
 - scratch: [none: what proves the result is in the engine's own check; the rest dropped]
 
 ## Technique use
 - patch.scratch-redirect: used (the clash fix)
-- patch.pace-limiter: used, and missing in the first build: the fights ran a fifth too fast
+- patch.pace-limiter: used, and missing in the first build: the fights of 1.0 ran too fast
 - patch.whole-altrom-image: used in another way: the copy of the ROM is a RAM page of the build at slot 0, because hooks and the menu's way in lie beside it
 - patch.pixel-ownership: no help: the figures of the painted build are drawn from the game's own list, no owner is asked for
 - patch.ink-rectangle-sprites: no help: the figures are paintings, not the ink of the game's
@@ -104,7 +105,7 @@ Moving figures: yes. Basis: pixels redrawn in 99% of the 100 s analysed, and the
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-12 stage 2 (analysis from whole-recording survey, sites table, design; build not started (context budget)): usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (build, record, full verify stamped): about 3 h, about 150 tool calls, 4 retries (verifier-mistake).
-- 2026-12-30 stage 3 (version 1.0: pace, painted figures and scenery, music, cheats; all builds beside the original over the recording and in forced scenes; package): 4 retries (pacing, verifier-mistake, wrong-hook-site), survey skipped: the survey of stage 2 stands: same recording, same game code.
+- 2026-12-30 stage 3 (version 2.0: pace, painted figures and scenery, music, cheats; all builds beside the original over the recording and in forced scenes; package): 4 retries (pacing, verifier-mistake, wrong-hook-site), survey skipped: the survey of stage 2 stands: same recording, same game code.
 
 ## Stage 2 analysis (whole-recording survey, 28,340 frames, plus targeted disassembly)
 - observed: frame loop 0x8A00: EI/HALT, copier 0x9581 (shows the PREVIOUS frame's buffer), logic, then at 0x89F1: restore 0x9608 (clean scenery -> buffer 0x5E02, 94 rows x 28 bytes, rows 32 apart), 0x9A36 (draws fighters through 0x91F5 for the records at 0xB559 and 0xB562, then the third actor at 0xB56B), 0x93E2 (object table at 0xB70F), 0x98CF and 0x9C6B (HUD and effects), back to the HALT.
@@ -116,10 +117,10 @@ Moving figures: yes. Basis: pixels redrawn in 99% of the 100 s analysed, and the
 - observed: the ISR (0x95D9 via 0xF0F0, IM 2) never touches slots 0-3; the game DI around its work, the HALT is the frame wait.
 
 ## Not covered
-With the plain clash fix a tile has one colour, and the opponent's head and weapon are drawn as an object: the upper half is white, the legs magenta. As in the first build; Enhanced colours is the answer to it.
+With the plain clash fix a tile has one colour, and the opponent's head and weapon are drawn as an object: the upper half is white, the legs magenta. As in 1.0; Enhanced colours is the answer to it.
 The "2 Players" tape. On a real Next: everything (see the checklist). The pictures 39 and 42 and the move 0x15 for the opponent, which no code of the game asks for.
 
-## Hardware checklist (1.0, not yet played)
+## Hardware checklist (2.0, no result yet)
 1. From the Browser, ENTER alone: the original, clash and all, at its pace.
 2. Colour clash fix: fighters without clash; speed as with the line off (a stopwatch over one demo fight).
 3. Enhanced colours, then Painted scenery besides (it switches Enhanced colours on): opening picture, menu, a page of keys, throne room, arena, life marks on both sides, the splash of a blow, a head off and the goblin.
@@ -142,7 +143,7 @@ The "2 Players" tape. On a real Next: everything (see the checklist). The pictur
 No gameplay reads figure pixels: the buffer's readers are the plotter's edge/AND modes, the copier and one row copier. R is read once as a random number. Recording: 28,340 frames, one human-played fight sequence.
 
 ## Pacing measurement
-Frame-locked (EI/HALT before the copier). Since 1.0 every hook takes the original's own time (Version 1.0, Pace). No DMA: the hooks are done before that time is over.
+Frame-locked (EI/HALT before the copier). Since 2.0 every hook takes the original's own time (Version 2.0, Pace). No DMA: the hooks are done before that time is over.
 
 ## Verify result
-1.0: see Version 1.0. The first build (2026-12-13): full recording, 28,340 frames: 67,377 plots (14,335 checked in full), 6,568 copier calls, 5,998,399 sprite pixels compared, IDENTICAL; 24 copier and 96 plot unit cases; 15 of 15 negative controls caught; the ULA plus the ink equals the original buffer in all 16.4 M compared bytes.
+2.0: see Version 2.0. 1.0, the first build (2026-12-13): full recording, 28,340 frames: 67,377 plots (14,335 checked in full), 6,568 copier calls, 5,998,399 sprite pixels compared, IDENTICAL; 24 copier and 96 plot unit cases; 15 of 15 negative controls caught; the ULA plus the ink equals the original buffer in all 16.4 M compared bytes.

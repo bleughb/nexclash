@@ -7,7 +7,7 @@
 ; - x_obj, where a flying or lying piece is drawn (SITE_LOCAL_OBJECT_DRAW): a head, the sorcerer's bolt; their patterns never change;
 ; - x_star, in place of the star a hit prints: a sprite over the figures, until the next picture;
 ; - x_copy, at the copier: the list goes out at the top of the frame, then the CLEAN scenery to the screen, not the buffer.
-; The tables behind the code and the packed tiles come from nexclash/barbarian_painted.py.
+; The tables behind the code and the packed tiles come from nexclash/barbarian_the_ultimate_warrior_painted.py.
         INCLUDE "barbarian_the_ultimate_warrior_hooks.asm"
 
 LIST    EQU 0x3200              ; not-address: MAXSPR x 5 attribute bytes
@@ -668,7 +668,7 @@ init:   ld b,4
         MODULE f
         INCLUDE "lib/dzx0.inc"
         ENDMODULE
-; ---- the tables: nexclash/barbarian_painted.py writes them from here on: the streams, the pieces, the tiles that stay, the colours, the figures
+; ---- the tables: nexclash/barbarian_the_ultimate_warrior_painted.py writes them from here on: the streams, the pieces, the tiles that stay, the colours, the figures
 PICS    EQU 116                 ; not-address: pictures 0 to 115
 NPACK   EQU 16                  ; not-address: streams, a page of tiles each
 NSTAY   EQU 20                  ; not-address: tiles of the pieces, two for each of ten

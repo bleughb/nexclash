@@ -3,7 +3,7 @@
 The music is not in this repository. NEXCLASH_MUSIC names a folder with barbarian_st.ymt, the kept trace of the SNDH archive's Barbarian.sndh; it is
 made once, with psgplay (nexclash/ymtune.py):
 
-    python3 -m nexclash.barbarian_music trace PSGPLAY Barbarian.sndh FOLDER/barbarian_st.ymt
+    python3 -m nexclash.barbarian_the_ultimate_warrior_music trace PSGPLAY Barbarian.sndh FOLDER/barbarian_st.ymt
 
 The build packs the tunes and lays them behind the player's page (asm/barbarian_the_ultimate_warrior_music.asm, asm/lib/ymplay.asm). Without the folder
 the build has no such line. Which tune plays where: games/barbarian_the_ultimate_warrior.md."""

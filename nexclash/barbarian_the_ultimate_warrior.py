@@ -12,16 +12,16 @@ the opponent, the third actor, the objects), takes the figures' paper out of the
 
 The lines of the menu, each a build of its own here:
   Sprites   the clash fix, as above, at the original's pace
-  Enhanced  "Enhanced colours": the painted figures (barbarian_painted.py) as sprites over the game's own scenery
+  Enhanced  "Enhanced colours": the painted figures (barbarian_the_ultimate_warrior_painted.py) as sprites over the game's own scenery
   Painted   "Painted scenery": those over painted scenery, panel and pages on Layer 2, from a picture pack beside the patch
-  Music     "Atari ST music": the tunes on the second AY (barbarian_music.py), with any of the others
-The proof is in barbarian_check.py, barbarian_music_check.py and barbarian_scenes.py.
+  Music     "Atari ST music": the tunes on the second AY (barbarian_the_ultimate_warrior_music.py), with any of the others
+The proof is in barbarian_the_ultimate_warrior_check.py, barbarian_the_ultimate_warrior_music_check.py and barbarian_the_ultimate_warrior_scenes.py.
 """
 import collections
 import os
 
-from . import barbarian_music as bm
-from . import barbarian_painted as bp
+from . import barbarian_the_ultimate_warrior_music as bm
+from . import barbarian_the_ultimate_warrior_painted as bp
 from . import hwaddr, runchecks, sitetable
 from .detectors import is_barbarian_the_ultimate_warrior      # noqa: F401  (the registry's detector)
 from .hooklib import CMP
@@ -115,8 +115,8 @@ class PlainPatch(_PagePatch):
 
 
 class Patch(_PagePatch):
-    """The clash fix; figures: the painted ones (barbarian_painted.Figures), "Enhanced colours"; painted: "Painted scenery", which goes with them;
-    pack_path: a test build's, for a loader that does not write it; music: "Atari ST music" (barbarian_music.Music); room: banks of the lines that are off, listed empty: a line cannot add banks"""
+    """The clash fix; figures: the painted ones (barbarian_the_ultimate_warrior_painted.Figures), "Enhanced colours"; painted: "Painted scenery", which goes with them;
+    pack_path: a test build's, for a loader that does not write it; music: "Atari ST music" (barbarian_the_ultimate_warrior_music.Music); room: banks of the lines that are off, listed empty: a line cannot add banks"""
     name = 'Barbarian figures -> hardware sprites (slot-1 page, two-plane scratch redirect)'
     rom_copy = True
 
@@ -275,14 +275,14 @@ def build(z80, out, name, say=print):
 
 
 # ---------------------------------------------------------------------------------------------
-# The proof: barbarian_check.py (pictures, memory, registers, pace), barbarian_music_check.py, barbarian_scenes.py
+# The proof: barbarian_the_ultimate_warrior_check.py (pictures, memory, registers, pace), barbarian_the_ultimate_warrior_music_check.py, barbarian_the_ultimate_warrior_scenes.py
 # ---------------------------------------------------------------------------------------------
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """One build over the recording, from its start -> (Counter, examples). auto() runs it in parts, every build"""
-    from . import barbarian_check as bc
-    from . import barbarian_music_check as mc
-    from . import barbarian_scenes as sc
+    from . import barbarian_the_ultimate_warrior_check as bc
+    from . import barbarian_the_ultimate_warrior_music_check as mc
+    from . import barbarian_the_ultimate_warrior_scenes as sc
     from .z80tonex import Z80Snapshot
     from .esxsim import Card
     snap = Z80Snapshot(sc.HAVE['z80'])
@@ -293,7 +293,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 def unit_tests(patch, states=None):
     """What the recording does not show, for one build: the forced scenes -> Counter"""
-    from . import barbarian_scenes as sc
+    from . import barbarian_the_ultimate_warrior_scenes as sc
     build = ('painted' if patch.painted else 'figures' if patch.figures else 'fix') + (', music' if patch.music else '')
     out = collections.Counter()
     for _label, k, ex, _t in sc.run([(n, '_scene', (build, n)) for n in sc.SCENES]):
@@ -319,7 +319,7 @@ def outputs(out, name, figures, music):
 
 def auto(a, z80, name, out, say):
     """Build and prove (nexclash.py)"""
-    from . import barbarian_scenes as sc
+    from . import barbarian_the_ultimate_warrior_scenes as sc
     from .simrun import rzx_frames
     from .z80tonex import Z80Snapshot
     say('Game      : %s' % name)

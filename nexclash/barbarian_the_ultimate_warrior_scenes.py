@@ -1,4 +1,4 @@
-"""Barbarian: what no recording shows, for the checks of its builds (barbarian_check.py, barbarian_music_check.py).
+"""Barbarian: what no recording shows, for the checks of its builds (barbarian_the_ultimate_warrior_check.py, barbarian_the_ultimate_warrior_music_check.py).
 
 SCENES     the original played with keys, some of its own variables set to bring about what is wanted: every menu page, a key choice, pause and way
            out; every move at every place; both fighters beheaded and dragged away; the last fight, lost and won, the princess, the end picture
@@ -9,11 +9,11 @@ import collections
 import copy
 import random
 
-from . import barbarian_check as bc
-from . import barbarian_music_check as mc
-from . import barbarian_painted as bp
+from . import barbarian_the_ultimate_warrior_check as bc
+from . import barbarian_the_ultimate_warrior_music_check as mc
+from . import barbarian_the_ultimate_warrior_painted as bp
 from . import hwaddr
-from .barbarian_check import PICTURE, RECS, RECSZ, S, word
+from .barbarian_the_ultimate_warrior_check import PICTURE, RECS, RECSZ, S, word
 
 LOOP = S('main.loop') - 15                          # not-address: the main loop's first instruction: the scenery comes back into the buffer
 TUNE, CHOICE, ANYKEY, WAITS = 0x8430, 0x8D93, 0x8C2B, 0x8AC5        # not-address: the beeper's tune, the choice of keys, any key, the pause: where the game waits

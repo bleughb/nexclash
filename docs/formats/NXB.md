@@ -112,23 +112,6 @@ The pages of parts: three alphabets (yellow, ice blue, pink) of 96 glyphs of 64 
 digits of both players and the panel without them, behind the second a life of each player and the panel without them; the fourth
 has GAME OVER, 128 x 40, 15 platform tiles of 8 x 6 and the players' names, 46 x 8, plain and lit. asm/bomb_jack_shared.asm has the places.
 
-### `nxc.barbarian-painted-zx0@1`
-
-Everything "Painted scenery" of Barbarian: The Ultimate Warrior shows but the figures (those are in the build, "Enhanced colours"), 6 entries. Colours
-are two bytes each, as NEXTREG 0x44 takes them; lengths are u16 little-endian; every stream is ZX0 (v2, standard) and unpacks to exactly 8,192 bytes;
-streams stand one after another, their lengths add up to the entry less its head. Layer 2 is 256 x 192: 0 see-through, 1 black, 2 to 205 the pictures,
-206 to 218 a page's text.
-
-| Kind, number | Head | Streams |
-|---|---|---|
-| 0, 0 the wall behind the menu, 1 the throne room, 2 the arena, 3 the arena with its two windows empty | 12 bytes: six lengths | six: 256 x 192, 32 lines a page |
-| 1, 0: the opening picture | 450 bytes: colours 0 to 218, six lengths | as a place |
-| 2, 0: the parts | 4 bytes: two lengths | two pages |
-
-The pages of parts: 49 letters of 64 bytes cold, then 49 warm; four life marks of 8 x 8 (whole, half, none, the last one left); eight steps of the text's thirteen
-colours, from the wall's to their own; the left serpent's head quiet and hissing, 24 x 23. The second page: the letters again in the numbers 206 to 218, and the
-right serpent. asm/barbarian_the_ultimate_warrior_painted.asm has the places (G_*).
-
 ## The patch's side
 
 The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
@@ -234,13 +217,6 @@ are unpacked from there at a level's start or when a page comes up; nothing is r
 90, so a 1MB Next holds them. An entry that cannot be read leaves its part the game's own: a place or a page: the game's picture in the
 painted panel's window, the figures over it; the figures: those of the clash fix; the opening picture: the game's own;
 the parts: no painting at all but the opening picture.
-
-### Barbarian: The Ultimate Warrior
-
-The reader's page is page 26 (bank 13's lower half), the drawing page 27, the reader's buffer pages 36 to 43, the parts 44 and 45, Layer 2 pages 64 to 69, the four
-places 70 to 93. INF1 `nxb=barbarian-the-ultimate-warrior-1987 barbarian.scenery.1 1 13:1024` (Painted scenery is choice 1, the second toggle). The start-up reads and unpacks the whole pack once, the opening
-picture first, which is on show meanwhile, and closes the file; nothing is read while the game runs. All pages are below 94, so a 1MB Next holds them. If one entry
-cannot be read there is no painting at all: the game's own opening screen stays and the game plays as with "Enhanced colours" alone.
 
 ## Recipes
 

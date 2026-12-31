@@ -12,7 +12,7 @@ as the hook has left it. What must be on show is never taken from the hooks' tab
 import collections
 import os
 
-from . import barbarian_painted as bp
+from . import barbarian_the_ultimate_warrior_painted as bp
 from . import hooklib, hwaddr, sitetable
 from .hooklib import CMP, A, B, C, D, E, F, H, IFF, L, PC, SP, T
 

@@ -23,19 +23,19 @@
  },
  "modules": [
   "barbarian_the_ultimate_warrior",
-  "barbarian_check",
-  "barbarian_music",
-  "barbarian_music_check",
-  "barbarian_painted",
-  "barbarian_scenes"
+  "barbarian_the_ultimate_warrior_check",
+  "barbarian_the_ultimate_warrior_music",
+  "barbarian_the_ultimate_warrior_music_check",
+  "barbarian_the_ultimate_warrior_painted",
+  "barbarian_the_ultimate_warrior_scenes"
  ],
  "own_modules": [
   "barbarian_the_ultimate_warrior",
-  "barbarian_check",
-  "barbarian_music",
-  "barbarian_music_check",
-  "barbarian_painted",
-  "barbarian_scenes"
+  "barbarian_the_ultimate_warrior_check",
+  "barbarian_the_ultimate_warrior_music",
+  "barbarian_the_ultimate_warrior_music_check",
+  "barbarian_the_ultimate_warrior_painted",
+  "barbarian_the_ultimate_warrior_scenes"
  ],
  "data": [
   "docs/profiles/barbarian_the_ultimate_warrior.json",
@@ -87,7 +87,7 @@
    "image": 1,
    "from": "0x0601",
    "to": "0x061A",
-   "why": "the computer's fighter looks up its answer behind the end of a table (0x9528) and so reads ROM bytes; they have to be Sinclair's. The build brings them: its own copy of the 48K ROM is at slot 0 for the whole game (page 46). Its own start code puts the page there behind the start-up tail's jump, and that jump is where this check looks, so it sees the Next's ROM. The engine's check compares every ROM byte the game reads, as it is read, with the page in place (barbarian_check.on_read), over the whole recording and in the scenes; the Next's own ROM there is one of its planted faults"
+   "why": "the computer's fighter looks up its answer behind the end of a table (0x9528) and so reads ROM bytes; they have to be Sinclair's. The build brings them: its own copy of the 48K ROM is at slot 0 for the whole game (page 46). Its own start code puts the page there behind the start-up tail's jump, and that jump is where this check looks, so it sees the Next's ROM. The engine's check compares every ROM byte the game reads, as it is read, with the page in place (barbarian_the_ultimate_warrior_check.on_read), over the whole recording and in the scenes; the Next's own ROM there is one of its planted faults"
   },
   {
    "image": 1,
@@ -103,7 +103,7 @@
   "build": "barbarian_the_ultimate_warrior_sprites.nex (clash fix at the original's pace); with the paintings and the tunes at hand also _enhanced, _painted, _music and the .nxb",
   "software": "replay of 1 recording (see the verify)",
   "hardware": "none",
-  "next": "owner's play of the package on a real Next (the notes' hardware checklist); the \"2 Players\" tape"
+  "next": "the owner's report from a real Next (the notes' hardware checklist); the \"2 Players\" tape"
  },
  "checks": [
   "asm2profile:barbarian_the_ultimate_warrior"
@@ -198,11 +198,11 @@
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/bank128.py": "359f356eb3c13f19",
-   "nexclash/barbarian_check.py": "3e288c5a18cbccc9",
-   "nexclash/barbarian_music.py": "9a59ae1e5954015a",
-   "nexclash/barbarian_music_check.py": "25cb8bc2b4262af4",
-   "nexclash/barbarian_painted.py": "448ec438414cb183",
-   "nexclash/barbarian_scenes.py": "c4b3211beeb12543",
+   "nexclash/barbarian_the_ultimate_warrior_check.py": "3e288c5a18cbccc9",
+   "nexclash/barbarian_the_ultimate_warrior_music.py": "9a59ae1e5954015a",
+   "nexclash/barbarian_the_ultimate_warrior_music_check.py": "25cb8bc2b4262af4",
+   "nexclash/barbarian_the_ultimate_warrior_painted.py": "448ec438414cb183",
+   "nexclash/barbarian_the_ultimate_warrior_scenes.py": "c4b3211beeb12543",
    "nexclash/barbarian_the_ultimate_warrior.py": "e18a25b51c3ea70c",
    "nexclash/betadisk.py": "427f3b4ec5c917d6",
    "nexclash/boardmark.py": "f24aa6cea42cee5d",
@@ -305,11 +305,11 @@
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/artfiles.py": "019c551ee73eaca6",
    "nexclash/bank128.py": "359f356eb3c13f19",
-   "nexclash/barbarian_check.py": "3e288c5a18cbccc9",
-   "nexclash/barbarian_music.py": "9a59ae1e5954015a",
-   "nexclash/barbarian_music_check.py": "25cb8bc2b4262af4",
-   "nexclash/barbarian_painted.py": "448ec438414cb183",
-   "nexclash/barbarian_scenes.py": "df46f9f466eeca14",
+   "nexclash/barbarian_the_ultimate_warrior_check.py": "3e288c5a18cbccc9",
+   "nexclash/barbarian_the_ultimate_warrior_music.py": "9a59ae1e5954015a",
+   "nexclash/barbarian_the_ultimate_warrior_music_check.py": "25cb8bc2b4262af4",
+   "nexclash/barbarian_the_ultimate_warrior_painted.py": "448ec438414cb183",
+   "nexclash/barbarian_the_ultimate_warrior_scenes.py": "df46f9f466eeca14",
    "nexclash/barbarian_the_ultimate_warrior.py": "65e1d4bd6960dca5",
    "nexclash/betadisk.py": "427f3b4ec5c917d6",
    "nexclash/boardmark.py": "f24aa6cea42cee5d",
@@ -422,6 +422,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "2.0",
+    "date": null,
+    "build": "d827ea755088c36dafddc7da7a691a11",
+    "note": "painted figures and scenery, Atari ST music, five cheats; the original's pace"
    }
   ]
  }

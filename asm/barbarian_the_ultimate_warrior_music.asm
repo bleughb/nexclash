@@ -1,5 +1,5 @@
 ; Barbarian, "Atari ST music": two tunes of the Atari ST version on the Next's second AY; the game's effects stay on the beeper
-; (nexclash/barbarian_music.py, games/barbarian_the_ultimate_warrior.md). A line of its own: it combines with every other one, changes sites of its
+; (nexclash/barbarian_the_ultimate_warrior_music.py, games/barbarian_the_ultimate_warrior.md). A line of its own: it combines with every other one, changes sites of its
 ; own and bytes no other line has (PAGE1 from Z_WAYS on, three bytes of the pace's wait in PAGE0, the pages MUSPG to MUSPG + 1), and with the line off
 ; nothing of this is in the build.
 ;
