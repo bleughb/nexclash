@@ -443,12 +443,19 @@ def jobs(builds, rzx, frames, quick=None, faults=True):
             out.append(('recording: ' + k, '_recording', (k, rzx, s, None if last else s + PART, quick if last and not s else None)))
         for name in ('menu',) if quick else SCENES:
             out.append(('scenes: ' + k, '_scene', (k, name)))
-    for speed in () if quick else (1, 2, 3):        # a game set to another speed: every hook gives back the one it found
+    if faults and not quick:
+        out += [('fault: ' + n, '_caught', (n,)) for n, (k, _s, _p) in FAULTS.items() if k in builds]
+    return out
+
+
+def unit_tests(builds, quick=None):
+    """More jobs: what neither a recording nor a scene comes to. The hooks entered at another speed, which each has to give back; the start with the
+    pack missing or damaged; the player of the tunes alone"""
+    out = []
+    for speed in () if quick else (1, 2, 3):
         out += [('speeds: ' + k, '_scene', (k, ANY, 5 + speed, speed)) for k in (builds[0], builds[-1])]
     if 'painted' in builds:
         out.append(('starts: painted', '_starts', ('painted',)))
     if 'fix, music' in builds:
         out += [('music: ' + n, '_sound', (n,)) for n in ('stands', 'tunes')]
-    if faults and not quick:
-        out += [('fault: ' + n, '_caught', (n,)) for n, (k, _s, _p) in FAULTS.items() if k in builds]
     return out

@@ -340,7 +340,7 @@ def auto(a, z80, name, out, say):
     for i, r in enumerate(list(a.rzx or [])):
         frames, quick = rzx_frames(str(r))[0], getattr(a, 'quick', None)
         total, faults, slow = {}, {}, collections.Counter()
-        for label, k, ex, t in sc.run(sc.jobs(builds, r, frames, quick, faults=not i)):
+        for label, k, ex, t in sc.run(sc.jobs(builds, r, frames, quick, faults=not i) + ([] if i else sc.unit_tests(builds, quick))):
             kind, what = label.split(': ', 1)
             slow[kind] += t
             if kind == 'fault':
