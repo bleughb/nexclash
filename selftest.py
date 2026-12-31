@@ -2145,6 +2145,10 @@ def tools_check(src, ci=False):
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
               'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
     bad = list(bad) + eb
+    from nexclash import simpool as _pool
+    pb = _pool.selfcheck()
+    print('%-4s tools: simpool - a long replay leaves no memory behind%s' % ('OK' if not pb else 'FAIL', '' if not pb else ' (%s)' % pb))
+    bad = list(bad) + pb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
