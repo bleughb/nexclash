@@ -1906,7 +1906,7 @@ h_road: ld a,(v_on)
 .slow:  SPEED_IN
         call hlib_debt_open
         call begin
-        ld hl,mv_road
+        ld hl,mv_slowroad
         call m21on
         call find_marks
         call .marked

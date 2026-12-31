@@ -323,6 +323,7 @@ class Template(object):
         er.go(sim, (er.SHOWN,), limit=9000000)
         sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs  # not-address: a stack for the test
         n.t_last, n.real = regs[25], float(n.line_ * n.t_line)
+        er.Looks(sim, n.now, self.patch)
         return sim, n
 
 
@@ -643,10 +644,11 @@ def card_test(patch, first, memory, registers):
     """No pack, another game's, a damaged one, one cut short: nothing is painted, the game shows its own picture, all of it the original's."""
     c, good = Counter(), paintings()[0]
     hurt, at = bytearray(good), {k: off for k, off, _, _ in nxb.table(good)}
-    hurt[at[max(k for k in at if k >> 16 == 1)] + 60] ^= 1          # the last of the race's; what comes behind it are the pages (pages_check.pack_test)
+    last = at[max(k for k in at if k >> 16 == 1)]                   # the last of the race's; what comes behind it are the pages (pages_check.pack_test) and the sizes
+    hurt[last + 60] ^= 1
     head = bytearray(good)
     head[40] ^= 1
-    for what, card in (('no pack', {}), ('a damaged entry', {NXB: bytes(hurt)}), ('a damaged header', {NXB: bytes(head)}), ('a pack cut short', {NXB: good[:len(good) // 2]}),
+    for what, card in (('no pack', {}), ('a damaged entry', {NXB: bytes(hurt)}), ('a damaged header', {NXB: bytes(head)}), ('a pack cut short', {NXB: good[:last + 60]}),
                        ('an empty file', {NXB: b''})):
         sim, n = boot(patch, first, card)
         c['cards'] += 1
@@ -830,7 +832,7 @@ def _fault(work):
 def negatives(pack, first, states):
     """-> {fault: what caught it, or None}"""
     faults = negative_patches(pack)
-    return dict(zip(faults, er.each_of(_fault, [(k, q, first, states) for k, q in faults.items()])))
+    return dict(zip(faults, er.each_of(_fault, [(k, q, first, states) for k, q in faults.items()], planted=True)))
 
 
 def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):

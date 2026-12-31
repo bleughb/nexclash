@@ -672,6 +672,7 @@ mv_mid: ld a,(frac_)
         push ix
         call way
         call things
+        call between_parts
         pop ix
         call digits_
         ld hl,W_TEXT
@@ -700,6 +701,7 @@ mv_last: ld a,255
         ld h,(ix+R_MID + 1)
         ld (g_mid),hl
         push ix
+        call between_parts                      ; (a new stage's colours before it)
         call ground
         call between_parts
         ld a,(v_gen)
@@ -707,12 +709,14 @@ mv_last: ld a,255
         call between_parts                      ; (marks, a whole new sky and a long interrupt are more than a frame)
         nextreg 0x56,PG_WORK
         call clean
+        call between_parts
         pop ix
         ld a,(ix+R_N)
         ld (r_cnt),a
         push ix
         call there
         call things
+        call between_parts
         pop ix
         call digits_
         ld hl,W_TEXT
@@ -720,7 +724,8 @@ mv_last: ld a,255
         or a
         jr z,.t
         ld hl,W_TEXT + MAXTEXT * 3
-.t:     jp texts_
+.t:     call texts_
+        jp hlib_pace_tick                       ; (the copy comes next: the two together are more than a frame)
 
 ; target: the picture that is not on show is the one to make, its sky turned by A
 target: ld (g_turn),a
@@ -1056,7 +1061,16 @@ things: ld a,(r_cnt)
         call nz,poll
         pop hl
         pop bc
+        ld a,b                                  ; the clock, at every fourth: all of them and an interrupt can be more than a frame
+        and 3
+        call z,.look
         djnz .l
+        ret
+.look:  push hl
+        push bc
+        call hlib_pace_tick
+        pop bc
+        pop hl
         ret
 
 ; the start: 3, 2, 1, GO by what is left of the game's count. IX the numbers
@@ -1715,13 +1729,15 @@ clean:  ld a,(v_dst)
         ld (hl),a
         inc hl
         ld (hl),0
-        ld h,0                                  ; all 112 rows
-        ld l,h
-        ld a,h
+        xor a                                   ; all 112 rows, the upper half and the lower: with a wait for the interrupt and that one's own time
+        call .half                              ; the whole of it is more than a frame
+        ld a,HORIZON / 2
+.half:  ld l,0
         call .sky
         ld hl,256
-        ld a,HORIZON
-        jp .job
+        ld a,HORIZON / 2
+        call .job
+        jp hlib_pace_tick
 .list:  inc hl
         ld b,(hl)
         ld (hl),0
@@ -2228,7 +2244,12 @@ mv_empty: call newrec
         ret
 
 ; ---- the road of this update into this generation's words
-mv_road: ld hl,roads
+mv_road: call roadlist                           ; the road and the marks together, with an interrupt, are more than a frame: a look at the clock between them
+        jp hlib_pace_tick
+mv_slowroad:                                    ; at the game's own speed its time is a debt
+        call roadlist
+        jp hlib_debt_tick
+roadlist: ld hl,roads
         ld a,(v_gen)
         or a
         jr z,.g

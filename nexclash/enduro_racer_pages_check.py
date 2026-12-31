@@ -60,6 +60,8 @@ class Run(object):
     def run(self, stop, seconds=30, at=None):
         """-> the address it stopped at, None: the time is over. The instruction it stands at is done first."""
         r, m, ops, now, first = self.r, self.m, self.sim.opcodes, self.now, True
+        if getattr(self.sim, 'looks', None):
+            at = dict(self.sim.looks.at, **at or {})
         pc, end = r[24], now() + seconds * 3500000
         while first or pc not in stop:
             first = False
@@ -228,6 +230,7 @@ class Pair(object):
         bad, files = list(n.bad), dict(n.files)
         n.slots.pop(5)
         q = cls(patch, o, patched(sim, n), n, art)
+        er.Looks(sim, n.now, patch)
         q.count(sim.registers[26] == 0, 'the interrupts on behind the set-up')
         o.r[26] = sim.registers[26] = 1         # as the game has them here
         o.due = o.next()
@@ -263,6 +266,7 @@ class Pair(object):
             setattr(n, k, copy.deepcopy(getattr(self.n, k)))
         n.copier.st['nr'] = n.nr
         n.t_last, n.real = sim.registers[25], self.n.now() + late
+        er.Looks(sim, n.now, self.patch)
         o.due = o.next()
         return Pair(self.patch, o, patched(sim, n), n, self.art, self.c)
 
@@ -551,6 +555,7 @@ def packs():
     return {'without the pages': (nxb.build(pp.SYSTEM, pp.GAME_ID, pp.FITS, pp.CODEC, race, rows)[0], 1, 0, 0, None, None),
             'the last of the race damaged': (hurt(max(k for k in at if k >> 16 == 1)), 0, 0, 0, 3, None),
             'the letters damaged': (hurt(nxb.key(2, 0)), 1, 0, 0, None, None),
+            'cut short in the pages': (good[:at[nxb.key(2, 0)] + 60], 1, 0, 0, None, None),
             'the title damaged': (hurt(nxb.key(2, 1)), 1, 1, 0, None, None),
             'of another version': (good[:4] + b'\2' + good[5:], 0, 0, 0, 1, None),
             'on a card that fails at its first call': (good, 1, 1, 1, None, failing({0})),
@@ -621,7 +626,7 @@ def fall_test(tpl, memory, registers, updates=8):
         er.go(p, (er.SHOWN,), chance, limit=9000000)
         ck.interrupt(p)
         seen = n.view()
-        er.go(p, (START, clear), chance, limit=9000000)
+        er.go(p, (ck.START, clear), chance, limit=9000000)
         if p.registers[24] == clear:
             er.go(p, (clear + 3,), limit=9000000)
             ck.interrupt(p)
@@ -724,4 +729,4 @@ def negatives(pack, first, last):
     """-> {fault: what caught it, or None}"""
     faults = negative_patches(pack)
     return {name: next((k for k in c if k.endswith('!')), None) for name, (_, c, _, _) in zip(
-        faults, er.each_of(_part, [(part, q, first, last) for q, part in faults.values()]))}
+        faults, er.each_of(_part, [(part, q, first, last) for q, part in faults.values()], planted=True))}

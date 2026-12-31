@@ -368,6 +368,9 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
     ops, m, r, n = sim.opcodes, sim.memory, sim.registers, 0
     pc = r[24]
     due = irq() if irq else None
+    looks = getattr(sim, 'looks', None)
+    if looks:                               # the hooks' looks at their clock
+        at, looks.wild = dict(looks.at, **at or {}), bool(irq)
     frame = clock() // 69888 + 1 if clock else 0
     while pc not in stop:
         if at and pc in at:
@@ -389,6 +392,90 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
             if due <= 0 and r[26] and sim.accept_interrupt(r, m, prev):
                 pc = r[24]
                 due = irq()
+
+
+LOOKED = {}                             # this process's: {name of the build: what Looks has seen of it}
+
+
+class Looks(object):
+    """The hooks' clock (asm/lib/hlib_pace.asm) counts the screen's lines, and those start again every frame: of more than 312 between two looks at it some are
+    lost, and the update gets longer by as many. This has every look of a machine: the lines gone by since the one before, how many of them an interrupt held,
+    and who looks. A stretch of more than a frame is a fault. So is one that would be with the longest interrupt in it (prove_all): where the interrupt comes in
+    an update is chance, how long the hooks do not look is not. wild: interrupts closer than a frame has them, only the second holds."""
+
+    def __init__(self, sim, now, patch):
+        y = patch.syms
+        self.sim, self.now, self.pace, self.wild = sim, now, y['v_pace'], False
+        self.one = LOOKED.setdefault(built(patch), dict(looks=0, held=0, longest=(0, ''), bare=(0, ''), lost=Counter()))
+        self.names = sorted((v, k) for k, v in y.items() if (0x2000 <= v < hwaddr.SCREEN or v >= 0xE000) and not k.isupper() and not k.startswith(('hlib', 'v_')))      # not-address: the hooks' pages
+        self.last = [None, None]                # the window's, the debt's: when, how much was held by then, who
+        self.at = {y['hlib_since']: lambda: self.look(0), y['hlib_pace_open']: lambda: self.open(0), y['hlib_debt_tick']: lambda: self.look(1), y['hlib_debt_open']: lambda: self.open(1)}
+        self.inside = y['hlib_debt_tick'], y['hlib_pace_open'], y['hlib_since']
+        sim.looks = self
+
+    def who(self):
+        """The hook's place that called"""
+        m, sp = self.sim.memory, self.sim.registers[12]
+        lib = range(min(self.inside), min(self.inside) + 0x200)                 # not-address: the library's own length, and more
+        at = next((a for a in (m[sp + i] | m[sp + i + 1] << 8 for i in (0, 2, 4)) if a not in lib), 0)
+        near = [k for k in self.names if k[0] <= at][-1:]
+        return '%04X (%s+%d)' % (at, near[0][1], at - near[0][0]) if near else '%04X' % at
+
+    def held(self):
+        return self.sim.memory[self.pace + 14] | self.sim.memory[self.pace + 15] << 8
+
+    def open(self, k):
+        self.last[k] = self.now(), self.held(), None
+
+    def look(self, k):
+        if self.last[k]:
+            t, held, who = self.last[k]
+            lines, held, one = (self.now() - t) / 224.0, self.held() - held & 0xFFFF, self.one
+            one['looks'] += 1
+            bare = lines - held
+            if bare > one['bare'][0]:
+                one['bare'] = round(bare), '%s to %s' % (who or 'its start', self.who())
+            if not self.wild:
+                if lines > one['longest'][0]:
+                    one['longest'] = round(lines), '%s to %s' % (who or 'its start', self.who())
+                if lines > LINES:
+                    one['lost']['%s to %s' % (who or 'its start', self.who())] += 1
+                else:
+                    one['held'] = max(one['held'], held)
+        self.last[k] = self.now(), self.held(), self.who()
+
+
+LINES = 312                             # of a frame
+
+
+def built(patch):
+    """What a build has on, for the check's words"""
+    kind = {'Moved': 'painted, movement', 'Painted': 'painted'}.get(type(patch).__name__, 'plain')
+    return kind + ', tunes' if patch.music else kind
+
+
+def together(into, new):
+    """What another process has seen, to the rest"""
+    for name, x in new.items():
+        a = into.setdefault(name, dict(looks=0, held=0, longest=(0, ''), bare=(0, ''), lost=Counter()))
+        a['looks'] += x['looks']
+        a['held'] = max(a['held'], x['held'])
+        a['longest'], a['bare'] = max(a['longest'], x['longest']), max(a['bare'], x['bare'])
+        a['lost'].update(x['lost'])
+
+
+def looked(seen, say):
+    """-> True: the clock was looked at often enough, in every build"""
+    bad, most = [], max([x['held'] for x in seen.values()] or [0])
+    for name, x in sorted(seen.items()):
+        held = max(x['held'], next((y['held'] for k, y in seen.items() if k == name + ', tunes'), 0))          # the same hooks with the tunes on
+        wrong = x['lost'] or x['bare'][0] + held > LINES
+        say('Clock     : %s, %s: %d looks, the longest stretch %d lines (%s); without the interrupts %d (%s), with the longest of them (%d) %d of %d' % (
+            name, 'FAILED' if wrong else 'OK', x['looks'], *x['longest'], *x['bare'], held, x['bare'][0] + held, LINES))
+        for k, n in x['lost'].most_common(8):
+            say('  not looked at for more than a frame! %d times: %s' % (n, k))
+        bad += [name] if wrong else []
+    return bool(seen) and most > 0 and not bad
 
 
 class Quiet(object):
@@ -509,6 +596,7 @@ def next_from(tpl, memory, registers, rng=None):
         sim.memory[p.syms['v_half']], sim.memory[p.syms['v_shown']] = rng.choice((0, 32)), 64
         for a in n.attrs[:64]:
             a[:] = [rng.randrange(256), rng.randrange(256), 0, 0xC0, 0x80]
+    Looks(sim, n.now, p)
     return sim, n
 
 
@@ -1134,7 +1222,7 @@ def _fault(work):
 def negatives(first, states):
     """-> {fault: what caught it, or None}"""
     faults = negative_patches()
-    return dict(zip(faults, each_of(_fault, [(k, q, first, states) for k, q in faults.items()])))
+    return dict(zip(faults, each_of(_fault, [(k, q, first, states) for k, q in faults.items()], planted=True)))
 
 
 # ---- the whole recording
@@ -1156,6 +1244,7 @@ def _slice(work):
 JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
 _POOL = []                              # prove_all's workers, for all of its parts
 _ONE = threading.RLock()
+SEEN = {}                               # LOOKED of all workers together
 
 
 def machine_error(e):
@@ -1169,20 +1258,24 @@ def machine_error(e):
 def _work(work):
     """A worker's job. What goes wrong in it comes back as text: such a copy's Z80NError cannot be sent, and the pool then told only that"""
     f, x = work
+    LOOKED.clear()
     try:
-        return True, f(x)
+        return True, f(x), dict(LOOKED)
     except Exception:
-        return False, traceback.format_exc()
+        return False, traceback.format_exc(), {}
 
 
-def each_of(f, works):
-    """f of each, in their order, by prove_all's workers or JOBS of its own"""
+def each_of(f, works, planted=False):
+    """f of each, in their order, by prove_all's workers or JOBS of its own. planted: builds with a fault, what their hooks' clock does is not the build's"""
     import multiprocessing
 
     def results(pool):
-        for good, x in pool.imap(_work, [(f, w) for w in works], 1):
+        for good, x, seen in pool.imap(_work, [(f, w) for w in works], 1):
             if not good:
                 raise RuntimeError('in a worker of the check:\n' + x)
+            if not planted:
+                with _ONE:
+                    together(SEEN, seen)
             yield x
     if _POOL:
         yield from results(_POOL[0])
@@ -1343,7 +1436,7 @@ def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
                     say(line)
         finally:
             _POOL.clear()
-    return ok
+    return looked(SEEN, say) and ok
 
 
 def auto(a, z80, name, out, say):

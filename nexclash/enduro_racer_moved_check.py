@@ -285,6 +285,7 @@ class Template(object):
         er.go(sim, (er.SHOWN,), limit=9000000)
         sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs  # not-address: a stack for the test
         n.t_last, n.real = regs[25], float(n.line_ * n.t_line)
+        er.Looks(sim, n.now, self.patch)
         return sim, n
 
 
@@ -544,6 +545,7 @@ class Pair(object):
         self.at[S('local.panel.clear')] = lambda: setattr(self, 'printed', True)
         for k in ('h_glyph', 'h_big'):          # at the game's speed its panel is printed as the game prints it
             self.at[self.y[k]] = lambda p=self.p: setattr(self, 'printed', self.printed or not p.memory[self.y['v_fast']])
+        self.at.update(self.p.looks.at)
 
     def t_o(self):
         return self.o.registers[25] - self.o0 + self.waits
@@ -633,9 +635,10 @@ class Pair(object):
                 elif now() + shift >= due * FRAME + 32:
                     due += 1
                     self.c['interrupts lost: %s' % ('the original' if sim is self.o else 'the build')] += 1
+        return pc
 
     def original(self):
-        """The original's next update: from where it is to behind the copy"""
+        """The original's next update: from where it is to behind the copy; None: the race is over instead"""
         o, m = self.o, self.o.memory
         plots = ck.Plots(o)
         plots.at[S('local.chance')] = lambda: self.chance(o, 0)
@@ -673,18 +676,30 @@ class Pair(object):
                 self.before = len(hits)
         for k, (at, d) in enumerate(READINGS):
             plots.at[at], plots.at[at + 3] = lambda k=k: reading(k), lambda: reading(None)
-        self.run(o, (er.SHOWN,), plots.at, self.t_o, lambda: irq(True), lambda: irq(False))
+        if self.run(o, ENDS, plots.at, self.t_o, lambda: irq(True), lambda: irq(False)) == OVER:
+            return None
         self.waits += ck.WAITS
         speed()
         plots.after = bytes(m)
         plots.done = self.t_o()
         return plots
 
-    def step(self):
-        """One update of both, compared"""
-        c, n, p, o, y = self.c, self.n, self.p, self.o, self.y
+    def begin(self):
         self.began, self.second, self.seconds, self.clock = (self.t_o(), self.t_p()), [], [], self.lines()
         self.looks, self.waited, self.over = [], None, 0
+
+    def alone(self):
+        """One update of the build with nothing beside it: how often it looks at its clock. -> False: the race is over"""
+        self.begin()
+        irq = lambda on: setattr(self.n, 'in_irq', on)
+        self.updates += 1
+        self.c['updates by themselves'] += 1
+        return self.run(self.p, ENDS, self.at, self.t_p, lambda: irq(True), lambda: irq(False)) != OVER
+
+    def step(self):
+        """One update of both, compared. -> False: the race is over, in both"""
+        c, n, p, o, y = self.c, self.n, self.p, self.o, self.y
+        self.begin()
         self.start = self.t_p() if self.opened is None else self.opened         # the end of the copy before, which is the build's wait's end
         self.lag = self.start - self.began[0]
         self.lags.append(self.lag)
@@ -721,10 +736,20 @@ class Pair(object):
                 else:
                     self.late.append((self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1, None if self.printed else n.panel(), self.t_p()))
                     self.sprites, self.printed = n.panel(), False
-        self.run(p, (er.SHOWN,), self.at, self.t_p, before, after)
+        over = self.run(p, ENDS, self.at, self.t_p, before, after) == OVER
         if self.follow:
             self.states.append(self.original())
         plots = self.states[-1]
+        if over or plots is None:
+            c['races over'] += 1
+            if not (over and plots is None):
+                c['the race is over in %s alone!' % ('the build' if over else 'the original')] += 1
+                return False
+            for sim, now in (o, self.t_o), (p, self.t_p):          # the hook there puts the game's own speed back
+                self.run(sim, (S('local.over.go'),), sim is p and self.at, now)
+            if n.nr[7] & 3 or p.memory[y['v_fast']] or self.astray():
+                c['the race is over, and speed or memory unlike the original\'s!'] += 1
+            return False
         while self.late:
             one = self.late.pop(0)
             if len(one) == 1:
@@ -748,7 +773,7 @@ class Pair(object):
         self.updates += 1
         c['updates'] += 1
         self.same(plots)
-        return plots
+        return True
 
     def game(self, plots, held, colours, sprites, display, panel, t):
         """The game's own picture as it came on show: every dot of it, its colours and the panel"""
@@ -823,9 +848,15 @@ class Pair(object):
             c['in between: dots!'] += 1
             self.wrong_between = both, seen
 
+    def astray(self):
+        """Where the game's memory is not the original's"""
+        a, b, sp = self.o.memory, self.p.memory, self.o.registers[12]
+        skip = set(er.SCRATCH) | set(er.IRQ_VARS) | {at + i for at, _, new in self.tpl.patch.sites for i in range(len(new))}
+        return [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp] if a[hwaddr.SCREEN:] != b[hwaddr.SCREEN:] else []
+
     def same(self, plots):
         c, o, p, n, y = self.c, self.o, self.p, self.n, self.y
-        a, b, sp, ahead = o.memory, p.memory, o.registers[12], p.memory[y['v_fast']]
+        a, b, ahead = o.memory, p.memory, p.memory[y['v_fast']]
         mine = list(p.registers[:29])
         if ahead:                               # what the original has in its second registers by now
             alt = b[y['pl_alt']:y['pl_alt'] + 8]
@@ -842,8 +873,7 @@ class Pair(object):
             raise ValueError('pages left %s' % n.slots)
         if n.nr[7] & 3 != (3 if ahead else 0):
             c['speed left!'] += 1
-        skip = set(er.SCRATCH) | set(er.IRQ_VARS) | {at + i for at, _, new in self.tpl.patch.sites for i in range(len(new))}
-        bad = [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp] if a[hwaddr.SCREEN:] != b[hwaddr.SCREEN:] else []
+        bad = self.astray()
         if bad:
             c['memory %04X!' % bad[0]] += 1
             self.bad = bad
@@ -873,6 +903,8 @@ def heard(writes):
 
 
 START = ck.START
+OVER = S('local.over.entry')            # the last update of a race is followed by this, not by a picture
+ENDS = er.SHOWN, OVER
 LEGS, LEGS_END = S('local.legs.entry'), S('local.legs.end')
 READINGS = tuple((S(k), None) for k in ('local.keys.play', 'local.keys.steer', 'local.keys.wheel'))
 KEYS = {1: (2, 0), 2: (1, 0), 4: (5, 1), 8: (5, 0), 16: (7, 0), 32: (6, 4), 64: (2, 3)}        # the bits of the game's reading: half row and key
@@ -912,7 +944,8 @@ def go_on(q, updates):
     """So many updates; what the machine itself has to say goes with the rest"""
     try:
         for _ in range(updates):
-            q.step()
+            if not q.step():
+                break
     except Exception as e:
         q.c['%s!' % er.machine_error(e)] += 1
     q.c.update({k: v for k, v in q.n.taken.items() if k.endswith('!')})
@@ -973,6 +1006,7 @@ def cases(states):
     return out + [(n * k // 9, a, b) for k, (a, b) in enumerate(((0, 4), (4, 8), (1, 9), (0, 16), (8, 0), (0, 5), (9, 1), (16, 0)), 1)]
 
 
+UNLOOKED = 'no look at the clock while a picture is made'
 # (the fault, the page it is planted in, behind which label, the bytes there, in their place). A label in the bytes: its address
 FAULTS = (('a byte missing from the copy', 'hooks', 'ranges', (4, 0x31, 0x7C), (3, 0x31, 0x7C)),
           ('the step not done again', 'hooks', 'decide', (0xA2, 0xC2, 'redo'), (0xAF, 0xC2, 'redo')),
@@ -998,10 +1032,12 @@ FAULTS = (('a byte missing from the copy', 'hooks', 'ranges', (4, 0x31, 0x7C), (
           ('the letters left out in between', 'way', 'mv_mid', (0xC3, 'texts_'), (0xC9, 'texts_')),
           ('a size by something else', 'way', 'sized', (0xFD, 0x5E, 6), (0xFD, 0x5E, 4)),
           ("a turned thing's middle not turned", 'way', 'sized', (0x20, 2, 0xED, 0x44), (0x28, 2, 0xED, 0x44)),
-          ('every picture in between a frame late', 'hooks', 'mv_run', (0xC6, 0xFF, 0x47, 0xF3), (0xC6, 0, 0x47, 0xF3)))
+          ('every picture in between a frame late', 'hooks', 'mv_run', (0xC6, 0xFF, 0x47, 0xF3), (0xC6, 0, 0x47, 0xF3)),
+          (UNLOOKED, 'way', 'between_parts', (0xCD, 'hlib_pace_tick', 0xCD, 'poll'), bytes(6)))
 
 
 UNSEEN = 'an older core not seen'
+BY_ITSELF = 8                           # updates in a row of the build with nothing beside it
 LOOK = bytes((0x3E, 1, 0xED, 0x79, 4, 0xED, 0x78, 0xFE, CORE, 0xDA))                       # LD A,1 / ... / IN A,(C) / CP the core / JP C
 
 
@@ -1053,6 +1089,12 @@ def _slice(work):
     for k, memory, registers in states:
         if what == 'keys':
             x = keyed(tpl, memory, registers, k)
+        elif what.startswith('by itself'):
+            q = Pair(tpl, memory, registers, line=k * 37 % 312)
+            x = q.c
+            for _ in range(BY_ITSELF):
+                if not q.alone():
+                    break
         else:
             q = Pair(tpl, memory, registers, line=k * 37 % 312)
             x = go_on(q, 5)
@@ -1077,12 +1119,19 @@ def _fault(work):
             t = sum(at[:2]) / 2 if len(at) > 1 else 0
             q = Pair(tpl, memory, registers, line=line[0] if line else i % 312, keys=lambda k, x: down(now if k > 1 or k == 1 and x / 3500.0 >= t else was))
             x = go_on(q, 4)
+            if name == UNLOOKED:                # by the rule for the clock (er.Looks), and by that alone
+                lost = [k for seen in er.LOOKED.values() for k in seen['lost']]
+                if lost:
+                    return 'the clock is not looked at for more than a frame: ' + lost[0]
+                continue
             total.update(x)
             hit = next((k for k in x if k.endswith('!') and x[k]), None)
             if hit:
                 return hit
     except Exception as e:
         return er.machine_error(e)
+    if name == UNLOOKED:
+        return None
     beside(total)
     return next((k for k in total if k.endswith('!') and total[k]), None)
 
@@ -1099,7 +1148,10 @@ def prove(rzx_path, say, each=1):
     works += [('runs', build, first, states[k::13 * each][i:i + 12]) for k in (11,) for i in range(0, len(states) // (13 * each), 12)]
     works += [(k, build, first, few) for k in ('1 MB', 'its sizes damaged', 'an older core')]
     if em.folder():
-        works.append(('music', Moved(profile, em.Music(profile)), first, few))
+        tunes = Moved(profile, em.Music(profile))
+        works.append(('music', tunes, first, few))
+        every = states[::BY_ITSELF * each]      # each update of the recording once
+        works += [('by itself, tunes', tunes, first, every[i:i + 8]) for i in range(0, len(every), 8)]
     c, where, parts = Counter(), {}, {}
     for what, x, at in er.each_of(_slice, works):
         c.update(x)
@@ -1127,7 +1179,7 @@ def prove(rzx_path, say, each=1):
     say('  besides : %s' % ', '.join('%s %d updates' % (k, x['updates']) for k, x in parts.items() if k not in ('keys', 'runs')))
     places = [states[i] + tuple(rest) for i, *rest in cases(states)]
     faults = planted(profile)
-    caught = dict(zip(faults, er.each_of(_fault, [(k, Moved(profile, hurt=h), first, places) for k, h in faults.items()])))
+    caught = dict(zip(faults, er.each_of(_fault, [(k, Moved(profile, hurt=h), first, places) for k, h in faults.items()], planted=True)))
     missed = [k for k, v in caught.items() if not v]
     runchecks.negatives(runchecks.RUN, {'movement: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})
     say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught), '; not: ' + ', '.join(missed) if missed else ''))

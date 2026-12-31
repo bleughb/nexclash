@@ -208,6 +208,25 @@ def sound_test(make, memory, registers, interrupts=24):
     return +c
 
 
+def gears_test(tpl, memory, registers):
+    """The engine's note at every speed, on the road and off it, against what the original's own routine makes of the same (Note)"""
+    c, low = Counter(), 0
+    for way in (0, 1):
+        for speed in range(FASTEST + 1):
+            m, low = list(memory), low + 37 & 0xFF
+            m[S('local.var.way.on')], m[S('local.var.speed')], m[S('local.var.speed.low')] = way, speed, low
+            p, n = tpl.next(m, list(registers))
+            ears(n, tpl.patch.music, Painted if isinstance(tpl, ck.Template) else Plain)
+            for _ in range(2):                          # every second interrupt makes the note
+                p.registers[26] = 1
+                if not p.accept_interrupt(p.registers, p.memory, p.registers[24]):
+                    raise ValueError('no interrupt')
+                er.go(p, (registers[24],))
+            c['notes of the engine'] += n.heard['engine']
+            c.update(n.faults)
+    return c
+
+
 # ---- pause, the menu's keys
 def hush_test(tpl, memory, registers):
     """A race: H, then another key, then G and H, G alone, G as a control of the player's"""
@@ -357,6 +376,7 @@ def pace_test(tpl, states, updates=12):
 
 # ---- all of it -----------------------------------------------------------------------------------------------------------------------
 BLACK, AY = 'Original colours', 'AY sound'
+FASTEST = 199                           # the speed's most in the recording
 
 
 def _part(work):
@@ -373,6 +393,8 @@ def _part(work):
             tpls = {k: template(k) for k in (False, True)}
             for m, r in states[1:4]:
                 c.update(sound_test(tpls.get, m, r))
+        elif what == 'gears':
+            c = gears_test(template(), *states[1])
         elif what == 'keys':
             for k, (m, r) in enumerate(states[1:3]):
                 x, numbers['music'] = hush_test(template(), m, r)
@@ -393,7 +415,7 @@ def _part(work):
     return ('painted, ' if painted else 'plain, ') + what, c, numbers
 
 
-PLAIN = ('walk', 'sound', 'keys', 'pace 0', 'pace 1', 'pace 2')
+PLAIN = ('walk', 'sound', 'gears', 'keys', 'pace 0', 'pace 1', 'pace 2')
 PAINTED = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'demonstration', 'sound', 'keys', 'pace 0', 'pace 1', 'pace 2')
 
 
@@ -412,7 +434,7 @@ FAULTS = (('the wrong tune in a race', 0, 'keys', 'look', b'\x3E\x02\x32', b'\x3
           ('the game\'s own tune heard', 0, 'sound', 'mu_vols', b'\x07\x38\x08\x00', b'\x07\x38\x08\x0D'),
           ('the engine\'s volume left out', 0, 'sound', 'tick', b'\x3E\x0C', b'\x3E\x00'),
           ('the engine half a note off', 0, 'keys', 'engine', b'\xC6\x80', b'\xC6\x81'),
-          ('the second gear at the wrong speed', 0, 'keys', 'engine', b'\xFE\x46', b'\xFE\x36'),
+          ('the third gear at the wrong speed', 0, 'gears', 'engine', b'\xFE\x46', b'\xFE\x36'),
           ('the engine at the volume of the crash', 0, 'keys', 'engine', b'\x11\x0C\x09', b'\x11\x0F\x09'),
           ('the engine goes on when the race is over', 0, 'walk', 'engine', b'\x11\x00\x09\x28', b'\x11\x00\x09\x38'),
           ('the engine goes on in the pause', 0, 'keys', 'silent', b'\x79\xED\x79', b'\x78\xED\x79'),
@@ -453,7 +475,7 @@ def prove(rzx_path, say):
         ok &= not bad
     faults = planted(profile)
     caught = {}
-    for name, (_, c, _) in zip(faults, er.each_of(_part, [(part, painted, m, first, states[:4]) for part, painted, m in faults.values()])):
+    for name, (_, c, _) in zip(faults, er.each_of(_part, [(part, painted, m, first, states[:4]) for part, painted, m in faults.values()], planted=True)):
         caught[name] = next((k for k in c if k.endswith('!')), None)
     missed = [k for k, v in caught.items() if not v]
     runchecks.negatives(runchecks.RUN, {'music: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})
