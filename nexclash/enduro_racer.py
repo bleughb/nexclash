@@ -406,7 +406,8 @@ class Looks(object):
     """The hooks' clock (asm/lib/hlib_pace.asm) counts the screen's lines, and those start again every frame: of more than 312 between two looks at it some are
     lost, and the update gets longer by as many. This has every look of a machine: the lines gone by since the one before, how many of them an interrupt held,
     and who looks. A stretch of more than a frame is a fault. So is one that would be with the longest interrupt in it (prove_all): where the interrupt comes in
-    an update is chance, how long the hooks do not look is not. wild: interrupts closer than a frame has them, only the second holds."""
+    an update is chance, how long the hooks do not look is not. wild: hundreds of interrupts a frame; the way in and out of each is not among the lines held, so
+    nothing is read off then."""
 
     def __init__(self, sim, now, patch):
         y = patch.syms
@@ -436,11 +437,10 @@ class Looks(object):
         if self.last[k]:
             t, held, who = self.last[k]
             lines, held, one = (self.now() - t) / 224.0, self.held() - held & 0xFFFF, self.one
-            one['looks'] += 1
-            bare = lines - held
-            place = '%s to %s' % (who or 'its start', self.who())
-            one['bare'][place] = max(one['bare'].get(place, 0), round(bare))
             if not self.wild:
+                one['looks'] += 1
+                place = '%s to %s' % (who or 'its start', self.who())
+                one['bare'][place] = max(one['bare'].get(place, 0), round(lines - held))
                 one['longest'] = max(one['longest'], (round(lines), place))
                 if lines > LINES:
                     one['lost'][place] += 1
@@ -454,7 +454,7 @@ LINES = 312                             # of a frame
 
 def built(patch):
     """What a build has on, for the check's words"""
-    kind = {'Moved': 'painted, movement', 'Painted': 'painted'}.get(type(patch).__name__, 'plain')
+    kind = {'Moved': 'painted, movement', 'Painted': 'painted'}.get(type(patch).__name__, 'plain, outlines' if patch.lined else 'plain')
     return kind + ', tunes' if patch.music else kind
 
 
@@ -472,26 +472,28 @@ def together(into, new):
 
 # the plain build since 1.0: many figures in one update and the interrupt while their sprites are written (354 lines: frames are lost), and the stretch right
 # before it (205 lines, 315 with the longest interrupt in it: none was lost yet). That update is at most a frame late; the next version of the hooks looks there
-# too. Counted and told: no other place, and not more lines without the interrupts' than BARE
-KNOWN = 'plain', (('its start', 'h_show+48'), ('h_show+48', 'h_show+62'))
-BARE = 250
+# too. Counted and told: no other place, and not more lines without the interrupts' than these (measured over the recording: 245; with the outlines of a paint file,
+# which nxc's package has not, 289)
+KNOWN = {'plain': 250, 'plain, tunes': 250, 'plain, outlines': 295}
+PLACES = ('its start', 'h_show+48'), ('h_show+48', 'h_show+62')
 
 
 def known(name, place, bare=0):
-    """A stretch (its two looks as Looks tells them, its lines without the interrupts') is one of KNOWN"""
-    return name.split(',')[0] == KNOWN[0] and bare <= BARE and tuple(w.split('(')[-1].rstrip(')') for w in place.split(' to ')) in KNOWN[1]
+    """A stretch (its two looks as Looks tells them, its lines without the interrupts') is one of PLACES, and not longer than KNOWN"""
+    return bare <= KNOWN.get(name, -1) and tuple(w.split('(')[-1].rstrip(')') for w in place.split(' to ')) in PLACES
 
 
 def looked(seen, say, want=()):
     """-> True: the clock was looked at often enough, in every build. want: the builds that have to be among them"""
     bad, most = [], max([x['held'] for x in seen.values()] or [0])
+    seen = {name: x for name, x in seen.items() if x['looks']}
     for name in want:
         if name not in seen:
             say('Clock     : %s, FAILED: this build was never run' % name)
             bad.append(name)
     for name, x in sorted(seen.items()):
         held = max(x['held'], next((y['held'] for k, y in seen.items() if k == name + ', tunes'), 0))          # the same hooks with the tunes on
-        place = max(x['bare'], key=lambda k: (not known(name, k, x['bare'][k]), x['bare'][k]))                                # the longest that is not a known one
+        place = max(x['bare'], key=lambda k: (not known(name, k, x['bare'][k]), x['bare'][k]))          # the longest that is not a known one
         wrong = any(not known(name, k, x['bare'][k]) for k in x['lost']) or x['bare'][place] + held > LINES and not known(name, place, x['bare'][place])
         say('Clock     : %s, %s: %d looks, the longest stretch %d lines (%s); without the interrupts %d (%s), with the longest of them (%d) %d of %d' % (
             name, 'FAILED' if wrong else 'OK', x['looks'], *x['longest'], x['bare'][place], place, held, x['bare'][place] + held, LINES))

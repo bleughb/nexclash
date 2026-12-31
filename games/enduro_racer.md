@@ -57,7 +57,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Player figure: not told: ten pictures at 0x9127, drawn by 0x9FBE.
 - Figure outline: none by default: the lines of the pictures are the figure's own. "Figure outlines" (NexClash's own build option, off) gives every kind a black one, as a paint file with `outline` 3 does.
 - Painting (docs/COLOURS.md, the "figures" section): `player`, `rider`, `vehicle`, `dust`, each with a colour for its body (the picture's own dots, 1), its inside (2) and its outline (3). The pictures are
-  made in play, so one picture of a kind cannot be painted by itself. Nothing is painted yet.
+  made in play, so one picture of a kind cannot be painted by itself.
 - The painting block (asm/enduro_racer_paint.asm, 825 bytes at 0x3680, the empty end of the hooks' page) is put in by a paint file and turns five calls of the hooks over to itself: a build without
   paint has none of it and is the same bytes as before. A dot of a picture always lies inside its filled shape, so a dot outside it is free to mean the outline: no third plane, and what covers the figure
   covers its outline too. The figure's box grows by a byte or a row only where the outline needs it.
@@ -92,7 +92,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   picture's rows; in a hook, where the game's pages may be away, it goes on with what it had.
 - 1.4: the tune is in front (the owner could hardly hear it in 1.3 for the engine). The second AY is made mono, so both voices of the race come from both sides: RMS 2033, before 1062 left and 877 right.
   The engine steps back: the beeper has one level only, so its loop runs on with its time and without its sound, and its note, the one the game has for a 128K, is made on the third AY: 655, before 1797. The crashes
-  and the touches stay the beeper's. The third AY is not the way to a louder tune: two chips with the same registers can be in opposite phase and take each other away.
+  and the touches stay the beeper's. A second chip with the same registers does not make a tune louder: it can be in opposite phase.
 - The game's own two tunes ("AY sound") play with their channels at volume 0.
 - In the pause, and with G or H down, the second AY is silent and the tune stands: the menu in play knows only the first. A key of these that the player has chosen as a control does not stop it.
 - A frame takes 1,200 T of 3.5 MHz, 1.7 % of the time; a hook takes it out of its waiting, else it goes to the debt. The race with it: plain +0.45 %, painted +1.6 % (without it +0.15 % and +1.2 %).
@@ -107,41 +107,36 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   others at the original's moment, everything behind the steering is put back from a copy and done again. After every update the memory, the registers and the sound chip's values are the original's.
 - Not in between, with how it is known: a crash and getting up (0x916E), the noise of one (0x6462), a new stage (0x5E23), the count to the start (0x5E24), a thing without a partner in the picture before: a rider by the
   place of their record and its count of owners, scenery by its place in the stage's list and the way the road has gone. What goes comes off with the game's picture, what is new comes with it.
-- In a touch the beeper makes a noise with the processor, and nothing can be drawn: the update with the touch keeps the original's gap, the one after it is smooth again.
-- A picture that would come too late is left out. Never the game's own.
+- In a touch the beeper makes a noise with the processor, and nothing can be drawn: that update keeps the original's gap. A picture that would come too late is left out, never the game's own.
 - Sizes: with 2 MB each thing has one series of sizes about 7 % apart, made when the patch starts from the pack's largest pictures (13 series, 271 pictures, pages 96 to 150); with 1 MB the pack's own sizes, 10 to 20 %
   apart, so things grow in larger steps there. If one of the series cannot be read the line works with the pack's own.
 - The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
 - The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times, and is waited less. The
   same holds for the tunes' player and for the way in and out of the interrupt (126 T, measured): with the player counted into the step the race with the tunes was about 1.9 % slower than without them.
-- Pace in OverSpec, 1.5 with painting, tunes and movement on, against 1.0 from the same recorded places: 430 equal updates of the five stages (69 s), -0.53, +0.63, -0.17, -0.18 and +0.00 %, together -0.09 %. The runs are
-  counted in whole frames, so a stage's own number is good to about half a per cent.
-- Different pictures a second there, driving, the updates with a noise or a crash left out: stages 1 to 5 23.6, 23.3, 23.4, 23.5 and 23.9; with them 21.5, 19.9, 21.8, 22.9 and 21.7. Of the gaps between two pictures 88 to 89 % are
-  two frames, 11 % three, less than half a per cent four.
+- Pace in OverSpec, 1.5 with painting, tunes and movement on, against 1.0 from the same recorded places: 430 equal updates of the five stages (69 s), -0.53, +0.63, -0.17, -0.18 and +0.00 %, together -0.09 %.
+- Different pictures a second there, driving, the updates with a noise or a crash left out: stages 1 to 5 23.6, 23.3, 23.4, 23.5 and 23.9; with them 19.9 to 22.9. Of the gaps
+  88 to 89 % are two frames, 11 % three, less than half a per cent four.
 - A rider is the same one from the picture before if they are 16 nearer to 8 farther than expected: with 17 a rider passed at 9 or 10 an update had no pictures in between (25 updates of the recording).
 - The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
-  and the four places with it, go on alike). The build leaves the value of the update before. The check allows this one difference there only, registers A' and F' only, and counts it.
+  and the four places with it, go on alike). The build leaves the value of the update before. The check allows and counts this one difference, there only.
 
 ## The panel's digits and the pictures (1.6)
-- With "Enhanced movement" the panel's digits that belong to a picture are made in the interrupt that shows it. The game goes over to its own speed when G and H go down for the menu; if TIME changes in that very update, the game
-  prints its digit at once, while the smooth picture before still waits. In 1.4 and 1.5 an interrupt in those 1.4 to 2.8 ms made the picture's digits in the middle of the game's, through the same port for the sprites' patterns: a few
-  dots in the wrong place at the panel's upper edge, or half an old digit, until that digit was made again. Found by the comparison at one place of 2,618, with the menu's keys.
+- With "Enhanced movement" the panel's digits that belong to a picture are made in the interrupt that shows it. With G and H down for the menu the game goes over to its own speed; if TIME changes in that very update, it
+  prints its digit while the smooth picture before still waits. In 1.4 and 1.5 an interrupt in those 1.4 to 2.8 ms made the picture's digits in the middle of the game's, through the same port for the sprites' patterns: a few dots in the
+  wrong place, or half an old digit, until that digit was made again. Found by the comparison at one place of 2,618.
 - 1.6: such a digit is finished first and the picture's come right behind it, less than a frame later.
-- The check does the update in question with the beam at one line after the other until an interrupt falls into a digit, at a change of one digit and of two, with a noise, at a new stage, in a fall and with a fall up to two updates
-  behind it, and compares the panel's dots with the digits after each one that is made.
+- The check does such updates with the beam at one line after the other until an interrupt falls into a digit (one digit, two, a noise, a new stage, a fall) and compares the panel's dots after each digit.
 
 ## The hooks' clock (1.5)
-- asm/lib/hlib_pace.asm reads the screen's line, which starts again every frame: of more than 312 lines between two looks a frame is lost, and the update gets up to 20 ms longer. An interrupt with the tunes holds up to 159 lines, so
-  the hooks may work for 153 lines at most without a look.
-- Until 1.4 some stretches were longer. With painting, tunes and movement, the whole recording in runs of 8 updates: 62 frames lost in 2,618 updates, 56 of them in the first update of a run, which is made at the game's own speed as at a
-  start. 60 lay from the end of the picture over the copy to the wait. With painting and tunes, without movement: 8 in 1,320 updates, all in the ground with its marks.
-- 1.5 looks more often: between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, while a page is unpacked and a box is drawn. The same updates again: none lost.
+- asm/lib/hlib_pace.asm reads the screen's line, which starts again every frame: of more than 312 lines between two looks a frame is lost, and the update gets up to 20 ms longer. An interrupt with movement holds up to 168 lines, so
+  the hooks may work 144 there without a look.
+- Until 1.4 some stretches were longer. With painting, tunes and movement, the whole recording in runs of 8 updates: 62 frames lost in 2,618 updates, 56 of them in the first update of a run, which is a start. With painting and tunes: 8 in 1,320.
+- 1.5 looks more often: between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, in an unpacking and in a box.
 - 1.6, every update of the recording once in each painted build: none lost. The longest stretch is 238 lines with painting, 244 with the tunes, 246 with movement, 249 with both.
-- The check has a rule for it (`Looks` in nexclash/enduro_racer.py): every stretch between two looks, in every build and every simulated run. A stretch of more than 312 lines is a fault, and so is the longest without interrupts and the
-  longest interrupt together, as where the interrupt falls is chance.
+- The check has a rule for it (`Looks` in nexclash/enduro_racer.py): every stretch between two looks, in every build and every simulated run. More than 312 lines is a fault, and so are the longest without interrupts and the
+  longest interrupt together, as where an interrupt falls is chance.
 - Known and left as it is: in the plain build, since 1.0, writing the figures' sprites can take 245 lines without a look; with an interrupt in it that is more than a frame. Over the whole recording it loses 3 frames in 2,628 updates (the
-  same with "Enhanced colours"), so one update of 120 to 175 ms in about 900 comes up to 20 ms late; the plain race as a whole takes 0.16 % longer than the original's. The stretch right before it is 205 lines, with the longest interrupt
-  (110) 3 more than a frame; nothing was lost there yet. The check counts these two and names them, up to 250 lines; any other is a fault. The cure is one look more in that routine.
+  same with "Enhanced colours"): about one update in 900 comes up to 20 ms late, the whole race takes 0.16 % longer. The stretch right before it is 205 lines, 315 with the longest interrupt; nothing was lost there yet. The check counts these two and names them, up to 250 lines (295 with a paint file's outlines, measured 289); any other is a fault. The cure is one look more in that routine.
 
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
@@ -149,7 +144,7 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Sound: as on a 48K, the beeper alone. The game sets the AY chip's volumes with the beeper too (0x6432, 0xA15D, 0xACD6) and leaves channel C on one note: nothing to hear on a 48K, a steady
   whistle on a Next. Those volumes are 0. "AY sound" gives them back and sets 0x7C2F to 0: tunes, engine and crashes by the AY chip, as on a 128K, without the beeper's timed loop: a fifth more pictures a second, the original's
   own difference between the two machines.
-- Later, not built: the hooks wait 75,000 T (median) of 3.5 MHz an update, so a somewhat faster and more even pace ("Enhanced speed") is within reach; the arcade's colours for the riders and painted scenery.
+- Later, not built: "Enhanced speed" (the plain hooks wait 75,000 T of 3.5 MHz an update, median), and "Enhanced movement" without the painting.
 
 ## Pacing measurement
 - Pace pass: 0xA951
@@ -202,19 +197,18 @@ Build: the patch from the NexClash menu.
 - [local: at the first listening; cost 2 stamped runs; the game leaves an AY channel on one note in its beeper mode, which a 48K cannot sound] failed: "the same values to the same ports" was taken for
   right sound, and the first cure missed the third place that sets a volume, the end of a crash. Record each sound source by itself, in play with every effect, before the long run.
 
-- [local: after 1.4 was packed; found by the check's own time rule at one of 312 states] failed: "at least one look at the clock a frame" was kept by reading the source. Measure the longest stretch in every run and add the longest interrupt.
-- [local: after 1.5 was handed over; found at one of 2,618 places, by keys at a chance moment] failed: the interrupt and the main program both wrote sprites' patterns, through a port whose place cannot be read back. Give such a port one
+- [local: at the check after 1.4; cost one version; a frame was lost at one of 312 states, found by the check's own time rule] failed: "at least one look at the clock a frame" was kept by reading the source. Measure the longest stretch in every run and add the longest interrupt.
+- [local: at the last check of 1.5; cost one version; one of 2,618 places, by keys at a chance moment] failed: the interrupt and the main program both wrote sprites' patterns, through a port whose place cannot be read back. Give such a port one
   owner at a time, and make the moment on purpose in the check: chance alone needs hundreds of runs to meet it.
-- [local: at the same time] failed: a planted fault was tried at one place, and a change of the build's timing moved the place away: missed, though it made a step 38 ms too long. Try each at several places, and give it a rule of its own.
+- [local: at the planted faults of 1.5; cost 1 run; this game's only place for that fault had moved] failed: a planted fault was tried at one place, and a change of the build's timing moved the place away: missed, though it made a step 38 ms too long. Try each at several places, and give it a rule of its own.
 
 ## Friction
-- reuse: the simulator with writable low memory was in sk.py and bankednext.py. For the painted build a model of Layer 2, the sprites, the DMA and the Copper was written here.
-- retries: counted runs were lost. The first readings of the steering were judged by the first of two readings only, and the numbers from them were wrong. One whole comparison was started as `python -m nexclash.enduro_racer`, which loads
-  the module twice: two sets of workers ran at once and the movement part stopped. The check refuses that now. Another ended early at a fall, by a fault of the check.
-- environment: a run of all parts takes over half an hour with three workers, and OverSpec's measurements want the machine to themselves, so the two had to wait for each other.
-- hand-rolled: scripts for one question each (the pace by recorded places, pictures a second, how long from a key to the first changed picture, lost frames by update). The clock's rule and the search for the moment of a digit went into the
-  check; the others were not kept.
-- scratch: the probes are dropped; the packages 1.1 to 1.5 stay with the owner's files.
+- reuse: [local: the simulator with writable low memory came from sk.py and bankednext.py; the model of Layer 2, the sprites, the DMA and the Copper is this game's own]
+- retries: [local: at the checks of 1.4 to 1.6; cost several counted runs; the steering was first judged by one of its two readings, one check ended early at a fall] and [repair: a check started as a script should
+  refuse a module that is loaded twice] one whole comparison stopped by that; this game's check refuses it now
+- environment: [local: all parts take over two hours with three workers, and OverSpec's measurements want the machine to themselves]
+- hand-rolled: [local: scripts for one question each, as the pace by recorded places and the time from a key to its picture; the clock's rule went into the check]
+- scratch: [none: the probes are dropped, the packages stay with the owner's files]
 
 ## Technique use
 - patch.scratch-redirect: used
@@ -229,5 +223,5 @@ Build: the patch from the NexClash menu.
 - 2026-12-29: painting support; the builds without paint are the same bytes.
 - 2026-12-30: painted scenery (1.1), the painted pages (1.2), Atari ST music (1.3), Enhanced movement (1.4).
 - 2026-12-30, 1.4: when a fall is over the view stays as it was, as in the original; 1.1 to 1.3 showed an empty landscape there for about 0.2 s.
-- 2026-12-30, 1.5: no frame lost by the hooks' clock any more (above). Nothing else of the race is changed. Played on a real Next (KS3): good.
-- 2026-12-31, 1.6: the panel's digits and the pictures (above). Only the hooks of "Enhanced movement" are changed.
+- 2026-12-30, 1.5: no frame lost by the hooks' clock any more (above). Played on a real Next (KS3): good.
+- 2026-12-31, 1.6: the panel's digits and the pictures (above); only "Enhanced movement" is changed.
