@@ -37,7 +37,6 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Battlecar Marauder (1988)(Hewson Consultants)(128K) | not yet | Beta | Dec 2026 |
 | Batty (128K) | not yet | Beta | Dec 2026 |
 | Beyond the Ice Palace (1988)(Elite Systems)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29.nxc) | Bronze | Nov 2026 |
-| Black Raven (128K) | not yet | Beta | Dec 2026 |
 | Bobby Bearing (1986)(Edge, The) | not yet | Beta | Dec 2026 |
 | Bomb Jack (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bomb%20Jack%20%281986%29%28Elite%20Systems%29/Bomb%20Jack%20%281986%29%28Elite%20Systems%29.nxc) | Bronze | Nov 2026 |
 | Booty (1984)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Booty%20%281984%29%28Firebird%29/Booty%20%281984%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
@@ -294,7 +293,6 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Thanatos (128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | The Legend of Avalon (48K) | not yet | Beta | Dec 2026 |
-| The Untouchables (128K) | not yet | Beta | Dec 2026 |
 | The Way of the Exploding Fist (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
