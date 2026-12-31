@@ -44,6 +44,26 @@ Owner: "Thor looks like a devil and only half red"; the Knight wears armour, so 
 - Set size: SET2 has no limit of its own; a bank's chunk is at most 18,432 bytes. The 24,576-byte figure is the site table (SITE_TABLE_MAX), not sets.
 - Gimbal (69) and the Banshee (72) are never plotted on any recording (the Banshee is in no room at the start, Gimbal not on screen in room 48): their colours are checked by the model and the hook code (outline census with the map, layer equal to the model), not in replay.
 
+## 1.5: the adverts (2026-12-31)
+Reading the advert (object 43) copies two whole pictures from bank 1 to the screen (0x7FE4, 0x7FEF: CALL 0x6A78 with 0x6A97 / 0x6AA3).
+No hook ran there, so the Knight and the room's figures stayed on top. Site 0x7FE6 (LD HL,0x6A97) CALLs e_ad: all figure
+sprites go; the room build after the adverts sets them again. JNext, same keys: both pictures, the text window and the room
+after them as the original, default and Enhanced. No recording reads the advert: advert_case runs the site from a state with
+figures shown, and the build of 1.4 fails it.
+
+## SD save
+From 1.5, the two sprite builds; the plain build keeps the tape.
+- New feature: saved games go to the SD card (SPELLBND.TAP)
+- The game calls the ROM's routines: 0x68BE CALL 0x04C2 and, SP at 0x5800, 0x68C9 CALL 0x0556: one block without a header, flag 0xFF,
+  0x5B00-0xB7FF: the whole program with our sites in it. Its prompts stay.
+- e_sv puts the game's own bytes back at all 43 places the build changes (table in page 27, written by the build), calls the save, puts the hooks back;
+  e_ld puts them in after a load. So a saved game is the original's own, and one from any version, card or tape, runs in this build.
+- Proof: save_case on the card's model, IM 1 and 2, in every build; planted: the hooks saved with the game, the hooks not put back.
+  sdengine.proof cannot run here: it changes every saved byte before the load, and the block holds the load routine.
+- Under NextZXOS (OverSpec, 2026-12-31): SAVE THE GAME made SPELLBND.TAP, 23,812 bytes, the game's own bytes at all 43 places; the Knight walked
+  right, LOAD AN OLD GAME: he stands where he was saved and walks on as sprites. The window opens by reading an object of another room; for this run
+  a copy with one byte changed (0x7F85 0x25 -> 0x2B) opened it from the advert. Not yet on a board.
+
 ## Open
 Hardware, CSpect. Speed on a board. Puzzles, spells that succeed, the ending, characters taking orders: not played. Two plots of an arriving character use the pool twice (duplicates, harmless, pool not filled on any recording).
 
@@ -77,6 +97,8 @@ Hardware, CSpect. Speed on a board. Puzzles, spells that succeed, the ending, ch
   (11-13 ms; none needs under 6.8 ms). Skipping the game's frame HALT after a miss: the owner's call, not done.
 
 ## Lessons
+- [local: a game whose saved block holds its own load routine] sdengine.proof scrambles the routine it then calls: write the case on sdengine.Card and leave that routine's bytes alone
+- [kb lesson.whole-screen-pictures-need-a-site] failed (demonstrated): the two adverts of object 43 kept our figures from 1.0 on; found by reading every copy to the screen, not by a recording
 - [card optimise.pattern-cache §Failure lookup] One cache entry per image, keyed with the colour: a colour animation
   re-converts the image every 4 frames (Spellbound's Knight, JNext seed 2, frames 1214-1230); there the miss cost sets
   the pace, not the hit rate. Observed (hook log).
@@ -101,6 +123,9 @@ Hardware, CSpect. Speed on a board. Puzzles, spells that succeed, the ending, ch
 - [kb lesson.xor-overlay-needs-no-state: an XOR plot needs no state] Follow every call with the sprite: an erase names the place it is already.
 - [local: read the sister engine's options again] Knight Tyme's option is off by default, Spellbound's on; the same flag.
 - [local: negatives by colour] "Characters paint" went undetected where the character's colour equals the room's; a recording with another colour detects it.
+
+## Lesson use
+- [none: 1.5 is a repair of two adverts and the shared SD save module; docs/SDSAVE.md was followed]
 
 ## Technique use
 - optimise.pattern-cache: corrected: a colour-keyed, one-entry-per-image cache misses through colour animations (2026-11-07).

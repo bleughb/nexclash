@@ -232,12 +232,14 @@ setup:  nextreg 0x57,22             ; bank 11 lower page at 0xE000
         otir
         dec d
         jr nz,.u
-        nextreg 0x57,21
         nextreg 0x43,0x20           ; sprite palette 0, auto-increment
-        nextreg 0x40,1
-        nextreg 0x41,0xB4           ; offset 0 index 1: yellow (attr 6)
-        nextreg 0x40,17
-        nextreg 0x41,0x16           ; offset 1 index 1: cyan (attr 5)
+        nextreg 0x40,0
+        ld b,32                     ; the 16 colours behind the patterns, for offset 0 and again for offset 1
+.p:     ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz .p
+        nextreg 0x57,21
         nextreg 0x4B,0
         xor a
 .h:     nextreg 0x34,a

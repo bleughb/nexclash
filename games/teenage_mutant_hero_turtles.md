@@ -100,6 +100,7 @@ The figures are written into the view buffer and its colour cells alone; the nex
 - [local: at engine verify; cost 2 runs; checking colours against the screen's colour cells] failed: the game colours by character row, so that only holds for a figure on an aligned line.
 - [local: at engine unit cases; cost 3 runs; paging patterns at slot 1 under the entry stubs] failed: the stubs stand in slot 1, so the ROM must be back there before the hook returns.
 - [local: at the speed test; cost 1 run; comparing only SP at a drawer's exit, its registers taken as dead] failed: the object loop keeps its place in IX over the draw; with IX lost it walked ROM bytes (22 entries a pass for 8), 0.949 in the emulator, the simulator blind to it. Compare the index registers at the exit of every replaced routine.
+- [local: patterns with boxes, fills and per-cell colours] worked: steps written by hand took 25 s to build and solved all 72; the finder ran 33 minutes and left 45 unsolved.
 
 ## Friction
 - reuse: [none: the earlier sprite engines gave the shapes used]
@@ -121,3 +122,4 @@ The figures are written into the view buffer and its colour cells alone; the nex
 - 2026-12-29 the whole verify failed at 12 views copied twice (frames 46564-46611): the checker now feeds the second copy the view the build holds; the fault "figures left in the view" now takes out the restore itself.
 - 2026-12-29 repair: every hook leaves R and the registers as the original; seven planted "R off by one" faults; the drawers run the original's code and the view is restored before the copy (the divergence check found F differing).
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.1: patterns made at start-up by the steps in `start_steps` (2.4 s at 28 MHz), byte for byte; no picture carried.

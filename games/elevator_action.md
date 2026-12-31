@@ -141,6 +141,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: the figure stood a row too low on the rope only] worked: the buffer is moved after the drawing there; the notes must move with it.
 - [kb lesson.cut-sprites-under-a-message] failed: the game clears just the agent's cells when he gets into the car; his outline, a pixel outside them, stayed for 290 frames with no new picture coming. The verifier compared pictures, not frames; a look at every cleared rectangle, for sprite pixels within two pixels of it, shows it
 - [local: time taken with a frame of 48K length] failed: the simulator's own frame length must be set for a 128K game, else the waits come out too long.
+- [local: this game's masks clear a surround round the figure] worked: the start-up recipe takes it off layer by layer.
 
 ## Friction
 - reuse: [none: toolkit commands only]
@@ -162,3 +163,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B1 (hooks, engine, forced scenes).
 - 2026-12-24 stage B2 (verifier with real deaths and still frames, look, B2 passed): survey skipped: survey done at stage 0, kept in the run folder.
 - 2026-12-26 1.1: the agent blue as in the original (owner: "not every game should have a white character"), outline and inside in the walls' colour.
+- 2026-12-31 1.2: sprite pictures made at start-up from the player's own copy; look unchanged.
