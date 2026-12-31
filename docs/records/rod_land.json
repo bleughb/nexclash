@@ -21,20 +21,31 @@
   ]
  },
  "modules": [
-  "rod_land"
+  "rod_land",
+  "rod_land_painted",
+  "rod_land_painted_check"
  ],
  "own_modules": [
-  "rod_land"
+  "rod_land",
+  "rod_land_painted",
+  "rod_land_painted_check"
  ],
  "data": [
+  "asm/rod_land_boss.asm",
   "asm/rod_land_hooks.asm",
+  "asm/rod_land_pack.asm",
+  "asm/rod_land_paint.asm",
+  "asm/rod_land_painted.asm",
+  "asm/rod_land_shared.asm",
   "docs/profiles/rod_land.json",
   "docs/sites/rod_land.json"
  ],
  "shared_data": [
+  "asm/lib/dzx0.inc",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
