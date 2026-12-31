@@ -308,6 +308,7 @@ class Wanted:
         self.ink, self.inked = [[0] * 192 for _ in range(4)], None
         self.layer, self.page = [0] * 192, 'opening'
         self.marks, self.heads, self.step, self.text = {}, ['quiet', 'quiet'], 0, False
+        self.score = set()                          # the score line's cells printed since the check began
         self.memo = {}
 
     def restore(self, m):
@@ -393,14 +394,17 @@ NAMES = {PLOT: 'plotter', COPY: 'copier', LINE: 'line cleared', SHORT: 'line cle
 class Machines:
     """The original's code and the build's at a hook, from one state"""
 
+    END, NAMES, NEXT = END, NAMES, Next
+
     def __init__(self, patch, card=None, rom=None):
         from .sk import rw_simulator
         self.patch, sim = patch, rw_simulator()
         self.o, self.b = sim(bytearray(65536), {}), sim(bytearray(65536), {})
         self.o.set_tracer(self)
-        self.nx = Next(self.b, patch.extra_banks, card)
+        self.nx = self.NEXT(self.b, patch.extra_banks, card)
         self.new = {a + k: v for a, _old, new in patch.sites for k, v in enumerate(new)}
         self.sites = {a: len(new) for a, _old, new in patch.sites}
+        self.events = set(self.sites)               # where both are run
         self.screen, self.buffer = None, None       # the build's own; the buffer only where it is not the original's
         self.dead, self.t = collections.Counter(), collections.Counter()
 
@@ -445,8 +449,34 @@ class Machines:
         elif self.buffer is not None and BUF <= a < BUF + BUFSIZE:
             self.buffer[a - BUF] = v
 
+    def run_original(self, pc, end, want):
+        """From pc to end (want: SP there). -> did it get there?"""
+        ro, om, ops, n = self.o.registers, self.o.memory, self.o.opcodes, 0
+        while True:
+            ops[om[ro[PC]]]()
+            n += 1
+            if ro[PC] == end and (want is None or ro[SP] == want):
+                return True
+            if n > 400000:                          # not-address: instructions at most
+                return False
+
+    def run_build(self, pc, end, stop):
+        rb, m, ops, n = self.b.registers, self.b.memory, self.b.opcodes, 0
+        while True:
+            ops[m[rb[PC]]]()
+            n += 1
+            if rb[PC] == end and rb[SP] == stop:
+                return True
+            if n > 3000000:                         # not-address: instructions at most
+                return False
+
+    def told(self, pc, t):
+        """The original's time for it; t: what its code has just taken"""
+        return COPY_T if pc == COPY else t
+
     def hook(self, pc, mem, R0, speed=0):
         """-> (faults, T at 3.5 MHz the build took more, the original's memory behind it)"""
+        END, NAMES = self.END, self.NAMES
         o, b, nx, f = self.o, self.b, self.nx, []
         sp = R0[SP]
         end = word(mem, sp) if END[pc] == RET else pc + END[pc]
@@ -463,26 +493,14 @@ class Machines:
             t = r[T]
             r[:len(R0)] = R0
             r[T] = t
-        to, ops = ro[T], o.opcodes
-        want, om = (sp + 2) & 0xFFFF if END[pc] == RET else None, o.memory
-        n = 0
-        while True:
-            ops[om[ro[PC]]]()
-            n += 1
-            if ro[PC] == end and (want is None or ro[SP] == want):
-                break
-            if n > 400000:                          # not-address: instructions at most
-                return ['the original does not come back'], 0, om
+        to, om = ro[T], o.memory
+        if not self.run_original(pc, end, (sp + 2) & 0xFFFF if END[pc] == RET else None):
+            return ['the original does not come back'], 0, om
         nx.t_last = rb[T]
         nx.set_speed(speed)
-        t0, stop, ops, n = nx.now(), ro[SP], b.opcodes, 0
-        while True:
-            ops[m[rb[PC]]]()
-            n += 1
-            if rb[PC] == end and rb[SP] == stop:
-                break
-            if n > 3000000:                         # not-address: instructions at most
-                return ['the build does not come back'], 0, om
+        t0, stop = nx.now(), ro[SP]
+        if not self.run_build(pc, end, stop):
+            return ['the build does not come back'], 0, om
         t = nx.now() - t0
         if nx.nr[7] & 3 != speed:
             f.append('the speed is not given back')
@@ -517,7 +535,7 @@ class Machines:
         m[SCRATCH:SCRATCH + 3] = om[SCRATCH:SCRATCH + 3]
         if m[SCREEN:] != om[SCREEN:]:
             f.append('memory: %s' % ' '.join('%04X' % a for a in range(SCREEN, 65536) if m[a] != om[a])[:50])
-        told = COPY_T if pc == COPY else (ro[T] - to)
+        told = self.told(pc, ro[T] - to)
         self.t[NAMES[pc]] += int(t - told / (1, 2, 4, 8)[speed])
         return f, t - told / (1, 2, 4, 8)[speed], om
 
@@ -561,13 +579,14 @@ LOOPS = 12                                          # not-address: pictures, abo
 
 class Check:
     """The hooks interface of simrun: play_rzx, free_run"""
+    MACHINES = Machines
 
     def __init__(self, patch, snap, folder=None, card=None, most=1, speed=0, begin=0):
         self.patch, self.c, self.ex, self.most, self.speed = patch, collections.Counter(), [], most, speed
         ram = bytearray(bytes(SCREEN) + bytes(snap.banks[5]) + bytes(snap.banks[2]) + bytes(snap.banks[0]))
         for a, old, _new in patch.sites:            # the original's
             ram[a:a + len(old)] = old
-        self.two = Machines(patch, card)
+        self.two = self.MACHINES(patch, card)
         paint = Paintings(folder, lambda a: ram[a]) if patch.figures else None
         self.w = Wanted(paint, None, [(v << 1) | int(v & 3 != 0) for v in (0xFC, 0xE3, 0x1F, 0xFF)])       # not-address: the clash fix's colours
         self.scenes, self.ram = None, ram
@@ -575,7 +594,7 @@ class Check:
         self.l2 = self.lines = None
         self.write_filter = set(range(SCREEN, SCREEN_END)) | (set() if patch.figures else set(range(BUF, BUF + BUFSIZE)))
         self.inside = {a + k for a, _o, new in patch.sites for k in range(1, len(new))}
-        self.watch = WATCH | set(self.two.sites) | self.inside
+        self.watch = WATCH | self.two.events | self.inside
         self.started = self.two.start(snap)
         for q in self.started:
             self.fail('start: ' + q)
@@ -637,14 +656,14 @@ class Check:
             return self.fail('a jump into a patched instruction', '%04X' % pc)
         if pc in (FADE_IN, FADE_OUT) and self.patch.painted and pair(R, (H, L)) == (STEP_UP if pc == FADE_IN else STEP_DOWN):
             self.page_look()
-        if pc in self.two.sites:
+        if pc in self.two.events:
             self.event(pc, m, R)
         self.wanted(pc, m, R)
         if pc in LOOKS:
             self.pending = pc
 
     def event(self, pc, m, R):
-        c = self.c
+        c, END, NAMES = self.c, self.two.END, self.two.NAMES
         c['hook: ' + NAMES[pc]] += 1
         mem = bytes(m)
         faults, more, _om = self.two.hook(pc, mem, list(R), self.speed)
@@ -674,6 +693,8 @@ class Check:
             if a < SCREEN + 0x800:                  # not-address: the top third
                 if a & 0xFF in MARKS:
                     w.marks[a & 31] = R[A]
+                if a & 0xE0 == 0xA0:                # not-address: the score line's cell row
+                    w.score.add(a & 31)
             else:
                 w.text = True
         elif pc in (LINE, SHORT):
@@ -832,6 +853,8 @@ class Check:
         for col in SCORE:
             glyph = bytes(m[SCREEN + (y << 8) + 5 * 32 + col] for y in range(8))
             ch = self.scenes.glyph.get(glyph)
+            if self.begin and col not in w.score:       # a part of the recording: printed before it, and not yet again
+                continue
             if ch is not None and 0x30 <= ch < 0x3A:
                 put(look.letters[ch - 0x30], 5, col)
                 self.c['digits compared'] += 1

@@ -21,6 +21,7 @@ import collections
 import copy
 import os
 
+from . import barbarian_music as bm
 from . import barbarian_painted as bp
 from . import hwaddr, runchecks, sitetable
 from .detectors import is_barbarian_the_ultimate_warrior      # noqa: F401  (the registry's detector)
@@ -42,7 +43,8 @@ V_N, V_SHOWN, V_ENTRY = 0x3D27, 0x3D28, 0x3D21
 RESTORE = 0x3E00
 REGBLOCK = 0x3F00
 FIGCODE = 0x0400            # not-address: in the page of slot 0: "Enhanced colours" (asm: shared)
-F_FIG, F_PNT = 0x3DFD, 0x3DFE       # the flags of the menu's lines in the slot-1 page
+F_FIG, F_PNT, F_MUS = 0x3DFD, 0x3DFE, 0x3DFF       # the flags of the menu's lines in the slot-1 page
+MUSIC_BANK = 11             # "Atari ST music": the player and the tunes (asm: shared: MUSPG)
 Y_WAYS = 0x3400             # and "Painted scenery"'s ways in (asm: shared: Y_WIPE)
 PLANE0, PLANE1, PSIZE = 0x2000, 0x2C00, 0xC00
 NOWNER = 70                 # not-address: 5 tile rows x 14 tile columns
@@ -121,7 +123,7 @@ class PlainPatch(_PagePatch):
 
 class Patch(_PagePatch):
     """The clash fix; figures: the painted ones (barbarian_painted.Figures), "Enhanced colours"; painted: "Painted scenery", which goes with them;
-    pack_path: a test build's, for a loader that does not write it; room: banks of the lines that are off, listed empty: a line cannot add banks"""
+    pack_path: a test build's, for a loader that does not write it; music: "Atari ST music" (barbarian_music.Music); room: banks of the lines that are off, listed empty: a line cannot add banks"""
     name = 'Barbarian figures -> hardware sprites (slot-1 page, two-plane scratch redirect)'
 
     def apply(self, snap):
@@ -137,8 +139,8 @@ class Patch(_PagePatch):
             self.more[bp.PACK_BANK] = bytes(self.reader) + self.paint
         super().apply(snap)
 
-    def __init__(self, prof=None, figures=None, painted=False, pack_path=None, room=()):
-        self.prof, self.figures, self.painted = prof or load_profile(), figures, painted
+    def __init__(self, prof=None, figures=None, painted=False, pack_path=None, room=(), music=None):
+        self.prof, self.figures, self.painted, self.music = prof or load_profile(), figures, painted, music
         if painted and not figures:
             raise ValueError('the painted scenery goes with the painted figures')
         h = self.prof['hooks']
@@ -187,6 +189,27 @@ class Patch(_PagePatch):
                 ('local.text.print', 0xC3, 'y_text'), ('local.clear.cells', 0xCD, 'y_cells'), ('local.clear.cells22', 0xCD, 'y_cells'),
                 ('local.fade.in', 0xC3, 'y_in'), ('local.fade.out', 0xCD, 'y_out'), ('local.windows', 0xC3, 'y_windows'),
                 ('local.serpent.picture', 0xC3, 'y_serpent'))]
+        if music:                   # bytes and sites of its own only: it goes with every other line
+            g = self.prof['music_hooks']
+            z = self.music_syms = {k: int(v, 16) for k, v in g['syms'].items()}
+            page, low = bytearray(self.page), bytearray(self.low)
+            for at, part in (('Z_WAYS', 'zways'), ('Z_MORE', 'zmore'), ('Z_LAST', 'zlast')):
+                b, o = bytes.fromhex(g[part]), z[at] - 0x2000
+                if any(page[o:o + len(b)]):
+                    raise ValueError('no room for the music\'s hooks at %04X' % z[at])
+                page[o:o + len(b)] = b
+            page[F_MUS - 0x2000] = 1
+            o = z['hlib_pace_wait']         # LD B,A / LD A,(the window's flag): z_wait does them
+            if low[o:o + 4] != bytes((0x47, 0x3A, 0xAA, 0x3D)):
+                raise ValueError('the pace\'s wait begins with other bytes: %s' % low[o:o + 4].hex())
+            low[o:o + 3] = bytes((0xC3,)) + z['z_wait'].to_bytes(2, 'little')
+            self.page, self.low = bytes(page), bytes(low)
+            self.more[MUSIC_BANK], self.music_left = music.pages(z, bytes.fromhex(g['mus']))
+            self.sites += [jump(n, op, z[e]) for n, op, e in (
+                ('main.loop', 0xC3, 'z_halt'), ('local.delay.outer', 0xC3, 'z_delay'), ('local.key.down', 0xC3, 'z_keys'),
+                ('local.beep.play', 0xC3, 'z_beep'), ('local.tune.menu', 0xCD, 'z_menu'), ('local.tune.end', 0xCD, 'z_menu'),
+                ('local.page.first', 0xCD, 'z_page'), ('local.pause.begin', 0xCD, 'z_pause'))]
+            self.sites.append((S('local.beep.up'), T.expected('local.beep.up')[:2], b'\x3E\x08'))      # the effects under the tune: MIC, not EAR
 
 
 def figure_syms(prof=None):
@@ -214,6 +237,12 @@ def painted_figures(z80, prof=None):
     return bp.Figures(paint, Z80Snapshot(str(z80)).read, figure_syms(prof), nxc.zx0)
 
 
+def st_music():
+    """The tunes from the kept trace ($NEXCLASH_MUSIC) for "Atari ST music", or None"""
+    d = bm.folder()
+    return bm.Music(os.path.join(d, bm.FILE)) if d else None
+
+
 def build(z80, out, name, say=print):
     """Both builds with their boot checks. -> (ok, patch)"""
     import hashlib
@@ -230,11 +259,16 @@ def build(z80, out, name, say=print):
             f.write(pack[0])
         say('Figures   : %d different tiles, %d bytes packed, at most %d a figure' % (len(figures.tiles.at), len(figures.packed), figures.most))
         say('Pack      : %s.nxb  %d bytes, %d entries' % (name, len(pack[0]), len(pack[1])))
+    music = st_music()
+    if music:
+        room += (MUSIC_BANK,)
     path = os.environ.get('NEXCLASH_PACK_PATH') or None
     builds = [('Plain', PlainPatch(), ''), ('Sprites', Patch(room=room), '_sprites')]
     if figures:
         builds += [('Enhanced', Patch(figures=figures, room=room), '_enhanced'),
                    ('Painted', Patch(figures=figures, painted=True, pack_path=path, room=room), '_painted')]
+    if music:
+        builds.append(('Music', Patch(music=music, room=room), '_music'))
     for label, p, suffix in builds:
         path = os.path.join(out, name + suffix + '.nex')
         conv = zt.convert(z80, path, None, True, quiet=True, patch=p, keep_printer_buffer=True)

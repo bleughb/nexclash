@@ -37,6 +37,20 @@
   {"name": "local.scenery.pointer", "kind": "value", "value": "0xB57B", "note": "the clean scenery: the throne room's or the arena's"},
   {"name": "local.serpent.table", "kind": "value", "value": "0xB9DE", "note": "the serpents' pictures, a pointer a state"},
   {"name": "local.scenery.room", "kind": "value", "value": "0x6880", "note": "the throne room's scenery, as local.scenery.pointer holds it; the arena's is at 0x75A0"},
-  {"name": "local.plot.scratch", "kind": "value", "value": "0xB995", "note": "three scratch bytes the plotter writes before it reads them (the AND-darken mode); the verify leaves them out of the memory compare"}
+  {"name": "local.plot.scratch", "kind": "value", "value": "0xB995", "note": "three scratch bytes the plotter writes before it reads them (the AND-darken mode); the verify leaves them out of the memory compare"},
+  {"name": "local.frame.count", "kind": "value", "value": "0xB9A8", "note": "the game's interrupt counts here, 0 to 8: it has come when this has changed"},
+  {"name": "local.delay.outer", "addr": "0x9BFD", "bytes": "0d20fac9", "mask": "ffffffff", "note": "the game's delay (0x9BF7, 116 ms), its outer loop: DEC C / JR NZ,the inner loop / RET. The game writes a RET over the delay's first byte to switch it off. \"Atari ST music\": JP z_delay"},
+  {"name": "local.delay.inner", "kind": "value", "value": "0x9BFA", "note": "its inner loop: DEC B / JR NZ, 16 T a turn"},
+  {"name": "local.key.down", "addr": "0x8C4B", "bytes": "4fe6073c47", "mask": "ffffffffff", "note": "is the key A down: every key the game looks at but those of a fight's moves. \"Atari ST music\": JP z_keys"},
+  {"name": "local.beep.play", "addr": "0x9C1E", "bytes": "dd7e00b7c8", "mask": "ffffffffff", "note": "plays an effect, IX = its steps, 0 behind the last. \"Atari ST music\": JP z_beep"},
+  {"name": "local.beep.high", "kind": "value", "value": "0x9C33", "note": "a step's first half: waits B x 25 T, then the beeper up"},
+  {"name": "local.beep.up", "addr": "0x9C38", "bytes": "3e10d3fec9", "mask": "ffffffffff", "note": "the beeper up: LD A,0x10 / OUT (0xFE),A. \"Atari ST music\": LD A,8: the MIC bit, which the Next's mixer has at a quarter of the EAR bit's level, so the tune leads"},
+  {"name": "local.beep.low", "kind": "value", "value": "0x9C3D", "note": "its second half, then the beeper down"},
+  {"name": "local.tune.menu", "addr": "0x8D44", "bytes": "cd30843e23", "mask": "ffffffffff", "note": "the first menu page: CALL the beeper's tune, which comes back when a key is down. \"Atari ST music\": CALL z_menu"},
+  {"name": "local.tune.end", "addr": "0x9B45", "bytes": "cd3084c3358a", "mask": "ffffffffffff", "note": "the end picture: the same. \"Atari ST music\": CALL z_menu"},
+  {"name": "local.page.first", "addr": "0x8D27", "bytes": "cda096214548", "mask": "ffffffffffff", "note": "the menu begins: CALL local.page.clear. \"Atari ST music\": CALL z_page"},
+  {"name": "local.page.clear", "kind": "value", "value": "0x96A0", "note": "clears a page line by line"},
+  {"name": "local.pause.begin", "addr": "0x8ABF", "bytes": "cd599ccdf79b", "mask": "ffffffffffff", "note": "the key for the pause is down: CALL the pause's effect; the game goes on when it is pressed again. \"Atari ST music\": CALL z_pause"},
+  {"name": "local.beep.pause", "kind": "value", "value": "0x9C59", "note": "that effect"}
  ]
 }

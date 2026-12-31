@@ -4,7 +4,8 @@ PAGE1   EQU 24                  ; not-address: at slot 1 for the whole game
 PAGE0   EQU 25                  ; not-address: at slot 0 while a hook of the figures runs
 PACKPG  EQU 26                  ; not-address: "Painted scenery": the pack's reader, at slot 7 while it runs
 PAINTPG EQU 27                  ; not-address: "Painted scenery": its hooks' page, at slot 0 while they run
-MUSPG   EQU 22                  ; not-address: "Atari ST music": the player, at slot 0 while it runs
+MUSPG   EQU 22                  ; not-address: "Atari ST music": the player, at slot 0 while it runs, and tunes; 23: tunes
+RINGPG  EQU 20                  ; not-address: "Atari ST music": the streams' last bytes, two pages: the start-up stub's, free behind it
 FIGPACK EQU 28                  ; not-address: "Enhanced colours": the painted figures as they are packed, to 35
 PACKBUF EQU 36                  ; not-address: the pack reader's buffer, eight, free behind the start
 PARTS   EQU 44                  ; not-address: "Painted scenery": lettering, marks, serpents, two
@@ -28,6 +29,10 @@ CLIPTOP EQU 96                  ; not-address: the first line the copier writes
 FIGCODE EQU 0x0400              ; not-address: PAGE0: the start of "Enhanced colours", its code behind it
 Y_WIPE  EQU 0x3400              ; not-address: PAGE1: "Painted scenery": line A of the game's screen has been cleared
 Y_ROW   EQU 0x3403              ; not-address: the eight lines from A on have the new scenery
+Z_LAST  EQU 0x3C88              ; not-address: PAGE1: "Atari ST music": its hooks, behind the base's code
+Z_WAYS  EQU 0x3E60              ; not-address: PAGE1: behind the start-up's tail
+Z_MORE  EQU 0x3F20              ; not-address: PAGE1: behind the start-up's registers
+REGBLOCK EQU 0x3F00             ; not-address: PAGE1: those
 PACKRUN EQU 0xFFFD              ; not-address: PACKPG at slot 7: the reader's way in
 ; ---- the pace: 1/16 lines at 3.5 MHz ----
 COPYTIME EQU 3479               ; not-address: the original's copier from its first instruction to its RET: 48,700 T, 224 T a line
