@@ -1002,7 +1002,13 @@
    "name": "local.at.page.flash",
    "kind": "value",
    "value": "0xFE5A",
-   "note": "a half of a flash, before its HALT"
+   "note": "the dark half of a flash, before its HALT"
+  },
+  {
+   "name": "local.at.page.flash.white",
+   "kind": "value",
+   "value": "0xFE6A",
+   "note": "the white half of a flash, before its HALT"
   },
   {
    "name": "local.at.page.extra1",

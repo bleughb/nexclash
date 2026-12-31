@@ -25,12 +25,13 @@ AT = lambda n: S('local.at.page.' + n)                          # noqa: E731
 IFF, IVEC, PC, SP, TS = 26, 14, 24, 12, 25                      # not-address: the simulator's registers
 INT = 248                                                       # not-address: the 128K's line of the interrupt
 EACH = {AT('letter'): 'letter', S('local.dissolve.step'): 'step', AT('curtain'): 'curtain', AT('clear.frame'): 'clear', AT('extra.frame'): 'extra',
-        AT('flash'): 'flash', S('local.scene.load'): 'load', S('local.scene.load') + 6: 'loaded', AT('loop'): 'pass', S('local.dissolve.entry'): 'fade'}
+        AT('flash'): 'flash', AT('flash.white'): 'flash white',
+        S('local.scene.load'): 'load', S('local.scene.load') + 6: 'loaded', AT('loop'): 'pass', S('local.dissolve.entry'): 'fade'}
 LOOPS = {AT('wait'): ('wait', (1,)), AT('title'): ('title', (1, 20, 40)), AT('controls'): ('controls', (1, 40)), AT('key'): ('key', (1,)), AT('clear.wait'): ('clear wait', (1,)),
          AT('extra.wait'): ('extra wait', (1,)), AT('over.wait'): ('over', (1,)), AT('credits.wait'): ('credits', (1,)), AT('end.wait'): ('end', (1,)),
          AT('over.key'): ('over key', (1,))}
 PRINTS = (AT('cell'), AT('typed'))
-ZERO = (AT('loop'), AT('flash'))                                # in bank 0; the other places from 0xC000 on are in bank 3
+ZERO = (AT('loop'), AT('flash'), AT('flash.white'))             # in bank 0; the other places from 0xC000 on are in bank 3
 PLOT24, PLOT16, MUSIC, CLEAR = S('plotter.entry'), S('local.plotter16.entry'), S('local.page.music.play'), S('local.page.clear')
 ENTRIES = dict(enumerate(('title', 'page', 'rods', 'shoes', 'fight', 'fairy', 'controls')))                # the pack's pages, by the painter's names
 ENTRIES.update(enumerate(rp.STORIES + (rp.END,), rp.E_STORY))
@@ -535,7 +536,7 @@ class Duo:
         want = self.expect(name)
         if self.has_panel():
             want = self.bar(want)
-        if name == 'flash':
+        if name in ('flash', 'flash white'):
             want[:ck.LINES] = coloured(o.screen())[:ck.LINES]
         if name == 'curtain' and self.what not in self.own:
             at = np.frombuffer(o.screen()[0x1800:0x1B00], np.uint8).reshape(24, 32)                                                # not-address: the colours
@@ -555,7 +556,7 @@ class Duo:
                 self.c['frames in which the panel comes one frame late'] += 1
         self.compare(want, 'the picture differs: ' + name)
         self.c['stops: ' + name] += 1
-        if name in ('wait', 'title', 'controls', 'key', 'clear wait', 'extra wait', 'over', 'credits', 'end') or name in ('letter', 'curtain', 'flash', 'clear', 'extra') and self.c['stops: ' + name] % 40 == 9:
+        if name in ('wait', 'title', 'controls', 'key', 'clear wait', 'extra wait', 'over', 'credits', 'end') or name in ('letter', 'curtain', 'flash', 'flash white', 'clear', 'extra') and self.c['stops: ' + name] % 40 == 9:
             self.shot(name.replace(' ', '_') + '_' + self.what)
 
     was = last_bar = None
