@@ -156,6 +156,7 @@ Package .nxc MD5 5d177608c71ce7841c1213f759759c7a, .nxb MD5 974df76fab4520d49216
 - 2026-11-08 1.2 Orig. pace follows the original per update; .nxc 1.2 published (nxc 238e98a).
 - 2026-11-08 Upstream: engine, `auto`, registration and record; the 1.2 bytes rebuilt exactly; the --tools IFF audit failed on two single LD A,I reads.
 - 2026-11-08 1.3: both reads made interrupt-safe (iff_off); new MD5s in all three modes, pace unchanged; review .nxc built, not yet published.
+- 2026-12-31 stage 3 (2.1 painted: five lines, all off at the start; whole recording four times beside the original; near cars' place and the IFF read put right): 4 retries (verifier-mistake), survey skipped: no new survey: the 1.x one stands.
 
 ## Lesson use
 - [none: only "New feature" lines were added]
