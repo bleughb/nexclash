@@ -63,11 +63,6 @@ def next_colour(rgb):
     return tuple((v * 7 + 127) // 255 for v in rgb)
 
 
-def between(a, b):
-    """The colour between two, the darker one's side"""
-    return tuple((x + y) // 2 for x, y in zip(a, b))
-
-
 def pair(c):
     """A colour of the Next, 0 to 7 each -> its two bytes; the one that is see-through becomes its neighbour"""
     r, g, b = c
@@ -96,16 +91,6 @@ def kerb_width(w):
     return max(1, round((w & ~1) / 22))
 
 
-# Where the road is no wider than that, a band is a line high or less, and light and dark changing places there is a flicker: those rows have numbers of their
-# own, FAR on, whose colours are the same in both bands (Art)
-FAR, FAR_KERB = 5, 3
-
-
-def far(k, o):
-    """The row O, whose kerb is K dots wide"""
-    return bytes(v + FAR for v in o) if k <= FAR_KERB else bytes(o)
-
-
 def road_line(w):
     """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it; the road's first dot at LEFT_EDGE"""
     k, wide = kerb_width(w), max(1, round(w / 70))
@@ -119,7 +104,7 @@ def road_line(w):
             a = (2 * q * w - 4 * wide + 4) // 8
             for x in range(a, a + wide):
                 o[(LEFT_EDGE + x) % 320] = 3 if q == 2 else 4
-    return far(k, o)
+    return bytes(o)
 
 
 # the edges' lines: the column right of the edge. The Copper shows it at a dot e of the screen with a scroll of R_EDGE - e (L_EDGE - e), which has no
@@ -134,7 +119,7 @@ def edge_line(k, right):
         o[(e - 1 - x if right else e + x) % 320] = 2
     for x in range(k):
         o[(e + x if right else e - 1 - x) % 320] = 1
-    return far(k, o)
+    return bytes(o)
 
 
 def edges(first, last):
@@ -671,9 +656,6 @@ class Art:
                 for at, c in ((0x80, (soil, kerb, road, line, line)), (0xA0, ((0, 0, 0), kerb, road, road, road)), (0xC0, (soil, kerb, road, road, road)),
                               (0xE0, (soil, kerb, road, line, road))):
                     p[at + 16 * band:at + 16 * band + 5] = c
-                    soil, road, kerb = (between(*g[k]) for k in ('ground', 'road', 'kerb'))         # far away: the same in both
-                    line = between(g['line'], road)
-                    p[at + 16 * band + FAR:at + 16 * band + FAR + 5] = ((0, 0, 0) if at == 0xA0 else soil, kerb, road, line if at in (0x80, 0xE0) else road, line if at == 0x80 else road)
             if s in TUNNELS:                            # the rock's numbers are 0 to 15, and the tunnel's look adds 32 or 48
                 if max(own.values()) > 31:
                     raise ValueError('stage %d: the sky leaves no room for the rock' % s)
