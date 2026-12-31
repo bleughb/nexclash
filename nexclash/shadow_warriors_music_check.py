@@ -8,7 +8,7 @@ cases()     what a recording does not show: the first load and what it copies, a
 negatives() planted faults, each of which one of these must find"""
 import collections
 
-from . import rzx, shadow_warriors as G, shadow_warriors_check as ck, shadow_warriors_music as sm
+from . import hwaddr, rzx, shadow_warriors as G, shadow_warriors_check as ck, shadow_warriors_music as sm
 from .sk import rw_simulator
 
 S, PAGE = G.S, G.PAGE
@@ -84,12 +84,12 @@ class Next(ck.Next):
     def write_port(self, regs, port, value, *x):
         if port in (0x183B, 0x193B, 0x1A3B):
             self.ctc.write((port >> 8) - 0x18, value)
-        elif port == 0xFFFD:
+        elif port == hwaddr.PORT_AY_REG:
             if value & 0x9C == 0x9C and self.nr.get(8, 0) & 2:
                 self.chip = value
             else:
                 self.reg[self.chip & 3] = value & 15
-        elif port == 0xBFFD:
+        elif port == hwaddr.PORT_AY_DATA:
             n = (~self.chip & 3) + 1
             self.ay[n][self.reg[self.chip & 3]] = value
             self.log.append((n, self.reg[self.chip & 3], value))
@@ -109,7 +109,7 @@ class Checker:
         self.took = 0
         self.y, self.z = patch.syms, patch.music_syms
         self.rom = patch.altrom_low[1] + patch.page
-        self.sim = rw_simulator()(bytearray(self.rom + bytes(0xC000)), {}, config={'int_active': 0})
+        self.sim = rw_simulator()(bytearray(self.rom + bytes(0xC000)), {}, config={'int_active': 0})      # not-address: the size of the RAM
         self.next = Next(self.sim, patch, self.rom, t_line=228, lines=311)
 
     def fail(self, k, *info):
@@ -125,7 +125,7 @@ class Checker:
         nx, sim, R = self.next, self.sim, self.sim.registers
         nx.real = begun = max(nx.now(), clock or 0)
         m = sim.memory
-        m[0x4000:] = ram
+        m[hwaddr.SCREEN:] = ram
         for i in range(28):
             R[i] = regs[i]
         R[PC] = pc
@@ -148,9 +148,9 @@ class Checker:
             self.fail(what + ': the second AY stays chosen', hex(nx.chip))
         if bytes(nx.ay[1]) != first or any(q[0] != 2 for q in nx.log[log:]):
             self.fail(what + ': another AY than the second is written')
-        now, sp = bytes(m[0x4000:]), regs[SP]
+        now, sp = bytes(m[hwaddr.SCREEN:]), regs[SP]
         if now != bytes(ram):
-            bad = [a + 0x4000 for a in range(len(now)) if now[a] != ram[a] and not sp - 8 <= a + 0x4000 < sp]
+            bad = [a + hwaddr.SCREEN for a in range(len(now)) if now[a] != ram[a] and not sp - 8 <= a + hwaddr.SCREEN < sp]
             if bad:
                 self.fail(what + ': the game\'s memory changed', [hex(a) for a in bad[:6]])
         self.c[what] += 1
@@ -174,25 +174,25 @@ class Checker:
         nx.ay[1][8:11] = b'\x0F\x0E\x0D'
         ram = bytearray(ram)
         sp = regs[SP] = regs[SP] - 2
-        ram[sp - 0x4000:sp - 0x3FFE] = (BEHIND + 3).to_bytes(2, 'little')
+        ram[sp - hwaddr.SCREEN:sp - 0x3FFE] = (BEHIND + 3).to_bytes(2, 'little')
         m, R = self.sim.memory, self.sim.registers
-        m[0x4000:] = ram
+        m[hwaddr.SCREEN:] = ram
         for i in range(28):
             R[i] = regs[i]
         R[PC], nx.real, nx.t_last = self.z['mu_first'], max(nx.now(), clock), R[TT]
         while R[PC] != BEHIND + 3:
             self.sim.opcodes[m[R[PC]]]()
         self.kept('first load', regs, R, 2, but=(4, 5))
-        now = bytes(m[0x4000:])
+        now = bytes(m[hwaddr.SCREEN:])
         want = bytearray(ram)
         for site, label in ((BEHIND, 'mu_load'), (IRQ, 'mu_irq'), (BEGIN, 'mu_tune')):
-            want[site + 1 - 0x4000:site + 3 - 0x4000] = self.z[label].to_bytes(2, 'little')
-        bad = [hex(a + 0x4000) for a in range(len(now)) if now[a] != want[a] and not sp - 8 <= a + 0x4000 < sp + 2]
+            want[site + 1 - hwaddr.SCREEN:site + 3 - hwaddr.SCREEN] = self.z[label].to_bytes(2, 'little')
+        bad = [hex(a + hwaddr.SCREEN) for a in range(len(now)) if now[a] != want[a] and not sp - 8 <= a + hwaddr.SCREEN < sp + 2]
         if bad:
             self.fail('first load: the game\'s memory changed', bad[:6])
         if nx.slots != HOME or nx.nr[7] or nx.chip != 0xFF:
             self.fail('first load: a slot, the speed or the AY is not given back', dict(nx.slots))
-        if any(nx.ay[1][8:11]) or any(nx.ay[2][8:11]) or nx.lib[SOUND][S('local.sound.plays') - 0xE000]:
+        if any(nx.ay[1][8:11]) or any(nx.ay[2][8:11]) or nx.lib[SOUND][S('local.sound.plays') - 0xE000]:        # not-address: the bank is seen through slot 7
             self.fail('first load: something still sounds')
         if nx.nr[8] != 0x12:
             self.fail('first load: NextReg 8', nx.nr[8])
@@ -209,16 +209,16 @@ class Checker:
         r = list(regs)
         r[SP] -= 2
         q = bytearray(ram)
-        q[r[SP] - 0x4000:r[SP] - 0x3FFE] = (IRQ + 3).to_bytes(2, 'little')
+        q[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = (IRQ + 3).to_bytes(2, 'little')
         R = self.run('interrupt', self.z['mu_irq'], r, q, {SERVICE}, clock)
         self.kept('interrupt', r, R)
 
 
 def some(patch):
     """A made-up moment: the memory from 0x4000 on, registers all different"""
-    ram = bytearray((a * 5 + (a >> 8)) & 255 for a in range(0xC000))
+    ram = bytearray((a * 5 + (a >> 8)) & 255 for a in range(0xC000))                 # not-address: the size of the RAM
     regs = [(i * 9 + 3) & 255 for i in range(28)]
-    regs[SP], regs[TT], regs[26], regs[27] = 0x7F00, 0, 0, 2
+    regs[SP], regs[TT], regs[26], regs[27] = 0x7F00, 0, 0, 2                # not-address: a stack for the test
     return ram, regs
 
 
@@ -226,7 +226,7 @@ def ask(k, ram, regs, a, clock):
     """The game's sound service starts the sound A"""
     r, q = list(regs), bytearray(ram)
     r[0], r[SP] = a, r[SP] - 2
-    q[r[SP] - 0x4000:r[SP] - 0x3FFE] = (BEGIN + 3).to_bytes(2, 'little')
+    q[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = (BEGIN + 3).to_bytes(2, 'little')
     R = k.run('sound', k.z['mu_tune'], r, q, {BEGIN + 3, START}, clock)
     if (R[PC] == START) != (a > 2) or R[PC] == START and (R[0] != a or R[SP] != r[SP]):
         k.fail('sound: a tune goes to the game\'s driver, or an effect does not', a)
@@ -411,12 +411,12 @@ def _go(k, what, pc, regs, ram, ret, stops, clock, change=None):
     """The code of a CALL at the site: ret: where it comes back to, None: it goes on in the game with the return address on the stack"""
     r, q = list(regs), bytearray(ram)
     r[SP] -= 2
-    q[r[SP] - 0x4000:r[SP] - 0x3FFE] = (ret or STOP).to_bytes(2, 'little')
+    q[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = (ret or STOP).to_bytes(2, 'little')
     if change:                                          # the site's own write
-        kept = {a: q[a - 0x4000] for a in change}
+        kept = {a: q[a - hwaddr.SCREEN] for a in change}
         for a, v in change.items():
-            q[a - 0x4000] = v
-        k.sim.memory[0x4000:] = q
+            q[a - hwaddr.SCREEN] = v
+        k.sim.memory[hwaddr.SCREEN:] = q
         if any(kept[a] != v for a, v in change.items()):
             k.c[what + ': the flag is written'] += 1
     return k.run(what, pc, r, q, stops, clock)
@@ -427,9 +427,9 @@ def game_over(k):
     line's code from the same moment -> the moment"""
     _pc, ram, regs = k.moments['figure'][0]
     ram, look = bytearray(ram), OVER - 8                # not-address: LD A,(digit) / SUB "0" / JR NZ / XOR A, before the site
-    if ram[look - 0x4000] != 0x3A or ram[OVER - 1 - 0x4000] != 0xAF:
+    if ram[look - hwaddr.SCREEN] != 0x3A or ram[OVER - 1 - hwaddr.SCREEN] != 0xAF:
         raise ValueError('the game\'s look at the last digit is not where it was')
-    ram[(ram[look - 0x3FFF] | ram[look - 0x3FFE] << 8) - 0x4000] = 0x30
+    ram[(ram[look - 0x3FFF] | ram[look - 0x3FFE] << 8) - hwaddr.SCREEN] = 0x30
     its, mem = ck.to(bytes(ram), regs, look, {OVER})
     t = k.next.now() + FRAME
     R = _go(k, 'game over', k.z['mu_over'], its, bytearray(mem), OVER + 3, {OVER + 3}, t, {FLAG: its[0]})
@@ -455,11 +455,11 @@ def exits(k):
             r, q, to = list(regs), bytearray(ram), go[name]
             if name in ('interrupt', 'figure', 'page', 'is H down'):
                 r[SP] -= 2
-                q[r[SP] - 0x4000:r[SP] - 0x3FFE] = (pc + 3).to_bytes(2, 'little')
+                q[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = (pc + 3).to_bytes(2, 'little')
             elif name == 'game over':
-                q[FLAG - 0x4000] = r[0]
+                q[FLAG - hwaddr.SCREEN] = r[0]
             elif name == 'row':
-                r[4], r[5] = q[(r[8] << 8 | r[9]) - 0x4000], q[(r[8] << 8 | r[9]) - 0x3FFF]
+                r[4], r[5] = q[(r[8] << 8 | r[9]) - hwaddr.SCREEN], q[(r[8] << 8 | r[9]) - 0x3FFF]
             ours = list(r)
             ours[0], ours[1] = r[0] ^ 0x5A, r[1] ^ 0xFF
             ok, left = ck.meet(bytes(q), r, ours, to)
@@ -477,7 +477,7 @@ def cases(patch):
     k = Checker(patch)
     z, c = k.z, k.c
     ram, regs = some(patch)
-    ram[S('local.last.flag') - 0x4000], ram[DIGIT - 0x4000] = 0, 0x32
+    ram[S('local.last.flag') - hwaddr.SCREEN], ram[DIGIT - hwaddr.SCREEN] = 0, 0x32
     k.boot(ram, regs)
     t = [k.next.now() + FRAME]
     lib = k.next.lib
@@ -500,7 +500,7 @@ def cases(patch):
             go(1)
         k.fail('a tune does not begin')
     k.next.keys = [{}]
-    site = lambda what, label, off=0, **q: _go(k, what, z[label] + off, regs, ram, STOP if label in ('mu_next', 'mu_see', 'mu_row') else None, {STOP, KEY, DARK}, t[0])
+    at_site = lambda what, label, off=0, **q: _go(k, what, z[label] + off, regs, ram, STOP if label in ('mu_next', 'mu_see', 'mu_row') else None, {STOP, KEY, DARK}, t[0])
     ask(k, ram, regs, 0, t[0])                          # the title: its tune comes a little later, and goes on when it is asked for again and again
     while k.var('mu_cur') != 1 and k.var('mu_ticks', 2) < 99:
         go(1)
@@ -529,7 +529,7 @@ def cases(patch):
         k.fail('the ticks\' time is owed twice', owed())
     for a in (3, 7, 40, 255):
         ask(k, ram, regs, a, None)                      # the game's effects are its driver's
-    site('behind GET READY', 'mu_next', 3)
+    at_site('behind GET READY', 'mu_next', 3)
     go(1)
     want('the street\'s tune', 6, 0)
     go(300)
@@ -537,12 +537,12 @@ def cases(patch):
     go(20)
     want('the street\'s tune', 6, 320)
     k.next.keys = [{0xBF: 16}]                          # H down
-    site('is H down', 'mu_key')
+    at_site('is H down', 'mu_key')
     go(50)
     if any(k.heard()[8:11]):
         k.fail('H is down, and it sounds')
     k.next.keys = [{}]
-    site('is H down', 'mu_key')
+    at_site('is H down', 'mu_key')
     go(1)
     want('behind H the tune goes on where it stood', 6, 321)
     r = list(regs)                                      # a last enemy's load: silence, the rings' pages are the reader's
@@ -556,7 +556,7 @@ def cases(patch):
     for p in RINGS:
         lib[p][:] = b'\x55' * PAGE
     t[0] += 40 * FRAME
-    site('behind a figure', 'mu_see')
+    at_site('behind a figure', 'mu_see')
     begun()
     want('the last enemy\'s tune', 9, 0)
     go(90)
@@ -567,9 +567,9 @@ def cases(patch):
     k.next.nextreg(0x50, G.pp.PACK_PAGE + 1)
     for i in range(26):
         R[i] = regs[i]
-    R[SP], R[PC] = 0x7F00, z['MU_GATE']
-    m[0x7F00], m[0x7F01] = STOP & 255, 0x80
-    while R[PC] != STOP | 0x8000:
+    R[SP], R[PC] = 0x7F00, z['MU_GATE']                     # not-address: a stack for the test
+    m[0x7F00], m[0x7F01] = STOP & 255, 0x80                 # not-address: a stack for the test
+    while R[PC] != STOP | 0x8000:                           # not-address: through slot 4
         k.sim.opcodes[m[R[PC]]]()
     if k.next.slots[0] != G.pp.PACK_PAGE + 1 or [R[i] for i in (0, *range(2, 12))] != [regs[i] for i in (0, *range(2, 12))]:
         k.fail('the reader\'s gate: the slot or a register', dict(k.next.slots), list(R[:12]))

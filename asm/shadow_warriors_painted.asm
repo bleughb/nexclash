@@ -32,12 +32,12 @@ A_MAP   EQU 0x1C80                              ; not-address: character - 32 ->
 ; ---- a round's tables (one page, from the pack) ----
 T_L2    EQU 0x2000                              ; not-address: 224 colours of the street
 T_SPR   EQU 0x2200                              ; not-address: 256 of the sprites; T_SPR2 with the round's last enemy
-T_SPR2  EQU 0x2400                              ; not-address
+T_SPR2  EQU 0x2400                              ; not-address: a place in our own pages
 T_DIR   EQU 0x2600                              ; not-address: its graphics: end, start, list of entries (0: none)
-T_DIR2  EQU 0x2680                              ; not-address
+T_DIR2  EQU 0x2680                              ; not-address: a place in our own pages
 ; ---- this page ----
 p_sp    EQU 0x0080                              ; not-address: v_sp's place, so that the ways out are the same
-PSTACK  EQU 0x2000                              ; not-address
+PSTACK  EQU 0x2000                              ; not-address: a page's size
 PSLOT   EQU 0x1AA0                              ; not-address: pattern -> slot, 0xFF none: 1,024; the stack is behind it
 PKEYLO  EQU 0x1000                              ; not-address: slot -> pattern
 PKEYHI  EQU 0x1080                              ; not-address: 0xFF: none
@@ -507,7 +507,7 @@ walk:   ld iy,(p_t)
         ld a,(de)
         inc e
         rrca                                    ; bit 7: the half, bits 0-5 the pattern
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(de)
         inc e
@@ -543,7 +543,7 @@ walk:   ld iy,(p_t)
         dec b
         jp nz,.p
         nextreg 0x51,0xFF
-.nop:   ld bc,0x303B
+.nop:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld c,0x57
@@ -724,7 +724,7 @@ behind: xor a                                   ; behind the view, not before it
         ld a,d
         or e
         jr z,.go                                ; a machine without a line counter
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -767,7 +767,7 @@ l2cols: call away
         nextreg 0x40,0
         ld a,2 * 224 / 16
 ; A x 16 bytes from HL to NEXTREG 0x44
-blast:  ld bc,0x243B
+blast:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld d,a
         ld a,0x44
         out (c),a
@@ -833,7 +833,7 @@ blast:  ld bc,0x243B
 cell:   push bc
         ld e,64
         mul d,e
-        ld hl,A_DIGIT + 0x2000                  ; not-address: slot 1
+        ld hl,A_DIGIT + 0x2000                  ; not-address: the first byte of slot 1
         add hl,de
         nextreg 0x51,PG_ART
         ld de,PCELL
@@ -850,7 +850,7 @@ cell:   push bc
         add a,a
         add a,a
         add a,a
-        add a,0x20                              ; not-address: slot 1
+        add a,0x20                              ; not-address: the first byte of slot 1
         ld d,a
         ld a,b
         add a,a
@@ -936,7 +936,7 @@ texts:  ld a,1
         xor a
         ld (p_n),a
         ld (p_tn),a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         call unused
         ld hl,PSLOT
@@ -956,7 +956,7 @@ texts:  ld a,1
         or 0x20
         nextreg 0x43,a
         nextreg 0x40,0
-        ld hl,A_TPAL + 0x2000                   ; not-address: slot 1
+        ld hl,A_TPAL + 0x2000                   ; not-address: the first byte of slot 1
         ld a,2 * 48 / 16
         call blast
         nextreg 0x51,0xFF
@@ -1030,7 +1030,7 @@ letter: ld a,(p_page)                           ; the title's picture has the na
 ; the character E in the lettering B at P_AT
 glyph:  nextreg 0x51,PG_ART
         ld d,0
-        ld hl,A_MAP + 0x2000 - 32               ; not-address: slot 1
+        ld hl,A_MAP + 0x2000 - 32               ; not-address: the first byte of slot 1
         add hl,de
         ld a,(hl)
         cp 64
@@ -1043,7 +1043,7 @@ glyph:  nextreg 0x51,PG_ART
         ld d,a
         ld e,32
         mul d,e
-        ld hl,0x2000 + A_FONT                   ; not-address: slot 1
+        ld hl,0x2000 + A_FONT                   ; not-address: the first byte of slot 1
         add hl,de
         push hl                                 ; its picture
         push bc                                 ; B = the lettering
@@ -1082,7 +1082,7 @@ glyph:  nextreg 0x51,PG_ART
         push bc
         ld e,a                                  ; E = the sprite and its half pattern
         rrca
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,8
         ld bc,0x005B                            ; not-address: port, B = 0
@@ -1102,7 +1102,7 @@ glyph:  nextreg 0x51,PG_ART
         dec a
         jr nz,.z
         ld a,e
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld c,0x57
         ld a,e
@@ -1147,8 +1147,8 @@ glyph:  nextreg 0x51,PG_ART
 
 ; ---- the pictures behind the texts ----
 ; the text's first letter says which one: its row, the character, the picture + 1 (THE DEMON is printed before its PREPARE TO MEET)
-firsts: DB 12, 'S', 1, 14, 'M', 1, 15, 'G', 2, 12, 'P', 3, 13, 'T', 4, 15, 'R', 5, 23, 'C', 6, 16, 'G', 7, 12, 'Y', 8, 0       ; not-address
-c_pic:  DB 0x12, 0, 0x16, 288 - 256, 0x71, 1, 0x17, 0, 0x1C, 1, 0x18, 16, 0x18, 143, 0x18, 112, 0x18, 223            ; not-address
+firsts: DB 12, 'S', 1, 14, 'M', 1, 15, 'G', 2, 12, 'P', 3, 13, 'T', 4, 15, 'R', 5, 23, 'C', 6, 16, 'G', 7, 12, 'Y', 8, 0       ; not-address: two numbers, not a place
+c_pic:  DB 0x12, 0, 0x16, 288 - 256, 0x71, 1, 0x17, 0, 0x1C, 1, 0x18, 16, 0x18, 143, 0x18, 112, 0x18, 223            ; not-address: two numbers, not a place
 backdrop: ld de,(p_first)
         ld a,(SITE_LOCAL_CHAR_COLUMN + 1)
         ld d,a
@@ -1267,7 +1267,7 @@ palat:  ld a,(p_page)
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,0x2000                            ; not-address: slot 1
+        ld de,0x2000                            ; not-address: the first byte of slot 1
         add hl,de
         ret
 ; behind the title: the panel and the Copper again, the view dark
@@ -1304,8 +1304,8 @@ again:  xor a
         or a
         ret z
         call black                              ; the game has its first rows on its own screen by now: something black over them meanwhile
-        ld de,(PG_PIC1 / 2) << 8 | (256 - 112)  ; not-address
-        ld bc,24 << 8 | 131                     ; not-address
+        ld de,(PG_PIC1 / 2) << 8 | (256 - 112)  ; not-address: two numbers, not a place
+        ld bc,24 << 8 | 131                     ; not-address: two numbers, not a place
         call look
         ld d,2
         call x_job                              ; the street's last pages
@@ -1342,7 +1342,7 @@ paint:  ld a,e
         jp both
 .text:  nextreg 0x51,PG_ART
         ld iy,PCOL
-        ld hl,A_TPAL + 0x2000                   ; not-address: slot 1
+        ld hl,A_TPAL + 0x2000                   ; not-address: the first byte of slot 1
         ld b,48
         call .c
         ld a,(p_page)

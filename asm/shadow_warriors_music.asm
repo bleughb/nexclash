@@ -18,7 +18,7 @@ PG_HOOK EQU 26                                  ; not-address: the hooks' page
 PG_PNT  EQU 17                                  ; not-address: the painted build's page (its reader's calls come from there)
 MU_ROM  EQU 0x3BC8                              ; not-address: behind the hooks of every build, before the zeros of ROM 1
 MU_GATE EQU 0x38BF                              ; not-address: a RET in ROM 1's keypad code: the painted build calls it before each job of its reader
-MU_LAST EQU 0x3C97                              ; not-address
+MU_LAST EQU 0x3C97                              ; not-address: zeros of the 128K's ROM 1
 MU_N    EQU 0xF0                                ; CTC channel 2's count: it stands there till a frame has passed
 MU_LAG  EQU 10                                  ; frames from a page's sound to its tune: a Next with 1 MB reads the page's picture 7 frames behind it, and that would cut the tune off
 MU_STEP EQU 142                                 ; channel 1: 7 kHz / 142 = 20.3 ms: a little more than a frame
@@ -63,7 +63,7 @@ mu_tune: cp 3
         jr mu_go
 ; the copier, behind each row: SP is in the table of cells, behind it. DE is the site's
 mu_row: ld a,high 0x1A3B                        ; not-address: CTC channel 2
-        in a,(low 0x1A3B)                       ; not-address
+        in a,(low 0x1A3B)                       ; not-address: the CTC's port
         cp MU_N
         ret z
         ld a,EV_POLL
@@ -71,8 +71,8 @@ mu_row: ld a,high 0x1A3B                        ; not-address: CTC channel 2
 ; a figure
 mu_fig: call mu_see
         call SITE_LOCAL_FIGURE_DRAW
-mu_see: ld a,high 0x1A3B                        ; not-address
-        in a,(low 0x1A3B)                       ; not-address
+mu_see: ld a,high 0x1A3B                        ; not-address: the CTC's port
+        in a,(low 0x1A3B)                       ; not-address: the CTC's port
         cp MU_N
         ret z
         ld a,EV_POLL
@@ -160,14 +160,14 @@ mu_run: ld (mu_e),a
         ld (mu_hl),hl
         ld a,d
         ld (mu_d),a
-        ld bc,0x243B                            ; not-address: a hook that waits for a line may be between its OUT and its IN
+        ld bc,HW_PORT_NEXT_REG_SELECT                            ; not-address: a hook that waits for a line may be between its OUT and its IN
         in a,(c)
         push af
         HLIB_SPEED_IN_ABC mu_spd
         call event
         HLIB_SPEED_OUT_A mu_spd
         pop af
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),a
         pop ix
         pop hl
@@ -410,14 +410,14 @@ owed:   ld bc,6                                 ; its window is open (the copy's
         ret
 
 ; the second AY's volumes 0
-silent: ld bc,0xFFFD                            ; not-address
+silent: ld bc,HW_PORT_AY_REG
         ld a,0xFE
         out (c),a
         call quiet1
         ld a,0xFF                               ; the first AY again: the game knows no other
         out (c),a
         ret
-quiet1: ld bc,0xFFFD                            ; not-address
+quiet1: ld bc,HW_PORT_AY_REG
         ld a,8
         ld e,0
 .v:     out (c),a
@@ -429,7 +429,7 @@ quiet1: ld bc,0xFFFD                            ; not-address
         jr nz,.v
         ret
 
-write:  ld bc,0xFFFD                            ; not-address
+write:  ld bc,HW_PORT_AY_REG
         ld a,0xFE
         out (c),a
         ld hl,mu_regs
@@ -678,7 +678,7 @@ mu_boot: push bc
         HLIB_SPEED_IN_ABC mu_spd
         nextreg 0x52,PG_MUS
         ld hl,0
-        ld de,0x4000                            ; not-address: slot 2
+        ld de,0x4000                            ; not-address: the first byte of slot 2
         ld bc,0x2000                            ; not-address: a page
         ldir
         nextreg 0x52,PG_DATA
@@ -689,7 +689,7 @@ mu_boot: push bc
         call .copy
         nextreg 0x52,10
         nextreg 0x53,11
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,8
         out (c),a
         inc b
@@ -729,9 +729,9 @@ mu_boot: push bc
         pop de
         pop bc
         ret
-.copy:  ld hl,0x6000                            ; not-address: slot 3
-        ld de,0x4000                            ; not-address
-        ld bc,0x2000                            ; not-address
+.copy:  ld hl,0x6000                            ; not-address: the first byte of slot 3
+        ld de,0x4000                            ; not-address: the first byte of slot 2
+        ld bc,0x2000                            ; not-address: a page's size
         ldir
         ret
         ALIGN 2

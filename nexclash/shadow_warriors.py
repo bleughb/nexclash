@@ -19,7 +19,7 @@ PAGE = 0x2000                                           # not-address: a Next me
 ALT_PAGE, HOOK_PAGE, PAT_PAGE, SHAPE_PAGE, MASK_PAGE, RING_PAGE = 24, 26, 27, 28, 30, 32      # not-address: Next pages (the asm's); the last two are pairs
 EMPTY = 8                                               # the palette entry of a sprite's empty dot
 # figure kinds, by the table their graphics are in (the end of the table's room: the kind): each round brings its own pictures
-TABLES = ((0x829E, 'boss'), (0x84C8, 'fighter'), (0x85CA, 'thing'), (0x88D2, 'heavy'), (0x8CC8, 'ninja'), (0x8EB6, 'thing'), (0xFFFF, 'ninja'))
+TABLES = tuple((S('local.graphics.' + end), kind) for end, kind in (('fighter', 'boss'), ('street', 'fighter'), ('heavy', 'thing'), ('ninja', 'heavy'), ('scene', 'ninja'), ('ninja.third', 'thing'))) + ((0xFFFF, 'ninja'),)
 KINDS = ('ninja', 'fighter', 'heavy', 'boss', 'thing')
 OWN = {'body': 7, 'inside': EMPTY, 'outline': 1}        # a paint file's numbers that stand for the game's own: each cell's colour, black, black
 ZEROS, REGS_ROM = 0x3C98, 0x3CCD                        # not-address: zeros of the 128K's ROM 1 from here on; the start-up's registers in them

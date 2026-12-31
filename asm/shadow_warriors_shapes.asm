@@ -29,22 +29,22 @@ s_first: DB 0
 s_chg:  DB 0
 s_any:  DB 0
 ; what the original's unpacking takes less what it takes at 14 MHz, in lines: round 1-6, then their second parts
-s_times: DW 52803, 48647, 49761, 52966, 53968, 52615, 0, 0
-        DW 24146, 25469, 25447, 24148, 25471, 26509, 0, 0
+s_times: DW 52803, 48647, 49761, 52966, 53968, 52615, 0, 0 ; not-address: times in lines of the picture
+        DW 24146, 25469, 25447, 24148, 25471, 26509, 0, 0 ; not-address: times in lines of the picture
 ; tables of graphics (4 bytes each: width, height, stream; the first stream begins where the table ends) that hold figures.
 ; Not here: 84C8 (phone box, car, bushes, tree) and 8CC8 (bench, barrels, signs, explosions): their black is their own shade, smoke or
 ; shadow, cut to shape by the game's artists; they stay as they are
-groups: DW 0x8172, 0x829E, 0x85CA, 0x88D2, 0x8AE4, 0x8EB6, 0
+groups: DW SITE_LOCAL_GRAPHICS_BOSS, SITE_LOCAL_GRAPHICS_FIGHTER, SITE_LOCAL_GRAPHICS_HEAVY, SITE_LOCAL_GRAPHICS_NINJA, SITE_LOCAL_GRAPHICS_NINJA_SECOND, SITE_LOCAL_GRAPHICS_NINJA_THIRD, 0
 ; cells whose black stays by hand: graphic, its height, first column, first row (all from there on)
-hand:   DW 0x8182                               ; round 6, the last enemy breathes fire: the smoke round the flame
+hand:   DW SITE_LOCAL_GRAPHIC_FIRE ; round 6, the last enemy breathes fire: the smoke round the flame
         DB 11, 7, 3
-        DW 0x8182
+        DW SITE_LOCAL_GRAPHIC_FIRE
         DB 11, 8, 0
-        DW 0x8186
+        DW SITE_LOCAL_GRAPHIC_FIRE_SECOND
         DB 11, 7, 3
-        DW 0x8186
+        DW SITE_LOCAL_GRAPHIC_FIRE_SECOND
         DB 11, 8, 0
-        DW 0x8192                               ; round 6, a platform on two chains
+        DW SITE_LOCAL_GRAPHIC_PLATFORM ; round 6, a platform on two chains
         DB 20, 0, 0
         DW 0
 
@@ -109,7 +109,7 @@ s_slot7: DB 0
 mk_job: ld hl,0                                 ; no time to fill
         ld (s_left),hl
 ; the reader's job D, E -> E = J_OK
-s_run:  ld bc,0x243B
+s_run:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x57
         out (c),a
         inc b
@@ -130,20 +130,20 @@ pictures: ld a,(s_round)
         or a
         ret nz
         nextreg 0x54,PG_PNT                     ; the card is gone, or the pack is not good: no painted panel either, no letters
-        ld a,(p_pan + 0x8000)                   ; not-address: slot 4
+        ld a,(p_pan + 0x8000)                   ; not-address: this page seen through slot 4
         or a
         jr z,.never
         nextreg 0x62,0
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         xor a
         out (c),a
         nextreg 0x15,0
         nextreg 0x43,0
-        ld (p_pan + 0x8000),a                   ; not-address
-        ld (p_text + 0x8000),a                  ; not-address
-        ld (p_show + 0x8000),a                  ; not-address
-        ld (p_page + 0x8000),a                  ; not-address
-        ld (p_full + 0x8000),a                  ; not-address
+        ld (p_pan + 0x8000),a                   ; not-address: this page seen through slot 4
+        ld (p_text + 0x8000),a                  ; not-address: this page seen through slot 4
+        ld (p_show + 0x8000),a                  ; not-address: this page seen through slot 4
+        ld (p_page + 0x8000),a                  ; not-address: this page seen through slot 4
+        ld (p_full + 0x8000),a                  ; not-address: this page seen through slot 4
         call colours
 .never: nextreg 0x54,4                          ; not-address: the game's own page there
         jp shapes
@@ -157,7 +157,7 @@ mk_now: HLIB_SPEED_IN_ABC s_spd
         jp x_made
 
 ; the video line -> HL
-s_line: ld bc,0x243B
+s_line: ld bc,HW_PORT_NEXT_REG_SELECT
 .r:     ld a,0x1E
         out (c),a
         inc b

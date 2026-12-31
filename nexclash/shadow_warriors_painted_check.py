@@ -5,7 +5,7 @@ screen says at that moment, each text over the picture that belongs to it; nothi
 with the 2 MB of a Next and once with 1 MB."""
 import collections
 
-from . import nxb, rzx, shadow_warriors as G, shadow_warriors_check as ck, shadow_warriors_painted as pp
+from . import hwaddr, nxb, rzx, shadow_warriors as G, shadow_warriors_check as ck, shadow_warriors_painted as pp
 
 PAGE, S = G.PAGE, G.S
 HOME = {0: 0xFF, 1: 0xFF, 4: 4, 5: 5, 6: 0, 7: 1}       # not-address: the slots the hooks and the reader change and what the game has there
@@ -191,7 +191,7 @@ class Next(ck.Next):
         ret = m[sp] | m[sp + 1] << 8
         fn, ix, a, bc = m[ret], R[8] << 8 | R[9], R[0], R[2] << 8 | R[3]
         R[ck.SP], R[ck.PC] = sp + 2, ret + 1
-        if self.slots[0] != 0xFF or self.slots[1] != 0xFF or self.nr.get(0x8C, 0) & 0x80 or R[IFF] or ret < 0x4000:
+        if self.slots[0] != 0xFF or self.slots[1] != 0xFF or self.nr.get(0x8C, 0) & 0x80 or R[IFF] or ret < hwaddr.SCREEN:
             self.c['a card call that cannot work!'] += 1
         ok, self.calls[fn] = True, self.calls[fn] + 1
         if fn == 0x9A:                                  # not-address: F_OPEN
@@ -205,7 +205,7 @@ class Next(ck.Next):
         elif fn == 0x9D:                                # not-address: F_READ
             f = self.files[a]
             part = f[0][f[1]:f[1] + bc]
-            if ix < 0x4000 or ix + bc > 0x10000:
+            if ix < hwaddr.SCREEN or ix + bc > 0x10000:
                 self.c['F_READ to a place a call cannot write!'] += 1
             m[ix:ix + len(part)] = part
             for q, p in self.slots.items():             # a page in two slots is one memory: what was read shows in the other one, too
@@ -269,7 +269,7 @@ class Paintings:
                 continue
             out[8 * row:8 * row + 8, 8 * col:8 * col + 8] = self.art.digits[int(c)]
         for k, (row, col) in enumerate(ICONS):
-            lit = mem[0x5800 + 32 * row + col] & 7 != 0
+            lit = mem[hwaddr.ATTR + 32 * row + col] & 7 != 0
             out[8 * row:8 * row + 8, 8 * col:8 * col + 8] = self.art.icons[2 * (k // 4) + (not lit)]
         return self.pal[out], odd
 
@@ -286,7 +286,7 @@ class Paintings:
     def char(self, mem, row, col):
         if not self.font:
             self.font.update({bytes(mem[FONT + 8 * k + i] for i in range(8)): chr(32 + k) for k in range(1, 64)})
-        a = 0x4000 + (row & 0x18) * 256 + (row & 7) * 32 + col
+        a = hwaddr.SCREEN + (row & 0x18) * 256 + (row & 7) * 32 + col
         return self.font.get(bytes(mem[a + 256 * i] for i in range(8)))
 
     def score(self, mem, cells):
@@ -300,11 +300,11 @@ class Paintings:
         out = np.full((256, 320), -1, np.int32)
         for row in range(10, 24):
             for col in range(32):
-                if not mem[0x5800 + 32 * row + col] & 0x7F:
+                if not mem[hwaddr.ATTR + 32 * row + col] & 0x7F:
                     continue
                 c = self.char(mem, row, col)
                 if c is None:
-                    if any(mem[0x4000 + (row & 0x18) * 256 + (row & 7) * 32 + col + 256 * i] for i in range(8)):
+                    if any(mem[hwaddr.SCREEN + (row & 0x18) * 256 + (row & 7) * 32 + col + 256 * i] for i in range(8)):
                         odd.append((row, col))
                     continue
                 if (row, col) not in letters:
@@ -382,7 +382,7 @@ class Checker(ck.Checker):
     def run(self, pc, regs, mem, stops, limit=60000000):
         m, sim, R, nx = self.mem, self.sim, self.sim.registers, self.next
         nx.real = nx.now()
-        m[0x4000:] = mem
+        m[hwaddr.SCREEN:] = mem
         for i in range(26):
             R[i] = regs[i]
         R[PC], R[IFF], R[27] = pc, *(regs[IFF:28] if len(regs) > 27 else (0, 2))
@@ -419,7 +419,7 @@ class Checker(ck.Checker):
     def midway(self, ram):
         """The reader's first job is to come in the middle of a game, not at its start: the panel's cells that it puts back are those of that moment"""
         y = self.patch.syms
-        at, n, to = y['PANEL_ATTRS'] - 0x4000, y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
+        at, n, to = y['PANEL_ATTRS'] - hwaddr.SCREEN, y['PANEL_CELLS'], y['j_attrs'] - pp.PACK_BASE
         self.next.lib[pp.PACK_PAGE][to:to + n] = ram[at:at + n]
 
     def same(self, what, mem, sp):
@@ -427,9 +427,9 @@ class Checker(ck.Checker):
             self.fail(what + ': a page is left in a slot', dict(self.next.slots))
         if self.next.nr[7]:
             self.fail(what + ': the speed is not given back', self.next.nr[7])
-        now = self.mem[0x4000:]
+        now = self.mem[hwaddr.SCREEN:]
         if now != mem:
-            bad = [a + 0x4000 for a in range(len(mem)) if now[a] != mem[a] and not sp - 24 <= a + 0x4000 < sp]
+            bad = [a + hwaddr.SCREEN for a in range(len(mem)) if now[a] != mem[a] and not sp - 24 <= a + hwaddr.SCREEN < sp]
             if bad:
                 self.fail(what + ': the game\'s memory changed', [hex(a) for a in bad[:6]])
 
@@ -537,7 +537,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         chosen = ck.moment(moments, pc, m, r, fr[0])            # moments at which the registers behind the hook are compared, too
         if pc in (ck.KEYS, ck.PAUSE) or pc == ck.ROW and not chosen and r[9] != 0xE2 + 10:             # not-address: row 5
             return
-        ram = bytearray(m[a] for a in range(0x4000, 0x10000))
+        ram = bytearray(m[a] for a in range(hwaddr.SCREEN, 0x10000))
         k.clock(fr[0], r[ck.TT])
         if pc == ck.LOAD:
             R = k.run(y['t_load'], [v if i != SP else r[SP] - 2 for i, v in enumerate(r)], stopped(ram, r[SP] - 2, pc + 3), {pc + 3})
@@ -596,11 +596,11 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
                 want = [*r[:2], None, None, None, None, None, None, *r[8:12], sp - 6, None, *r[14:15], None, *r[16:24], e]
                 want[ck.SP] = sp - 6
                 for i, reg in enumerate((6, 2, 4)):
-                    ram[sp - 2 - 2 * i - 0x4000:sp - 2 * i - 0x4000] = bytes((r[reg + 1], r[reg]))
+                    ram[sp - 2 - 2 * i - hwaddr.SCREEN:sp - 2 * i - hwaddr.SCREEN] = bytes((r[reg + 1], r[reg]))
             else:
                 its, mem = ck.to(bytes(ram), list(r), pc, {e})
                 want, ram = [None if i == 15 else v for i, v in enumerate(its[:25])], bytearray(mem)
-                ram[ck.MUSIC - 0x4000] = m[ck.MUSIC]
+                ram[ck.MUSIC - hwaddr.SCREEN] = m[ck.MUSIC]
             bad = [i for i, v in enumerate(want) if v is not None and v != R[i]]
             if bad or R[IFF] != r[IFF]:
                 k.fail('characters and boxes: registers', fr[0], bad, R[IFF], r[IFF])
@@ -668,7 +668,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
         k.most['sprites'], k.most['patterns'] = max(k.most['sprites'], n), max(k.most['patterns'], new)
         k.rows = getattr(k, 'rows', [])
         k.rows.append((k.next.now() - t0, n, new, fr[0]))
-        if R[SP] != sp + 2 or (R[8], R[9]) != (0xC8, 0xEC) or R[4] << 8 | R[5] != (m[0xC8EC] | m[0xC8ED] << 8) or list(R[16:24]) != list(regs[16:24]):
+        if R[SP] != sp + 2 or R[8] << 8 | R[9] != ck.END or R[4] << 8 | R[5] != (m[ck.END] | m[ck.END + 1] << 8) or list(R[16:24]) != list(regs[16:24]):
             k.fail('copy: registers', fr[0])
         c['copy'] += 1
         if not (192 <= l0 and (k.next.line() >= 192 or k.next.line() < 78)):
@@ -709,7 +709,7 @@ def verify(patch, paint, pack, rzx_path, stop=None, first=0, progress=None, coll
 
 
 def stopped(ram, sp, at):
-    ram[sp - 0x4000:sp - 0x3FFE] = at.to_bytes(2, 'little')
+    ram[sp - hwaddr.SCREEN:sp - 0x3FFE] = at.to_bytes(2, 'little')
     return ram
 
 
@@ -739,14 +739,14 @@ def cut_figures(patch, paint, pack, states):
         k.unpack([load, *regs[1:]], bytearray(ram))
         for ram, regs in ck.pick(some, 4):
             base, ix = ck.cleaned(ram, regs), regs[8] << 8 | regs[9]
-            g = (regs[10] << 8 | regs[11]) - 0x4000
-            w, h, tab = ram[g], ram[g + 1], ram[ix + 3 - 0x4000] & 15
+            g = (regs[10] << 8 | regs[11]) - hwaddr.SCREEN
+            w, h, tab = ram[g], ram[g + 1], ram[ix + 3 - hwaddr.SCREEN] & 15
             places = [(x, y) for x, y in ((9, 2), (10 - w // 2, 3), (11 - w, 0), (10 - w, 5), (36 - w // 2, 4), (35, 1), (20, -1), (21, 1 - h), (20, -h), (22, 13), (12, 13 - h)) if x >= 0 and x + w <= 47]
             for at in [[q] for q in places] + [places * 6]:                     # one figure; so many that the list of sprites is full
                 drawn, m = [], bytearray(base)
                 k.next.set_clock(20 * 228)
                 for x, y in at:
-                    a = ix - 0x4000
+                    a = ix - hwaddr.SCREEN
                     m[a], m[a + 1] = x & 255, y & 255
                     if tab:                                                     # a mirrored one's place comes from a table: its own offset taken off again
                         m[a], m[a + 1] = (x - ram[a + 6] + ram[a]) & 255, (y - ram[a + 7] + ram[a + 1]) & 255
@@ -754,22 +754,22 @@ def cut_figures(patch, paint, pack, states):
                     drawn += drew
                     for site, _old, new in patch.sites:
                         if site == ck.PLOT:
-                            m[site - 0x4000:site - 0x4000 + len(new)] = new
-                    ret = m[regs[SP] - 0x4000] | m[regs[SP] + 1 - 0x4000] << 8
+                            m[site - hwaddr.SCREEN:site - hwaddr.SCREEN + len(new)] = new
+                    ret = m[regs[SP] - hwaddr.SCREEN] | m[regs[SP] + 1 - hwaddr.SCREEN] << 8
                     if k.run(ck.ENTRY, list(regs), m, {ret})[PC] != ret:
                         c['a cut figure: the way out!'] += 1
-                sp, r = 0xC4BA + 5 * 74 - 2, list(regs)                         # not-address
+                sp, r = ck.S('local.play.stack') + 5 * 74 - 2, list(regs)
                 r[SP], r[8], r[9] = sp, 0xC8, 0xEC
                 k.next.set_clock(256 * 228)
                 k.run(patch.syms['t_row'], r, stopped(m, sp, ck.STOP), {ck.STOP})
                 got = k.next.picture()
-                view = lambda name: base[S(name) - 0x4000]                      # noqa: E731
-                want, _lost = want_of.picture(load & 7, bool(load & 0x80), view('local.view.column'), view('local.view.line'), drawn, lambda q: base[q - 0x4000])
+                view = lambda name: base[S(name) - hwaddr.SCREEN]                      # noqa: E731
+                want, _lost = want_of.picture(load & 7, bool(load & 0x80), view('local.view.column'), view('local.view.line'), drawn, lambda q: base[q - hwaddr.SCREEN])
                 c['figures at the edges' if len(at) == 1 else 'more figures than fit'] += 1
                 c['mirrored ones of them'] += bool(tab)
                 if len(at) == 1 and (got != want).any():
                     c['a cut figure differs from the paintings!'] += 1
-                    cut_figures.ex = hex(load), hex(g + 0x4000), at, w, h, bool(tab), int((got != want).sum())
+                    cut_figures.ex = hex(load), hex(g + hwaddr.SCREEN), at, w, h, bool(tab), int((got != want).sum())
                 if len(at) > 1 and sum(q[3] & 0x80 > 0 for q in k.next.attrs) > 128:
                     c['more sprites than there are!'] += 1
         for a, v in list(k.c.items()) + list(k.next.c.items()):
@@ -788,7 +788,7 @@ def start(patch, pack, ram, regs):
         k, m = Checker(patch, pack), bytearray(ram)
         if not there:
             k.next.card.clear()
-        k.next.lib[pp.PACK_PAGE][to:to + n], m[at - 0x4000:at - 0x4000 + n] = cells, bytes(n)
+        k.next.lib[pp.PACK_PAGE][to:to + n], m[at - hwaddr.SCREEN:at - hwaddr.SCREEN + n] = cells, bytes(n)
         k.same = lambda *a: None                        # the cells change here
         k.unpack([0, *regs[1:]], m)
         if bytes(k.mem[at:at + n]) != cells or k.next.shows() != shows or bool(k.next.l2on) != there:

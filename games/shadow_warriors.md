@@ -104,16 +104,16 @@ Build: the patch from the NexClash menu.
 - Harder: half energy: 0xCB25 = 2, 0xDA97 = 2. Harder: one life: 0xCB26 = 1.
 
 ## Lessons
-- [kb lesson.negative-control-must-reach-path] The check ran a hook at every place the recording comes to, hooked or not, so a build without the copier's look at the clock passed. It now goes where the patch's own bytes lead; without that look a fifth of the ticks come two at once.
-- [tool nexclash/ymtune.py] Another version's tunes: trace, conversion, exact loops, streams and packing are shared; a game brings its table of scenes and its player.
-- [local: Shadow Warriors clock] A CTC channel that goes round just when the interrupt comes was read between its two states: one look lost a frame now and then, and only a model of the CTC with its phase showed it. Read it, its counter, and it again.
-- [local: Shadow Warriors sound number] A game's "no sound" and its title tune can be the same number: ask twice before believing it.
-- [kb lesson.back-buffer-copy-and-sprite-commit-timing] Sprites sent in the middle of a copy that runs just ahead of the beam make its last rows late: let the rest of the copy catch up at 28 MHz, each row in a window of its own time.
+- [kb lesson.negative-control-must-reach-path] failed: the check ran a hook at every place the recording comes to, hooked or not, so a build without the copier's look at the clock passed. It now goes where the patch's own bytes lead; without that look a fifth of the ticks come two at once.
+- [local: another version's tunes came in with the shared ymtune, so only the table of scenes and the player are this game's] worked: trace, conversion, exact loops, streams and packing are shared; a game brings its table of scenes and its player.
+- [local: only this build takes the clock of its tunes from a CTC channel] failed: a CTC channel that goes round just when the interrupt comes was read between its two states: one look lost a frame now and then, and only a model of the CTC with its phase showed it. Read it, its counter, and it again.
+- [local: in this game one sound number is both its silence and its title tune] worked: a game's "no sound" and its title tune can be the same number: ask twice before believing it.
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: sprites sent in the middle of a copy that runs just ahead of the beam make its last rows late: let the rest of the copy catch up at 28 MHz, each row in a window of its own time.
 
 ## Friction
 - reuse: [none: tapestart, snapcode, the RZX replay and the shared libraries were there]
 - retries: [local: at the build; cost 2 versions; 0.1 and 0.2 passed the check and could not be played past round 1, because the check compared the memory behind the round's load and not the registers]
-- environment: [none: noted]
+- environment: [none: nothing had to be worked round]
 - hand-rolled: [local: at the verify; cost 3 checks; the figures, the painted build and the tunes each have a check of their own]
 - scratch: [none: probes dropped]
 

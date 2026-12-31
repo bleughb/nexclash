@@ -64,16 +64,16 @@
    "name": "local.pause.call",
    "addr": "0xFE74",
    "bank": 0,
-   "bytes": "d479fe",
-   "mask": "ffffff",
+   "bytes": "d479fe18ac",
+   "mask": "ffffffffff",
    "note": "H is down: CALL NC,the pause; patched: CALL NC"
   },
   {
    "name": "local.pause.key",
    "addr": "0xD158",
    "bank": 0,
-   "bytes": "3e01c5",
-   "mask": "ffffff",
+   "bytes": "3e01c54fe6",
+   "mask": "ffffffffff",
    "note": "is H down (NC); called once an update and all through a pause: the place of the cheats menu's hook"
   },
   {
@@ -106,7 +106,8 @@
    "bank": 0,
    "bytes": "d92ac9c81126c206bb",
    "mask": "ffffffffffffffffff",
-   "note": "map to the table of cell pointers, once a pass; read by the verify"
+   "note": "map to the table of cell pointers, once a pass; read by the verify",
+   "kind": "data"
   },
   {
    "name": "local.char.entry",
@@ -343,6 +344,96 @@
    "kind": "value",
    "value": "0xCAB1",
    "note": "and of the last page"
+  },
+  {
+   "name": "local.graphics.boss",
+   "kind": "value",
+   "value": "0x8172",
+   "note": "table of a round's graphics: bosses"
+  },
+  {
+   "name": "local.graphics.fighter",
+   "kind": "value",
+   "value": "0x829E",
+   "note": "table of graphics: fighters"
+  },
+  {
+   "name": "local.graphics.street",
+   "kind": "value",
+   "value": "0x84C8",
+   "note": "table of graphics: things of the street, not figures"
+  },
+  {
+   "name": "local.graphics.heavy",
+   "kind": "value",
+   "value": "0x85CA",
+   "note": "table of graphics: the heavy fighters"
+  },
+  {
+   "name": "local.graphics.ninja",
+   "kind": "value",
+   "value": "0x88D2",
+   "note": "table of graphics: the hero's"
+  },
+  {
+   "name": "local.graphics.ninja.second",
+   "kind": "value",
+   "value": "0x8AE4",
+   "note": "table of graphics: the hero's, second part"
+  },
+  {
+   "name": "local.graphics.scene",
+   "kind": "value",
+   "value": "0x8CC8",
+   "note": "table of graphics: things of the scene, not figures"
+  },
+  {
+   "name": "local.graphics.ninja.third",
+   "kind": "value",
+   "value": "0x8EB6",
+   "note": "table of graphics: the hero's, third part"
+  },
+  {
+   "name": "local.graphics.end",
+   "kind": "value",
+   "value": "0x90F8",
+   "note": "the end of the last table of graphics"
+  },
+  {
+   "name": "local.graphic.fire",
+   "kind": "value",
+   "value": "0x8182",
+   "note": "round 6, the last enemy breathes fire: a graphic"
+  },
+  {
+   "name": "local.graphic.fire.second",
+   "kind": "value",
+   "value": "0x8186",
+   "note": "the same enemy, second graphic"
+  },
+  {
+   "name": "local.graphic.platform",
+   "kind": "value",
+   "value": "0x8192",
+   "note": "round 6, a platform on two chains"
+  },
+  {
+   "name": "local.pool.next",
+   "kind": "value",
+   "value": "0xC8AC",
+   "note": "where the next tile of the pool goes: a word"
+  },
+  {
+   "name": "local.play.stack",
+   "kind": "value",
+   "value": "0xC4BA",
+   "note": "the stack in play, behind the list of 74 entries of 5 bytes"
+  },
+  {
+   "name": "local.pool.end",
+   "kind": "value",
+   "value": "0xC8EC",
+   "note": "a word: DE as the copier leaves it, IX pointing at it; read by the verify"
   }
  ]
 }

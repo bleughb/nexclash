@@ -263,7 +263,7 @@ quiet:  push de
         ld de,248 - 72
 .w:     dec d
         jr z,.go                                ; a machine without a line counter
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -1134,7 +1134,7 @@ hk_show: ld a,ixl
         ld d,STAGED >> 8
         ld a,(de)
         rrca                                    ; bit 7: the half, bits 0-5 the pattern
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld bc,0x005B                            ; not-address: port, B = 0
         ld a,8
@@ -1148,7 +1148,7 @@ hk_show: ld a,ixl
         dec d
         jp nz,.p
 .nop:   nextreg 0x51,0xFF
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld a,(v_n)

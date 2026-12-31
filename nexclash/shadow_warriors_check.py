@@ -4,11 +4,12 @@ original's inside them; the silhouettes are worked out here a second time, on wh
 import collections
 import random
 
-from . import figpaint, hooklib, lookcheck, rzx, shadow_warriors as G, spritecheck
+from . import figpaint, hooklib, hwaddr, lookcheck, rzx, shadow_warriors as G, spritecheck
 from .sk import rw_simulator
 
 PC, SP, TT = 24, 12, 25
 S, PAGE = G.S, G.PAGE
+END = S('local.pool.end')
 PLOT, COPY, MAP, LOAD, ROW = S('plotter.entry'), S('copier.entry'), S('map.cells'), S('local.round.load'), S('local.copy.row')
 KEYS, FADE, PAUSE = S('keys.read'), S('local.view.fade'), S('local.pause.call')
 UNPACK, UNPACKED, UNPACKER = S('local.round.unpack'), S('local.round.unpack') + 3, S('local.unpacker')
@@ -23,8 +24,8 @@ MASKS = (G.MASK_PAGE, G.MASK_PAGE + 1, G.RING_PAGE, G.RING_PAGE + 1)
 FRAME = 70908                           # not-address: T a frame of a 128K
 TABLES = (0x8172, 0x829E, 0x84C8, 0x85CA, 0x88D2, 0x8AE4, 0x8CC8, 0x8EB6)       # not-address: where a round's tables of graphics may be
 AS_THEY_ARE = (0x84C8, 0x8CC8)          # not-address: the tables of things: their black is their own shade, smoke and shadow
-HAND = {0x8182: (11, lambda x, y: x >= 8 or x == 7 and y >= 3), 0x8186: (11, lambda x, y: x >= 8 or x == 7 and y >= 3),       # the smoke of the flame
-        0x8192: (20, lambda x, y: True)}        # not-address: the platform on chains; graphic: its height, the cells whose black stays
+HAND = {S('local.graphic.fire'): (11, lambda x, y: x >= 8 or x == 7 and y >= 3), S('local.graphic.fire.second'): (11, lambda x, y: x >= 8 or x == 7 and y >= 3),       # the smoke of the flame
+        S('local.graphic.platform'): (20, lambda x, y: True)}        # the platform on chains; graphic: its height, the cells whose black stays
 UNPACK_T = {0: 12357535, 1: 11395730, 2: 11638913, 3: 12385536, 4: 12620436, 5: 12315945, 0x80: 5635184, 0x81: 5951038, 0x82: 5938016,
             0x83: 5635246, 0x84: 5951110, 0x85: 6188793}        # not-address: T of the game's unpacker without the 128K's memory waits, by round
 COPY_LEFT, COPY_END = 0xF7F0, 0xF7F6     # not-address: in the copier: an operand it writes, the rows left; behind its last row
@@ -104,7 +105,7 @@ def silhouette(mem, g, table, thin=False):
     ink, black, own = np.zeros((h * 8, w * 8), bool), np.zeros((h * 8, w * 8), bool), np.zeros((h * 8, w * 8), np.uint8)
     by_hand = np.zeros((h * 8, w * 8), bool)
     for (x, y), p in c.items():
-        q = (mem[p] | mem[p + 1] << 8) & 0x7FF8
+        q = (mem[p] | mem[p + 1] << 8) & 0x7FF8              # not-address: a mask, the cell's first byte
         at = mem[S('local.cell.attrs') + (q - S('local.cell.pictures')) // 8]
         d = np.unpackbits(np.frombuffer(bytes(mem[q:q + 8]), np.uint8).reshape(8, 1), axis=1) == 1
         part = np.s_[y * 8:y * 8 + 8, x * 8:x * 8 + 8]
@@ -226,13 +227,13 @@ def view(mem):
 
 def figure(ram, r):
     """The figure the plotter is called for: graphic, column, row, colour byte. ram: from 0x4000 on"""
-    ix, y = (r[8] << 8 | r[9]) - 0x4000, ram[(r[8] << 8 | r[9]) + 7 - 0x4000]
+    ix, y = (r[8] << 8 | r[9]) - hwaddr.SCREEN, ram[(r[8] << 8 | r[9]) + 7 - hwaddr.SCREEN]
     return r[10] << 8 | r[11], ram[ix + 6], y - 256 if y & 0x80 else y, ram[ix + 3]
 
 
 def wraps(ram, r):
     """The view's cells a figure drawn past the table's right end reaches in the next row (37 cells a row, the view from the tenth on)"""
-    x, w = ram[(r[8] << 8 | r[9]) + 6 - 0x4000], ram[(r[10] << 8 | r[11]) - 0x4000]
+    x, w = ram[(r[8] << 8 | r[9]) + 6 - hwaddr.SCREEN], ram[(r[10] << 8 | r[11]) - hwaddr.SCREEN]
     return {(col - 47, row + 1) for col in range(47, x + w) for row in range(r[2], min(r[2] + r[3], VIEW_H - 1))}
 
 
@@ -242,7 +243,7 @@ class Checker:
         self.thin, self.rules, self.painted = thin, rules or {}, bool(rules)
         self.patch, self.c, self.ex, self.collect, self.states = patch, collections.Counter(), {}, collect, []
         self.rom = patch.altrom_low[1] + patch.page
-        self.sim = rw_simulator()(bytearray(self.rom + bytes(0xC000)), {}, config={'int_active': 0})
+        self.sim = rw_simulator()(bytearray(self.rom + bytes(0xC000)), {}, config={'int_active': 0})      # not-address: the size of the RAM
         self.mem = self.sim.memory
         self.next = Next(self.sim, patch, self.rom, t_line=228, lines=311)
         self.wait = patch.syms['hlib_pace_wait']
@@ -327,14 +328,14 @@ class Checker:
         if at is None:
             return None
         a, ram, sp = regs[0], bytearray(mem), regs[SP] - 2
-        ram[sp - 0x4000:sp - 0x3FFE] = UNPACKED.to_bytes(2, 'little')
+        ram[sp - hwaddr.SCREEN:sp - 0x3FFE] = UNPACKED.to_bytes(2, 'little')
         self.skip = (UNPACKER, UNPACK_T.get(a, 6000000) if turns is None else turns)
         t = self.next.now()
         R = self.run(at[1] | at[2] << 8, [sp if i == SP else v for i, v in enumerate(regs)], ram, {UNPACKED}, 30000000)
         self.skip, took = None, self.next.now() - t
         want = bytearray(ram)
-        src, n = S('local.round.source') - 0x4000, 200          # the game's next instructions put these back, too
-        want[src:src + n] = ram[S('local.tile.pool') - 0x4000:S('local.tile.pool') - 0x4000 + n]
+        src, n = S('local.round.source') - hwaddr.SCREEN, 200          # the game's next instructions put these back, too
+        want[src:src + n] = ram[S('local.tile.pool') - hwaddr.SCREEN:S('local.tile.pool') - hwaddr.SCREEN + n]
         self.same('unpack', want, sp + 2)
         if R[SP] != sp + 2 or list(R[8:12]) != [0x5A] * 4 or list(R[16:24]) != [0xA5] * 8:
             self.fail('unpack: registers', hex(R[SP]), list(R[8:12]), list(R[16:24]))
@@ -346,7 +347,7 @@ class Checker:
         """The build's code from pc on the game's memory -> its registers and where it stopped"""
         m, sim, R = self.mem, self.sim, self.sim.registers
         self.next.real = begun = self.next.now()
-        m[0x4000:] = mem
+        m[hwaddr.SCREEN:] = mem
         for i in range(min(len(regs), 28)):             # with IFF and IM
             R[i] = regs[i]
         R[PC] = pc
@@ -384,9 +385,9 @@ class Checker:
             self.fail(what + ': a page is left in a slot', dict(self.next.slots))
         if self.next.nr[7]:
             self.fail(what + ': the speed is not given back', self.next.nr[7])
-        now = self.mem[0x4000:]
+        now = self.mem[hwaddr.SCREEN:]
         if now != mem:
-            bad = [a + 0x4000 for a in range(len(mem)) if now[a] != mem[a] and not sp - 8 <= a + 0x4000 < sp]
+            bad = [a + hwaddr.SCREEN for a in range(len(mem)) if now[a] != mem[a] and not sp - 8 <= a + hwaddr.SCREEN < sp]
             if bad:
                 self.fail(what + ': the game\'s memory changed', [hex(a) for a in bad[:6]])
 
@@ -399,7 +400,7 @@ class Checker:
         self.next.interrupt = None
         if self.mem[at:at + 2] != self.patch.syms['t_fast'].to_bytes(2, 'little'):
             self.fail('the rows behind row 5 do not go to the hook', *info)
-        self.mem[at:at + 2] = ram[at - 0x4000:at - 0x3FFE]
+        self.mem[at:at + 2] = ram[at - hwaddr.SCREEN:at - 0x3FFE]
         self.speed = self.next.nr[7]                                                                        # rest() goes on with it
         self.next.set_speed(0)
         return R
@@ -409,18 +410,18 @@ class Checker:
         it is there, the end is when the original's is, memory and registers are the original's"""
         site, end = S('local.copy.row'), COPY_END
         its, regs = bytearray(ram), list(regs)
-        regs[SP], regs[22], regs[23], regs[20], regs[21] = sp, *(S('local.view.attrs') - 12 + 6 * 42).to_bytes(2, 'big'), *(0x5940 + 6 * 32).to_bytes(2, 'big')
-        its[COPY_LEFT - 0x4000:COPY_LEFT - 0x3FFE] = b'\0\x09'
+        regs[SP], regs[22], regs[23], regs[20], regs[21] = sp, *(S('local.view.attrs') - 12 + 6 * 42).to_bytes(2, 'big'), *(hwaddr.ATTR + 16 * 32).to_bytes(2, 'big')
+        its[COPY_LEFT - hwaddr.SCREEN:COPY_LEFT - 0x3FFE] = b'\0\x09'
         mine = bytearray(its)
         new = dict((a, n) for a, _old, n in self.patch.sites)[site]
-        mine[site - 0x4000:site - 0x4000 + len(new)] = new
+        mine[site - hwaddr.SCREEN:site - hwaddr.SCREEN + len(new)] = new
         want = bytearray(mine)
         mine[site - 0x3FFF:site - 0x3FFD] = self.patch.syms['t_fast'].to_bytes(2, 'little')
         waits, self.skip_wait, pc, R, left = self.skip_wait, False, site + 3, regs, []
         self.next.set_speed(self.speed)
         for row in range(6, 15):
             R = self.run(pc, list(R), mine, {site, end})
-            mine, pc = bytes(self.mem[0x4000:]), R[PC]
+            mine, pc = bytes(self.mem[hwaddr.SCREEN:]), R[PC]
             if row < 14:
                 left.append(311 - 248 + 80 + 311 + 8 * row - ROW5 - (self.next.now() - begun) / 228)          # not-address: the beam at the row's first line
         self.skip_wait, took = waits, (self.next.now() - begun) / 228
@@ -433,9 +434,9 @@ class Checker:
             self.fail('the copy ends at another time than the original\'s', *info, '%.1f lines' % (took - REST))
         self.same('the copy\'s end', mine, 0)                   # the speed and the pages
         self.run(site, regs, its, {end})
-        got = bytearray(self.mem[0x4000:])
-        got[site - 0x4000:site - 0x4000 + len(new)] = want[site - 0x4000:site - 0x4000 + len(new)]
-        bad = [a + 0x4000 for a in range(len(got)) if got[a] != mine[a] and not sp - 8 <= a + 0x4000 < sp + 8 * 74]
+        got = bytearray(self.mem[hwaddr.SCREEN:])
+        got[site - hwaddr.SCREEN:site - hwaddr.SCREEN + len(new)] = want[site - hwaddr.SCREEN:site - hwaddr.SCREEN + len(new)]
+        bad = [a + hwaddr.SCREEN for a in range(len(got)) if got[a] != mine[a] and not sp - 8 <= a + hwaddr.SCREEN < sp + 8 * 74]
         if bad:
             self.fail('the copy\'s end is not the original\'s', *info, [hex(a) for a in bad[:6]], len(bad))
         self.c['copies followed to their end'] += 1
@@ -467,7 +468,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
         if pc == LOAD:
             k.on = k.on or fr[0] >= first - 3000
             if k.on:
-                ram = bytearray(m[a] for a in range(0x4000, 0x10000))
+                ram = bytearray(m[a] for a in range(hwaddr.SCREEN, 0x10000))
                 regs = list(r)
                 R = k.run(y['t_load'], regs, ram, {G.S('local.round.load') + 3, m[r[SP]] | m[r[SP] + 1] << 8})
                 k.same('load', ram, r[SP])
@@ -482,7 +483,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
         if not k.on:
             return
         if pc == UNPACKED:
-            ram = bytes(m[a] for a in range(0x4000, 0x10000))
+            ram = bytes(m[a] for a in range(hwaddr.SCREEN, 0x10000))
             took = k.unpack(call[0][0], bytearray(ram))
             k.moments[pc].append((ram, list(r), k.left))
             if took is not None:
@@ -492,15 +493,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
                     k.fail('a round\'s load takes another time', fr[0], '%.0f lines' % late)
             return
         if not c['load'] and not c['load at the start']:        # a recording that begins behind the load: the build has been through it
-            ram = bytearray(m[a] for a in range(0x4000, 0x10000))
-            ram[r[SP] - 2 - 0x4000:r[SP] - 0x4000] = STOP.to_bytes(2, 'little')
+            ram = bytearray(m[a] for a in range(hwaddr.SCREEN, 0x10000))
+            ram[r[SP] - 2 - hwaddr.SCREEN:r[SP] - hwaddr.SCREEN] = STOP.to_bytes(2, 'little')
             k.run(y['t_load'], [v if i != SP else r[SP] - 2 for i, v in enumerate(r)], ram, {STOP})
             c['load at the start'] += 1
         if pc == MAPPED:
             k.clean = view(bytes(m[a] for a in range(0x10000)))
             k.drawn, k.wrapped = [], set()
             return
-        ram = bytearray(m[a] for a in range(0x4000, 0x10000))
+        ram = bytearray(m[a] for a in range(hwaddr.SCREEN, 0x10000))
         if pc == PLOT:
             k.drawn.append(figure(ram, r))
             k.wrapped |= wraps(ram, r)
@@ -518,7 +519,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
             regs = list(r)
             sp = 0xC4BA + 5 * 74                        # not-address: SP behind row 5 of the table, less the CALL's two bytes
             regs[SP], regs[8], regs[9] = sp - 2, 0xC8, 0xE2 + 10
-            at = sp - 2 - 0x4000
+            at = sp - 2 - hwaddr.SCREEN
             ram[at:at + 2] = STOP.to_bytes(2, 'little')
             n = k.next.lib[G.HOOK_PAGE][y['v_n']]
             before, t0 = k.next.c['patterns'], k.next.now()
@@ -530,7 +531,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first=0, thin=F
             k.rows.append((took, n, new, k.owes / 16, spare, fr[0]))
             k.owes, k.times = max(k.owes + (took + 8 * 4.6 - REST) * 16 + SHOWN, 0), []
             k.most['sprites'], k.most['patterns'] = max(k.most['sprites'], n), max(k.most['patterns'], new)
-            if R[SP] != sp or (R[8], R[9]) != (0xC8, 0xEC) or R[4] << 8 | R[5] != (m[0xC8EC] | m[0xC8ED] << 8) or list(R[16:24]) != list(regs[16:24]):
+            if R[SP] != sp or R[8] << 8 | R[9] != END or R[4] << 8 | R[5] != (m[END] | m[END + 1] << 8) or list(R[16:24]) != list(regs[16:24]):
                 k.fail('copy: registers', fr[0])
             k.same('copy', ram, sp)
             if c['copy'] % 16 == 3 or took > k.longest:
@@ -584,12 +585,12 @@ def moment(have, pc, m, r, frame):
     if pc not in HOOKS or pc == UNPACKED or have['last', pc, key] and frame - have['last', pc, key][0] < 9000 or len(have['last', pc, key]) > 5:
         return False
     have['last', pc, key].insert(0, frame)
-    have[pc].append((bytes(m[a] for a in range(0x4000, 0x10000)), list(r)))
+    have[pc].append((bytes(m[a] for a in range(hwaddr.SCREEN, 0x10000)), list(r)))
     return True
 
 
 def _game(ram, regs, pc):
-    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    s = rw_simulator()(bytearray(hwaddr.SCREEN) + bytearray(ram), {}, config={'int_active': 0})
     s.memory[MUSIC] = 0
     s.registers[:len(regs)] = regs
     s.registers[PC], s.registers[TT] = pc, 0
@@ -612,7 +613,7 @@ def to(ram, regs, pc, stops, limit=400000):
         n += 1
         if n > limit:
             raise ValueError('the game\'s code does not come to %s' % [hex(a) for a in stops])
-    return list(s.registers), bytes(s.memory[0x4000:])
+    return list(s.registers), bytes(s.memory[hwaddr.SCREEN:])
 
 
 def meet(ram, its, ours, pc, limit=600000):
@@ -631,7 +632,7 @@ def meet(ram, its, ours, pc, limit=600000):
             return False, 'another way at %s' % hex(A[PC])
     left = [NAMES[i] for i in NAMES if A[i] != B[i]]
     sp = A[SP]
-    bad = [q for q in range(0x4000, 0x10000) if a.memory[q] != b.memory[q] and not sp - 64 <= q < sp]
+    bad = [q for q in range(hwaddr.SCREEN, 0x10000) if a.memory[q] != b.memory[q] and not sp - 64 <= q < sp]
     return not left and not bad, left or [hex(q) for q in bad[:4]]
 
 
@@ -642,7 +643,7 @@ def all_loads(patch, moments):
     if not some:
         return
     ram, regs = bytearray(some[0][0]), list(some[0][1])
-    ram[regs[SP] - 0x4000:regs[SP] - 0x3FFE] = S('local.round.caller').to_bytes(2, 'little')
+    ram[regs[SP] - hwaddr.SCREEN:regs[SP] - 0x3FFE] = S('local.round.caller').to_bytes(2, 'little')
     for a in sorted({n | part for n in range(6) for part in (0, 0x80)} - have):
         r = [a, *regs[1:]]
         moments[LOAD].append((bytes(ram), r))
@@ -673,7 +674,7 @@ def exits(patch, moments, enough=None, make=None, hooks=None):
     faults. make: a checker of another kind; hooks: only these"""
     c, y, k = collections.Counter(), patch.syms, (make or Checker)(patch)
     at = {a: new[1] | new[2] << 8 for a, _old, new in patch.sites}
-    word = lambda m, a: m[a - 0x4000] | m[a - 0x3FFF] << 8     # noqa: E731
+    word = lambda m, a: m[a - hwaddr.SCREEN] | m[a - 0x3FFF] << 8     # noqa: E731
     hooks = hooks or HOOKS
     for pc, name in hooks.items():
         for ram, regs, *left in moments[pc]:
@@ -687,7 +688,7 @@ def exits(patch, moments, enough=None, make=None, hooks=None):
             m, r, sp, call = bytearray(ram), list(regs), regs[SP], name in ('row', 'load', 'fade', 'pause')
             if call:
                 r[SP] = sp - 2
-                m[r[SP] - 0x4000:r[SP] - 0x3FFE] = (pc + 3).to_bytes(2, 'little')
+                m[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = (pc + 3).to_bytes(2, 'little')
             go = {'plot': word(m, sp), 'row': ROW + 6, 'keys': word(m, sp + 6)}.get(name, pc + 3)       # the row's CALL has NOPs behind it
             q = begin(patch, ram, regs) if name in ('plot', 'row') else k
             q.next.pad, q.next.keys = 0, None
@@ -720,20 +721,21 @@ ENTRY = PLOT - 0x8E                     # not-address: the plotter's first instr
 
 def cleaned(ram, regs):
     """The same moment with a table of scenery alone: the game's own map routine"""
-    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    s = rw_simulator()(bytearray(hwaddr.SCREEN) + bytearray(ram), {}, config={'int_active': 0})
     for i in range(26):
         s.registers[i] = regs[i]
     s.registers[PC], s.registers[TT] = MAP, 0
     while s.registers[PC] != MAPPED:
         s.opcodes[s.memory[s.registers[PC]]]()
     pool = S('local.tile.pool')
-    s.memory[0xC8AC], s.memory[0xC8AD] = pool & 255, pool >> 8
-    return s.memory[0x4000:]
+    at = S('local.pool.next')
+    s.memory[at], s.memory[at + 1] = pool & 255, pool >> 8
+    return s.memory[hwaddr.SCREEN:]
 
 
 def original(ram, regs):
     """The game's own plotter from its first instruction on -> memory, and the figure it drew: [] when nothing of it is in the view"""
-    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    s = rw_simulator()(bytearray(hwaddr.SCREEN) + bytearray(ram), {}, config={'int_active': 0})
     for i in range(26):
         s.registers[i] = regs[i]
     s.registers[TT] = 0
@@ -741,15 +743,15 @@ def original(ram, regs):
     s.registers[PC], n, drew = ENTRY, 0, []
     while s.registers[PC] != ret and n < 400000:
         if s.registers[PC] == PLOT:
-            drew = [figure(s.memory[0x4000:], s.registers)]
+            drew = [figure(s.memory[hwaddr.SCREEN:], s.registers)]
         s.opcodes[s.memory[s.registers[PC]]]()
         n += 1
-    return s.memory[0x4000:], drew
+    return s.memory[hwaddr.SCREEN:], drew
 
 
 def to_end(ram, regs, pc, ret):
     """The game's own plotter from pc to its end -> (memory, registers without the clock)"""
-    s = rw_simulator()(bytearray(0x4000) + bytearray(ram), {}, config={'int_active': 0})
+    s = rw_simulator()(bytearray(hwaddr.SCREEN) + bytearray(ram), {}, config={'int_active': 0})
     for i in range(24):
         s.registers[i] = regs[i]
     s.registers[PC], s.registers[TT], s.registers[SP], n = pc, 0, regs[SP], 0
@@ -758,7 +760,7 @@ def to_end(ram, regs, pc, ret):
         n += 1
         if n > 400000:
             raise ValueError('the game\'s plotter does not end')
-    return bytes(s.memory[0x4000:]), [v for i, v in enumerate(s.registers[:24]) if i not in (14, 15)]
+    return bytes(s.memory[hwaddr.SCREEN:]), [v for i, v in enumerate(s.registers[:24]) if i not in (14, 15)]
 
 
 def begin(patch, ram, regs, **look):
@@ -772,10 +774,10 @@ def begin(patch, ram, regs, **look):
         k.next.lib[G.HOOK_PAGE][patch.syms['v_ready']] = 1
     sp = regs[SP] - 2
     m = bytearray(ram)
-    m[sp - 0x4000:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
+    m[sp - hwaddr.SCREEN:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
     k.run(patch.syms['t_load'], [sp if i == SP else v for i, v in enumerate(regs)], m, {STOP})
     if key not in known:
-        k.run(patch.syms['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})
+        k.run(patch.syms['t_plot'], regs, bytearray(ram), {ram[regs[SP] - hwaddr.SCREEN] | ram[regs[SP] + 1 - hwaddr.SCREEN] << 8, PLOT + 4})
         known[key] = [bytes(k.next.lib[n]) for n in MASKS]
         copy(k, ram, regs)
         k.run(patch.syms['t_load'], [sp if i == SP else v for i, v in enumerate(regs)], m, {STOP})
@@ -785,14 +787,14 @@ def begin(patch, ram, regs, **look):
 def made_up(ram, seed):
     """ram with other graphics in every table: random pictures, sizes up to the largest, rows with gaps and empty rows; 8182 is 11 cells high, as the one
     with cells kept by hand"""
-    rnd, m = random.Random(seed), bytearray(0x4000) + bytearray(ram)
+    rnd, m = random.Random(seed), bytearray(hwaddr.SCREEN) + bytearray(ram)
     pictures, attrs = S('local.cell.pictures'), S('local.cell.attrs')
     for i in range(1, 0x410):                           # not-address: the number of cell pictures
         kind = rnd.randrange(5)
         d = [rnd.randrange(256) if kind < 2 else 0 if kind == 2 else rnd.randrange(256) & rnd.randrange(256) & rnd.randrange(256) if kind == 3 else 0xFF << rnd.randrange(8) & 255 for _ in range(8)]
         m[pictures + i * 8:pictures + i * 8 + 8] = bytes(d)
         m[attrs + i] = 0x40 if rnd.randrange(3) == 0 else rnd.randrange(1, 8) | rnd.choice((0, 0x40))
-    ends = TABLES[1:] + (0x90F8,)                       # not-address
+    ends = TABLES[1:] + (S('local.graphics.end'),)
     for b, end in zip(TABLES, ends):
         sizes = [(1, 1)] * 4 + [(13, 11)] if b == TABLES[0] else [(rnd.randrange(1, 18), rnd.randrange(1, 22)) for _ in range(rnd.randrange(2, 8))]
         p, full = b + 4 * len(sizes), []
@@ -809,7 +811,7 @@ def made_up(ram, seed):
                         break
                 if row and x < w:
                     row[-1] |= 0x8000                   # not-address: the row's last cell
-                while x < w and not row or row and x < w and not row[-1] & 0x8000:
+                while x < w and not row or row and x < w and not row[-1] & 0x8000:            # not-address: a flag of the word
                     row.append(7)                       # an empty cell behind seven more: past the row's end or on to the next
                     x += 8
                 words += row
@@ -820,7 +822,7 @@ def made_up(ram, seed):
             p += 2 * len(words)
         for i, (w, h, q) in enumerate(full):
             m[b + 4 * i:b + 4 * i + 4] = bytes((w, h, q & 255, q >> 8))
-    return m[0x4000:]
+    return m[hwaddr.SCREEN:]
 
 
 def shape_cases(patch, ram, regs, c, done):
@@ -830,7 +832,7 @@ def shape_cases(patch, ram, regs, c, done):
     for turn, a in enumerate((1, 0x80, 5, 5)):
         real = turn < 2
         mem = bytearray(ram) if real else made_up(ram, turn)
-        src, pool = S('local.round.source') - 0x4000, S('local.tile.pool') - 0x4000
+        src, pool = S('local.round.source') - hwaddr.SCREEN, S('local.tile.pool') - hwaddr.SCREEN
         mem[pool:pool + 200] = mem[src:src + 200]       # as at this place in the game: the bytes under the packed graphics are at the pool
         mem[src:src + 200] = b'\x55' * 200
         rg = list(regs)
@@ -841,7 +843,7 @@ def shape_cases(patch, ram, regs, c, done):
         late = 0 if took is None else took / 228 - UNPACK_LINES[a]
         if late < -200 or real and late > 200:          # the made-up pictures are harder than any the game has: they may take longer
             c['a load takes another time!'] += 1
-        m, masks = bytes(0x4000) + bytes(mem), bytes(k.next.lib[G.MASK_PAGE] + k.next.lib[G.MASK_PAGE + 1])
+        m, masks = bytes(hwaddr.SCREEN) + bytes(mem), bytes(k.next.lib[G.MASK_PAGE] + k.next.lib[G.MASK_PAGE + 1])
         for g, b in tables(m).items():
             if cells(m, g) is None:
                 continue
@@ -861,8 +863,8 @@ def shape_cases(patch, ram, regs, c, done):
 
 
 def copy(k, ram, regs, end=False):
-    sp, m, t0 = 0xC4BA + 5 * 74, bytearray(ram), k.next.now()           # not-address
-    m[sp - 2 - 0x4000:sp - 0x4000] = STOP.to_bytes(2, 'little')
+    sp, m, t0 = S('local.play.stack') + 5 * 74, bytearray(ram), k.next.now()
+    m[sp - 2 - hwaddr.SCREEN:sp - hwaddr.SCREEN] = STOP.to_bytes(2, 'little')
     r = list(regs)
     r[SP], r[8], r[9] = sp - 2, 0xC8, 0xEC
     R = k.show(r, m, {STOP}, 'a made-up update')
@@ -874,7 +876,7 @@ def pick(states, n=10):
     """n of the states: both directions in turn, every graphic once before any comes twice"""
     way, seen = ([], []), set()
     for ram, regs in states:
-        key = regs[10] << 8 | regs[11], bool(ram[(regs[8] << 8 | regs[9]) + 3 - 0x4000] & 15)
+        key = regs[10] << 8 | regs[11], bool(ram[(regs[8] << 8 | regs[9]) + 3 - hwaddr.SCREEN] & 15)
         if key not in seen:
             seen.add(key)
             way[key[1]].append((ram, regs))
@@ -886,25 +888,25 @@ def cut_figures(patch, states, c, done, places=None, used=None, **look):
     np = _np()
     for n, (ram, regs) in enumerate(states):
         base = cleaned(ram, regs)
-        base[S('local.mirror.table') + 0x90 - 0x4000] = 9
-        scene, ix = view(bytes(0x4000) + bytes(base)), regs[8] << 8 | regs[9]
-        w, h = ram[(regs[10] << 8 | regs[11]) - 0x4000], ram[(regs[10] << 8 | regs[11]) + 1 - 0x4000]
+        base[S('local.mirror.table') + 0x90 - hwaddr.SCREEN] = 9
+        scene, ix = view(bytes(hwaddr.SCREEN) + bytes(base)), regs[8] << 8 | regs[9]
+        w, h = ram[(regs[10] << 8 | regs[11]) - hwaddr.SCREEN], ram[(regs[10] << 8 | regs[11]) + 1 - hwaddr.SCREEN]
         k = used or begin(patch, ram, regs, **look)             # one for all places: a pattern made for the whole figure is met again by the cut one
         for x, yy in places or ((9, 2), (10 - w // 2, 3), (11 - w, 0), (10 - w, 5), (36 - w // 2, 4), (35, 1), (20, -1), (20, -2), (21, 1 - h), (20, -h), (22, 13), (23, 14 - h // 2), (12, 13 - h)):
             if x < 0 or x + w > 47:
                 continue
             m = bytearray(base)
-            at = ix - 0x4000
+            at = ix - hwaddr.SCREEN
             m[at], m[at + 1] = x & 255, yy & 255
             tab = m[at + 3] & 15
             if tab:                                     # a mirrored one's place comes from a table: its own offset taken off again
                 m[at], m[at + 1] = (x - ram[at + 6] + ram[at]) & 255, (yy - ram[at + 7] + ram[at + 1]) & 255
             its, drew = original(m, regs)
-            want = view(bytes(0x4000) + bytes(its))
-            ret = m[regs[SP] - 0x4000] | m[regs[SP] + 1 - 0x4000] << 8
+            want = view(bytes(hwaddr.SCREEN) + bytes(its))
+            ret = m[regs[SP] - hwaddr.SCREEN] | m[regs[SP] + 1 - hwaddr.SCREEN] << 8
             for a, old, new in patch.sites:
                 if a == PLOT:
-                    m[a - 0x4000:a - 0x4000 + len(new)] = new
+                    m[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(new)] = new
             R = k.run(ENTRY, regs, m, {ret, PLOT + 4})
             if R[PC] != ret:
                 c['a cut figure is refused!'] += 1
@@ -912,7 +914,7 @@ def cut_figures(patch, states, c, done, places=None, used=None, **look):
             c['figures at the edges'] += 1
             c['mirrored ones of them'] += bool(tab)
             before = sum(v for a, v in k.c.items() if a.endswith('!'))
-            k.judge(np.where(k.next.layer() >= 0, k.next.layer(), scene), scene, want, drew, (), bytes(0x4000) + bytes(m), n, x, yy)
+            k.judge(np.where(k.next.layer() >= 0, k.next.layer(), scene), scene, want, drew, (), bytes(hwaddr.SCREEN) + bytes(m), n, x, yy)
             if sum(v for a, v in k.c.items() if a.endswith('!')) > before:
                 c['a cut figure differs from the game\'s!'] += 1
                 cut_figures.ex = (n, x, yy, w, h, bool(tab), k.ex)
@@ -946,7 +948,7 @@ def kept_patterns(patch, states, c, done):
         for turn in range(first, first + 90):
             ram, regs = states[turn % len(states)]
             n, new = lib[y['v_n']], lib[y['v_new']]
-            R = k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})
+            R = k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - hwaddr.SCREEN] | ram[regs[SP] + 1 - hwaddr.SCREEN] << 8, PLOT + 4})
             if R[PC] == PLOT + 4 or any(a.endswith('!') for a in k.c):
                 break
         faults = {a: v for a, v in k.c.items() if a.endswith('!')}
@@ -983,7 +985,7 @@ def unit_tests(patch, states, places=None, enough=None):
     for turn in range(90):
         ram, regs = states[turn % len(states)]
         n, new = lib[y['v_n']], lib[y['v_new']]
-        ret = ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8
+        ret = ram[regs[SP] - hwaddr.SCREEN] | ram[regs[SP] + 1 - hwaddr.SCREEN] << 8
         R = k.run(y['t_plot'], regs, bytearray(ram), {ret, PLOT + 4})
         if R[PC] == PLOT + 4:
             refused += 1
@@ -1012,7 +1014,7 @@ def unit_tests(patch, states, places=None, enough=None):
     lib[y['SLOTOF']:y['KEYLO']], lib[y['KEYHI']:y['KEYHI'] + 128], lib[y['v_rr']] = b'\xff' * (y['KEYLO'] - y['SLOTOF']), bytes(128), place
     for turn in range(90):
         ram, regs = states[turn % len(states)]
-        if k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - 0x4000] | ram[regs[SP] + 1 - 0x4000] << 8, PLOT + 4})[PC] == PLOT + 4:
+        if k.run(y['t_plot'], regs, bytearray(ram), {ram[regs[SP] - hwaddr.SCREEN] | ram[regs[SP] + 1 - hwaddr.SCREEN] << 8, PLOT + 4})[PC] == PLOT + 4:
             break
     copy(k, *states[0], end=True)
     if k.next.c['patterns of the picture before, changed behind the view'] + k.next.c['a pattern of the picture on show is changed!'] < 16:
@@ -1025,7 +1027,7 @@ def unit_tests(patch, states, places=None, enough=None):
     # the load forgets every pattern and shows no sprite
     m, r = bytearray(states[0][0]), list(states[0][1])
     r[SP] -= 2
-    m[r[SP] - 0x4000:r[SP] - 0x3FFE] = STOP.to_bytes(2, 'little')
+    m[r[SP] - hwaddr.SCREEN:r[SP] - 0x3FFE] = STOP.to_bytes(2, 'little')
     k.run(y['t_load'], r, m, {STOP})
     lib = k.next.lib[G.HOOK_PAGE]
     if set(lib[y['SLOTOF']:y['KEYLO']]) != {255} or any(lib[y['KEYHI']:y['KEYHI'] + 128]) or k.next.nr[0x15] & 1:
@@ -1045,8 +1047,8 @@ def unit_tests(patch, states, places=None, enough=None):
             c['fade: the end!'] += 1
         c['fade steps'] += 1
     # the pad with every key pressed or not
-    m, sp = bytearray(states[0][0]), 0xBFF0
-    m[sp - 0x4000:sp - 0x3FF8] = bytes((1, 2, 3, 4, 5, 6)) + STOP.to_bytes(2, 'little')
+    m, sp = bytearray(states[0][0]), 0xBFF0                     # not-address: a stack for the test
+    m[sp - hwaddr.SCREEN:sp - 0x3FF8] = bytes((1, 2, 3, 4, 5, 6)) + STOP.to_bytes(2, 'little')
     for pad in range(128):
         for keys in (0, 1, 8, 21, 31):
             k.next.pad, r[SP], r[3] = pad, sp, keys
@@ -1061,7 +1063,7 @@ def unit_tests(patch, states, places=None, enough=None):
     for name, keys, pauses in (('H alone', [H] * 9 + [no], True), ('G joins', [H] * 7 + [both] * 9 + [no], False), ('G first', [both] * 9 + [H] * 5 + [no], False),
                                ('H let go first', [H] * 4 + [both] * 4 + [G_] * 5 + [no], False), ('a short tap', [H, no], True)):
         k.next.keys, r[SP] = list(keys), sp
-        m[sp - 0x4000:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
+        m[sp - hwaddr.SCREEN:sp - 0x3FFE] = STOP.to_bytes(2, 'little')
         R = k.run(y['t_pause'], r, m, {STOP, S('local.pause.wait')})
         c['pause cases'] += 1
         if (R[PC] != STOP) != pauses or R[SP] != sp + (0 if pauses else 2) or list(R[2:8]) != list(r[2:8]):

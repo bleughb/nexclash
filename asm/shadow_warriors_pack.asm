@@ -5,8 +5,8 @@
 ; D = 3: only the panel and the title's picture, if they are not there yet. D = 1: the picture E - 1 behind a text, D = 2: the street's last pages again (a Next with 1 MB only: with 2 MB all pictures stay in memory).
 ; J_OK = 1: the round's pictures are in memory and its colours are set. 0 (no pack, a bad one, the card's error): the round is not painted.
 ; All of it runs in the time the round's own unpacking leaves (s_tick, called more than once a frame).
-PACKRUN EQU 0xFFFD                              ; not-address: the way in
-j_ok    EQU 0xFFFC                              ; not-address
+PACKRUN EQU HW_PORT_AY_REG                              ; not-address: the way in
+j_ok    EQU 0xFFFC                              ; not-address: a byte at the end of the page of the job
 NBUF    EQU 5                                   ; pages of the buffer
 JPAGES  EQU 6                                   ; pages of the street in an entry
 JSTREET EQU 62
@@ -14,10 +14,10 @@ JPARTS  EQU 11                                  ; entries of a street; the last 
 JOPEN   EQU 46                                  ; from here on a page of the street has the panel in its other 64 lines
 
         MMU 7,PG_READ
-        ORG 0xE000                              ; not-address: slot 7
+        ORG 0xE000                              ; not-address: the first byte of slot 7
 NXB_MAXE  EQU 88
 NXB_BUF   EQU PG_BUF
-NXB_STACK EQU 0xFFF0                            ; not-address
+NXB_STACK EQU 0xFFF0                            ; not-address: the reader's stack, in its own page
         INCLUDE "lib/nxb_reader.asm"
 
 j_have: DB 0xFF                                 ; the round in memory
@@ -51,7 +51,7 @@ nxb_job: ld a,d
 .front: call nxb_avail
         jr c,.cells
         nextreg 0x54,PG_PNT
-        ld a,(p_pan + 0x8000)                   ; not-address: slot 4
+        ld a,(p_pan + 0x8000)                   ; not-address: this page seen through slot 4
         or a
         ret nz
         call panel
@@ -74,7 +74,7 @@ load:   xor a
         ld a,e
         ld (j_round),a
         nextreg 0x54,PG_PNT
-        ld a,(p_pan + 0x8000)                   ; not-address: slot 4
+        ld a,(p_pan + 0x8000)                   ; not-address: this page seen through slot 4
         or a
         call z,panel                            ; once a session: the round's loads leave it alone
         ret c
@@ -98,21 +98,21 @@ load:   xor a
         jr z,.first
         ld hl,T_DIR2
         ld de,T_SPR2
-.first: ld (p_dir + 0x8000),hl                  ; not-address: slot 4
-        ld (p_pal + 0x8000),de                  ; not-address
-        ld hl,PSLOT + 0x8000                    ; not-address
-        ld de,PSLOT + 0x8001                    ; not-address
+.first: ld (p_dir + 0x8000),hl                  ; not-address: this page seen through slot 4
+        ld (p_pal + 0x8000),de                  ; not-address: this page seen through slot 4
+        ld hl,PSLOT + 0x8000                    ; not-address: this page seen through slot 4
+        ld de,PSLOT + 0x8001                    ; not-address: this page seen through slot 4
         ld bc,1023
         ld (hl),0xFF
         ldir
-        ld hl,PKEYHI + 0x8000                   ; not-address
-        ld de,PKEYHI + 0x8001                   ; not-address
+        ld hl,PKEYHI + 0x8000                   ; not-address: this page seen through slot 4
+        ld de,PKEYHI + 0x8001                   ; not-address: this page seen through slot 4
         ld bc,NSPR - 1
         ld (hl),0xFF
         ldir
         nextreg 0x4B,0                          ; a sprite's empty dot
         ld a,1
-        ld (p_on + 0x8000),a                    ; not-address
+        ld (p_on + 0x8000),a                    ; not-address: this page seen through slot 4
         ld (p_pals + 0x8000),a                  ; not-address: the first picture sets the round's colours
         ld (j_ok),a
         ret
@@ -133,7 +133,7 @@ panel:  ld hl,1
         ret c
         call opening
         nextreg 0x55,PG_ART
-        ld bc,0x243B                            ; the beam behind the view: nothing of the panel is half there
+        ld bc,HW_PORT_NEXT_REG_SELECT                            ; the beam behind the view: nothing of the panel is half there
         ld de,0
 .w:     dec de
         ld a,d
@@ -149,7 +149,7 @@ panel:  ld hl,1
 .go:    nextreg 0x62,0                          ; the Copper stands
         nextreg 0x43,0x54                       ; Layer 2's second palette: to write, and on show
         nextreg 0x40,0
-        ld hl,A_PAL + 0xA000                    ; not-address: slot 5
+        ld hl,A_PAL + 0xA000                    ; not-address: the first byte of slot 5
         ld b,80
 .c:     ld a,(hl)
         inc hl
@@ -183,7 +183,7 @@ panel:  ld hl,1
 .title: nextreg 0x55,PG_PAL                     ; the game's first page is on show before its text comes; the Copper stands
         nextreg 0x43,0x10
         nextreg 0x40,0
-        ld hl,0xA000                            ; not-address: slot 5
+        ld hl,0xA000                            ; not-address: the first byte of slot 5
         ld b,224
 .tc:    ld a,(hl)
         inc hl
@@ -206,30 +206,30 @@ panel:  ld hl,1
         nextreg 0x18,143
         nextreg 0x18,32
         nextreg 0x18,223
-.on:    ld bc,0x123B
+.on:    ld bc,HW_PORT_LAYER2
         ld a,L2_ON
         out (c),a
         nextreg 0x54,PG_PNT
         ld a,1
-        ld (p_pan + 0x8000),a                   ; not-address
+        ld (p_pan + 0x8000),a                   ; not-address: this page seen through slot 4
         ld (p_all + 0x8000),a                   ; not-address: lives and energy all to be drawn
         ld a,(j_big)
-        ld (p_big + 0x8000),a                   ; not-address
+        ld (p_big + 0x8000),a                   ; not-address: this page seen through slot 4
         ld a,(j_got)
-        ld (p_pics + 0x8000),a                  ; not-address
+        ld (p_pics + 0x8000),a                  ; not-address: this page seen through slot 4
         ld a,(j_title)
         or a
         jr z,.nt
-        ld (p_full + 0x8000),a                  ; not-address
-        ld (p_page + 0x8000),a                  ; not-address
-        ld (p_back + 0x8000),a                  ; not-address
+        ld (p_full + 0x8000),a                  ; not-address: this page seen through slot 4
+        ld (p_page + 0x8000),a                  ; not-address: this page seen through slot 4
+        ld (p_back + 0x8000),a                  ; not-address: this page seen through slot 4
         xor a
-        ld (p_shown + 0x8000),a                 ; not-address
+        ld (p_shown + 0x8000),a                 ; not-address: this page seen through slot 4
         ld a,(j_big)
         xor 1
-        ld (p_in + 0x8000),a                    ; not-address
+        ld (p_in + 0x8000),a                    ; not-address: this page seen through slot 4
 .nt:
-        ld hl,p_dig + 0x8000                    ; not-address
+        ld hl,p_dig + 0x8000                    ; not-address: this page seen through slot 4
         ld b,32
 .d:     ld (hl),0
         inc hl
@@ -258,7 +258,7 @@ opening: ld hl,3
         ld b,1
         call pages
         ret c
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the first byte of slot 4
         nextreg 0x54,PG_PIC
         ld (hl),0x5A
         nextreg 0x54,PG_PIC + 39
@@ -312,7 +312,7 @@ rest:   ld a,(j_big)
         jr z,.l
         nextreg 0x54,PG_PNT
         ld a,(j_got)
-        ld (p_pics + 0x8000),a                  ; not-address
+        ld (p_pics + 0x8000),a                  ; not-address: this page seen through slot 4
         ret
 ; the picture E to its place. Carry: it is not there
 pict:   ld a,e
@@ -345,9 +345,9 @@ pict:   ld a,e
         ld (j_base),a
         ld a,(j_pic)
         or a
-        ld bc,8 << 8 | 2                        ; not-address
+        ld bc,8 << 8 | 2                        ; not-address: two numbers, not a place
         jr z,.k
-        ld bc,4 << 8 | 3                        ; not-address
+        ld bc,4 << 8 | 3                        ; not-address: two numbers, not a place
 .k:     ld a,c
         ld (j_kind),a
         ld a,d
@@ -367,7 +367,7 @@ one:    call nxb_avail
         jr c,.s
         ld a,d
 .s:     nextreg 0x54,PG_PNT
-        ld (p_in + 0x8000),a                    ; not-address
+        ld (p_in + 0x8000),a                    ; not-address: this page seen through slot 4
         ret
 ; and the street there again
 restore: call nxb_avail
@@ -382,7 +382,7 @@ restore: call nxb_avail
         ld a,PG_PIC1
 .g:     nextreg 0x54,a
         push af
-        ld d,0x80                               ; not-address: slot 4
+        ld d,0x80                               ; not-address: the first byte of slot 4
         ld c,32
 .c:     ld e,0
         ld b,192
@@ -399,17 +399,17 @@ restore: call nxb_avail
         jr c,.g
 .ok:    nextreg 0x54,PG_PNT
         xor a
-        ld (p_in + 0x8000),a                    ; not-address
+        ld (p_in + 0x8000),a                    ; not-address: this page seen through slot 4
         ret
 
 ; the round's tables and its street. Carry: not all of it is there
 round:  nextreg 0x54,PG_PNT
         ld b,JPARTS
-        ld hl,p_in + 0x8000                     ; not-address: slot 4
+        ld hl,p_in + 0x8000                     ; not-address: this page seen through slot 4
         ld a,(hl)
         or a
         jr z,.all
-        ld a,(p_page + 0x8000)                  ; not-address
+        ld a,(p_page + 0x8000)                  ; not-address: this page seen through slot 4
         or a
         jr z,.over
         ld b,JPARTS - 2                         ; 1 MB, and a picture is on show there: the rest before the street's first picture
@@ -499,7 +499,7 @@ pages:  ld (j_page),a
         add a,a
         ld c,a
         ld b,0
-        ld hl,0xA000                            ; not-address: slot 5
+        ld hl,0xA000                            ; not-address: the first byte of slot 5
         ld de,j_lens
         push bc
         ldir
@@ -526,7 +526,7 @@ pages:  ld (j_page),a
         and 0x1F
         or 0xA0
         ld h,a
-        ld de,0x8000                            ; not-address: slot 4
+        ld de,0x8000                            ; not-address: the first byte of slot 4
         ex af,af'
         ld a,NTOK
         ex af,af'
@@ -539,11 +539,11 @@ pages:  ld (j_page),a
         ld a,(j_to)
         cp PG_UNP
         jr nz,.whole
-        ld bc,0x8000 + 32 * 192                 ; not-address
+        ld bc,0x8000 + 32 * 192                 ; not-address: DMA's or the copy's length with its top bit set
         ld a,(j_kind)
         cp 3
         jr nz,.whole
-        ld bc,0x8000 + 64 * 112                 ; not-address
+        ld bc,0x8000 + 64 * 112                 ; not-address: DMA's or the copy's length with its top bit set
 .whole: ex de,hl
         or a
         sbc hl,bc
@@ -583,7 +583,7 @@ target: ld a,(j_kind)
 spread: ld a,(j_to)
         cp PG_UNP
         ret nz
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the first byte of slot 4
         ld a,(j_kind)
         dec a
         jr z,.pan
@@ -614,7 +614,7 @@ spread: ld a,(j_to)
 .p:     push bc
         push af
         nextreg 0x55,a
-        ld d,0xA0                               ; not-address: slot 5
+        ld d,0xA0                               ; not-address: the first byte of slot 5
         ld b,32
 .c:     push bc
         push de
@@ -637,7 +637,7 @@ each:   ld hl,(nxb_ent + 8)
         ld a,PG_BUF
 .p:     nextreg 0x56,a
         ld (nxb_pg),a
-        ld hl,0xC000                            ; not-address: slot 6
+        ld hl,0xC000                            ; not-address: the first byte of slot 6
 .k:     push hl
         ld hl,(j_left)
         ld a,(pages.what)
