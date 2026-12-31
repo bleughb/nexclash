@@ -236,6 +236,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | R-Type (1988)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/R-Type%20%281988%29%28Electric%20Dreams%20Software%29/R-Type%20%281988%29%28Electric%20Dreams%20Software%29.nxc), [NXC RZX snapshot](https://github.com/jattree/nxc/blob/main/patches/R-Type%20%281988%29%28Electric%20Dreams%20Software%29/R-Type%20%281988%29%28Electric%20Dreams%20Software%29%5BRZX%20snapshot%5D.nxc) | Beta | Nov 2026 |
 | Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%281990%29%28Ocean%29%28128K%29/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%281990%29%28Ocean%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Rambo - First Blood Part II (1985)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29.nxc) | Beta | Nov 2026 |
+| Rampage (48K) | not yet | Beta | Dec 2026 |
 | Ranarama (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
 | Rebelstar - 1 Player (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Renegade (1987)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Renegade%20%281987%29%28Imagine%29%28128K%29/Renegade%20%281987%29%28Imagine%29%28128K%29.nxc) | Bronze | Nov 2026 |
@@ -323,6 +324,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Who Dares Wins II (1986)(Alligata Software) | not yet | Beta | Dec 2026 |
 | Winter Sports (1985)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29.nxc) | Beta | Nov 2026 |
 | Wizard's Lair (1985)(Bubble Bus) | not yet | Beta | Dec 2026 |
+| WWF WrestleMania (128K) | not yet | Beta | Dec 2026 |
 | Yie Ar Kung-Fu (1985)(Imagine Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Zombie Calavera Prologue (2010)(Ubhres Productions)(ES) | not yet | Beta | Dec 2026 |
 | Zona 0 (128K) | not yet | Beta | Dec 2026 |

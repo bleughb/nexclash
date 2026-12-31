@@ -10587,19 +10587,17 @@
    "game": "Pippo (48K)",
    "doc": "pippo.md",
    "nex": {
-    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-    "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
-    "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
-    "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
-    "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
+    "plain": "ec3833f610ec392f3b52ea6a72aeed23",
+    "sprites": "627de6ba1d871e3a7a4c87503108ffb7",
+    "sprites_nooutline": "125c4efb6fe6fc749f01fcc39c1fb4c1",
+    "sprites_original": "f8b4c15962c9e1d7b3945932366951fa",
+    "sprites_steps": "279a81714bfb3da41e86ffe183d5b884"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0034,
-    "date": "2026-12-23"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -10609,18 +10607,16 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-      "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
-      "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
-      "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
-      "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
+      "plain": "ec3833f610ec392f3b52ea6a72aeed23",
+      "sprites": "627de6ba1d871e3a7a4c87503108ffb7",
+      "sprites_nooutline": "125c4efb6fe6fc749f01fcc39c1fb4c1",
+      "sprites_original": "f8b4c15962c9e1d7b3945932366951fa",
+      "sprites_steps": "279a81714bfb3da41e86ffe183d5b884"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0034,
-      "date": "2026-12-23"
+      "text": "speed not measured"
      }
     }
    ]
@@ -11156,6 +11152,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "71ebedd5337b6bb4a5fbd053c5fdb195": {
+   "game": "Rampage (48K)",
+   "doc": "rampage.md",
+   "nex": {
+    "plain": "f596d75240e16e87112ba169c497ba2b",
+    "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+    "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+    "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9839 of the original's speed",
+    "pace": 0.9839,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "rampage",
+     "game": "Rampage (48K)",
+     "doc": "rampage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f596d75240e16e87112ba169c497ba2b",
+      "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+      "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+      "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9839 of the original's speed",
+      "pace": 0.9839,
+      "date": "2026-12-31"
      }
     }
    ]
@@ -14936,6 +14972,44 @@
       "text": "full speed",
       "pace": 1.0,
       "date": "2026-12-28"
+     }
+    }
+   ]
+  },
+  "5408496100cbc5b7031984838d630090": {
+   "game": "WWF WrestleMania (128K)",
+   "doc": "wwf_wrestlemania.md",
+   "nex": {
+    "plain": "201e448bd9247ecbb3c25b3e8528274f",
+    "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+    "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9974 of the original's speed",
+    "pace": 0.9974,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "wwf_wrestlemania",
+     "game": "WWF WrestleMania (128K)",
+     "doc": "wwf_wrestlemania.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "201e448bd9247ecbb3c25b3e8528274f",
+      "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+      "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9974 of the original's speed",
+      "pace": 0.9974,
+      "date": "2026-12-31"
      }
     }
    ]

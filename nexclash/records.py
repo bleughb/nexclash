@@ -1700,7 +1700,9 @@ def _selfcheck():
         """a verify argument"""
         r['verify'].setdefault('args', []).append('--allow-60hz')
     one('jetpac', rework_arg, 'reverify')
-    one('chuckie_egg', pin, 'reverify')
+    pinned = next((r['name'] for r in recs if (r.get('pin') or {}).get('altrom_fill') == 'rom3' and r.get('verify') and not r.get('excluded')), None)
+    if pinned:                                                  # any game still on the old ROM fill (a new version of one leaves it)
+        one(pinned, pin, 'reverify')
     one('knight_tyme', waiver, 'reverify')
     one('lunar_jetman', input_md5, 'reverify')
     for r in recs:                              # a tape-set game: its tapes are inputs like any other (rebuild = due)
@@ -1712,7 +1714,8 @@ def _selfcheck():
     one('lunar_jetman', verify_arg, 'reverify')
     one('smash_tv', output, 'reverify')
     one('midnight_resistance', prose, 'skip')
-    one('commando', pin, 'skip', legacy=True)                  # a stamp before the digest: taken as it is
+    if pinned:
+        one(pinned, pin, 'skip', legacy=True)                  # a stamp before the digest: taken as it is
     # stamps from before 'proof' (whole-recipe digest only): the checked stamp of a passed rebuild vouches for the
     # verification from then on - and never while a replay is due
     def old(r):
