@@ -939,7 +939,9 @@ loads:  push hl
 
 ; ---- the wanted car on the monitor, as many of its lines from below as the game shows by now
 mon_car: xor a
-        ld (v_pack),a
+        ld (v_pack),a                           ; the queue is empty here, and it stays in step: the next view is packet 0, too
+        ld (q_head),a
+        ld (q_count),a
         ld (v_frac),a
         ld a,(G_STAGE)
         dec a
