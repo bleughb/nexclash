@@ -29,25 +29,56 @@
   ]
  },
  "modules": [
-  "chase_hq"
+  "chase_hq",
+  "chase_hq_art",
+  "chase_hq_checks",
+  "chase_hq_music",
+  "chase_hq_painted",
+  "chase_hq_speech"
  ],
  "own_modules": [
-  "chase_hq"
+  "chase_hq",
+  "chase_hq_art",
+  "chase_hq_checks",
+  "chase_hq_music",
+  "chase_hq_painted",
+  "chase_hq_speech"
  ],
  "data": [
-  "asm/chase_hq_hooks.asm",
-  "asm/chase_hq_speed.asm",
-  "asm/chase_hq_orig.asm",
   "asm/chase_hq_banks.asm",
+  "asm/chase_hq_cells.asm",
+  "asm/chase_hq_fx.asm",
+  "asm/chase_hq_hook.asm",
+  "asm/chase_hq_hooks.asm",
+  "asm/chase_hq_music.asm",
+  "asm/chase_hq_orig.asm",
+  "asm/chase_hq_pack.asm",
+  "asm/chase_hq_painted.asm",
+  "asm/chase_hq_road.asm",
+  "asm/chase_hq_run.asm",
+  "asm/chase_hq_screens.asm",
+  "asm/chase_hq_shared.asm",
+  "asm/chase_hq_sound.asm",
+  "asm/chase_hq_speech.asm",
+  "asm/chase_hq_speech_steps.asm",
+  "asm/chase_hq_speed.asm",
+  "asm/chase_hq_start.asm",
+  "asm/chase_hq_state.asm",
+  "asm/chase_hq_tables.asm",
+  "asm/chase_hq_things.asm",
+  "asm/chase_hq_view.asm",
+  "asm/chase_hq_work.asm",
   "docs/profiles/chase_hq.json",
   "docs/profiles/chase_hq_speed.json",
   "docs/profiles/chase_hq_orig.json",
   "docs/profiles/chase_hq_banks.json"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm",
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_pace.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [

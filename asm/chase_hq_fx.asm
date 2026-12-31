@@ -171,10 +171,7 @@ fx_read: ld a,(G_JUMP)
         ld hl,f_text
         ld b,(hl)
         ld (hl),a
-        cp 3
-        ld c,64
-        jr z,.p9
-        ld c,0
+        ld c,0                                  ; (3: the texts go, the view stays as light as it is)
         cp 4
         jr z,.p
         ld a,b                                  ; (the last time it has a 0 there)
