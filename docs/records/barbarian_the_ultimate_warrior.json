@@ -22,18 +22,37 @@
   ]
  },
  "modules": [
-  "barbarian_the_ultimate_warrior"
+  "barbarian_the_ultimate_warrior",
+  "barbarian_check",
+  "barbarian_music",
+  "barbarian_music_check",
+  "barbarian_painted",
+  "barbarian_scenes"
  ],
  "own_modules": [
-  "barbarian_the_ultimate_warrior"
+  "barbarian_the_ultimate_warrior",
+  "barbarian_check",
+  "barbarian_music",
+  "barbarian_music_check",
+  "barbarian_painted",
+  "barbarian_scenes"
  ],
  "data": [
   "docs/profiles/barbarian_the_ultimate_warrior.json",
+  "docs/sites/barbarian_the_ultimate_warrior.json",
+  "asm/barbarian_the_ultimate_warrior_figures.asm",
   "asm/barbarian_the_ultimate_warrior_hooks.asm",
-  "docs/sites/barbarian_the_ultimate_warrior.json"
+  "asm/barbarian_the_ultimate_warrior_music.asm",
+  "asm/barbarian_the_ultimate_warrior_pack.asm",
+  "asm/barbarian_the_ultimate_warrior_painted.asm",
+  "asm/barbarian_the_ultimate_warrior_shared.asm"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/ymplay.asm"
  ],
  "rebuild": {
   "args": [
@@ -51,7 +70,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto replays the recording with an event at every plot (0x8FB5) and every copier call (0x9581): the patched hook against the original's code from the same state (registers with the differences proved dead at the caller, memory, ports, NextReg 7 restored); the original plotter's result against (buffer AND F) OR Z from its runs on an all-0xFF and an all-0x00 buffer; the planes against the original plotter run on them; the owner map; at the copier the sprites against plane 0 on the screen, the buffer against a model, and the ULA plus the ink against the original's buffer; unit cases and 15 negative controls"
+  "note": "auto plays the original over the recording and in scenes no recording has (every menu page, forced moves, heads off, the last fight lost and won, the end), and at every place of a hook runs the original's own code and the build's from the same state: memory, registers, slots, the speed found and given back, the time; behind every change of the picture all 49,152 dots of the Next's picture against one laid from the paintings by the original's own steps; every ROM byte the game reads as data; every step of the tunes on the second AY. With paintings and tunes at hand (NEXCLASH_PAINTINGS, NEXCLASH_MUSIC) all six builds, without them the clash fix. Damaged packs, the hooks entered at 7, 14 and 28 MHz, planted faults"
  },
  "outputs": {
   "plain": {
@@ -67,7 +86,7 @@
  "status": {
   "title": "Barbarian: The Ultimate Warrior",
   "engine_col": "barbarian_the_ultimate_warrior (barbarian_the_ultimate_warrior.md)",
-  "build": "barbarian_the_ultimate_warrior_sprites.nex (both fighters, the third actor and every object piece as 4-bit sprites, one colour a figure type; arena, panel and text on the ULA)",
+  "build": "barbarian_the_ultimate_warrior_sprites.nex (clash fix at the original's pace); with the paintings and the tunes at hand also _enhanced, _painted, _music and the .nxb",
   "software": "replay of 1 recording (see the verify)",
   "hardware": "none",
   "next": "owner play of the build; recordings of later arenas, the sorcerer and menus"
@@ -81,6 +100,20 @@
    "id": "patch.scratch-redirect",
    "revision": 2,
    "target": "the one plotter run twice on two scratch planes in the slot-1 page: ink and opacity, the live buffer keeps the scenery",
+   "phases": []
+  },
+  {
+   "application": "barbarian_the_ultimate_warrior.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "every hook owes the original's own time, the copier's hook waits it out (hlib_pace)",
+   "phases": []
+  },
+  {
+   "application": "barbarian_the_ultimate_warrior.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "a copy of Sinclair's ROM at slot 0 for the whole game, in RAM of the build's own: the game reads ROM bytes as data in its choice of an answer",
    "phases": []
   },
   {
