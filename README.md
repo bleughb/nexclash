@@ -37,4 +37,6 @@ Just want to play? NXC also offers ready-made patches; you still need your own c
 Please post your success stories. It all works within the context window, BUT complex
 games WILL eat multiple sessions of tokens; the more games you convert, the more local tools exist and the fewer tokens you use.
 The system improves itself: the agent prepares contributions, you send them ([CONTRIBUTING.md](CONTRIBUTING.md)).
+On a free plan, or short of tokens? Make an **alpha**: it starts, it plays, the main figures have their own colours, and it is marked
+EXPERIMENTAL because nobody has checked it properly. Someone else can finish it ([how](docs/GUIDE.md#your-game-is-not-supported-yet-add-it-with-an-ai-assistant)).
 Attaching a snapshot or recording to an online AI service uploads it.
