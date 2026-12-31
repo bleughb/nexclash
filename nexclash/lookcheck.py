@@ -260,7 +260,8 @@ def unasked(source):
 
 def asks(rec, engine, source, released=False):
     """precheck: a new game (not released, no check mark, not verified) with figure parts and no own() -> the line, or None"""
-    if released or rec.get('mark') or rec.get('verified'):
+    from nexclash import alpha
+    if released or alpha.released(rec):
         return None
     if not unasked(source):
         return weak(engine, source)
