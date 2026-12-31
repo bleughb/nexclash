@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'teenage_mutant_hero_turtles'
 T = sitetable.load(GAME)
@@ -204,6 +204,7 @@ class Art:
     def __init__(self, get, cmap=None, outline=True, paper=True):
         np = _np()
         self.patterns, self.at, self.boxes, self.group, self.colours = [], {}, {}, {}, {}
+        self.cells, self.colour_of = {}, {}             # for the start-up steps: each picture's cells; (dot's kind, cell) -> entry
         shared, keys = [], {}
         groups = [dict(main=(4, 0), others=shared) for _ in range(4)]     # the four turtles' sixteens share their places
         for n in range(PICS):
@@ -259,6 +260,8 @@ class Art:
                     else:
                         v = INSIDE
                     look[y + 1, x + 8] = v
+                    kind = (KIND_INK if dots[y, x] else KIND_PAPER if papered[y + 1, x + 8] else KIND_GAP) if role == BODY else KIND_INSIDE
+                    self.colour_of.setdefault(n, {})[kind, cell] = v
             if not outline:
                 look[look == OUTLINE] = 0
             name = name_of(n)
@@ -274,6 +277,7 @@ class Art:
                 p = big[y:y + 16, x:x + 16]
                 self.patterns.append(bytes((p[:, ::2] << 4 | p[:, 1::2]).ravel()))
             self.at[name] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(spots)])
+            self.cells[n] = [(r, c) for r in range(cells.shape[0]) for c in range(cells.shape[1])], turn
             self.boxes[name] = look
             self.group[n] = TURTLE_GROUP if n in TURTLES or n >= SMALL else g
         self.walk_group = next(g for k, g in keys.items() if k[1])
@@ -308,6 +312,106 @@ class Art:
 def walk_colours(level):
     """the walkers' cells 4 and 7: white paper and blue ink, but on the one level blue paper and yellow ink"""
     return (rgb(6, 0), rgb(1, 0)) if level == WALK_LEVEL else (rgb(1, 0), rgb(7, 0))
+
+
+# ---- the patterns made at start-up, from the player's own copy (startpics.py) ----------------------------------------------
+
+# a dot of the canvas before its colour: (low half) ink, the cell's paper, a small gap filled, enclosed, outline
+KIND_INK, KIND_PAPER, KIND_GAP, KIND_INSIDE, KIND_EDGE = 1, 2, 3, 4, 8
+# and while the gaps are looked for: ink, paper, and one bit for each 2 x 2 square a dot stands in that holds a solid dot
+INK, SOLID, OUT = 1, 2, 8
+EDGE = 2                        # not-address: dots of margin left and right of the canvas
+SQUARES = ((0, 0, 4), (-1, 0, 8), (0, -1, 16), (-1, -1, 32))    # not-address: the square's first dot from the dot, its bit
+
+
+def rects(cells):
+    """[(x, y, w, h)] in cells that hold just these (row, column) cells: few rectangles"""
+    left, out = set(cells), []
+    while left:
+        r, c = min(left)
+        w = h = 1
+        while (r, c + w) in left:
+            w += 1
+        while all((r + h, c + i) in left for i in range(w)):
+            h += 1
+        left -= {(r + j, c + i) for j in range(h) for i in range(w)}
+        out.append((c, r, w, h))
+    return out
+
+
+def start_steps(get, art, outline=True, paper=True):
+    """The steps that make art.patterns (without a paint file) from the game's pictures: shape(), fill() and the colours of Art."""
+    r = startpics.Recipe()
+    for n in range(PICS):
+        big = n < SMALL
+        at = (get(TABLE + 4 * n + 2) | get(TABLE + 4 * n + 3) << 8) if big else STREET_PICS + 16 * (n - SMALL + 3)
+        bytes_, lines = (3, 32) if big else (1, 16)
+        w, h = 8 * bytes_ + 2 * EDGE, lines + 2
+        cells, turn = art.cells[n]
+        box = lambda c: (EDGE + 8 * c[1], 1 + 8 * c[0], 8, 8)      # noqa: E731
+        solid = []                      # cells solid all over: a paper that is not the ground
+        if paper:
+            blk = (get(TABLE + 4 * n) | get(TABLE + 4 * n + 1) << 8) if big else 0
+            for i, c in enumerate(cells):
+                if i not in EXEMPT.get(n, ()) and ((c in turn and turn[c][1] is not None) or big and get(blk + i) & 0x38):
+                    solid.append(c)
+        r.size(w, h)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                bits = sum(q for x, y, q in SQUARES if dx in (x, x + 1) and dy in (y, y + 1)) | (INK if not dx and not dy else 0)
+                r.read(bits, at, bytes_, lines, x=EDGE - dx, y=1 - dy)
+        for x, y, cw, ch in rects(solid):
+            r.box(EDGE + 8 * x, 1 + 8 * y, 8 * cw, 8 * ch, SOLID)
+            for sx, sy, q in SQUARES:
+                r.box(EDGE - 1 + 8 * x - sx, 8 * y - sy, 8 * cw + 1, 8 * ch + 1, q)
+        every = sum(q for _x, _y, q in SQUARES)
+        kinds = {v: KIND_INK if v & INK else KIND_PAPER if v & SOLID else
+                 KIND_GAP if n not in BOXES and v & every == every else 0 for v in range(64)}       # not-address: the six bits so far
+        r.piece('kinds %d' % (n in BOXES), lambda q, kinds=kinds: q.map(kinds))      # one table for every picture
+        r.flood(15, 0, OUT)     # not-address: the low half
+        r.map({0: KIND_INSIDE, OUT: 0})
+        r.near(7, 7, KIND_EDGE)     # not-address: every kind inside the figure
+        for i, c in enumerate(cells):
+            if i:
+                r.box(*box(c), i << 4)
+        table = {}
+        for i, c in enumerate(cells):
+            for kind in (0, KIND_INK, KIND_PAPER, KIND_GAP, KIND_INSIDE, KIND_EDGE):
+                table[i << 4 | kind] = OUTLINE if kind == KIND_EDGE and outline else art.colour_of.get(n, {}).get((kind, c), 0)
+        table[KIND_EDGE] = OUTLINE if outline else 0        # beside the cells no dot has a cell's bits
+        r.map(table)
+        for x, y, p in art.at[name_of(n)][1]:
+            r.dest(PAT_PAGE // 2 + p * PAT // RAM, p * PAT % RAM)
+            r.cut([(x - 8 + EDGE, y)])         # not-address: the art's box has a byte of margin, the canvas EDGE dots
+        r.mark()
+    return r
+
+
+class _Pictures:
+    """What Patch.start_pictures is: the steps, and behind them what a paint file changes"""
+
+    def __init__(self, recipe, plain=None):
+        self.recipe, self.plain = recipe, plain
+
+    def __deepcopy__(self, _memo):
+        return self
+
+    def worked(self, game, made):
+        if not self.plain:
+            return self.recipe
+        import copy
+        r, wrote = copy.deepcopy(self.recipe), {}
+        r.whole = True
+        maker, page = startpics.layout(r, max({*game, *made}) + 1)
+        base = {**made, **self.plain()}
+        startpics.run_page(startpics._pages({**game, **base, **maker}), page, wrote)
+        for b in sorted(base):
+            if bytes(made[b]) != bytes(base[b]):
+                startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+    def line(self):
+        return 'Recipe    : %d pictures by steps of their own, none carried' % PICS
 
 
 def turtle_colours(get):
@@ -398,6 +502,12 @@ class Patch:
         data = b''.join(art.patterns).ljust(PAT_BANKS * RAM, b'\0')
         for i in range(2 * PAT_BANKS):
             self.pages[PAT_PAGE + i] = data[PAGE * i:PAGE * (i + 1)]
+        plain = None
+        if self.cmap:
+            def plain():
+                a = b''.join(Art(get, None, self.outline, self.paper).patterns).ljust(PAT_BANKS * RAM, b'\0')
+                return {PAT_PAGE // 2 + i: a[RAM * i:RAM * (i + 1)] for i in range(PAT_BANKS)}
+        self.start_pictures = _Pictures(start_steps(get, art, self.outline, self.paper), plain)
         setup = bytearray(self.setup)
         at = y['palette'] - y['SETUP_ORG']
         setup[at:at + 256] = art.palette(turtle_colours(get))
