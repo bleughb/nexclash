@@ -46,6 +46,27 @@
    "evidence": "games/elevator_action.md",
    "cause": "colour chosen by rule, original not measured",
    "despite": "none"
+  },
+  {
+   "id": "F5",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.2",
+   "class": "PICTURES-CARRIED",
+   "what": "the build carried sprite pictures derived from the game",
+   "evidence": "nexclash.derived on the released sprite build: pictures 2816 proven + 2432 beside them; 0 after",
+   "new_class": {
+    "means": "the build holds pictures derived from the game instead of making them at start-up from the player's copy"
+   },
+   "repair": "the pictures are made at start-up from the player's own copy; the build's byte compare holds them to the engine's",
+   "cause": "engine made on 2026-12-24, before the start-up picture maker and the carried-bytes measurement: the design was to make the patterns on the PC and put them in the file",
+   "why_not_caught": {
+    "A1": "no rule or tool for pictures made at start-up existed",
+    "B1": "verify compares what is on screen, not where the pictures come from",
+    "B2": "the look and the speed test see the same pictures either way"
+   }
   }
  ]
 }
