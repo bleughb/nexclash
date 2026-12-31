@@ -45,6 +45,7 @@ def picture_pack(paint, say=None):
     pages = art.Art(paint).pages()
     with ThreadPoolExecutor(3) as pool:
         small = dict(zip(pages, pool.map(nxc.zx0, pages.values())))
+    small = {p: s if len(s) < PAGE else bytes(pages[p]) for p, s in small.items()}      # what cannot be packed: a stream of 8192 bytes is the page itself
     parts, one = [], []                                 # each a run of pages that follow each other; Layer 2's own last
     for p in sorted(p for p in pages if not art.PG_SET <= p < art.PG_SET + 10):
         if one and (p != one[-1] + 1 or len(one) == PART or sum(len(small[q]) + 2 for q in one + [p]) + 2 > MAX_ENTRY):
@@ -52,7 +53,7 @@ def picture_pack(paint, say=None):
             one = []
         one.append(p)
     parts += [one, list(range(art.PG_SET, art.PG_SET + 10))]
-    voice = sorted(say or ())                           # nothing in them can be packed: a stream of 8192 bytes is the page itself
+    voice = sorted(say or ())                           # nothing in them can be packed
     voice = [voice[i:i + 7] for i in range(0, len(voice), 7)]
     e, made = {nxb.key(0, 0): bytes((len(parts), len(voice)))}, [{'key': nxb.key(0, 0), 'kind': 0, 'number': 0, 'from': ['things.json'], 'what': 'the number of parts'}]
     for n, l in enumerate(parts):

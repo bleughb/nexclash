@@ -325,7 +325,7 @@ e_piece: ld l,a
         rlca                                    ; 64 columns a page of the painting
         rlca
         and 3
-        add a,PG_PIC + 4 * (P_END - 1)
+        add a,PG_PIC
         nextreg 0x54,a
         ld a,e
         and 63
@@ -515,13 +515,16 @@ page:   ld hl,s_page
         ld a,1
         ld (s_rows),a
         ld a,(s_page)
-        cp P_END
-        jr z,.black                             ; that one comes in pieces
         dec a
         add a,a
         add a,a
-        add a,PG_PIC
-        ld ixh,a
+        add a,a
+        ld b,8
+        call unpack
+        ld a,(s_page)
+        cp P_END
+        jr z,.black                             ; that one comes in pieces
+        ld ixh,PG_PIC
         ld ixl,PG_SET + 1
         ld a,4
 .p:     push af
@@ -637,35 +640,73 @@ rows_back: ld a,(s_rows)
         ld (s_page),a
         dec a
         ld (s_stage),a                          ; the sky and all colours with the stage
-        ld ixh,PG_GATE
         ld ixl,PG_SET
-        ld b,10
-.p:     push bc
-        ld a,ixh
-        nextreg 0x55,a
-        inc ixh
+        ld a,40
+.p:     push af
+        ld b,1
+        call unpack
         ld a,ixl
-        nextreg 0x56,a
+        nextreg 0x55,a
         inc ixl
-        call poll
-        ld hl,0xA000 + R_ROAD                   ; not-address
-        ld de,0xC000 + R_ROAD                   ; not-address
+        ld hl,0xC000                            ; not-address: slot 6
+        ld de,0xA000 + R_ROAD                   ; not-address
         ld b,32
 .c:     push bc
-        push hl
         push de
-        ld bc,32
+        ld bc,96
         ldir
         pop de
-        pop hl
         pop bc
-        inc h
         inc d
         djnz .c
-        pop bc
-        djnz .p
+        pop af
+        inc a
+        cp 50
+        jr nz,.p
         xor a
         ret
+
+; ---- the pieces A to A + B - 1 of PG_ZIP, 4096 bytes or less each -> PG_PIC on, at slot 6. Slots 4 and 5 are lost, IX kept
+unpack: ld c,PG_PIC
+        ld de,0xC000                            ; not-address
+.p:     push af
+        push bc
+        push de
+        ld l,a
+        add a,a
+        add a,l
+        ld l,a
+        ld h,0x80                               ; not-address: slot 4: a word and a page each
+        nextreg 0x54,PG_ZIP
+        ld a,c
+        nextreg 0x56,a
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        inc l
+        ld a,(hl)
+        nextreg 0x54,a
+        inc a
+        nextreg 0x55,a
+        ld h,b
+        ld l,c
+        call zip.dzx0
+        call poll                               ; (a tune goes on)
+        pop de
+        pop bc
+        ld a,d
+        xor 0x10
+        ld d,a
+        and 0x10
+        jr nz,.n
+        inc c
+.n:     pop af
+        inc a
+        djnz .p
+        ret
+        MODULE zip
+        INCLUDE "lib/dzx0.inc"
+        ENDMODULE
 ; the game's inks 0 to 7 and bright, on each of the pages. 0xE3: not to be seen
 p_inks: db 0xE3,0x57,0xE8,0xEB,0xD0,0x9B,0xF4,0xDB,  0xE3,0x77,0xF1,0xEF,0xF9,0xDF,0xFD,0xFF     ; lists: red is orange, cyan ice, green gold
         db 0xE3,0x57,0xF0,0xEB,0xD0,0xE3,0xF4,0xDB,  0xE3,0x77,0xF5,0xEF,0xF9,0xE3,0xFD,0xFF     ; the title: cyan is the name, which is painted

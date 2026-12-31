@@ -21,21 +21,23 @@ PG_SIZE EQU 33          ; not-address: the things' sizes, slot 4
 PG_LIST EQU 34          ; not-address: two: lists of tiles and ladders, slots 5 and 6
 PG_MAP  EQU 36          ; not-address: where a tile's pattern is, slot 7
 PG_CLIP EQU 37          ; not-address: patterns cut off by a hill, slot 6
-PG_SKY  EQU 58          ; not-address: five times three: the skies
+PG_WIDE EQU 58          ; not-address: ten: a third picture for Layer 2: the road's rows, 0 to 229 dots wide
+PG_SKY  EQU 68          ; not-address: five times three: the skies
 PG_PAL  EQU 38          ; not-address
 PG_PANEL EQU 40         ; not-address: two: the panel as painted
 PG_LIGHT EQU 39         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
 PG_FACE EQU 42          ; not-address: the portraits, 32 x 40 each
 PG_NOISE EQU 43         ; not-address: the noises that are always the same, made once at the start
 PG_GATE EQU 48          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
-PG_TILE EQU 73          ; not-address: the tiles, 64 a page, to 139
+PG_TILE EQU 83          ; not-address: the tiles, 64 a page, to 149
 PG_SCR  EQU 45         ; not-address: the pages' code, slot 7
 PG_MUSIC EQU 23         ; not-address: the tunes, packed, until the start-up's end
 PG_TUNE1 EQU 48         ; not-address: ten: their frames, where there is 1 MB: no painting then,
 PG_TUNE2 EQU 162        ; not-address: and where there are 2
 PG_PLAY EQU 46          ; not-address: two that nothing here touches, also with 1 MB: the menu in play
 PG_LAST EQU 223         ; not-address: the last one of 2 MB
-PG_PIC  EQU 140         ; not-address: five times four: the pages, 256 columns of 128 dots each
+PG_PIC  EQU 150         ; not-address: four: the page of the game that is there, 256 columns of 128 dots
+PG_ZIP  EQU 154         ; not-address: to 159: all of them packed
 PICPAL  EQU 0x9800      ; not-address: PG_PAL at slot 4: their colours, 128 each
 PG_TEXT EQU 160         ; not-address: two: patterns of two letters each, 120 at most
 TEXT0   EQU (PG_TEXT - PG_TILE) * 64    ; not-address: the first one's number as a tile
@@ -46,14 +48,16 @@ R_SKY   EQU 64          ; not-address: 96 rows; the last one lies on the horizon
 R_ROAD  EQU 160         ; not-address
 R_GRND  EQU 255         ; not-address: ground alone
 ; ---- PG_TAB at slot 4
-T_BASE  EQU 0x8000      ; not-address: 64 steps x 32: how far from the picture's foot each row of posts stands on flat ground
-T_SCALE EQU 0x8800      ; not-address: how much of a bend shows there
-T_WIDE  EQU 0x9000      ; not-address: how much narrower the road is there
-T_CURVE EQU 0x9800      ; not-address: 512 words
-T_LINE  EQU 0x9C00      ; not-address: half a width -> the row of the road's line
+T_STEP  EQU 22          ; not-address
+T_BASE  EQU 0x8000      ; not-address: 64 steps x 22: how far from the picture's foot each row of posts stands on flat ground, and its 256ths
+T_BASEL EQU 0x8580      ; not-address
+T_SCALE EQU 0x8B00      ; not-address: how much of a bend shows there, 0.16
+T_SCALEL EQU 0x9080     ; not-address
+T_RECD  EQU 0x9700      ; not-address: from one of T_RECL's numbers down to the next, half of it
+T_CURVE EQU 0x9800      ; not-address: 512 words: where a road goes that turns so far, 16ths of a dot
+T_LINE  EQU 0x9C00      ; not-address: half a width -> the row of the road's line in the tunnel's picture
 T_EDGE  EQU 0x9D00      ; not-address: half a width -> the row of the left edge's line, the right one's is the next
-T_RECL  EQU 0x9E00      ; not-address: 65536 / n, the low bytes, the high ones 128 behind
-T_SCRL  EQU 0x9F00      ; not-address: a scroll / 4 -> its low byte within 320
+T_RECL  EQU 0x9E00      ; not-address: 2^31 / (0x8000 + 256 n), the low bytes, the high ones 128 behind
 ; ---- PG_SIZE at slot 4
 S_DIR   EQU 0x8000      ; not-address: 8 bytes a thing: its sizes, its ladder
 S_TYPE  EQU 0x8200      ; not-address: 5 stages x 2 sides x 16 types

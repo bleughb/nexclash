@@ -15,14 +15,15 @@ The paintings are not in the repository: $NEXCLASH_PAINTINGS names their folder.
 Everything lies in 8K pages from PG_TAB on; Layer 2 is one picture of 320 x 256 for the whole of the play (asm/chase_hq_painted.asm, "the road").
 """
 import json
+import math
 import os
 import random
 import struct
 
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
-PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_TILE = 22, 32, 33, 34, 36, 58, 38, 40, 39, 42, 48, 73
-PG_PIC, PICPAL = 140, 0x1800                            # not-address: the game's pages, their colours' place in PG_PAL
+PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_WIDE, PG_TILE = 22, 32, 33, 34, 36, 68, 38, 40, 39, 42, 48, 58, 83
+PG_PIC, PG_ZIP, ZIPS, PICPAL = 150, 154, 6, 0x1800      # not-address: the game's pages, all of them packed, their colours' place in PG_PAL
 SCREENS = ('options', 'title', 'monitor', 'ending', 'congratulations')
 NTHING = 64                                             # not-address: numbers of things, 0 is none
 PLAYER, GROUND0 = 'player', 0x80
@@ -50,7 +51,6 @@ FULLS = {LAMP: 74, 'barrier': 49, 'building': 62, 'barrel_fire': 63, 'crate_fron
 TALLER = (45, 40, 32, 24, 16, 8)                        # a gantry's leg: the painted one, 121 dots, fits the game's at 70; so many more, up to 96
 # rows of Layer 2's picture (320 x 256): the panel, the sky, the road's lines
 R_PANEL, R_SKY, R_ROAD, SKYROWS = 0, 64, 160, 96
-C0 = 300                                                # the column of the road's middle in its lines (asm/chase_hq_road.asm: MIDDLE)
 
 
 # the panel's letters and digits, by the game's ink: black, blue, red, magenta, green, cyan, yellow, white; bright
@@ -76,30 +76,33 @@ def small(path, z):
     return np.array(Image.open(path).convert('RGB'))[z // 2::z, z // 2::z]
 
 
+# PG_TAB
+T_BASE, T_BASEL, T_SCALE, T_SCALEL, T_RECD, T_CURVE, T_LINE, T_EDGE, T_RECL = 0, 0x580, 0xB00, 0x1080, 0x1700, 0x1800, 0x1C00, 0x1D00, 0x1E00     # not-address
+
+
 # ---- the road's lines -------------------------------------------------------------------------------------------------------
-def road_widths():
-    """The widths a line of the picture is drawn for, and for half a width (0 to 151) which of them is nearest"""
-    w = list(range(2, 41, 2)) + list(range(44, 297, 4))
-    return w, [min(range(len(w)), key=lambda i: (abs(w[i] - 2 * h), i)) for h in range(152)]
+# Every width has a row of its own, and all of them have the road's left end at one column: so both ends of a line stand right to the dot, and each of them,
+# and every lane's line between them, only ever moves the way the road does (asm/chase_hq_road.asm). The tunnel's picture has fewer
+WIDEST, W_FIRST = 296, 230                              # the first picture has the widths from W_FIRST on, PG_WIDE those below
 
 
 def kerb_width(w):
-    return max(1, round(w / 22))
+    return max(1, round((w & ~1) / 22))
 
 
 def road_line(w):
-    """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it; the road's middle between C0 - 1 and C0"""
-    k, half, wide = kerb_width(w), w // 2, max(1, round(w / 70))
+    """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it; the road's first dot at LEFT_EDGE"""
+    k, wide = kerb_width(w), max(1, round(w / 70))
     o = bytearray(320)
-    for x in range(-half - k, half + k):
-        o[(C0 + x) % 320] = 1
-    for x in range(-half, half):
-        o[(C0 + x) % 320] = 2
+    for x in range(-k, w + k):
+        o[(LEFT_EDGE + x) % 320] = 1
+    for x in range(w):
+        o[(LEFT_EDGE + x) % 320] = 2
     if w >= 16:
-        for q in (-1, 0, 1):
-            a = round(q * w / 4 - wide / 2)
+        for q in (1, 2, 3):                             # cut off, not rounded each for itself: an edge that goes on by a dot takes a line on by one or none
+            a = (2 * q * w - 4 * wide + 4) // 8
             for x in range(a, a + wide):
-                o[(C0 + x) % 320] = 4 if q else 3
+                o[(LEFT_EDGE + x) % 320] = 3 if q == 2 else 4
     return bytes(o)
 
 
@@ -118,16 +121,61 @@ def edge_line(k, right):
     return bytes(o)
 
 
-EDGES = (1, 2, 4, 8, 13)                                 # kerbs of the edges' lines
+def edges(first, last):
+    """The kerbs of the widths FIRST to LAST: a left and a right row each"""
+    return [edge_line(k, r) for k in range(kerb_width(first), kerb_width(last) + 1) for r in (0, 1)]
+
+
+def set_rows():
+    """The first picture's 96 rows from R_ROAD on. The last one of each picture is ground alone"""
+    rows = [road_line(w) for w in range(W_FIRST, WIDEST + 1)] + edges(W_FIRST, WIDEST)
+    return rows + [bytes(320)] * (256 - R_ROAD - len(rows))
+
+
+def wide_rows():
+    """PG_WIDE's 256"""
+    rows = [bytes(320)] + [road_line(w) for w in range(1, W_FIRST)] + edges(1, W_FIRST - 1)
+    if len(rows) > 255:
+        raise ValueError('%d lines of road' % len(rows))
+    return rows + [bytes(320)] * (256 - len(rows))
+
+
+def gate_widths():
+    """The widths in the tunnel's picture"""
+    return list(range(2, 41, 2)) + list(range(43, WIDEST + 1, 3))
 
 
 def road_rows():
-    """The 96 rows from R_ROAD on"""
-    w, _ = road_widths()
-    rows = [road_line(v) for v in w] + [edge_line(k, r) for k in EDGES for r in (0, 1)]
-    if len(rows) >= 256 - R_ROAD:
-        raise ValueError('%d lines of road' % len(rows))
-    return rows + [bytes(320)] * (256 - R_ROAD - len(rows))      # the last one is ground alone
+    """The tunnel's picture's 96 rows from R_ROAD on"""
+    rows = [road_line(v) for v in gate_widths()]
+    return rows[:95] + [bytes(320)] * (96 - len(rows[:95]))
+
+
+def table_page():
+    """PG_TAB, asm/chase_hq_shared.asm: everything in fractions. The numbers are ours: a smooth curve through the game's own heights of the rows (at most 0.85
+    dots off, its rows are whole numbers) and the tangent that its bends follow"""
+    b = bytearray(PAGE)
+    u = lambda z: 1 / (z + 5.6) - 1 / 5.6
+    high = lambda z: 96 + 911.54024 * u(z) + 3282.0652 * u(z) ** 2 + 8022.3836 * u(z) ** 3
+    for f in range(64):
+        h = [96.] + [high(i - f / 64) for i in range(1, 22)]
+        for i, v in enumerate(h):
+            n = round(v * 256)
+            b[T_BASE + 22 * f + i], b[T_BASEL + 22 * f + i] = n >> 8, n & 255
+        for i in range(21):
+            n = round((1 - h[i + 1] / h[i]) * 65536)
+            b[T_SCALE + 22 * f + i], b[T_SCALEL + 22 * f + i] = n >> 8, n & 255
+    turn = [max(-500 * 16, min(700 * 16, round(16 * (128 + 128 * math.tan((i - 256) * math.pi / 512))) if i else -500 * 16)) for i in range(512)]
+    struct.pack_into('<512h', b, T_CURVE, *turn)
+    rec = [min(65535, round(2 ** 31 / (0x8000 + 256 * n))) for n in range(129)]
+    for n in range(128):
+        b[T_RECL + n], b[T_RECL + 128 + n], b[T_RECD + n] = rec[n] & 255, rec[n] >> 8, (rec[n] - rec[n + 1] + 1) // 2
+    gate = gate_widths()[:95]
+    for h in range(256):                                # half a width
+        w = min(2 * h, WIDEST)
+        b[T_LINE + h] = R_ROAD + min(range(len(gate)), key=lambda i: (abs(gate[i] - w), i))
+        b[T_EDGE + h] = (R_ROAD + WIDEST + 1 - W_FIRST + 2 * (kerb_width(w) - kerb_width(W_FIRST)) if w >= W_FIRST else W_FIRST + 2 * (kerb_width(w) - 1))
+    return bytes(b)
 
 
 # ---- the tunnel's mouth -------------------------------------------------------------------------------------------------------
@@ -475,25 +523,6 @@ S_DIR, S_TYPE, S_PLACE, S_CARS, S_ROOF, S_FONT, S_REC = 0, 512, 832, 1152, 1312,
 TYPES = 16
 
 
-T_LINE, T_EDGE, T_RECL, T_SCRL = 0x1C00, 0x1D00, 0x1E00, 0x1F00      # not-address: PG_TAB: the tables that do not come from the game
-
-
-def table_page():
-    b, (w, near) = bytearray(PAGE), road_widths()
-    for h in range(256):                                # half a width
-        i = near[min(h, 151)]
-        b[T_LINE + h] = R_ROAD + i
-        k = kerb_width(2 * min(h, 151))
-        b[T_EDGE + h] = R_ROAD + len(w) + 2 * min(range(len(EDGES)), key=lambda e: (abs(EDGES[e] - k), e))
-        v = h - 256 if h > 127 else h                   # a scroll / 4 with its sign: its low byte, and the high one's bit in bit 0
-        s = 4 * v % 320
-        b[T_SCRL + h] = s & 0xFC | s >> 8
-    for n in range(2, 128):
-        r = (65536 + n // 2) // n
-        b[T_RECL + n], b[T_RECL + 128 + n] = r & 255, r >> 8
-    return bytes(b)
-
-
 def roof(p, mirrored):
     """The light on a picture of the player's car: right of the roof's middle, its lowest row the roof's first"""
     if mirrored:
@@ -631,7 +660,7 @@ class Art:
         a = np.zeros((256, 320), np.uint8)
         a[:] = 64
         a[R_PANEL:R_PANEL + 64, 32:288] = self.panel
-        for i, r in enumerate(road_rows()):
+        for i, r in enumerate(set_rows()):
             a[R_ROAD + i] = np.frombuffer(r, np.uint8) + GROUND0
         b = a.T.tobytes()                                # column by column
         return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
@@ -644,6 +673,27 @@ class Art:
             a[R_ROAD + i] = np.frombuffer(r, np.uint8) + GROUND0
         b = a.T.tobytes()
         return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
+
+    def wide_pages(self):
+        np = self.np
+        b = (np.stack([np.frombuffer(r, np.uint8) for r in wide_rows()]) + GROUND0).T.astype(np.uint8).tobytes()
+        return [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
+
+    def zip_pages(self):
+        """The game's pages and the road's rows of the first picture, packed: they are needed one at a time, and never while there is play. 50 pieces: eight of 4096
+        bytes a page, then ten of 3072, the 96 rows of each page of Layer 2. A word and a page's number each, then the pieces"""
+        from . import nxc
+        pieces = [b[i:i + 4096] for b, _ in self.screens for i in range(0, 32768, 4096)]
+        rows = b''.join(bytes(v + GROUND0 for v in col) for col in zip(*set_rows()))
+        pieces += [rows[i:i + 3072] for i in range(0, 30720, 3072)]
+        head, out = bytearray(), bytearray(3 * len(pieces))
+        for p in pieces:
+            head += struct.pack('<HB', 0x8000 + len(out) % PAGE, PG_ZIP + len(out) // PAGE)
+            out += nxc.zx0(p)
+        out[:len(head)] = head
+        if len(out) > ZIPS * PAGE:
+            raise ValueError('the packed pages: %d bytes' % len(out))
+        return [bytes(out[i:i + PAGE]).ljust(PAGE, b'\0') for i in range(0, ZIPS * PAGE, PAGE)]
 
     def sky_pages(self):
         """Three pages a stage, column by column: twice 128 columns of the lower 64 rows, then 256 of the upper 32"""
@@ -679,11 +729,12 @@ class Art:
         out.update({PG_TAB: table_page(), PG_SIZE: bytes(size), PG_LIST: l0, PG_LIST + 1: l1, PG_PAL: self.palette_page()})
         out.update({PG_SKY + i: p for i, p in enumerate(self.sky_pages())})
         out.update({PG_GATE + i: p for i, p in enumerate(self.gate_pages())})
+        out.update({PG_WIDE + i: p for i, p in enumerate(self.wide_pages())})
         b = self.panel.T.tobytes()
         out.update({PG_PANEL: b[:PAGE], PG_PANEL + 1: b[PAGE:]})
         # the portraits in the order of the game's numbers: the pilot, the voice from headquarters, the officer in the suit, his partner
         out[PG_LIGHT] = b''.join(a.T.tobytes() for a in self.lights).ljust(PAGE, b'\0')
         out[PG_FACE] = b''.join(self.faces[:, 32 * i:32 * i + 32].T.tobytes() for i in (3, 0, 1, 2)).ljust(PAGE, b'\0')
         out.update({PG_TILE + i: p for i, p in enumerate(self.things.tile_pages())})
-        out.update({PG_PIC + 4 * n + i: b[i * PAGE:i * PAGE + PAGE] for n, (b, _) in enumerate(self.screens) for i in range(4)})
+        out.update({PG_ZIP + i: p for i, p in enumerate(self.zip_pages())})
         return out

@@ -10,7 +10,6 @@
         INCLUDE "chase_hq_road.asm"
         INCLUDE "chase_hq_things.asm"
         INCLUDE "chase_hq_fx.asm"
-        INCLUDE "chase_hq_tables.asm"
         INCLUDE "chase_hq_run.asm"
         INCLUDE "chase_hq_sound.asm"
         INCLUDE "chase_hq_music.asm"

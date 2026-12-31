@@ -64,7 +64,6 @@
   "asm/chase_hq_speed.asm",
   "asm/chase_hq_start.asm",
   "asm/chase_hq_state.asm",
-  "asm/chase_hq_tables.asm",
   "asm/chase_hq_things.asm",
   "asm/chase_hq_view.asm",
   "asm/chase_hq_work.asm",

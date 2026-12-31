@@ -6,134 +6,338 @@
         ld hl,(val_) << 8 | (reg_)
         push hl
         ENDM
-        MACRO SCROLL_                           ; HL = a scroll * 64 -> its low byte, C, and its high bit, B
-        ld b,T_SCRL >> 8
-        ld c,h
-        ld a,(bc)
-        ld c,a
-        and 1
-        ld b,a
-        res 0,c
-        ld a,l
-        rlca
-        rlca
-        and 3
-        or c
-        ld c,a
+        MACRO SCROLL_                           ; DE = a left edge's dot -> the scroll that puts column LEFT there: its low byte, C, and its high bit, B. AF, HL, DE lost
+        ld hl,SC_LEFT
+        or a
+        sbc hl,de
+        ld de,320
+        bit 7,h
+        jr z,.sn
+.sa:    add hl,de
+        bit 7,h
+        jr nz,.sa
+        jr .sd
+.sn:    or a
+        sbc hl,de
+        jr nc,.sn
+        add hl,de
+.sd:    ld b,h
+        ld c,l
+        ENDM
+        MACRO STEP_ place                       ; a place -> DE, 32nds of a dot, and it goes on by a line. AF, HL lost
+        ld a,(place + 3)
+        ld hl,place
+        add a,(hl)
+        ld (hl),a
+        ld hl,(place + 4)
+        ld de,(place + 1)
+        adc hl,de
+        ld (place + 1),hl
+        ENDM
+        MACRO DOT_                              ; DE, 32nds -> dots. B lost
+        ld b,5
+        bsra de,b
+        ENDM
+        MACRO PIC_                              ; DE = a road's width -> A = its row. That may be in the other picture than those of the lines below. HL, DE lost
+        ld a,d
+        or a
+        jr nz,.big
+        ld a,e
+        cp W_FIRST
+        jr nc,.big
+        ld a,(r_pic)
+        cp PG_WIDE / 2
+        jr z,.n1
+        ld h,a
+        ld l,0x12
+        push hl
+        ld a,PG_WIDE / 2
+        ld (r_pic),a
+.n1:    ld a,e
+        jr .in
+.big:   ld a,(r_pic)
+        cp PG_SET / 2
+        jr z,.b1
+        ld h,a
+        ld l,0x12
+        push hl
+        ld a,PG_SET / 2
+        ld (r_pic),a
+.b1:    ld a,e
+        sub W_ROW
+.in:
         ENDM
 EOL     EQU 0xC0                                ; not-address: WAIT for dot 268 of a line, its first byte
 VIEW_X1 EQU 40 / 2                              ; not-address: the view: dots 8 to 247
 VIEW_X2 EQU 279 / 2                             ; not-address
 WIDE_X1 EQU 32 / 2                              ; not-address: the panel: 0 to 255
 WIDE_X2 EQU 287 / 2                             ; not-address
+; Every row has the road's left end at column LEFT, and there is a row for every width: so both of a line's edges are right to the dot, and each moves on
+; its own. The widths to 229 are in the picture PG_WIDE, the others in the first one.
 ; The two registers of a change in the middle of a line, scroll and row, may be taken over a dot apart. So the picture's columns are chosen such
 ; that the state between them shows road as well: the new row with the old scroll where the left edge's line ends, the old row with the new scroll
-; where the right one's begins. The change comes 3 to 10 dots inside the road, so that column is 290 to 297, left of the middle
-; lane's line. All three columns lie near 300, where no scroll in view needs its high bit (C0, LEFT_EDGE, RIGHT_EDGE in the art).
-MIDDLE  EQU 300 - 32                            ; not-address: the scroll + the road's middle
+; where the right one's begins. The change comes 3 to 10 dots inside the road, so that column is 290 to 297, left of the first lane's line in
+; every road that is so wide.
+LEFT    EQU 287                                 ; not-address: LEFT_EDGE in the art; the right edge's line has the road's end at 300
+SC_LEFT EQU LEFT - 32                           ; not-address: the scroll + the left edge's dot
 R_EDGE  EQU 300 - 32                            ; not-address: the right edge's line: its scroll + the edge's dot
-L_EDGE  EQU 287 - 32                            ; not-address: the left one's
+L_EDGE  EQU SC_LEFT                             ; not-address: the left one's
+W_FIRST EQU 230                                 ; not-address: the first picture's narrowest road,
+W_ROW   EQU 70                                  ; not-address: and that less its row
 
-; HL = a difference in dots, B = the lines it goes over -> HL = 64 times it / B. AF, DE lost
-step64: ld a,b
-        dec a
-        jr nz,.d
-        ld a,h                                  ; one line
-        ld h,l
-        ld l,0
-        sra a
-        rr h
-        rr l
-        sra a
-        rr h
-        rr l
-        ret
-.d:     bit 7,h
-        jr z,.pos
-        xor a
-        sub l
+; how a slot's numbers go from line to line: R_K, R_D0. R_I is the slot, IYL its first line, R_CNT how many it has
+grade:  ld a,(r_i)
+        add a,a
+        add a,f_y & 255                         ; not-address
         ld l,a
-        sbc a,a
-        sub h
-        ld h,a
-        call .pos
-        xor a
-        sub l
+        ld h,f_y >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)                               ; its near end
+        inc l
+        ld c,(hl)
+        inc l
+        ld b,(hl)                               ; its far one
+        ld a,iyl
+        sub 96
         ld l,a
-        sbc a,a
-        sub h
-        ld h,a
-        ret
-.pos:   push bc
-        ld a,b
-        cp 128
-        jr c,.n
-        ld a,127
-.n:     ld c,a
-        ld b,T_RECL >> 8
-        ld a,(bc)
-        ex af,af'                               ; the reciprocal's low byte
-        set 7,c
-        ld a,(bc)
-        ld b,a                                  ; its high byte
-        ex af,af'
-        ld c,a
-        ld d,l
-        ld e,c
-        mul d,e
-        push de                                 ; low * low: its high byte
-        ld d,l
-        ld e,b
-        mul d,e
-        ex (sp),hl
-        ld l,h
-        ld h,0
-        add hl,de
-        pop de                                  ; the difference
-        push de
-        ld e,c
-        mul d,e
-        add hl,de
-        pop de
         ld a,d
-        srl h
-        rr l
-        srl h
-        rr l
-        ld d,a
+        sub l
+        ld h,a
+        ld l,e
+        ld (r_d0),hl                            ; the near end behind the first line: 0 to 1, and more where a hill hides the slot's beginning
+        ex de,hl
+        or a
+        sbc hl,bc                               ; its rows
+        ld a,h
+        or l
+        jr nz,.n0
+        inc l
+.n0:    ld b,0
+        ld a,h
+        or a
+        jr nz,.n
+        ld h,l
+        ld l,a
+        ld b,8
+.n:     bit 7,h
+        jr nz,.n1
+        add hl,hl
+        inc b
+        jr .n
+.n1:    ld a,b
+        ld (r_nn),a
+        ld c,l                                  ; 2^31 / that: the table's, less a part of the way to its next one
+        ld l,h
+        res 7,l
+        ld h,T_RECL >> 8
+        ld e,(hl)
+        set 7,l
+        ld d,(hl)
+        res 7,l
+        ld h,T_RECD >> 8
+        ld l,(hl)
+        ld h,c
+        ex de,hl
+        mul d,e
+        sla e                                   ; half the way * C / 128
+        rl d
+        ld e,d
+        ld d,0
+        rl d
+        or a
+        sbc hl,de
+        ld a,(r_cnt)
+        dec a
+        ld a,(r_nn)
+        jr z,.one
+        neg                                     ; so much a line, for a chan's 16ths: * 2^24 / its rows
+        add a,7
+        ld b,a
+        ex de,hl
+        bsrl de,b
+        ld (r_k),de
+        ret
+.one:   ld b,a                                  ; one line: how much of its way is gone there, 0.16
+        ld de,(r_d0)
+        bsla de,b
+        call mul16
+        add hl,hl
+        rl e
+        rl d
+        jr nc,.t
+        ld de,0xFFFF
+.t:     ld (r_k),de
+        ret
+
+; HL = a place where the slot begins, DE = where it ends, 16ths of a dot -> the three bytes at IX: that place at the first line, in 32nds of a
+; dot (R_SH = 1) or 128ths (3) and their 256ths, half a dot more: it is rounded by cutting it off. The three behind them: its step
+chan:   ld (.x0),hl
+        ex de,hl
+        or a
+        sbc hl,de
+        ld a,h
+        ld (.sign),a
+        rla
+        jr nc,.p
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.p:     ld a,h
+        ld bc,(r_k)
+        or a
+        jr nz,.far
+        ld h,b                                  ; * 8 bits: that is the most of them
+        ld d,l
         ld e,b
         mul d,e
-        ld a,e                                  ; high * high * 64
-        rrca
-        rrca
+        ld h,l
+        ld l,c
+        ex de,hl
+        mul d,e
+        ld a,d
+        add hl,a
+        ld d,0
+        ld a,h
+        ld h,l
+        ld l,e
         ld e,a
-        and 0x3F
+        jr .p1
+.far:   ld d,b
+        ld e,c
+        call mul16
+.p1:    ld a,(r_cnt)                            ; DE:HL
+        dec a
+        jp z,.one
+        ld a,(r_sh)
+        dec a
+        jr z,.s1
+        add hl,hl
+        rl e
+        rl d
+        add hl,hl
+        rl e
+        rl d
+.s1:    add hl,hl
+        rl e
+        rl d
+        ld (ix+3),h                             ; DE:H = the step
+        ld b,d
+        ld c,e
+        ld a,(r_d0)                             ; R_D0 of it; its last byte does not matter
         ld d,a
+        mul d,e
+        inc b
+        djnz .steep
         ld a,e
-        and 0xC0
-        ld e,a
+        ld e,d
+        ld d,b
+.off:   ld (ix+0),a                             ; DE:A
+        ld a,(r_d0 + 1)
+        or a
+        call nz,.whole
+        ld hl,0
+.x0     EQU $ - 2
+        ld a,(r_sh)
+        dec a
+        jr z,.x1
+        add hl,hl
+        add hl,hl
+        ld a,48
+.x1:    add hl,hl
+        add a,16
+        add hl,a
+        ld a,0
+.sign   EQU $ - 1
+        rla
+        jr c,.neg
         add hl,de
+        ld (ix+1),l
+        ld (ix+2),h
+        ld (ix+4),c
+        ld (ix+5),b
+        ret
+.neg:   xor a
+        sub (ix+0)
+        ld (ix+0),a
+        sbc hl,de
+        ld (ix+1),l
+        ld (ix+2),h
+        xor a
+        sub (ix+3)
+        ld (ix+3),a
+        ld a,0
+        sbc a,c
+        ld (ix+4),a
+        ld a,0
+        sbc a,b
+        ld (ix+5),a
+        ret
+.steep: push de
+        ld d,b
+        ld a,(r_d0)
+        ld e,a
+        mul d,e
+        pop hl
+        ld a,h
+        add de,a
+        ld a,l
+        jr .off
+.whole: push bc                                 ; a hill hides A lines more of its beginning
+.w1:    ex af,af'
+        ld a,(ix+0)
+        add a,(ix+3)
+        ld (ix+0),a
+        ex de,hl
+        adc hl,bc
+        ex de,hl
+        ex af,af'
+        dec a
+        jr nz,.w1
         pop bc
         ret
+.one:   ld hl,(.x0)
+        ld a,(.sign)
+        rla
+        jr c,.o1
+        add hl,de
+        jr .o2
+.o1:    or a
+        sbc hl,de
+.o2:    ld a,(r_sh)
+        dec a
+        jr z,.o3
+        add hl,hl
+        add hl,hl
+        ld a,48
+.o3:    add hl,hl
+        add a,16
+        add hl,a
+        ld (ix+1),l
+        ld (ix+2),h
+        ret
 
-; the slot's edges, near and far, kept where the numbers below hold them -> R_XL, R_XR, R_XL1, R_XR1; what is missing of its lanes and how it looks ->
+; both edges of a slot's road -> C_L, C_R. A = R_SH: 1 or 3
+edges:  ld (r_sh),a
+        call grade
+        ld ix,c_l
+        ld hl,(r_xl)
+        ld de,(r_xl1)
+        call chan
+        ld ix,c_r
+        ld hl,(r_xr)
+        ld de,(r_xr1)
+        jp chan
+
+; the slot's edges, near and far, in 16ths of a dot -> R_XL, R_XR, R_XL1, R_XR1; what is missing of its lanes and how it looks ->
 ; R_CUT, R_LOOK. A road of two lanes, or a tunnel's of three without lines, is a narrower one with all of its lanes. Carry: a fork, two roads
 fit:    ld a,(r_i)
         add a,a
-        add a,w_r & 255                         ; not-address
-        ld l,a
-        ld h,w_r >> 8
-        call pick
-        ld (r_xr),de
-        call pick
-        ld (r_xr1),de
-        ld a,l
-        add a,w_l - w_r - 4
-        ld l,a
-        call pick
-        ld (r_xl),de
-        call pick
-        ld (r_xl1),de
+        add a,f_r & 255                         ; not-address
+        call reach
         ld a,(r_i)
         ld c,a
         ld a,(v_p + 1)
@@ -278,6 +482,45 @@ pick:   ld e,(hl)                               ; a word of a list, within -400 
         ret nz
         ld de,700
         ret
+; A = the slot's place in F_R or F_OR -> R_XR, R_XR1, R_XL, R_XL1, R_W0, R_W1: 16ths of a dot
+reach:  ld l,a
+        ld h,f_r >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld (r_xr),de
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld (r_xr1),hl
+        push hl
+        ld a,(r_i)
+        add a,a
+        add a,f_w & 255                         ; not-address
+        ld l,a
+        ld h,f_w >> 8
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld (r_w0),bc
+        ld (r_w1),hl
+        ex (sp),hl
+        pop de
+        or a
+        sbc hl,de
+        ld (r_xl1),hl
+        ld hl,(r_xr)
+        or a
+        sbc hl,bc
+        ld (r_xl),hl
+        ret
 
 ; all of it in the tunnel, the road is seen as far as a bend lets it be, as the game has it (C0E1): up to where one of its edges is about to turn back, from the
 ; slot 4 on, or to the slot 9. The edges are the left one and the third lane's end, and what is off the picture to the left counts as far to the right: the game
@@ -354,17 +597,10 @@ gate:   and 0xC4
         ; the opening: from the left edge to the third lane's end and as far beyond as the kerb and a step; so high as the game has it
         ld a,(r_i)
         ld (g_row0),a
-        ld hl,T_BASE
         ld b,a
-        ld a,(v_frac)
-        rrca
-        rrca
-        ld d,a
-        ld e,32
-        mul d,e
-        add hl,de
-        ld a,b
-        add hl,a
+        add a,w_base & 255                      ; not-address
+        ld l,a
+        ld h,w_base >> 8
         ld a,(hl)
         ld c,a                                  ; how large things are there
         add a,16
@@ -559,62 +795,22 @@ gate:   and 0xC4
         ld a,255
         ret
 
-; HL = what twice the middle moves by over B lines -> HL = the scroll's step in 64ths
-slide:  call step64
-        xor a
-        sub l
-        ld l,a
-        sbc a,a
-        sub h
-        ld h,a
-        sra h
-        rr l
-        ret
-
-; an edge's place, in dots * 32, and its step: HL = where the slot begins, DE = where it ends, B lines -> HL, DE
-edge32: push hl
-        ex de,hl
-        or a
-        sbc hl,de
-        call step64
-        sra h
-        rr l
-        ex de,hl
-        pop hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ret
-
 ; HL + the road's width there (DE) * A / 32. BC kept
 lanes:  or a
         ret z
         push bc
-        ld b,d
-        ld d,a
-        ld c,a
-        mul d,e
-        ld a,b
-        ld b,e
-        ld e,d
-        ld d,0
-        or a
-        jr z,.w
-        ld a,e                                  ; 256 more
-        add a,c
+        ld c,e
         ld e,a
-.w:     ld a,b                                  ; DE:A = 256ths; * 8 = 32nds
-        add a,a
-        rl e
-        rl d
-        add a,a
-        rl e
-        rl d
-        add a,a
-        rl e
-        rl d
+        mul d,e                                 ; the high byte's part: * 8 at the end
+        ld b,e
+        ld d,a
+        ld e,c
+        mul d,e
+        ld a,d
+        add a,b
+        ld d,a
+        ld b,5
+        bsrl de,b
         add hl,de
         pop bc
         ret
@@ -647,6 +843,8 @@ road:   call cuts
         MOVE 0x71,0
         ld (r_sp),sp
         ld sp,(r_save)
+        ld a,PG_SET / 2
+        ld (r_pic),a
         ld a,96
         ld (r_prev),a
         xor a
@@ -709,7 +907,10 @@ road:   call cuts
         MOVE 0x18,VIEW_X1
         MOVE 0x1C,1
         jr .shown
-.rock:  MOVE 0x12,PG_SET / 2                    ; its mouth: from here up the other picture
+.rock:  ld a,(r_pic)                            ; its mouth: from here up the other picture
+        ld h,a
+        ld l,0x12
+        push hl
 .shown: ld (r_sp),sp
         ld sp,(r_save)
 .gated: ld a,(r_i)
@@ -765,53 +966,7 @@ road:   call cuts
         jr .same
 .fork:  call forks
         jp .next
-.same:  ; the middle's scroll, MIDDLE - the middle, in 64ths; half the width in 256ths
-        ld hl,(r_xl)
-        ld de,(r_xr)
-        push hl
-        add hl,de
-        call .scr
-        ld (r_sc),hl
-        ld hl,(r_xl1)
-        ld de,(r_xr1)
-        add hl,de
-        pop de
-        push de
-        or a
-        sbc hl,de
-        ld de,(r_xr)
-        or a
-        sbc hl,de                               ; twice what the middle moves
-        ld a,(r_n)
-        ld b,a
-        call slide
-        ld (r_dsc),hl
-        ld hl,(r_xr)
-        pop de
-        or a
-        sbc hl,de
-        ld (r_w0),hl
-        ex de,hl
-        ld hl,(r_xr1)
-        ld bc,(r_xl1)
-        or a
-        sbc hl,bc
-        ld (r_w1),hl
-        or a
-        sbc hl,de
-        ld bc,(r_n - 1)                         ; B = the lines
-        push de
-        call step64
-        add hl,hl
-        ld (r_dw),hl
-        pop de
-        ld h,e                                  ; 128 times the width, kept below 304
-        ld l,0
-        srl d
-        rr h
-        rr l
-        ld (r_w),hl
-        ld a,(g_mode)
+.same:  ld a,(g_mode)
         cp 2
         jp z,.mouth
         ; which edges need lines of their own: lanes missing, or the picture's next copy in view
@@ -839,53 +994,84 @@ road:   call cuts
         sbc hl,de
         jp nc,.general
 .plain: ; ---- lines that one row of the picture shows whole
+        ld a,3
+        call edges
+        ld hl,(c_l)
+        ld a,l
+        ld (.fl),a
+        ld hl,(c_r)
+        ld a,l
+        ld (.fr),a
+        ld a,(c_l + 3)
+        ld (.sl),a
+        ld a,(c_r + 3)
+        ld (.sr),a
         ld a,(r_cnt)
         ld iyh,a
         ld a,(r_msb)
         ld ixl,a
-        ld hl,(r_w)
-        ld de,(r_dw)
+        call .which
+        ld hl,(c_r + 1)
+        ld de,(c_r + 4)
         exx
-        ld hl,(r_sc)
-        ld de,(r_dsc)
-        ld b,T_SCRL >> 8
+        ld hl,(c_l + 1)
+        ld de,(c_l + 4)
         ld (r_save),sp
         ld sp,(r_sp)
-.s:     add hl,de
-        ld c,h
-        ld a,(bc)                               ; the scroll's low byte / 4 * 4, + its high bit
-        ld c,a
-        and 1
+.s:     ld a,l
+        add a,a
+        ld a,h
+        adc a,a                                 ; the left edge's dot, and its bit 8
+        cpl                                     ; SC_LEFT - that: the scroll
+        ld ixh,a
+        ld b,0
+        jr c,.far
+.s1:    ld c,a
+        ld a,b
         cp ixl
         jr nz,.sm
-.sb:    res 0,c
-        exx
-        add hl,de
+.sb:    exx
+        ld a,l
+        add a,a
+        ld a,h
+        adc a,a                                 ; the right one's
+        scf
+        adc a,ixh                               ; so wide, its low byte
+        ld b,a
+        sub 0
+.k1     EQU $ - 1
+        cp 0
+.k2     EQU $ - 1
+        jr c,.leave
+.s2:    ld a,b
+        sub 0
+.k3     EQU $ - 1
+        sub iyl
         ld c,EOL
         ld b,iyl
         push bc
-        ld b,T_LINE >> 8
-        ld c,h
-        ld a,(bc)
-        sub iyl
-        sub 32
         ld b,a
         ld c,0x17
         push bc
+        ld a,0
+.fr     EQU $ - 1
+        add a,0
+.sr     EQU $ - 1
+        ld (.fr),a
+        adc hl,de
         exx
-        ld a,l
-        rlca
-        rlca
-        and 3
-        or c
-        exx
-        ld b,a
+        ld b,c
         ld c,0x16
         push bc
-        exx
+        ld a,0
+.fl     EQU $ - 1
+        add a,0
+.sl     EQU $ - 1
+        ld (.fl),a
+        adc hl,de
         dec iyl
         dec iyh
-        jr nz,.s
+        jp nz,.s
         ld (r_sp),sp
         ld sp,(r_save)
         ld a,ixl
@@ -893,36 +1079,117 @@ road:   call cuts
 .next:  ld hl,r_i
         inc (hl)
         jp .slot
-.sm:    ld iyh,iyh                              ; the line below starts with the other half of the picture
-        exx
+.sm:    ld a,b                                  ; the line below starts with the other half of the picture
         ld b,ixl
+        ld ixl,a
+        ld a,c
         ld c,0x71
         push bc
-        exx
-        ld ixl,a
+        ld c,a
         jp .sb
+.far:   cp 64                                   ; left of the view: 256 to 319
+        inc b
+        jr c,.s1
+        dec b
+        cp 144
+        jr nc,.far1
+        sub 64                                  ; farther: from 320 on it begins again
+        jr .s1
+.far1:  add a,64                                ; right of it: less than 0
+        rl b
+        jr .s1
+.leave: ld a,b                                  ; this row is in the other picture
+        ld (.lost),a
+        ld a,(r_pic)
+        ld b,a
+        ld c,0x12
+        push bc
+        xor (PG_SET / 2) ^ (PG_WIDE / 2)
+        ld (r_pic),a
+        call .which
+        ld b,0
+.lost   EQU $ - 1
+        jr .s2
+.which: ld a,(r_pic)                            ; which widths are in the picture that is on, and where
+        cp PG_WIDE / 2
+        ld a,W_FIRST
+        jr z,.w1
+        ld a,297 - 256
+.w1:    ld (.k1),a
+        ld a,256 - W_FIRST
+        jr z,.w2
+        ld a,W_FIRST - 41
+.w2:    ld (.k2),a
+        ld a,32
+        jr z,.w3
+        ld a,W_ROW + 32
+.w3:    ld (.k3),a
+        ret
 
         ; ---- lines in the tunnel's mouth: the rock's left half, the road, its right half
-.mouth: ld a,(r_cnt)
+.mouth: ld a,3
+        call edges
+        ld a,(c_l)
+        ld (.mfl),a
+        ld a,(c_l + 3)
+        ld (.msl),a
+        ld a,(c_r)
+        ld (.mfr),a
+        ld a,(c_r + 3)
+        ld (.msr),a
+        ld a,(r_cnt)
         ld iyh,a
         ld (g_drawn),a
-        ld hl,(r_w)
-        ld de,(r_dw)
+        ld hl,(c_r + 1)
+        ld de,(c_r + 4)
         exx
-        ld hl,(r_sc)
-        ld de,(r_dsc)
-        ld b,T_SCRL >> 8
+        ld hl,(c_l + 1)
+        ld de,(c_l + 4)
         ld (r_save),sp
         ld sp,(r_sp)
-.o:     add hl,de
-        ld c,h
-        ld a,(bc)
-        ld c,a
-        and 1
-        ld ixh,a                                ; the road's high bit; the rock's is always 0
-        res 0,c
+.o:     ld a,l
+        add a,a
+        ld a,h
+        adc a,a
+        cpl
+        ld (.mwide),a
+        ld b,0
+        jr nc,.mo1
+        cp 64
+        inc b
+        jr c,.mo1
+        dec b
+        cp 144
+        jr nc,.mo0
+        sub 64
+        jr .mo1
+.mo0:   add a,64
+        rl b
+.mo1:   ld c,a                                  ; the road's scroll,
+        ld a,b
+        ld ixh,a                                ; its high bit; the rock's is always 0
+        ld a,0
+.mfl    EQU $ - 1
+        add a,0
+.msl    EQU $ - 1
+        ld (.mfl),a
+        adc hl,de
         exx
-        add hl,de
+        ld a,l
+        add a,a
+        ld a,h
+        adc a,a
+        scf
+        adc a,0
+.mwide  EQU $ - 1
+        srl a
+        ld (.mhalf),a
+        ld a,0
+.mfr    EQU $ - 1
+        add a,0
+.msr    EQU $ - 1
+        ld (.mfr),a
+        adc hl,de
         ld a,(g_w2)
         or a
         ld b,0
@@ -977,7 +1244,8 @@ road:   call cuts
         ld b,iyl
         push bc
 .o5:    ld b,T_LINE >> 8
-        ld c,h
+        ld c,0
+.mhalf  EQU $ - 1
         ld a,(bc)
         sub iyl
         sub 32
@@ -985,11 +1253,7 @@ road:   call cuts
         ld c,0x17
         push bc
         exx
-        ld a,l
-        rlca
-        rlca
-        and 3
-        or c
+        ld a,c
         exx
         ld b,a
         ld c,0x16
@@ -1025,20 +1289,6 @@ road:   call cuts
         ld sp,(r_save)
         jp .next
 
-; HL = twice the middle -> (MIDDLE - the middle) * 64
-.scr:   ld d,h
-        ld e,l
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl                               ; * 32
-        ex de,hl
-        ld hl,MIDDLE * 64
-        or a
-        sbc hl,de
-        ret
-
 ; R_FLAGS: bit 0 the left edge has lines of its own, bit 1 the right one; their places and steps
 .flags: ld hl,r_cut
         ld a,(hl)
@@ -1055,106 +1305,42 @@ road:   call cuts
         set 1,c
 .f2:    ld a,c
         ld (r_flags),a
-        ld de,(r_w0)                            ; is the next copy near? |scroll| + half the width + 14 < 200, near and far
-        ld hl,(r_sc)
+        ld hl,(r_xl)                            ; is the next copy near? How far the middle is from the view's + half the width + 14 < 200, near and far
+        ld de,(r_xr)
         call .copy
-        ld de,(r_w1)
-        push de
         ld hl,(r_xl1)
         ld de,(r_xr1)
+.copy:  push hl                                 ; marks the side on which the next copy shows
         add hl,de
-        call .scr
-        pop de
-        call .copy
-        ld a,(r_flags)
+        ex (sp),hl
+        ex de,hl
         or a
-        ret z
-        ld hl,r_cut
-        ld c,(hl)
-        inc l
-        ld b,(hl)
-        inc l
-        ld e,(hl)
-        inc l
-        ld d,(hl)
-        push de
-        push bc
-        ld a,c                                  ; the left edge, near and far
-        ld hl,(r_xl)
-        ld de,(r_w0)
-        call lanes
-        pop af
+        sbc hl,de                               ; the width
+        pop de                                  ; twice the middle
         push hl
-        ld hl,(r_xl1)
-        ld de,(r_w1)
-        call lanes
-        ex de,hl
-        pop hl
-        ld bc,(r_n - 1)
-        call edge32
-        ld (r_el),hl
-        ld (r_del),de
-        pop bc
-        push bc
-        ld a,c                                  ; the right one: 32 - what is missing, from the left
-        ld hl,(r_xr)
-        ld de,(r_w0)
-        call .less
-        pop af
-        push hl
-        ld hl,(r_xr1)
-        ld de,(r_w1)
-        call .less
-        ex de,hl
-        pop hl
-        ld bc,(r_n - 1)
-        call edge32
-        ld (r_er),hl
-        ld (r_der),de
-        ret
-.less:  push hl                                 ; HL - DE * A / 32
-        ld hl,0
-        call lanes
-        ex de,hl
-        pop hl
+        ld hl,-256 * 16
+        add hl,de
+        ld a,h
         or a
-        sbc hl,de
-        ret
-.copy:  ld bc,-(MIDDLE - 128) * 64              ; HL = the scroll * 64, DE = the width: marks the side on which the next copy shows
-        add hl,bc
-        srl d
-        rr e
-        ld a,186
-        sub e
-        ld e,a                                  ; as far as the scroll may go
-        ld a,h
-        bit 7,h
-        jr nz,.cn
-        add hl,hl
-        jr c,.cr
-        add hl,hl
-        jr c,.cr
-        ld a,h
-        cp e
-        ret c
-.cr:    ld hl,r_flags                           ; the middle is far to the left: the right edge
-        set 1,(hl)
-        ret
-.cn:    xor a
+        jp p,.c1
+        xor a
         sub l
         ld l,a
         sbc a,a
         sub h
         ld h,a
-        add hl,hl
-        jr c,.cl
-        add hl,hl
-        jr c,.cl
-        ld a,h
-        cp e
-        ret c
-.cl:    ld hl,r_flags
-        set 0,(hl)
+        ld a,0x80
+.c1:    pop de
+        add hl,de
+        ld de,-(186 * 32 + 1)
+        add hl,de
+        ret nc
+        ld hl,r_flags
+        rla
+        jr c,.c2
+        set 0,(hl)                              ; the middle is far to the right: the left edge
+        ret
+.c2:    set 1,(hl)
         ret
 
 ; ---- lines with an edge of their own: up to three rows of the picture, one after the other
@@ -1175,49 +1361,89 @@ road:   call cuts
         push hl
         ENDM
 .general:
+        ld a,1
+        call edges
+        ld a,(r_flags)
+        rrca
+        jr nc,.nol
+        ld a,(r_cut)                            ; the left edge, near and far
+        ld hl,(r_xl)
+        ld de,(r_w0)
+        call lanes
+        push hl
+        ld a,(r_cut + 1)
+        ld hl,(r_xl1)
+        ld de,(r_w1)
+        call lanes
+        ex de,hl
+        pop hl
+        ld ix,c_el
+        call chan
+.nol:   ld a,(r_flags)
+        bit 1,a
+        jr z,.nor
+        ld a,(r_cut + 2)                        ; the right one
+        ld hl,(r_xr)
+        ld de,(r_w0)
+        call .less
+        push hl
+        ld a,(r_cut + 3)
+        ld hl,(r_xr1)
+        ld de,(r_w1)
+        call .less
+        ex de,hl
+        pop hl
+        ld ix,c_er
+        call chan
+.nor:
         ld a,(r_cnt)
         ld iyh,a
         ld (r_save),sp
         ld sp,(r_sp)
-.g:     ld hl,(r_w)
-        ld de,(r_dw)
-        add hl,de
-        ld (r_w),hl
-        ld c,h                                  ; half the width
+        jr .g
+.less:  push hl                                 ; HL - DE * A / 32
+        ld hl,0
+        call lanes
+        ex de,hl
+        pop hl
+        or a
+        sbc hl,de
+        ret
+.g:     STEP_ c_l
+        DOT_
+        ld (f_a),de
+        STEP_ c_r
+        DOT_
+        ld hl,(f_a)
+        ex de,hl
+        or a
+        sbc hl,de
+        ex de,hl                                ; so wide
+        ld a,d
+        rra
+        ld a,e
+        rra
+        ld c,a
         ld b,T_EDGE >> 8
         ld a,(bc)
         ld (.ledge),a
         inc a
         ld (.redge),a
-        dec b
-        ld a,(bc)
+        PIC_
         ld (.line),a
-        ld hl,(r_sc)
-        ld de,(r_dsc)
-        add hl,de
-        ld (r_sc),hl
-        ld b,T_SCRL >> 8
-        ld c,h
-        ld a,(bc)
-        ld c,a
-        and 1
+        ld de,(f_a)
+        SCROLL_
+        ld a,b
         ld ixh,a                                ; the middle's row: the scroll's high bit
-        res 0,c
-        ld a,l
-        rlca
-        rlca
-        and 3
-        or c
+        ld a,c
         ld (.low),a
         ; the right edge
-        ld de,(r_der)
-        ld hl,(r_er)
-        add hl,de
-        ld (r_er),hl
         ld c,0                                  ; C: where the right edge's line begins, 0: it is not in view
         ld a,(r_flags)
         bit 1,a
         jr z,.gl
+        STEP_ c_er
+        ex de,hl
         bit 7,h
         jp nz,.ground
         ld a,h
@@ -1239,19 +1465,17 @@ road:   call cuts
         cp 9
         jr nc,.gl
         ld c,8                                  ; from the line's beginning
-.gl:    ld de,(r_del)
-        ld hl,(r_el)
-        add hl,de
-        ld (r_el),hl
-        ld b,0                                  ; B: where the left edge's line ends
+.gl:    ld b,0                                  ; B: where the left edge's line ends
         ld a,(r_flags)
         rrca
         jr nc,.have
+        STEP_ c_el
+        ex de,hl
         bit 7,h
         jr nz,.have
         ld a,h
         cp 0x20                                 ; not-address: dot 256
-        jp nc,.ground
+        jp nc,.g1
         add hl,hl
         add hl,hl
         add hl,hl
@@ -1363,10 +1587,7 @@ road:   call cuts
 .ground: ld a,(r_flags)                         ; the other edge goes on as well
         bit 0,a
         jr z,.g1
-        ld hl,(r_el)
-        ld de,(r_del)
-        add hl,de
-        ld (r_el),hl
+        STEP_ c_el
 .g1:    ld a,(r_msb)
         or a
         jr z,.g2
@@ -1404,9 +1625,13 @@ road:   call cuts
         push hl
         ld a,(g_drawn)
         or a
-        jr z,.t0
-        MOVE 0x12,PG_GATE / 2
-.t0:    ld a,(g_mode)
+        ld a,PG_GATE / 2
+        jr nz,.t0
+        ld a,(r_pic)
+.t0:    ld h,a
+        ld l,0x12
+        push hl
+        ld a,(g_mode)
         dec a
         jp z,.black
         cp 2
@@ -1644,181 +1869,125 @@ rocks:  ld a,(g_end)
 ; there is no gap between them they are one
 forks:  ld a,(s_side)
         or a
-        ld h,w_r >> 8
+        ld a,f_r & 255                          ; not-address
         jr z,.f0
-        ld h,w_or >> 8
-.f0:    call .edges                             ; the left one: its middle, twice: (3 l + r) / 2
+        ld a,f_or & 255                         ; not-address
+.f0:    call .at_i                              ; the left one: its left edge
+        call reach
+        ld a,1
+        ld (r_sh),a
+        call grade
+        ld ix,c_l
         ld hl,(r_xl)
-        ld de,(r_xr)
-        call .left2
-        push hl
-        call road.scr
-        ld (r_sc),hl
-        ld hl,(r_xl1)
-        ld de,(r_xr1)
-        call .left2
-        pop de
-        or a
-        sbc hl,de
-        ld a,(r_n)
-        ld b,a
-        call slide
-        ld (r_dsc),hl
+        ld de,(r_xl1)
+        call chan
         ld a,(s_side)
         or a
-        ld h,w_or >> 8
+        ld a,f_or & 255                         ; not-address
         jr z,.f1
-        ld h,w_r >> 8
-.f1:    call .edges                             ; the right one: (l + 3 r) / 2
-        ld de,(r_xl)
+        ld a,f_r & 255                          ; not-address
+.f1:    call .at_i                              ; the right one: its right edge
+        call reach
+        ld ix,c_r
         ld hl,(r_xr)
-        call .right2
-        push hl
-        call road.scr
-        ld (r_sc2),hl
-        ld de,(r_xl1)
-        ld hl,(r_xr1)
-        call .right2
-        pop de
-        or a
-        sbc hl,de
-        ld a,(r_n)
-        ld b,a
-        call slide
-        ld (r_dsc2),hl
-        ld a,(r_i)                              ; how wide all of it is
-        add a,a
-        add a,w_r & 255                         ; not-address
-        ld l,a
-        ld h,w_r >> 8
-        ld e,(hl)
-        inc l
-        ld d,(hl)
-        inc l
-        ld c,(hl)
-        inc l
-        ld b,(hl)
-        add a,w_l - w_r
-        ld l,a
-        ld a,e
-        sub (hl)
-        inc l
-        ld e,a
-        ld a,d
-        sbc a,(hl)
-        inc l
-        ld d,a                                  ; near
-        ld a,c
-        sub (hl)
-        inc l
-        ld c,a
-        ld a,b
-        sbc a,(hl)
-        ld h,a
-        ld l,c                                  ; far
-        push de
-        or a
-        sbc hl,de
-        ld a,(r_n)
-        ld b,a
-        call step64
-        add hl,hl
-        ld (r_dw),hl
-        pop de
-        ld h,e
-        ld l,0
-        srl d
-        rr h
+        ld de,(r_xr1)
+        call chan
+        ld hl,(r_w1)                            ; how wide one of them is
+        srl h
         rr l
-        ld (r_w),hl
+        ex de,hl
+        ld hl,(r_w0)
+        srl h
+        rr l
+        ld ix,c_el
+        call chan
         ld a,(r_cnt)
         ld iyh,a
         ld (r_save),sp
         ld sp,(r_sp)
-.l:     ld hl,(r_w)
-        ld de,(r_dw)
-        add hl,de
-        ld (r_w),hl
-        ld a,h
-        ld ixl,a                                ; how wide one of them is
-        ld hl,(r_sc)
-        ld de,(r_dsc)
-        add hl,de
-        ld (r_sc),hl
+.l:     STEP_ c_el
+        DOT_
+        ld a,e
+        ld ixl,a
+        STEP_ c_l
+        DOT_
+        ld (f_a),de
+        STEP_ c_r
+        DOT_
+        ld h,0
+        ld a,ixl
+        ld l,a
         ex de,hl
-        ld hl,(r_sc2)
-        ld bc,(r_dsc2)
-        add hl,bc
-        ld (r_sc2),hl
-        ld b,h
-        ld c,l
-        ld h,d
-        ld l,e
         or a
-        sbc hl,bc                               ; 64 times what is between their middles
-        ld a,0
+        sbc hl,de
+        ld (f_b),hl                             ; the right one's left edge
+        ld bc,(f_a)
+        or a
+        sbc hl,bc
+        or a
+        sbc hl,de                               ; what is between them
         bit 7,h
-        jr nz,.one4
-        add hl,hl
-        jr c,.two
-        add hl,hl
-        jr c,.two
+        jr nz,.one
         ld a,h
-        sub ixl
-        jr nc,.gap
-        xor a
-.gap:   cp 8
+        or a
+        jr nz,.two
+        ld a,l
+        cp 8
         jr nc,.two
-.one4:  srl a                                   ; one road still
-        add a,ixl
-        ld (.half),a
-        sra d
-        rr e
-        sra b
-        rr c
-        ex de,hl
-        add hl,bc
+.one:   ld hl,(f_b)                             ; one road still
+        add hl,de
+        ld de,(f_a)
+        or a
+        sbc hl,de
         ld a,(r_look)
         and 1
         jp .single
-.two:   sra d
-        rr e
-        sra b
-        rr c
-        ex de,hl
-        add hl,bc
-        ex de,hl
-        ld hl,MIDDLE * 64
-        or a
-        sbc hl,de                               ; 64 times the place halfway between them
+.two:   ld hl,(f_a)                             ; the place halfway between them
+        add hl,de
+        ld de,(f_b)
+        add hl,de
+        sra h
+        rr l
         bit 7,h
         jp nz,.right
-        add hl,hl
         ld a,h
-        cp 124
+        or a
+        jp nz,.left
+        ld a,l
+        cp 248
         jp nc,.left
-        add a,a
         and 0xF8
         cp 16
         jp c,.right
-        ld ixh,a
-        ld hl,(r_sc2)
+        ld (.x),a
+        ld a,ixl
+        ld e,a
+        ld d,0
+        PIC_
+        ld (.row),a
+        ld de,(f_b)
         SCROLL_
-        ld d,b
-        ld e,c
+        ld (f_b),bc
+        ld de,(f_a)
+        SCROLL_
+        ld de,(f_b)                             ; BC the left one's, DE the right one's
         ld a,(r_msb)
         cp d
         jr z,.t1
         ld h,a
         ld l,0x71
         push hl
-.t1:    ld a,(r_look)
-        ld hl,r_band
-        ld c,(hl)
-        cp c
+.t1:    ld a,b
+        ld (r_msb),a
+        ld a,(r_look)
+        ld l,a
+        ld a,(r_band)
+        cp l
         jr z,.t2
-        ld (hl),a
-        ld a,c
+        ld h,a
+        ld a,l
+        ld (r_band),a
+        ld a,h
         or 0x10
         ld h,a
         ld l,0x70
@@ -1827,21 +1996,21 @@ forks:  ld a,(s_side)
         ld h,a
         ld l,EOL
         push hl
-        ld hl,(r_sc)
-        SCROLL_
         ld a,b
         cp d
         jr z,.t6
-        ; low byte and high bit are written half a dot apart, and what stands between them could be road: a third scroll first, that shows the
-        ; fields with either high bit: the columns 172 and 108, 128 from the road's middle, or those next to them
+        ; low byte and high bit are written half a dot apart, and what stands between them could be road: a third scroll first, that shows
+        ; fields with either high bit: the columns 196 and 132, or those next to them; a road half as wide as the widest leaves 54 to 274
         ld h,e
         ld l,0x16
         push hl
         ld h,d
         ld l,0x71
         push hl
-        ld a,140
-        sub ixh
+        ld a,(.x)
+        ld l,a
+        ld a,164
+        sub l
         jr nc,.t5
         cp -32
         jr c,.t4
@@ -1859,7 +2028,8 @@ forks:  ld a,(s_side)
 .t6:    ld h,e
         ld l,0x16
         push hl
-.t3:    ld a,ixh
+.t3:    ld a,0
+.x      EQU $ - 1
         rrca
         rrca
         or 0x80
@@ -1867,11 +2037,8 @@ forks:  ld a,(s_side)
         ld a,iyl
         ld h,a
         push hl
-        ld a,ixl
-        srl a
-        ld l,a
-        ld h,T_LINE >> 8
-        ld a,(hl)
+        ld a,0
+.row    EQU $ - 1
         sub iyl
         sub 32
         ld h,a
@@ -1880,67 +2047,40 @@ forks:  ld a,(s_side)
         ld h,c
         ld l,0x16
         push hl
-        ld a,b
-        ld (r_msb),a
         jp .n
-.right: ld hl,(r_sc2)                           ; the right one alone, or the end of the left one's fields where that is not in view
-        ld de,MIDDLE * 64
-        ex de,hl
-        or a
-        sbc hl,de
-        bit 7,h
-        jr z,.r1
-        xor a
-        sub l
-        ld l,a
-        sbc a,a
-        sub h
-        ld h,a
-        add hl,hl
-        jp c,.ground
-        add hl,hl
-        jp c,.ground
-        ld a,ixl
-        srl a
-        add a,14
-        cp h
-        jp c,.ground
-.r1:    ex de,hl
+.right: ld de,(f_b)                             ; the right one alone,
         jr .half2
-.left:  ld hl,(r_sc)
-        ld de,MIDDLE * 64
-        ex de,hl
-        or a
-        sbc hl,de
-        ld bc,-0x4000                           ; not-address: dot 256
-        add hl,bc
-        jr nc,.l1
-        add hl,hl
-        jp c,.ground
-        add hl,hl
-        jp c,.ground
-        ld a,ixl
-        srl a
-        add a,14
-        cp h
-        jp c,.ground
-.l1:    ex de,hl
+.left:  ld de,(f_a)                             ; the left one
 .half2: ld a,ixl
-        srl a
-        ld (.half),a
+        ld l,a
+        ld h,0
+        push hl                                 ; is anything of it in view? 14 dots more on either side
+        add hl,de
+        ld bc,14
+        add hl,bc
+        bit 7,h
+        jp nz,.no
+        ld hl,-270
+        add hl,de
+        bit 7,h
+        jp z,.no
+        pop hl
         ld a,(r_look)
-.single: ld ixh,a                               ; HL = the scroll, A = the look
+.single: ld (.look),a                           ; DE = its left edge, HL = its width, A = the look
+        ld (.w),hl
         xor a
         ld (.at),a
-        ld a,(.half)
+        ld a,h                                  ; half of it
+        rra
+        ld a,l
+        rra
         cp 90
         call nc,.wide
         SCROLL_
-        ld a,0
-.half   EQU $ - 1
-        ld l,a
-        ld h,T_LINE >> 8
-        ld e,(hl)
+        ld de,0
+.w      EQU $ - 2
+        PIC_
+        ld e,a
 .put:   ld a,(r_msb)
         cp b
         jr z,.p1
@@ -1949,7 +2089,8 @@ forks:  ld a,(s_side)
         push hl
         ld a,b
         ld (r_msb),a
-.p1:    ld a,ixh
+.p1:    ld a,0
+.look   EQU $ - 1
         ld hl,r_band
         ld d,(hl)
         cp d
@@ -2003,20 +2144,17 @@ forks:  ld a,(s_side)
         ld (r_sp),sp
         ld sp,(r_save)
         ret
-; one road as wide as the picture: does the picture's next copy show? A = half its width, HL = the scroll, kept -> .AT
-.wide:  push hl
+; one road as wide as the picture: does the picture's next copy show? A = half its width, DE = its left edge, kept -> .AT
+.wide:  push de
         ld c,a
-        ld de,-(MIDDLE - 128) * 64
+        ld l,a
+        ld h,0
         add hl,de
-        ld a,h
-        rla
-        sbc a,a
-        add hl,hl
-        rla
-        add hl,hl
-        rla
-        ld d,a
-        ld e,h                                  ; DE = 128 - the middle
+        ex de,hl
+        ld hl,128
+        or a
+        sbc hl,de
+        ex de,hl                                ; DE = 128 - the middle
         ld a,186
         sub c
         ld b,a                                  ; as far as it may go
@@ -2048,7 +2186,7 @@ forks:  ld a,(s_side)
 .w1:    cp 31
         jr nc,.w0
 .wx:    ld (.at),a
-.w0:    pop hl
+.w0:    pop de
         ret
 .wl:    ld a,e                                  ; 128 + the way to the right: the left edge, 5 to 12 dots before it
         neg
@@ -2071,57 +2209,16 @@ forks:  ld a,(s_side)
 .wn1:   ld a,31
 .wo:    or 0x80
         jr .wx
-.ground: ld bc,0
+.no:    pop hl                                  ; nothing but fields
+        ld bc,0
         ld e,R_GRND
         ld a,(r_look)
-        ld ixh,a
+        ld (.look),a
+        xor a
+        ld (.at),a
         jp .put
-.edges: ld a,(r_i)                              ; H = the lists' page
+.at_i:  ld c,a
+        ld a,(r_i)
         add a,a
-        ld l,a
-        ld a,h
-        cp w_or >> 8
-        ld a,l
-        jr z,.e0
-        add a,w_r & 255                         ; not-address
-.e0:    ld l,a
-        push hl
-        call pick
-        ld (r_xr),de
-        call pick
-        ld (r_xr1),de
-        pop hl
-        ld a,l
-        add a,w_l - w_r
-        ld l,a
-        call pick
-        ld (r_xl),de
-        call pick
-        ld (r_xl1),de
-        ret
-.left2: call .c2
-        ld de,200                               ; not farther out than it needs to be: 200 / 2 left of the screen
-        add hl,de
-        bit 7,h
-        jr z,.lk
-        ld hl,0
-.lk:    or a
-        sbc hl,de
-        ret
-.right2: call .c2
-        ld de,710
-        or a
-        sbc hl,de
-        bit 7,h
-        jr nz,.rk
-        ld hl,0
-.rk:    add hl,de
-        ret
-.c2:    ld b,h                                  ; (3 HL + DE) / 2
-        ld c,l
-        add hl,hl
-        add hl,bc
-        add hl,de
-        sra h
-        rr l
+        add a,c
         ret

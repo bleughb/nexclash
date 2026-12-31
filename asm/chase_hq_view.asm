@@ -1,11 +1,12 @@
 ; Chase H.Q. painted: a view of the play, drawn from two states of the game and a time between them. Pages PG_CODE, slots 2 and 3; the work page
 ; at slot 0, the hooks' page at slot 1, slots 4 to 7 this code's.
 ;
-; The road. Layer 2 holds one picture of 320 x 256 for the whole of the play: the panel, the sky, and the road seen straight on in 114 widths, a line
-; each, with the edges of 6 kerbs alone. The Copper shows them: for every line of the view it chooses the row (how wide the road is there) and the
-; scroll (where its middle is), and at the bands' ends the palette offset. Nothing of the road is ever drawn, and nothing has to be drawn twice.
-; Where a line of the road ends otherwise than its picture does, or the picture's next copy would come into view 320 dots on, the Copper changes
-; both once more in the middle of the line, to the row that has this edge alone.
+; The road. Layer 2 holds two pictures of 320 x 256: the panel, the sky and the widest roads in one, the others in the other. There is a line of road for
+; every width from 1 to 296 dots, seen straight on, its left end always in the same column, and each kerb's edge alone. The Copper shows them: for every
+; line of the view it chooses the row (how wide the road is there) and the scroll (where its left edge is), and at the bands' ends the palette offset.
+; Nothing of the road is ever drawn, and nothing has to be drawn twice. Where a line of the road ends otherwise than its picture does, or the picture's next
+; copy would come into view 320 dots on, the Copper changes both once more in the middle of the line, to the row that has this edge alone.
+; Where the edges are is reckoned in 16ths of a dot and more, and each is rounded once, at the very end: numbers rounded on the way make lines tremble.
 
 ; HL = a, DE = b -> HL = a + (b - a) * V_F / 256. AF, BC, DE lost
 lerp:   ld a,(v_full)
@@ -67,10 +68,19 @@ build:
         ld a,h
         sub b
         ld (v_ring),a                           ; the first row's place in the lists
+        ld hl,(s1_x)                            ; in 16ths of a dot
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl
         ld hl,(s0_x)
-        ld de,(s1_x)
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
         call lerp
-        ld (v_x),hl
+        ld (v_xf),hl
         ld hl,(s0_skyh)
         ld de,(s1_skyh)
         call lerp
@@ -92,22 +102,40 @@ build:
         call things
         jp send
 
-; ---- the 21 rows of posts: H (how far below row 96 each stands), M (the least of them so far: what a hill hides)
+; ---- the 21 rows of posts, all in fractions of a dot: a row or an edge that is rounded here trembles in every line up to the next one. F_Y: how far below
+; row 96 each stands, F_W: how wide the road is there; W_BASE: how large things are. V_H, V_M: the same as whole rows, and the least of them so far: what a
+; hill hides. On flat ground a row lies at H, the road is 3 H + 7 wide, and a hill moves the row by H * the slopes so far / 64
 heights: ld a,(v_frac)
         rrca
         rrca                                    ; the step, 0 to 63
-        ld l,a
-        ld h,32
-        ex de,hl
+        ld d,a
+        ld e,T_STEP
         mul d,e
         ld hl,T_BASE + 1
         add hl,de
-        ld (.base),hl
+        push hl
+        pop ix
+        ld hl,T_BASEL + 1
+        add hl,de
+        push hl
+        pop iy
+        ld hl,96 << 8                           ; the view's foot
+        ld (f_y),hl
+        ld hl,295 * 16
+        ld (f_w),hl
+        ld a,96
+        ld (w_base),a
+        ld hl,f_y + 2
+        ld (.fy),hl
+        ld hl,f_w + 2
+        ld (.fw),hl
+        ld hl,w_base + 1
+        ld (.wb),hl
         ld a,(v_ring)
         add a,w_slope & 255                     ; not-address
         ld e,a
         ld d,w_slope >> 8
-        ; C = - the first slope * the part of its segment gone by, in 1/256; every row adds its own
+        ; HL = - the first slope * the part of its segment gone by; every row adds its own
         ld a,(v_frac)
         ld c,a
         ld a,(de)
@@ -123,97 +151,209 @@ heights: ld a,(v_frac)
         exx
         ld hl,v_h
         ld de,v_m
-        ld bc,21 * 256 + 96
+        ld c,96
         exx
-        ld ix,0
-.base   EQU $ - 2
 .row:   ld a,(de)
         inc e
         add a,h
-        ld h,a                                  ; C
+        ld h,a
         push hl
         push de
+        ld b,(ix+0)
+        ld c,(iy+0)                             ; BC = H
+        inc ix
+        inc iy
+        push hl
+        ld a,c                                  ; things' size, rounded
+        rla
+        ld a,b
+        adc a,0
+        ld hl,0
+.wb     EQU $ - 2
+        ld (hl),a
+        inc hl
+        ld (.wb),hl
+        ld h,b                                  ; 3 H + 7 in 16ths
+        ld l,c
+        add hl,hl
+        ld de,7 * 256 + 8
+        add hl,de
+        add hl,bc                               ; 17 bits
+        rr h
+        rr l
+        ex de,hl
+        ld a,3
+        push bc
+        ld b,a
+        bsrl de,b
+        pop bc
+        ld hl,0
+.fw     EQU $ - 2
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.fw),hl
+        pop hl
+        ld a,h
+        or l
+        jr z,.level
         bit 7,h
         jr nz,.down
-        ld e,(ix+0)
-        ld c,e
-        ld d,h
-        mul d,e
-        ex de,hl
-        ld d,e                                  ; the low byte of C
-        ld e,c
-        mul d,e
-        ld a,l
-        add a,d
-        ld l,a
+        call hpart
+        add hl,bc
         ld a,h
-        adc a,0
-        ld h,a
-        add hl,hl
-        add hl,hl
-        ld a,h                                  ; base * C / 64
-        or a
-        jp p,.up1
-        ld a,127
-.up1:   add a,c
-        jp pe,.top
-        jp .have
-.top:   ld a,127
-        jp .have
+        cp 0x7E
+        jr c,.have
+        ld hl,0x7E00
+        jr .have
 .down:  xor a
         sub l
         ld l,a
         sbc a,a
         sub h
         ld h,a
-        ld e,(ix+0)
-        ld c,e
-        ld d,h
-        mul d,e
-        ex de,hl
-        ld d,e
+        call hpart
+        ld d,b
         ld e,c
-        mul d,e
-        ld a,l
-        add a,d
-        ld l,a
+        ex de,hl
+        or a
+        sbc hl,de                               ; no less than 0 - 0x7F00
         ld a,h
+        cp -40
+        jr nc,.have
+        cp 0x80
+        jr c,.have
+        ld hl,-40 * 256
+        jr .have
+.level: ld h,b
+        ld l,c
+.have:  ex de,hl
+        ld hl,0
+.fy     EQU $ - 2
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.fy),hl
+        ld a,e                                  ; rounded: where things stand
+        rla
+        ld a,d
         adc a,0
-        ld h,a
-        add hl,hl
-        add hl,hl
-        ld a,h
-        neg                                     ; -128 at the least: base * C / 64 is below 192, and base above 9
-        jp m,.neg1
-        jr z,.neg1
-        ld a,-128
-.neg1:  add a,c
-.have:  pop de
+        ex af,af'
+        ld a,e                                  ; and up: the last line of the road before it
+        add a,255
+        ld a,d
+        adc a,0
+        pop de
         pop hl
-        inc ix
         exx
+        ld b,a
+        ex af,af'
         ld (hl),a
         inc l
-        sub c                                   ; C is 96 at the most, -40 at the least: below 0 without an overflow, or above with one
-        jp pe,.lower
-        jp p,.hid
-        jr .less
-.lower: jp m,.hid
-.less:  add a,c
-        bit 7,a
-        jr z,.in
-        cp -40
-        jp p,.in
-        ld a,-40
-.in:    ld c,a
-.hid:   ld a,c
+        ld a,c                                  ; the least of them so far
+        xor 0x80
+        ld c,a
+        ld a,b
+        xor 0x80
+        cp c
+        jr c,.less
+        ld a,c
+.less:  xor 0x80
+        ld c,a
         ld (de),a
         inc e
-        djnz .more
+        ld a,(.left)
+        dec a
+        ld (.left),a
         exx
+        jp nz,.row
+        ld a,21
+        ld (.left),a
+        ; the road ends, and the sky begins, 20 segments away, and not at the last row of posts: that comes nearer and jumps back with each segment, and the
+        ; whole sky would go up and down with it
+        ld hl,(f_y + 42)
+        ld de,(f_y + 40)
+        or a
+        sbc hl,de
+        push de
+        push af
+        jp p,.far
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.far:   ld a,(v_frac)
+        ld d,l
+        ld e,a
+        mul d,e
+        ld l,d
+        ld d,h
+        ld e,a
+        mul d,e
+        ld a,l
+        add de,a                                ; its part of the way
+        pop af
+        pop hl
+        jp m,.up
+        add hl,de
+        jr .end
+.up:    or a
+        sbc hl,de
+.end:   ld a,l
+        add a,255
+        ld a,h
+        adc a,0
+        xor 0x80
+        ld hl,v_m + 19
+        ld c,a
+        ld a,(hl)
+        xor 0x80
+        cp c
+        jr c,.crest                             ; a hill hides that place
+        ld a,c
+.crest: xor 0x80
+        inc l
+        ld (hl),a
         ret
-.more:  exx
-        jp .row
+.left:  db 21
+
+; HL = BC * HL / 64, both 8.8 and without a sign: 0x7F00 at the most. DE lost
+hpart:  ld d,h
+        ld e,b
+        mul d,e
+        ld a,d
+        cp 0x20
+        jr nc,.big
+        push hl
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        ex (sp),hl
+        ld d,l
+        ld e,b
+        mul d,e
+        ld l,c
+        ex de,hl
+        mul d,e
+        xor a
+        add hl,de
+        adc a,a
+        add hl,hl
+        adc a,a
+        add hl,hl
+        adc a,a
+        ld l,h
+        ld h,a
+        pop de
+        add hl,de
+        bit 7,h
+        ret z
+.big:   ld hl,0x7F00
+        ret
 
 ; HL = A (signed) * C. DE lost
 smul:   ld e,c
@@ -231,10 +371,14 @@ smul:   ld e,c
         sbc hl,de
         ret
 
-; ---- the road's edges at the 22 rows: V_R, V_L, a word each; where it forks, the other road's: W_OR, W_OL
-sides:  ld hl,(v_x)
+; ---- the road's edges at the 22 rows. F_R: the right one in 16ths of a dot, the left one is F_W beside it; W_R, W_L: both as whole dots. Where it forks,
+; the other road's: F_OR, W_OR, W_OL
+sides:  ld hl,(v_xf)
         ld de,w_r
         ld bc,w_l
+        exx
+        ld hl,f_r
+        exx
         ld a,(s_side)                           ; the lists have the left road's bends
         call .one
         ld a,(s1_fork)
@@ -247,10 +391,10 @@ sides:  ld hl,(v_x)
         bit 7,h
         jr z,.on
         ld hl,0
-.on:    ld b,5
+.on:    srl h                                   ; 8.8 segments * 8 * 16
+        rr l
         ex de,hl
-        bsrl de,b
-        ld hl,(v_x)
+        ld hl,(v_xf)
         ld a,(s_side)
         or a
         jr z,.o0
@@ -258,9 +402,12 @@ sides:  ld hl,(v_x)
         jr .o1
 .o0:    add hl,de
 .o1:    xor 1
+        exx
+        ld hl,f_or
+        exx
         ld de,w_or
         ld bc,w_ol
-.one:   ; HL = the right edge at the foot, DE, BC = the lists for right and left, A = 1: a fork's right road
+.one:   ; HL = the right edge at the foot, DE, BC = the lists for right and left, HL' = that in fractions, A = 1: a fork's right road
         ld (.r),de
         ld (.l),bc
         ld (.x),hl
@@ -270,21 +417,25 @@ sides:  ld hl,(v_x)
         ld hl,0x44ED                            ; NEG
 .o2:    ld (.turn),hl
         ld (.turn0),hl
+        exx
+        ld (.f),hl
+        exx
+        ld hl,f_w
+        ld (.w),hl
         ld a,(v_frac)
         rrca
         rrca
-        ld l,a
-        ld h,32
-        ex de,hl
+        ld d,a
+        ld e,T_STEP
         mul d,e
         ld hl,T_SCALE
         add hl,de
         push hl
-        ld bc,T_WIDE - T_SCALE
+        ld bc,T_SCALEL - T_SCALE
         add hl,bc
         push hl
-        pop iy                                  ; the width's part
-        pop ix                                  ; the bend's part
+        pop iy
+        pop ix                                  ; how much of a bend shows, 0.16
         ld a,(v_ring)
         add a,w_curve & 255                     ; not-address
         ld e,a
@@ -307,27 +458,12 @@ sides:  ld hl,(v_x)
         or a
         sbc hl,de
         ld (.angle),hl
-        ld de,0
+        ld a,21
+        ld (.n),a
+        ld hl,0
 .x      EQU $ - 2
-        ld hl,(.r)
-        ld (hl),e
-        inc l
-        ld (hl),d
-        inc hl
-        ld (.r),hl
-        ld hl,-295
-        add hl,de
-        ld (.left),hl
-        ld b,h
-        ld c,l
-        ld hl,(.l)
-        ld (hl),c
-        inc l
-        ld (hl),b
-        inc hl
-        ld (.l),hl
-        ld b,22
-.row:   push bc                                 ; DE = x
+        call .put
+.row:   push hl                                 ; HL = the edge
         ld hl,0
 .list   EQU $ - 2
         ld c,(hl)
@@ -347,45 +483,98 @@ sides:  ld hl,(v_x)
         add a,h
         ld h,a
         ld (.angle),hl
-        add hl,hl                               ; the angle / 128, twice, is the word's place
+        add hl,hl                               ; the angle / 128 is the word's number, the rest of it, twice, the way to the next one
+        ld c,l
         ld a,h
         ld h,T_CURVE >> 10
         rl h
         add a,a
         ld l,a
         rl h
-        ld a,(hl)
+        ld e,(hl)
         inc hl
-        ld h,(hl)
-        ld l,a                                  ; where the road would go there
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        sub e                                   ; (less than 16 dots)
+        ld l,c
+        ld h,a
+        ex de,hl
+        mul d,e
+        ld e,d
+        ld d,0
+        add hl,de                               ; where the road would go there
+        pop de
+        push de
         or a
         sbc hl,de
-        ld c,(ix+0)
-        inc ix
-        push de
-        bit 7,h
-        jr nz,.neg
-        call .part
-        pop hl
-        jr .xx
-.neg:   xor a
+        ld a,h
+        ld (.neg),a
+        jp p,.up
+        xor a
         sub l
         ld l,a
         sbc a,a
         sub h
         ld h,a
-        call .part
-        xor a
-        sub e
-        ld e,a
-        sbc a,a
-        sub d
-        ld d,a
-        pop hl
-.xx:    add hl,de                               ; HL = x, DE = the step
-        ld b,d
-        ld c,e
+.up:    ld d,(ix+0)
+        ld e,(iy+0)
+        inc ix
+        inc iy
+        call mul16                              ; DE:HL
+        add hl,hl
+        ld hl,0
+        adc hl,de                               ; rounded
         ex de,hl
+        pop hl
+        ld a,0
+.neg    EQU $ - 1
+        rla
+        jr c,.sub
+        add hl,de
+        jr .xx
+.sub:   sbc hl,de
+        inc hl                                  ; (the carry was set)
+.xx:    call .put
+        ld a,0
+.n      EQU $ - 1
+        dec a
+        ld (.n),a
+        jr nz,.row
+        ret
+.put:   push hl
+        ex de,hl
+        ld hl,0
+.f      EQU $ - 2
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.f),hl
+        ld hl,0
+.w      EQU $ - 2
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        inc hl
+        ld (.w),hl
+        ld hl,8
+        add hl,de
+        push hl
+        or a
+        sbc hl,bc
+        ex de,hl
+        ld b,4
+        bsra de,b
+        ld hl,0
+.l      EQU $ - 2
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.l),hl
+        pop de
+        bsra de,b
         ld hl,0
 .r      EQU $ - 2
         ld (hl),e
@@ -393,46 +582,35 @@ sides:  ld hl,(v_x)
         ld (hl),d
         inc hl
         ld (.r),hl
-        ld hl,0
-.left   EQU $ - 2
-        add hl,bc
-        ld c,(iy+0)
-        ld b,0
-        inc iy
-        add hl,bc
-        ld (.left),hl
-        ld b,h
-        ld c,l
-        ld hl,0
-.l      EQU $ - 2
-        ld (hl),c
-        inc l
-        ld (hl),b
-        inc hl
-        ld (.l),hl
-        pop bc
-        djnz .row
+        pop hl
         ret
-.part:  ld a,l                                  ; DE = HL * C / 1024, rounded
-        ld d,h
-        ld e,c
+
+; HL * DE -> DE:HL, without signs. AF, BC lost
+mul16:  ld b,l
+        ld c,e
+        ld e,l
+        ld l,d
+        push hl
+        ld l,c
         mul d,e
-        ld h,d
+        ex de,hl
+        mul d,e
+        xor a
+        add hl,de
+        adc a,a
+        ld e,c
+        ld d,b
+        mul d,e
+        ld b,a
+        ld c,h
+        ld a,d
+        add a,l
+        ld h,a
         ld l,e
-        ld d,a
-        ld e,c
+        pop de
         mul d,e
-        ld a,l
-        add a,d
-        ld l,a
-        jr nc,.c
-        inc h
-.c:     inc hl
-        inc hl
-        srl h
-        rr l
-        srl h
-        rr l
+        ex de,hl
+        adc hl,bc
         ex de,hl
         ret
 

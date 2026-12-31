@@ -34,14 +34,7 @@ t_begin: ld a,(v_pack)
 .st:    ld a,(q_count)                          ; the views still to be seen, the one that is seen
         add a,2
         ld (d_safe),a
-        ld hl,T_BASE
-        ld a,(v_frac)
-        rrca
-        rrca
-        ld d,a
-        ld e,32
-        mul d,e
-        add hl,de
+        ld hl,w_base
         ld (d_base),hl
         call order
         ; ---- the player's car

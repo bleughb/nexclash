@@ -46,7 +46,7 @@ S_LEN   EQU w_at - s0_p
         B_ v_f                                  ; the time between the states, 256ths
         B_ v_full                               ; 1: S1 itself
         W_ v_p
-        W_ v_x
+        W_ v_xf                                 ; the road's right edge at the view's foot, 16ths of a dot
         W_ v_skyh
         W_ v_turn
         W_ v_scroll
@@ -65,23 +65,19 @@ S_LEN   EQU w_at - s0_p
         W_ r_xr
         W_ r_xl1
         W_ r_xr1
-        B_ r_pad
         B_ r_n
         B_ r_i
         B_ r_prev
         B_ r_msb
         B_ r_band
         B_ r_flags
-        W_ r_sc
-        W_ r_dsc
-        W_ r_w
-        W_ r_dw
+        B_ r_pic                                ; the picture that the lines below have
+        W_ r_k                                    ; how a slot goes from line to line: 2^24 / its rows, or of its only line the place, 0.16
+        B_ r_nn
+        W_ r_d0                                 ; its near end behind the first line
+        B_ r_sh
         W_ r_w0
         W_ r_w1
-        W_ r_el
-        W_ r_del
-        W_ r_er
-        W_ r_der
 ; ---- things
         W_ d_attr                               ; the next sprite's five bytes
         W_ d_load                               ; the next pattern's four
@@ -186,10 +182,8 @@ w_at    = 0x1E00                                ; not-address
         B_ r_look                               ; 0 light, 1 dark; + 2 in a tunnel, + 4 without lanes, + 6 two lanes
         B_ r_cnt                                ; its lines
         S_ r_cut, 4                             ; what is missing of it, as V_CUT, where its own edges are drawn
-        W_ r_xl0
-        W_ r_xr0
-        W_ r_sc2                                ; the right one of two roads
-        W_ r_dsc2
+        W_ f_a                                  ; two roads: the left one's left edge, the right one's
+        W_ f_b
         ; the tunnel's ends
         B_ g_drawn                              ; the other picture shows in this view
         B_ g_mode                               ; 0 outside, 1 inside, 2 through its mouth, 3 out through its end
@@ -324,10 +318,20 @@ v_m     EQU w_m + 1                             ; not-address
 v_cut   EQU 0x05A0                              ; not-address: 21 x 4
 w_r     EQU 0x0600                              ; not-address
 w_l     EQU 0x0630                              ; not-address
+w_base  EQU 0x0660                              ; not-address: how large things are at each row
 w_or    EQU 0x1C00                              ; not-address: the other road of a fork
 w_ol    EQU 0x1C30                              ; not-address
 v_r     EQU w_r + 2                             ; not-address
 v_l     EQU w_l + 2                             ; not-address
+; in fractions: rows 8.8, dots in 16ths
+f_y     EQU 0x1F00                              ; not-address: where each row stands
+f_w     EQU 0x1F2C                              ; not-address: how wide the road is there
+f_r     EQU 0x1F58                              ; not-address: its right edge
+f_or    EQU 0x1F84                              ; not-address: that of a fork's other road
+c_l     EQU 0x1FB0                              ; not-address: what goes from line to line: a place, 256ths of its last bit first, and its step
+c_r     EQU 0x1FB6                              ; not-address
+c_el    EQU 0x1FBC                              ; not-address
+c_er    EQU 0x1FC2                              ; not-address
 p_stamp EQU 0x0680                              ; not-address: the 128 patterns: the view that used them last
 p_owner EQU 0x0700                              ; not-address: the tiles in them, a word each
 ; ---- four packets: what a view needs besides its Copper list

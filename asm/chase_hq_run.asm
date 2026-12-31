@@ -298,7 +298,6 @@ d_loop: xor a
         ld a,(g_paint)
         or a
         ret z
-        call tables                             ; the road's tables are in the game's memory by now
         jp game_slots
 ; ---- the same for the two loops that the game has besides, each with two doors: in the second one the player's car is not there
 d_demo: ld a,(g_door)
