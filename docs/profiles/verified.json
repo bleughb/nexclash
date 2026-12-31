@@ -11156,6 +11156,46 @@
     }
    ]
   },
+  "71ebedd5337b6bb4a5fbd053c5fdb195": {
+   "game": "Rampage (48K)",
+   "doc": "rampage.md",
+   "nex": {
+    "plain": "f596d75240e16e87112ba169c497ba2b",
+    "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+    "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+    "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9839 of the original's speed",
+    "pace": 0.9839,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "rampage",
+     "game": "Rampage (48K)",
+     "doc": "rampage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f596d75240e16e87112ba169c497ba2b",
+      "sprites": "cf73be14aec6449375e80ced9b1ef59e",
+      "nooutline": "0fc257ca40e4d5ba803339431bb8a6fa",
+      "ralphleg": "5be59a0dc524f885763b308e5b3ba846"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9839 of the original's speed",
+      "pace": 0.9839,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "45c83c357784e36c1ea8ced9b114364c": {
    "game": "Ranarama (48K)",
    "doc": "ranarama.md",
