@@ -102,7 +102,7 @@
   "engine_col": "shadow_warriors (shadow_warriors.md)",
   "build": "shadow_warriors_sprites.nex (every figure as sprites cut to its shape; an option: no outlines); a menu line for painted streets, figures, panel and pages from a pack; a menu line for the Atari ST version's tunes on the second AY",
   "software": "Verified against the recording",
-  "hardware": "KS3: 0.5 played by the owner 2026-12-30, good",
+  "hardware": "KS3: 0.5 and 0.6 played by the owner 2026-12-30, good",
   "next": "The points of the hardware checklist one by one."
  },
  "checks": [

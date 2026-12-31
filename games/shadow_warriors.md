@@ -3,7 +3,7 @@
 Techniques: patch.hook-times-itself, patch.hardware-mirror
 
 ## Next session
-Stage: 0.6. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). 0.6: with the clash fix the lowest rows no longer follow a frame late, and any lines can be on together. Played by the owner on a real Next (0.5). Next: the points of the hardware checklist one by one.
+Stage: 0.6. "Painted scenery" (off by default, from a picture pack): streets, figures, panel, texts, and since 0.4 the title and a picture behind each text. "Atari ST music" (0.5, off by default). 0.6: with the clash fix the lowest rows no longer follow a frame late, and any lines can be on together. Played by the owner on a real Next (0.5 and 0.6). Released as 1.0, the same build. Next: the points of the hardware checklist one by one.
 - Fixed in 0.6: 0.5's menu refused a third option line without a word (found on a real Next): a loader before 26.12.31 lets two be on at once unless the patch has an OPR1 block. Package with `nxc.py make --no-cap`, and press the lines in the menu itself: `--toggle` does not ask the menu.
 - Fixed in 0.2.1: 0.1 and 0.2 could not be played past round 1. The hook at a round's load (0xFEB5) lost A, the round's number, so every load unpacked round 1 again.
 - Why the checks missed it: the replay runs the original and hands each hook the original's memory, one hook at a time, so a fault never carries on; and at this hook only the memory was compared, not the registers. Nobody had played past round 1.
@@ -87,7 +87,7 @@ A line of its own, off by default. The ST version's tunes (Matt Furniss; the SND
 - Atari ST music (shadow_warriors_music_check.py): every frame of every tune and its way round through the player; along the recording each place the line changes, by the recording's clock: the tune is the scene's, in time to a frame, and the game's memory and registers are as without the line.
 
 ## Hardware checklist
-Played by the owner on a real Next (KS3) on 2026-12-30, version 0.5: good. The points below were not reported one by one.
+Played by the owner on a real Next (KS3) on 2026-12-30, versions 0.5 and 0.6: good. The points below were not reported one by one.
 Build: the patch from the NexClash menu.
 1. Everything untouched in the menu: the plain original, with the black squares round the figures.
 2. With the clash fix: no black squares, no flicker; the lowest rows of the street move with the rest while it scrolls (new in 0.6).
