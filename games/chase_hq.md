@@ -43,7 +43,7 @@ lines beside it: Painted scenery, Enhanced movement (needs the first), Atari ST 
 - State: at 849B a door reads what the game has just worked out (position, place, bends, hills, cars, posts) into S1 (asm/chase_hq_state.asm). A view lies a part of the way from the last state to this one
   (asm/chase_hq_view.asm); with Enhanced movement off there is one view an update, at its end.
 - Rest: a view must not take back what the last one did. Row, edge and size are reckoned in fractions and rounded once, at the end (asm/chase_hq_view.asm); a thing stands on the row that its size is right for, so that place and size step
-  together; at the road's far end road and ground have one colour each (`far`, nexclash/chase_hq_art.py), for bands of a line or two there only blink. Things grow in steps of 7 %; finer ones were not worth 27 pages: what is left is spread over all sizes.
+  together. The lane lines stand right to half a dot, their two ends in half the colour (`road_line`, nexclash/chase_hq_art.py). Things grow in steps of 7 %; finer ones were not worth 27 pages: what is left is spread over all sizes.
 - Enhanced speed: an update takes 5/6 of the original's time and never more than 86 ms. 86 ms alone, as in 1.8, was a tenth at the start of stage 1, where the original needs 95, and up to two fifths later.
 - Pace: each door knows how long the original takes for its part (`parts`, asm/chase_hq_run.asm: a constant and a share of what is drawn, from the original's own T states). The game's code runs at 28 MHz and the next
   update waits until the original would have begun it. The clock is a CTC channel, one tick 228 T, 307 lines are 1/50 s.
@@ -152,7 +152,8 @@ Package .nxc MD5 @NXC@, .nxb MD5 0511a41413f2fbbdda178caac1601c3d, .nxcr MD5 @NX
 - [local: the test's own moment] process: where a check takes its picture 2 frames after the next update, the painted view may not be up yet; two rounds of wrong "differences" came of it. Follow both pictures frame by frame first, then choose the moment.
 - [kb lesson.numbers-rounded-on-the-way-tremble] failed: rows, edges and sizes were each rounded for themselves, and a thing's place moved every view while its size stood for several: tops of trees and lane lines went a dot to and fro: in 2.0 296 to 1,213 dots a view at seven places (mean 736), now 75 to 839 (429).
   The owner saw it at once on the Next; no check had asked for it. The count of dots that change and are back one view later is a check now.
-- [local: tried, no gain] tried: rounding the road by its middle line instead of its edges: that line rests, the kerbs and the two beside it do not. A view more in the queue: no evener. Bands paler at the far end: a few dots at most.
+- [local: tried, no gain] tried: rounding the road by its middle line instead of its edges: that line rests, the kerbs and the two beside it do not. A view more in the queue: no evener. Bands in one
+  colour at the far end: a few dots at most. Small sizes averaged over a wider part of the painting, no dot alone: as many dots there and back as before, and the windows of the houses gone.
 - [kb lesson.evenness-from-the-pictures] process: views looked uneven (1, 2, 3 frames) by the engine's own counter, read once a frame; the pictures themselves stood one frame each. The counter was read in the middle of its change.
 - [local: a number that is always set is no signal] failed: the start kept "ENTER" from the pack's reader, whose number says 1 for "let go"; bit 1 is the press. And with 1 MB, where nothing is read, the place held what lay there: it is cleared first now.
 

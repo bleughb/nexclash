@@ -63,6 +63,11 @@ def next_colour(rgb):
     return tuple((v * 7 + 127) // 255 for v in rgb)
 
 
+def between(a, b):
+    """The colour between two, the darker one's side"""
+    return tuple((x + y) // 2 for x, y in zip(a, b))
+
+
 def pair(c):
     """A colour of the Next, 0 to 7 each -> its two bytes; the one that is see-through becomes its neighbour"""
     r, g, b = c
@@ -92,7 +97,8 @@ def kerb_width(w):
 
 
 def road_line(w):
-    """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it; the road's first dot at LEFT_EDGE"""
+    """320 numbers: 0 ground, 1 kerb, 2 road, 3 the line in the middle, 4 the two beside it, 5 and 6 half of these; the road's first dot at LEFT_EDGE. A line
+    stands right to half a dot: where it begins in the middle of one, that and the last one are half of it. To whole dots it went to and fro from row to row"""
     k, wide = kerb_width(w), max(1, round(w / 70))
     o = bytearray(320)
     for x in range(-k, w + k):
@@ -100,10 +106,10 @@ def road_line(w):
     for x in range(w):
         o[(LEFT_EDGE + x) % 320] = 2
     if w >= 16:
-        for q in (1, 2, 3):                             # cut off, not rounded each for itself: an edge that goes on by a dot takes a line on by one or none
-            a = (2 * q * w - 4 * wide + 4) // 8
-            for x in range(a, a + wide):
-                o[(LEFT_EDGE + x) % 320] = 3 if q == 2 else 4
+        for q in (1, 2, 3):                             # cut off, not rounded each for itself: a dot wider takes a line on by a step or none
+            at, own = q * w // 2 - wide, 3 if q == 2 else 4             # in halves of a dot
+            for x in range(wide + (at & 1)):
+                o[(LEFT_EDGE + (at >> 1) + x) % 320] = own + 2 * (at & 1 and x in (0, wide))
     return bytes(o)
 
 
@@ -655,7 +661,7 @@ class Art:
                 road, soil, kerb, line = g['road'][band], g['ground'][band], g['kerb'][band], g['line'] if band else g['road'][band]
                 for at, c in ((0x80, (soil, kerb, road, line, line)), (0xA0, ((0, 0, 0), kerb, road, road, road)), (0xC0, (soil, kerb, road, road, road)),
                               (0xE0, (soil, kerb, road, line, road))):
-                    p[at + 16 * band:at + 16 * band + 5] = c
+                    p[at + 16 * band:at + 16 * band + 7] = c + tuple(between(v, c[2]) for v in c[3:])
             if s in TUNNELS:                            # the rock's numbers are 0 to 15, and the tunnel's look adds 32 or 48
                 if max(own.values()) > 31:
                     raise ValueError('stage %d: the sky leaves no room for the rock' % s)
