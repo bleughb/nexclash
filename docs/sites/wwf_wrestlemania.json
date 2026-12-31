@@ -1,0 +1,259 @@
+{
+ "game": "WWF WrestleMania (1991)(Ocean)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.tape",
+   "addr": "0xBBA0",
+   "bytes": "e5dde13eff",
+   "mask": "ffffffffff",
+   "note": "the loader's block routine: HL = where to, DE = bytes. Patched: JP t_load"
+  },
+  {
+   "name": "local.loaded.game",
+   "addr": "0xBA22",
+   "bytes": "c3e28131",
+   "mask": "ffffffff",
+   "note": "the match program's files have loaded: JP to it. Patched: JP t_code"
+  },
+  {
+   "name": "local.loaded.front",
+   "addr": "0xBA4F",
+   "bytes": "c398a0ed",
+   "mask": "ffffffff",
+   "note": "the front end's files have loaded: JP to it. Patched: JP t_front"
+  },
+  {
+   "name": "local.prompt.play",
+   "addr": "0xB93D",
+   "bytes": "cd9ea2cd",
+   "mask": "ffffffff",
+   "note": "front end: CALL that prints PRESS PLAY ON TAPE. Patched: JP behind it"
+  },
+  {
+   "name": "local.prompt.key",
+   "addr": "0xA0E3",
+   "bytes": "cdaeafcd",
+   "mask": "ffffffff",
+   "note": "front end's start: STOP TAPE AND PRESS A KEY and its wait. Patched: JP behind them"
+  },
+  {
+   "name": "local.begin.game",
+   "kind": "value",
+   "value": "0x81E2",
+   "note": "the match program begins"
+  },
+  {
+   "name": "local.begin.front",
+   "kind": "value",
+   "value": "0xA098",
+   "note": "the front end begins"
+  },
+  {
+   "name": "local.draw.part",
+   "kind": "value",
+   "value": "0x8AAF",
+   "note": "the part drawer: LD (nn),SP; IX = y, x, picture; H' = the bank of its pictures, L' = bank 7"
+  },
+  {
+   "name": "local.stack.part",
+   "kind": "value",
+   "value": "0x8BFB",
+   "note": "where it keeps SP"
+  },
+  {
+   "name": "local.draw.ropes",
+   "kind": "value",
+   "value": "0x901F",
+   "note": "the front ropes and near posts: LD (nn),SP"
+  },
+  {
+   "name": "local.stack.ropes",
+   "kind": "value",
+   "value": "0x9152",
+   "note": "where it keeps SP"
+  },
+  {
+   "name": "local.flip",
+   "kind": "value",
+   "value": "0x8301",
+   "note": "frame flip: EI, HALT, DI, then the other screen"
+  },
+  {
+   "name": "local.which",
+   "kind": "value",
+   "value": "0x8305",
+   "note": "0: bank 7's screen was drawn last, 0xFF: bank 5's"
+  },
+  {
+   "name": "local.done.boxl",
+   "kind": "value",
+   "value": "0x9517",
+   "note": "behind the loop that draws the left corner box"
+  },
+  {
+   "name": "local.operand.boxl",
+   "kind": "value",
+   "value": "0x9523",
+   "note": "its operand"
+  },
+  {
+   "name": "local.done.boxr",
+   "kind": "value",
+   "value": "0x9583",
+   "note": "the same, right"
+  },
+  {
+   "name": "local.operand.boxr",
+   "kind": "value",
+   "value": "0x958F",
+   "note": "its operand"
+  },
+  {
+   "name": "local.done.holdl",
+   "kind": "value",
+   "value": "0x95F9",
+   "note": "behind the loop of the left box of a hold"
+  },
+  {
+   "name": "local.operand.holdl",
+   "kind": "value",
+   "value": "0x9605",
+   "note": "its operand"
+  },
+  {
+   "name": "local.done.holdr",
+   "kind": "value",
+   "value": "0x964F",
+   "note": "the same, right"
+  },
+  {
+   "name": "local.operand.holdr",
+   "kind": "value",
+   "value": "0x965B",
+   "note": "its operand"
+  },
+  {
+   "name": "local.draw.panel",
+   "kind": "value",
+   "value": "0x91E1",
+   "note": "the bottom portraits and bars"
+  },
+  {
+   "name": "local.page7",
+   "kind": "value",
+   "value": "0x81DE",
+   "note": "bank 7 to 0xC000"
+  },
+  {
+   "name": "local.draw.meter",
+   "kind": "value",
+   "value": "0x9C88",
+   "note": "the two bars of a hold are drawn from here: LD IX,player"
+  },
+  {
+   "name": "local.draw.begin",
+   "kind": "value",
+   "value": "0x8DE8",
+   "note": "a picture's drawing begins: bank 7, the background restored, the wrestlers"
+  },
+  {
+   "name": "local.foe",
+   "kind": "value",
+   "value": "0x8C5C",
+   "note": "the opponent's record"
+  },
+  {
+   "name": "local.player",
+   "kind": "value",
+   "value": "0x8BFE",
+   "note": "the player's record"
+  },
+  {
+   "name": "local.draw.digit",
+   "kind": "value",
+   "value": "0xAFC2",
+   "note": "a digit of clock or pin count: A = number, HL = screen address"
+  },
+  {
+   "name": "local.stack.digit",
+   "kind": "value",
+   "value": "0xB039",
+   "note": "where it keeps SP"
+  },
+  {
+   "name": "local.digits",
+   "kind": "value",
+   "value": "0xA7AA",
+   "note": "its table of digits"
+  },
+  {
+   "name": "local.wipe.call",
+   "kind": "value",
+   "value": "0x9B5E",
+   "note": "a step of the wipe out of the ring: CALL the shading, CALL the masks' shift"
+  },
+  {
+   "name": "local.wipe.step",
+   "kind": "value",
+   "value": "0x99E7",
+   "note": "the shading"
+  },
+  {
+   "name": "local.wipe.masks",
+   "kind": "value",
+   "value": "0x9D27",
+   "note": "its table: 48 bytes a row, 0 = black"
+  },
+  {
+   "name": "local.wipe.start",
+   "kind": "value",
+   "value": "0x9B86",
+   "note": "the wipe out begins"
+  },
+  {
+   "name": "local.clear",
+   "kind": "value",
+   "value": "0xAC3D",
+   "note": "the screen is cleared"
+  },
+  {
+   "name": "local.quiet",
+   "kind": "value",
+   "value": "0x7F85",
+   "note": "its first CALL"
+  },
+  {
+   "name": "local.make",
+   "kind": "value",
+   "value": "0x8FB8",
+   "note": "both wrestlers have loaded and are mirrored: CALL the clear"
+  },
+  {
+   "name": "local.choice.player",
+   "kind": "value",
+   "value": "0x5B0B",
+   "note": "the player's wrestler: 0, 4, 8"
+  },
+  {
+   "name": "local.choice.opponent",
+   "kind": "value",
+   "value": "0x5B0C",
+   "note": "the opponent: 12, 16 ... 28"
+  },
+  {
+   "name": "local.posts",
+   "kind": "value",
+   "value": "0x9155",
+   "note": "the two posts: 35 pairs of mask and dots each"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "the pictures in each of their four banks: 126 bytes each"
+  }
+ ]
+}
