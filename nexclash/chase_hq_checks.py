@@ -27,7 +27,7 @@ class Ports:
             return v
         return self.pad if port & 0xFF == 0x1F else 0xFF
 
-    def write_port(self, registers, port, value):
+    def write_port(self, registers, port, value, *when):
         pass
 
 
