@@ -1604,6 +1604,46 @@
     }
    ]
   },
+  "56f91a2f8939e9a952167ca8e5cbd437": {
+   "game": "Black Raven (128K)",
+   "doc": "black_raven.md",
+   "nex": {
+    "plain": "1b5d1505c3a179085d00b68dcffa7433",
+    "sprites": "1f5f9d9509a75efe859d4f1ee1e978fa",
+    "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+    "faster": "1ae4d4b6861a9dd6a365210d7c625468"
+   },
+   "proof": "differential",
+   "grade": "player unconfirmed",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0014,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "black_raven",
+     "game": "Black Raven (128K)",
+     "doc": "black_raven.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1b5d1505c3a179085d00b68dcffa7433",
+      "sprites": "1f5f9d9509a75efe859d4f1ee1e978fa",
+      "nooutline": "531ecb7ecee9dfba3c5ffe8e1402af5c",
+      "faster": "1ae4d4b6861a9dd6a365210d7c625468"
+     },
+     "grade": "player unconfirmed",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0014,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "9795f4987077ac8651f59fb7a6afaa0c": {
    "game": "Bobby Bearing (48K)",
    "doc": "bobby_bearing.md",
@@ -10547,19 +10587,17 @@
    "game": "Pippo (48K)",
    "doc": "pippo.md",
    "nex": {
-    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-    "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
-    "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
-    "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
-    "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
+    "plain": "ec3833f610ec392f3b52ea6a72aeed23",
+    "sprites": "627de6ba1d871e3a7a4c87503108ffb7",
+    "sprites_nooutline": "125c4efb6fe6fc749f01fcc39c1fb4c1",
+    "sprites_original": "f8b4c15962c9e1d7b3945932366951fa",
+    "sprites_steps": "279a81714bfb3da41e86ffe183d5b884"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0034,
-    "date": "2026-12-23"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -10569,18 +10607,16 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-      "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
-      "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
-      "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
-      "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
+      "plain": "ec3833f610ec392f3b52ea6a72aeed23",
+      "sprites": "627de6ba1d871e3a7a4c87503108ffb7",
+      "sprites_nooutline": "125c4efb6fe6fc749f01fcc39c1fb4c1",
+      "sprites_original": "f8b4c15962c9e1d7b3945932366951fa",
+      "sprites_steps": "279a81714bfb3da41e86ffe183d5b884"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0034,
-      "date": "2026-12-23"
+      "text": "speed not measured"
      }
     }
    ]
@@ -13494,6 +13530,44 @@
     }
    ]
   },
+  "e8e6c634089ef8bbeef7f3e615bc485c": {
+   "game": "The Untouchables (Ocean, 128K)",
+   "doc": "the_untouchables.md",
+   "nex": {
+    "plain": "3f14d5b8a488e7dc49b0ea323c467813",
+    "sprites": "31f3b001391222b61b4a2e180d00636b",
+    "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "the_untouchables",
+     "game": "The Untouchables (Ocean, 128K)",
+     "doc": "the_untouchables.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3f14d5b8a488e7dc49b0ea323c467813",
+      "sprites": "31f3b001391222b61b4a2e180d00636b",
+      "nooutline": "ceb02702e2526c3fcad478ce0d8a4cc4"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "72bcb108d7baec2ee10ede47594010dd": {
    "game": "Three Weeks in Paradise (128K)",
    "doc": "three_weeks.md",
@@ -14858,6 +14932,44 @@
       "text": "full speed",
       "pace": 1.0,
       "date": "2026-12-28"
+     }
+    }
+   ]
+  },
+  "5408496100cbc5b7031984838d630090": {
+   "game": "WWF WrestleMania (128K)",
+   "doc": "wwf_wrestlemania.md",
+   "nex": {
+    "plain": "201e448bd9247ecbb3c25b3e8528274f",
+    "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+    "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9974 of the original's speed",
+    "pace": 0.9974,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "wwf_wrestlemania",
+     "game": "WWF WrestleMania (128K)",
+     "doc": "wwf_wrestlemania.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "201e448bd9247ecbb3c25b3e8528274f",
+      "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+      "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9974 of the original's speed",
+      "pace": 0.9974,
+      "date": "2026-12-31"
      }
     }
    ]
