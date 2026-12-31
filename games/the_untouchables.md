@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery, patch.isr-deferral
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. Pace 0.993 of the original's speed on the emulator, a little under 1.00.
 
 ## Snapshot and start (0b)
 128K, IM 2 (I changes from part to part; vector byte 0xFF reaches 0x5B5B, JP 0x72F5), DI at the start state, ROM 1 selected (0x7FFD = 0x10).
@@ -165,3 +165,4 @@ it falls. The instruction that writes each before anything reads it (found by ru
 - 2026-12-30 B1: hooks for parts 2 to 5, start-up pictures, tape from memory, verify, unit cases, planted faults, painting, outline option.
 - 2026-12-31 B1: the sprites fade with their scene.
 - 2026-12-30 B1: part 1 converted, part 4's window, first emulator pictures and speeds of all parts, the start-up maker's step for pairs.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
