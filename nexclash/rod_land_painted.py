@@ -16,6 +16,7 @@ Codec nxc.rod-land-painted-zx0@1. An entry is a u16 n, n u16 lengths, n ZX0 stre
     kind 3, scene 3, 12, 29, 34: the boss's pictures, up to 6 streams
     kind 1, a page's picture: 12 streams of 4,096 bytes, 256 x 192, and its 256 colours; the back of the text pages (1, 1) has the scenes' colours
 """
+import hashlib
 import json
 import os
 import struct
@@ -587,6 +588,20 @@ def code_pages(prof, path=None):
         page[at + 2 * s:at + 2 * s + 2] = n.to_bytes(2, 'little')
     lst = b''.join(bytes((p, o & 255, o >> 8, len(b))) + b for p, o, b in painted_sites(h)) + b'\xFF'
     return {READER: reader_page(prof['pack_hooks'], path), PAINT: bytes(page).ljust(PAGE, b'\0'), ROMPG: (rom.ljust(ROMLEN, b'\0') + lst).ljust(PAGE, b'\0')}
+
+
+def pack_and_code(z80, name, out, say, prof):
+    """The .nxb of "Painted scenery", written beside the builds. -> None without the paintings ($NEXCLASH_PAINTINGS), or a dict: pages (the
+    paintings' code, which every build of a patch with the pack has), pack (its bytes), made"""
+    from . import z80tonex as zt
+    paint = folder()
+    if not paint:
+        return None
+    data, made = picture_pack(Art(paint, {b: bytes(d) for b, d in zt.Z80Snapshot(z80).banks.items()}))
+    with open(os.path.join(out, name + '.nxb'), 'wb') as f:
+        f.write(data)
+    say('Pack      : %s.nxb  %d bytes, %d entries, md5 %s' % (name, len(data), len(made), hashlib.md5(data).hexdigest()))
+    return dict(pages=code_pages(prof, os.environ.get('NEXCLASH_PACK_PATH') or None), pack=data, made=made)
 
 
 def with_setup(extra, setup, painted):

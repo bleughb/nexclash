@@ -47,10 +47,12 @@ USUAL = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7,
 
 class Player(ck.Machine):
     """A machine with the interrupt, the keys and an ear for the game's printers and plotters"""
+    each, zero, roll = EACH, ZERO, None                         # where go() stops; which of these places are in bank 0; the game's one LD A,R
     idle = 0xBF                                                 # not-address: port 0xFE with no key: the tape's bit clear, as a Next has it
 
     def __init__(self, rom, card=None):
         ck.Machine.__init__(self, rom, card)
+        self.sim.int_active = 0                                 # the simulator's own frames are not this machine's: go() does what an interrupt does to LD A,I
         self.pal[0, :32] = [v << 1 | (v & 3 != 0) for v in USUAL * 2]
         self.trail = set()                                      # where they drew: the bonus page's letters leave every one of their steps on the original's screen
         self.into_rom = 0                                       # times a write into the ROM was undone
@@ -58,7 +60,7 @@ class Player(ck.Machine):
         self.sung = 0                                           # frames in which the game's interrupt plays the tune
         self.key_down, self.reads, self.frames, self.lost, self.steps = None, 0, 0, 0, 0
         self.cells, self.drawn, self.turns, self.dark = {}, [], collections.Counter(), None
-        self.due, self.back = None, None
+        self.due, self.back, self.rolls = None, None, 0
 
     def set_speed(self, s):
         ck.Machine.set_speed(self, s)
@@ -114,7 +116,7 @@ class Player(ck.Machine):
         sim = self.sim
         r, ops, m = sim.registers, sim.opcodes, sim.memory
         first = True
-        here = lambda pc: pc < 0xC000 or self.slots[6] == (0 if pc in ZERO else 6)       # noqa: E731  # not-address: where the 128K pages its banks
+        here = lambda pc: pc < 0xC000 or self.slots[6] == (0 if pc in self.zero else 6)       # noqa: E731  # not-address: where the 128K pages its banks
         for _ in range(limit):
             pc = r[PC]
             if self.back and pc == self.back[0] and r[SP] == self.back[1]:
@@ -122,12 +124,12 @@ class Player(ck.Machine):
                 self.turns.clear()
                 return 'gone'
             if not first:
-                if pc in EACH and here(pc):
-                    if EACH[pc] == 'fade':
+                if pc in self.each and here(pc):
+                    if self.each[pc] == 'fade':
                         self.back = m[r[SP]] | m[r[SP] + 1] << 8, r[SP] + 2
                     if self.turns['last'] != pc:
                         self.turns.clear()
-                    return EACH[pc]
+                    return self.each[pc]
                 if pc in LOOPS and here(pc):
                     n, at = LOOPS[pc]
                     if self.turns['last'] != pc:
@@ -147,6 +149,9 @@ class Player(ck.Machine):
                 self.drawn = [d for d in self.drawn if d[0] == 'P' or pc == PLOT24 or d[2] != m[a + 1]] + [('P' if pc == PLOT24 else 'S', m[a], m[a + 1], m[a + 2])]
             elif pc == MUSIC:
                 self.steps += 1
+            elif pc == self.roll:                               # R counts instructions, and the build has others: both machines get the same number
+                self.rolls += 1
+                r[15] = self.rolls * 37 & 0x7F                  # not-address: R; any numbers
             elif pc == CLEAR and here(pc):
                 self.cells, self.drawn, self.trail = {}, [], set()
             op = m[pc]
@@ -164,6 +169,8 @@ class Player(ck.Machine):
             if self.due is None:
                 self.next_frame()
             elif r[TS] >= self.due:
+                if op == 0xED and m[pc + 1] in (0x57, 0x5F) and r[IFF]:             # not-address: LD A,I and LD A,R: an interrupt at their end makes them say "off"
+                    r[1] &= 0xFB                                # not-address: P/V
                 self.interrupt()
         raise RuntimeError('nothing more happens at %04X, slots %s, stack %s, frame %d' % (r[PC], self.slots, ' '.join('%04X' % (m[r[SP] + i] | m[r[SP] + i + 1] << 8) for i in range(0, 12, 2)), self.frames))
 

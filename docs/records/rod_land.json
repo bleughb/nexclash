@@ -24,13 +24,15 @@
   "rod_land",
   "rod_land_painted",
   "rod_land_painted_check",
-  "rod_land_pages_check"
+  "rod_land_pages_check",
+  "rod_land_lives_check"
  ],
  "own_modules": [
   "rod_land",
   "rod_land_painted",
   "rod_land_painted_check",
-  "rod_land_pages_check"
+  "rod_land_pages_check",
+  "rod_land_lives_check"
  ],
  "data": [
   "asm/rod_land_boss.asm",

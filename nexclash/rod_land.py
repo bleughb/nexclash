@@ -985,8 +985,10 @@ def auto(a, z80, name, out, say):
     say('Colours   : the girl bright white as in the original; one fixed colour a kind; outlines 1 pixel, black; dimmed with the play area')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, files = True, {}
-    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch()), ('No outline', '_nooutline', Patch(ring=False)),
-                           ('Original colours', '_white', Patch(white=True))):
+    paint = pp.pack_and_code(z80, name, out, say, load_profile())
+    code = paint and paint['pages']
+    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch(pages=code)), ('No outline', '_nooutline', Patch(ring=False, pages=code)),
+                           ('Original colours', '_white', Patch(white=True, pages=code))) + ((('Painted', '_painted', Patch(pages=code, painted=True)),) if paint else ()):
         files[key] = os.path.join(out, name + suffix + '.nex')
         zt.convert(z80, files[key], TAIL, True, quiet=True, patch=p)
         bad = boot_check(files[key], z80, p)
@@ -996,11 +998,15 @@ def auto(a, z80, name, out, say):
         same = recolour(f.read(), art.load_colours(), ring=False)[0] == g.read()
     ok = ok and same
     say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
+    line = lambda what, key: {'logic': False, 'what': what, 'default': os.path.basename(files[key]), 'loading': None, 'colours': {}}       # noqa: E731
+    toggles = dict(figoutline.toggle(os.path.basename(files['No outline'])), **{WHITE_MENU: line(WHITE_WHAT, 'Original colours')})
+    if paint:
+        from . import nxb
+        toggles[pp.TOGGLE] = line('places, platforms, figures, bosses, panel and pages painted, from the .nxb beside the patch', 'Painted')
+        a.nxc_pack = nxb.declare(paint['pack'], paint['made'], pp.TOGGLE, pp.PACK_BANK, path=os.environ.get('NEXCLASH_PACK_PATH') or None,
+                                 rebuild='NEXCLASH_PAINTINGS=<folder of the paintings> python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds')
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': os.path.basename(files['Sprites']), 'plain': os.path.basename(files['Plain']),
-                   'toggles': dict(figoutline.toggle(os.path.basename(files['No outline'])),
-                                   **{WHITE_MENU: {'logic': False, 'what': WHITE_WHAT, 'default': os.path.basename(files['Original colours']),
-                                                   'loading': None, 'colours': {}}})}, f, indent=1)
+        json.dump({'default': os.path.basename(files['Sprites']), 'plain': os.path.basename(files['Plain']), 'toggles': toggles}, f, indent=1)
     patch, plainer, white = applied(Patch(), z80), applied(Patch(ring=False), z80), applied(Patch(white=True), z80)
     outcomes = {}
     quick = getattr(a, 'quick', None)

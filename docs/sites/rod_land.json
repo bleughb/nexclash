@@ -802,6 +802,45 @@
    "note": "the end of the flash: JP 0x949B. Painted scenery: JP e_dark"
   },
   {
+   "name": "local.play.random",
+   "addr": "0xB14F",
+   "bytes": "214a4ded5f4d44",
+   "mask": "ff0000ffffffff",
+   "note": "the random number: LD HL,nn (its own last one) / LD A,R / LD C,L. Not patched"
+  },
+  {
+   "name": "local.play.hit1",
+   "addr": "0xC87E",
+   "bank": 0,
+   "bytes": "af3250c83a2bc8a7cc8cc8c3",
+   "mask": "ffffffffff0000ffffffffff",
+   "note": "girl 1 is touched, from every cause: XOR A / LD (0xC850),A / LD A,(0xC82B) / AND A / CALL Z,0xC88C. The cheat \"Immunity\" makes the CALL a LD BC"
+  },
+  {
+   "name": "local.play.hit2",
+   "addr": "0xE506",
+   "bank": 0,
+   "bytes": "af32d8e43ab3e4a7cc14e5c3",
+   "mask": "ffffffffff0000ffffffffff",
+   "note": "girl 2 is touched, as at 0xC87E"
+  },
+  {
+   "name": "local.play.life1",
+   "addr": "0xC817",
+   "bank": 0,
+   "bytes": "3d3252a0cd51a0cdacfd",
+   "mask": "ffffffffffffffffffff",
+   "note": "a life of girl 1 less: DEC A / LD (0xA052),A / CALL 0xA051 / CALL 0xFDAC. The cheat \"Infinite lives\" makes the DEC A a NOP"
+  },
+  {
+   "name": "local.play.life2",
+   "addr": "0xE49F",
+   "bank": 0,
+   "bytes": "3d3269a0cd68a0cddefd",
+   "mask": "ffffffffffffffffffff",
+   "note": "a life of girl 2 less, as at 0xC817"
+  },
+  {
    "name": "local.data.digits",
    "addr": "0xB1BA",
    "kind": "data",
@@ -1018,6 +1057,66 @@
    "kind": "value",
    "value": "0x81FF",
    "note": "the game's stack"
+  },
+  {
+   "name": "local.play.lives1",
+   "kind": "value",
+   "value": "0xA052",
+   "note": "girl 1's lives (an operand of the panel's code)"
+  },
+  {
+   "name": "local.play.lives2",
+   "kind": "value",
+   "value": "0xA069",
+   "note": "girl 2's lives"
+  },
+  {
+   "name": "local.play.touched1",
+   "kind": "value",
+   "value": "0xC850",
+   "note": "not 0: a boss, a stone or a drop touches girl 1"
+  },
+  {
+   "name": "local.play.touched2",
+   "kind": "value",
+   "value": "0xE4D8",
+   "note": "not 0: a boss, a stone or a drop touches girl 2"
+  },
+  {
+   "name": "local.play.safe1",
+   "kind": "value",
+   "value": "0xC82B",
+   "note": "not 0: girl 1 has just come back and nothing hurts"
+  },
+  {
+   "name": "local.play.safe2",
+   "kind": "value",
+   "value": "0xE4B3",
+   "note": "not 0: the same of girl 2"
+  },
+  {
+   "name": "local.play.time",
+   "kind": "value",
+   "value": "0xC41B",
+   "note": "what is left of the scene's time, in passes"
+  },
+  {
+   "name": "local.play.time.turns",
+   "kind": "value",
+   "value": "0xD872",
+   "note": "how often that runs out before the hurry monster comes"
+  },
+  {
+   "name": "local.play.state1",
+   "kind": "value",
+   "value": "0xC7A8",
+   "note": "girl 1: what she does"
+  },
+  {
+   "name": "local.play.state2",
+   "kind": "value",
+   "value": "0xE42F",
+   "note": "girl 2: what she does"
   }
  ]
 }
