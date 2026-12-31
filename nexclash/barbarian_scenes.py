@@ -310,7 +310,7 @@ FAULTS = {                                          # name: (build, what finds i
     'a serpent does not hiss': ('painted', ANY, P('paint', None, '0e01fe0438', '0e00fe0438')),
     'the windows a line short': ('painted', 'the last fight lost', P('paint', None, '3e470619', '3e470618')),
     'a line of the new scenery is left out': ('painted', ANY, P('paint', None, '7d0608', '7d0607')),
-    'a page\'s text comes up in other steps': ('painted', ANY, P('paint', None, 'fe07d0343c', 'fe07d03400')),
+    'a page\'s text comes up in other steps': ('painted', 'menu', P('paint', None, 'fe07d0343c', 'fe07d03400')),
     'a page\'s text is not taken away': ('painted', 'menu', P('paint', None, '3e500648', '3e500640')),
     'a page\'s warm letters begin a cell further': ('painted', 'menu', P('paint', None, 'fe1530', 'fe1630')),
     'a fight has the menu\'s tune': ('fix, music', ANY, P('mus', None, '1e01fe0328', '1e02fe0328')),
