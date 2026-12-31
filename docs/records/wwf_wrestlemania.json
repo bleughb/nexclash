@@ -1,0 +1,388 @@
+{
+ "name": "wwf_wrestlemania",
+ "game": "WWF WrestleMania (128K)",
+ "doc": "wwf_wrestlemania.md",
+ "engine": "wwf_wrestlemania",
+ "reference": "wwf_wrestlemania",
+ "inputs": {
+  "snapshot": {
+   "name": "wwf_wrestlemania.z80",
+   "md5": "5408496100cbc5b7031984838d630090",
+   "path": "wwf_wrestlemania/wwf_wrestlemania.z80",
+   "note": "the state the tape leaves when it has loaded: the front end waits for a key"
+  },
+  "recordings": [
+   {
+    "name": "match1.rzx",
+    "md5": "c7feac31b8f13f7ba7d7196ead55e1b3",
+    "path": "wwf_wrestlemania/match1.rzx",
+    "role": "verify: match 1 of a person's game"
+   },
+   {
+    "name": "match2.rzx",
+    "md5": "c46732972c7333f48b9dc3c59fbcabc4",
+    "path": "wwf_wrestlemania/match2.rzx",
+    "role": "verify: match 2 of a person's game"
+   },
+   {
+    "name": "match3.rzx",
+    "md5": "bbcb6fd918f3eb4fcd2d59f8ada9b5dc",
+    "path": "wwf_wrestlemania/match3.rzx",
+    "role": "verify: match 3 of a person's game"
+   },
+   {
+    "name": "match4.rzx",
+    "md5": "01b3892f03ab3f02cff97e6e80c712e4",
+    "path": "wwf_wrestlemania/match4.rzx",
+    "role": "verify: match 4 of a person's game"
+   },
+   {
+    "name": "match5.rzx",
+    "md5": "4f1c797e14b8a6912f239ee0a8f1d6fe",
+    "path": "wwf_wrestlemania/match5.rzx",
+    "role": "verify: match 5 of a person's game"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "the tape (TZX)",
+    "files": [
+     {
+      "name": "wwf_wrestlemania.tzx",
+      "md5": "8d366de540d0d61412fd3de9908f795a",
+      "path": "wwf_wrestlemania/wwf_wrestlemania.tzx"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "wwf_wrestlemania"
+ ],
+ "own_modules": [
+  "wwf_wrestlemania"
+ ],
+ "data": [
+  "asm/wwf_wrestlemania_hooks.asm",
+  "docs/profiles/wwf_wrestlemania.json",
+  "docs/sites/wwf_wrestlemania.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_late.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "match1.rzx",
+   "match2.rzx",
+   "match3.rzx",
+   "match4.rzx",
+   "match5.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: delivery from the tape; original and build side by side over five matches (registers, memory, every dot and colour cell, sprites against a model from the original); wrestlers set under every covering; unit cases; 23 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "wwf_wrestlemania.nex",
+   "md5": "201e448bd9247ecbb3c25b3e8528274f"
+  },
+  "sprites": {
+   "file": "wwf_wrestlemania_sprites.nex",
+   "md5": "f20ab40aac1be8f770b1b1461121c73f"
+  },
+  "nooutline": {
+   "file": "wwf_wrestlemania_nooutline.nex",
+   "md5": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "WWF WrestleMania (128K)",
+  "engine_col": "wwf_wrestlemania (wwf_wrestlemania.md)",
+  "build": "wwf_wrestlemania_sprites.nex (the two wrestlers as solid sprites, opponents from memory; option: no outlines)",
+  "software": "Checked by the engine's own run; see the notes.",
+  "hardware": "Not tested.",
+  "next": "A board round and the owner's look."
+ },
+ "checks": [
+  "asm2profile:wwf_wrestlemania"
+ ],
+ "techniques": [
+  {
+   "application": "wwf_wrestlemania.clean-ring",
+   "id": "patch.clean-scenery",
+   "revision": 1,
+   "target": "the part drawer draws nothing: the ring is bare",
+   "phases": []
+  },
+  {
+   "application": "wwf_wrestlemania.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites change at the game's own flip",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/wwf_wrestlemania.md#verify"
+   ],
+   "coverage": "five whole matches",
+   "result": "three interrupts a pass in both"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/wwf_wrestlemania.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "part drawer, ropes, digits, panel, bars, boxes, wipe, clear, loader",
+   "result": "nothing reads the wrestlers back from the screen"
+  },
+  "decision": "solid sprites cut by what the game draws over them; the tape from memory",
+  "next_experiment": "hardware: a match, its wipe, the next opponent loads"
+ },
+ "built_from": {
+  "sources": "030e42334088fa56",
+  "outputs": {
+   "sprites": "f20ab40aac1be8f770b1b1461121c73f",
+   "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+  }
+ },
+ "results": [
+  {
+   "application": "wwf_wrestlemania.clean-ring",
+   "check": "state.rzx-differential",
+   "scope": "five whole matches of a person's play, unit cases, 23 planted faults, delivery from the tape; no hardware",
+   "evidence": "games/wwf_wrestlemania.md#verify",
+   "status": "pass",
+   "build": "f20ab40a"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/wwf_wrestlemania_hooks.asm": "827ef4840a5b0e62",
+   "docs/profiles/wwf_wrestlemania.json": "f07826dcebf0ebb5",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/wwf_wrestlemania.json": "0e41c5d4b8b30378",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
+   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/wwf_wrestlemania.py": "c9f4b1e75934d8a4",
+   "nexclash/wwf_wrestlemania_check.py": "1186862a83305df3",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c3f0b671fe867681",
+   "proof": "2d9d7c3ca5cd7d90",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "6bb5a073e7c01e10"
+  },
+  "date": "2026-12-31",
+  "accepted": "wwf_wrestlemania",
+  "via": "registered",
+  "visible_colour": {
+   "method": "colour cells of the shown screen at every flip and every step of the wipe: the build's screen memory against the original's, the two side by side",
+   "checked": 11731968,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the wrestlers never colour a cell: they are drawn over the ring in its own colours"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_late.asm": "22ca2f5c1ca7c22a",
+   "asm/lib/hlib_r.asm": "fd174eb40c1a3b22",
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/wwf_wrestlemania_hooks.asm": "827ef4840a5b0e62",
+   "docs/profiles/wwf_wrestlemania.json": "f07826dcebf0ebb5",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/wwf_wrestlemania.json": "0e41c5d4b8b30378",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/designsim.py": "aa6ef96789a6e9ff",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "9c460f31f1cd31ca",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "9f46dabafc2edfb3",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/wwf_wrestlemania.py": "c9f4b1e75934d8a4",
+   "nexclash/wwf_wrestlemania_check.py": "1186862a83305df3",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c3f0b671fe867681",
+   "proof": "2d9d7c3ca5cd7d90",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "6bb5a073e7c01e10"
+  },
+  "date": "2026-12-31",
+  "accepted": "wwf_wrestlemania",
+  "via": "registered"
+ },
+ "speed": {
+  "build": "f20ab40aac1be8f770b1b1461121c73f",
+  "pace": 0.9974,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f20ab40aac1be8f770b1b1461121c73f",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 6, bright 0, chosen for this game), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 6 of 21 figure(s), never told from the scenery in the sprite's place and pose (first frame 3311 (build frame 3377) at (100, 90))"
+   },
+   "look_open": {
+    "h": "the gaps of 6 of 21 figure(s), never told from the scenery in the sprite's place and pose (first frame 3311 (build frame 3377) at (100, 90))"
+   },
+   "pace": 0.9974,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f20ab40aac1be8f770b1b1461121c73f",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "a5ceaf76b39b4cd9fed10a89d240d0a1"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
