@@ -377,6 +377,7 @@ def pace_test(tpl, states, updates=12):
 # ---- all of it -----------------------------------------------------------------------------------------------------------------------
 BLACK, AY = 'Original colours', 'AY sound'
 FASTEST = 199                           # the speed's most in the recording
+WHOLE = 12                              # updates in a row, from each such state of the recording on
 
 
 def _part(work):
@@ -404,6 +405,9 @@ def _part(work):
             for name, tpl in (('on', on), ('off', off)):
                 c['T original, %s' % name], c['T patched, %s' % name] = pace_test(tpl, states[1 + k::3])
             c['places of the pace'] = len(states[1 + k::3])
+        elif what == 'whole':
+            c['T original, whole'], c['T patched, whole'] = pace_test(template(), states, WHOLE)
+            c['updates in a row'] = WHOLE * len(states)
         elif painted and what != 'demonstration':
             _, c, _, numbers = pc._part((what, ck.Painted((BLACK,), pack=pack, music=music), first, states[:2]))
         else:
@@ -454,6 +458,9 @@ def prove(rzx_path, say):
     found = er.recorded(rzx_path, None, 1, (0, 1), where=ck.START)[1]
     states = [found[i][1:] for i in (-1, len(found) // 3)] + [found[i][1:] for i in range(20, len(found) - 30, len(found) // 45)]
     works = [(k, 0, music, first, states) for k in PLAIN] + ([(k, 1, music, first, states) for k in PAINTED] if pp.folder() else [])
+    if pp.folder():                         # each update of the recording once, with the interrupts where they fall: for the clock's rule (er.Looks)
+        every = [x[1:] for x in found[::WHOLE]]
+        works += [('whole', 1, music, first, every[i:i + 8]) for i in range(0, len(every), 8)]
     ok = True
     for painted in (0, 1):
         total, heard = Counter(), Counter()
@@ -472,6 +479,8 @@ def prove(rzx_path, say):
                 total['music: places with their tune'], total['interrupts of the sound'], total['places of the pause and the keys']) + tuple(pace)))
         for k in bad[:12]:
             say('  %s %d' % (k, total[k]))
+        if total['updates in a row']:
+            say('  the whole recording, %d updates, %d in a row each: pace %+.2f %%' % (total['updates in a row'], WHOLE, 100 * (total['T patched, whole'] / total['T original, whole'] - 1)))
         ok &= not bad
     faults = planted(profile)
     caught = {}

@@ -166,6 +166,7 @@
   {"name": "local.var.skid", "kind": "value", "value": "0x645F", "note": "not 0: the wheels are off the road, heard on a 128K"},
   {"name": "local.var.noise", "kind": "value", "value": "0x6462", "note": "not 0: a crash is heard; the next byte its volume"},
   {"name": "local.var.refill", "kind": "value", "value": "0x5CEF", "note": "two words: the backdrop's place, its rows (5CF1) and its lower end (5CF2)"},
+  {"name": "local.var.clock.count", "kind": "value", "value": "0x5E20", "note": "updates to the clock's next change, 9 to 0"},
   {"name": "local.var.crash", "kind": "value", "value": "0x916E", "note": "not 0: the player has fallen, to getting up"},
   {"name": "local.riders.records", "kind": "value", "value": "0x5C80", "note": "6 records of 15 bytes: the other riders and the vehicles; +4 the distance"},
   {"name": "local.var.lap.text", "kind": "value", "value": "0x7C53", "note": "not 0: so many updates more the lap's text stands over the view"},

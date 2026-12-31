@@ -543,9 +543,39 @@ class Pair(object):
             swap()
         self.o.opcodes[8] = swapped
         self.at[S('local.panel.clear')] = lambda: setattr(self, 'printed', True)
-        for k in ('h_glyph', 'h_big'):          # at the game's speed its panel is printed as the game prints it
-            self.at[self.y[k]] = lambda p=self.p: setattr(self, 'printed', self.printed or not p.memory[self.y['v_fast']])
+        self.printing = False                   # the game is at a digit or a letter of its own, at its own speed
+        for k in ('h_glyph', 'h_big'):          # there its panel is printed as the game prints it
+            self.at[self.y[k]] = self.prints
+            self.at[self.y[k + '.out']] = lambda: setattr(self, 'printing', False)
+        self.tail, self.busy = None, 0          # a picture came on show in the middle of a digit: the panel with its digits is still to come
+        self.at[self.y['cell.made']] = self.made
+        self.at[self.y['flip']] = lambda: setattr(self, 'busy', self.p.memory[self.y['v_cell']])
+        self.steps_time, prep = 0, self.at.get(self.y['mv_prep'])           # the step's time as the build has worked it out, lines
+
+        def worked(m=self.p.memory, at=self.y['v_tgt'], fast=self.y['v_fast']):
+            if m[fast]:
+                self.steps_time = (m[at] | m[at + 1] << 8) / 16.0
+            if prep:
+                prep()
+        self.at[self.y['mv_prep']] = worked
         self.at.update(self.p.looks.at)
+
+    def prints(self):
+        if not self.p.memory[self.y['v_fast']]:
+            self.printed = self.printing = True
+
+    def made(self):
+        """A digit of the panel has just been made, and no more are noted: every dot the sprites have is of the digits there"""
+        m, y = self.p.memory, self.y
+        if m[y['v_pn']]:
+            return
+        cells, now = m[y['cells']:y['cells'] + 128], self.n.panel()
+        self.c['looks at the panel behind a digit'] += 1
+        if (now != ck.panel(self.tpl.art, {(k & 31, 1 + (k >> 5)): g for k, g in enumerate(cells) if g != 0xFF})).any():
+            self.c['the panel: dots that are of no digit!'] += 1
+        if self.tail:
+            self.tail[4] = None if self.printed else now
+            self.sprites, self.tail = now, None
 
     def t_o(self):
         return self.o.registers[25] - self.o0 + self.waits
@@ -711,6 +741,10 @@ class Pair(object):
         def before():
             n.in_irq = True
             self.hits.append(self.t_p())
+            self.busy = 0
+            if self.tail:                       # its digits are behind it by less than a frame
+                c['the panel later than its picture!'] += 1
+                self.tail = None
             if self.sprites is not None and (n.panel() != self.sprites).any() and not self.printed:
                 c['the panel changed without its picture!'] += 1
             self.was = n.nr.get(0x12), p.memory[y['v_new']], p.memory[y['v_due']]
@@ -734,8 +768,11 @@ class Pair(object):
                 if not own:
                     self.late.append((self.shown[-1],))
                 else:
-                    self.late.append((self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1, None if self.printed else n.panel(), self.t_p()))
-                    self.sprites, self.printed = n.panel(), False
+                    self.late.append([self.held, ck.pairs(n.colours()), ck.pairs(n.pal[2]), n.clip == [0, 255, 0, 191] and n.nr.get(0x15, 0) & 1, None if self.printed else n.panel(), self.t_p()])
+                    self.sprites, self.printed = n.panel(), self.printing      # (the game goes on with the digit it was at)
+                    if self.busy and p.memory[y['v_pn']]:
+                        c[MIDDLE] += 1
+                        self.sprites, self.tail = None, self.late[-1]
         over = self.run(p, ENDS, self.at, self.t_p, before, after) == OVER
         if self.follow:
             self.states.append(self.original())
@@ -770,6 +807,10 @@ class Pair(object):
                 self.over = (self.waited - self.start - self.seconds[0] - more * sum(self.took[-16:]) / len(self.took[-16:])) / 3500.0
                 if self.over > OVER:
                     c['the steering\'s moment is over and the build waits on!'] += 1
+        # the original draws in that time too: 180 lines and more; in a fall there is hardly anything to draw, and an interrupt or two more in one of them are 20 each
+        if self.steps_time > (self.t_o() - self.began[0]) / 224.0 + 60:
+            c['the step\'s time longer than the original\'s whole update!'] += 1
+        self.steps_time = 0
         self.updates += 1
         c['updates'] += 1
         self.same(plots)
@@ -979,6 +1020,47 @@ def keyed(tpl, memory, registers, seed):
     return c
 
 
+def ticks(states):
+    """Places where the panel's clock changes in the third update, the ones with something besides first -> [(memory, registers, updates to do, what is there)]"""
+    crash, noise, count, m, out = S('local.var.crash'), S('local.var.noise'), S('local.var.clock.count'), [x[1] for x in states], []
+    big = [tuple(ck.game_panel(a).get((c, 3)) for c in ck.LARGE) for a in m]
+    for f in (k for k in range(5, len(m)) if m[k][crash] and not m[k - 1][crash]):
+        for d in (2, 3, 4):                     # a fall in that update or one or two behind it: the recording has none, so the clock is put on for it
+            out.append((m[f - d][:count] + type(m[f])((1,)) + m[f - d][count + 1:], states[f - d][2], d + 3, 'a fall %d behind it' % (d - 2)))
+    for k in range(3, len(m) - 4):
+        if big[k] != big[k - 1]:
+            what = ('in a fall' if m[k][crash] else 'a noise' if 2 in (m[k][noise], m[k + 1][noise]) else 'a new stage' if m[k - 1][STAGE] != m[k + 1][STAGE] else
+                    'both digits' if sum(a != b for a, b in zip(big[k - 1], big[k])) > 1 else 'one digit')
+            out.append((m[k - 2], states[k - 2][2], 4, what))
+    return sorted(out, key=lambda a: a[3] == 'one digit')
+
+
+MENU, PAUSE = 'G and H', 'H'
+
+
+def crossed(tpl, memory, registers, seed, updates=4, how=MENU):
+    """G and H go down just before the clock changes: the game goes over to its own speed and prints that digit at once, while the smooth picture before still
+    waits. An interrupt in the middle of a digit's making then shows it. That is a matter of a millisecond, and the build's own waits move with the beam: so
+    the update is done with the beam at one line after the other until it falls there. -> Counter"""
+    c, there = Counter(), False
+    keys = {MENU: lambda k, x: ((1, 4), KEYS[32]) if k == 2 else (), PAUSE: lambda k, x: down(32 if x < 60 * 3500 else 16 if 300 * 3500 <= x < 360 * 3500 else 0) if k == 2 else ()}[how]
+    for n in range(19):
+        q = Pair(tpl, memory, registers, line=(seed * 37 + n * 17) % 312, keys=keys)
+
+        def making(m=q.p.memory, y=q.y, q=q):
+            nonlocal there
+            there |= bool(q.updates == 2 and not (m[y['v_fast']] or q.in_irq) and m[y['v_new']] and m[y['v_pn']])
+        q.at[q.y['cell.now']] = making
+        c.update(go_on(q, updates))
+        if q.c[MIDDLE] or n == 5 and not there:
+            break
+    c['%s as the clock changes: %s' % (how, 'a picture in the middle of a digit' if q.c[MIDDLE] else 'a picture waits' if there else 'no picture waits')] += 1
+    return c
+
+
+MIDDLE = 'a picture on show in the middle of a digit'
+
+
 def properties(tpl, c, q):
     """What holds of any picture in between, of all the pairs of updates in a run"""
     c.off = []
@@ -999,7 +1081,8 @@ def cases(states):
     rider = [S('local.riders.records') + 15 * k + 4 for k in range(6)]              # their distances
     out = [(first(lambda m, w: w[crash] and not m[crash], 3), 0, 0), (first(lambda m, w: any(9 <= w[r] - m[r] <= 16 and w[r] < 80 for r in rider)), 0, 0),
            (first(lambda m, w: m[S('local.var.lap.text')] > 1, 0), 0, 0), (min(1004, len(states) - 5), 0, 0),      # (that one: things of one place in the stage's list, ten apart)
-           (min(1227, len(states) - 5), 1, 1, 220),                         # (the panel changes in the middle of the step)
+           # the panel changes in the middle of the step: where that is moves with the build, so a few of them
+           (min(1227, len(states) - 5), 1, 1, 220), *((min(k, len(states) - 5), 0, 0, line) for k, line in ((307, 23), (907, 123), (1407, 163), (1506, 134), (1507, 240), (1007, 235))),
            (first(lambda m, w: m[crash] and not w[crash]), 0, 0), (first(lambda m, w: m[noise] == 2 and w[noise] != 2), 0, 4), (first(lambda m, w: m[STAGE] != w[STAGE]), 0, 0),
            (first(lambda m, w: 4 < m[count] < 12), 0, 0), (len(states) - 4, 0, 0)]
     n = len(states)
@@ -1014,6 +1097,8 @@ FAULTS = (('a byte missing from the copy', 'hooks', 'ranges', (4, 0x31, 0x7C), (
           ('the steering read at once', 'hooks', 'poll', (0xB7, 0xED, 0x52, 0xD8), (0xB7, 0xED, 0x52, 0)),
           ("the change of a picture counted as the step's", 'hooks', 'h_irq', (0xCD, 'timed'), (0xCD, 'flip')),
           ("a step of a crash's sound at the wrong time", 'hooks', 'poll', (0xCB, 0x4F, 0xC4), (0xCB, 0x4F, 0xCC)),
+          ("a picture's digits in the middle of the game's", 'hooks', 'flip', (0x7E, 0xB7, 0xCA, 'digits'), (0x7E, 0xAF, 0xCA, 'digits')),
+          ("a picture's digits left out behind the game's", 'hooks', 'cell.made', (0x36, 0, 0xC2, 'digits'), (0x36, 0, 0xC9, 0, 0)),
           ('the panel ahead of its picture', 'hooks', 'h_show', (0xC4, 'later'), (0xC4, 'refresh')),
           # two rules cover these, each alone enough where the recording has them: the fault is that neither is there
           ('a fall glides', 'hooks', 'h_show', (0x3A, 'local.var.crash', 0x32, 'v_jump'), (0xAF, 0, 0, 0x32, 'v_jump')),
@@ -1088,8 +1173,11 @@ def _slice(work):
         c['%s: the wrong lines on!' % what] += 1
     if what == 'an older core':
         return what, c, {}                      # the painted build as it is without the line: painted_check's
-    for k, memory, registers in states:
-        if what == 'keys':
+    for k, memory, registers, *more in states:
+        if what == 'a digit':
+            x = crossed(tpl, memory, registers, *more)
+            x = Counter({a: b for a, b in x.items()}) + Counter({'%s, %s' % (more[2], k): x[MIDDLE]})
+        elif what == 'keys':
             x = keyed(tpl, memory, registers, k)
         elif what.startswith('by itself'):
             q = Pair(tpl, memory, registers, line=k * 37 % 312)
@@ -1117,6 +1205,12 @@ def _fault(work):
         if name == UNSEEN:
             return 'the line on with an older core!' if tpl.moves else None
         for i, memory, registers, was, now, *line in places:
+            if name.startswith("a picture's digits"):                       # the moment the menu's keys and the clock make (`crossed`)
+                total.update(crossed(tpl, memory, registers, was, now))
+                hit = next((k for k in total if k.endswith('!') and total[k]), None)
+                if hit:
+                    return hit
+                continue
             at = reads(tpl, memory, registers, was) if was != now else [0]
             t = sum(at[:2]) / 2 if len(at) > 1 else 0
             q = Pair(tpl, memory, registers, line=line[0] if line else i % 312, keys=lambda k, x: down(now if k > 1 or k == 1 and x / 3500.0 >= t else was))
@@ -1149,6 +1243,10 @@ def prove(rzx_path, say, each=1):
     works = [('keys', build, first, states[k::13 * each][i:i + 8]) for k in (5,) for i in range(0, len(states) // (13 * each), 8)]
     works += [('runs', build, first, states[k::13 * each][i:i + 12]) for k in (11,) for i in range(0, len(states) // (13 * each), 12)]
     works += [(k, build, first, few) for k in ('1 MB', 'its sizes damaged', 'an older core')]
+    clocks = ticks(states)
+    menu = [x for x in clocks if x[3] != 'one digit'] + [x for x in clocks if x[3] == 'one digit'][::8]
+    menu = [(what, m, r, n, u, MENU) for n, (m, r, u, what) in enumerate(menu)][::each] + [(what, m, r, n, u, PAUSE) for n, (m, r, u, what) in enumerate(clocks[::26 * each])]
+    works += [('a digit', build, first, menu[i:i + 3]) for i in range(0, len(menu), 3)]
     if em.folder():
         tunes = Moved(profile, em.Music(profile))
         works.append(('music', tunes, first, few))
@@ -1163,6 +1261,8 @@ def prove(rzx_path, say, each=1):
     beside(c)
     if c['things on the ground more than 8 dots beside their way'] * 100 > c['things on the ground']:
         c['things leave the road in between!'] += 1
+    if each == 1 and sum(v for k, v in c.items() if k == '%s as the clock changes: a picture in the middle of a digit' % MENU) < 10:
+        c['too few pictures in the middle of a digit!'] += 1
     bad = [k for k in c if k.endswith('!') and c[k]]
     say('Movement  : %s (%d updates, %d of them done again for other keys; %d of the game\'s pictures, %d in between: every dot, the game\'s memory, registers, sound chip)' % (
         'FAILED' if bad else 'OK', c['updates'], c['updates done again'], c['pictures of the game'], c['pictures in between']))
@@ -1170,6 +1270,7 @@ def prove(rzx_path, say, each=1):
         say('  %s %d: states %s' % (k, c[k], where.get(k, [])[:8]))
     say('  keys    : %s' % ', '.join('%d %s' % (c['keys that change ' + k], k) for k in WHEN) + ', %d pauses, %d times G and H' % (c['pauses'], c['G and H down']))
     say('  updates : %s' % ', '.join('%d %s' % (v, k[8:]) for k, v in sorted(c.items()) if k.startswith('updates ') and k not in ('updates ahead',)))
+    say('  digits  : %s; %d looks at the panel behind one' % (', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if 'as the clock changes' in k), c['looks at the panel behind a digit']))
     say('  steering: read beside the original\'s moment by ms: %s' % ', '.join('%s: %d' % (k.split(': ')[1], v) for k, v in sorted(c.items(), key=lambda a: int(a[0].split(': ')[1].split()[0])
                                                                                                                        if a[0].startswith('the steering read, ms') else 0) if k.startswith('the steering read, ms')))
     say("  picture : the game's own, frames behind the original's copy: %s" % ', '.join('%s: %d' % (k[18:].replace(", frames behind the original's copy", ''), v) for k, v in sorted(
@@ -1178,10 +1279,11 @@ def prove(rzx_path, say, each=1):
     say('  gaps    : %s' % ', '.join('%d of %d' % (v, n) for n, v in sorted((int(k.split()[3]), v) for k, v in c.items() if k.startswith('a gap of'))))
     say('  things  : %d ways between two pictures, none goes back and forth; %d of %d looks at one on the ground more than 8 dots beside its way over the road' % (
         c['ways'], c['things on the ground more than 8 dots beside their way'], c['things on the ground']))
-    say('  besides : %s' % ', '.join('%s %d updates' % (k, x['updates']) for k, x in parts.items() if k not in ('keys', 'runs')))
+    say('  besides : %s' % ', '.join('%s %d updates' % (k, x['updates']) for k, x in parts.items() if k not in ('keys', 'runs', 'a digit')))
     places = [states[i] + tuple(rest) for i, *rest in cases(states)]
     faults = planted(profile)
-    caught = dict(zip(faults, er.each_of(_fault, [(k, Moved(profile, hurt=h), first, places) for k, h in faults.items()], planted=True)))
+    digits = [x[:5] for x in menu if x[5] == MENU][::5]
+    caught = dict(zip(faults, er.each_of(_fault, [(k, Moved(profile, hurt=h), first, digits if k.startswith("a picture's digits") else places) for k, h in faults.items()], planted=True)))
     missed = [k for k, v in caught.items() if not v]
     runchecks.negatives(runchecks.RUN, {'movement: ' + k: 'caught' if v else 'missed' for k, v in caught.items()})
     say('Negatives : %s (%d of %d planted faults caught%s)' % ('OK' if not missed else 'FAILED', len(caught) - len(missed), len(caught), '; not: ' + ', '.join(missed) if missed else ''))

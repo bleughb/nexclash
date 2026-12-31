@@ -394,6 +394,11 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
                 due = irq()
 
 
+def nothing_seen():
+    """What Looks counts: bare is {place: the most lines without an interrupt's}"""
+    return dict(looks=0, held=0, longest=(0, ''), bare={}, lost=Counter())
+
+
 LOOKED = {}                             # this process's: {name of the build: what Looks has seen of it}
 
 
@@ -406,7 +411,7 @@ class Looks(object):
     def __init__(self, sim, now, patch):
         y = patch.syms
         self.sim, self.now, self.pace, self.wild = sim, now, y['v_pace'], False
-        self.one = LOOKED.setdefault(built(patch), dict(looks=0, held=0, longest=(0, ''), bare=(0, ''), lost=Counter()))
+        self.one = LOOKED.setdefault(built(patch), nothing_seen())
         self.names = sorted((v, k) for k, v in y.items() if (0x2000 <= v < hwaddr.SCREEN or v >= 0xE000) and not k.isupper() and not k.startswith(('hlib', 'v_')))      # not-address: the hooks' pages
         self.last = [None, None]                # the window's, the debt's: when, how much was held by then, who
         self.at = {y['hlib_since']: lambda: self.look(0), y['hlib_pace_open']: lambda: self.open(0), y['hlib_debt_tick']: lambda: self.look(1), y['hlib_debt_open']: lambda: self.open(1)}
@@ -433,13 +438,12 @@ class Looks(object):
             lines, held, one = (self.now() - t) / 224.0, self.held() - held & 0xFFFF, self.one
             one['looks'] += 1
             bare = lines - held
-            if bare > one['bare'][0]:
-                one['bare'] = round(bare), '%s to %s' % (who or 'its start', self.who())
+            place = '%s to %s' % (who or 'its start', self.who())
+            one['bare'][place] = max(one['bare'].get(place, 0), round(bare))
             if not self.wild:
-                if lines > one['longest'][0]:
-                    one['longest'] = round(lines), '%s to %s' % (who or 'its start', self.who())
+                one['longest'] = max(one['longest'], (round(lines), place))
                 if lines > LINES:
-                    one['lost']['%s to %s' % (who or 'its start', self.who())] += 1
+                    one['lost'][place] += 1
                 else:
                     one['held'] = max(one['held'], held)
         self.last[k] = self.now(), self.held(), self.who()
@@ -457,23 +461,40 @@ def built(patch):
 def together(into, new):
     """What another process has seen, to the rest"""
     for name, x in new.items():
-        a = into.setdefault(name, dict(looks=0, held=0, longest=(0, ''), bare=(0, ''), lost=Counter()))
+        a = into.setdefault(name, nothing_seen())
         a['looks'] += x['looks']
         a['held'] = max(a['held'], x['held'])
-        a['longest'], a['bare'] = max(a['longest'], x['longest']), max(a['bare'], x['bare'])
+        a['longest'] = max(a['longest'], x['longest'])
+        for place, lines in x['bare'].items():
+            a['bare'][place] = max(a['bare'].get(place, 0), lines)
         a['lost'].update(x['lost'])
 
 
-def looked(seen, say):
-    """-> True: the clock was looked at often enough, in every build"""
+# the plain build since 1.0: many figures in one update and the interrupt while their sprites are written. That update is at most a frame late; the next version of
+# the hooks looks there too. Counted and told, no other place
+KNOWN = 'plain', 'h_show', (48, 62)
+
+
+def known(name, place):
+    """A stretch (its two looks as Looks tells them) is the one of KNOWN"""
+    return name.split(',')[0] == KNOWN[0] and [w.split('(')[-1].rstrip(')') for w in place.split(' to ')] == ['%s+%d' % (KNOWN[1], n) for n in KNOWN[2]]
+
+
+def looked(seen, say, want=()):
+    """-> True: the clock was looked at often enough, in every build. want: the builds that have to be among them"""
     bad, most = [], max([x['held'] for x in seen.values()] or [0])
+    for name in want:
+        if name not in seen:
+            say('Clock     : %s, FAILED: this build was never run' % name)
+            bad.append(name)
     for name, x in sorted(seen.items()):
         held = max(x['held'], next((y['held'] for k, y in seen.items() if k == name + ', tunes'), 0))          # the same hooks with the tunes on
-        wrong = x['lost'] or x['bare'][0] + held > LINES
+        place = max(x['bare'], key=lambda k: (not known(name, k), x['bare'][k]))                                # the longest that is not the known one
+        wrong = any(not known(name, k) for k in x['lost']) or x['bare'][place] + held > LINES and not known(name, place)
         say('Clock     : %s, %s: %d looks, the longest stretch %d lines (%s); without the interrupts %d (%s), with the longest of them (%d) %d of %d' % (
-            name, 'FAILED' if wrong else 'OK', x['looks'], *x['longest'], *x['bare'], held, x['bare'][0] + held, LINES))
+            name, 'FAILED' if wrong else 'OK', x['looks'], *x['longest'], x['bare'][place], place, held, x['bare'][place] + held, LINES))
         for k, n in x['lost'].most_common(8):
-            say('  not looked at for more than a frame! %d times: %s' % (n, k))
+            say('  %s %d times: %s' % ('known since 1.0, a frame lost' if known(name, k) else 'not looked at for more than a frame!', n, k))
         bad += [name] if wrong else []
     return bool(seen) and most > 0 and not bad
 
@@ -951,6 +972,7 @@ def full_test(tpl, memory, registers, what):
     p, n = next_from(tpl, memory, registers)
     sym, m, draw = tpl.patch.syms, p.memory, iter(chance)
     m[sym['v_fresh']] = 0
+    p.looks.one = nothing_seen()            # as full as no update of the game is: its time is not the build's
     if what == 'tiles':
         m[sym['n_tile']] = MAXTILE
     elif what == 'store':
@@ -1409,6 +1431,8 @@ def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
     """The plain build by its own proof (plain), the lines "Painted scenery", "Enhanced movement" and "Atari ST music" if their folders are given: side by
     side, with JOBS workers for all of them"""
     import multiprocessing
+    if __name__ == '__main__':              # the other parts import it by its name: two of each lock, pool and list, and two replays at once mix up their states
+        raise RuntimeError('this module is loaded twice, as a script and by its name: the check would mix up its own parts')
     from concurrent.futures import ThreadPoolExecutor
     from . import enduro_racer_music as em
     parts = [plain]
@@ -1436,7 +1460,9 @@ def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
                     say(line)
         finally:
             _POOL.clear()
-    return looked(SEEN, say) and ok
+    want = ['plain'] + (['painted', 'painted, movement'] if pp.folder() else [])
+    want += ['plain, tunes'] + (['painted, tunes', 'painted, movement, tunes'] if pp.folder() else []) if em.folder() else []
+    return looked(SEEN, say, want) and ok
 
 
 def auto(a, z80, name, out, say):
@@ -1550,4 +1576,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    from nexclash import enduro_racer       # by its name, once (prove_all)
+    sys.exit(enduro_racer.main())

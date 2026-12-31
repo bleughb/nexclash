@@ -520,7 +520,12 @@ pairs:  ld b,0                                  ; 256 colours of two bytes at HL
 flip:   call .pic
         ld a,(v_pn)
         or a
-        jp nz,digits
+        ret z
+        ld hl,v_cell
+        ld a,(hl)
+        or a
+        jp z,digits
+        inc (hl)                                ; in the middle of one: they are made behind it
         ret
 .pic:
     ELSE
@@ -1663,16 +1668,7 @@ refresh:
     ENDIF
 
     IFDEF MOVE
-; later: REFRESH, but what has changed is only noted; digits: and now made, by the flip of its picture. At 28 MHz whatever the game runs at
-later:  ld a,(v_pn)
-        or a
-        call nz,digits
-        inc a
-        ld (v_later),a
-        call refresh
-        xor a
-        ld (v_later),a
-        ret
+; digits: what LATER has noted of the panel is made, by the flip of its picture. At 28 MHz whatever the game runs at
 ; timed: a change of the picture, in the interrupt, wherever that comes. With the panel's digits it takes up to 2 ms: out of the step's time, which
 ; counts eight times, and into what is waited less
 timed:  call held
@@ -1784,7 +1780,8 @@ cell:   ld e,a
         ld h,0
         ld de,cells
         add hl,de
-.now:
+.now:   ld a,1                                  ; its sprites' port is taken: the game prints at its own speed, and a picture may come on show
+        ld (v_cell),a
     ENDIF
         ld (.h + 1),hl
         ; the pattern: row / 2 * 16 + column / 2, bit 7 its lower half
@@ -1842,6 +1839,12 @@ cell:   ld e,a
         jr nz,.row
         nextreg 0x54,GAME4
         nextreg 0x56,GAME6
+    IFDEF MOVE
+.made:  ld hl,v_cell
+        dec (hl)
+        ld (hl),0
+        jp nz,digits                            ; those of the picture that came meanwhile
+    ENDIF
         ret
 .eight: push bc
         ld bc,0x085B                            ; B the count: port 0x5B takes any high byte
@@ -2593,6 +2596,9 @@ fills:  db C_ROAD,C_ROAD + 1,0,0,0,C_LEFT,C_LEFT + 1,C_RIGHT,C_RIGHT + 1
     IFNDEF MOVE
 looked: call road                               ; (its place is here for the ALIGN above)
         jp hlib_debt_tick
+    ELSE
+later:  ld hl,mv_later                          ; (so is this)
+        jp m21
     ENDIF
         ALIGN 2
 cells:  ds 32 * 4,0xFF                          ; the panel's glyphs, its rows 1 to 4
@@ -2621,6 +2627,7 @@ v_show:  db PG_L2A                              ; and of the one on show
 v_later: db 0                                   ; the panel's digits are only noted:
 v_pn:    db 0                                   ; how many halves,
          ds 32                                  ; their places in cells
+v_cell:  db 0                                   ; a digit is being made, 2: and a picture came on show meanwhile, whose digits wait for that
 v_big:   db 0                                   ; the sizes in between are in the second megabyte
 v_new:   db 0                                   ; the game's own picture is ready: 1 until its frame in the original has come, 2 until it is shown
     ENDIF

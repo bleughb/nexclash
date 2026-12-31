@@ -2287,6 +2287,16 @@ roadlist: ld hl,roads
         ret
 ROAD    EQU 12
         INCLUDE "enduro_racer_road.asm"
+; the panel's digits looked up, but what has changed is only noted, for the flip of its picture
+mv_later: ld a,(v_pn)
+        or a
+        call nz,digits
+        inc a
+        ld (v_later),a
+        call mv_refresh
+        xor a
+        ld (v_later),a
+        ret
 mv_refresh:
         INCLUDE "enduro_racer_refresh.asm"
 

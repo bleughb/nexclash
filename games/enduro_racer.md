@@ -13,7 +13,7 @@ Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.restore-speed
 - New feature: Enhanced colours: nearer trees and rocks cover the riders
 
 ## Next session
-Stage: 1.4 built (Painted scenery, Atari ST music, Enhanced movement) and checked against the recording; not yet played on a real Next. Inputs: enduro_racer.z80 (the state after the tape), enduro_racer.rzx (23,209 frames).
+Stage: 1.6 built (Painted scenery, Atari ST music, Enhanced movement), the first one for nxc. 1.5 was played on a real Next (KS3) on 2026-12-30: good. 1.6 itself not yet. Inputs: enduro_racer.z80 (the state after the tape), enduro_racer.rzx (23,209 frames).
 Start with: the hardware checklist below, on a real Next. Ideas for later rounds are under "Approved defaults".
 
 ## Snapshot and start (0b)
@@ -114,10 +114,32 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
 - The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times, and is waited less. The
   same holds for the tunes' player and for the way in and out of the interrupt (126 T, measured): with the player counted into the step the race with the tunes was about 1.9 % slower than without them.
-- Pace in OverSpec, painting, tunes and movement on, against 1.0 from the same recorded places: 475 equal updates of the five stages, +0.00, +0.32, +0.00, -0.09 and +0.00 %. Without the tunes, stage 4: -0.61 %.
+- Pace in OverSpec, 1.5 with painting, tunes and movement on, against 1.0 from the same recorded places: 430 equal updates of the five stages (69 s), -0.53, +0.63, -0.17, -0.18 and +0.00 %, together -0.09 %. The runs are
+  counted in whole frames, so a stage's own number is good to about half a per cent.
+- Different pictures a second there, driving, the updates with a noise or a crash left out: stages 1 to 5 23.6, 23.3, 23.4, 23.5 and 23.9; with them 21.5, 19.9, 21.8, 22.9 and 21.7. Of the gaps between two pictures 88 to 89 % are
+  two frames, 11 % three, less than half a per cent four.
 - A rider is the same one from the picture before if they are 16 nearer to 8 farther than expected: with 17 a rider passed at 9 or 10 an update had no pictures in between (25 updates of the recording).
 - The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
   and the four places with it, go on alike). The build leaves the value of the update before. The check allows this one difference there only, registers A' and F' only, and counts it.
+
+## The panel's digits and the pictures (1.6)
+- With "Enhanced movement" the panel's digits that belong to a picture are made in the interrupt that shows it. The game goes over to its own speed when G and H go down for the menu; if TIME changes in that very update, the game
+  prints its digit at once, while the smooth picture before still waits. In 1.4 and 1.5 an interrupt in those 1.4 to 2.8 ms made the picture's digits in the middle of the game's, through the same port for the sprites' patterns: a few
+  dots in the wrong place at the panel's upper edge, or half an old digit, until that digit was made again. Found by the comparison at one place of 2,618, with the menu's keys.
+- 1.6: such a digit is finished first and the picture's come right behind it, less than a frame later.
+- The check does the update in question with the beam at one line after the other until an interrupt falls into a digit, at a change of one digit and of two, with a noise, at a new stage, in a fall and with a fall up to two updates
+  behind it, and compares the panel's dots with the digits after each one that is made.
+
+## The hooks' clock (1.5)
+- asm/lib/hlib_pace.asm reads the screen's line, which starts again every frame: of more than 312 lines between two looks a frame is lost, and the update gets up to 20 ms longer. An interrupt with the tunes holds up to 159 lines, so
+  the hooks may work for 153 lines at most without a look.
+- Until 1.4 some stretches were longer. With painting, tunes and movement, the whole recording in runs of 8 updates: 62 frames lost in 2,618 updates, 56 of them in the first update of a run, which is made at the game's own speed as at a
+  start. 60 lay from the end of the picture over the copy to the wait. With painting and tunes, without movement: 8 in 1,320 updates, all in the ground with its marks.
+- 1.5 looks more often: between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, while a page is unpacked and a box is drawn. The same updates again: none lost.
+- The check has a rule for it (`Looks` in nexclash/enduro_racer.py): every stretch between two looks, in every build and every simulated run. A stretch of more than 312 lines is a fault, and so is the longest without interrupts and the
+  longest interrupt together, as where the interrupt falls is chance.
+- Known and left as it is: in the plain build, since 1.0, writing the figures' sprites can take 245 lines; with an interrupt in it that is more than a frame, and that update comes up to 20 ms later. An update takes 120 to 175 ms, and the
+  plain race as a whole is within half a per cent of the original's time with it. The check counts this one place and names it; any other is a fault. The cure is one look more there.
 
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
@@ -178,12 +200,19 @@ Build: the patch from the NexClash menu.
 - [local: at the first listening; cost 2 stamped runs; the game leaves an AY channel on one note in its beeper mode, which a 48K cannot sound] failed: "the same values to the same ports" was taken for
   right sound, and the first cure missed the third place that sets a volume, the end of a crash. Record each sound source by itself, in play with every effect, before the long run.
 
+- [local: after 1.4 was packed; found by the check's own time rule at one of 312 states] failed: "at least one look at the clock a frame" was kept by reading the source. Measure the longest stretch in every run and add the longest interrupt.
+- [local: after 1.5 was handed over; found at one of 2,618 places, by keys at a chance moment] failed: the interrupt and the main program both wrote sprites' patterns, through a port whose place cannot be read back. Give such a port one
+  owner at a time, and make the moment on purpose in the check: chance alone needs hundreds of runs to meet it.
+- [local: at the same time] failed: a planted fault was tried at one place, and a change of the build's timing moved the place away: missed, though it made a step 38 ms too long. Try each at several places, and give it a rule of its own.
+
 ## Friction
-- reuse: [none: the simulator with writable low memory was in sk.py and bankednext.py]
-- retries: [none: no counted run was lost]
-- environment: [none: nothing beyond the usual setup]
-- hand-rolled: [none: the times of the updates were logged with OverSpec's watch]
-- scratch: [none: probes dropped]
+- reuse: the simulator with writable low memory was in sk.py and bankednext.py. For the painted build a model of Layer 2, the sprites, the DMA and the Copper was written here.
+- retries: counted runs were lost. The first readings of the steering were judged by the first of two readings only, and the numbers from them were wrong. One whole comparison was started as `python -m nexclash.enduro_racer`, which loads
+  the module twice: two sets of workers ran at once and the movement part stopped. The check refuses that now. Another ended early at a fall, by a fault of the check.
+- environment: a run of all parts takes over half an hour with three workers, and OverSpec's measurements want the machine to themselves, so the two had to wait for each other.
+- hand-rolled: scripts for one question each (the pace by recorded places, pictures a second, how long from a key to the first changed picture, lost frames by update). The clock's rule and the search for the moment of a digit went into the
+  check; the others were not kept.
+- scratch: the probes are dropped; the packages 1.1 to 1.5 stay with the owner's files.
 
 ## Technique use
 - patch.scratch-redirect: used
@@ -198,3 +227,5 @@ Build: the patch from the NexClash menu.
 - 2026-12-29: painting support; the builds without paint are the same bytes.
 - 2026-12-30: painted scenery (1.1), the painted pages (1.2), Atari ST music (1.3), Enhanced movement (1.4).
 - 2026-12-30, 1.4: when a fall is over the view stays as it was, as in the original; 1.1 to 1.3 showed an empty landscape there for about 0.2 s.
+- 2026-12-30, 1.5: no frame lost by the hooks' clock any more (above). Nothing else of the race is changed. Played on a real Next (KS3): good.
+- 2026-12-31, 1.6: the panel's digits and the pictures (above). Only the hooks of "Enhanced movement" are changed.
