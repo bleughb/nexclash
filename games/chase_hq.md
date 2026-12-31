@@ -1,13 +1,13 @@
 # Chase H.Q. (Ocean, 1989, 128K)
 
 ## Next session
-Stage: 3 (2.1, painted: built and checked in the emulator), then 4 (hardware). Hardware: the published 1.8 and the test copy 2.0 have run on a Next; 2.1 has not ("Hardware checklist"). The owner on 2.0: looks good, not smooth enough, Enhanced speed not noticed.
+Stage: 3 (2.1, painted: built and checked in the emulator), then 4 (hardware). Hardware: the published 1.8, the test copy 2.0 and two later ones have run on a Next; 2.1 has not ("Hardware checklist").
 2.1: `nexclash/chase_hq_painted.py` makes the base build and one build for each of the five lines; the picture pack comes from the paintings, the tunes' file and the phrases ("Inputs"). None of them is in this repository, so no MD5 of a painted build is
 pinned here; the package's are in "Results of 2.1". Enhanced colours of 1.8 (`nexclash/chase_hq.py`) are not in 2.1 any more.
 1.x builds: `nexclash.py auto` writes `chase_hq.nex` (default), `chase_hq_speed.nex` (Enhanced [Speed]) and `chase_hq_orig_pace.nex` (Enhanced [Orig. pace]), each equal to `nxc.py PATCH GAME --bare [--colours NAME]` of the 1.3 review patch byte for byte,
 and boot-checks each. Beside the snapshot (Chase H.Q. (1989)(Ocean)(128K).z80, MD5 cedb31d5860815ef7e871ee249744de5), staged by the record, never in this repo: `chase_hq_loading.scr` (MD5 aed0ca7e) and `chase_hq_art.bin` (MD5 83797b5c; "Inputs"). Without them it builds nothing and says so.
 Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stamp: checked). 2.1's own: `python -m nexclash.chase_hq_checks` (keys, pad, ROM bytes, 15 planted faults); the run over the whole recording was made with an emulator beside the original, not with the toolkit's simulator.
-Open: 48 or 25 views a second (`EVERY`, asm/chase_hq_work.asm), the owner's eye on the Next decides; the hardware checklist; an RZX verifier in the engine; compiling the art pages from an in-repo colour map.
+Open: ENTER sooner on the title ("Open"); the hardware checklist; an RZX verifier in the engine; compiling the art pages from an in-repo colour map.
 
 ## New features
 - New feature: Enhanced speed: the race a fifth faster, as an option
@@ -61,7 +61,7 @@ lines beside it: Painted scenery, Enhanced movement (needs the first), Atari ST 
   bytes, in two builds; 15 planted faults, each found.
 
 ## Inputs
-- 2.0: `NEXCLASH_PAINTINGS`, `NEXCLASH_MUSIC` and `NEXCLASH_SPEECH`: folders with the paintings, the tunes' file and the phrases. They are never in this repository; without them those lines do nothing.
+- 2.1: `NEXCLASH_PAINTINGS`, `NEXCLASH_MUSIC` and `NEXCLASH_SPEECH`: folders with the paintings, the tunes' file and the phrases. They are never in this repository; without them those lines do nothing.
 - `chase_hq_art.bin`, 1,343,488 bytes: banks 9, 11, 15, 29-43 and 46-109 in that order, 16K each, the non-code pages of the published builds: painted portraits, lookup pages, steering atlas, figure and roadside colour records and their stage-1 caches, the dashboard pattern atlas and horizon strips. Jon Attree's painting compiled over the game's own graphics as captured from the running game by the pilot run's release builder (runs/chase_hq: build_release.py with its build_assets.py and build_polish.py), so it is game-derived and stays local. The default carries these pages too, as published, and never reads them. Every other bank is code from this repo or computed by the engine (lookup tables, bit patterns, the 128K ROM 0 page).
 - `chase_hq_loading.scr`: the 6,912-byte screen block of the archive tape (runs/chase_hq files/loading-source.tap, MD5 051b42a3).
 - Arcade reference material from the pilot run is not an input and is not in this repo or the art pages (the run's originality check: no 8x8 block of the 526 painted cells matches the 12 arcade frames).
@@ -78,35 +78,25 @@ In the .nxc, off by default, from the archive POK: Infinite credits 9C3E = 166, 
 - 1.0 to 1.3: replay over 6 recordings (37,500 frames), native lockstep beside the original in 4 scenes x 3 trials, six tunnel routes: state, registers with R and sound equal; tunnel crash on 5 of 6 routes before the fix, 0 after. Orig. pace: whole runs -3.04 to +0.33 %, slowest 20 updates +1.2 to +13.4 %.
 - This repo: `auto` boot-checks each build as the converter's loader and as NEXLOAD leaves the machine: every register with R and all 48K RAM at the game's PC, no tail exemption.
 
-## Results of 2.0
-Package .nxc MD5 @NXC@, .nxb MD5 0511a41413f2fbbdda178caac1601c3d, .nxcr MD5 @NXCR@; each of the 19 releases it accepts gives the same build, and the recipe is checked against every one. Emulator only (OverSpec, cores 3.03.03 and 3.02.05).
-- Whole recording (9,440 updates, five stages) beside the original: memory equal at each of 159 looks, 60 updates apart, with the painting alone, with movement, music and speech, and with all five lines. Loaded sprite patterns looked at: 6,000, none wrong; 126 sprites in the
-  fullest view, nothing left out; longest Copper list 1,896 bytes.
-- Pace, from the time of every key reading over the same recording (20,573 intervals of play): original 1,120.3 s, painted alone 1,119.2 s (0.1 % faster), with movement, music and speech 1,125.2 s (0.4 % slower), the slowest run of 100 readings 1.5 % slower. Enhanced speed: 933.4 s.
-- Views: 90 single frames from each of 158 places in the run: none goes back, none out of order, panel and road always there but for the game's own fade at the very end; 46 to 48 new views a second. Planted fault: 180 of 180 found.
-- The same where the recording does not go: a stage again, the next stage, time up, the question, a credit used, GAME OVER, Q in play, a new game.
-- Behind the original: the picture of an update stands 0 to 3 frames after the original's (10 updates looked at frame by frame).
-- Places, from the pictures alone (a thing is taken off the game's list and the difference looked at): cars at the original's row (median 0 lines) and 3 dots beside it, 55 places; near ones 28 of 28 there, median 0 lines; @LIGHT@
-  Beside the road 538 places, 19 flagged, each looked at: none has a part missing. Far away the painted signs stand up to 11 dots nearer to the road: they keep a true distance from its edge, the original a nearly fixed one.
-- Who hides whom: 16 places with cars, barriers and signs one over the other, looked at beside the original: the same order in all. Thrown barriers stand upright (the game's lie upside down), a crate is 24 dots wide, not 16.
-- Panel: 22,696 cells of letters and digits at 158 moments; a digit that changes during a long update follows a few frames later. Three planted faults, three found.
-- Sound: over the whole run the second AY plays the tunes of the table (likeness 0.95 to 0.99), 86 phrases on the DAC where they belong; engine and siren 0.28 of the tune's level.
-- ENTER alone: @ENT@
-- Menu in play: each cheat on and off in the race, with no line, all five, and Enhanced colours; not on the title, the options or the briefing (Lessons). No .nxb, or a damaged one: the original's pictures. 1 MB: the two lines that need 2 MB do nothing, the others work.
-- DivMMC addresses: `automap_check` finds none in 12 builds (none, both colour sets, each line, all five, each cheat).
+## Results of 2.1
+Package .nxc MD5 @NXC@, .nxb MD5 974df76fab4520d492162d0821c46e33, .nxcr MD5 @NXCR@; each of the 19 releases it accepts gives the same build. Emulator only (OverSpec, cores 3.03.03 and 3.02.05).
+- Whole recording (9,440 updates, five stages) beside the original: memory equal at each of 159 looks, 60 updates apart, with no line, with the painting alone, with 5, 6, 7 and 9, and with all five. Sprite patterns looked at: 18,000, none wrong. Fullest view 128 sprites, one thing left out there; longest Copper list 1,890 bytes.
+- Pace, from the time of every key reading (20,573 intervals of play): the unpatched .z80, started by the Next's own snapshot loader, 1,120.3 s; no line 1,120.9 (the menu in play asks for its keys); painted alone 1,120.1; with 5, 6, 7 and 9 1,125.8 (0.5 % slower, the slowest 100 readings 1.6 %); all five 914.2.
+- Views: 14,220 single frames from 158 places in the run: none goes back, panel and road always there but for the game's own fade at the very end; 44 to 48 new views a second. The same with a stage again, the next stage, time up, a credit used, GAME OVER, Q in play, a new game; a part of it on the older core.
+- At rest: dots that change and are back one view later, seven places: 314, 80, 349, 582, 798, 490, 421 a view (2.0: 558, 296, 514, 809, 1,213, 933, 829). Two planted faults and 2.0 itself are found. From the Browser, all lines: 60 frames, 60 pictures.
+- Places, from the pictures alone (a thing is taken off the game's list and the difference looked at): @PLACES@
+- Panel: 22,682 cells of letters and digits at 158 moments; a digit follows the game's by 0 to 9 frames, up to 38 while an update is long, as in 2.0. Three planted faults, three found.
+- Sound: @SOUND@; engine and siren 0.28 of the tune's level.
+- ENTER alone: the game starts with the snapshot's memory and registers but for the pad's and the menu's 19 bytes, and no page of the pack is in memory.
+- Menu in play: each cheat on and off in the race, with no line and with all five; not on the title, the options or the briefing. No .nxb, a damaged, cut or headless one, and 1 MB: the original's title, 0 dots different. Loaders 26.12.29, 26.12.30, 26.12.31. The pad from the title to the names, with no line, 5, 5 to 7, and all.
+- DivMMC addresses: @AUTO@
 
 ## Hardware checklist
-2.0, nothing of it has run on a Next:
+2.0 and two test copies (48 and 24 views a second) were played on a KS3 on 2026-12-31: "both are great"; 48 stays. 2.1 has not run on a Next. New in it: the painted title with its bar (how long is it there with a real card?), the lane lines in half dots, Enhanced speed's pace.
 1. ENTER alone: the original, its pace, sound and colours; the pad beside the keys; G and H together in play.
-2. The road: a line's row, scroll and colours are written by the Copper in the middle of that line; no line torn, bent or a frame late, at the sides either.
-3. Sky and panel: the Copper changes NextREG 0x12 between panel, sky and road, in every frame.
-4. Things on the road: 5-byte sprites with 4-bit patterns, 126 in the fullest view of the recording; the farthest go first where there are more than 128.
-5. An even pace: a CTC channel is the clock. If the road stands still or races, that is where to look.
-6. Noises and voices: DMA bursts to the DACs with a prescaler and auto restart, its counter read at 28 MHz.
-7. The panel's colours (the second ULA palette) and the lamps by night.
-8. How loud tune, engine, noises and voices are beside each other: worked out from the core's mixer, not measured on a Next.
-9. A Next with 1 MB: the two lines that need 2 MB do nothing, everything else works.
-1.x: start-up and the briefing; the 28 MHz windows and the siren spacing; Enhanced Layer 2, Copper split and dashboard sprites at both paces; the tunnel mouth; the default on a 1MB Next (top bank 45) and the colour sets on a 2MB Next.
+2. An even pace: a CTC channel is the clock. TIME from 55 to 35 with the throttle held: 29 to 30 s, 24 to 25 with Enhanced speed.
+3. Noises and voices: DMA bursts to the DACs with a prescaler and auto restart; how loud tune, engine, noises and voices are beside each other.
+4. A Next with 1 MB: the lines that need 2 MB do nothing, everything else works.
 
 ## Technique use
 - patch.pace-limiter: used: the render window's target, fixed (Speed) or per update (Orig. pace).
@@ -125,14 +115,11 @@ Package .nxc MD5 @NXC@, .nxb MD5 0511a41413f2fbbdda178caac1601c3d, .nxcr MD5 @NX
 - Pace: stages 2-5, briefing and attract targets not re-measured since 1.1.
 
 ## Lessons
-- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [deferred Open: reconsider when the Enhanced painting next changes (an in-repo colour map and compiler then)] The Enhanced pages are compiled from the painting over stage graphics captured from the running game, so main cannot make them from the snapshot; they are a local input (`chase_hq_art.bin`). An in-repo colour map and an engine-side compiler (as Gunfright's) would remove it.
 - [kb lesson.asm2profile-savebin: one source, three sets] The three published hidden-ROM pages differ only in their pace edits, so one source with CHQ_SET covers them; the two set sources carry their own SAVEBIN lines because asm2profile reads SAVEBIN names from the top-level file only, and the shared source's SAVEBINs are guarded off for them.
-- [local: separate assemblies in one source] Five units assembled separately in the pilot (steering, row plotter, dashboard, motion, HUD) assemble to the same bytes as one source with a MODULE each, each SAVEBIN before the next unit reuses its addresses.
 - [local: published layout] The published builds put the alt ROM sources at banks 45/44 instead of the converter's default 47/46; the engine sets them for its own convert only and restores them.
-- [deferred Open: reconsider when Chase H.Q. Enhanced next changes or a hardware round reports its hook cost] [kb lesson.ddma-core-version-gating] The contribution rules ask every new game for a DMA and core 3.03.00 DDMA review with a no-blitter fallback; the pilot built Enhanced on the plain zxnDMA before that rule and this upstreaming changes no bytes, so the review is open (docs/DDMA.md).
-- [kb lesson.ld-a-i-read-twice: single LD A,I in 1.2] 1.2's Enhanced read I once in two places (sound_tick, pace_wait_e) to pick the clock for a check; main's IFF audit (the --tools run) forbids that, and the pilot had no such audit. 1.3 calls iff_off at both (CALL + JR C, the same 5 bytes), which reads twice; iff_off sits at the end of the page so no other label moves. Default bytes change too (the code is shared) though it never runs there; pace equal to 1.2 in every mode.
-- [none: pace lessons] The Orig. pace fit and menu-bank lessons are in the pilot run's notes; nothing here changes them.
+- [deferred Open: reconsider when a hardware round reports its hook cost] [kb lesson.ddma-core-version-gating] The rules ask every new game for a DMA and core 3.03.00 DDMA review with a no-blitter fallback; Enhanced and the painted engine use the plain zxnDMA, so the review is open (docs/DDMA.md).
+- [kb lesson.ld-a-i-read-twice: single LD A,I in 1.2] 1.2's Enhanced read I once in two places (sound_tick, pace_wait_e) to pick the clock; an audit forbids that. 1.3 calls iff_off at both, which reads twice; pace equal to 1.2 in every mode.
 
 - [kb lesson.road-place-counter-wraps] failed: a car's place is its segment and a part; ahead of the camera was "no carry after the subtraction". The game counts segments in a byte, so near its end everything ahead was dropped (296 of 9,440 updates). Now only the difference counts.
 - [kb lesson.dropped-view-undo-its-uploads] failed: views prepared and never shown left their patterns marked as loaded.
