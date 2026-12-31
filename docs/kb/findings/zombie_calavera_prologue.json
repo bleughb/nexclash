@@ -119,7 +119,7 @@
    "by": "owner",
    "stage": "released",
    "version": "1.1",
-   "class": "PICTURES-CARRIED",
+   "class": "PICTURE-CARRIED",
    "what": "the build carried sprite pictures derived from the game",
    "evidence": "nexclash.derived on the released sprite build: pictures 1792 proven + 2048 beside them; 0 after",
    "new_class": {
