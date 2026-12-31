@@ -175,15 +175,20 @@ DOORS   EQU 24                                  ; not-address
 doors_end:
         ASSERT doors_end - doors_at == DOORS * DOORLEN
         ; the pages: chase_hq_screens.asm. Interrupts are on there: they wait while a door is open, and are what they were behind it
-        MACRO DOORP n_, to_
-        push af
+        ; -> A = 1: the interrupts were on; they are off, and the work page is at slot 0
+page_in: ld a,i                                 ; read again if it says off: an interrupt on the read itself says so too
+        jp pe,.on
         ld a,i
-        di
+.on:    di
         nextreg 0x50,PG_WORK
         ld a,0
-        jp po,.off
+        ret po
         inc a
-.off:   ld (g_iff),a
+        ret
+        MACRO DOORP n_, to_
+        push af
+        call page_in
+        ld (g_iff),a
         pop af
         ld (g_a),a
         ld a,n_
@@ -340,7 +345,7 @@ boot_resume: di
         nextreg 0x55,5
         nextreg 0x56,0
         nextreg 0x57,1
-.plain: nextreg 7,0
+.plain: nextreg 7,0                             ; speed: start-up
         exx
         pop hl
         pop de
