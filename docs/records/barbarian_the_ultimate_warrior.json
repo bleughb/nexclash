@@ -75,11 +75,11 @@
  "outputs": {
   "plain": {
    "file": "barbarian_the_ultimate_warrior.nex",
-   "md5": "65b1bc8e4f63f183ad601831f44deae8"
+   "md5": "21e032e0abbde467c8484500ce4323de"
   },
   "sprites": {
    "file": "barbarian_the_ultimate_warrior_sprites.nex",
-   "md5": "241a06fa6bb81175add8172afcd7fd42"
+   "md5": "d827ea755088c36dafddc7da7a691a11"
   }
  },
  "rom_paths_known": [
@@ -177,7 +177,7 @@
    "scope": "the one recording, and scenes no recording has",
    "evidence": "games/barbarian_the_ultimate_warrior.md",
    "status": "pass",
-   "build": "241a06fa"
+   "build": "d827ea75"
   }
  ],
  "verified": {

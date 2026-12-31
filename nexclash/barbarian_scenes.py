@@ -296,7 +296,7 @@ FAULTS = {                                          # name: (build, what finds i
     'the fighters\' colours changed over': ('fix', ANY, P('page', 'typepal', '1020', '2010')),
     'the plotter without its hook': ('fix', ANY, lambda p: _site(p, 'plotter.entry')),
     'the copier without its hook': ('fix', ANY, lambda p: _site(p, 'copier.entry')),
-    'the Next\'s own ROM': ('fix', ANY, _next_rom),
+    'the Next\'s own ROM': ('fix', 'recording', _next_rom),
     'the painted figures do not wait for the original\'s time': ('figures', ANY, P('low', 0xCD, '47', 'c9')),  # not-address: the same
     'who is behind is in front': ('figures', ANY, _backwards),
     'a painted figure is never turned round': ('figures', ANY, P('low', None, '2804cbd82323', '1804cbd82323')),
