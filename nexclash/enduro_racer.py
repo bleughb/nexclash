@@ -1250,6 +1250,11 @@ def _units(work):
     return unit_tests(*work)
 
 
+def units_beside(first, states):
+    """unit_tests of the build by one of the workers, beside the other parts of the check -> its counts"""
+    return next(each_of(_units, [(Patch(), first, states)]))
+
+
 def _pace(work):
     patch, first, (memory, registers) = work
     return in_a_row(Template(patch, first), memory, registers, 12, timed=True)[1:]
@@ -1276,7 +1281,7 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     bad += wrong
     first = recorded(rzx_path, 700)[0]
     use = states
-    units = next(each_of(_units, [(Patch(), first, use)]))
+    units = units_beside(first, use)
     worse = [k for k in units if k.endswith('!')]
     from . import runchecks, visiblecheck
     visiblecheck.report(runchecks.RUN, 'all 768 colour cells of the screen after every update of the recording, the build\'s against the original\'s', count['colour cells'],
@@ -1307,12 +1312,13 @@ def painted_pack():
     return pp.picture_pack(paint) if paint else None
 
 
-def prove_all(rzx_path, say, quick=None, each=1, part=(0, 1)):
-    """The plain build, "Painted scenery" and "Atari ST music" if their folders are given: side by side, with JOBS workers for all of them"""
+def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
+    """The plain build by its own proof (plain), the lines "Painted scenery", "Enhanced movement" and "Atari ST music" if their folders are given: side by
+    side, with JOBS workers for all of them"""
     import multiprocessing
     from concurrent.futures import ThreadPoolExecutor
     from . import enduro_racer_music as em
-    parts = [lambda tell: prove(rzx_path, tell, quick, each, part)]
+    parts = [plain]
     if pp.folder():
         from . import enduro_racer_painted_check as ck
         parts.append(lambda tell: ck.prove(rzx_path, tell, quick, each, part))
@@ -1419,7 +1425,7 @@ def auto(a, z80, name, out, say):
     with open(at + '_outputs.json', 'w') as f:
         json.dump(dict(default=made[black, ]['default'], loading=None, plain=name + '.nex', colours=sets, toggles=toggles, other=[]), f, indent=1)
     for r in a.rzx or []:
-        ok &= prove_all(r, say, getattr(a, 'quick', None))
+        ok &= prove_all(lambda tell, r=r: prove(r, tell, getattr(a, 'quick', None)), r, say, getattr(a, 'quick', None))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
@@ -1436,7 +1442,8 @@ def main(argv=None):
     ap.add_argument('--option', action='append', default=[], choices=sorted(OPTIONS))
     a = ap.parse_args(argv)
     if a.check:
-        ok = prove_all(a.check, print, a.quick, a.each, tuple(int(x) for x in a.part.split('/')))
+        part = tuple(int(x) for x in a.part.split('/'))
+        ok = prove_all(lambda tell: prove(a.check, tell, a.quick, a.each, part), a.check, print, a.quick, a.each, part)
         print('Result    : %s' % ('PASSED' if ok else 'FAILED'))
         return 0 if ok else 1
     if not a.out:
