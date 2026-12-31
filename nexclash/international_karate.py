@@ -25,6 +25,7 @@ S = T.site
 PLOT, PLOT_W, ATTR_W = S('plotter.entry'), S('plotter.write') + 6, S('attr.writer') + 4
 FIG1, FIG2, COMMIT = S('local.fig1.place') + 3, S('local.fig2.place') + 3, S('local.frame.commit') + 2
 DRAW1, DRAW2, EOF, COPIER = S('local.fig1.draw'), S('local.fig2.draw'), S('local.end_of_frame'), S('copier.entry')
+HIT = S('local.bonus.hit') + 2
 CLEARS = (S('screen.clear'), S('local.clear.fill'), S('local.clear.banner'), S('local.clear.title'))
 W1, W2 = S('local.work.fighter1'), S('local.work.fighter2')
 FLAGS, IMG1, IMG2 = S('local.var.draw_flags'), S('local.var.image1'), S('local.var.image2')
@@ -43,12 +44,12 @@ ROM = hwaddr.BANK_SIZE
 DEAD = 96                               # stack bytes below SP a hook may leave different
 CMP = hooklib.CMP                       # every register but R: the game reads no R (no LD A,R in its code)
 HOOKS = {FIG1: ('e_p1', 'place 1', 'local.fig1.place', 3), FIG2: ('e_p2', 'place 2', 'local.fig2.place', 3),
-         COMMIT: ('e_commit', 'commit', 'local.frame.commit', 2),
+         COMMIT: ('e_commit', 'commit', 'local.frame.commit', 2), HIT: ('e_hit', 'bonus hit', 'local.bonus.hit', 2),
          CLEARS[0]: ('e_clr0', 'clear', 'screen.clear', 0), CLEARS[1]: ('e_clr1', 'clear', 'local.clear.fill', 0),
          CLEARS[2]: ('e_clr2', 'clear', 'local.clear.banner', 0), CLEARS[3]: ('e_clr3', 'clear', 'local.clear.title', 0)}
-STOPS = {FIG1: DRAW1, FIG2: DRAW2, COMMIT: EOF, PLOT: COPIER}
+STOPS = {FIG1: DRAW1, FIG2: DRAW2, COMMIT: EOF, PLOT: COPIER, HIT: HIT + 3}
 STOPS.update({c: c + 3 for c in CLEARS})
-INTERIORS = {a + k: a for a in HOOKS for k in (1, 2)}
+INTERIORS = {a + k: a for a in HOOKS if a != HIT for k in (1, 2)}      # HIT: three instructions of one byte, no jump into them
 LOOSE = ((BUFP, BUFP + BUF_LEN), (BUFA, BUFA + ATTR_LEN))
 COLOUR_NOTE = ('both fighters black: the game paints every figure cell ink 0 (black), whatever the scenery paper, '
                'and the sprites keep exactly that; the cells under a fighter now keep the scenery ink')
@@ -316,8 +317,9 @@ def _psite(patch):
     return {a + k: v for a, _old, new in patch.sites for k, v in enumerate(new)}
 
 
-def event(patch, pc, get, R, ns, alt, psite, loose=()):
+def event(patch, pc, get, R, ns, alt, psite, loose=(), shown=None):
     """The original from the site to the resume point, and the patched code to the same point, from the same state.
+    shown: {address: byte} where the patched machine's screen differs (no fighter in it).
     -> (failures, hook T minus the original's, original overlay, patched overlay)."""
     from .simpool import machine
     from .z80n import install
@@ -331,6 +333,7 @@ def event(patch, pc, get, R, ns, alt, psite, loose=()):
     if not _run(so, stop):
         fl.append('original did not reach the resume point')
     p = _OvP(get, alt, psite, ns)
+    p.ov.update(shown or {})
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
@@ -354,6 +357,9 @@ def event(patch, pc, get, R, ns, alt, psite, loose=()):
     if ports != ns.ports[n0:]:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[n0:][:3]))
     del ns.ports[n0:]
+    for a, v in (shown or {}).items():
+        if p.ov.get(a) == v:
+            del p.ov[a]
     top = sp.registers[12]
     for a in sorted(set(o.ov) | set(p.ov)):
         if any(lo <= a < hi for lo, hi in loose):
@@ -426,7 +432,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
 
         def reset(h):
             h.ns = NextState()
-            h.truth = None
+            h.truth, h.clean = None, None
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
@@ -465,6 +471,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 h.commit()
             elif pc in CLEARS:
                 h.clear(pc)
+            elif pc == HIT:
+                h.hit()
 
         def composer(h):
             c['composer'] += 1
@@ -474,6 +482,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 h.fail('composer: ' + why)
                 return
             h.truth = layer_pixels(layer)
+            h.clean = {a: h.get(a + BUF_OFF) for a in layer}       # what the patched build's screen has there after the copy
             fl, t, o, p = event(patch, PLOT, h.get, h.R, h.ns, alt, psite, loose=LOOSE)
             c['hook T (28 MHz, patched minus original)'] += t
             for k in fl:
@@ -506,6 +515,20 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             c['most sprites on show'] = max(c['most sprites on show'], n)
             c['frames with a figure'] += bool(h.truth)
             h.truth = None
+
+        def hit(h):
+            c['bonus hit tests'] += 1
+            if h.clean is None:
+                h.fail('bonus hit: no composer truth for this frame')
+                return
+            fl, t, o, _p = event(patch, HIT, h.get, h.R, h.ns, alt, psite, shown=h.clean)
+            c['hook T (28 MHz, patched minus original)'] += t
+            for k in fl:
+                h.fail('bonus hit: ' + k)
+            at = h.R[7] + 256 * h.R[6]
+            both = h.get(at) + h.get(at + 1) & 255
+            c['bonus hits'] += bool(both)
+            c['bonus hits by a fighter alone'] += bool(both) and not sum(h.clean.get(a, h.get(a)) for a in (at, at + 1)) & 255
 
         def clear(h, pc):
             c['clear'] += 1
@@ -583,6 +606,48 @@ def run_commit(patch, alt, psite, st, ns, flags, pos1, pos2, img1, img2, ptr=(0x
     if flags & 2:
         want |= fighter_pixels(get, W2, pos2)
     return list(fl) + sprite_failures(ns, want), m
+
+
+def hit_cases(patch, states, alt, psite, rng, per=3):
+    """The bonus round's hit test at places in, round and off the fighters (both, either, none on show; any scenery): the hook on the clean screen
+    against the game's own instructions on a screen with the fighters in it, put there by fighter_pixels. -> Counter"""
+    c = collections.Counter()
+    for st in states[:per]:
+        for flags in (1, 2, 3, 0):
+            for kind in ('random', 'full', 'line'):
+                mem, ns = bytearray(st[1]), st[2].copy()
+                pos = [buf_addr(rng.randrange(0, 21), rng.randrange(64, 145)) for _ in (0, 1)]
+                for k, w in enumerate((W1, W2)):
+                    mem[w:w + WORK_W * WORK_H] = bytes(
+                        {'random': rng.choice((0, rng.randrange(256))), 'full': 0xFF, 'line': 0x18 if i // WORK_W % 8 == 0 else 0}[kind]
+                        for i in range(WORK_W * WORK_H))
+                    ns.scratch[2 * k], ns.scratch[2 * k + 1] = pos[k] & 255, pos[k] >> 8
+                ns.scratch[11] = flags                           # V_FLAGS
+                ns.nr[7] = rng.randrange(4)
+                ink = set()
+                for k, w in enumerate((W1, W2)):
+                    if flags >> k & 1:
+                        ink |= fighter_pixels(mem.__getitem__, w, pos[k])
+                clean = {}
+                for y in range(64, 192):
+                    for x in range(32):
+                        a = buf_addr(x, y) - BUF_OFF
+                        clean[a] = rng.choice((0, 0, 0, rng.randrange(256)))
+                        mem[a] = clean[a] | sum(0x80 >> n for n in range(8) if (8 * x + n, y) in ink)
+                near = [(x0 + dx, y0 + dy) for x0, y0 in ((p & 31, screen_xy(p - BUF_OFF)[1]) for p in pos) for dx in (-2, -1, 0, 5, 10, 11, 12)
+                        for dy in (-8, -1, 0, 20, 40, 47, 48)]
+                for x, y in rng.sample(near, 16) + [(rng.randrange(31), rng.randrange(64, 192)) for _ in range(4)]:
+                    if not (0 <= x < 31 and 64 <= y < 192):
+                        continue
+                    a = buf_addr(x, y) - BUF_OFF
+                    R = list(st[0])
+                    R[24], R[6], R[7], R[0] = HIT, a >> 8, a & 255, mem[a]
+                    fl = event(patch, HIT, mem.__getitem__, R, ns, alt, psite, shown={k: v for k, v in clean.items() if v != mem[k]})[0]
+                    c['bonus hit cases' if not fl else 'bonus hit case FAIL!'] += 1
+                    if fl and c['  example'] < 4:
+                        c['  example'] += 1
+                        c['  bonus hit: %s' % str((flags, kind, x, y, fl[:2]))[:200]] += 1
+    return c
 
 
 def unit_tests(patch, states, neg=True, per=3):
@@ -670,6 +735,7 @@ def unit_tests(patch, states, neg=True, per=3):
 
     cc = hooklib.hide_cases(st_list, {pc: 'clear %d' % i for i, pc in enumerate(CLEARS)}, run)
     c.update(cc)
+    c.update(hit_cases(patch, st_list, alt, psite, rng, per))
     return c
 
 
@@ -699,6 +765,10 @@ def negative_patches(patch):
             ('hide loop does not select the sprite', _broken(patch, 'neg_hide', b'\x00\x00\x00')),
             ('clears leave the sprites', _broken(patch, 'neg_clr', b'\x00\x00\x00')),
             ('commit hook loses registers (HL, DE swapped)', _broken(patch, 'neg_reg', b'\xD1\xE1')),
+            ('hit test without the fighters (1.0)', _drop(patch, HIT)),
+            ('hit test forgets fighter 2', _broken(patch, 'neg_two', b'\xCB\x59')),
+            ('hit test one column wide of the work area', _broken(patch, 'neg_col', b'\xFE\x0D')),
+            ('hit test does not add the two bytes', _broken(patch, 'neg_sum', b'\xA3')),
             ('pixel store not neutralised', _drop(patch, PLOT_W)),
             ('cell recolour not neutralised', _drop(patch, ATTR_W)),
             ('placement of fighter 1 not kept', _drop(patch, FIG1)),

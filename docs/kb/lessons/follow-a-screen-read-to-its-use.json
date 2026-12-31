@@ -1,0 +1,28 @@
+{
+ "id": "lesson.follow-a-screen-read-to-its-use",
+ "kind": "method",
+ "claim": "A game routine that reads the screen near a figure is a hit test until its value has been followed through every register to the end of the caller: a sum kept in B can decide the round.",
+ "limit": "Answer only the small question (ink in these bytes) from the game's own figure picture; no need to draw the figure into the screen.",
+ "evidence": [
+  {
+   "game": "games/international_karate.md",
+   "text": "1.1: the bonus round never ended because the hit test reads the screen; two bytes from the fighters' work areas repair it.",
+   "quote": "The flying thing passed through the fighter and the round never ended.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "hit test",
+  "collision",
+  "screen read",
+  "bonus round"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}
