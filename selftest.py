@@ -218,7 +218,8 @@ def _audit_env(d, tag):
     if os.path.exists(log):
         os.remove(log)
     # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
+    # the command log is off too: in a worktree tools/stoplog.py reads the branch from the main clone's .git, a file outside d and the repository
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off', NEXCLASH_COMMAND_LOG='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
