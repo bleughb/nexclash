@@ -104,6 +104,7 @@ Moving figures: yes. Basis: pixels redrawn in 99% of the 100 s analysed, and the
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-12 stage 2 (analysis from whole-recording survey, sites table, design; build not started (context budget)): usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (build, record, full verify stamped): about 3 h, about 150 tool calls, 4 retries (verifier-mistake).
+- 2026-12-30 stage 3 (version 1.0: pace, painted figures and scenery, music, cheats; all builds beside the original over the recording and in forced scenes; package): 4 retries (pacing, verifier-mistake, wrong-hook-site), survey skipped: the survey of stage 2 stands: same recording, same game code.
 
 ## Stage 2 analysis (whole-recording survey, 28,340 frames, plus targeted disassembly)
 - observed: frame loop 0x8A00: EI/HALT, copier 0x9581 (shows the PREVIOUS frame's buffer), logic, then at 0x89F1: restore 0x9608 (clean scenery -> buffer 0x5E02, 94 rows x 28 bytes, rows 32 apart), 0x9A36 (draws fighters through 0x91F5 for the records at 0xB559 and 0xB562, then the third actor at 0xB56B), 0x93E2 (object table at 0xB70F), 0x98CF and 0x9C6B (HUD and effects), back to the HALT.
