@@ -97,9 +97,17 @@ def made_up(folder, letter, m, shown, seed=0, whole=()):
         figures.append(dict(id=i, kind=kind, wide=size[0], high=size[1], painted=at in hero or kind in whole or i % 3 != 2, colours=['000'] + ['%03o' % c for c in pool],
                             dots=[''.join('.123456789abcdef'[c] for c in row) for row in k.tolist()]))
         places.append(dict(id=i, part=letter, at=at, w=w, dx=dx, dy=dy, seen=1))
+    # steps: the painted enemies that walk, by their place and with their legs in turn: four pictures in the box, none like another
+    steps = {}
+    for f in [f for f in figures if f['painted'] and f['kind'] in WALKERS]:
+        four = []
+        for k in range(4):
+            four.append(1000 + 4 * len(steps) + k)
+            figures.append({**f, 'id': four[-1], 'left': -(k % 3), 'dots': [''.join('.' if c == '.' or (u + 2 * v + 3 * k) % 11 == 0 else '123456789abcd'[(int(c, 16) + k) % 13] for u, c in enumerate(row)) for v, row in enumerate(f['dots'])]})
+        steps[str(f['id'])] = dict(by=scene.STEPS_BY[len(steps) % 2], of=four)
     swap = {'hero': {letter: [['%03o' % some[1], '%03o' % some[-1]]]}}
     with open(os.path.join(folder, 'figures.json'), 'w') as f:
-        json.dump(dict(figures=figures, recolour=swap), f)
+        json.dump(dict(figures=figures, recolour=swap, steps=steps), f)
     with open(os.path.join(folder, 'places.json'), 'w') as f:
         json.dump(places, f)
     # the panel: colour numbers from PANEL_FROM on, the first of them black
@@ -139,6 +147,9 @@ def made_up(folder, letter, m, shown, seed=0, whole=()):
     save('pages/gameover.png', np.array(many[41:56])[(x * 3 + y * 5)[:16, :96] % 15])
 
 
+WALKERS = 'beast', 'four arms', 'soldier', 'horned', 'lizard', 'shield', 'wizard'         # enemies whose painting can have four steps
+
+
 # ---- what has to be seen
 class Seen(object):
     """From the folder's pictures and the original's own memory alone. A picture: 192 rows of 256 colours of 9 bits, -1 nothing"""
@@ -150,6 +161,7 @@ class Seen(object):
         self.stone = self.two(scene.stone_of(scene.picture(os.path.join(folder, 'levels_small' if small else 'levels', letter + '.png')), letter))
         self.data, self.figs, self.uses = scene.pictures_of(folder, letter)
         self.own = scene.own_colours(letter)
+        self.steps = self.data.get('steps', {}) if scene.with_steps(folder, letter, scene.KIND_SMALL if small else scene.KIND_FINE, self.own) else {}
         self.framed = True                                                      # False: the pack has no panel: the game's own is seen
         read = lambda name: np.array(scene.panel_picture(folder, name))
         colour = np.array(scene.panel_picture(folder, 'panel').getpalette()).reshape(-1, 3)
@@ -240,6 +252,7 @@ class Seen(object):
     def painted(self, out, use, left, top, w, turned, rows):
         i, dx, dy = use
         q = self.figs[i]
+        dx += q.get('left', 0)                                                  # a step may reach out of the figure's own box
         swap = dict(map(tuple, self.data['recolour'].get(q['kind'], {}).get(self.letter, ())))
         colour = [int(self.two(np.array(int(swap.get(k, k), 8)))) for k in q['colours']]
         for v, row in enumerate(q['dots']):
@@ -269,10 +282,15 @@ class Seen(object):
             elif not (over and columns[0] - 1 <= x <= columns[-1] + 1 and lines[0] - 1 <= y <= lines[-1] + 1):
                 self.plain(out, [q], [], kind)
                 c['figures without a painting'] += 1
-        for q in f.figures:
+        for q, step in zip(f.figures, f.steps):
             kind, left, top, w, _, turned, _, at, _ = q
             if at in self.uses:
-                self.painted(out, self.uses[at], left, top, w, turned, (16, 144))
+                use = self.uses[at]
+                four = self.steps.get(str(use[0]))
+                if four:                                                        # the picture of its step, in the same place
+                    use = (four['of'][step[four['by']]], *use[1:])
+                    c['steps by its %s, %d' % (four['by'], step[four['by']])] += 1
+                self.painted(out, use, left, top, w, turned, (16, 144))
                 c['painted figures'] += 1
             else:
                 self.plain(out, [], [q], kind)
@@ -303,7 +321,16 @@ class Figures(rastan.Figures):
 
     def __init__(self, sim):
         rastan.Figures.__init__(self, sim)
-        self.where = []
+        self.where, self.steps = [], []
+
+    def figure(self):
+        r, m = self.sim.registers, self.sim.memory
+        iy = r[10] << 8 | r[11]
+        x = m[iy + 5]                                                           # in half cells
+        if rastan.Figures.figure(self):
+            self.steps.append({'place': (4 - x if m[iy] & 2 else x) % 4, 'legs': m[iy + 33 + 14] % 4})      # the record behind it counts the legs' steps
+            return True
+        return False
 
     def object(self):
         r, m = self.sim.registers, self.sim.memory
@@ -977,6 +1004,9 @@ FAULTS = {
     'the pieces of a rope at whole cells': ([0xFD, 0xCB, 3, 0x46, 0x28], [0xFD, 0xCB, 3, 0x46, 0x18], 'rope'),
     'painted figures do not turn': ([0xE6, 2, 0x87, 0x87, 0xB6], [0xE6, 0, 0x87, 0x87, 0xB6], 'turned'),
     'painted figures in one palette': ([0xE6, 2, 0x87, 0x87, 0xB6], [0xE6, 2, 0x87, 0x87, 0xB7], 'any'),
+    'steps to the left go backwards': ([0x28, 2, 0xED, 0x44, 0xE6, 3], [0x28, 2, 0, 0, 0xE6, 3], 'walker'),
+    'the steps of the legs from its own record': ([0xFD, 0x7E, 0x2F, 0xE6, 3], [0xFD, 0x7E, 0x0E, 0xE6, 3], 'walker'),
+    'every step by the place': ([0x10, 2, 0x87, 0x87, 0x07], [0, 0, 0x87, 0x87, 0x07], 'walker'),
     'an earlier figure covers a later one': ([0xED, 0x91, 0x15, 1], [0xED, 0x91, 0x15, 0x41], 'overlap'),
     'GAME OVER is not cut out of the figures': ([0xB7, 0xC4, None, None, 1, 0x5B, 0x80], [0xAF, 0xC4, None, None, 1, 0x5B, 0x80], 'over'),
     'changed over with the beam in the view': ([0x1B, 0x7A, 0xB3, 0xCA], [0x1B, 0x7A, 0xAF, 0xCA], 'beam'),
@@ -1006,7 +1036,7 @@ FAULTS = {
 }
 
 
-KINDS_OF_STATE = 'stone', 'rope', 'turned', 'overlap', 'over', 'lost'
+KINDS_OF_STATE = 'stone', 'rope', 'turned', 'overlap', 'over', 'lost', 'walker'
 
 
 def shows(memory, registers):
@@ -1016,6 +1046,8 @@ def shows(memory, registers):
     go(o, (COPIED,), f.at)
     go(o, (DONE,))
     m, ring, cells = o.memory, S('local.ring'), S('local.stone.cells')
+    if any(KINDS[q[0]] in WALKERS and q[5] and s['place'] & 1 and s['place'] != s['legs'] for q, s in zip(f.figures, f.steps)):
+        out.add('walker')
     if any(cells <= (m[a] | m[a + 1] << 8) < cells + scene.STONES * 9 for a in range(ring, ring + 1024, 2)):
         out.add('stone')
     ropes = S('local.rope.records')

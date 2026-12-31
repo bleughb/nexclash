@@ -318,6 +318,25 @@ sc_one: ld a,(sc_pages)
         inc hl
         ld h,(hl)
         ld l,a                                  ; its record: palette * 16, tiles, then x, y, pattern of each
+        ld a,(hl)                               ; or 1, 2 and the addresses of four: its steps, by its place or with its legs
+        and 3
+        jr z,.one
+        ld b,a
+        ld a,(g_how)
+        djnz .legs
+        add a,a
+        add a,a
+.legs:  rlca
+        rlca
+        rlca
+        and 6
+        inc a
+        add hl,a
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+.one:
         ld a,(g_how)
         and 2
         add a,a

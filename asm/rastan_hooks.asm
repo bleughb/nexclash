@@ -151,6 +151,21 @@ h_fig:  ld a,(opt_colour)
         ld a,(iy+8)
         ld (hl),a
         inc hl
+        ld a,(iy+0x2F)                          ; the step its legs are at, from the next record: bits 6 and 7. Its own by its place: 4 and 5
+        and 3
+        add a,a
+        add a,a
+        ld b,a
+        ld a,(iy+0)
+        and 2
+        ld a,(iy+5)
+        jr z,.step
+        neg                                     ; turned: it walks to the left
+.step:  and 3
+        or b
+        swapnib
+        or c
+        ld c,a
         ld a,(iy+0)
         and 2
         or c

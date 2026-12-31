@@ -24,10 +24,12 @@ import numpy as np
 
 from . import nxb, sitetable, zx0pack
 
-SYSTEM, GAME_ID, FITS, CODEC = 'spectrum-next', 'rastan-saga-1988', 'rastan.parts.2', 'nxc.rastan-pages-zx0@2'
+SYSTEM, GAME_ID, FITS, CODEC = 'spectrum-next', 'rastan-saga-1988', 'rastan.parts.3', 'nxc.rastan-pages-zx0@2'
 KIND_SMALL, KIND_FINE = 0, 2
 PAGE, HEAD, PER_ENTRY = 8192, 16, 6
 FIGS, VARS = 0x500, 0x400
+SLOT2 = 0x4000                                  # not-address: where the hooks see a part's first page
+STEPS_BY = 'place', 'legs'                      # how a figure's four steps are chosen: by its own place, or with the legs of the record behind it
 PAGES = {KIND_SMALL: 41, KIND_FINE: 96}         # 8K pages the reader has for a part
 RUN_FROM = 13                                   # on a 1 MB Next the pages from here on follow each other; the blocks must be among them
 PANEL_PART, PANEL_FROM, PANEL_BLACK = 12, 196, 196       # the panel's number in the pack; its colours' first number; its black
@@ -142,13 +144,20 @@ def pictures_of(folder, part):
     return data, figs, {at: u for at, (_, u) in uses.items()}
 
 
+def steps_of(data, i):
+    """-> how the steps of figure i are chosen, 1: by its place, 2: with its legs, and the ids of its four pictures; (0, []): it has only one"""
+    s = data.get('steps', {}).get(str(i))
+    return (STEPS_BY.index(s['by']) + 1, s['of']) if s else (0, [])
+
+
 def palettes_of(data, figs, uses, part, own):
     """-> 16 palettes of 16 colours, {kind or id: its palette}, {kind: the palette with its one colour at 2}. Every palette has black at 1. own: {kind: that colour}"""
     def colours(f):
         swap = dict(map(tuple, data['recolour'].get(f['kind'], {}).get(part, ())))
         return [int(swap.get(c, c), 8) for c in f['colours']]
     groups = {}
-    for i in sorted({u[0] for u in uses.values()}):
+    used = {u[0] for u in uses.values()}
+    for i in sorted(used | {n for i in used for n in steps_of(data, i)[1]}):
         f = figs[i]
         groups.setdefault(i if f['kind'] == TWISTS else f['kind'], set()).update(colours(f))
     slots = [({0}, []) for _ in range(16)]
@@ -179,9 +188,11 @@ def off_colour(palettes, kinds, own):
     return sorted(k for k, n in kinds.items() if palettes[n][2] != own[k])
 
 
-def figures_of(folder, part, own):
+def figures_of(folder, part, own, steps=True):
     """-> palettes (16 lists of colours, entry 0 see-through), patterns, the table's bytes from FIGS on, the palettes of the kinds' one colours"""
     data, figs, uses = pictures_of(folder, part)
+    if not steps:
+        data = {**data, 'steps': {}}
     palettes, slot, kinds, colours = palettes_of(data, figs, uses, part, own)
     bare = {f['kind'] for f in figs.values() if not f['painted']} & set(off_colour(palettes, kinds, own))
     if bare:
@@ -189,7 +200,8 @@ def figures_of(folder, part, own):
     patterns, known, records, where = bytearray(), {}, bytearray(), {}
     order = sorted(uses)
     base = FIGS + 1 + 4 * len(order)
-    for i in sorted(set(uses.values())):
+
+    def record(i):
         f, pal = figs[i[0]], slot[i[0] if figs[i[0]]['kind'] == TWISTS else figs[i[0]]['kind']]
         nib = [0] + [palettes[pal].index(c, 1) for c in colours(f)]
         a = np.zeros(((f['high'] + 15) // 16 * 16, (f['wide'] + 15) // 16 * 16), np.uint8)
@@ -206,15 +218,26 @@ def figures_of(folder, part, own):
                     if t not in known:
                         known[t] = len(patterns) // 128
                         patterns.extend(t)
-                    tiles.append(bytes([i[1] + x & 255, i[2] + y & 255]) + known[t].to_bytes(2, 'little'))
+                    tiles.append(bytes([i[1] + f.get('left', 0) + x & 255, i[2] + y & 255]) + known[t].to_bytes(2, 'little'))
         where[i] = base + len(records)
-        records += bytes([pal << 4, len(tiles)]) + b''.join(tiles)
-    table = bytes([len(order)]) + b''.join(a.to_bytes(2, 'little') + (0x4000 + where[uses[a]]).to_bytes(2, 'little')      # not-address: the hooks see it in slot 2
+        records.extend(bytes([pal << 4, len(tiles)]) + b''.join(tiles))
+
+    for i in sorted(set(uses.values())):
+        by, four = steps_of(data, i[0])
+        for n in four:
+            if (n, *i[1:]) not in where:
+                record((n, *i[1:]))
+        if not by:
+            record(i)
+            continue
+        where[i] = base + len(records)                                          # four addresses in place of a record
+        records.extend(bytes([by]) + b''.join((SLOT2 + where[(n, *i[1:])]).to_bytes(2, 'little') for n in four))
+    table = bytes([len(order)]) + b''.join(a.to_bytes(2, 'little') + (SLOT2 + where[uses[a]]).to_bytes(2, 'little')
                                            for a in order) + bytes(records)
     return palettes, bytes(patterns), table, bytes(kinds[k] for k in own)
 
 
-def part_pages(folder, part, small, own):
+def part_pages(folder, part, small, own, steps=True):
     """The 8K pages of a part, as asm/rastan_scene.asm has them -> (pages, what is in them)"""
     castle = part in 'BDFHJL'
     level = picture(os.path.join(folder, 'levels_small' if small else 'levels', part + '.png'))
@@ -229,7 +252,7 @@ def part_pages(folder, part, small, own):
     if len(used) >= PANEL_FROM - 1:
         raise ValueError('part %s has %d colours: the panel\'s begin at %d' % (part, len(used), PANEL_FROM))
     index, squares = map_of(words)
-    palettes, patterns, table, kinds = figures_of(folder, part, own)
+    palettes, patterns, table, kinds = figures_of(folder, part, own, steps)
     pad = lambda b, n=PAGE: bytes(b).ljust((len(b) + n - 1) // n * n, b'\0')
     cut = lambda b: [b[i:i + PAGE] for i in range(0, len(b), PAGE)]
     # the backdrop: 16 rows a page; its last row goes on below it
@@ -309,6 +332,11 @@ def page_entry(folder, name, pack):
     if len(out) > LONGEST:
         raise ValueError('%s.png is %d bytes packed, %d at most: fewer colours, larger faces' % (name, len(out), LONGEST))
     return out
+
+
+def with_steps(folder, part, kind, own):
+    """Whether the part's pages have room for the figures' steps"""
+    return len(part_pages(folder, part, kind == KIND_SMALL, own)[0]) <= PAGES[kind]
 
 
 def panel_pages(folder, pack):
@@ -416,6 +444,9 @@ def make(folder, own, parts='ABCDEFGHIJKL', kinds=(KIND_SMALL, KIND_FINE), quick
     for part in parts:
         for kind in kinds:
             pages, what = part_pages(folder, part, kind == KIND_SMALL, own(part))
+            if len(pages) > PAGES[kind]:                                        # no room for the steps: every figure in its one picture
+                pages, what = part_pages(folder, part, kind == KIND_SMALL, own(part), False)
+                log('part %s, %s: without the steps' % (part, 'small' if kind == KIND_SMALL else 'fine'))
             if len(pages) > PAGES[kind]:
                 raise ValueError('part %s: %d pages, %d at most' % (part, len(pages), PAGES[kind]))
             got = entries_of(pages, pack)
