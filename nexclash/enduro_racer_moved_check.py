@@ -972,7 +972,7 @@ def reads(tpl, memory, registers, held):
     q.updates, q.began = 1, (q.t_o(), 0)
     q.ear.reads.clear()
     q.original()
-    out = []
+    out, last = [], None
     for t in q.ear.reads:
         t = (t - q.began[0]) / 3500.0
         if not out or t - last > 3:

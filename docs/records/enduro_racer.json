@@ -342,9 +342,9 @@
    "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
    "nexclash/dma.py": "f1b64325e52dd1d2",
    "nexclash/enduro_racer.py": "56854dfd1ea24fa1",
-   "nexclash/enduro_racer_moved_check.py": "335d1926c2682223",
+   "nexclash/enduro_racer_moved_check.py": "dd622aeaf71dee0c",
    "nexclash/enduro_racer_music.py": "12562da9e4de8566",
-   "nexclash/enduro_racer_music_check.py": "0078405b23f26b98",
+   "nexclash/enduro_racer_music_check.py": "532e8b5836729af5",
    "nexclash/enduro_racer_pages.py": "d4931a126caaa98d",
    "nexclash/enduro_racer_pages_check.py": "71b49c4e42473636",
    "nexclash/enduro_racer_painted.py": "06fbc5858e1b8d76",
@@ -413,13 +413,6 @@
   },
   "date": "2026-12-31",
   "accepted": "enduro_racer",
-  "via": "registered",
-  "visible_colour": {
-   "method": "all 768 colour cells of the screen after every update of the recording, the build's against the original's",
-   "checked": 2016768,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "one ink on one paper a band: the original draws its figures in the black of the scenery and writes no colour cell for them"
-  }
+  "via": "registered"
  }
 }

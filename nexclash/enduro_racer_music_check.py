@@ -446,13 +446,12 @@ FAULTS = (('the wrong tune in a race', 0, 'keys', 'look', b'\x3E\x02\x32', b'\x3
 
 
 def planted(profile):
-    from . import enduro_racer_music as em
     return {name: (part, painted, em.Music(profile, poke=[(at, was, now)])) for name, painted, part, at, was, now in FAULTS}
 
 
 def prove(rzx_path, say):
     """"Atari ST music": the walks, the sound, the keys, the pace, the planted faults, in the plain build and the painted one. -> True: all as they have to be"""
-    from . import enduro_racer_music as em, runchecks
+    from . import runchecks
     profile = er.load_profile()
     music, first = em.Music(profile), er.recorded(rzx_path, 700)[0]
     found = er.recorded(rzx_path, None, 1, (0, 1), where=ck.START)[1]
