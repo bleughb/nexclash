@@ -126,6 +126,8 @@ def play(patch, snap, z80, scene, card=None, folder=None, seed=1, speed=0, most=
         keys.frame = n + 1
         on_frame(n)
     c.before, c.on_frame = see, frame
+    if TUNE < getattr(patch, 'original_pc', 0) < TUNE + 0x200:          # a start state taken while the tune plays, not where the tape begins
+        keys.see(TUNE)
     k, ex = bc.play(c, z80=z80, frames=frames or length, keys=keys)
     c.pictures = seen
     return k, ex, c
@@ -423,7 +425,7 @@ def run(jobs, workers=None):
     if n < 2 or 'fork' not in multiprocessing.get_all_start_methods():
         yield from map(_job, jobs)
         return
-    with multiprocessing.get_context('fork').Pool(n, maxtasksperchild=1) as pool:
+    with multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn').Pool(n, maxtasksperchild=1) as pool:
         yield from pool.imap_unordered(_job, jobs)
 
 
