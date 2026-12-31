@@ -1105,7 +1105,7 @@ h_show: push af
         ld a,(v_speed)
         call hlib_pace_wait
         call hlib_pace_open                     ; the next one's time begins
-        ld a,(v_on)
+opened: ld a,(v_on)                             ; (the original's copy ends here: the check's)
         ld (v_new),a                            ; the next interrupt is its frame, and SHOW_AFTER frames later it comes on show
         ld hl,(HLIB_V_PACE + 14)                ; the lines the interrupts of this update took, by their number
         ld de,(v_held)
