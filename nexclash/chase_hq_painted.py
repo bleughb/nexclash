@@ -14,6 +14,7 @@ from . import z80tonex as zt
 
 PAGE = 8192
 GAME_ID, FITS, CODEC, SYSTEM = 'chase-h-q-1989', 'chase-h-q.play.1', 'nxc.chase-hq-painted-zx0@1', 'spectrum-next'
+MENU_BANK = 23                                          # empty in every build, Enhanced colours' too: the G+H menu's (nxc's tools/play_menu.py)
 READER, HOOK, CODE, SCREENS, SPEECH = 16, 17, 18, 22, 24            # pages of the .nex; the start-up puts the last two where asm/chase_hq_shared.asm has them
 PACK_BANK, PACK_BASE = 8, 0xE000
 PACK_PATH = 0x1E00                                      # PACKNAME: where the loader writes the pack's name. In Enhanced colours' builds nothing lies there
@@ -121,7 +122,7 @@ class Patch:
         self.slot1 = (HOOK, y['regblock'])
         self.altrom = self.altrom0 = (0x2000, y['hook_end'])
         self.extra_banks = {CODE // 2: code.ljust(2 * PAGE, b'\0'), SCREENS // 2: bytes.fromhex(h['painted_scr']).ljust(PAGE, b'\0') + tunes(y),
-                            SPEECH // 2: bytes.fromhex(h['painted_say']).ljust(PAGE, b'\0')}
+                            SPEECH // 2: bytes.fromhex(h['painted_say']).ljust(PAGE, b'\0'), MENU_BANK: bytes(2 * PAGE)}
         self.sites = []
         self._set_page()
 

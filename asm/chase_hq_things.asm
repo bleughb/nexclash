@@ -919,8 +919,7 @@ order:  ld hl,d_order
         ex de,hl
         ld de,(v_p)
         or a
-        sbc hl,de                               ; how far before the camera
-        jr c,.no
+        sbc hl,de                               ; how far before the camera. The segments' numbers begin again at 0 after 255: only the difference counts
         ld a,h
         cp 20
         jr nc,.no
