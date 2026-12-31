@@ -66,6 +66,51 @@ def build_original(source, destination):
     return patch
 
 
+# Where the game keeps its drawings: address, bytes wide, rows, how many, whether each is followed by its mask.
+DRAWINGS = ((0xC050, 2, 56, 20, False), (0xC910, 3, 56, 2, True), (0xCBB0, 3, 32, 2, True), (0xCD30, 3, 24, 54, True),
+            (0xEB90, 4, 28, 12, True), (0xF610, 2, 24, 8, False), (0xF790, 1, 8, 45, False), (0xF8F8, 2, 18, 1, False),
+            (0xF91C, 2, 12, 1, False), (0xF934, 2, 8, 1, False), (0x9D03, 2, 11, 3, False))
+EYEBROWS = (0xA349, 24)     # bits flipped over Head, no drawing of their own
+MASK_HALF = 0xD168          # Head's mask in the drawing the eyebrows go over
+
+
+def read_dark_dots(assets):
+    """{address: bits} of the dots that are opaque black in the game and yet have a colour."""
+    path = Path(assets) / 'dark_dots.txt'
+    rows = [line.split() for line in path.read_text().splitlines()] if path.is_file() else []
+    return {int(at, 16): int(bits, 16) for at, bits in rows}
+
+
+def check_colours(colours, memory, dark):
+    """Problems of a colour set against the game's own drawings: every lit dot has one of the 13 colours, a dark dot
+    has one only where the list says and the mask is opaque, see-through is exactly the mask's, and there is nothing else."""
+    bad = []
+    used = set(range(EYEBROWS[0], sum(EYEBROWS)))
+    listed = dict(dark)
+    for start, width, rows, count, masked in DRAWINGS:
+        size = width * rows
+        for n in range(count):
+            at = start + n * size * (2 if masked else 1)
+            for a in range(at, at + size):
+                bits, fill, cell = memory[a], listed.pop(a, 0), colours[(a - 0x4000) * 8:(a - 0x3FFF) * 8]
+                see = memory[a + size] & ~bits & 255 if masked else 0
+                if fill & (bits | see) or fill and not masked:
+                    bad.append((hex(a), 'listed dark dot is not opaque black'))
+                got = sum(128 >> i for i, v in enumerate(cell) if v)
+                if got != bits | fill or any(v > 15 or v == 14 for v in cell):
+                    bad.append((hex(a), 'coloured dots', bin(got), 'wanted', bin(bits | fill)))
+                used.add(a)
+                if masked:
+                    want = bytes(255 if see & 128 >> i else 0 for i in range(8))
+                    if colours[(a + size - 0x4000) * 8:(a + size - 0x3FFF) * 8] != want:
+                        bad.append((hex(a + size), 'mask'))
+                    used.add(a + size)
+    bad += [(hex(a), 'listed, but no drawing') for a in listed]
+    bad += [(hex(a), 'colours where no drawing is') for a in range(0x4000, 0x10000)
+            if a not in used and any(colours[(a - 0x4000) * 8:(a - 0x3FFF) * 8])]
+    return bad
+
+
 def palette_bytes(palette):
     """11 schemes of 16 nine-bit words to the bytes the scheme hook sends, or a refusal."""
     values = [int.from_bytes(palette[i:i + 2], 'little') for i in range(0, len(palette), 2)]
@@ -125,6 +170,7 @@ class EnhancedPatch(OriginalPatch):
             raise ValueError('Head Over Heels drawing asset length mismatch')
         self.assets = assets
         self.colours = colours
+        self.dark = read_dark_dots(assets)
         for i in range(24):
             self.extra_banks[14 + i] = colours[i * 16384:(i + 1) * 16384]
         self.palettes = palette_bytes(palette)
@@ -157,6 +203,10 @@ class EnhancedPatch(OriginalPatch):
     def apply(self, snap):
         if not snap.is128:
             raise ValueError('Head Over Heels Enhanced requires the supported128K release')
+        memory = bytes(16384) + bytes(snap.banks[5]) + bytes(snap.banks[2]) + bytes(snap.banks[0])
+        bad = check_colours(self.colours, memory, self.dark)
+        if bad:
+            raise ValueError(f'Head Over Heels colours do not fit the game: {bad[:4]}')
         for i, page in enumerate(start_picture(snap.banks[5], snap.banks[2])):
             self.extra_banks[38 + i] = page
         self.sites = []
@@ -255,11 +305,14 @@ def auto(a, z80, name, out, say):
                 say(f'Unit      : {dict(units)}')
             recordings = getattr(a, 'rzx', []) or []
             if recordings and not getattr(a, 'quick', None):
-                for fault in ('source', 'position', 'refresh'):
+                rooms, problems = rooms_check(patch, z80, say); ok &= not problems
+                say(f'Rooms     : {dict(rooms)} {problems[:3]}')
+                for fault, sign in FAULTS.items():      # each must be refused, and for its own reason
                     broken = EnhancedPatch(assets); broken.proof_fault = fault
                     _, failures = verify(broken, recordings[0], stop=3000)
-                    ok &= bool(failures)
-                    say(f'Negative  : {fault}: ' + ('DETECTED' if failures else 'FAILED'))
+                    caught = bool(failures) and sign in failures[0]
+                    ok &= caught
+                    say(f'Negative  : {fault}: ' + ('DETECTED' if caught else f'FAILED {failures[:1]}'))
     manifest = {'default': name + '.nex', 'plain': None, 'colours': {}}
     if assets: manifest['colours']['Enhanced'] = {'default': name + '_enhanced.nex'}
     (Path(out) / (name + '_outputs.json')).write_text(json.dumps(manifest, indent=1) + '\n')
@@ -344,20 +397,65 @@ COPIES={0x9424,0x9442,0x9444,0x9462,0x9464,0x9466,
         0x94cc,0x94ce,0x94d0,0x94d2,0x94d4,0x94d6}
 
 class Preview:
- def __init__(self,sim,colours):
+ """The game's picture in colours, followed beside its own code: three planes for every byte of memory, the colour of
+ each dot, the bitmap as the colours know it (mono) and the listed dark dots (dark)."""
+ def __init__(self,sim,colours,dark=None):
   self.sim=sim;self.mem=sim.memory
   self.col=[bytes(8)]*16384+[colours[i:i+8]for i in range(0,len(colours),8)]
-  self.mono=bytearray(self.mem)
+  self.mono=bytearray(self.mem);self.dark=bytearray(65536)
+  for at,bits in(dark or{}).items():self.dark[at]=bits
   self.count=collections.Counter();self.error=[];self.frame_no=0
   self.style=3;self.scheme=None;self.wiping=False;self.canvas=bytearray(49152)
  def w(self,n):return self.sim.registers[n]*256+self.sim.registers[n+1]
  def copy(self,d,s):
   if 0xb66d<=s<0xb67d:        # letters of double height: the font's own colour, as the font's bits were doubled
-   self.mono[s]=self.mem[s];self.col[s]=bytes(15*(self.mem[s]>>i&1)for i in range(7,-1,-1))
-  self.col[d]=self.col[s];self.mono[d]=self.mono[s]
+   self.mono[s]=self.mem[s];self.col[s]=bytes(15*(self.mem[s]>>i&1)for i in range(7,-1,-1));self.dark[s]=0
+  self.col[d]=self.col[s];self.mono[d]=self.mono[s];self.dark[d]=self.dark[s]
+ def turn(self,at,w,h):
+  for y in range(h):
+   row=range(at+y*w,at+y*w+w)
+   for a,cell,bits in [(a,self.col[b][::-1],int(f'{self.dark[b]:08b}'[::-1],2))for a,b in zip(row,reversed(row))]:
+    self.col[a]=cell;self.dark[a]=bits
+ def lit(self,at,n):return bytes(sum(128>>i for i,v in enumerate(self.col[a])if v)&~self.dark[a]for a in range(at,at+n))
+ def adopt(self):
+  """A recording that starts in play: the game has turned some drawings round, set the floor's pattern in its edges and
+  built its column and its door. The colours get the same state, worked out from the drawings. -> what does not fit."""
+  m=bytearray(self.mem);bad=[]
+  def fits(at,w,h,masked,what):
+   for go in range(2):
+    if self.lit(at,w*h)==bytes(m[at:at+w*h]):return
+    for half in range(2 if masked else 1):self.turn(at+half*w*h,w,h)
+   bad.append((what,hex(at)))
+  floor=m[0x9d46]+256*m[0x9d47];floor=m[floor]+256*m[floor+1]+10;doors=m[0x9d51]+256*m[0x9d52];doors=m[doors]
+  play=m[0x703b]|m[0x703c]                            # room 0 before the first game: column and door hold loader's rest
+  for i in range(0,8 if play else 0,2):
+   self.copy(0x9d19+i,floor+(0 if doors&2 else 16)+i);self.copy(0x9d04+i,floor+(16 if doors&1 else 0)+1+i)
+  for start,width,rows,count,masked in DRAWINGS:
+   for n in range(count):
+    if width>1 and start!=0x9d03:fits(start+n*width*rows*(2 if masked else 1),width,rows,masked,'drawing')
+  if play and any(m[0xf944:0xf944+148]):
+   at=0xf944
+   for start,size in((0xf8f8,36),(0xf91c,24),(0xf91c,24),(0xf91c,24),(0xf91c,24),(0xf934,16)):
+    for a in range(start,start+size):self.col[at]=self.col[a];at+=1
+   fits(0xf944,2,74,False,'column')
+  if play and any(m[0xf9d8:0xf9d8+168]):
+   image,mask=bytes(m[0xf9d8:0xf9d8+168]),bytes(m[0xf9d8+168:0xf9d8+336]);best=[]
+   for n in range(2):
+    for turned in range(2):
+     at=0xc910+336*n;cells=[(self.col[a],self.dark[a])for a in range(at,at+168)]
+     if turned:cells=[(cells[y*3+2-x][0][::-1],int(f'{cells[y*3+2-x][1]:08b}'[::-1],2))for y in range(56)for x in range(3)]
+     best.append((sum(1 for i in range(168)for b in range(8)if image[i]&128>>b and not cells[i][0][b]),n,turned,cells))
+   miss,_,_,cells=min(best,key=lambda b:b[:3])
+   if miss:bad.append(('door',miss))
+   for i,(cell,black)in enumerate(cells):
+    see=mask[i]&~image[i]&255;black&=~see&~image[i]&255
+    self.dark[0xf9d8+i]=black;self.col[0xf9d8+i]=bytes(v if(image[i]|black)&128>>b else 0 for b,v in enumerate(cell))
+    self.col[0xf9d8+168+i]=bytes(255 if see&128>>b else 0 for b in range(8))
+  self.mono=bytearray(m)
+  return bad
  def shown(self):
-  """The rectangle at 93E8: x, y, bytes wide, rows, its colours after the panel's style, and dots that break the rule
-  that a lit dot has a colour and a dark one has none."""
+  """The rectangle at 93E8: x, y, bytes wide, rows, its colours after the panel's style, and dots that break the rule:
+  a lit dot has a colour, and a dark one only where the list of dark dots says so."""
   m=self.mem;x=(m[0xa053]-64)*2;y=m[0xa055]-m[0x940b]
   width=(m[0xa052]-m[0xa053])//4;height=m[0xa054]-m[0xa055];rows=[];wrong=[]
   flat={0:1,1:13,2:2}.get(self.style)
@@ -366,7 +464,7 @@ class Preview:
    for byte in range(width):
     at=0xb800|((row*6+byte)&255);cell=self.col[at]
     for bit,v in enumerate(cell):
-     if bool(v)!=bool(m[at]&128>>bit) or v>15 or v==14:wrong.append((x+byte*8+bit,y+row,v))
+     if bool(v)!=bool((m[at]|self.dark[at])&128>>bit) or v>15 or v==14:wrong.append((x+byte*8+bit,y+row,v))
     line+=cell if flat is None else bytes(flat if v else 0 for v in cell)
    rows.append(line);at=(y+row)*256+x
    if 0<=y+row<192:self.canvas[at:at+len(line)]=line
@@ -377,6 +475,7 @@ class Preview:
    for i in range(w):self.col[at+y*w+i]=row[i*8:i*8+8]
    row=bytes(int(f'{self.mono[at+y*w+i]:08b}'[::-1],2)for i in range(w))[::-1]
    self.mono[at+y*w:at+(y+1)*w]=row
+   self.dark[at+y*w:at+(y+1)*w]=bytes(int(f'{self.dark[at+y*w+i]:08b}'[::-1],2)for i in range(w))[::-1]
  def before(self,pc):
   r=self.sim.registers;m=self.mem
   if pc==0x9562:self.style=m[r[12]+5]
@@ -392,6 +491,7 @@ class Preview:
      old=self.col[d];new=self.col[s];mask_pixels=self.col[k]
      self.col[d]=bytes((old[j]&mask_pixels[j])|new[j] for j in range(8))
      self.mono[d]=(self.mono[d]&self.mono[k])|self.mono[s]
+     self.dark[d]=((self.dark[d]&self.mono[k])|self.dark[s])&~self.mono[d]&255
   elif pc in COPIES:
    src=self.w(6)
    if self.mono[src]!=m[src]:
@@ -401,12 +501,12 @@ class Preview:
   elif pc==0x9569:
    self.copy(self.w(6),self.w(4))
   elif pc in (0x9e5f,0x9e63,0x9e99,0x9eb0,0x9ebe,0x9ec2):self.copy(self.w(4),self.w(6))
-  elif pc in (0x9dfd,0x9e0c,0x9e0e):self.col[self.w(6)]=bytes(8);self.mono[self.w(6)]=0
+  elif pc in (0x9dfd,0x9e0c,0x9e0e):self.col[self.w(6)]=bytes(8);self.mono[self.w(6)]=self.dark[self.w(6)]=0
   elif pc in(0x76db,0x9d6f,0x81ee):self.copy(self.w(4),self.w(6))
   elif pc==0x8213:
    at=self.w(4);mask=r[3]
    self.col[at]=bytes(v if mask&(128>>i) else 0 for i,v in enumerate(self.col[at]))
-   self.mono[at]&=mask
+   self.mono[at]&=mask;self.dark[at]&=mask
   elif pc==0x821a:
    at=self.w(6);mask=r[3]
    self.col[at]=bytes(v if mask&(128>>i) else 255 for i,v in enumerate(self.col[at]))
@@ -416,7 +516,7 @@ class Preview:
    if d<0xd168:self.col[d]=bytes(a^b for a,b in zip(self.col[d],self.col[s]))   # not the mask's half
    self.mono[d]^=self.mono[s]
   elif pc==0xa279:
-   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=r[5]
+   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=r[5];self.dark[at]=0
    if at==0x57ff and self.wiping:self.wiping=False;self.canvas=bytearray(49152)
   elif pc in(0xaecd,0xaf09):
    width=3 if pc==0xaecd else 4
@@ -431,7 +531,12 @@ class Preview:
      for x in range(width+1):self.col[dest+y*(width+1)+x]=row[x*8:x*8+8]
      bits=('1'if half else'0')*shift+''.join(f'{self.mono[src+y*width+x]:08b}'for x in range(width))+('1'if half else'0')*(8-shift)
      for x in range(width+1):self.mono[dest+y*(width+1)+x]=int(bits[x*8:x*8+8],2)
+     bits='0'*shift+''.join(f'{self.dark[src+y*width+x]:08b}'for x in range(width))+'0'*(8-shift)
+     for x in range(width+1):self.dark[dest+y*(width+1)+x]=int(bits[x*8:x*8+8],2)
    self.count['shift']+=1
+
+FAULTS={'source':"'pixels'",'position':"'pixels'",'refresh':"'registers': [(15",'style':"'pixels'",
+        'scheme':"'scheme'",'dark_dot':'dots_without_the_right_colour'}
 
 def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
     p=load_profile()['hooks'];states={}
@@ -452,7 +557,9 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
         raise RuntimeError(('timeout',hex(m.r[24]),hex(end),m.r[12],sp))
     def event(pc,sim):
         nonlocal a,b,pixels,checks,last_player_line,oracle,back_edge
-        if oracle is None:oracle=Preview(sim,patch.colours)
+        if oracle is None:
+            oracle=Preview(sim,patch.colours,patch.dark);strange=oracle.adopt()
+            if strange:raise AssertionError(dict(start='state of the drawings not understood',where=strange[:6]))
         oracle.sim=sim;oracle.mem=sim.memory
         if pc==0xa27e:back_edge=not sim.registers[1]&0x40;return
         entry=not(pc==0xa279 and back_edge)
@@ -468,7 +575,11 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                 a=Machine(oracle,False,0,regs);a.nextreg(0x52,10)
                 b=Machine(oracle,True,0,regs)
                 for n,v in [(7,0)]+[(0x50+i,v)for i,v in enumerate(MAP)]:b.nextreg(n,v)
-                colour=patch.colours
+                if broken=='dark_dot':  # one dark dot of the menu's Heels coloured, inside its mask but not on the list
+                    at=next(a for a in range(0xcd30+30,0xcd30+72)if ~(oracle.mono[a]|oracle.mono[a+72]|oracle.dark[a])&255)
+                    bit=(~(oracle.mono[at]|oracle.mono[at+72]|oracle.dark[at])&255).bit_length()-1
+                    cell=bytearray(oracle.col[at]);cell[7-bit]=5;oracle.col[at]=bytes(cell)
+                colour=b''.join(oracle.col[0x4000:])
                 for page in range(28,76):b.pages[page]=list(colour[(page-28)*8192:(page-27)*8192])
                 for page in range(76,82):b.pages[page]=[0]*8192
                 b.pages[26][PALETTES:PALETTES+len(patch.palettes)]=list(patch.palettes)
@@ -478,6 +589,10 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                     at=SYM['display_copy'];code=bytes(b.pages[26][at:at+20]);i=code.index(bytes.fromhex('D64087'));b.pages[26][at+i+1]=63
                 if broken=='refresh':
                     code=bytes.fromhex(p['generic']);i=code.index(bytes.fromhex('3E5B28'));b.pages[24][0x1400+i+1]=90
+                if broken=='style':     # grey for what is not owned becomes another colour
+                    at=SYM['display_copy'];code=bytes(b.pages[26][at:at+256]);i=code.index(bytes.fromhex('0E0D'));b.pages[26][at+i+1]=12
+                if broken=='scheme':    # the first page's palette with one colour of its neighbour
+                    b.pages[26][PALETTES+32*10+4]^=8
                 if broken=='source':
                     code=bytes.fromhex(p['plot']);i=code.index(bytes.fromhex('2A0A37'));b.pages[24][0xd00+i+1]=0x0c
             clock=b.nr[7]
@@ -652,7 +767,82 @@ def _unit_tests(patch,states,neg=None):
         mismatch|=b.mem.mapping!=mapping or b.nr[7]!=clock or actual!=expected
         if fault:counts['negative_'+fault+(''if mismatch else'!')]+=1
         else:counts['fill'+('!'if mismatch else'')]+=1
+    # The scheme hook with every scheme the game has, at every clock: its 16 colours sent, nothing of the game changed.
+    for clock,scheme in itertools.product(range(4),range(SCHEMES)):
+        r=list(regs);r[24]=0x7404;r[12]=0xff80;r[0]=scheme
+        a=Machine(source,False,clock,r);a.nextreg(0x52,10)
+        b=Machine(source,True,clock,r)
+        for k,v in [(7,clock)]+[(0x50+i,v)for i,v in enumerate(mapping)]:b.nextreg(k,v)
+        for m in(a,b):m.palette=[]
+        blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+        b.pages[26][PALETTES:PALETTES+len(patch.palettes)]=list(patch.palettes)
+        at=syms['h_scheme'];old=list(b.mem[0x7404:0x7407]);b.mem[0x7404:0x7407]=[0xc3,at&255,at>>8]
+        for m in(a,b):m.run(0x7407,0xff80)
+        b.mem[0x7404:0x7407]=old
+        mismatch=any(a.r[i]!=b.r[i]for i in hooklib.CMP_R)or any(a.pages[i]!=b.pages[i]for i in range(16))
+        mismatch|=b.mem.mapping!=mapping or b.nr[7]!=clock
+        mismatch|=b.palette!=[(0x43,0x10),(0x40,0)]+[(0x44,v)for v in patch.palettes[32*scheme:32*scheme+32]]
+        counts['scheme'+('!'if mismatch else'')]+=1
+    # The colour set against the game's drawings, and four sets that must be refused.
+    memory=bytes(16384)+bytes(banks[5])+bytes(banks[2])+bytes(banks[0])
+    counts['colour_set'+('!'if check_colours(patch.colours,memory,patch.dark)else'')]+=1
+    first=0xcd30+34;see=next((a,b)for a in range(first,0xd000)for b in range(8)if patch.colours[(a+72-0x4000)*8+b]==255)
+    lit=next((a,b)for a in range(first,0xd000)for b in range(8)if memory[a]&128>>b)
+    black=next((a,b)for a in range(first,0xd000)for b in range(8)if not(memory[a]|memory[a+72]|patch.dark.get(a,0))&128>>b)
+    for name,(a,b),value,listed in(('dot_outside_mask',see,5,True),('dark_dot_not_listed',black,5,False),
+                                   ('lit_dot_without_colour',lit,0,False),('dot_outside_drawings',(0x6000,0),5,False)):
+        wrong=bytearray(patch.colours);wrong[(a-0x4000)*8+b]=value;dark=dict(patch.dark)
+        if listed:dark[a]=dark.get(a,0)|128>>b
+        counts['negative_'+name+(''if check_colours(bytes(wrong),memory,dark)else'!')]+=1
     return counts
+
+
+def room_schemes(memory):
+    """{room: scheme}, read from the game's two packed room lists: size, 12 bits of number, 3 of size, 3 of scheme."""
+    rooms={}
+    for at in(0x5C71,0x6B16):
+        while memory[at]:
+            bits=int.from_bytes(bytes(memory[at+1:at+4]),'big')
+            rooms[bits>>12<<4]=bits>>6&7
+            at+=memory[at]+1
+    return rooms
+
+
+def rooms_check(patch,z80,progress=None):
+    """Every room of the game drawn by the original code from a new game, the model beside it: the room's own scheme is
+    the last one set, it is one of the eight, and every dot follows the colour rule. -> (counts, problems)"""
+    from skoolkit.simulator import Simulator
+    from skoolkit.snapshot import Snapshot
+    from skoolkit.simutils import from_snapshot
+    sim=from_snapshot(Simulator,Snapshot.get(str(z80)));m=sim.memory;r=sim.registers
+    model=Preview(sim,patch.colours,patch.dark);counts=collections.Counter();bad=[]
+    events=set(BLITS)|set(COPIES)|{0x9569,0x9e5f,0x9e63,0x9e99,0x9eb0,0x9ebe,0x9ec2,0x9dfd,0x9e0c,0x9e0e,0x76db,0x9d6f,
+        0x81ee,0x8213,0x821a,0xa33f,0xa279,0xaecd,0xaf09,0x9ece,0x9ef6,0x9562,0xa0b6,0x7404,0x9509}
+    m[0x940b]=0x48                      # the snapshot stopped inside the panel's drawing
+    m[0x9675]=0xc9                      # no sound here: it only pages a bank and returns
+    def go(pc,end):
+        r[24]=pc;r[12]=0xfff4;wrong=[]
+        for n in range(4000000):
+            pc=r[24]
+            if pc==end:return wrong
+            if pc==0x93e8:wrong+=model.shown()[5]
+            elif pc in events:model.before(pc)
+            sim.opcodes[m[pc]]()
+        raise RuntimeError(f'no end at {end:04X}')
+    schemes=room_schemes(bytearray(m))
+    go(0x7051,0x7054)                   # a new game's state
+    start=([bytes(b)for b in m.banks],list(r),list(model.col),bytes(model.mono),bytes(model.dark))
+    for room,scheme in schemes.items():
+        for bank,data in zip(m.banks,start[0]):bank[:]=data
+        r[:]=start[1];model.col=list(start[2]);model.mono=bytearray(start[3]);model.dark=bytearray(start[4]);model.scheme=None
+        m[0x703b]=room&255;m[0x703c]=room>>8
+        wrong=go(0x7064,0x706b)         # enter the room, up to the main loop
+        counts['rooms']+=1;counts[f'scheme_{model.scheme}']+=1
+        if model.scheme!=scheme or not 0<=scheme<8:bad.append((hex(room),'scheme',model.scheme,'list',scheme))
+        if wrong:bad.append((hex(room),'dots',wrong[:4]))
+        if progress and counts['rooms']%100==0:progress(f"rooms {counts['rooms']}")
+    if counts['rooms']!=301:bad.append(('rooms',counts['rooms']))
+    return counts,bad
 
 
 if __name__ == '__main__':
