@@ -85,15 +85,15 @@
  "outputs": {
   "plain": {
    "file": "shadow_warriors.nex",
-   "md5": "ce04c0df0fce077d3500c603e96019ec"
+   "md5": "3f034d98533ed642896f0a6e3a940669"
   },
   "sprites": {
    "file": "shadow_warriors_sprites.nex",
-   "md5": "7b191f62ea0f2acc71b20da8ac4ad519"
+   "md5": "ebc75231b545efd0055c58599f4b0381"
   },
   "nooutline": {
    "file": "shadow_warriors_nooutline.nex",
-   "md5": "3948cabbc6fe5d46cd7343ca4b444b8a"
+   "md5": "ebf77d9c10266e992cffe0bc7fcbca23"
   }
  },
  "repro": [],
