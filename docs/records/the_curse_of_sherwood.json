@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "the_curse_of_sherwood_sprites.nex",
-   "md5": "0a95028e86611ec0b0da4fda427d3fea"
+   "md5": "d9a03727a23a4114610372f2c1998914"
   },
   "nooutline": {
    "file": "the_curse_of_sherwood_nooutline.nex",
-   "md5": "d10e37b07e37b6a37c070c24a422f6a7"
+   "md5": "d669fd021577c61a312a7534c390c025"
   }
  },
  "repro": [],
@@ -101,8 +101,8 @@
  "built_from": {
   "sources": "9264db0a19d45dee",
   "outputs": {
-   "sprites": "0a95028e86611ec0b0da4fda427d3fea",
-   "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
+   "sprites": "d9a03727a23a4114610372f2c1998914",
+   "nooutline": "d669fd021577c61a312a7534c390c025"
   }
  },
  "verified": {
@@ -306,10 +306,16 @@
   }
  },
  "speed": {
-  "build": "0a95028e86611ec0b0da4fda427d3fea",
+  "build": "d9a03727a23a4114610372f2c1998914",
   "pace": 0.9955,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
+ },
+ "carried": {
+  "build": "d9a03727a23a4114610372f2c1998914",
+  "pictures": 0,
+  "copies": 1198,
+  "notice": "Pictures: made from your own copy of the game when it starts. Carries 1198 bytes made from the game."
  },
  "mark": {
   "mark": "beta",
@@ -327,7 +333,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "0a95028e86611ec0b0da4fda427d3fea",
+   "build": "d9a03727a23a4114610372f2c1998914",
    "date": "2026-12-29",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -365,18 +371,18 @@
    {
     "version": "1.1",
     "date": "2026-12-29",
-    "build": "0a95028e86611ec0b0da4fda427d3fea",
+    "build": "d9a03727a23a4114610372f2c1998914",
     "note": "the sprite pictures are made at start-up from the game",
     "builds": {
-     "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
+     "nooutline": "d669fd021577c61a312a7534c390c025"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "d9a03727a23a4114610372f2c1998914",
+    "note": "Sprite pictures are made at start-up from your own copy"
    }
   ]
- },
- "carried": {
-  "build": "0a95028e86611ec0b0da4fda427d3fea",
-  "pictures": 896,
-  "copies": 1167,
-  "notice": "Pictures: made from your own copy of the game when it starts. Carries 2063 bytes made from the game."
  }
 }

@@ -110,6 +110,25 @@
    "evidence": "games/the_curse_of_sherwood.md Lessons",
    "cause": "build ran on the Next ROM or start state differs from the original machine",
    "despite": "check"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "builder",
+   "version": "1.2",
+   "what": "the sprite build still carried the doorway's picture (896 bytes by derived): the start-up finder had not solved it",
+   "cause": "the start-up pictures were added by a finder that keeps a picture it cannot solve in the file; the doorway is one picture of three separate pieces with an empty middle, with no other picture of its kind to give the finder a rule",
+   "why_missed": "the build only names a picture it cannot solve; no check failed on pictures over 0",
+   "class": "PICTURE-CARRIED",
+   "evidence": "1.1 sprite build: derived says pictures 256 + 640; recipe line NOT SOLVED door:0, 31 of 651 dots; 1.2: pictures 0",
+   "repair": "1.2: the doorway is made at start-up by steps written by hand (nexclash/the_curse_of_sherwood.py, _door); the install compares every byte",
+   "new_class": {
+    "means": "a released build holds pictures made from the game although it makes its pictures at start-up"
+   },
+   "why_not_caught": {
+    "released": "the build printed NOT SOLVED, carried as before, and the version was released all the same: nothing stopped a version with pictures over 0"
+   }
   }
  ]
 }
