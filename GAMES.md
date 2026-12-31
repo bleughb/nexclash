@@ -226,6 +226,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Pippo (1986)(Mastertronic) | not yet | Beta | Dec 2026 |
 | Platoon (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Platoon%20%281988%29%28Ocean%29%5B128K%5D/Platoon%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Pogo (1984)(Ocean Software) | not yet | Bronze | Dec 2026 |
+| Power Drift (128K) | not yet | Beta | Dec 2026 |
 | Preliminary Monty (2009)(Andrew Zhiglov)(128K) | not yet | Bronze | Dec 2026 |
 | Pssst (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D.nxc) | Silver | Nov 2026 |
 | Pyjamarama (1984)(Mikro-Gen) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pyjamarama%20%281984%29%28Mikro-Gen%29/Pyjamarama%20%281984%29%28Mikro-Gen%29.nxc) | Beta | Nov 2026 |
