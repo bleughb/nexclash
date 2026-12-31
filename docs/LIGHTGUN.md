@@ -35,8 +35,11 @@ No beam is timed. A program uses a gun in one of these ways, and the line says w
 - `row`, `col`: it lights a strip and counts until the beam reaches the gun. The answer is light once the count has passed the sight.
 - `count`: the same, with the count kept in memory. The sight's line is written there.
 - `pen`: as `row`, and only while the very pixel under the sight is lit.
+- `beam`: it counts from the frame interrupt until the pen sees light. The answer is light at the count at which the beam meets the sight.
+- `px`, `py`: the pen's own interface gives finished positions. The answer is the sight's, and the button is the pen's tip. These programs keep
+  interrupts off and ask many times a frame, so `px` also moves the sight, once each time the screen's line counter starts again.
 
-`key` makes the button press ENTER or SPACE too, for the pens ("point the pen, press a key").
+`key` makes the button press ENTER, SPACE or 1 too, for the pens ("point the pen, press a key").
 
 The hooks and their values are in the build's own copy of the ROM, so no memory of the game is used. The sight
 is one hardware sprite.
@@ -86,6 +89,9 @@ What cost time:
 | Shooting Gallery | `gun stack; trigger DCAC,E2C2,E323; count DFC7 EDA4 6` | shots count; the moving ball was not hit yet |
 | Grouse Shoot | `gun stack; trigger DC4A,E255,E487,E614; count DEED EDA4 C` | the menu chosen by shooting |
 
+Other names: Super Car Trans Am is American Turbo King, Glorious 12th is Grouse Shoot. All six games of the Magnum's own pack are here, and five
+of the Defender's six.
+
 ## Pens
 
 | Program | Line | Seen in an emulator |
@@ -98,9 +104,17 @@ What cost time:
 | DK'Tronics Light Pen | `gun pen-ear; pen 7698 L up 0; key enter` | the cross follows |
 | DK'Tronics Light Pen MK2/3 | `gun pen-ear; pen FA57 L up 0; key enter` | commands chosen |
 | Tenkolek Light Pen | `gun pen-ear3; pen F8B6 L up 0; key enter` | colours chosen |
-| CAD-Master (Trojan pen) | `gun pen-key; pen A333 E up 0; key space` | lines drawn between clicks |
+| CAD-Master (+2 and +3 version, joystick port) | `gun pen-key; pen A333 E up 0; key space` | lines drawn between clicks |
+| CAD-Master (48K version, EAR socket) | `gun pen-ear; trigger A31E; pen A325 C up 0; key space` | lines drawn between clicks |
+| Trojan Light Pen | `gun pen-ear; trigger D172,E819; lit D190; beam E823; key 1` | both calibrations, the menu, D (draw) chosen, a mark at the sight |
+| Spectrum Doodler | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | dots at the sight, the line and colour menus opened |
+| Light Pen Turbo | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | a line drawn, the tool menu opened, the screen cleared |
 
-Drawing programs, pointed one character row and pixel at a time by the program's own search, so they stay as slow as they were.
+Trojan: take the snapshot at its white square, or its rows are wrong. At the black line, point just under it: the pen must see light. Its
+instructions tell owners to copy its 200 bytes at 59400 into programs of their own; a program that has them needs the same `trigger` (+17)
+and `beam` (+27) reads.
+
+Most search the screen for the pen themselves, a row and a pixel at a time, and stay as slow as they were.
 
 ## Not done
 
@@ -108,6 +122,6 @@ Drawing programs, pointed one character row and pixel at a time by the program's
 |---|---|
 | Shooting Range | 128K only |
 | Bestial Warrior | the read that sees the light was not found |
-| Spectrum Doodler, Light Pen Turbo | their own interface gives finished positions: another kind of hook |
-| Trojan Light Pen | compiled BASIC with its own signal through the EAR socket |
+| Advanced Pinball Simulator | sold with the Defender gun; the six snapshots looked at read keys and a joystick, no gun |
+| Make My Day, Industria 14 | on lists of gun games; the games database has both as never released |
 | Gunfighter, Sootland, Phaser, Apple Jam | listed with a gun or pen somewhere, no gun code found or not looked at |

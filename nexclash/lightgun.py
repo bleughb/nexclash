@@ -19,7 +19,11 @@ No beam is timed, so the answers do not depend on the machine's speed. The notes
   col     the same across: ... /8 or /32: in steps of that many pixels
   pen     as `row`, and only while the very pixel under the sight is bright: the pens' search across lights a part of a strip at a time
   count   ADDR WORD N: `lit`, for a game that counts in memory how long the gun took: WORD becomes 3 x the sight's character row + N
-  key     enter or space: the button presses it as well, for a program that reads its keys with the ROM (point the pen and press a key)
+  px, py  ADDR WORD N: a pen whose interface gives finished positions (gun pen-place): the port's answer so that 2 x (it - N), less the byte at
+          WORD (the program's own adjustment), is the sight; the button is bit 7 of py. ADDR may be a LD A,n just before the read
+  key     enter, space or 1: the button presses it as well, for a program that reads its keys with the ROM (point the pen and press a key)
+  beam    a read in a loop that counts in BC from the frame interrupt, once in 56 T, until light comes: light at the time the beam meets the
+          sight (256 for the first line and 4 a line), if the pixel there is bright
   fine    a LD A,R that adds a random miss across: with an aim on it reads the sight's x / 8 instead
   tick    where the frame interrupt's routine starts, when it is not found from the snapshot (several with commas)
           A game that plays with interrupts off has none: name a few places in its main loop instead (not a call with its data after it)
@@ -56,11 +60,12 @@ GUNS = {
     'pen-ear': (0xFF, None, 0, 6, 0),
     'pen-ear3': (0xBF, None, 0, 6, 1),
     'pen-key': (0xFF, None, 0, 1, 0),
+    'pen-place': (0x00, None, 0, 7, 1),
 }
-KINDS = ('trigger', 'lit', 'row', 'col', 'pen', 'fine')            # `count` has a form of its own
+KINDS = ('trigger', 'lit', 'row', 'col', 'pen', 'beam', 'fine')            # `count`, `px` and `py` have a form of their own
 
 
-KEYS = {'enter': 0xBF, 'space': 0x7F}                       # the key's half row, its bit 0
+KEYS = {'enter': 0xBF, 'space': 0x7F, '1': 0xF7}                       # the key's half row, its bit 0
 KEY_SCAN = 0x0296                                           # the ROM's KEY-SCAN: IN A,(C) | CPL
 
 
@@ -89,15 +94,15 @@ def parse(text):
             pokes += mouse._pokes(rest.lower())
         elif k in ('tick', 'via') and m and not m[2]:
             (ticks if k == 'tick' else vias).extend(int(a, 16) for a in m[1].split(','))
-        elif k == 'count' and re.match(r'[0-9A-Fa-f]{4} [0-9A-Fa-f]{4} [0-9A-Fa-f]{1,2}$', rest):
+        elif k in ('count', 'px', 'py') and re.match(r'[0-9A-Fa-f]{4} [0-9A-Fa-f]{4} [0-9A-Fa-f]{1,2}$', rest):
             a, word, n = (int(x, 16) for x in rest.split())
-            sites.append(Site('count', a, word, True, n))
+            sites.append(Site(k, a, word, True, n))
         elif k in KINDS and m and bool(m[2]) == (k in ('row', 'col', 'pen')):
             for a in m[1].split(','):
                 sites.append(Site(k, int(a, 16), m[2], m[3] == 'up', int(m[4] or '0', 16), int(m[5] or 1)))
         else:
             raise ValueError('light gun %r: not a part (docs/LIGHTGUN.md)' % p)
-    if gun is None or not any(s.kind == 'trigger' for s in sites) and GUNS[gun][1] is not None or not any(s.kind in ('lit', 'row', 'count', 'pen') for s in sites):
+    if gun is None or not any(s.kind == 'trigger' for s in sites) and GUNS[gun][1] is not None or not any(s.kind in ('lit', 'row', 'count', 'pen', 'beam', 'px') for s in sites):
         raise ValueError('light gun: gun, a trigger and a light read are needed')
     at = [s.at for s in sites]
     if len(set(at)) != len(at) or min(at) < 0x4000:
@@ -125,8 +130,8 @@ def _asm(org, text):
             if name:
                 labels[name] = here
                 continue
-            if op.startswith('db '):
-                out += bytes.fromhex(op[3:])
+            if op.startswith('db ') or op == 'db':
+                out += bytes.fromhex(op[2:])
                 continue
             m = re.match(r'nextreg \$(\w\w),(A|\$(\w\w))$', op)
             if m:
@@ -216,7 +221,18 @@ pixel:  PUSH HL | PUSH DE | LD DE,(aim_x) | db ED 94
         AND (HL) | LD E,A | LD A,H | RRCA | RRCA | RRCA | AND 3 | OR $58 | LD H,A | LD D,(HL)
         LD A,E | OR A | LD A,D | JR NZ,ink
         RRCA | RRCA | RRCA                                         ; the paper's colour
-ink:    AND 4 | JR shut
+ink:    AND 4 | POP DE | POP HL | RET
+"""
+
+
+PACED = """
+paced:  PUSH AF | PUSH BC | PUSH DE                                ; a program that keeps interrupts off: the frame's work when the beam is back at the top
+        LD A,$1E | CALL line | LD D,A | LD A,$1F | CALL line | LD E,A
+        LD A,$1E | CALL line | CP D | JR NZ,early                  ; the line's high bit turned between the two reads
+        RRA | LD A,E | RRA | LD HL,line_was | CP (HL) | LD (HL),A | CALL C,frame
+early:  POP DE | POP BC | POP AF | RET
+line:   LD BC,$243B | OUT (C),A | INC B | IN A,(C) | RET
+line_was: db 00
 """
 
 
@@ -228,6 +244,9 @@ def _light(s):
         return 'CALL lit'
     if s.kind == 'count':
         return 'CALL lit | JR Z,miss_{0} | LD A,(aim_y) | RRCA | RRCA | RRCA | AND $1F | LD D,A | ADD A,A | ADD A,D | ADD A,%d | LD ($%04X),A | OR A\nmiss_{0}:' % (s.n, s.reg)
+    if s.kind == 'beam':                                            # BC >= 256 + 4 x the sight's line
+        return ('CALL pixel | JR Z,past_{0} | LD A,(aim_y) | RLCA | RLCA | AND 3 | INC A | LD D,A | LD A,B | CP D | JR C,dark_{0} | JR NZ,seen_{0}\n'
+                'LD A,(aim_y) | ADD A,A | ADD A,A | LD D,A | LD A,C | CP D | JR C,dark_{0}\nseen_{0}: XOR A | INC A | JR past_{0}\ndark_{0}: XOR A\npast_{0}:')
     get = 'LD A,%s | SUB $%02X' % (s.reg, s.n) if s.up else 'LD A,$%02X | SUB %s' % (s.n, s.reg)
     if s.kind == 'pen':
         return 'CALL pixel | JR Z,past_{0} | ' + _light(Site('row', s.at, s.reg, s.up, s.n))
@@ -242,11 +261,17 @@ def _read(n, s, gun, port, moved):
     leaves it, but A (and F, which the moved ones or the game's next test set)."""
     if s.kind == 'fine':
         return 'LD A,(on) | OR A | LD A,R | JR Z,rest_%d | LD A,(aim_x) | RRCA | RRCA | RRCA | AND $1F\nrest_%d: db %s\nRET' % (n, n, moved.hex())
+    if s.kind in ('px', 'py'):
+        text = ('PUSH HL | CALL paced | POP HL | ' if s.kind == 'px' else '') + 'PUSH AF | LD A,(on) | OR A | JR NZ,gun_{0} | POP AF\ndb %s\nJR rest_{0}\ngun_{0}: POP AF | PUSH DE | LD A,(aim_%s) | LD E,A | LD A,($%04X) | ADD A,E | RRA | ADD A,%d' % (
+            port.hex(), s.kind[1], s.reg, s.n)
+        if s.kind == 'py':
+            text += ' | AND $7F | LD E,A | LD A,(fire) | OR A | LD A,E | JR Z,up_{0} | OR $80\nup_{0}:'
+        return (text + '\nPOP DE\nrest_{0}: db ' + moved.hex() + '\nRET').replace('{0}', str(n))
     idle, tb, tv, lb, lv = GUNS[gun]
-    lines = ['PUSH AF | LD A,(on) | OR A | JR NZ,gun_{0} | POP AF', 'db ' + port.hex(), 'JR rest_{0}', 'gun_{0}:%s PUSH DE' % (' POP AF |' if port != b'\xED\x40' else '')]
-    into = 'B' if port == b'\xED\x40' else 'A'
+    into = {b'\xED\x40': 'B', b'\xED\x68': 'L'}.get(port, 'A')      # the register the read fills
+    lines = ['PUSH AF | LD A,(on) | OR A | JR NZ,gun_{0} | POP AF', 'db ' + port.hex(), 'JR rest_{0}', 'gun_{0}:%s PUSH DE' % (' POP AF |' if into == 'A' else '')]
     if idle is None:
-        lines += ['db ' + port.hex(), 'LD E,A']
+        lines += ['db ' + port.hex(), 'LD E,' + into]
     else:
         lines += ['LD E,$%02X' % (idle if tb is None else idle & ~(1 << tb | 1 << lb) & 255 | (1 - tv) << tb | (1 - lv) << lb)]
     if s.kind in ('row', 'col', 'pen') and s.reg in 'DE':          # the counter is one of the two saved: take it from the stack
@@ -255,7 +280,7 @@ def _read(n, s, gun, port, moved):
     lines += [_light(s), 'JR Z,no_{0} | %s %d,E' % ('SET' if lv else 'RES', lb), 'no_{0}:']
     if tb is not None:
         lines += ['LD A,(fire) | OR A | JR Z,up_{0} | %s %d,E' % ('SET' if tv else 'RES', tb)]
-    lines += ['up_{0}: LD A,E | POP DE' if into == 'A' else 'LD B,E | POP DE | POP AF', 'rest_{0}: db ' + moved.hex(), 'RET']
+    lines += ['up_{0}: LD A,E | POP DE' if into == 'A' else 'LD %s,E | POP DE | POP AF' % into, 'rest_{0}: db ' + moved.hex(), 'RET']
     return '\n'.join(lines).replace('{0}', str(n))
 
 
@@ -332,6 +357,11 @@ def _handlers_or_none(snap, mem):
         return []
 
 
+def _lead(mem, s):
+    """The bytes of a read: 2, or 4 with the LD A,n in front that `px` and `py` may start at."""
+    return 4 if s.kind in ('px', 'py') and mem[s.at] == 0x3E and mem[s.at + 2] == 0xDB else 2
+
+
 def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
     """-> (the hooks' bytes for ORG (org: elsewhere, for the check), [(address, bytes)] for the game's memory, the ROM's new bytes at 0038 or None)."""
     edits, same = [], {}
@@ -339,16 +369,19 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
     back = 'begin: JR put_back\nJR frame_in\nput_back: PUSH AF | PUSH BC | PUSH DE | PUSH HL | LD HL,begin | INC HL | LD (HL),0 | LD HL,old | LD DE,%d | LD BC,%d | LDIR' % (SCREEN, TAIL)
     back += ' | POP HL | POP DE | POP BC | POP AF | JR frame_in\nold: db ' + old.hex() + '\nframe_in:'
     text = [FRAME.replace('frame:', 'frame:\n' + back + '\n') if old else FRAME]
-    ticks = opt.ticks or ([] if opt.vias else _handlers(snap, mem))
+    placed = any(s.kind == 'px' for s in opt.sites)                 # it keeps the time itself
+    ticks = opt.ticks or ([] if opt.vias or placed else _handlers(snap, mem))
     for n, s in enumerate(opt.sites):
         b = bytes(mem[s.at:s.at + 2])
-        if not (b == b'\xED\x5F' if s.kind == 'fine' else b[0] == 0xDB or b in (b'\xED\x78', b'\xED\x40')):
+        if not (b == b'\xED\x5F' if s.kind == 'fine' else b[0] == 0xDB or _lead(mem, s) == 4 or b in (b'\xED\x78', b'\xED\x40', b'\xED\x68')):
             raise ValueError('%04X: no such read there' % s.at)
-        orig, _ = mouse._span(mem, s.at, first=2)
+        lead = _lead(mem, s)
+        b = bytes(mem[s.at:s.at + lead])
+        orig, _ = mouse._span(mem, s.at, first=lead)
         key = (s.kind, s.reg, s.up, s.n, s.step, orig)               # an unrolled loop's reads share one hook
         if key not in same:
             same[key] = 'site_%d' % n
-            text += ['site_%d:' % n, _read(n, s, opt.gun, b, orig[2:])]
+            text += ['site_%d:' % n, _read(n, s, opt.gun, b, orig[lead:])]
         edits.append((s.at, same[key], len(orig), 0xCD))
     rom = None
     for n, a in enumerate(ticks):
@@ -369,8 +402,10 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
         edits += [(a, 'via_%d' % n, 2, None) for a in words]
     head = 'm_on: db %02X\nm_scale: db %02X\nj_on: db %02X\nj_max: db %02X\non: db 00\nfire: db 00\naim_x: db 80\naim_y: db 60\nlast_x: db 00\nlast_y: db 00\nseen: db 00\nhold: db 00\n' % (
         on[0], MOUSE_SPEED[aim[0]], on[1], JOY_SPEED[aim[1]])
-    if any(s.kind == 'pen' for s in opt.sites):
+    if any(s.kind in ('pen', 'beam') for s in opt.sites):
         text.append(PIXEL)
+    if placed:
+        text.append(PACED)
     if opt.key:
         text.append('key: IN A,(C) | CPL | PUSH HL | LD L,A | LD A,B | CP $%02X | JR NZ,key_up | LD A,(on) | OR A | JR Z,key_up | LD A,(fire) | OR A | JR Z,key_up\n'
                     'SET 0,L\nkey_up: LD A,L | POP HL | RET' % KEYS[opt.key])
@@ -444,11 +479,13 @@ class _Port(object):
         self.value, self.reads = value, []
 
     def read_port(self, regs, port):
-        self.reads.append(port)
+        if port != 0x253B:                                          # a Next register: a hook's own business
+            self.reads.append(port)
         return self.value
 
     def write_port(self, regs, port, value, *x):
-        raise ValueError('a hook writes port %04X' % port)
+        if port != 0x243B:                                          # only the choice of a Next register to read
+            raise ValueError('a hook writes port %04X' % port)
 
 
 _SIM = []
@@ -502,7 +539,7 @@ def prove(z80, text):
     for s in opt.sites:
         if s.kind == 'fine':
             continue                                                # it reads the refresh counter: never the same twice
-        orig = mouse._span(plain, s.at, first=2)[0]
+        orig = mouse._span(plain, s.at, first=_lead(plain, s))[0]
         for value in (0x00, 0xFF, 0x10, 0xEF, 0x24, 0xBF):
             for regs in VALUES:
                 regs = dict(regs, SP=0x5BF0)
@@ -714,6 +751,43 @@ def selfcheck(off=True):
             want(got(ask(0x8030, de=d_ << 8)[0])[1] == light, '%s: col at %d' % (gun, d_))
         v, m = ask(0x8040)
         want(got(v)[1] and m[0x9000] == 3 * (100 >> 3) + 6 and not ask(0x8040, attr=0)[1][0x9000], '%s: the count' % gun)
+    snap = _Snap({0x8000: bytes.fromhex('DBFECB47C9'), 0x8010: bytes.fromhex('ED682600C9')})      # a count in BC; IN L,(C) | LD H,0
+    patch = GunPatch(parse('gun pen-ear; beam 8000; lit 8010'))
+    patch.apply(snap)
+    mem = joy.snap_view(snap)
+    mem[:0x4000] = list(patch.altrom_low[1] + patch.page)
+    for y in (0, 63, 64, 100, 191):
+        for more, pixel in ((-1, 0x10), (0, 0x10), (300, 0x10), (0, 0)):
+            m, count = list(mem), 256 + 4 * y + more
+            m[patch.at['on']], m[patch.at['aim_x']], m[patch.at['aim_y']] = 1, 83, y
+            m[0x4000 + (y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32 + 10], m[0x5800 + (y >> 3) * 32 + 10] = pixel, 7
+            r, _ = _go(m, 0x8000, 0x8004, {}, dict(regs, BC=count))
+            want((not r[0] & 0x40) == (more >= 0 and pixel > 0) and r[2] << 8 | r[3] == count, 'beam: line %d, count %d, pixel %02X' % (y, count, pixel))
+            r, _ = _go(m, 0x8010, 0x8014, {}, dict(regs, BC=0x00FE))
+            want(r[7] == (0xBF if pixel else 0xFF) and r[6] == 0 and r[2] << 8 | r[3] == 0xFE, 'IN L,(C): the answer in L')
+    pens = {0x8000: bytes.fromhex('3E00DBBFC9'), 0x8010: bytes.fromhex('3E00DB7FC9'), 0x9000: b'\x47\x3B'}
+    text = 'gun pen-place; px 8000 9000 1E; py 8010 9001 0'
+    prove(_Snap(pens), text)
+    snap = _Snap(pens)
+    patch = GunPatch(parse(text))
+    patch.apply(snap)
+    mem = joy.snap_view(snap)
+    mem[:0x4000] = list(patch.altrom_low[1] + patch.page)
+    for x, y, fire in ((0, 0, 0), (255, 191, 8), (100, 77, 0), (31, 150, 1)):
+        m = list(mem)
+        m[patch.at['on']], m[patch.at['aim_x']], m[patch.at['aim_y']], m[patch.at['fire']] = 1, x, y, fire
+        across, down = _go(m, 0x8000, 0x8004, {}, regs)[0][0], _go(m, 0x8010, 0x8014, {}, regs)[0][0]
+        want(0 <= x - ((across - 0x1E) * 2 - 0x47) <= 1 and 0 <= y - ((down & 0x7F) * 2 - 0x3B) <= 1 and (down > 0x7F) == (fire > 0), 'px, py at %d, %d' % (x, y))
+    low = joy.snap_view(_Snap(pens))
+    code, edits, _, at = make(_Snap(pens), low, parse(text), org=0xE000)                              # the simulator writes nothing below 4000
+    low[0xE000:0xE000 + len(code)] = code
+    for a, b in edits:
+        low[a:a + len(b)] = b
+    for was, line, moved in ((0xFF, 0x10, 5), (0, 0x10, 0), (0x08, 0x10, 0), (0x09, 0x10, 5)):      # register 1F says 10, 1E bit 0 clear: 08 in halves
+        m = list(low)
+        m[at['m_on']], m[at['seen']], m[at['line_was']] = 1, 1, was
+        _go(m, 0x8000, 0x8004, {0x253B: line, 0xFBDF: 5, 0xFFDF: 0, 0xFADF: 0xFF}, regs)
+        want(m[at['aim_x']] == 0x80 + moved and m[at['line_was']] == 8, 'px: the frame once each time the beam comes round, from %02X' % was)
     # 3. the sight: mouse, joystick, click, walls
     snap, p, mem = _demo(extra='; fine 8050; tick 8070')
     fresh = _Snap({0x8000 + 16 * n: READS for n in range(5)} | {0x8050: bytes.fromhex('ED5F214000'), 0x8070: bytes.fromhex('F53E01F1C9')})
@@ -786,7 +860,7 @@ FAULTS = (('FRAME', 'XOR A | SUB D | LD D,A                                     
           ('FRAME', 'LD (HL),8', 'LD (HL),1'), ('FRAME', 'CPL | AND 2', 'CPL | AND 1'), ('FRAME', 'RES 0,D | ', ''), ('FRAME', 'JR C,top | CP E', 'CP E'),
           ('FRAME', 'JR C,put | XOR A', 'JR put'), ('FRAME', 'LD (hold),A', 'LD A,A'), ('FRAME', 'LD A,0 | RLA', 'LD A,0'),
           ('FRAME', 'BIT 2,D |', 'BIT 1,D |'), ('FRAME', 'BIT 5,D', 'BIT 4,D'), ('PIXEL', 'AND 4', 'AND 2'), ('PIXEL', 'RRCA | RRCA | RRCA                 ', 'RRCA                 '),
-          ('FRAME', 'JR Z,hide', 'NOP'))
+          ('FRAME', 'JR Z,hide', 'NOP'), ('PACED', 'CALL C,frame', 'CALL frame'), ('PACED', 'LD (HL),A | CALL', 'LD A,A | CALL'))
 
 
 def faults():
