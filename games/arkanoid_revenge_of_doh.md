@@ -116,6 +116,7 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 - [local: figures drawn after a full redraw, R as the game's clock] worked: an empty mask-and-data picture given to the plotters removes the figures and keeps time and R exact, where skipping the plotters would double the game's speed in light passes
 - [local: at a picture look; cost 1 repair; a figure hidden by ink = paper cells] failed: the original draws the bat into the score panel's black-on-black cells as it leaves by the side gate; the sprite slid over the panel. Warning sign: ink = paper cells beside moving figures. Clip the sprites there and compare what is seen, not what is written.
 - [local: window check past frame 6,000; cost 2 runs] failed: 9 "left over" faults (14454-14808) were one outline pixel holding an episode open over mid-draw samples. Print each frame's pixels before repairing.
+- [local: the originals must stay in the file and are emptied by the setup] worked: maker reads the pairs, then the setup fills mask 255 data 0.
 
 ## Friction
 - reuse: [none: nothing this stage]
@@ -137,3 +138,4 @@ Moving figures: yes (survey: likely, 85% of 326 s; bat, balls, creatures, capsul
 - 2026-12-22 stage A0 again with the person's recording (Snapshot code settled), stage A1 (design: empty picture for three plotters, sprites at each plot, half steps).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.1: pictures made at start-up from the player's copy; derived 26,820 bytes before, 330 after.
