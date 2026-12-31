@@ -35,11 +35,14 @@ No beam is timed. A program uses a gun in one of these ways, and the line says w
 - `row`, `col`: it lights a strip and counts until the beam reaches the gun. The answer is light once the count has passed the sight.
 - `count`: the same, with the count kept in memory. The sight's line is written there.
 - `pen`: as `row`, and only while the very pixel under the sight is lit.
-- `beam`: it counts from the frame interrupt until the pen sees light. The answer is light at the count at which the beam meets the sight.
+- `beam`: it counts from the frame interrupt until the pen or gun sees light. The hook sets the counter to the sight's line and answers light.
+  The line says which registers count, which way, their value at the first line and the counts in 32 lines (7168 T / the loop's T).
+- `spot`: a routine of the program's own gives the pen's place. The whole routine is answered with the sight's.
 - `px`, `py`: the pen's own interface gives finished positions. The answer is the sight's, and the button is the pen's tip. These programs keep
   interrupts off and ask many times a frame, so `px` also moves the sight, once each time the screen's line counter starts again.
 
-`key` makes the button press ENTER, SPACE or 1 too, for the pens ("point the pen, press a key").
+`key` makes the button press ENTER, SPACE or 1 too, for the pens ("point the pen, press a key"). A program that reads that key itself, without the
+ROM, needs the address of its read: `key enter D07B`.
 
 The hooks and their values are in the build's own copy of the ROM, so no memory of the game is used. The sight
 is one hardware sprite.
@@ -88,6 +91,7 @@ What cost time:
 | High Noon | `gun stack; trigger CAF8,D1C0,D87F,E07A; count CFEB EDA4 6` | 100 a hit |
 | Shooting Gallery | `gun stack; trigger DCAC,E2C2,E323; count DFC7 EDA4 6` | shots count; the moving ball was not hit yet |
 | Grouse Shoot | `gun stack; trigger DC4A,E255,E487,E614; count DEED EDA4 C` | the menu chosen by shooting |
+| Invasion Force | `gun stack; trigger 74B1,7AEA,7E15; beam 7E06 BC up A9 4B` | five shots at aliens, five hits; two beside them, none |
 
 Other names: Super Car Trans Am is American Turbo King, Glorious 12th is Grouse Shoot. All six games of the Magnum's own pack are here, and five
 of the Defender's six.
@@ -109,6 +113,13 @@ of the Defender's six.
 | Trojan Light Pen | `gun pen-ear; trigger D172,E819; lit D190; beam E823; key 1` | both calibrations, the menu, D (draw) chosen, a mark at the sight |
 | Spectrum Doodler | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | dots at the sight, the line and colour menus opened |
 | Light Pen Turbo | `gun pen-place; px 843F 684E 1E; py 8461 684F 0` | a line drawn, the tool menu opened, the screen cleared |
+| PIN Lapiz Optico | `gun pen-ear3; beam DB0D HL down 184 40; key enter D07B; tick 0038,DF24` | dots and a line drawn at the sight |
+| Investronica Lapiz Optico | `gun pen-spot; trigger D766,A59C,A5A4; spot A580 up` | the menus, dots at the sight |
+| Pioro (Polish) | as Trojan: only the messages differ | as Trojan |
+| Datel Lightwriter | `gun pen; pen F649 L up 0; key enter` | the cross follows |
+| 3-D Graphics (option 1, pen) | `gun pen-ear; pen FA57 L up 0; key enter` | three corners placed at the sight, joined by lines |
+
+3-D Graphics: take the snapshot after the number of corners is typed. PIN: a white screen first (CAPS SHIFT and 7, 0, CAPS SHIFT and C).
 
 Trojan: take the snapshot at its white square, or its rows are wrong. At the black line, point just under it: the pen must see light. Its
 instructions tell owners to copy its 200 bytes at 59400 into programs of their own; a program that has them needs the same `trigger` (+17)
@@ -121,7 +132,9 @@ Most search the screen for the pen themselves, a row and a pixel at a time, and 
 | Title | Why |
 |---|---|
 | Shooting Range | 128K only |
-| Bestial Warrior | the read that sees the light was not found |
+| Bestial Warrior | it reads the gun's port for buttons only (bits 0, 3 and 4) and never asks for light: nothing to aim |
+| Gun Test (on Utils 2) | trigger and line answered right (`gun aux; trigger B502; row B4AB E up 2; lit B4D3`), but a shot plays a sound with a 128K command |
 | Advanced Pinball Simulator | sold with the Defender gun; the six snapshots looked at read keys and a joystick, no gun |
-| Make My Day, Industria 14 | on lists of gun games; the games database has both as never released |
-| Gunfighter, Sootland, Phaser, Apple Jam | listed with a gun or pen somewhere, no gun code found or not looked at |
+| Make My Day, Industria 14, Hunting Mix, Acid Killer, Pim Pam Pum, Pistol Darts | on lists of gun games; the games database has them as never released |
+| Apple Jam | its tape also holds the DK'Tronics MK2/3 pen program (above); the game itself has no pen code |
+| Gunfighter, Sootland, Phaser | listed with a gun or pen somewhere, no gun code found or not looked at |
