@@ -1,13 +1,13 @@
 # Chase H.Q. (Ocean, 1989, 128K)
 
 ## Next session
-Stage: 3 (2.0, painted: built and checked in the emulator), then 4 (hardware). Hardware: nothing of 2.0 has run on a Next; the published 1.8 has ("Hardware checklist").
-2.0: `nexclash/chase_hq_painted.py` makes the base build and one build for each of the five lines; the picture pack comes from the paintings, the tunes' file and the phrases ("Inputs"). None of them is in this repository, so no MD5 of a painted build is
-pinned here; the package's are in "Results of 2.0". Enhanced colours stay 1.8's two sets, built by `nexclash/chase_hq.py`.
+Stage: 3 (2.1, painted: built and checked in the emulator), then 4 (hardware). Hardware: the published 1.8 and the test copy 2.0 have run on a Next; 2.1 has not ("Hardware checklist"). The owner on 2.0: looks good, not smooth enough, Enhanced speed not noticed.
+2.1: `nexclash/chase_hq_painted.py` makes the base build and one build for each of the five lines; the picture pack comes from the paintings, the tunes' file and the phrases ("Inputs"). None of them is in this repository, so no MD5 of a painted build is
+pinned here; the package's are in "Results of 2.1". Enhanced colours of 1.8 (`nexclash/chase_hq.py`) are not in 2.1 any more.
 1.x builds: `nexclash.py auto` writes `chase_hq.nex` (default), `chase_hq_speed.nex` (Enhanced [Speed]) and `chase_hq_orig_pace.nex` (Enhanced [Orig. pace]), each equal to `nxc.py PATCH GAME --bare [--colours NAME]` of the 1.3 review patch byte for byte,
 and boot-checks each. Beside the snapshot (Chase H.Q. (1989)(Ocean)(128K).z80, MD5 cedb31d5860815ef7e871ee249744de5), staged by the record, never in this repo: `chase_hq_loading.scr` (MD5 aed0ca7e) and `chase_hq_art.bin` (MD5 83797b5c; "Inputs"). Without them it builds nothing and says so.
-Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stamp: checked). 2.0's own: `python -m nexclash.chase_hq_checks` (keys, pad, ROM bytes, 14 planted faults); the run over the whole recording was made with an emulator beside the original ("Results of 2.0"), not with the toolkit's simulator.
-Pending: the points of the hardware checklist one by one; an RZX verifier in the engine; compiling the art pages from an in-repo colour map.
+Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stamp: checked). 2.1's own: `python -m nexclash.chase_hq_checks` (keys, pad, ROM bytes, 15 planted faults); the run over the whole recording was made with an emulator beside the original, not with the toolkit's simulator.
+Open: 48 or 25 views a second (`EVERY`, asm/chase_hq_work.asm), the owner's eye on the Next decides; the hardware checklist; an RZX verifier in the engine; compiling the art pages from an in-repo colour map.
 
 ## New features
 - New feature: Faster road and scenery, original pace as an option
@@ -31,29 +31,34 @@ Pending: the points of the hardware checklist one by one; an RZX verifier in the
 - Banks: alt ROM sources at 45/44 (z80tonex ROM48_BANK / ROM128_0_BANK for this build only), so the default lists banks 0-45 and fits a 1MB Next; the colour sets list 0-109 (header byte 8 = 1792K, a 2MB Next), leaving 110-111 for the menu .nex.
 - DMA: Enhanced fills and copies use the zxnDMA from one template (E_DMA, both sources), interrupts already off in play; no core 3.03.00 DDMA or blitter path was evaluated for this engine (the pilot predates that rule); the default (Speed) uses no DMA.
 
-## Version 2.0: painted (asm/chase_hq_painted.asm and what it includes, nexclash/chase_hq_painted.py)
-The base build is the plain game: every line of the menu off, the start-up hands over the snapshot's memory, registers and speed; a pad is all that is added. Enhanced colours are 1.8's two sets, built
-by the engine above (chase_hq_painted.colours adds the pad). Beside them five lines: Painted scenery, Enhanced movement (needs the first), Atari ST music, Enhanced speed, Arcade speech.
+## Version 2.1: painted (asm/chase_hq_painted.asm and what it includes, nexclash/chase_hq_painted.py)
+The base build is the plain game: every line of the menu off, the start-up hands over the snapshot's memory, registers and speed; a pad is all that is added. Five
+lines beside it: Painted scenery, Enhanced movement (needs the first), Atari ST music, Enhanced speed, Arcade speech.
+- Start: the pack is read in two parts. The first has what the title needs, and the painted title is up a second after the game's start; a bar grows on it while the rest is read. ENTER or the pad's button meanwhile is kept for the
+  title. The loader shows the game's screen before the game runs, so its colours are black in the build with the first line and are put back by the start (asm/chase_hq_start.asm, `dark`).
 - Doors: the main loop at 8444 has a CALL for each part of an update; with a line on, those CALLs go to 30-byte doors in the hook page (alternate ROM, 0x2000; asm/chase_hq_hook.asm), which hand over to
   the code of asm/chase_hq_run.asm. The game's own drawing still runs into its back buffer, at 28 MHz: its memory is the original's after every update, so nothing it reads can differ.
 - The picture is Layer 2, 320 x 256, written once: panel, sky, and the road seen straight on in 114 widths, a line each. The Copper chooses for each line of the view the row, the scroll and the band's
   colours. The tunnel's mouth is a second picture. Everything that stands on the road is sprites: the nearest first, so that sprite 0 is on top and where there are more than 128 it is the farthest that go.
 - State: at 849B a door reads what the game has just worked out (position, place, bends, hills, cars, posts) into S1 (asm/chase_hq_state.asm). A view lies a part of the way from the last state to this one
   (asm/chase_hq_view.asm); with Enhanced movement off there is one view an update, at its end.
+- Rest: a view must not take back what the last one did. Row, edge and size are reckoned in fractions and rounded once, at the end (asm/chase_hq_view.asm); a thing stands on the row that its size is right for, so that place and size step
+  together; at the road's far end road and ground have one colour each (`far`, nexclash/chase_hq_art.py), for bands of a line or two there only blink. Things grow in steps of 7 %; finer ones were not worth 27 pages: what is left is spread over all sizes.
+- Enhanced speed: an update takes 5/6 of the original's time and never more than 86 ms. 86 ms alone, as in 1.8, was a tenth at the start of stage 1, where the original needs 95, and up to two fifths later.
 - Pace: each door knows how long the original takes for its part (`parts`, asm/chase_hq_run.asm: a constant and a share of what is drawn, from the original's own T states). The game's code runs at 28 MHz and the next
   update waits until the original would have begun it. The clock is a CTC channel, one tick 228 T, 307 lines are 1/50 s.
 - Depth: the row a thing stands on decides, and in a row the part of the way: posts of a row stand behind every car nearer than it. The player's car is always the nearest.
 - Tunnels: the mouth and the end cut what is beyond them (clip window for Layer 2, tiles for the sprites). With no end in view the game cuts the road where one of its edges turns back, rows 4 to 8, or at row 9 (C0E1); so does
   `bend` in asm/chase_hq_road.asm.
 - The game reads the ROM as data in one place only, 0x0000 to 0x0020: `LD A,(DE) / AND (HL) / INC L / OR (HL) / LD (DE),A` at C65C, C6A5, CA85, CAC8, CAE7 and CB29 while the road is clipped. What is read goes back to
-  the ROM and nothing comes of it. The build still leaves Sinclair's bytes there in both copies; own code lies at 0EAC-0F09 (the ROM 0 copy), 1000-106F (the colour builds), 2000-2B0D.
+  the ROM and nothing comes of it. The build still leaves Sinclair's bytes there in both copies; own code lies at 0EAC-0F09 (the ROM 0 copy) and 2000-2C76.
 - In play the game has ROM 0 selected, not the 48K ROM: a menu in play needs its way in in that copy as well.
 - Noises: the game makes them with timed loops on the beeper, and everything stands still meanwhile. With Enhanced movement they go to the DAC by DMA while views go on (`NZ_LEVEL`, asm/chase_hq_sound.asm); with music or
   speech on too, the picture then stands as in the original. An update still ends when the original's would have.
 - Speech: phrases of 4 bits a sample in pages 172 to 219, played by the DMA; read from the card once, at the start. The game's own samples are left out while it is on.
 - Pages of memory: 16 to 223 with 2 MB (asm/chase_hq_shared.asm); bank 23 is left for the menu in play. With 1 MB the painting and the speech do nothing, the other lines work.
 - Own test means: nexclash/chase_hq_checks.py (`NEXCLASH_TMP=<folder> python -m nexclash.chase_hq_checks chase_hq.z80`): all 256 combinations of the game's keys with port 0x1F at 0x00 and 0xFF, all 254 pad values, the ROM's
-  bytes, in four builds; 14 planted faults, each found.
+  bytes, in two builds; 15 planted faults, each found.
 
 ## Inputs
 - 2.0: `NEXCLASH_PAINTINGS`, `NEXCLASH_MUSIC` and `NEXCLASH_SPEECH`: folders with the paintings, the tunes' file and the phrases. They are never in this repository; without them those lines do nothing.
@@ -145,7 +150,11 @@ Package .nxc MD5 @NXC@, .nxb MD5 0511a41413f2fbbdda178caac1601c3d, .nxcr MD5 @NX
 - [local: G_TEXT 3 copies the colours of column 1 over the view so that a text goes] failed: it was taken for full darkness, and the view was black for one update twice at every stage's end. Found by looking at single frames, not at the picture of an update.
 - [kb lesson.state-brings-its-core] process: a saved state brings the core it was made with: a check "on the older core" from states of the newer one repeats the first. The older core needs a run from its start.
 - [local: the test's own moment] process: where a check takes its picture 2 frames after the next update, the painted view may not be up yet; two rounds of wrong "differences" came of it. Follow both pictures frame by frame first, then choose the moment.
-- [local: a rule of the menu cannot name a colour set of this size] process: with Enhanced colours on, 1.8's engine runs, and the five lines below do nothing; the help line says so.
+- [kb lesson.numbers-rounded-on-the-way-tremble] failed: rows, edges and sizes were each rounded for themselves, and a thing's place moved every view while its size stood for several: tops of trees and lane lines went a dot to and fro: in 2.0 296 to 1,213 dots a view at seven places (mean 736), now 75 to 839 (429).
+  The owner saw it at once on the Next; no check had asked for it. The count of dots that change and are back one view later is a check now.
+- [local: tried, no gain] tried: rounding the road by its middle line instead of its edges: that line rests, the kerbs and the two beside it do not. A view more in the queue: no evener. Bands paler at the far end: a few dots at most.
+- [kb lesson.evenness-from-the-pictures] process: views looked uneven (1, 2, 3 frames) by the engine's own counter, read once a frame; the pictures themselves stood one frame each. The counter was read in the middle of its change.
+- [local: a number that is always set is no signal] failed: the start kept "ENTER" from the pack's reader, whose number says 1 for "let go"; bit 1 is the press. And with 1 MB, where nothing is read, the place held what lay there: it is cleared first now.
 
 ## Friction
 - reuse: [none: z80tonex, nextboot and asm2profile did the conversion, boot check and profiles unchanged]

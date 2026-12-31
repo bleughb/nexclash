@@ -1,0 +1,29 @@
+{
+ "id": "lesson.evenness-from-the-pictures",
+ "kind": "pitfall",
+ "claim": "Whether views stand equally long can only be told from the pictures: a counter that the engine changes while a tool reads it once a frame shows 1, 2 and 3 frames where every picture stands for one.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-31: the engine's own view counter, read once a frame, looked uneven at every place; 60 single frames of the same drive held 60 different pictures, each one frame long. A change made to cure the unevenness had no effect and went out again.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Take single frames and count how many each picture stands; do not cure what only the counter shows.",
+ "words": [
+  "views",
+  "even",
+  "frame pacing",
+  "counter",
+  "measurement",
+  "smooth"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B2",
+  "B3"
+ ]
+}
