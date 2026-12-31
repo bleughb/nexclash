@@ -172,6 +172,7 @@ MARGIN = 64                                         # not-address: dots left and
 WIDE = 256 + 2 * MARGIN
 _INK = bytes([48]) + bytes([49]) * 255              # not-address: '0' for nothing, '1' for a dot
 INSIDE = int.from_bytes(bytes(16) + b'\xFF' * 224 + bytes(16), 'big')               # not-address: the copier's 28 columns
+INNER = int.from_bytes(bytes(2) + b'\xFF' * 28 + bytes(2), 'big')                   # the same, a bit a dot
 
 
 def dots(v):
@@ -568,6 +569,10 @@ class Machines:
 # A play of the original, the build beside it
 # ---------------------------------------------------------------------------------------------
 
+class Done(Exception):
+    """The next part of the recording begins here"""
+
+
 class Enough(Exception):
     """So many faults are enough"""
 
@@ -585,7 +590,7 @@ class Check:
     """The hooks interface of simrun: play_rzx, free_run"""
     MACHINES = Machines
 
-    def __init__(self, patch, snap, folder=None, card=None, most=1, speed=0, begin=0):
+    def __init__(self, patch, snap, folder=None, card=None, most=1, speed=0, begin=0, end=0):
         self.patch, self.c, self.ex, self.most, self.speed = patch, collections.Counter(), [], most, speed
         ram = bytearray(bytes(SCREEN) + bytes(snap.banks[5]) + bytes(snap.banks[2]) + bytes(snap.banks[0]))
         for a, old, _new in patch.sites:            # the original's
@@ -602,7 +607,8 @@ class Check:
         self.started = self.two.start(snap)
         for q in self.started:
             self.fail('start: ' + q)
-        self.begin, self.asleep = begin, begin > 0
+        self.begin, self.end, self.asleep = begin, end, begin > 0
+        self.own_dots, self.own_colour = [0] * 4, [0] * 4
         self.rom = {}                               # the ROM's bytes that the game reads as data, and who does
 
     # the replay's side
@@ -664,6 +670,8 @@ class Check:
                 self.look(k)
         if pc not in self.watch:
             return
+        if self.end and self.frame >= self.end and pc in (ROW, SHORT):
+            raise Done
         m, R = self.m, self.R
         if self.pending is not None:
             k, self.pending = self.pending, None
@@ -789,6 +797,10 @@ class Check:
             c['dots of figures compared'] += on.bit_count()
         if not w.inked:
             return
+        for y in range(max(FIRST, w.wiped + 1), FIRST + SHOWN):
+            left = org[y] & (w.inked[0][y] | w.inked[1][y] | w.inked[2][y] | w.inked[3][y]) & INNER & ~(dots(layer[y]) if layer[y] else 0)
+            if left:
+                return self.fail('a figure\'s dot is in the picture below, not on a sprite', 'line %d, column %d' % (y, 256 - left.bit_length()))
         for band in range(FIRST, FIRST + SHOWN, 16):            # a tile has one colour: that of a figure with ink in it
             for t, code in enumerate(w.colours):
                 u = mask = 0
@@ -805,6 +817,9 @@ class Check:
                         if on & ~mask:
                             c['dots in the colour of a figure without ink in the tile (report)'] += (on & ~mask).bit_count()
                         c['dots by their figure\'s colour'] += (on & w.inked[t][y]).bit_count()
+                        self.own_colour[t] += (on & w.inked[t][y]).bit_count()
+                    if layer[y] and w.inked[t][y]:
+                        self.own_dots[t] += (dots(layer[y]) & w.inked[t][y]).bit_count()
                         c['dots in a neighbour\'s colour, one tile (report)'] += (on & ~w.inked[t][y]).bit_count()
 
     def painted_figures(self, k, layer, org, mine):
@@ -984,6 +999,11 @@ class Check:
             r = sum(p[2] for p in part) / (FRAME_T * max(1, sum(p[1] for p in part)))
             worst, best = max(worst, r), min(best, r)
         c['worst second, per mille slower (report)'], c['fastest second, per mille faster (report)'] = round(1000 * worst), round(-1000 * best)
+        for t, n in enumerate(self.own_dots):       # the clash fix: a tile two figures share has the colour of one of them
+            if n > 3000:                            # not-address: dots: enough to say so
+                c['of 1000 dots in their own colour, figure %d (report)' % t] = 1000 * self.own_colour[t] // n
+                if self.own_colour[t] * 2 < n:
+                    self.fail('a figure is not in its colour', '%d: %d of %d dots' % (t, self.own_colour[t], n))
         if worst > 0.03 or best < -0.03:
             self.fail('the pace is another', '%.3f to %.3f' % (best, worst))
 
@@ -996,6 +1016,9 @@ def play(check, rzx=None, stop=None, z80=None, frames=0, keys=None):
             check.c['frames'] = simrun.play_rzx(str(rzx), check, stop=stop, keep_snapshots=True)
         else:
             check.c['frames'] = simrun.free_run(str(z80), frames, check, keys=keys)[0]
+        check.ending()
+    except Done:
+        check.c['frames'] = check.frame
         check.ending()
     except Enough:
         check.c['frames'] = check.frame

@@ -225,6 +225,12 @@ class MusicCheck(bc.Check):
         self.heard = Heard(patch.music, self.c, self.fail)
         self.watch |= {DELAY, LOOP, PAUSE, PAGE_FIRST}
 
+    def on_sim(self, sim):
+        bc.Check.on_sim(self, sim)
+        for a in (LOOP, DELAY_OUTER, KEY, BEEP, RISE, TUNE_MENU, TUNE_END, PAGE_FIRST, PAUSE, S('local.beep.up')):
+            if a not in self.two.sites:             # nothing is compared where the build has the game's own code
+                self.fail('the game plays there without the music\'s hook', '%04X' % a)
+
     def event(self, pc, m, R):
         two, nx, now = self.two, self.two.nx, self.frame * bc.FRAME_T + self.R[T]
         nx.at(now)
@@ -237,6 +243,11 @@ class MusicCheck(bc.Check):
             self.heard.hold = True
         nx.blocks, extra = [], self.extra
         bc.Check.event(self, pc, m, R)
+        if pc == DELAY:
+            more = abs(self.extra - extra)
+            self.c['a delay is another by, T at most (report)'] = max(self.c['a delay is another by, T at most (report)'], round(more))
+            if more > 8000:                         # not-address: T: two milliseconds of a delay's hundred
+                self.fail('a delay is not as long as it was', '%d T' % (self.extra - extra))
         if pc == KEY and self.heard.hold:           # the pause waits for a key: no time that the game has less of
             self.extra = extra
         for b in nx.blocks:
