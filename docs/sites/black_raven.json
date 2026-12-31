@@ -1,0 +1,669 @@
+{
+ "game": "Black Raven (1997)(TR-DOS disks, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.disk.side",
+   "addr": "0x465B",
+   "bytes": "0e3c3a0540b72802",
+   "note": "side and drive of the disk, through the disk ROM. Patched: RET"
+  },
+  {
+   "name": "local.disk.store",
+   "addr": "0x466F",
+   "bytes": "f3cd5b46e5c5",
+   "note": "writes B sectors of a track from HL: E the first. Patched: JP to the card (nexclash/diskcard.py)"
+  },
+  {
+   "name": "local.rest.store",
+   "addr": "0x4673",
+   "bytes": "e5c50e5f7bcd9446cd8546c1e11c2410efc93ea00e1fcd94460e7fdd21ca3f1806dd21532a1800dde5c32e3d0e",
+   "note": "the rest of it and its calls into the disk ROM (0x3D2E). Patched: the piece that calls the card"
+  },
+  {
+   "name": "local.disk.home",
+   "addr": "0x46CE",
+   "bytes": "cdd746cdd746",
+   "note": "the drive to track 0, three times. Patched: RET"
+  },
+  {
+   "name": "local.disk.fetch",
+   "addr": "0x46E3",
+   "bytes": "f3cd9f463ad65c08",
+   "note": "reads B sectors from logical track D, sector E to HL. Patched: JP to the card"
+  },
+  {
+   "name": "local.inner.fetch",
+   "addr": "0x46E7",
+   "bytes": "3ad65c08dd",
+   "note": "the same without the seek: a saved game is read and checked through here. Patched: JP to the card, the saves"
+  },
+  {
+   "name": "local.disk.again",
+   "addr": "0x4731",
+   "bytes": "320540d5cdce46d1",
+   "note": "behind a failed read, before the next try. Patched: a red border"
+  },
+  {
+   "name": "local.save.write",
+   "addr": "0x4881",
+   "bytes": "d1d5af320540cdce46d1d52100773e05f5fe010610200206091e01cd6f4614f13d20edd1d52100a0e5060158cd0d4de111007706ff1abe20c7231310f8d1",
+   "note": "writes the saved game, 73 sectors from 0x7700, reads its first sector back and tries again until it is right. Patched: written once to the card; a white border when it refuses"
+  },
+  {
+   "name": "local.ask.level",
+   "addr": "0x6DCB",
+   "bytes": "8477cd27",
+   "note": "CALL 0x4927: the box \"insert disk 2\" before a level is begun again. Patched: nothing"
+  },
+  {
+   "name": "local.ask.restored",
+   "addr": "0x6DA2",
+   "bytes": "cd72a3cd",
+   "note": "CALL 0xA372: the box \"insert disk 2, which drive?\" behind a restored game. Patched: nothing"
+  },
+  {
+   "name": "local.ask.new",
+   "addr": "0x6DD9",
+   "bytes": "cd72a3cd",
+   "note": "CALL 0xA372: the same before a new game. Patched: nothing"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x4E8B",
+   "bytes": "e5d5c5d9e5d5c5f508f5dde5",
+   "note": "the frame interrupt (its vector leads to 0x4040, then 0x775D). Patched: JP into the build"
+  },
+  {
+   "name": "local.free.room",
+   "addr": "0x4D2C",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "note": "zeros nothing writes and only a check whose sum is thrown away reads. Patched: the entries of the build"
+  },
+  {
+   "name": "local.dead.prompt",
+   "addr": "0x48F9",
+   "bytes": "0e414230324a42350a3438413a0a027f320a3438413a3e323e340a2c2b7f380a3d30363c3842350a11511e11527fcd3543110304010713cd8a6a2103040113071e69cdde4311050621f948cd5544110607210949cd55441b1b3a0340c60ccd5f44110508211749cd554401febfed781fd038",
+   "note": "the box \"insert disk 2\" and its words: called only from ask.level, which the build leaves out. Patched: entries of the build"
+  },
+  {
+   "name": "local.dead.disk",
+   "addr": "0x469C",
+   "bytes": "c32e3d0e3ccb422802cba13a0840b10effcd94467acb3f0e7fcd94463e18dd21572fc39a4601c146c5017f01dd21902018cc",
+   "note": "the track and side for the disk ROM: called only from the sector code that the build replaces. Patched: entries of the build"
+  },
+  {
+   "name": "local.plot.entry",
+   "addr": "0x54EB",
+   "bytes": "ed43b6772ab4777c",
+   "note": "every figure comes through here: B lines, C columns, DE the picture (its bank paged), 0x77B4 column, 0x77AF shift, 0x77B5 bottom line. Patched: JP into the build"
+  },
+  {
+   "name": "local.list.begin",
+   "addr": "0x5635",
+   "bytes": "21007e7eb7281ce5",
+   "note": "behind the frames, before the units are drawn line by line. Patched: JP into the build"
+  },
+  {
+   "name": "local.copy.view",
+   "addr": "0x4DAD",
+   "bytes": "2100a01100c006c0",
+   "note": "the view buffer goes to the screen. Patched: JP into the build"
+  },
+  {
+   "name": "local.move.side",
+   "addr": "0x45BA",
+   "bytes": "d906ffd9",
+   "note": "a scroll step moves the shown picture: left or right begins here. Patched: JP into the build"
+  },
+  {
+   "name": "local.move.up",
+   "addr": "0x45BF",
+   "bytes": "d9061ad9",
+   "note": "the same for the steps that move the picture down. Patched: JP into the build"
+  },
+  {
+   "name": "local.move.down",
+   "addr": "0x45CF",
+   "bytes": "d906fdd9",
+   "note": "the same for those that move it up. Patched: JP into the build"
+  },
+  {
+   "name": "local.move.end",
+   "addr": "0x45A9",
+   "bytes": "21eb7711dc77010e",
+   "note": "every move ends here. Patched: JP into the build"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0x6A8A",
+   "bytes": "e50505600d0d6b3e",
+   "note": "draws the frame and the ground of a box: B wide, C high, D line, E column. Patched: JP into the build"
+  },
+  {
+   "name": "local.screen.clear",
+   "addr": "0x434D",
+   "bytes": "d5e1230100033600",
+   "note": "clears a screen that ends at DE. Patched: JP into the build"
+  },
+  {
+   "name": "local.arrow.draw",
+   "addr": "0x501F",
+   "bytes": "2a86777cd6b93804",
+   "note": "draws the arrow at BC, on the screen or in the buffer. Patched: JP into the build"
+  },
+  {
+   "name": "local.arrow.away",
+   "addr": "0x4F67",
+   "bytes": "2a9b77118b771806",
+   "note": "puts back what the arrow covered on the screen. Patched: JP into the build"
+  },
+  {
+   "name": "local.file.load",
+   "kind": "value",
+   "value": "0x473B",
+   "note": "loads file A to HL from the disk: its place and length from the table"
+  },
+  {
+   "name": "local.file.table",
+   "kind": "value",
+   "value": "0x76B1",
+   "note": "the table of the files of the disk: sectors, bytes of the last one; disk 2 brings its own"
+  },
+  {
+   "name": "local.level.start",
+   "kind": "value",
+   "value": "0x79C0",
+   "note": "where a level lies"
+  },
+  {
+   "name": "local.view",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "the view buffer"
+  },
+  {
+   "name": "local.panel",
+   "kind": "value",
+   "value": "0xDB01",
+   "note": "the panel, in bank 7"
+  },
+  {
+   "name": "local.music",
+   "kind": "value",
+   "value": "0xEC77",
+   "note": "the music, in bank 6"
+  },
+  {
+   "name": "local.tiles",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "the tiles, in bank 1"
+  },
+  {
+   "name": "local.file.vars",
+   "kind": "value",
+   "value": "0x4006",
+   "note": "where the drive stands and where the load goes: 0x4006-0x400B"
+  },
+  {
+   "name": "local.disk.drive",
+   "kind": "value",
+   "value": "0x4008",
+   "note": "the drive in use: 0 is A"
+  },
+  {
+   "name": "local.disk.errors",
+   "kind": "value",
+   "value": "0x5CD6",
+   "note": "the disk ROM's count of errors"
+  },
+  {
+   "name": "local.stack",
+   "kind": "value",
+   "value": "0x403E",
+   "note": "the game's stack"
+  },
+  {
+   "name": "local.save.first",
+   "kind": "value",
+   "value": "0x7700",
+   "note": "the first byte of a saved game"
+  },
+  {
+   "name": "local.save.unlock",
+   "kind": "value",
+   "value": "0x483F",
+   "note": "turns the bytes back after a save and checks their sum"
+  },
+  {
+   "name": "local.plot.size",
+   "kind": "value",
+   "value": "0x77B6",
+   "note": "lines and columns of the figure being drawn"
+  },
+  {
+   "name": "local.plot.column",
+   "kind": "value",
+   "value": "0x77B4",
+   "note": "its column, signed"
+  },
+  {
+   "name": "local.plot.shift",
+   "kind": "value",
+   "value": "0x77AF",
+   "note": "its shift, bits 0-2"
+  },
+  {
+   "name": "local.plot.bottom",
+   "kind": "value",
+   "value": "0x77B5",
+   "note": "the line under it"
+  },
+  {
+   "name": "local.camera.x",
+   "kind": "value",
+   "value": "0x797F",
+   "note": "the view on the map, in tiles"
+  },
+  {
+   "name": "local.camera.y",
+   "kind": "value",
+   "value": "0x7980",
+   "note": "the same, down"
+  },
+  {
+   "name": "local.bank.now",
+   "kind": "value",
+   "value": "0x4001",
+   "note": "the last value sent to 0x7FFD"
+  },
+  {
+   "name": "local.ret.unit",
+   "kind": "value",
+   "value": "0x5652",
+   "note": "return address of a draw: a unit"
+  },
+  {
+   "name": "local.ret.effect",
+   "kind": "value",
+   "value": "0x7544",
+   "note": "the same: an effect"
+  },
+  {
+   "name": "local.ret.fire",
+   "kind": "value",
+   "value": "0x75C4",
+   "note": "the same: a fire, its lower half"
+  },
+  {
+   "name": "local.ret.blaze",
+   "kind": "value",
+   "value": "0x75D7",
+   "note": "the same: its upper half"
+  },
+  {
+   "name": "local.ret.whole",
+   "kind": "value",
+   "value": "0x6EDF",
+   "note": "return address of the units' drawing when the whole view is drawn"
+  },
+  {
+   "name": "local.plot.stack",
+   "kind": "value",
+   "value": "0x798F",
+   "note": "the drawer keeps SP here while it reads a picture through it"
+  },
+  {
+   "name": "local.spot.kept",
+   "kind": "value",
+   "value": "0x77E2",
+   "note": "the bytes kept from under the marker of a place, after its attribute; its screen address 12 on"
+  },
+  {
+   "name": "local.spot.on",
+   "kind": "value",
+   "value": "0x77F9",
+   "note": "not 0: the marker stands on the screen"
+  },
+  {
+   "name": "local.bars.halt",
+   "kind": "value",
+   "value": "0x5F67",
+   "note": "HALT before the bars of the panel are coloured"
+  },
+  {
+   "name": "local.tune.stack",
+   "kind": "value",
+   "value": "0xEFD5",
+   "note": "the music keeps SP in its LD SP here (bank 6)"
+  },
+  {
+   "name": "local.units",
+   "kind": "value",
+   "value": "0xB800",
+   "note": "102 units of 16 bytes: x (0 dead), y, direction, state, type, strength"
+  },
+  {
+   "name": "local.places",
+   "kind": "value",
+   "value": "0xBE60",
+   "note": "their places in dots, 4 bytes each"
+  },
+  {
+   "name": "local.buildings",
+   "kind": "value",
+   "value": "0x7BC0",
+   "note": "the buildings, 8 bytes each"
+  },
+  {
+   "name": "local.step.ways",
+   "kind": "value",
+   "value": "0x6756",
+   "note": "the eight scroll steps, by the bits of their direction"
+  },
+  {
+   "name": "local.ticks",
+   "kind": "value",
+   "value": "0x798A",
+   "note": "two clocks the effects take their pictures by"
+  },
+  {
+   "name": "local.chosen",
+   "kind": "value",
+   "value": "0x7A2D",
+   "note": "how many units are chosen (7: a building)"
+  },
+  {
+   "name": "local.orders",
+   "kind": "value",
+   "value": "0x7A35",
+   "note": "how often the frame of an order still flashes"
+  },
+  {
+   "name": "local.band",
+   "kind": "value",
+   "value": "0x77FF",
+   "note": "not 0: a box is being drawn round units with the arrow"
+  },
+  {
+   "name": "local.first.step",
+   "kind": "value",
+   "value": "0x777E",
+   "note": "not 0: the arrow still stands on the screen when a step begins"
+  },
+  {
+   "name": "local.copy.line",
+   "kind": "value",
+   "value": "0x4DB5",
+   "note": "the view copy, before a line: HL from, DE to, B lines left"
+  },
+  {
+   "name": "local.pass",
+   "kind": "value",
+   "value": "0x693C",
+   "note": "draws and shows a whole picture of the battle"
+  },
+  {
+   "name": "local.go.step",
+   "kind": "value",
+   "value": "0x67C0",
+   "note": "one scroll step: jumps to one of eight"
+  },
+  {
+   "name": "local.ret.step",
+   "kind": "value",
+   "value": "0x6935",
+   "note": "where every step comes back"
+  },
+  {
+   "name": "local.ret.pass",
+   "kind": "value",
+   "value": "0x6960",
+   "note": "return address of a full copy that shows a picture of the battle"
+  },
+  {
+   "name": "local.ret.orders",
+   "kind": "value",
+   "value": "0x6B9F",
+   "note": "the same: the orders of a level, a box in the picture"
+  },
+  {
+   "name": "local.mirror.room",
+   "kind": "value",
+   "value": "0x7651",
+   "note": "where the game turns a creature's picture round"
+  },
+  {
+   "name": "local.creature.walk",
+   "kind": "value",
+   "value": "0x599D",
+   "note": "words by type less 9: pictures of a creature walking"
+  },
+  {
+   "name": "local.creature.strike",
+   "kind": "value",
+   "value": "0x59A3",
+   "note": "the same, striking"
+  },
+  {
+   "name": "local.classes",
+   "kind": "value",
+   "value": "0x509F",
+   "note": "a byte a type: 0 a 16 x 16 picture, 1 24 x 24, 2 16 x 24"
+  },
+  {
+   "name": "local.draw.lines",
+   "kind": "value",
+   "value": "0x7E00",
+   "note": "a byte a line: the first unit that stands on it, a chain through the page behind"
+  },
+  {
+   "name": "local.effects",
+   "kind": "value",
+   "value": "0x7AA0",
+   "note": "24 effects, 12 bytes each; byte 4 = its number"
+  },
+  {
+   "name": "local.effect.table",
+   "kind": "value",
+   "value": "0x744F",
+   "note": "words by effect number: what draws it"
+  },
+  {
+   "name": "local.fires",
+   "kind": "value",
+   "value": "0x785A",
+   "note": "the number of fires, then the units they burn on"
+  },
+  {
+   "name": "local.move.mark",
+   "kind": "value",
+   "value": "0x77EB",
+   "note": "the mark at the pointer's place during a scroll"
+  },
+  {
+   "name": "local.building.frame",
+   "kind": "value",
+   "value": "0x57BD",
+   "note": "draws the frame round a chosen building"
+  },
+  {
+   "name": "local.arrow.at",
+   "kind": "value",
+   "value": "0x7786",
+   "note": "the arrow's place, x and y"
+  },
+  {
+   "name": "local.arrow.kept",
+   "kind": "value",
+   "value": "0x779B",
+   "note": "the place on the screen whose dots are kept for it"
+  },
+  {
+   "name": "local.arrow.busy",
+   "kind": "value",
+   "value": "0x7784",
+   "note": "0: the interrupt draws the arrow"
+  },
+  {
+   "name": "local.arrow.picture",
+   "kind": "value",
+   "value": "0x7789",
+   "note": "its picture"
+  },
+  {
+   "name": "local.arrow.first",
+   "kind": "value",
+   "value": "0x4F2B",
+   "note": "the usual picture"
+  },
+  {
+   "name": "local.map",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "64 tiles a row; bit 7: fog"
+  },
+  {
+   "name": "local.own.colours",
+   "kind": "value",
+   "value": "0x79B5",
+   "note": "0: the field is black on yellow in every level"
+  },
+  {
+   "name": "local.field.colour",
+   "kind": "value",
+   "value": "0x79D6",
+   "note": "the attribute of the field, by level"
+  },
+  {
+   "name": "local.big.walk",
+   "kind": "value",
+   "value": "0xE400",
+   "note": "pictures of the first 24 x 24 type walking"
+  },
+  {
+   "name": "local.big.strike",
+   "kind": "value",
+   "value": "0xED00",
+   "note": "the same, striking"
+  },
+  {
+   "name": "local.big.second",
+   "kind": "value",
+   "value": "0x0D80",
+   "note": "from the first big type to the second"
+  },
+  {
+   "name": "local.fallen.small",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "pictures of the fallen, 16 x 16"
+  },
+  {
+   "name": "local.fallen.big",
+   "kind": "value",
+   "value": "0xE5A0",
+   "note": "the same, 24 x 24"
+  },
+  {
+   "name": "local.sparks",
+   "kind": "value",
+   "value": "0xCD00",
+   "note": "effects of 8 x 8"
+  },
+  {
+   "name": "local.bursts",
+   "kind": "value",
+   "value": "0xC400",
+   "note": "effects of 16 x 16"
+  },
+  {
+   "name": "local.blasts",
+   "kind": "value",
+   "value": "0xE630",
+   "note": "effects of 24 x 24"
+  },
+  {
+   "name": "local.flames",
+   "kind": "value",
+   "value": "0xC700",
+   "note": "effects of 32 x 32"
+  },
+  {
+   "name": "local.effect.blast",
+   "kind": "value",
+   "value": "0x74D2",
+   "note": "draws an effect of 24 x 24"
+  },
+  {
+   "name": "local.effect.boom",
+   "kind": "value",
+   "value": "0x74EF",
+   "note": "the same"
+  },
+  {
+   "name": "local.effect.burst",
+   "kind": "value",
+   "value": "0x74F4",
+   "note": "the same"
+  },
+  {
+   "name": "local.effect.flame",
+   "kind": "value",
+   "value": "0x74FD",
+   "note": "draws an effect of 32 x 32"
+  },
+  {
+   "name": "local.effect.fire32",
+   "kind": "value",
+   "value": "0x7513",
+   "note": "the same"
+  },
+  {
+   "name": "local.walk.pages",
+   "kind": "value",
+   "value": "0x5078",
+   "note": "high byte of the pictures of each type walking"
+  },
+  {
+   "name": "local.strike.pages",
+   "kind": "value",
+   "value": "0x5087",
+   "note": "the same, striking"
+  }
+ ],
+ "disks": [
+  {
+   "name": "Black Raven, disk 1 (the program)",
+   "parts": [
+    [
+     17,
+     20
+    ],
+    [
+     342,
+     464
+    ]
+   ],
+   "md5": "357df08a30e6256c03117c0edae45135",
+   "start": {
+    "machine": "128",
+    "keys": "20:ENTER/300",
+    "pc": "0x4E8B"
+   }
+  },
+  {
+   "name": "Black Raven, disk 2 (the levels)",
+   "parts": [
+    [
+     17,
+     2054
+    ]
+   ],
+   "md5": "3bf3d2e1266e0865c1404fe53eaf4936"
+  }
+ ]
+}

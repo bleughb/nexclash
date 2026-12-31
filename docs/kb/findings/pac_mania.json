@@ -22,6 +22,22 @@
    "evidence": "games/pac_mania.md Lessons",
    "cause": "speed measure hid or faked the result (mean, one scene, wrong pass address, random start)",
    "despite": "none"
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.2",
+   "class": "CHECK-GAP-MISSED",
+   "what": "Enhanced: a ghost changes colour with its pose (red, cyan, orange)",
+   "evidence": "games/pac_mania.md 1.2: the poses of records 1-6 through six recordings",
+   "cause": "the painted map gave the colour to the picture, and the ghosts share their pictures",
+   "why_not_caught": {
+    "B2": "the replay compares the default build; the painted set was judged by eye on still pictures"
+   },
+   "repair": "the palette row comes from the ghost's record; ghost_check holds one colour a ghost over all poses"
   }
  ]
 }

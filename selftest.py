@@ -2102,6 +2102,7 @@ def tools_check(src, ci=False):
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'speedtest.py'), '--selfcheck']).returncode == 0 else ['speedtest selfcheck']    # start + speed test: made-up runs, no emulator
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'playtest.py'), '--selfcheck']).returncode == 0 else ['playtest selfcheck']
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'alphacheck.py'), '--selfcheck']).returncode == 0 else ['alphacheck selfcheck']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
@@ -2293,6 +2294,23 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import mouse as _mouse
+    mob = _mouse.selfcheck()
+    print('%-4s tools: mouse option on made-up programs: a still or missing mouse changes no byte, register, flag or R; steps, walls, scales and '
+          'buttons as asked, a fast move not lost; a used place, overlapping sites, a jump in a site and a wrong byte refused%s' % (
+              'OK' if not mob else 'FAIL', '' if not mob else ' (%s)' % mob[:3]))
+    bad = list(bad) + mob
+    from nexclash import lightgun as _lightgun
+    lgb = _lightgun.selfcheck()
+    print('%-4s tools: light gun aiming on made-up programs: with both aims off every read is the program\'s own; on, each gun\'s trigger and light, '
+          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused%s' % (
+              'OK' if not lgb else 'FAIL', '' if not lgb else ' (%s)' % lgb[:3]))
+    bad = list(bad) + lgb
+    from nexclash import artfiles as _artfiles
+    arb = _artfiles.selfcheck()
+    print('%-4s tools: art files on a made-up program: load by name, the next file picked, a file not on the card, a damaged one, a save and a '
+          'refused save%s' % ('OK' if not arb else 'FAIL', '' if not arb else ' (%s)' % arb[:3]))
+    bad = list(bad) + arb
     from nexclash import joyauto as _joyauto
     jab = side.call(_joyauto.selfcheck)
     print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '

@@ -10,8 +10,8 @@ reference/Chuckie_Egg.rzx (Dean, 2026-10-11).
 
 | Output | MD5 | Status |
 |---|---|---|
-| Chuckie_Egg.nex (plain, tail 0x5B00) | ec0df71e70fae35836eaed521f300777 | boot sim OK |
-| Chuckie_Egg_sprites.nex (altrom, stateless hooks) | bfad6be1e7c8a2c797a6242d7f339e35 | RZX IDENTICAL, unit tests PASS; hardware untested |
+| chuckie_egg.nex (plain, Sinclair's ROM) | 23cb2675e67a902bba931df04f941147 | boot OK; JNext: 364 hen moves as the original |
+| chuckie_egg_sprites.nex (alt ROM = Sinclair's ROM + stateless hooks) | 4aa68544cfb391b03162656effe2367e | 1.1: RZX IDENTICAL (dots, colours), unit tests PASS; JNext: 362 hen moves as the original; MAME by eye; hardware untested |
 
 ## Dean's decisions (2026-10-11)
 - Player, hens and duck (caged and free: same plotter) become sprites, in their original colours:
@@ -22,8 +22,8 @@ reference/Chuckie_Egg.rzx (Dean, 2026-10-11).
 
 ## Patch design
 - Alt ROM only (hooks 0x386E-0x39A9, 316 bytes): no RAM page, no state, run with interrupts ON.
-  48 4-bit patterns uploaded once at setup (from bank 11). Sprite palette offset 0 index 1 =
-  yellow 0xB4, offset 1 index 1 = cyan 0x16. Sprites 0-4 hens, 5 duck, 6 player. Compact tail at
+  48 4-bit patterns uploaded once at setup (from bank 11). 16 sprite colours behind the patterns in bank 11, the
+  same for both palette offsets: 1 yellow 0xB4 (player, duck), 2 cyan 0x16 (hens), 3-15 for a painted sheet. Sprites 0-4 hens, 5 duck, 6 player. Compact tail at
   0x5B00 (printer buffer zero and never touched).
 - e_pl at 39500 (replaces F5 C5 D5): caller return address at SP+8 after its pushes picks duck
   (41238/41361) or player; sprite x = L+32, y = 223-H; pattern = frame (>= 32 hidden); replays the
@@ -37,10 +37,19 @@ reference/Chuckie_Egg.rzx (Dean, 2026-10-11).
   (no attr 6), 37646 `77 -> 00`, 37653 `77 -> 00` (no hen pixels), 37707 `36 05 -> 00 00` (no attr 5).
   The plotters keep running, so all game state stays the original's.
 
+## Painting (1.1)
+- `chuckie.sheets(z80, DIR)` writes the painting and the reference sheet (47 pictures: player and duck, hens), every dot of a 16 x 16
+  picture paintable in 15 colours, the empty ones too (outlines); `python nexclash.py recolour BUILD.nex SHEET.png` puts it back.
+  Tried on the build: 62 dots of one picture painted, only bank 11 changed. The default colours are the original's.
+
 ## Game facts
 - Chuckie_Egg_1983_A__F_Software_a.z80: 48K, title/high-score screen, PC 982 (ROM BEEPER: title
   music), IM2 I=178 (vector 45823 -> 40092), DI at snapshot time, SP 65338. Printer buffer zero and
   never touched (tail 0x5B00). ROM read (beeper) but never 0x386E-0x3CFF.
+- The hens choose their way by the ROM: 0x9133 reads the ROM's first 256 bytes one after the other, 2 bits a step. With the Next's
+  own ROM (1.0) they left the original's ways after 30 moves (JNext, same keys); both 1.1 builds carry Sinclair's ROM.
+- The 1.0 build, booted over NextZXOS's ROM3, reads 89 ROM data bytes that differ (ROM paths, 2026-11-04; demonstrated in
+  simulation, not on hardware): among them the hens' choices.
 - Screen readers: only the title scroller 43899 (SLA (HL) 30 x 8) and the hen OR plotter itself.
   No logic reads screen or attributes: collision by coordinates (39838 player vs duck 29512) and
   the level map (40500; map 25000, 32 bytes per char row from the bottom).
@@ -107,11 +116,11 @@ write-first player buffer). Unit tests: player/duck 1,560, hens 1,764, hen guard
 6. Faults: Fuse "Record from snapshot" on Chuckie_Egg.z80, autosave off, send the RZX.
 
 ## Lessons
-- [card patch.whole-altrom-image §Use / do not use] opt-in rework available: whole alt ROM image (see card patch.whole-altrom-image). Pinned build bfad6be1, booted over NextZXOS's ROM3, runs its IM 1 (0x004A) and calculator (0x2AB7) bytes, and reads 89 ROM data bytes that differ (ROM paths, 2026-11-04; demonstrated in simulation, not on hardware). `--altrom-fill whole` builds df3e97f0, which shows none. Chuckie Egg stays the canary as pinned.
+- [kb lesson.list-every-rom-read-at-design] failed (demonstrated): the note counted "89 ROM data bytes that differ" on 2026-11-04 and nobody asked what the game does with them
 - [local: the hen hit and duck collision pop caller frames] failed: the draw skip in the old note was a death; treat popping routines as jump-in, jump-out hook sites.
 
 ## Technique use
-- patch.whole-altrom-image: no help: rework not applied, output pinned (record pin)
+- patch.whole-altrom-image: helped: both builds carry Sinclair's ROM since 1.1
 
 ## Lesson use
 - [none: a note correction]

@@ -825,11 +825,13 @@ CALL_SITES = (0x9E2F, 0xFC4C)                   # the loops' CALL 0x9E34 (CALL t
 STEP_GATES = {                                  # one-byte data toggles the driver writes per sub-step: open, closed, when
     0x9E38: (0x28, 0x18, 'first'),              # crash timer 958B (+ F5D5 replay start)
     0xF4AD: (0xC0, 0xC9, 'first'),              # odometer F4A9 (the whole update's speed)
+    0xF503: (0x3A, 0xC9, 'last'),               # lap time 954B-954D: once an update, as the original
     0xA658: (0xC8, 0xC9, 'first'),              # manual gears 96AB (W / S held: one shift an update, as the original)
     0xFAD6: (0x20, 0x18, 'last'),               # traffic / ghost / scripted-path move
     0xA3B4: (0x20, 0x18, 'last'),               # clock flash XOR 5A3A
     0xA3C4: (0x3C, 0x00, 'last'),               # clock sub-count 950B (INC A -> NOP)
     0xFD5F: (0x20, 0x18, 'last'),               # 91DC countdown
+    0xFD6D: (0x28, 0x18, 'last'),               # 91DC ends when the car moves: after the clock's count of that update
     0x9E94: (0xC8, 0xC9, 'last'),               # timer 91DD
     0xA82D: (0x0C, 0x00, 'last'),               # gravity: whole, on the last sub-step
     0xFD8E: (0x02, 0x00, 'last'),               # message timer 91CF (race)
@@ -1692,6 +1694,41 @@ def _model(g, sp, patch, nforce=0, preset=None, line0=0, f28=STEPS_F28):
     return n
 
 
+LAP = (0x954B, 0x954C, 0x954D)                  # lap time: ticks (0x20 each, 5 a second), seconds, minutes
+ONCE = LAP + (0x950B, 0x950C, 0x950D,           # the clock and its sub-count
+              0x958B, 0x91CE, 0x91CF, 0x91DC, 0x91DD)     # crash timer, message timers, countdown, timer
+ONCE_EVENTS = 0x91CE, 0x91CF, 0x91DC            # started by an event (race start, checkpoint)
+
+
+def _once_check(g, nxt, later=None):
+    """What the original counts once an update must stand where the recording's next entry has it, however many
+    sub-steps the update ran in: Spec has the same gates as the build, so build = Spec cannot see a missing one.
+    -> ([fault], early): early = a car that moves in sub-steps reached the start or a checkpoint inside this update,
+    the original at the next one: then the lap time may be one tick apart, or every byte that differs must be the one the
+    original has after its next update (later: {address: byte}; the start line begins a new lap time)."""
+    at = lambda a: nxt['banks'][_where(a)[0] * 16384 + _where(a)[1]]
+    w = [(a, g.mem[a], at(a)) for a in ONCE if g.mem[a] != at(a)]
+    if not w:
+        return [], 0
+    ticks = lambda f: (f(0x954D) * 60 + (f(0x954C) >> 4) * 10 + (f(0x954C) & 15)) * 5 + (f(0x954B) >> 5)
+    apart = abs(ticks(lambda a: g.mem[a]) - ticks(at))
+    if any(x[0] in ONCE_EVENTS for x in w) and (apart <= 1 or (later and all(mine == later[a] for a, mine, _ in w))):
+        return [], 1
+    return ['once an update, not the original: ' + ' '.join('%04X %02X/%02X' % x for x in w)], 0
+
+
+def once_control(prev, cur, nxt):
+    """Negative control: Spec without the lap time's gate (the fault of 1.0: 4 to 5 ticks an update) must be reported"""
+    keep = STEP_GATES.pop(0xF503)
+    try:
+        sp = Spec()
+        g = warm_game(prev, cur, sp)
+        whole_update(g, sp, 4, cont=steps_syms()['T_CONT'])
+        return bool(_once_check(g, nxt)[0])
+    finally:
+        STEP_GATES[0xF503] = keep
+
+
 def steps_case(job):
     """One recorded update (or a synthetic one): Spec's warm state is the start of both; the build runs the update
     in the model (its N: n_force, or the adaptive rule from a preset (c_sub, n_cur)), then Spec with that N. job:
@@ -1736,6 +1773,10 @@ def steps_case(job):
               and not (sp.blend and NAMES[i] in COPY_REGS)]
         if d or dr:
             bad.append('Spec N = 1 vs the recording: %d bytes, regs %s' % (d, dr))
+    if rs[0] == 'ok' and nused > 1 and job.get('nxt') is not None and not job.get('mod'):
+        once, early = _once_check(g, job['nxt'], job.get('later'))
+        bad += once
+        sp.stats['once_early'] = early
     return {'bad': bad, 'res': rs, 'N': nused, 'stats': dict(sp.stats), 'skip': n.w16(n.S['n_skip']), 'gear': g.mem[0x96AB],
             'drop': n.w16(n.S['n_drop']), 'clamp': n.pb(n.S['n_clamp'])}
 
@@ -2251,6 +2292,7 @@ def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=N
             if per[key] < 5:
                 fails.append((key, u, '; '.join(r['bad'])[:400]))
             per[key] += 1
+        c['start or checkpoint inside the update'] += r['stats'].get('once_early', 0)
         if kind == 'N=4' and collect:
             for k in ('relax', 'ang', 'speed', 'speed_whole', 'steer', 'guard_drop', 'timeout_n1', 'fill_skip',
                       'shift_clamp'):
@@ -2273,18 +2315,29 @@ def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=N
         f = ex.submit(steps_case, job)
         pending[f] = (u, kind, pair)
 
+    held = []                                   # an update's cases wait for the next one: what the original counted by then
+
+    def release(nxt=None):
+        later = nxt and {a: nxt['banks'][_where(a)[0] * 16384 + _where(a)[1]] for a in ONCE}
+        for job, u, kind, pair in held:
+            submit(dict(job, later=later), u, kind, pair)
+        held.clear()
+
     def on_update(prev, cur, nxt):
         u = cur['u']
         c['updates'] += 1
+        release(nxt)
         lite = lambda e: None if e is None else {k: e[k] for k in ('banks', 'o7ffd', 'regs', 'ports', 'esc')}
         p, q = lite(prev), lite(cur)
         pair = (p, q)
+        if u == 10:                             # an update of plain driving
+            c['lap time control caught' if once_control(p, q, nxt) else 'lap time control missed!'] += 1
         base = {'prev': p, 'cur': q, 'line0': (u * 37) % NL}
         if trainers:
             base['mod'] = tuple(trainers)
         submit(dict(base, n=0, preset=PRESETS[u % len(PRESETS)]), u, 'adaptive', pair)
         for N in fixed:
-            submit(dict(base, n=N, nxt={'banks': nxt['banks'], 'regs': nxt['regs']}), u, 'N=%d' % N, pair)
+            held.append((dict(base, n=N, nxt={'banks': nxt['banks'], 'regs': nxt['regs']}), u, 'N=%d' % N, pair))
         if collect and u % 25 == 5 and len(kept['spread']) < collect:
             kept['spread'].append(pair)
         if u in RUN_STARTS:
@@ -2297,6 +2350,7 @@ def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=N
                 v for k, v in c.items() if k.endswith('!'))))
     try:
         n, frames = capture_updates(rzx_path, on_update, stop=stop)
+        release()
         for f in list(pending):
             done(f)
     finally:
@@ -2304,6 +2358,8 @@ def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=N
             ex.shutdown()
     kept['runs'] = [r for u0, r in sorted(runs.items()) if len(r['ports']) >= 4]
     c['frames'] = frames
+    if c['start or checkpoint inside the update'] * 50 > c['cases']:     # an event, so rare: 2 % at most
+        c['counters started inside the update too often!'] += 1
     if not c['updates']:
         c['no update reached!'] += 1
     return c, fails, kept
@@ -2338,6 +2394,7 @@ def steps_negatives():
                                      **_neg(S, 'h_steer.lo', [0x81], 1)}, 'steer'),
         ('clip-vertex guard threshold 13h', _neg(S, 'h_guard.th', [0x13], 1), 'guard'),
         ('traffic gate missing', _neg(S, 'g_last', w(0xA3B4)), 'single'),
+        ('lap time gate missing', _neg(S, 'g_last', w(0xA3B4), 4 * 10), 'single'),
         ('throttle words not restored', _neg(S, 'restore.tw', [0] * 15), 'single'),
         ('time-out predictor off', _neg(S, 'drv.tp', [0xC3] + w(S['drv.nt'])), 'timeout'),
         ('A991 relaxes toward 960D', _neg(S, 'h_ang.t2', [0x0D], 1), 'relax'),

@@ -118,6 +118,13 @@
    "note": "the callee of the fighter 2 placement CALL (flag bit 1); the placement hook ends by jumping here"
   },
   {
+   "name": "local.bonus.hit",
+   "addr": "0x73D1",
+   "bytes": "e57ea72386e147cd1d69",
+   "mask": "ffffffffffffffffffff",
+   "note": "the bonus round's hit test: PUSH HL / LD A,(HL) / AND A / INC HL / ADD A,(HL) / POP HL / LD B,A, then the flying thing is drawn there (0x691D). B not 0 at 0x72E7 = the fighter is hit and the round ends. The two bytes are screen bytes with the fighters in them. Patched: AND A / INC HL / ADD A,(HL) become the CALL to the hit hook"
+  },
+  {
    "name": "local.work.fighter1",
    "kind": "value",
    "value": "0x5b01",

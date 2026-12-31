@@ -1,0 +1,29 @@
+{
+ "id": "lesson.whole-screen-pictures-need-a-site",
+ "kind": "method",
+ "claim": "List every routine that writes a whole picture to the screen (LD BC,0x1B00 with LDIR) and take the figures off at each: no recording may show it, and sprites stay over it. The same on 48K and 128K.",
+ "limit": "Look at what comes after the picture: the game must draw the room again, or the figures have to be set again by the hook.",
+ "evidence": [
+  {
+   "game": "games/spellbound_magic_knight.md",
+   "text": "1.5: reading the advert shows two pictures through one copy routine without a room build before it; the Knight's head and an object stood on both since 1.0. Its sister game Knight Tyme wipes the screen first and was clean.",
+   "quote": "No hook ran there, so the Knight and the room's figures stayed on top.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "full screen",
+  "advert",
+  "LDIR",
+  "0x1B00",
+  "sprites left on"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}
