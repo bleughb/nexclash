@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "the_curse_of_sherwood_sprites.nex",
-   "md5": "d9a03727a23a4114610372f2c1998914"
+   "md5": "117cd029f2693abf6b8aa56b539d6ce1"
   },
   "nooutline": {
    "file": "the_curse_of_sherwood_nooutline.nex",
-   "md5": "d669fd021577c61a312a7534c390c025"
+   "md5": "8dfa29b7f9cb86eaa3cccd77522a259d"
   }
  },
  "repro": [],
@@ -101,8 +101,8 @@
  "built_from": {
   "sources": "9264db0a19d45dee",
   "outputs": {
-   "sprites": "d9a03727a23a4114610372f2c1998914",
-   "nooutline": "d669fd021577c61a312a7534c390c025"
+   "sprites": "117cd029f2693abf6b8aa56b539d6ce1",
+   "nooutline": "8dfa29b7f9cb86eaa3cccd77522a259d"
   }
  },
  "verified": {
@@ -306,16 +306,16 @@
   }
  },
  "speed": {
-  "build": "d9a03727a23a4114610372f2c1998914",
+  "build": "117cd029f2693abf6b8aa56b539d6ce1",
   "pace": 0.9955,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
  },
  "carried": {
-  "build": "d9a03727a23a4114610372f2c1998914",
+  "build": "117cd029f2693abf6b8aa56b539d6ce1",
   "pictures": 0,
-  "copies": 1198,
-  "notice": "Pictures: made from your own copy of the game when it starts. Carries 1198 bytes made from the game."
+  "copies": 100,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  },
  "mark": {
   "mark": "beta",
@@ -333,7 +333,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "d9a03727a23a4114610372f2c1998914",
+   "build": "117cd029f2693abf6b8aa56b539d6ce1",
    "date": "2026-12-29",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -371,17 +371,20 @@
    {
     "version": "1.1",
     "date": "2026-12-29",
-    "build": "d9a03727a23a4114610372f2c1998914",
+    "build": "0a95028e86611ec0b0da4fda427d3fea",
     "note": "the sprite pictures are made at start-up from the game",
     "builds": {
-     "nooutline": "d669fd021577c61a312a7534c390c025"
+     "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
     }
    },
    {
     "version": "1.2",
     "date": null,
-    "build": "d9a03727a23a4114610372f2c1998914",
-    "note": "Sprite pictures are made at start-up from your own copy"
+    "build": "117cd029f2693abf6b8aa56b539d6ce1",
+    "note": "Sprite pictures are made at start-up from your own copy",
+    "builds": {
+     "nooutline": "8dfa29b7f9cb86eaa3cccd77522a259d"
+    }
    }
   ]
  }

@@ -443,8 +443,20 @@ def _door(r, spots):
         r.cut([(x, y)])
 
 
+def _dots(r):
+    """The player's own dots, which the hooks sink and vanish in play, from the player's copy into the lists' page: each picture's ink
+    as the game holds it, then its body, the mask's clear bits."""
+    for k, (_name, a, w, h, _kind) in enumerate(p for p in pictures() if p[4] == 'player'):
+        at = PLDOTS + 2 * w * h * k
+        r.mark()
+        r.copy(a, w * h, DESC_PAGE // 2, at)
+        r.size(8 * w, h)
+        r.read(1, stored_mask(a), w, h, invert=True)
+        r.pack(1, DESC_PAGE // 2, at + w * h, w, h)
+
+
 class _Pictures(startauto.Auto):
-    """The finder's pictures (startauto.py), then the doorway by hand"""
+    """The finder's pictures (startauto.py), then the doorway and the player's dots by hand"""
 
     def __init__(self, at, door, plain):
         roles = RECOLOUR['roles']
@@ -454,6 +466,7 @@ class _Pictures(startauto.Auto):
     def worked(self, game, made):
         r = copy.deepcopy(super().worked(game, made))
         _door(r, self.door)
+        _dots(r)
         if self.plain:                                  # the paint goes behind, as for the finder's pictures
             alone, wrote = startpics.Recipe(self.view, self.bank), {}
             _door(alone, self.door)
@@ -466,7 +479,7 @@ class _Pictures(startauto.Auto):
         return r
 
     def line(self):
-        return super().line() + ' (and the doorway by hand)'
+        return super().line() + ' (and by hand the doorway and the dots of the player)'
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
