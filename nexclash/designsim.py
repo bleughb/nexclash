@@ -257,6 +257,15 @@ class M:
             self.fc = self.left = 0
         return last
 
+    def contended(self, on):
+        """Between two frames: from here on T holds the ULA's waits (48K and 128K timing), or no longer. Three times as slow."""
+        was = self.R
+        self.sim = (CCMIOSimulator if on else CSimulator)(self.memory, config={'int_active': 0, 'frame_duration': 70908 if self.is128 else 69888})
+        self.sim.set_tracer(self)
+        self.R = self.sim.registers
+        for i in range(min(len(was), len(self.R))):
+            self.R[i] = was[i]
+
     def newframe(self):
         self.base += int(self.R[CLOCK])
         self.R[CLOCK] = 0

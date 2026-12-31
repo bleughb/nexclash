@@ -143,6 +143,9 @@ The line proves nothing. The check does, on the original, over its own run and o
 `FOLDER/pace/figure_buffer_reads.json`): every read of the bytes comes from the routines named, and what they read goes only onto the screen or
 back into the buffers. A jump, a loop count, an address, a port or a store made from it is a counted fault with its address, in a named routine too,
 and also when the game reads its picture back from the screen (`nexclash/valueflow.py`). All other memory is compared as before.
+- A routine that decides by the picture (a death that eats the man on the screen until no dot of him is left) passes when a hook at its first
+  instruction draws the figures back into the picture: `- Picture made whole: 0xA-0xB, with the control "<name>": <what the hook puts back>`. The name is that of
+  the engine's own negative control for it (the build that does not put it back, caught over the recording). Only jumps in that routine go through.
 - A save area (what lay under a figure) and a work area (a graphic shifted into place) need a line too when they differ. A width, a count or an address between
   the pixels is no picture: leave it out (`N times 0xSTEP apart`).
 - One range a line: a store's pixels and its colours are two lines. The build is compared only in the passes the run reaches with the pace keys (the report's COVERED line): a build that
@@ -457,7 +460,7 @@ RUN.json `rzx_whole` the person's file; the notes say what was left out). Not pr
   A proof does not say no other title fits better: `--all FOLDER RECORDING` lists every file. A named file that is absent: `- File to process: <file>: <content reason>`.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
-- Sprites: the picture check draws anchor sprites, mirrored, turned and scaled (no relative sprites), over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
+- Sprites: the picture check draws anchor sprites, mirrored, turned and scaled (no relative sprites), over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); the tilemap is drawn in its place among them as scenery (`nexclash/tilelayer.py`; its colours are not judged: look), and a layer that is on and not drawn is named beside item g; with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
 - Moments: four moments over the pace frames (aligned by the `Pace pass` count and the nearest screen; without one, by the nearest screen within the window, so a drift longer than the window is not comparable); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
@@ -488,4 +491,6 @@ at a moment the original shows another pose, when the game draws the picture mir
 `rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.
 An engine that puts its figures together at build time (tiles, several masks) names them itself: `look_pictures(snapshot)` -> [(name, ink, body,
 line, mask)], sets of pixels, one a pose, all from the game's bytes: the original's ink, the body, the build's dots in the line's colour, the game's own mask.
-The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's (item c).
+The look believes a body only where the original's screen shows that picture and no scenery inside it (item h); the mask's corner dots are the game's, and a
+figure that is such a picture dot for dot has no outline of the build's (item c); a second outline colour only where
+scenery in front cuts a figure into strips (ring ropes) is its inside if such a picture says so, else not judged.

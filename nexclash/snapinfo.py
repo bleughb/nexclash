@@ -87,9 +87,9 @@ def _follow(m, a, n=4):
 def selfcheck_states():
     """Planted snapshots for the three start-state warnings -> failures."""
     import os
-    import tempfile
     from skoolkit.snapshot import write_snapshot
-    bad, t = [], tempfile.mkdtemp(prefix='nexclash_snapinfo_')
+    from . import leftovers
+    bad, t = [], leftovers.folder('nexclash_snapinfo_')
 
     def warns(pc, sp, iff=1, im=1, i=0x3F, lines=(), poke=()):
         ram = [0] * 0xC000

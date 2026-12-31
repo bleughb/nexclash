@@ -124,6 +124,15 @@ class _Variables:
         try:
             return self.__dict__['_cells'][name].cell_contents
         except (KeyError, ValueError):
+            held = []                       # `c` of the one checker the function holds under a name of its own
+            for cell in self.__dict__['_cells'].values():
+                try:
+                    if hasattr(cell.cell_contents, name):
+                        held.append(getattr(cell.cell_contents, name))
+                except ValueError:
+                    pass
+            if len(held) == 1:
+                return held[0]
             raise AttributeError('hook_times asks for %r; the function verify() hands to rzx.trace uses %s' % (
                 name, ', '.join(sorted(self.__dict__['_cells'])) or 'no variable of verify()')) from None
 
@@ -358,6 +367,13 @@ def selfcheck():
     wait(1, 100, 0, 0)                      # nothing hooked
     wait(2, 600, 500, 100, frames=2)        # 400 saved, 600 spare: the wait before would have done
     wait(2, 599, 500, 100, frames=2)        # one T short of it
+    chk, limits = SimpleNamespace(c={'T': 7}), None          # the checker under another name in the function verify() hands over
+    if checker_of(lambda n, q: (chk, limits)).c['T'] != 7:
+        bad.append('looppace: the checker a function holds under its own name')
+    try:
+        bad.append('looppace: a name nobody holds: %r' % checker_of(lambda n, q: (chk, limits)).nothing)
+    except AttributeError:
+        pass
     t = {r['address']: r for r in m.table()}
     want = {1: dict(waits=4, hooked=3, frames=4, late=2, early=0, spare=100, extra=1101, pace=4 / 7, pace_hooked=3 / 6),
             2: dict(waits=2, hooked=2, frames=4, late=0, early=1, pace=4 / 3)}

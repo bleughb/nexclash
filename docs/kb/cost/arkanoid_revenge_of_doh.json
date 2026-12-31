@@ -1,0 +1,85 @@
+{
+ "game": "arkanoid_revenge_of_doh",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-22",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "A1",
+   "stop": "original: N never ran in N frames after the start keys"
+  },
+  {
+   "n": 2,
+   "stage": "A1",
+   "stop": "original: N stopped running before the last quarter"
+  },
+  {
+   "n": 1,
+   "stage": "A0",
+   "stop": "the recording was dropped"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "Routine N: the evidence says `LD ,A` at N, the snapshot holds `LD A"
+  },
+  {
+   "n": 1,
+   "stage": "A1",
+   "stop": "not on branch add-GAME"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Open call N"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "Window gate: FAILED"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "exit status N"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item g"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "notes figure lines"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "site names LOCAL_DRAW_BAT and LOCAL_DRAW_BAT_CHANGING"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "the log says `MISMATCH"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "the verify FAILED"
+  }
+ ]
+}

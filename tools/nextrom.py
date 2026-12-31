@@ -28,6 +28,18 @@ def settle(env, folders=(), choose=True):
         return True, 'the Next\'s ROM: %s, MD5 %s' % (os.path.basename(path), hashlib.md5(f.read()).hexdigest()[:8])
 
 
+ANYWAY, ANYWAY_ENV = '--no-next-rom', 'NEXCLASH_NO_NEXT_ROM'     # a stamp without the ROM, on purpose (the runner takes the variable)
+
+
+def refusal(flags, env, given):
+    """Why this run may not stamp a game's proof ('' = it may): one game's --verify --stamp without the Next's own ROM is a proof on another ROM,
+    and has to be made again. A rebuild check (--stamp alone) and the runs over the whole catalogue are not asked."""
+    if given or not {'--game', '--verify', '--stamp'} <= set(flags) or ANYWAY in flags or env.get(ANYWAY_ENV) == '1':
+        return ''
+    return ("REFUSED: --verify --stamp without the Next's own ROM: the stamp would be a proof on Sinclair's ROM. Set $%s to enNextZX.rom (on the SD card, "
+            "/machines/next/enNextZX.rom). Without one: %s (or %s=1), and the run says so" % (VAR, ANYWAY, ANYWAY_ENV))
+
+
 def selfcheck():
     """-> failures. No game data."""
     import tempfile
@@ -47,4 +59,12 @@ def selfcheck():
             got, line = settle(env, folders, choose)
             if got != ok or (LOUD in line) == ok or env.get(VAR) != then:
                 bad.append('nextrom, %s: %s %r, $%s %r' % (what, got, line, VAR, env.get(VAR)))
+    stamp = {'--game', '--verify', '--stamp'}
+    for what, flags, env, given, stops in (
+            ('a stamp without it', stamp, {}, False, True), ('with it', stamp, {}, True, False), ('the flag', stamp | {ANYWAY}, {}, False, False),
+            ('the variable', stamp, {ANYWAY_ENV: '1'}, False, False), ('a rebuild check', stamp - {'--verify'}, {}, False, False),
+            ('no stamp', stamp - {'--stamp'}, {}, False, False), ('the whole catalogue', {'--affected', '--verify', '--stamp'}, {}, False, False)):
+        got = refusal(flags, env, given)
+        if bool(got) != stops or stops and (VAR not in got or ANYWAY not in got):
+            bad.append('nextrom.refusal, %s: %r' % (what, got))
     return bad

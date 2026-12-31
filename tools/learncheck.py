@@ -70,6 +70,41 @@ LOCAL_MIN = 25      # characters of reason a [local: ...] needs after the cut-of
 EDITION = re.compile(r'_ed[0-9a-f]{8}$')
 
 
+# printed with a refusal of the form: every section filled in, as the checks accept it (selfcheck proves that)
+EXAMPLE = """## Lessons
+- [local: at B1 verify; cost 2 runs; this game keeps its lives in the byte the first hook used] failed: the first hook's latch
+- [local: the room table is copied once per room, so one hook there is enough] worked: one hook in place of nine
+
+## Friction
+- reuse: [none: the hooks fit this game's own drawing only]
+- retries: [local: at B1 verify; cost 2 runs; the latch above] and [repair: the assembler's message should name the include order] 3 assemblies
+- environment: [none: nothing had to be worked round]
+- hand-rolled: [none: every step had its command]
+- scratch: [none: two throw-away scripts, dropped]
+
+## Technique use
+- patch.restore-speed: used
+
+## Lesson use
+- lesson.negative-control-must-reach-path: helped
+"""
+FORM = re.compile(r'games/[\w-]+\.md: .*(lesson|friction|technique use|marker|disposition|[Rr]etries)', re.I)
+
+
+def example(problems):
+    """The filled-in example's lines when a problem is one of the form of a game's notes, else none"""
+    return ['How it looks when it is right:'] + ['    ' + x for x in EXAMPLE.splitlines() if x] if any(FORM.match(x) for x in problems) else []
+
+
+def example_selfcheck():
+    bad = ['learncheck.EXAMPLE is refused: ' + x for x in notes_check('games/zed.md', EXAMPLE) + game_rules(
+        'games/zed.md', EXAMPLE, cards(), {'stages': [], 'stops': [dict(stage='B1', stop='verify', n=2)]})[0] + fact_problems('games/zed.md', EXAMPLE)]
+    broken = notes_check('games/zed.md', EXAMPLE.replace('- scratch: [none', '- scratch: none'))
+    if not broken or len(example(broken)) < 10 or example(['docs/x.md: too long']):
+        bad.append('learncheck: the example does not come with a refusal: %r' % broken)
+    return bad
+
+
 def lesson_kind(item):
     """'failed' | 'worked' | 'process' when the bullet has that marker right after its tags, else None."""
     m = LEAD.match(item)
@@ -822,8 +857,13 @@ def check(ctx=None):
         w = visiblecheck.stored_problem(json.load(open(p, encoding='utf-8')))
         if w:
             bad.append('%s: %s' % (os.path.basename(p), w))
-    for w in pw:
+    import stoplog
+    game = stoplog.branch_game(ROOT) if '--all' not in sys.argv else ''        # on a game's branch: its own, and how many others
+    mine = [w for w in pw if not game or re.search(r'games/%s\.md' % re.escape(game), w)]
+    for w in mine:
         print('learncheck: WARNING ' + w)
+    if len(mine) < len(pw):
+        print('learncheck: %d warning(s) on other games (--all shows them)' % (len(pw) - len(mine)))
     return bad
 
 
@@ -1047,7 +1087,7 @@ def facts_selfcheck():
 
 def capture_selfcheck():
     """One failing and one passing case per rule of game_rules (docs/LEARNING_CAPTURE.md)."""
-    bad = []
+    bad = example_selfcheck()
     F, W = '- [none: nothing failed here] failed: -\n', '- [none: nothing new worked] worked: -\n'
     cs = {'c.one': ({}, [], '')}
     lesson = lambda body: '## Lessons\n' + body + '\n'
