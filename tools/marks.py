@@ -10,6 +10,7 @@
     python tools/marks.py demote GAME --reason TEXT --proof TEXT [--version V]   a proven regression in release V
     python tools/marks.py release GAME --beta [--pr N] [--apply]  the beta release of a build that passed B2 (nothing is written
                                                               without --apply)
+    python tools/marks.py release GAME --alpha [--pr N] [--apply]  an alpha of this build (tools/alphacheck.py): what its PR says, its label
     python tools/marks.py labels [--apply] [--repo OWNER/NAME]    the `mark: X` label (the shown mark; none with BOARD FAIL)
     python tools/marks.py rules                               the rule register (tools/build_rules.json)
     python tools/marks.py stamp GAME --rules ID,ID | --run FOLDER [--date D]   the rules the current build was shown to meet
@@ -26,6 +27,8 @@ The marks, highest first:
   bronze  a brief test by a person: who, date
   beta    briefly played by machine, automatically tested on more than one emulator of the Next, stages up to B2 passed
           (not B3); no person yet: the reason
+  alpha   it starts, it plays, the main figures have their own colours; nobody has checked it properly (nexclash/alpha.py). Only
+          tools/alphacheck.py gives it; only a B2 pass raises it (a board pass is kept, and counts from then on)
 Each record's "mark" keeps a history: per version its date, build checksum, a note of what changed and the mark that
 version earned with its evidence. A build is its default .nex MD5 (a variant's stands in the entry's "builds"): another
 build under the same version number is a new entry and inherits nothing. The game shows the highest mark any version
@@ -71,17 +74,17 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MARKS = ('beta', 'bronze', 'silver', 'gold')                       # lowest first
+MARKS = ('alpha', 'beta', 'bronze', 'silver', 'gold')              # lowest first
 HUMAN = ('bronze', 'gold')                      # a person's play: never demoted, its faults are listed
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
-from nexclash import speedtag  # noqa: E402
+from nexclash import alpha, speedtag  # noqa: E402
 from nexclash.boardmark import board_latest, board_say, outputs_of  # noqa: E402
 
-BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote')
+BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote', alpha.BY)
 LABEL = 'mark: %s'
-LABEL_COLOURS = {'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
-LABEL_TEXT = {'beta': 'Check mark: machine-played, tested automatically on several Next emulators; no person yet', 'bronze': 'Check mark: a brief test by a person',
+LABEL_COLOURS = {'alpha': 'd73a4a', 'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
+LABEL_TEXT = {'alpha': 'Check mark: EXPERIMENTAL, likely buggy; it starts and plays, not fully checked', 'beta': 'Check mark: machine-played, tested automatically on several Next emulators; no person yet', 'bronze': 'Check mark: a brief test by a person',
               'silver': 'Check mark: a whole-recording replay passed', 'gold': 'Check mark: a person played it 100%'}
 SPEED_LABEL_TEXT = 'Works, but its default build runs slower than the original'
 NO_FINISH_PROOF = 'no finish proof'
@@ -264,14 +267,14 @@ def best(m):
 
 def refresh(m):
     """Set the shown fields of a mark dict from its history and its fault -> m. A fault (a proven regression) shows
-    beta until it is fixed and rechecked, unless a person played the game (bronze or gold): that mark stays, the fault
+    beta (an alpha stays one) until it is fixed and rechecked, unless a person played the game (bronze or gold): that mark stays, the fault
     listed; every other release carries the highest mark forward."""
     e = best(m)
     for k in ('mark', 'version', 'date', 'by', 'evidence', 'note'):
         m.pop(k, None)
     if m.get('fault') and not (e and e['mark'] in HUMAN):
         f = m['fault']
-        m.update(mark='beta', version=f['version'], date=f['date'], by='demote',
+        m.update(mark='alpha' if e and e['mark'] == 'alpha' else 'beta', version=f['version'], date=f['date'], by='demote',
                  evidence={'reason': 'a proven regression in v%s: %s' % (f['version'], f['reason'])})
     if e and (not m.get('fault') or e['mark'] in HUMAN):     # a person's play is never undone: the fault stays listed
         m.update(mark=e['mark'], version=e['version'], date=e.get('earned'), by=e.get('by'), evidence=e.get('evidence'))
@@ -323,7 +326,9 @@ def problems(rec, reg=None):
         if e['mark'] not in MARKS or e.get('by') not in BY or not DATE.fullmatch(str(e.get('earned', ''))):
             bad.append('%s: v%s: mark, by or earned date malformed' % (n, e.get('version')))
             continue
-        need = {'gold': ('who', 'date', 'machine'), 'bronze': ('who', 'date'), 'silver': ('frames', 'reach'),
+        if (e['mark'] == alpha.MARK) != (e['by'] == alpha.BY):
+            bad.append('%s: v%s: alpha comes from tools/alphacheck.py, and nothing else does' % (n, e['version']))
+        need = {alpha.MARK: alpha.EVIDENCE, 'gold': ('who', 'date', 'machine'), 'bronze': ('who', 'date'), 'silver': ('frames', 'reach'),
                 'beta': ('reason',)}[e['mark']]
         miss = [k for k in need if k not in (e.get('evidence') or {})]
         if miss:
@@ -460,6 +465,33 @@ def stage_passed(root, slug, stage, when=None, reg=None, facts=None):
         ''.join('\n' + t for t in rule_lines(m['rules'])) if stage == 'B2' else ''))
 
 
+def alpha_passed(root, slug, evidence, speed=None, when=None):
+    """tools/alphacheck.py after its last item: this build of the current version earns alpha, with what was seen; speed: {pace, how, worst,
+    frames, updates} when it was measured. -> the line for its output"""
+    rec, when = load(slug, root), when or today()
+    build = build_of(rec.get('outputs'))
+    if speed:
+        speedtag.put(rec, date=when, build=build, **speed)
+    m = json.loads(json.dumps(rec.get('mark') or {}))
+    evidence, builds = dict(evidence, build=build, sources=source_digest(rec, root)), outputs_of(rec.get('outputs'))
+    if not earn(m, current_version(rec), alpha.MARK, evidence, alpha.BY, when, build=build, builds=builds):
+        e = entry(m, current_version(rec), build, builds=builds)
+        if e['mark'] == alpha.MARK:             # checked again: the newest check stands
+            e.update(earned=when, evidence=evidence)
+    put(rec, m, root)
+    return 'MARK: %s; %s (docs/records/%s.json)' % (shown(rec), speedtag.text(rec), slug)
+
+
+def alpha_stale(rec, root=ROOT):
+    """Why an alpha's check no longer holds: its build or the game's own files are others now; None while it does (or for no alpha)."""
+    if not alpha.shown(rec) or rec['mark'].get('fault'):
+        return None
+    ev = rec['mark'].get('evidence') or {}
+    if ev.get('build') != build_of(rec.get('outputs')):
+        return 'the record\'s build is not the one the alpha check saw'
+    return None if ev.get('sources') == source_digest(rec, root) else 'the game\'s own files changed after the alpha check'
+
+
 def demote(rec, reason, proof, version=None, when=None, root=ROOT, write=True):
     """A proven regression: a fault in release `version`, shown by `proof` (a failing check, or a dated owner or player
     report), that the version which earned the shown mark did not have. Refused for the marked version itself or an
@@ -485,6 +517,8 @@ def set_mark(rec, mark, a, root=ROOT, write=True):
         ev = dict(silver_evidence(rec), **ev)
     m = json.loads(json.dumps(rec.get('mark') or {})) or versions(rec)
     ver = getattr(a, 'version', None) or current_version(rec)
+    if alpha.shown(rec) or mark == alpha.MARK:
+        raise ValueError('tools/alphacheck.py gives alpha, and only a B2 pass raises it (runner.py grade beta); a board test: `board`')
     when = getattr(a, 'date', None) or today()
     note = getattr(a, 'note', None) or (NO_FINISH_PROOF if mark == 'silver' and not rec.get('finish_proof') else None)
     build = getattr(a, 'build', None) or (build_of(rec.get('outputs')) if ver == current_version(rec) else None)
@@ -800,7 +834,10 @@ def stamp(rec, ids=None, when=None, reg=None, root=ROOT, write=True, run=None):
 
 def credit(m):
     """Each board pass earns bronze (a person's brief test) for the version whose history holds the tested .nex MD5, the
-    latest such; a pass on a build no version holds stays listed in mark.board and credits none."""
+    latest such; a pass on a build no version holds stays listed in mark.board and credits none. A game that is still an alpha
+    gets none before its B2 pass: playing it skips no check."""
+    if {h['mark'] for h in m.get('history', []) if h.get('mark')} == {alpha.MARK}:
+        return
     for b in m.get('board') or []:
         e = next((h for h in reversed(m.get('history', [])) if holds(h, b['build'])), None)
         if e and b['result'] == 'pass':
@@ -958,11 +995,13 @@ def flags(rec, reg=None):
         hw, why = 'NO BOARD TEST', ''
     return {'build': cur, 'behind': behind, 'reasons': why_not, 'not_judged': unjudged, 'pace_low': slow, 'pace': st.get('pace') if stamped else None,
             'stamped': stamped, 'hw': hw, 'why': why,
-            'stale_stamp': bool(st) and not stamped}
+            'stale_stamp': bool(st) and not stamped, **({'alpha': True} if alpha.shown(rec) else {})}
 
 
 def flag_line(name, f, total):
-    if not f['behind']:
+    if f.get('alpha'):
+        rules = 'ALPHA: every rule is open for beta'
+    elif not f['behind']:
         rules = 'rules ok'
     elif not f['stamped']:
         rules = 'RULES BEHIND: all %d (%s)' % (total, 'stamp is for another build' if f['stale_stamp'] else 'unstamped')
@@ -981,7 +1020,8 @@ def cmd_flags(a, recs=None, reg=None, out=print):
         return 2
     recs = [r for r in (all_records() if recs is None else recs) if not a.games or r['name'] in a.games]
     rows = [(r['name'], flags(r, reg)) for r in recs]
-    pick = [(n, f) for n, f in rows if (not a.behind or f['behind']) and (not getattr(a, 'slow', False) or f['pace_low']) and (not a.rule or a.rule in f['behind'])
+    late = [f for _, f in rows if not f.get('alpha')]                # an alpha is behind on all of them, and in no bulk batch
+    pick = [(n, f) for n, f in rows if (not a.behind or f['behind'] and not f.get('alpha')) and (not getattr(a, 'slow', False) or f['pace_low']) and (not a.rule or a.rule in f['behind'])
             and (not a.board or f['hw'] == 'NEEDS BOARD TEST')]
     if a.limit:
         pick = pick[:a.limit]
@@ -992,9 +1032,9 @@ def cmd_flags(a, recs=None, reg=None, out=print):
         out(flag_line(n, f, len(reg)))
     count = lambda k: sum(1 for _, f in rows if f['hw'] == k)
     out('flags: %d game(s), %d shown; rules behind %d (unstamped %d); pace below minimum %d; %s' % (
-        len(rows), len(pick), sum(1 for _, f in rows if f['behind']), sum(1 for _, f in rows if not f['stamped']),
+        len(rows), len(pick), sum(1 for f in late if f['behind']), sum(1 for f in late if not f['stamped']),
         sum(1 for _, f in rows if f['pace_low']),
-        ', '.join('%s %d' % (k, count(k)) for k in HW_FLAGS)))
+        ', '.join('%s %d' % (k, count(k)) for k in HW_FLAGS)) + ('; alphas %d' % (len(rows) - len(late)) if len(late) < len(rows) else ''))
     return 0
 
 
@@ -1167,7 +1207,7 @@ def b2_proof(rec):
     for e in m.get('history') or []:            # before the stamps: the runner's own entry
         if e.get('build') == build and stage_run(e):
             return 'the runner\'s pass of this build (%s)' % stage_run(e), ''
-    if board_say(rec, 'pass') and not board_say(rec, 'fail'):
+    if board_say(rec, 'pass') and not board_say(rec, 'fail') and not alpha.shown(rec):
         return 'a board pass of this build (%s); no B2 pass of it on record: say so in the PR' % board_say(rec, 'pass'), ''
     was = sorted({str(e['build'])[:8] for e in m.get('history') or [] if e.get('by') == 'stage B2' and e.get('build') not in (None, build)})
     return None, ('nothing shows that build %s passed B2%s.\n  The run folder that passed B2 with this build: python tools/marks.py stamp %s '
@@ -1197,7 +1237,26 @@ def own_said(notes):
     return ['NOT COMPARED by the divergence check, %s: %s' % ('a buffer the figures are left out of' if r.figure else 'the build\'s own bytes', r) for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
 
 
+def release_alpha(a, root=ROOT, views=_views):
+    """`release GAME --alpha`: what the PR of an alpha says; --apply: the record views and the label."""
+    rec = load(a.game, root)
+    why = 'no docs/records/%s.json' % a.game if rec is None else 'its mark is %s, no alpha' % shown(rec) if not alpha.shown(rec) else alpha_stale(rec, root)
+    if why:
+        print('release: refused: %s (python tools/alphacheck.py -d FOLDER)' % why)
+        return 1
+    print('release (alpha) of %s v%s\n  say in the PR: %s\n  say in the PR: speed: %s\n  say in the PR: the notes\' "Not tested" list\n  say in the PR: open for beta: %s' % (
+        a.game, current_version(rec), alpha.WARNING, speedtag.text(rec), '; '.join(alpha.let_off(rec).values())))
+    if a.apply:
+        print('  record views: %s' % (', '.join(views()) or 'up to date'))
+        if a.pr:
+            gh(['pr', 'edit', str(a.pr), '-R', a.repo, '--add-label', LABEL % alpha.MARK])
+            print('  labelled #%d %s' % (a.pr, LABEL % alpha.MARK))
+    return 0
+
+
 def cmd_release(a, root=ROOT, views=_views):
+    if getattr(a, 'alpha', False):
+        return release_alpha(a, root, views)
     if not a.beta:
         print('release: only --beta is defined (silver comes from a B3 pass)')
         return 2
@@ -1876,7 +1935,7 @@ def main(argv=None):
     p.add_argument('--force', action='store_true')
     p = sub.add_parser('set')
     p.add_argument('game')
-    p.add_argument('mark', choices=MARKS)
+    p.add_argument('mark', choices=MARKS[1:])
     for k in ('who', 'date', 'machine', 'reach', 'note', 'reason', 'version', 'build'):
         p.add_argument('--' + k)
     p.add_argument('--frames', type=int)
@@ -1896,12 +1955,13 @@ def main(argv=None):
     p = sub.add_parser('release')
     p.add_argument('game')
     p.add_argument('--beta', action='store_true')
+    p.add_argument('--alpha', action='store_true')
     p.add_argument('--pr', type=int)
     p.add_argument('--apply', action='store_true')
     p.add_argument('--repo', default='bleughb/nexclash')
     p = sub.add_parser('labels')
     p.add_argument('--apply', action='store_true')
-    p.add_argument('--create', action='store_true', help='create the four labels first where missing')
+    p.add_argument('--create', action='store_true', help='create the labels first where missing')
     p.add_argument('--repo', default='bleughb/nexclash')
     sub.add_parser('rules')
     p = sub.add_parser('stamp')
@@ -1940,6 +2000,8 @@ def main(argv=None):
         recs = all_records()
         if a.counts:
             for m in MARKS[::-1] + (None,):
+                if m == alpha.MARK and not any(level(r) == m for r in recs):
+                    continue
                 print('%-7s %d' % (m or 'none', sum(1 for r in recs if level(r) == m)))
             print('board fail (whatever the mark): %d' % sum(1 for r in recs if board_say(r, 'fail')))
         else:
@@ -1965,7 +2027,7 @@ def main(argv=None):
             print('%-45s %-30s %s' % (r['name'], cell({'mark': m}), m.get('uncertain') or m['evidence'].get('reason')
                                       or m['evidence'].get('date') or ''))
             cur = r.get('mark') or {}
-            if a.write and (a.force or not cur or cur.get('by') == 'derive'):
+            if a.write and (a.force or not cur or cur.get('by') == 'derive') and not alpha.shown(r):
                 m.update({k: cur[k] for k in ('rules', 'board') if k in cur})     # the stamp and board results stay
                 put(r, m)
                 wrote += 1

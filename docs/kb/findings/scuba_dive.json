@@ -66,6 +66,24 @@
    "evidence": "games/scuba_dive.md Lessons L88",
    "cause": "pace formula",
    "despite": "none"
+  },
+  {
+   "id": "F7",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "builder",
+   "version": "1.2",
+   "what": "the sprite build still carried two pictures, the boats with one and two divers (2,048 bytes by derived): the start-up finder had not solved them",
+   "cause": "the game writes a crew's 2 x 6 bytes into its one boat picture; the start-up finder looks for drawn dots in memory and two bytes over six lines are too few for it, and a picture it cannot solve stays in the file",
+   "class": "PICTURE-CARRIED",
+   "evidence": "1.1 sprite build: derived says pictures 1024 + 1024; recipe line NOT SOLVED boat:1 38 of 717 dots, boat:2 35 of 742; 1.2: pictures 0",
+   "repair": "1.2: the two boats are made at start-up by steps written by hand (nexclash/scuba_dive.py, _boats); the install compares every byte",
+   "new_class": {
+    "means": "a released build holds pictures made from the game although it makes its pictures at start-up"
+   },
+   "why_not_caught": {
+    "released": "the build printed NOT SOLVED, carried as before, and the version was released all the same: nothing stopped a version with pictures over 0"
+   }
   }
  ]
 }

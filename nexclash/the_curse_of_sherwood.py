@@ -12,11 +12,12 @@ Verify: the original and the patched code from the same recorded state at every 
 copy the sprite layer over the scenery buffer against the ORIGINAL's buffer with its figures, dot for dot.
 """
 import collections
+import copy
 import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
+from . import enginekit, figoutline, figpaint, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startauto, startpics, tailplace, visiblecheck
 
 GAME = 'the_curse_of_sherwood'
 T = sitetable.load(GAME)
@@ -385,7 +386,8 @@ class Patch:
         setup[at:at + 256] = palette(self.colours)
         self.stub_extra = bytes(setup)
         game = bytes(ram)
-        self.start_pictures = startauto.auto(art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(game)))
+        self.start_pictures = _Pictures({n: v for n, v in art.at.items() if n != 'door:0'}, art.at['door:0'][1],
+                                        self.cmap and (lambda: self.unpainted(game)))
 
     def unpainted(self, ram):
         """{bank: bytes} of the pictures without the colour map (startauto.py)"""
@@ -422,6 +424,62 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, max(self.pages), 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages[p + 1]
+
+
+# ---- the pictures at start-up -------------------------------------------------------------------------------------------------
+
+def _door(r, spots):
+    """The doorway's steps, by hand: the lintel and the two posts, each with its mask, and nothing between them, so the finder has no
+    one rule for it. spots: [(x, y, pattern)] of its sprites, over the picture with its margin of one dot."""
+    r.mark()
+    r.size(max(34, max(x for x, _y, _n in spots) + 16), max(42, max(y for _x, y, _n in spots) + 16))     # not-address: the box and margin
+    for site, x, y, w, h in (('local.pics.door_top', 0, 0, 4, 8), ('local.pics.door_left', 0, 8, 1, 32), ('local.pics.door_right', 24, 8, 1, 32)):
+        r.read(1, S(site), w, h, x=x + 1, y=y + 1)
+        r.read(2, S(site) + 0x60, w, h, x=x + 1, y=y + 1, invert=True)                                    # not-address: ink to mask
+    r.map({1: BODY, 2: INSIDE, 3: BODY})
+    for x, y, n in spots:
+        bank, off = divmod(PAGE + figpaint.PAT * n, startpics.BANK)
+        r.dest(PAT_PAGE // 2 + bank, off)
+        r.cut([(x, y)])
+
+
+def _dots(r):
+    """The player's own dots, which the hooks sink and vanish in play, from the player's copy into the lists' page: each picture's ink
+    as the game holds it, then its body, the mask's clear bits."""
+    for k, (_name, a, w, h, _kind) in enumerate(p for p in pictures() if p[4] == 'player'):
+        at = PLDOTS + 2 * w * h * k
+        r.mark()
+        r.copy(a, w * h, DESC_PAGE // 2, at)
+        r.size(8 * w, h)
+        r.read(1, stored_mask(a), w, h, invert=True)
+        r.pack(1, DESC_PAGE // 2, at + w * h, w, h)
+
+
+class _Pictures(startauto.Auto):
+    """The finder's pictures (startauto.py), then the doorway and the player's dots by hand"""
+
+    def __init__(self, at, door, plain):
+        roles = RECOLOUR['roles']
+        super().__init__(startauto.from_figures(at, roles['banks'], roles['at']), plain=plain, keep=GAME)
+        self.door = door
+
+    def worked(self, game, made):
+        r = copy.deepcopy(super().worked(game, made))
+        _door(r, self.door)
+        _dots(r)
+        if self.plain:                                  # the paint goes behind, as for the finder's pictures
+            alone, wrote = startpics.Recipe(self.view, self.bank), {}
+            _door(alone, self.door)
+            maker, page = startpics.layout(alone, max({*game, *made}) + 1)
+            startpics.run_page(startpics._pages({**game, **maker, **{b: bytes(startpics.BANK) for b in made}}), page, wrote)
+            base = {**made, **self.plain()}
+            for b in sorted(base):
+                if bytes(made[b]) != bytes(base[b]):
+                    startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+    def line(self):
+        return super().line() + ' (and by hand the doorway and the dots of the player)'
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------

@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck
 
 GAME = 'saboteur_ii'
 T = sitetable.load(GAME)
@@ -271,6 +271,154 @@ def shape(kind):
     return {'ninja': (64, 64), 'guard': (64, 64), 'puma': (32, 80), 'bike': (48, 112), 'glider': (48, 112)}.get(kind, (16, 16))
 
 
+# ---- the tiles made at start-up (startpics.py): look() and front_look() said as steps -----------------------------------------
+# bits of a dot while a figure is made: the ink, the solid (the ink and one dot beside it in its byte), a filled gap, an edge dot
+INK1, SOLID2, GAP4, EDGE16 = 1, 2, 4, 16                                        # not-address: bits
+I_INK, I_BODY, I_NONE, I_LINE = 32, 2, 64, 8                                    # not-address: the values of the second half
+
+
+def _cells(r, bits, gfx, cells, dx=0, keep=0xFF, more=()):
+    """[(code, x, y)] of 8 x 8 cells of the game's graphics (8 bytes a code) as dots of `bits`; more: [(dx, keep)] the same beside"""
+    spots = [(gfx + 8 * c, x + d, y, k) for d, k in ((dx, keep), *more) for c, x, y in cells]
+    spots.sort(key=lambda q: hashlib.md5(repr(q).encode()).digest())            # any order: in step the list reads like a picture
+    a, x, y, k = spots[0]
+    r.read(bits, a, 1, 8, x=x, y=y, keep=k, again=spots[1:])
+
+
+def figure_steps(r, get, kind, codes, cols, rows, gfx):
+    """The canvas gets what picture() makes, without paint. -> where the cuts of a picture's tiles begin on it, left"""
+    mx = 4 if cols == 1 else 8                                                  # not-address: dots
+    h, w = shape(kind)
+    if gfx is None:
+        entry = {i: e for e, i in FRONT_INKS[kind].items()}
+        r.size(w, h)
+        classes, at = {}, []
+        for i, c in enumerate(codes):
+            if c != NONE:
+                att = get(FORE_GFX + 17 * c + 16)
+                at.append((FORE_GFX + 17 * c, 8 * (i % cols) + 8, 8 * (i // cols) + 4, att))     # not-address: the margin
+                classes.setdefault(att, len(classes) + 1)
+        at.sort(key=lambda q: hashlib.md5(repr(q).encode()).digest())          # any order: in step the list reads like a picture
+        for bits, off in ((2, 0), (1, 1)):                                      # mask bytes, data bytes, in turn
+            a, x, y, _k = at[0]
+            r.read(bits, a + off, 1, 8, line=2, x=x, y=y, again=[(q + off, u, v, 0xFF) for q, u, v, _k in at[1:]])
+        for a, x, y, att in at:
+            r.cells(a + 16, 1, 1, {att: 4 * classes[att]}, x=x, y=y)             # not-address: the colour byte
+        table = {}
+        for att, n in classes.items():
+            for m in (0, 1):
+                for d in (0, 1):
+                    table[4 * n + 2 * m + d] = entry[att & 7] if d else 0 if m else entry.get(att >> 3 & 7, 0)    # not-address: inks
+        r.map(table)
+        return 0
+    if kind == 'flame':                         # its neighbours beside it: a flame is one body
+        i, mx, left, w = FLAMES.index(codes[0]), 0, 4, 32                        # not-address: a canvas with room beside
+        codes, cols, rows = [FLAMES[max(0, i - 1)], codes[0], FLAMES[min(2, i + 1)]], 3, 1
+    else:
+        left = 0
+    r.size(w, h)
+    cells = [(c, left + mx + 8 * (j % cols), 4 + 8 * (j // cols)) for j, c in enumerate(codes) if c != NONE]     # not-address: margin
+    _cells(r, INK1 | SOLID2, gfx, cells)
+    _cells(r, SOLID2, gfx, cells, -1, 0x7F, more=((1, 0xFE),))                   # beside(): the dot left and right, in the byte
+    solid, ink = dots(get, codes, cols, gfx)
+    closed = startpics.closed(np_pad(solid | ink, mx))
+    seeds = [(x + left, y) for size, (x, y) in closed if size <= SMALL_GAP]      # gaps()
+    if seeds:
+        r.fill(seeds, SOLID2 | GAP4, 0, GAP4)
+    r.near(INK1, INK1, EDGE16)
+    r.map({INK1 | SOLID2: I_INK, SOLID2: I_BODY, SOLID2 | EDGE16: I_BODY, GAP4: I_BODY, GAP4 | EDGE16: I_BODY, EDGE16: EDGE16, 0: I_NONE})
+    r.near(I_NONE, I_INK | EDGE16 | I_NONE, I_LINE)                              # the drawing's own line, where it is the last dot
+    r.map({I_INK: BODY, I_BODY: INSIDE, I_BODY | I_LINE: OUTLINE, EDGE16: OUTLINE, I_NONE: 0})
+    if kind == 'flame':
+        r.keep(0, 0, 12, h, 0)                                                   # not-address: dots
+        r.keep(20, 0, 12, h, 0)                                                  # not-address: dots
+        return 8                                                                 # not-address: dots
+    return 0
+
+
+def np_pad(a, mx):
+    return _np().pad(a, ((4, 4), (mx, mx)))
+
+
+def recipe_of(get, cuts):
+    """[(kind, codes, columns, rows, graphics, back, first tile, [(row, column)] of its tiles)] -> Recipe"""
+    r = startpics.Recipe()
+    left = 0
+    for kind, codes, cols, rows, gfx, back, first, where in cuts:
+        if not where or back:               # turned round: the setup makes those from these (asm planes:)
+            continue
+        r.mark()
+        left = figure_steps(r, get, kind, codes, cols, rows, gfx)
+        at = first * 128                                                          # not-address: bytes a tile
+        r.dest(LIB_PAGE // 2 + at // RAM, at % RAM)
+        r.cut([(16 * x + left, 16 * y) for y, x in where])
+    return r
+
+
+class StartPictures:
+    """What z80tonex takes: the recipe, and behind it whatever a paint file changes."""
+
+    def __init__(self, recipe, plain):
+        self.recipe, self.plain, self.seconds = recipe, plain, 0.0
+
+    def __deepcopy__(self, _memo):
+        return self
+
+    def worked(self, game, made):
+        base = self.plain and {**made, **self.plain()}
+        if not base or all(bytes(made[b]) == bytes(base[b]) for b in base):
+            return self.recipe
+        import copy
+        r, wrote = copy.deepcopy(self.recipe), {}
+        r.whole = True
+        maker, page = startpics.layout(r, max({*game, *made}) + 1)
+        startpics.run_page(startpics._pages({**game, **base, **maker}), page, wrote)
+        for b in sorted(base):
+            if bytes(made[b]) != bytes(base[b]):
+                startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+
+def plane_table(art, make):
+    """What the setup makes the tiles' planes from (asm planes:): a flag, each picture one way round with its tiles' places,
+    and the dots that count when covered without being body dots. -> bytes"""
+    out, own, tile, front = bytearray((int(make),)), bytearray(), 0, None
+    for kind, _codes, cols, _rows, gfx, back, first, where in art.cuts:
+        if not where:
+            continue
+        if first != tile:
+            raise ValueError('the tiles are not in the order of their pictures')
+        out += bytes((int(cols == 1) | 2 * (gfx is None) | 4 * back, len(where))) + bytes(16 * y + x for y, x in where)
+        if back:                                # each tile is one of the picture as drawn, the other way round
+            across, at = shape(kind)[1] // 16, {q: i for i, q in enumerate(front[1])}
+            src = [at[y, across - 1 - x] for y, x in where]
+            turned = lambda t: bytes((b << 4 | b >> 4) & 255 for i in range(0, 128, 8) for b in reversed(t[i:i + 8]))     # not-address: a tile
+            if any(turned(art.tiles[front[0] + i]) != art.tiles[first + k] for k, i in enumerate(src)) and make:
+                raise ValueError('a turned tile the setup cannot make')
+            out += bytes(src)
+        front = first, where
+        for plane in art.planes[first:first + len(where)]:
+            hide, body = plane[:54], plane[PLANE_BYTES // 2:PLANE_BYTES // 2 + 54]                  # not-address: 18 x 3 bytes
+            if gfx is None and any(hide) or gfx is not None and any(b & ~h for h, b in zip(hide, body)):
+                raise ValueError('a plane the setup cannot make')
+            for at, (h, b) in enumerate(zip(hide, body)):
+                if h & ~b:
+                    own += tile.to_bytes(2, 'little') + bytes((at, h & ~b))
+            tile += 1
+    return bytes(out + bytes(2) + own + b'\xff' * 4)                                             # not-address: the ends
+
+
+def turned_out(art, banks):
+    """The tile banks of `banks` without the tiles of the pictures turned round: the setup makes those."""
+    out = {}
+    for _kind, _codes, _cols, _rows, _gfx, back, first, where in art.cuts:
+        for i in range(first, first + len(where) if back else first):
+            b = LIB_PAGE // 2 + i * 128 // RAM                                                      # not-address: bytes a tile
+            data = out.setdefault(b, bytearray(banks[b]))
+            data[i * 128 % RAM:i * 128 % RAM + 128] = bytes(128)                                    # not-address: as above
+    return {b: bytes(d) for b, d in out.items()}
+
+
 class Art:
     """Every picture both ways round, cut into tiles, with the lists the hook reads. cmap: a painted map (recolour)."""
 
@@ -278,6 +426,7 @@ class Art:
         np = _np()
         self.tiles, self.at, self.lists, self.boxes, self.list_of, self.pics = [], {}, bytearray(), {}, {}, []
         used, word = set(), lambda v: (v & 0xFFFF).to_bytes(2, 'little')              # not-address: 16 bits
+        self.cuts = []
         self.planes = []            # what the hook trims by: each tile's dots that count when covered, and its body's
         for kind, n, addr, cols, rows, codes, gfx in poses(get):
             box = picture(get, kind, codes, cols, gfx, filled)
@@ -311,6 +460,7 @@ class Art:
                             first_, body_ = (np.packbits(a[win], axis=1).tobytes() for a in (hide, around))
                             self.planes.append((first_ + cells.to_bytes(2, 'little')).ljust(PLANE_BYTES // 2, b'\0')
                                                + body_.ljust(PLANE_BYTES // 2, b'\0'))
+                self.cuts.append((kind, codes, cols, rows, gfx, back, first, list(where)))
                 self.at['%s:%d%s' % (kind, n, 'RL'[back])] = ('at', [(16 * x, 16 * y, first + i) for i, (y, x) in enumerate(where)])
                 for r in ('flame', 'flame_yellow') if kind == 'flame' else (kind,):
                     self.list_of[r, n, back] = lists_at + len(self.lists)
@@ -388,6 +538,7 @@ class Patch:
         for k, v in (poke or {}).items():
             put(y[k] if isinstance(k, str) else y[k[0]] + k[1], v)
         self.code, self.stub_extra, self.rom_code = bytes(parts['code'][0]), bytes(parts['setup'][0]), bytes(parts['rom'][0])
+        self.setup_patched = self.stub_extra
         expand = bytearray(1024)                    # not-address: 4 x 256: which nibbles of a pair of dots stay
         for v in range(256):
             for k in range(4):
@@ -447,6 +598,29 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(HOOK_PAGE, max(self.pages), 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages[p + 1]
+        # the planes are made by the setup from the tiles; a painted build's tiles no longer say which dots are body, so its
+        # file holds them
+        before = bytes(View.memory)
+        painted = bool(self.cmap) and b''.join(self.art.tiles) != b''.join(
+            Art(lambda a: before[a], self.syms['lists'], (self.syms['s_figure'], self.syms['s_cell']), filled=self.filled).tiles)
+        if not painted:
+            for b, data in turned_out(self.art, self.extra_banks).items():
+                self.extra_banks[b] = data
+            for p in range(PLANE_PAGE, max(self.pages), 2):
+                self.extra_banks[p // 2] = bytes(RAM)
+        self.stub_extra = self.setup_patched + plane_table(self.art, not painted)
+        if not self.filled:             # the tiles are made at start-up from the player's own copy; paint goes behind the recipe
+            before = bytes(View.memory)
+            get = lambda a: before[a]                                             # noqa: E731
+            plain = self.cmap and (lambda: self.unpainted(get))
+            self.start_pictures = StartPictures(recipe_of(get, self.art.cuts), plain)
+
+    def unpainted(self, get):
+        """{bank: bytes} of the tile banks without the colour map"""
+        y = self.syms
+        tiles = b''.join(Art(get, y['lists'], (y['s_figure'], y['s_cell'])).tiles)
+        tiles = tiles.ljust(TILE_BANKS * RAM, b'\0')
+        return {b: tiles[i * RAM:(i + 1) * RAM] for i, b in enumerate(RECOLOUR['roles']['banks'])}
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -496,14 +670,33 @@ def _build_of(nex, cmap=None):
 def recolour(nex, cmap):
     """This engine's sprite .nex + a colour map -> (new .nex, info): the tiles made again; anything else is refused."""
     from .recolour import splice
+    from .recolour import banks
     p = _build_of(nex, {map_key(k) if isinstance(k, str) else k: v for k, v in cmap.items()})
-    out, changed = splice(nex, {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']})
+    new = {b: p.pages[2 * b] + p.pages[2 * b + 1] for b in RECOLOUR['roles']['banks']}
+    plain = _build_of(nex)
+    painted = any(new[b] != plain.pages[2 * b] + plain.pages[2 * b + 1] for b in new)
+    if not painted:                                                             # as apply(): the setup makes the turned tiles
+        new.update(turned_out(p.art, new))
+    for i in range(PLANE_PAGE, max(p.pages), 2):                                # as apply(): a painted file holds its planes
+        new[i // 2] = p.pages[i] + p.pages[i + 1] if painted else bytes(RAM)
+    stub = bytearray(banks(nex)[10])                                            # not-address: z80tonex.STUB_BANK
+    stub[0x1000 + len(p.setup_patched)] = int(not painted)                      # not-address: the setup's flag, behind its code
+    new[10] = bytes(stub)                                                       # not-address: as above
+    out, changed = splice(nex, new)
     return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
 def paint_figures(nex):
     """The pictures of a build as their tiles (figpaint): KIND:numberR as drawn, KIND:numberL turned round."""
     return _build_of(nex).art.at
+
+
+def planes_differ(path, z80, patch):
+    """Boot the sprite build through its real stub and setup: tiles and planes in memory at the start against the engine's own."""
+    from . import nextboot, z80tonex as zt
+    st = nextboot.boot(path, zt.Z80Snapshot(str(z80)).pc, sysrom=nextboot.system_rom3()[0])
+    return [('a page of tiles or planes is not the engine\'s', p) for p in range(LIB_PAGE, max(patch.pages) + 1)
+            if [int(v) for v in st['pages'].get(p, ())] != list(patch.pages[p])]
 
 
 def build(z80, out, name, say=print):
@@ -517,6 +710,8 @@ def build(z80, out, name, say=print):
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         at = (conv[1], conv[1] + len(conv[2]))
         bad = check(path, z80, copy.deepcopy(patch), at) + check(path, z80, copy.deepcopy(patch), at, nexload=True)
+        if patch is not None:
+            bad += planes_differ(path, z80, patch)
         with open(path, 'rb') as f:
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
