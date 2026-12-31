@@ -10701,6 +10701,44 @@
     }
    ]
   },
+  "e009df1b25c804a6987408fd54160662": {
+   "game": "Power Drift (128K)",
+   "doc": "power_drift.md",
+   "nex": {
+    "plain": "c3698a79f171a2f5f0d2006662e94eef",
+    "sprites": "500d6496bfb560f8f786409d604dc3dd",
+    "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9986 of the original's speed",
+    "pace": 0.9986,
+    "date": "2026-12-31"
+   },
+   "variants": [
+    {
+     "record": "power_drift",
+     "game": "Power Drift (128K)",
+     "doc": "power_drift.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c3698a79f171a2f5f0d2006662e94eef",
+      "sprites": "500d6496bfb560f8f786409d604dc3dd",
+      "nooutline": "9ebe7b31bcdc0bfe37e63efafee17d60"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9986 of the original's speed",
+      "pace": 0.9986,
+      "date": "2026-12-31"
+     }
+    }
+   ]
+  },
   "ecf020548a34856a5a627885a73e8cbd": {
    "game": "Preliminary Monty (128K)",
    "doc": "preliminary_monty.md",
