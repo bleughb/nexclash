@@ -865,8 +865,8 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     if getattr(paintings()[2], 'outside', None):
         from . import enduro_racer_pages_check as pc
         fall = S('local.var.crash')
-        up = next(k for k in range(3, len(found)) if found[k - 1][1][fall] and not found[k][1][fall])
-        last = found[-1][1:], found[len(found) // 3][1:], found[up - 3][1:]
+        up = [k for k in range(3, len(found)) if found[k - 1][1][fall] and not found[k][1][fall]]
+        last = (found[-1][1:], found[len(found) // 3][1:], *(found[k - 3][1:] for k in up))
         c, _, numbers = pc.verify(patch, first, last)
         wrong = [k for k in c if k.endswith('!')]
         say('Pages     : %s (%d pictures, %d slides, %d packs with something missing; every dot, the game\'s memory; %s)' % ('OK' if not wrong else 'FAILED',

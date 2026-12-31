@@ -61,7 +61,7 @@ class Run(object):
         """-> the address it stopped at, None: the time is over. The instruction it stands at is done first."""
         r, m, ops, now, first = self.r, self.m, self.sim.opcodes, self.now, True
         if getattr(self.sim, 'looks', None):
-            at = dict(self.sim.looks.at, **at or {})
+            at = {**self.sim.looks.at, **(at or {})}
         pc, end = r[24], now() + seconds * 3500000
         while first or pc not in stop:
             first = False
@@ -622,11 +622,13 @@ def fall_test(tpl, memory, registers, updates=8):
     """A fall ends: the game prints its panel anew, as at the start of a race, and the view stays as it was until the next picture"""
     c, clear, (p, n) = Counter(), S('local.panel.clear'), tpl.next(memory, list(registers))
     chance = {S('local.chance'): lambda: p.registers.__setitem__(15, 0)}
+    seen = None
     for _ in range(updates):
-        er.go(p, (er.SHOWN,), chance, limit=9000000)
-        ck.interrupt(p)
-        seen = n.view()
-        er.go(p, (ck.START, clear), chance, limit=9000000)
+        er.go(p, (er.SHOWN, clear), chance, limit=9000000)          # (it comes between the road and the copy)
+        if p.registers[24] != clear:
+            ck.interrupt(p)
+            seen = n.view()
+            er.go(p, (ck.START, clear), chance, limit=9000000)
         if p.registers[24] == clear:
             er.go(p, (clear + 3,), limit=9000000)
             ck.interrupt(p)
@@ -646,7 +648,8 @@ def _part(work):
         if what.startswith('pack '):
             return what, pack_test(patch, first, ck.paintings()[2].outside, what[5:]), {}, {}
         if what == 'fall':
-            return what, fall_test(ck.Template(patch, first), *last[2]), {}, {}
+            tpl = ck.Template(patch, first)
+            return what, sum((fall_test(tpl, *x) for x in last[2:]), Counter()), {}, {}
         if what in ('names', 'race', 'time out'):
             tpl = ck.Template(patch, first)
         if what in ('names', 'time out'):
@@ -679,7 +682,7 @@ PARTS = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'la
 
 def verify(patch, first, last, parts=None):
     """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end, one
-    from the middle of a race and one just before a fall is over"""
+    from the middle of a race and each just before a fall is over"""
     parts = parts or PARTS + tuple('pack ' + k for k in packs())
     count, pictures, numbers = Counter(), {}, {}
     for what, c, pics, nums in er.each_of(_part, [(k, patch, first, last) for k in parts]):

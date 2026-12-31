@@ -370,7 +370,7 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
     due = irq() if irq else None
     looks = getattr(sim, 'looks', None)
     if looks:                               # the hooks' looks at their clock
-        at, looks.wild = dict(looks.at, **at or {}), bool(irq)
+        at, looks.wild = {**looks.at, **(at or {})}, bool(irq)
     frame = clock() // 69888 + 1 if clock else 0
     while pc not in stop:
         if at and pc in at:
