@@ -2250,6 +2250,10 @@ def views(check=False):
     if check and stale and _left_to_the_merge():
         print(LEFT)
         return []
+    if check and stale and _old_on_main():
+        print('records: %d generated view(s) are out of date on main already, not through this branch; the next group merge, release or '
+              'change of a record writes them (`python -m nexclash.records views` does it now)' % len(stale))
+        return []
     return stale
 
 
@@ -2259,13 +2263,22 @@ LEFT = ('records: the generated views stay as main has them on a game\'s branch:
 
 def _left_to_the_merge():
     """Is this checkout a game's branch that leaves the views alone (docs/MAINTAIN.md "Merge rule")? One rule: tools/ownfiles.py."""
+    return _ownfiles('leaves_views')
+
+
+def _old_on_main():
+    """Did main have these views out of date already, and this branch no part in it?"""
+    return _ownfiles('views_old_on_main')
+
+
+def _ownfiles(rule):
     tools = os.path.join(ROOT, 'tools')
     if not os.path.isfile(os.path.join(tools, 'ownfiles.py')) or not os.path.exists(os.path.join(ROOT, '.git')):
         return False                                       # a release package: no branch
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import ownfiles
-    return ownfiles.leaves_views(ROOT)
+    return getattr(ownfiles, rule)(ROOT)
 
 
 def main(argv):
