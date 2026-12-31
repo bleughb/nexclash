@@ -40,7 +40,7 @@ Moving figures: yes (two room views in the upper half, each with the player and 
   0x9862 the screen copy (sprites set behind it; a changed room takes them off before it), 0x602A / 0x671A the prince screen
   (its sprites 64 lines lower than the buffer), 0x60A0 a screen clear, 0x7B39 a death (the view's men composed into the real
   buffer and copied, then the game's dissolve eats them), 0x71AE the ending (the composer writes the real buffer again).
-- The front pictures 0xC008-0xC070 are sprites of their own above the view's men, in the view's one ink (read from its
+- The front pictures (twelve, from the table at 0x7224 read at 0x7A35: 0xC008-0xC070 and since 1.1 0xC0A8, 0xC0B0) are sprites of their own above the view's men, in the view's one ink (read from its
   attribute) with their black halo.
 - The prince list is filled by the build: the start snapshot is past 0x602A and holds the three princes in its buffer.
 - Picture numbers 8 and 59 and up make no sprites (the game sets no 8; 59 and up draw nothing).
@@ -121,6 +121,8 @@ never reaches 0x3902.
   ending): identical, no figure without its picture. The check that every later change repeats runs over the windows.
 - Not proven: rooms and front pictures never entered, a board.
   Item places 125-127 and picture 8 lie outside the game's tables and are not claimed.
+- Since 1.1 the sprite patterns are made at start-up (2.4 s) from your own copy: the recipe is written by hand beside
+  pictures() in the engine (picture_recipe); the file carries no pictures (nexclash.derived: pictures 0).
 
 ## Registers
 Round a part's composer the speed is set by NEXTREG 7,n at the way in (n is patched; A is kept) and set back to the caller's on
@@ -149,6 +151,9 @@ At the death the composer also leaves its own stored SP (0x9F9D), which 0x9D4F w
 - [local: at B1 hooks; cost not measured; a buffer composer whose registers and time must be the original's] worked: run it and send only its stores to a spare page, by the base byte of its address routine; no timing table, no second decoder for registers.
 - [local: at B1 pictures; cost 1 run; a start snapshot taken after a list is composed] failed: the prince screen showed the persons of the snapshot's buffer without sprites until the build filled that list.
 - [local: at the pace run; cost 3 runs; emulator key scripts that start before frame 450] failed: a script without the 500 frames of the emulator's own start never reached play and counted no pass.
+- [local: at the 1.1 pictures; cost 1 run; hand-written start-up recipe] worked: a recipe written from pictures() needs no dot of our own, where the finder left four pictures unsolved and differed in a fifth.
+- [local: at the 1.1 pictures; cost 1 run; scripted start keys] failed: a key pressed while the pictures are being made (2.4 s) is lost; the keys of a look start 200 frames later.
+- [repair: list a picture set from the table the drawing code reads, never from the run of data it seems to be, and draw every entry in a check; cost 3 runs; table-indexed pictures] failed: 14 front pictures were listed, the game draws two more (0xC0A8, 0xC0B0), numbered past the picture table: rubbish over rooms of the released 1.0.
 
 ## Friction
 - reuse: [none: nothing new at survey]
