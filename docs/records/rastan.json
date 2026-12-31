@@ -345,6 +345,7 @@
    "docs/profiles/rastan.json": "98bca5ffc313dcb9",
    "docs/sites/rastan.json": "65f1eb1162029da5",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/alpha.py": "609c5d75c5a67c0f",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/artfiles.py": "019c551ee73eaca6",
    "nexclash/bank128.py": "359f356eb3c13f19",
@@ -385,16 +386,16 @@
    "nexclash/machine.py": "5e88d0aebdb39fe7",
    "nexclash/manualskip.py": "de5c11a493d098e1",
    "nexclash/mouse.py": "c8de6769dfcbb842",
-   "nexclash/newfeat.py": "4acce22bfb070fd5",
+   "nexclash/newfeat.py": "52dd2cb194302cb0",
    "nexclash/nextboot.py": "8f4919a2c4496a18",
    "nexclash/nextmodel.py": "dcdcac24339c6eb2",
    "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxbreader.py": "aa1305134988cd63",
    "nexclash/nxc.py": "dbff55ebb8aa58b9",
-   "nexclash/nxcout.py": "bebed0e7b75c7cf0",
+   "nexclash/nxcout.py": "a1ee46eff5abfa96",
    "nexclash/nxcr.py": "1a492dd04d07bbd1",
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
-   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/patchreads.py": "f8a9c4b9143acfbb",
    "nexclash/rastan.py": "a59f40920f6983bb",
    "nexclash/rastan_scene.py": "36516f94c5071097",
    "nexclash/rastan_scene_check.py": "db340e6cad31e716",
@@ -434,13 +435,6 @@
   },
   "date": "2026-12-30",
   "accepted": "rastan",
-  "via": "registered",
-  "visible_colour": {
-   "method": "all 512 colour cells of the view after every update of the recordings, the build's against the original's (cells with a small object left out: the original gives those black or red ink)",
-   "checked": 11374080,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the original draws its figures in the black ink of the scenery's cells and writes no colour cell for them"
-  }
+  "via": "registered"
  }
 }
