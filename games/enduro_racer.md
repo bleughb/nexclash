@@ -112,8 +112,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Sizes: with 2 MB each thing has one series of sizes about 7 % apart, made when the patch starts from the pack's largest pictures (13 series, 271 pictures, pages 96 to 150); with 1 MB the pack's own sizes, 10 to 20 %
   apart, so things grow in larger steps there. If one of the series cannot be read the line works with the pack's own.
 - The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
-- The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times. The way in and out of every interrupt in a hook
-  (560 T, measured) is waited less.
+- The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times, and is waited less. The
+  same holds for the tunes' player and for the way in and out of the interrupt (126 T, measured): with the player counted into the step the race with the tunes was about 1.9 % slower than without them.
+- Pace in OverSpec, painting, tunes and movement on, against 1.0 from the same recorded places: 475 equal updates of the five stages, +0.00, +0.32, +0.00, -0.09 and +0.00 %. Without the tunes, stage 4: -0.61 %.
 - A rider is the same one from the picture before if they are 16 nearer to 8 farther than expected: with 17 a rider passed at 9 or 10 an update had no pictures in between (25 updates of the recording).
 - The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
   and the four places with it, go on alike). The build leaves the value of the update before. The check allows this one difference there only, registers A' and F' only, and counts it.
