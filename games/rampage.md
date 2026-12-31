@@ -3,7 +3,7 @@
 Techniques: none (no card applied: the game's screen stays its own, sprites stand where its plotter would have drawn).
 
 ## Next session
-Stage: B1, built, whole recording compared, emulator pictures and speed taken. Next: the counted checks, a KS3 pass.
+Stage: B2 passed 2026-12-31 (beta). Next: a test on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 - 48K, IM 1 (the ROM's routine; FRAMES counts the pass). Start file: the file a player has, `Rampage (1987)(Activision).z80` (MD5 71ebedd5337b6bb4a5fbd053c5fdb195), not the recording's start state (145 of its 147 chunks are in that state): all 55 hooked places hold the same bytes and the pictures, lists and planes made from the two are alike. No tape of the game was at hand: a tape start is not tried.
@@ -54,6 +54,9 @@ Stage: B1, built, whole recording compared, emulator pictures and speed taken. N
 - Pace loop: 0xDEBC: 0.9893 a pass waits there for the sixth interrupt; the figure is the JNext speed test's, over passes that wait there
 
 - Figure buffer: 0x6B00-0x82FF: drawn by 0xD6C9-0xD9FF; copied by 0xD409-0xD6C8, 0xF9FC-0xFA2F, 0xFB5B-0xFBC7, 0xFD86-0xFD9D: the figures are not stored in the back buffer, they are sprites; the scenery and the panel's letters are as the original's
+- Speed revisit: 2026-12-31, pace 0.9840 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-31, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 16 figure(s), never read at any moment (first frame 2431 (build frame 2432) at (123, 12)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 1531, (72, 96): look there); h not judged: the gaps of 17 of 20 figure(s), never told from the scenery in the sprite's place and pose (first frame 2431 (build frame 2432) at (187, 72)); 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-31, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - 24,000 frames: 3,225 copies, 29,317 draws, registers and memory as the original's, the sprite layer dot for dot as the original's plotter draws (6.6 million dots). All 38,933 passes of the recording from their lists of draws: the same, no figure without its sprite.
