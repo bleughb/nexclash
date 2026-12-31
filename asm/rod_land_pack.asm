@@ -23,18 +23,20 @@ NXB_STACK EQU 0xFFF0            ; not-address: the reader's own stack, below its
 MAXS    EQU 8                   ; not-address: streams an entry has at most
 WIN4    EQU 0x8000              ; not-address: slots 4 and 5
 WIN5    EQU 0xA000              ; not-address: slot 5 alone
-j_lens: ds 2*MAXS
+WIN6    EQU 0xC000              ; not-address: where slot 6 stands
+PARTS   EQU 13                  ; not-address: streams of a page's picture with its colours
+j_lens: ds 2*PARTS
 j_n:    db 0
 j_at:   dw 0
 j_to:   db 0
-j_play: db 0                    ; 1: in play: the time is kept
+j_play: db 0                    ; 1: all is ready, in play: the time is kept
 
 nxb_job:
         ld a,d
         inc a
         jp z,start
-        ld a,1
-        ld (j_play),a
+        dec d
+        jp z,picture            ; J_PAGE
         push de
         ld c,e
         ld b,0
@@ -61,6 +63,147 @@ nxb_job:
         inc (hl)
         ret
 bosses: db 3,12,29,34           ; not-address: scenes
+
+; a page's picture, E = its entry (kind 1): streams of up to 4,096 bytes, two a page, into LA; the thirteenth, its 512 bytes of colours, into
+; PAGECOL. Before a page is shown for the first time its whole entry is checked, in pieces; then each stream is read alone. So the music goes on
+; between them. One that is not good is the game's own page (V_PNO).
+picture:
+        ld a,(nxb_state)
+        dec a
+        jp nz,.not              ; no pack any more
+        ld c,e
+        ld b,0
+        ld hl,1
+        call nxb_find
+        jp c,.not
+        nextreg 0x56,NXB_BUF
+        call check
+        jp c,.not
+        ld hl,0
+        ld (nxb_roff),hl
+        ld (nxb_roff+2),hl
+        ld bc,2+2*PARTS
+        ld (j_at),bc
+        call .read
+        jp c,.not
+        ld a,(WIN6)
+        ld (j_n),a
+        sub PARTS-1             ; twelve, or thirteen with its colours
+        cp 2
+        jp nc,.not
+        ld hl,WIN6+2
+        ld de,j_lens
+        ld bc,2*PARTS
+        ldir
+        ld a,(j_n)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,2
+        ld (j_at),hl            ; its first stream
+        ld ix,j_lens
+        ld c,0
+.s:     push bc
+        ld a,(V_LEFT)           ; PAINTPG is at slot 0
+        cp c
+        jr z,.skip              ; the last lines: the panel stands there
+        ld hl,(j_at)
+        ld (nxb_roff),hl
+        ld c,(ix+0)
+        ld b,(ix+1)
+        ld a,b
+        or c
+        jp z,.bad
+        ld a,b
+        cp 0x20                 ; not-address: a page's length, its high byte
+        jp nc,.bad
+        push ix
+        call .read
+        pop ix
+        jp c,.bad
+        call tick
+        pop bc
+        push bc
+        ld a,c
+        cp PARTS-1
+        ld de,WIN4
+        jr z,.col
+        srl a
+        jr nc,.even
+        ld d,high (WIN4+0x1000) ; not-address: the page's second half
+.even:  add a,LA
+        nextreg 0x54,a
+        jr .un
+.col:   nextreg 0x54,PAGECOL
+.un:    ld hl,WIN6
+        push ix
+        call dzx0
+        pop ix
+        call tick
+.skip:  ld l,(ix+0)
+        ld h,(ix+1)
+        ld de,(j_at)
+        add hl,de
+        ld (j_at),hl
+        inc ix
+        inc ix
+        pop bc
+        inc c
+        ld a,(j_n)
+        cp c
+        jr nz,.s
+        ret
+.bad:   pop bc
+.not:   ld a,1
+        ld (V_PNO),a
+        ret
+; BC bytes from nxb_roff to slot 6
+.read:  ld ix,WIN6
+        call nxb_range
+        ret
+
+; the entry found: its CRC-32, once a session, in pieces with the music between them (nxb_verify does it in one go). Carry: not good
+check:  call nxb_passed
+        ret nz
+        ld de,(nxb_ent+4)
+        ld bc,(nxb_ent+6)       ; its offset
+        call nxb_seek
+        ret c
+        ld hl,(nxb_ent+10)
+        ld a,h
+        or l
+        scf
+        ret nz                  ; no page is that long
+        call nxb_crc_init
+        ld hl,(nxb_ent+8)       ; bytes left
+.p:     ld bc,PIECE
+        or a
+        sbc hl,bc
+        jr nc,.n
+        add hl,bc
+        ld b,h
+        ld c,l
+        ld hl,0
+.n:     push hl
+        push bc
+        ld ix,WIN6
+        call nxb_fread
+        pop bc
+        jr c,.lost
+        ld hl,WIN6
+        call nxb_crc_run
+        call tick
+        pop hl
+        ld a,h
+        or l
+        jr nz,.p
+        ld de,nxb_ent+12
+        call nxb_crc_cmp
+        jp nc,nxb_pass_it
+        jp nxb_fail
+.lost:  pop hl
+        jp nxb_fail
+PIECE   EQU 0x0800              ; not-address: a piece of the check, about half a frame with its reading
 
 ; no picture: LA black, lines 0 to 175
 black:  ld hl,V_LOST
@@ -177,11 +320,26 @@ tick:   ld a,(j_play)
         nextreg 0x54,4          ; not-address: bank 2's lower page
         push ix
         call A_TICK
+        call A_MUSIC
         pop ix
         ret
 
 ; ==== once, before the game runs =============================================================================================
-start:  ld hl,parts
+start:  ld a,255                ; the game's screen stays black till the first page: its window from a column behind its last
+        call .win
+        call .check
+        ld a,(j_play)
+        or a
+        ret nz                  ; all is ready
+.win:   nextreg 0x1C,4
+        nextreg 0x1A,a
+        cpl
+        nextreg 0x1A,a
+        nextreg 0x1A,0
+        nextreg 0x1A,191
+        ld a,0
+        ret
+.check: ld hl,parts
 .v:     ld a,(hl)
         inc a
         jr z,good
@@ -261,11 +419,11 @@ good:   ld bc,1
         ld a,PANPG              ; the panel into both
         nextreg 0x54,a
         ld a,LA+5
-        call .pan
+        call good_pan
         ld a,LB+5
-        call .pan
+        call good_pan
         ld a,LM+5
-        call .pan
+        call good_pan
 ; the hooks, and the game's bytes that lead to them
         nextreg 0x54,ROMPG
         nextreg 0x55,ALTPAGE
@@ -294,10 +452,11 @@ good:   ld bc,1
 .on:    nextreg 0x54,PAINTPG
         ld a,1
         ld (WIN4+V_ON),a
+        ld (j_play),a
         ld a,255
         ld (WIN4+V_HAVE),a
         ret
-.pan:   nextreg 0x55,a
+good_pan:   nextreg 0x55,a
         ld hl,WIN4
         ld de,WIN5+0x1000       ; not-address: line 176
         ld bc,0x1000            ; not-address: sixteen lines

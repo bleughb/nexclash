@@ -20,6 +20,7 @@ ROMPG     EQU 88                ; not-address: the painted hooks for ALTPAGE, th
 ROMAT     EQU 0x0800            ; not-address: where the hooks begin in ALTPAGE
 ROMLEN    EQU 0x1400            ; not-address: ... and how much of it is theirs, 0x2800 to 0x3BFF; in ROMPG the list of the game's bytes follows
 A_TICK    EQU 0x28B5            ; not-address: hlib_pace_tick there (rod_land_painted.asm asserts it)
+A_MUSIC   EQU 0x0010            ; not-address: p_music in PAINTPG (asserted there too)
 ; ---- the tables' page, slot 3 ----
 TP        EQU 0x6000            ; not-address: where slot 3 stands
 T_PTR     EQU TP                ; 2 bytes a picture: where its entry is: palette offset * 16, n, n x (x, y, tile and its mirror bits)
@@ -50,12 +51,30 @@ NSCENES   EQU 35                ; not-address
 ; ---- what the reader is asked for (D, E) ----
 J_START   EQU 255               ; not-address: once, before the game runs
 J_SCENE   EQU 0                 ; not-address: scene E into LA, lines 0 to 175; its boss's pictures into BOSSPG
+J_PAGE    EQU 1                 ; not-address: page picture E into LA; its own colours into PAGECOL
+; ---- the pages' pictures: the numbers of their entries ----
+E_TITLE   EQU 0                 ; not-address
+E_BACK    EQU 1                 ; not-address: the back of the pages of text, in the scenes' colours
+E_RODS    EQU 2                 ; not-address
+E_SHOES   EQU 3                 ; not-address
+E_FIGHT   EQU 4                 ; not-address
+E_FAIRY   EQU 5                 ; not-address
+E_KEYS    EQU 6                 ; not-address: the title's, dark under its text
+E_STORY   EQU 16                ; not-address: + the game's number of the picture, 0 to 10
+PAGECOL   EQU 77                ; not-address: a page of the buffer: the picture's 256 colours of two bytes
+C_INK     EQU 232               ; not-address: Layer 2's numbers of the letters' colours: four shades of inks 4 to 7, then inks 1 to 3
 ; ---- PAINTPG's first bytes: what lasts ----
 V_ON      EQU 0x0000            ; not-address: 1: the pack has passed, the painted hooks are in
-V_STATE   EQU 0x0001            ; not-address: 0 the game's own pages, 1 between two scenes (the panel alone), 2 a scene is loaded, not on show yet, 3 it is on show
+V_STATE   EQU 0x0001            ; not-address: 0 the game's own pages, 1 between two scenes (the panel alone), 2 a scene is loaded, not on show yet, 3 it is on show,
+                                ; 4 a page, 5 a page with the panel
 V_BUF     EQU 0x0002            ; not-address: with a boss: 0 LA is on show, 1 LB
 V_BOSS    EQU 0x0003            ; not-address: 1 a scene with a boss
 V_DREW    EQU 0x0004            ; not-address: 1 the hidden picture is ready for the next change of screens
 V_HAVE    EQU 0x0005            ; not-address: the scene whose picture is in LA, 255 none
 V_LOST    EQU 0x0006            ; not-address: pieces of the pack that did not come
 V_WAITED  EQU 0x0008            ; not-address: 2 bytes: lines the loading took
+V_ROWS    EQU 0x000A            ; not-address: a page dissolves: text rows below the part the game takes
+V_COV     EQU 0x000B            ; not-address: 1 the game's screen covers the page's picture
+V_PCOL    EQU 0x000C            ; not-address: 1 Layer 2 has a page's own colours
+V_PNO     EQU 0x000D            ; not-address: 1 the page's picture did not come: the game's own page is on show
+V_LEFT    EQU 0x000E            ; not-address: the stream of a page's picture to leave out: 11 the panel's lines, 255 none

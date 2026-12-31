@@ -23,17 +23,20 @@
  "modules": [
   "rod_land",
   "rod_land_painted",
-  "rod_land_painted_check"
+  "rod_land_painted_check",
+  "rod_land_pages_check"
  ],
  "own_modules": [
   "rod_land",
   "rod_land_painted",
-  "rod_land_painted_check"
+  "rod_land_painted_check",
+  "rod_land_pages_check"
  ],
  "data": [
   "asm/rod_land_boss.asm",
   "asm/rod_land_hooks.asm",
   "asm/rod_land_pack.asm",
+  "asm/rod_land_pages.asm",
   "asm/rod_land_paint.asm",
   "asm/rod_land_painted.asm",
   "asm/rod_land_shared.asm",
@@ -45,6 +48,7 @@
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
   "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_iff.asm",
   "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {

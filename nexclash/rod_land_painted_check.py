@@ -93,6 +93,7 @@ class Machine(hooklib.NextModel):
         self.l2on, self.o7, self.bad, self.touched, self.halted = 0, 0, [], set(), None
         self.nr.update({0x12: 8, 0x14: KEY, 0x15: 0, 0x43: 0, 0x4A: KEY, 0x4B: KEY, 0x8C: 0, 0x0A: 1, 0x1C: 0, 0x16: 0, 0x17: 0, 0x70: 0, 0x71: 0})     # not-address: NextRegs
         self.under = 65536                                      # not-address: the lowest stack
+        self.copper, self.copat = bytearray(2048), 0            # not-address: the copper's memory
 
     def key(self, s, p):
         return (p, s) if p == 0xFF else p
@@ -162,6 +163,13 @@ class Machine(hooklib.NextModel):
             for bit, r in ((1, 0x18), (2, 0x19), (4, 0x1A)):    # not-address: NextReg numbers and bits
                 if v & bit:
                     self.clipn[r] = 0
+        elif reg == 0x61:                                       # not-address: NextReg numbers and bits
+            self.copat = self.copat & 0x700 | v
+        elif reg == 0x62:                                       # not-address: NextReg numbers and bits
+            self.copat = self.copat & 0xFF | (v & 7) << 8
+        elif reg == 0x60:                                       # not-address: NextReg numbers and bits
+            self.copper[self.copat] = v
+            self.copat = self.copat + 1 & 2047                  # not-address: the copper's memory
         elif reg in self.clips:
             self.clips[reg][self.clipn[reg] & 3] = v
             self.clipn[reg] += 1
@@ -216,6 +224,41 @@ class Machine(hooklib.NextModel):
                 low = r[12]
         return None
 
+    def by_line(self):
+        """The game's 256 colours at each line on show: as they are, or as the copper changes them on the way"""
+        pal = self.pal[4 if self.nr[0x43] & 2 else 0].copy()    # not-address: NextReg numbers and bits
+        mode = self.nr.get(0x62, 0) >> 6                        # not-address: NextReg numbers and bits
+        if not mode:
+            return [pal] * 192
+        if mode != 3 or self.nr[0x43] & 0xF2:                   # not-address: from the start at every picture; it writes the colours in use
+            self.bad.append('the copper runs in mode %d, colours %02X' % (mode, self.nr[0x43]))      # not-address: NextReg numbers and bits
+        code = [(self.copper[i] << 8 | self.copper[i + 1]) for i in range(0, 2048, 2)]
+        out, x = [], self.palx
+        for _ in range(2):                                      # the second time round it finds what the first left
+            out, i, y = [], 0, 0
+            while y < 192 and i < 1024:
+                c = code[i]
+                if c & 0x8000:                              # not-address: the WAIT of the copper
+                    line, col = c & 511, c >> 9 & 63
+                    if line >= 192:                             # nothing more on show; 0xFFFF ends it
+                        break
+                    while len(out) <= line - (col < 32):        # the line itself keeps its colours when the place is right of the picture
+                        out.append(pal.copy())
+                    y = line
+                else:
+                    reg, v = c >> 8, c & 255
+                    if reg == 0x40:                             # not-address: NextReg numbers and bits
+                        x = v
+                    elif reg == 0x41:                           # not-address: NextReg numbers and bits
+                        pal[x] = v << 1 | (v & 3 != 0)
+                        x = x + 1 & 255
+                    else:
+                        self.bad.append('the copper writes NextReg %02X' % reg)
+                i += 1
+            while len(out) < 192:
+                out.append(pal.copy())
+        return out[:192]
+
     # ---- what is on the screen: 192 x 256 numbers RRRGGGBBB ----
     def picture(self, screen=None):
         pal = self.pal
@@ -228,7 +271,11 @@ class Machine(hooklib.NextModel):
             bits = rl.screen_bits(screen)
             at = np.repeat(np.repeat(p[0x1800:0x1B00].reshape(24, 32), 8, 0), 8, 1)     # not-address: the colours
             c = np.where(bits, at & 7 | (at >> 3 & 8), 16 + ((at >> 3 & 7) | (at >> 3 & 8)))
-            v = pal[4 if act & 2 else 0][c]
+            if act & 1:                                         # ULANext, the ink in the lowest three bits
+                if self.nr.get(0x42) != 7:                      # not-address: NextReg numbers and bits
+                    self.bad.append('ULANext with another ink')
+                c = np.where(bits, at & 7, 128 + (at >> 3))     # not-address: where its papers begin
+            v = np.stack([q[l] for q, l in zip(self.by_line(), c)])
             x1, x2, y1, y2 = self.clips[0x1A]                   # not-address: NextReg numbers and bits
             on = np.zeros((192, 256), bool)
             on[y1:y2 + 1, x1:x2 + 1] = True
@@ -523,7 +570,7 @@ def dim(v):
 
 
 class Run:
-    def __init__(self, nex, pack, z80, change=None):
+    def __init__(self, nex, pack, z80, change=None, machine=Machine):
         self.crowded = False                                    # more figures than the recording has: the blast may give way
         from . import nextboot, z80tonex
         banks, _, _ = nextboot.load_nex(nex)
@@ -532,7 +579,7 @@ class Run:
         self.md5 = {n: hashlib.md5(open(n, 'rb').read()).hexdigest() for n in (nex, pack, z80)}
         with open(pack, 'rb') as f:
             data = f.read()
-        self.n = n = Machine(self.rom, esxsim.Card({CARD_PATH: data}))
+        self.n = n = machine(self.rom, esxsim.Card({CARD_PATH: data}))
         for b, d in banks.items():
             n.pages[2 * b], n.pages[2 * b + 1] = bytearray(d[:PAGE]), bytearray(d[PAGE:])
         n.pages[86][nxb.READER_PATH:nxb.READER_PATH + len(CARD_PATH) + 1] = CARD_PATH.encode() + b'\0'      # not-address: as the loader puts it there
@@ -561,7 +608,7 @@ class Run:
         self.sites = {(p, i): n.pages[p][i] for p in (4, 5) for i in range(PAGE) if n.pages[p][i] != before[p][i]}
         self.game = {(p, i) for p in (4, 5) for i in range(PAGE)}
         self.state = bytes(rl.NSTATE)
-        self.o = Machine(self.rom)
+        self.o = machine(self.rom)
         self.want, self.shade, self.last = None, {}, None
         self.start_time = n.now()
         self.look = None
@@ -1119,7 +1166,7 @@ def main(argv):
         print(report(r, 'scene loads %d to %d' % (a, b)))
         return any(k.endswith('!') for k in r.c)
     if argv[0] == 'faults':
-        ev, missed = Events(argv[3]), 0
+        ev, missed, ran = Events(argv[3]), 0, 0
         for f in argv[1:3] + argv[4:5]:
             with open(f, 'rb') as h:
                 print('  file %s  MD5 %s' % (os.path.basename(f), hashlib.md5(h.read()).hexdigest()))
@@ -1128,8 +1175,9 @@ def main(argv):
                 continue
             seen, n = fault(name, argv[1], argv[2], argv[4], ev, rp.folder())
             missed += not seen
+            ran += 1
             print('%s  %-50s after %5d events: %s' % ('found ' if seen else 'MISSED', name, n, '; '.join(seen)), flush=True)
-        print('%d faults planted, %d missed' % (len(FAULTS), missed))
+        print('%d faults planted, %d missed' % (ran, missed))
         return missed
     return 2
 

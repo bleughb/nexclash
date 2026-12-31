@@ -3,6 +3,7 @@
 ; run (interrupts off).
         DEFINE PAINTED
         INCLUDE "rod_land_shared.asm"
+        INCLUDE "lib/hlib_iff.asm"
         INCLUDE "rod_land_hooks.asm"
 
         ASSERT ROM_ORG == 0x2000 + ROMAT        ; not-address: where ALTPAGE stands
@@ -11,7 +12,9 @@
         ASSERT TAB == TABPG && PATPAGE == PATPG
 
         ORG 0x0000                              ; not-address: PAINTPG at slot 0
-p_page: DS 0x10                                 ; V_*
+p_vars: DS 0x10                                 ; V_*
+        jp p_music
+        ASSERT $ - 3 == A_MUSIC
 B_NEW   EQU $                                   ; the box to be drawn: picture (255 none), first column, columns, first line, line after the last, lines left out at the top
         DS 6
 B_HID:  DB 0                                    ; the hidden picture's first page
@@ -29,10 +32,19 @@ P_TM:   DW 0                                    ; lines waited
 p_load: ld a,(V_STATE)
         or a
         call z,p_bare
+        cp 4
+        jr c,.dark
+        nextreg 0x62,0                          ; from a page that was not dissolved
+        call p_inks.usual
+        call p_bare
+.dark:
         ld a,0x57                               ; not-address: NextReg number
         call p_nr
         push af
         nextreg 0x57,PACKPG
+        ld a,(V_PCOL)
+        or a
+        call nz,p_scenecol
         ld a,(SITE_LOCAL_DATA_SCENE_NUMBER)
         ld e,a
         ld d,J_SCENE
@@ -65,13 +77,14 @@ p_nr:   ld bc,HW_PORT_NEXT_REG_SELECT
         ret
 
 ; nothing but black till the next picture; p_bar: the panel stays
-p_bare: ld a,191                                ; Layer 2's first line on show
+p_bare: ld a,255                                ; Layer 2's window: from a column behind its last
         jr p_bar.a
-p_bar:  ld a,176
+p_bar:  xor a
 .a:     nextreg 0x1C,1
-        nextreg 0x18,0
-        nextreg 0x18,255
         nextreg 0x18,a
+        cpl
+        nextreg 0x18,a
+        nextreg 0x18,176
         nextreg 0x18,191
         nextreg 0x1C,4
         nextreg 0x1A,255                        ; the game's screen: none of it
@@ -542,18 +555,7 @@ p_bardraw:
 
 ; ---- the dissolve -------------------------------------------------------------------------------------------------------------------------
 ; The screen on show kept in SAVEPG and filled; over all, its set dots see-through
-p_fade: call p_shown
-        nextreg 0x52,a
-        nextreg 0x53,SAVEPG
-        ld hl,0x4000                            ; not-address: where slot 2 stands
-        ld de,0x6000                            ; not-address: where slot 3 stands
-        ld bc,HW_SCREEN_SIZE
-        ldir
-        ld hl,0x4000                            ; not-address: where slot 2 stands
-        ld de,0x4001                            ; not-address: where slot 2 stands
-        ld (hl),255
-        ld bc,0x17FF
-        ldir
+p_fade: call p_keep
         ld a,(0x5800)                           ; not-address: the first cell's colours
         and 0x40
         ld a,0x22                               ; not-address: the second ULA colours, the others' first
@@ -569,6 +571,19 @@ p_fade: call p_shown
         nextreg 0x52,10                         ; not-address: bank 5
         nextreg 0x53,11                         ; not-address
         ret
+p_keep: call p_shown
+        nextreg 0x52,a
+        nextreg 0x53,SAVEPG
+        ld hl,0x4000                            ; not-address: where slot 2 stands
+        ld de,0x6000                            ; not-address: where slot 3 stands
+        ld bc,HW_SCREEN_SIZE
+        ldir
+        ld hl,0x4000                            ; not-address: where slot 2 stands
+        ld de,0x4001                            ; not-address: where slot 2 stands
+        ld (hl),255
+        ld bc,0x17FF
+        ldir
+        ret
 ; -> A = the first page of the screen on show
 p_shown: ld a,(SITE_LOCAL_SCREEN_SHOWN + 1)
         and 8
@@ -580,7 +595,8 @@ p_shown: ld a,(SITE_LOCAL_SCREEN_SHOWN + 1)
 p_faded: call hide
         call p_bar
         nextreg 0x43,0x20
-        call p_shown
+; the dots the game left of the screen kept. HL, DE behind them
+p_back: call p_shown
         nextreg 0x52,a
         nextreg 0x53,SAVEPG
         ld hl,0x6000                            ; not-address: where slot 3 stands
@@ -598,6 +614,7 @@ p_faded: call hide
         ret
 
         INCLUDE "rod_land_boss.asm"
+        INCLUDE "rod_land_pages.asm"
 
 ; video lines, a word a scene (rod_land_painted.py WAITS)
 p_times: DS 2 * NSCENES

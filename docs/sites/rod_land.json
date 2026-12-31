@@ -497,12 +497,527 @@
    "note": "... second phase; the third is at 0x8FDF"
   },
   {
+   "name": "local.page.dissolve.region",
+   "addr": "0xB58F",
+   "bytes": "1120482100000678d5",
+   "mask": "ff0000ff0000ff00ff",
+   "note": "the screen address and the lines (0xB596) the dissolve takes: LD DE,nn / LD HL,nn. Read"
+  },
+  {
+   "name": "local.page.clear",
+   "addr": "0xF562",
+   "bank": 3,
+   "bytes": "7611015821005801",
+   "mask": "ffffffffffffffff",
+   "note": "the pages clear the shown screen and its colours, after a HALT. Called, not patched"
+  },
+  {
+   "name": "local.page.print",
+   "addr": "0xB168",
+   "bytes": "d11a32b4b1131a13",
+   "mask": "ffffffffffffffff",
+   "note": "prints the text behind the CALL at HL, its first byte is the colour. Called, not patched"
+  },
+  {
+   "name": "local.page.type",
+   "addr": "0xF435",
+   "bank": 3,
+   "bytes": "e15e235623e5eb76",
+   "mask": "ffffffffffffffff",
+   "note": "types the text behind the CALL, a HALT a letter. Called, not patched"
+  },
+  {
+   "name": "local.page.back",
+   "addr": "0x93FE",
+   "bytes": "0e133ab393",
+   "mask": "ffffffffff",
+   "note": "pages bank 3 with the shown-screen bit of 0x93B3. Called, not patched"
+  },
+  {
+   "name": "local.page.bank.figures",
+   "addr": "0x9422",
+   "bytes": "0e173ab393",
+   "mask": "ffffffffff",
+   "note": "pages bank 7, the figures' pictures. Called, not patched"
+  },
+  {
+   "name": "local.page.bank.game",
+   "addr": "0x93E6",
+   "bytes": "0e103ab393",
+   "mask": "ffffffffff",
+   "note": "pages bank 0, the game's code. Called, not patched"
+  },
+  {
+   "name": "local.page.music.play",
+   "addr": "0xEA83",
+   "bank": 6,
+   "bytes": "fde5dde5e5d5c5f5",
+   "mask": "ffffffffffffffff",
+   "note": "a step of the music player, called by the pages' interrupt and by the pass. Called, not patched"
+  },
+  {
+   "name": "local.page.title",
+   "addr": "0xF5AA",
+   "bank": 3,
+   "bytes": "cd62f5cd74f4",
+   "mask": "ffffffffffff",
+   "note": "the title page: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.title.text",
+   "addr": "0xF5B3",
+   "bank": 3,
+   "bytes": "cd68b1053120",
+   "mask": "ffffffffffff",
+   "note": "the title page's text, also after the controls: CALL 0xB168. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.title.loop",
+   "addr": "0xF66D",
+   "bank": 3,
+   "bytes": "cda0f73e",
+   "mask": "ffffffff",
+   "note": "a turn of the title page's loop: CALL 0xF7A0. Painted scenery: JP e_first, once: the page is on show when the game starts"
+  },
+  {
+   "name": "local.page.title.keys",
+   "addr": "0xF7A0",
+   "bank": 3,
+   "bytes": "3ef7dbfee601c2",
+   "mask": "ffffffffffffff",
+   "note": "the title page's keys. Called, not patched"
+  },
+  {
+   "name": "local.page.rods",
+   "addr": "0xF69E",
+   "bank": 3,
+   "bytes": "cd62f5cdedf4",
+   "mask": "ffffffffffff",
+   "note": "the page of the rods: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.shoes",
+   "addr": "0xF6F6",
+   "bank": 3,
+   "bytes": "cd62f5cd22f5",
+   "mask": "ffffffffffff",
+   "note": "the page of the shoes: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.fight",
+   "addr": "0xF73B",
+   "bank": 3,
+   "bytes": "cd62f576cdb9",
+   "mask": "ffffffffffff",
+   "note": "the page of the fight: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.scores",
+   "addr": "0xFE14",
+   "bank": 3,
+   "bytes": "cd62f5210058",
+   "mask": "ffffffffffff",
+   "note": "the page of the scores: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.scores.girls",
+   "addr": "0xFE40",
+   "bank": 3,
+   "bytes": "cd34bc212740",
+   "mask": "ffffffffffff",
+   "note": "the two girls on it: CALL 0xBC34. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.energy",
+   "addr": "0xEE07",
+   "bank": 3,
+   "bytes": "cd62f521a0db",
+   "mask": "ffffffffffff",
+   "note": "the page of the life energy (EXTRA is complete): CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.story",
+   "addr": "0xF38C",
+   "bank": 3,
+   "bytes": "cd62f52e0026",
+   "mask": "ffffffffffff",
+   "note": "a page with a picture, its number in the LD L behind: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.taken",
+   "addr": "0xEEC0",
+   "bank": 3,
+   "bytes": "cd35f401484d",
+   "mask": "ffffffffffff",
+   "note": "MOM IS KIDNAPPED, typed on the dissolved page: CALL 0xF435. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.credits",
+   "addr": "0xF0E7",
+   "bank": 3,
+   "bytes": "cd68b1474e55",
+   "mask": "ffffffffffff",
+   "note": "the page of the makers: CALL 0xB168. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.controls",
+   "addr": "0xF818",
+   "bank": 3,
+   "bytes": "cd34bc214948",
+   "mask": "ffffffffffff",
+   "note": "the two girls beside the controls: CALL 0xBC34. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.keys",
+   "addr": "0xFA75",
+   "bank": 3,
+   "bytes": "cd34bc21ab48",
+   "mask": "ffffffffffff",
+   "note": "the two girls beside the keys: CALL 0xBC34. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.over",
+   "addr": "0xFC00",
+   "bank": 3,
+   "bytes": "cd68b1464741",
+   "mask": "ffffffffffff",
+   "note": "GAME OVER on the dissolved play area: CALL 0xB168. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.over.end",
+   "addr": "0xFC2D",
+   "bank": 3,
+   "bytes": "cd62f5210058",
+   "mask": "ffffffffffff",
+   "note": "after it: CALL 0xF562. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.name1",
+   "addr": "0xFC5B",
+   "bank": 3,
+   "bytes": "cd34bc214f4e",
+   "mask": "ffffffffffff",
+   "note": "the page of girl 1's name, her figure: CALL 0xBC34. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.name2",
+   "addr": "0xFC93",
+   "bank": 3,
+   "bytes": "cd34bc215457",
+   "mask": "ffffffffffff",
+   "note": "the page of girl 2's name, her figure: CALL 0xBC34. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.clear.text",
+   "addr": "0xB49F",
+   "bytes": "cd68b146424f",
+   "mask": "ffffffffffff",
+   "note": "BOSS CLEAR! on the dissolved play area: CALL 0xB168. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.clear.girl1",
+   "addr": "0xB4DC",
+   "bytes": "c43da4dd2199",
+   "mask": "ffffffffffff",
+   "note": "girl 1 on that page: CALL NZ,0xA43D. Painted scenery: CALL NZ,e_nop"
+  },
+  {
+   "name": "local.page.clear.girl2",
+   "addr": "0xB4E7",
+   "bytes": "c43da4cde693",
+   "mask": "ffffffffffff",
+   "note": "girl 2 on that page: CALL NZ,0xA43D. Painted scenery: CALL NZ,e_nop"
+  },
+  {
+   "name": "local.page.clear.drawn",
+   "addr": "0xB4EA",
+   "bytes": "cde6933e6408fb76",
+   "mask": "ffffffffffffffff",
+   "note": "both drawn: CALL 0x93E6. Painted scenery: CALL e_both"
+  },
+  {
+   "name": "local.page.clear.frame",
+   "addr": "0xB517",
+   "bytes": "cd539f083dc2efb4",
+   "mask": "ffffffffffffffff",
+   "note": "the last of five calls of the panel's printer in a frame of that page, a hundred: CALL 0x9F53. Painted scenery: CALL e_count"
+  },
+  {
+   "name": "local.page.clear.record1",
+   "addr": "0xB496",
+   "bytes": "642a0464461a",
+   "mask": "ffffffffffff",
+   "note": "the two girls' line + 32, column / 2 and picture there. Read"
+  },
+  {
+   "name": "local.page.extra.text",
+   "addr": "0xB3DC",
+   "bytes": "cd68b1464558",
+   "mask": "ffffffffffff",
+   "note": "the bonus page of a full letter row: CALL 0xB168. Painted scenery: CALL e_page"
+  },
+  {
+   "name": "local.page.extra.frame",
+   "addr": "0xB45B",
+   "bytes": "cd539f3abcb3",
+   "mask": "ffffffffffff",
+   "note": "the call of the panel's printer in a frame of that page: CALL 0x9F53. Painted scenery: CALL e_count"
+  },
+  {
+   "name": "local.page.panel.print",
+   "addr": "0x9F53",
+   "bytes": "2e00260011499f29",
+   "mask": "ff00ff00ffffffff",
+   "note": "the panel's printer: the next thing that changed. Called, not patched"
+  },
+  {
+   "name": "local.page.extra.letter",
+   "addr": "0xB458",
+   "bytes": "cdcea1cd539f",
+   "mask": "ffffffffffff",
+   "note": "its rising figure: CALL 0xA1CE. Painted scenery: CALL e_rise"
+  },
+  {
+   "name": "local.page.curtain.step",
+   "addr": "0xF40F",
+   "bank": 3,
+   "bytes": "76af412100",
+   "mask": "ffffffffff",
+   "note": "a step of the curtain, sixteen: HALT / XOR A / LD B,C, the steps left in A'. Painted scenery: CALL e_curt"
+  },
+  {
+   "name": "local.page.flash.step",
+   "addr": "0xFE5C",
+   "bank": 0,
+   "bytes": "f321005811015836",
+   "mask": "ffffffffffffffff",
+   "note": "the flash before a scene with a boss, 25 times: DI / LD HL,0x5800. Painted scenery: CALL e_flash, NOP"
+  },
+  {
+   "name": "local.page.flash.end",
+   "addr": "0xFE7E",
+   "bank": 0,
+   "bytes": "c39b9400",
+   "mask": "ffffffff",
+   "note": "the end of the flash: JP 0x949B. Painted scenery: JP e_dark"
+  },
+  {
    "name": "local.data.digits",
    "addr": "0xB1BA",
    "kind": "data",
    "bytes": "007cfec6c6c6fe7c0018383818187e7e",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "the panel's digits, 8 bytes each"
+  },
+  {
+   "name": "local.data.player1.on",
+   "kind": "value",
+   "value": "0x8CAA",
+   "note": "1: girl 1 plays"
+  },
+  {
+   "name": "local.data.player2.on",
+   "kind": "value",
+   "value": "0x8CAB",
+   "note": "1: girl 2 plays"
+  },
+  {
+   "name": "local.data.page.record1",
+   "kind": "value",
+   "value": "0x97CE",
+   "note": "girl 1's record: line + 32, column / 2, picture, active"
+  },
+  {
+   "name": "local.data.page.record2",
+   "kind": "value",
+   "value": "0x97EF",
+   "note": "girl 2's record"
+  },
+  {
+   "name": "local.data.page.plotto",
+   "kind": "value",
+   "value": "0xA466",
+   "note": "the figure plotter's table of lines: 130 the screen at 0x4000"
+  },
+  {
+   "name": "local.data.page.isr",
+   "kind": "value",
+   "value": "0x88FF",
+   "note": "the interrupt vector: 0x8CC2 on the pages with music"
+  },
+  {
+   "name": "local.data.page.storyno",
+   "kind": "value",
+   "value": "0xF390",
+   "note": "the number of a story page's picture"
+  },
+  {
+   "name": "local.data.page.letterno",
+   "kind": "value",
+   "value": "0xB3BE",
+   "note": "the picture of the rising letter on the bonus page, 38 to 42"
+  },
+  {
+   "name": "local.at.page.wait",
+   "kind": "value",
+   "value": "0xF581",
+   "note": "a turn of the wait for time or a key on a page"
+  },
+  {
+   "name": "local.at.page.letter",
+   "kind": "value",
+   "value": "0xF43C",
+   "note": "a letter of the typed text is on show"
+  },
+  {
+   "name": "local.at.page.cell",
+   "kind": "value",
+   "value": "0xB17F",
+   "note": "the printer: HL = the cell it writes"
+  },
+  {
+   "name": "local.at.page.typed",
+   "kind": "value",
+   "value": "0xF44D",
+   "note": "the typed text: HL = the cell it writes"
+  },
+  {
+   "name": "local.at.page.dissolved",
+   "kind": "value",
+   "value": "0xB5E8",
+   "note": "the end of the dissolve"
+  },
+  {
+   "name": "local.at.page.curtain",
+   "kind": "value",
+   "value": "0xF42F",
+   "note": "a step of the curtain is done"
+  },
+  {
+   "name": "local.at.page.title",
+   "kind": "value",
+   "value": "0xF66C",
+   "note": "a turn of the title page"
+  },
+  {
+   "name": "local.at.page.controls",
+   "kind": "value",
+   "value": "0xF907",
+   "note": "a turn of the controls page"
+  },
+  {
+   "name": "local.at.page.key",
+   "kind": "value",
+   "value": "0xFB64",
+   "note": "waits for a key: keys and name"
+  },
+  {
+   "name": "local.at.page.clear.frame",
+   "kind": "value",
+   "value": "0xB4F0",
+   "note": "a frame of BOSS CLEAR!"
+  },
+  {
+   "name": "local.at.page.clear.wait",
+   "kind": "value",
+   "value": "0xB51F",
+   "note": "BOSS CLEAR! waits for a key"
+  },
+  {
+   "name": "local.at.page.extra.frame",
+   "kind": "value",
+   "value": "0xB448",
+   "note": "a frame of the bonus page"
+  },
+  {
+   "name": "local.at.page.extra.wait",
+   "kind": "value",
+   "value": "0xB481",
+   "note": "a turn of the bonus page's wait"
+  },
+  {
+   "name": "local.at.page.over.wait",
+   "kind": "value",
+   "value": "0xFC11",
+   "note": "a turn of the wait at GAME OVER"
+  },
+  {
+   "name": "local.at.page.over.key",
+   "kind": "value",
+   "value": "0xFC17",
+   "note": "GAME OVER waits for a key"
+  },
+  {
+   "name": "local.at.page.credits.wait",
+   "kind": "value",
+   "value": "0xF177",
+   "note": "the page of the makers waits for a key"
+  },
+  {
+   "name": "local.at.page.end.wait",
+   "kind": "value",
+   "value": "0xF1EE",
+   "note": "the last page waits for a key"
+  },
+  {
+   "name": "local.at.page.flash",
+   "kind": "value",
+   "value": "0xFE5A",
+   "note": "a half of a flash, before its HALT"
+  },
+  {
+   "name": "local.at.page.extra1",
+   "kind": "value",
+   "value": "0xC505",
+   "note": "girl 1 has all five letters"
+  },
+  {
+   "name": "local.at.page.extra2",
+   "kind": "value",
+   "value": "0xC52B",
+   "note": "girl 2 has all five letters"
+  },
+  {
+   "name": "local.at.page.allout",
+   "kind": "value",
+   "value": "0xC4F0",
+   "note": "no girl is left"
+  },
+  {
+   "name": "local.at.page.scene",
+   "kind": "value",
+   "value": "0xC39E",
+   "note": "the game goes to the scene of its number"
+  },
+  {
+   "name": "local.at.page.loop",
+   "kind": "value",
+   "value": "0xC3BA",
+   "note": "the head of the game's loop"
+  },
+  {
+   "name": "local.data.page.letters1",
+   "kind": "value",
+   "value": "0x9E54",
+   "note": "girl 1's letters, five bits"
+  },
+  {
+   "name": "local.data.page.letters2",
+   "kind": "value",
+   "value": "0x9ECF",
+   "note": "girl 2's letters, five bits"
+  },
+  {
+   "name": "local.data.page.score1",
+   "kind": "value",
+   "value": "0x8CA4",
+   "note": "girl 1's score, three bytes; girl 2's behind"
+  },
+  {
+   "name": "local.data.stack",
+   "kind": "value",
+   "value": "0x81FF",
+   "note": "the game's stack"
   }
  ]
 }

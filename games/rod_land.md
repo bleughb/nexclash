@@ -139,13 +139,20 @@ Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a board test; B3 is option
 - Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Painted scenery (1.3, in work)
-- Files: asm/rod_land_shared.asm (pages, variables), rod_land_paint.asm (alternate ROM: lists, loader, dissolve), rod_land_painted.asm + rod_land_boss.asm (page 87 in slot 0), rod_land_pack.asm (page 86: reads the .nxb), nexclash/rod_land_painted.py (cuts the paintings, makes the pack), rod_land_painted_check.py (the check). Without PAINTED the hooks are 1.2's, byte for byte.
+- Files: asm/rod_land_shared.asm (pages, variables), rod_land_paint.asm (alternate ROM: lists, loader, dissolve), rod_land_painted.asm + rod_land_boss.asm + rod_land_pages.asm (page 87 in slot 0), rod_land_pack.asm (page 86: reads the .nxb), nexclash/rod_land_painted.py (cuts the paintings, makes the pack), rod_land_painted_check.py (the check of the scenes), rod_land_pages_check.py (the check of the pages). Without PAINTED the hooks are 1.2's, byte for byte.
 - Layers: scenery, platforms, ladders and panel on Layer 2 (two pictures, one a screen of the game); flowers, girls, enemies, everything that moves as sprites of 15 colours; the ULA is off, but the game goes on drawing its cells there, so its memory stays the original's.
 - Order in the list: flowers, front cells of scene 30, ladders, girls, small ones, wands, enemies, balls, swing lines, blast. When more than 128 sprites are asked for, the last one in the list gives way: the blast, which hurts nobody.
 - Boss scenes 4, 13, 30, 35: the game does not look at its item list there and leaves the one of the scene before in it. Do not draw it.
 - Sending patterns gives slot 0 back to the ROM: map page 87 again after it.
 - Scene load: interrupts are off in the original too, for its whole length, and there is no music then. The build reads the card in that time and waits out what is left of the original's time.
 - R after a dissolve is a matter of time (17 HALTs), not of the code: the check leaves it out there and only there.
+- Pages (docs/sites/rod_land.json `local.page.*`; every text of the game stands in banks 2 and 3): the painting on Layer 2, over it the game's own screen from the page's first text line on, its paper see-through (ULANext, ink = bits 0-2), inks 4 to 7 in four shades from the head of a letter to its foot by the copper. Before a whole page dissolves the letters go into Layer 2's picture and the game's screen, all lit, becomes the mask its own dissolve eats.
+- Which of them the recording shows, counted in the original: title text, controls, all eleven story pictures, "Mom is kidnapped", BOSS CLEAR! (4), the flash before a boss (75 halves), the makers, the end. By hand (keys, or a value set at the head of the game's loop, 0xC3BA): the title after the scores, rods, shoes, fight, scores, both redefine pages, EXTRA for each girl, the life energy page, GAME OVER, both names. The hurry monster is a figure and has no text.
+- The check of the pages runs the original and the build side by side from the game file on, with interrupts, keys and music, and compares at every letter, wait, step of a dissolve and of the curtain and frame of a counting page: registers, memory, slots, speed, the count of the music's steps, and the Next's picture with the painting and the letters the original printed.
+- Allowed there and named in it: registers the game's own plotter leaves behind (the build does not run it) until the game writes them again; the random number at 0xB150 (made from R); the screen on show during a whole page's dissolve; the panel's letters one frame late on the bonus page.
+- On the bonus page the original's rising letters leave a trail of their own outlines (it never takes them back); the painted letters rise alone.
+- A page's picture is checked whole (CRC-32) before a dot of it is shown, at its first showing, in pieces of 2 KB with the music between them: the title is there 41 frames sooner than with all pages checked at the start. ENTER to the title: 294 frames plain, 493 with the clash fix, 540 painted. A page damaged on the card: the game's own page is shown, its girls painted.
+- The game's text stands in dots 8 to 243 across and down to line 183 (measured in the original): the painted backs have their frame outside that. The two girls beside the scores begin at line 1, before the frame.
 - The rods, shoes and fight pages come only when port 0xFE answers with bit 6 clear (0xF57C). The toolkit's model answers with bit 6 set (0xFF), so it never shows them; a Next (seen in an emulator) answers with it clear. The game's own test stays. Checks of the pages must run with both answers.
 
 ## Lessons
@@ -162,6 +169,12 @@ Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a board test; B3 is option
 - [deferred Open: reconsider when the shared lesson cards are next extended] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case. Found by B1
 - [deferred Open: reconsider when the shared lesson cards are next extended] failed: the wand plot's range ended at 0xAF00; its cut variants run to 0xB004 (they write operands 0xAFA5, 0xAFCA before use)
 - [deferred Open: reconsider when the shared lesson cards are next extended] worked: original and hook run from one state at each hook, pictures compared at each screen change: a wrong tile, line or R shows at once
+
+- [local: found and mended in this engine] failed: the colours of the game's screen were given back after a page's dissolve but never kept; no picture showed it, because every page writes its own colours. Found by comparing memory at every stop of original and build side by side
+- [local: the reference was made anew] failed: a painter's reference (the last page) was taken in the middle of the game's dissolve, and the painting showed other people. Compare every reference with the game's whole picture before painting: dots that differ must be 0
+- [local: PIECE in rod_land_pack.asm] failed: a check of 4 KB and its reading took more than a frame and the music lost two steps; 2 KB fit. Count the player's steps against the frames over every wait on the card
+- [local: Player.hard_rom] failed: a simulator that keeps the original's writes into the ROM changes what the game reads from address 5 later (scene 10 has no first kind of enemy: its pointer is 0). Undo such writes at once
+- [local: rod_land_pages_check] worked: two machines over the game's own code, compared at the same places, need no recording: keys and one value are enough to reach every page
 
 ## Friction
 - reuse: [none: nothing to reuse yet]

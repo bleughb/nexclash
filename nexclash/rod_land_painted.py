@@ -14,6 +14,7 @@ Codec nxc.rod-land-painted-zx0@1. An entry is a u16 n, n u16 lengths, n ZX0 stre
     kind 0, scene 0 to 34: 6 streams, Layer 2 at 256 x 192, lines 0 to 175 (the last page has 16 lines)
     kind 2, 0: 4 streams: the kit, the panel, the colours, the tables; 2, 1 and 2, 2: 6 streams each, the sprite patterns
     kind 3, scene 3, 12, 29, 34: the boss's pictures, up to 6 streams
+    kind 1, a page's picture: 12 streams of 4,096 bytes, 256 x 192, and its 256 colours; the back of the text pages (1, 1) has the scenes' colours
 """
 import json
 import os
@@ -48,6 +49,15 @@ K_LADDER, K_DOOR, K_PLAT = 0, 0x200, 0x600                      # not-address: o
 N_PANEL, N_DIGIT, N_LIT = 0, 0x1000, 0x1280                     # not-address: offsets in the panel's page: 256 x 16; ten digits; E X T R A lit
 C_L2, C_SPR, C_ENEMY, C_FLOWER, C_DIM = 0, 0x200, 0x400, 0x580, 0x800   # not-address: offsets in the colours' page; + C_DIM: the same dimmed
 FIRST_BOSS = 66                                                 # not-address: the page the boss's pictures are unpacked to
+C_INK = 232                                                     # not-address: Layer 2's numbers of the letters' colours on the pages
+# the letters: four shades from top to foot for the game's inks 4 to 7 (gold: the painted letters' own), then inks 1, 2, 3; RRRGGGBB, as the .asm has them
+SHADES = (0xDE, 0x9D, 0x5C, 0x34, 0xFE, 0xF8, 0xF0, 0xC8, 0xFE, 0xFA, 0xF1, 0xCD, 0xFF, 0xFF, 0xDB, 0xB7, 0x73, 0xE9, 0xEF)         # not-address: colours
+# the pages: entry, painting, its place; the game's own numbers of the story pages' pictures stand behind E_STORY, their frame is one painting
+E_BACK, E_KEYS, E_STORY = 1, 6, 16                              # not-address: entries
+PAGES = {0: ('title', 0, 0), E_BACK: ('page', 0, 0), 2: ('rods', 0, 0), 3: ('shoes', 24, 0), 4: ('fight', 0, 0), 5: ('fairy', 40, 8), E_KEYS: ('title', 0, 0)}
+DARK = ((78, 6), (82, 5), (86, 4), (90, 3))                     # not-address: from these lines on the title is dark under the controls: eighths
+STORIES = ('hug', 'mom', 'eagle', 'demon_face', 'sealed', 'demon', 'enter', 'tower', 'help', 'prison')
+STORY_AT, END, END_AT = (32, 16), 'the_end', (64, 0)
 CROC_LEFT, CROC_RIGHT = (0, 1, 2, 13, 14, 15), (3, 4, 5, 16, 17, 18)       # not-address: the crocodiles' picture numbers by the side they stand on
 BOSSES = {3: 'crocodile', 12: 'whale', 29: 'elephant', 34: 'last_boss'}
 
@@ -106,6 +116,7 @@ class Paint:
                 self.kit[name] = k[y:y + h, x:x + w]
         self.panel = blocks(at + 'kit/returned/panel.png', 6, 256, 16)
         self.letters = blocks(at + 'kit/returned/letters.png', 8, 88, 48)
+        self.pages = {n: blocks(at + 'pages/returned/%s.png' % n, 6) for n in [p[0] for p in PAGES.values()] + list(STORIES) + ['story', END]}
         self.fig, self.kind = {}, {}
         for s in ('girls', 'enemies1', 'enemies2', 'monsters', 'things', 'crocodile', 'bosses'):
             im = blocks(at + 'figures/returned/%s.png' % s, 8)
@@ -116,6 +127,11 @@ class Paint:
             for name, (how, of) in json.load(f).items():
                 if how != 'new':
                     self.fig[name], self.kind[name] = self.fig[of][:, ::-1] if how == 'mirror' else self.fig[of], self.kind[of]
+
+
+def ink_colours():
+    """SHADES as Layer 2 has them: the lowest bit of blue as NextReg 0x41 makes it"""
+    return b''.join(bytes((v, 1 if v & 3 else 0)) for v in SHADES)
 
 
 def cost(a, b):
@@ -228,9 +244,10 @@ class Art:
         self.boss = {n: solid(p.fig[n]) for n in p.fig if n[0] == 'C' and n[1:].isdigit()}
         play = sorted({0} | {int(v) for a in p.places + cells + list(self.boss.values()) for v in np.unique(a) if v >= 0})
         bar = sorted({int(v) for a in (p.panel, p.letters) for v in np.unique(a) if v >= 0})
-        if len(play) + len(bar) > CLEAR:
-            raise ValueError('%d + %d colours on Layer 2' % (len(play), len(bar)))
-        self.play, self.bar = play, bar
+        back = sorted({int(v) for v in np.unique(p.pages['page'])} - set(play) - set(bar))
+        if len(play) + len(bar) + len(back) > C_INK:
+            raise ValueError('%d + %d + %d colours on Layer 2' % (len(play), len(bar), len(back)))
+        self.play, self.bar, self.back = play, bar, back
         self.t_play, self.t_bar = (self.table(c, k) for c, k in ((play, 0), (bar, len(play))))
         # ---- the sprites ----
         kinds = lambda *ks: [a for n, a in p.fig.items() if p.kind[n] in ks]
@@ -387,7 +404,8 @@ class Art:
         for at, f, g in ((0, lambda v: v, lambda v: v), (C_DIM, dimmed, lambda v: v)):
             put = lambda o, cs, h=f: t.__setitem__(slice(at + o, at + o + 2 * len(cs)), b''.join(pair(h(c)) for c in cs))
             put(C_L2, self.play)
-            put(C_L2 + 2 * len(self.play), self.bar, g)
+            put(C_L2 + 2 * len(self.play), self.bar + self.back, g)
+            t[at + C_L2 + 2 * C_INK:at + C_L2 + 2 * (C_INK + len(SHADES))] = ink_colours()
             for o, q in self.pal.items():
                 put(C_SPR + 32 * o, [0] + q.colours)
             for i, q in enumerate(self.enemy):
@@ -395,6 +413,39 @@ class Art:
             for i, q in enumerate(self.flower + [self.front]):
                 put(C_FLOWER + 32 * i, [0] + q.colours)
         return bytes(t)
+
+    def page(self, n):
+        """A page's picture, 256 x 192 colours"""
+        np = _np()
+        p, a = self.p.pages, np.zeros((192, 256), np.int32)     # not-address: a screen
+        if n >= E_STORY:
+            k = n - E_STORY
+            put = [('story', 0, 0), (STORIES[k],) + STORY_AT] if k < len(STORIES) else [(END,) + END_AT]
+        else:
+            put = [PAGES[n]]
+        for name, x, y in put:
+            b = p[name]
+            a[y:y + b.shape[0], x:x + b.shape[1]] = np.where(b < 0, 0, b)
+        if n == E_KEYS:
+            for (y, k), (e, _) in zip(DARK, DARK[1:] + ((len(a), 0),)):
+                a[y:e] = sum((((a[y:e] >> s & 7) * k + 4) // 8) << s for s in (0, 3, 6))
+        return a
+
+    def page_streams(self, n):
+        np = _np()
+        a = self.page(n)
+        if n == E_BACK:
+            c, tail = self.play + self.bar + self.back, []
+        else:
+            c = sorted({0} | {int(v) for v in np.unique(a)})
+            t = bytearray(512)                                  # not-address: 256 colours of two bytes
+            t[:2 * len(c)] = b''.join(map(pair, c))
+            t[2 * C_INK:2 * (C_INK + len(SHADES))] = ink_colours()
+            tail = [bytes(t)]
+        if len(c) > C_INK:
+            raise ValueError('page %d: %d colours' % (n, len(c)))
+        d = self.table(c, 0)[a].tobytes()
+        return [d[k:k + PAGE // 2] for k in range(0, len(d), PAGE // 2)] + tail
 
     def scene(self, n):
         d = self.t_play[self.p.places[n]].tobytes()
@@ -467,6 +518,8 @@ def picture_pack(a):
     todo += [((2, 0), [a.kit_page(), a.panel_page(), a.colours(), a.tables()], 'kit, panel, colours, tables', 'kit, figures'),
              ((2, 1), pat[:6], 'sprite patterns 0 to 383', 'figures, kit'), ((2, 2), pat[6:], 'sprite patterns 384 to 767', 'figures, kit')]
     todo += [((3, s), a.boss_pages(s)[0], 'the boss of scene %d' % (s + 1), 'figures/returned/%s.png' % ('crocodile' if s == 3 else 'bosses')) for s in BOSSES]
+    todo += [((1, n), a.page_streams(n), 'page: %s' % PAGES[n][0], 'pages/returned/%s.png' % PAGES[n][0]) for n in PAGES]
+    todo += [((1, E_STORY + k), a.page_streams(E_STORY + k), 'page: %s' % n, 'pages/returned/%s.png' % n) for k, n in enumerate(STORIES + (END,))]
     pack = _packed([q for t in todo for q in t[1]], nxc.zx0)
     e, made = {}, []
     for (kind, n), pages, what, source in todo:
@@ -502,15 +555,27 @@ WAITS = (3783, 4044, 9953, 6532, 5599, 9642, 9331, 4977, 9020, 9331, 9331, 9020,
          9642, 9642, 8398, 9642, 4977, 9020, 8709, 10575, 4666, 3733, 10886, 9331, 8398, 5599)           # not-address: lines
 
 
+PAGE_CALLS = ('title', 'title.text', 'rods', 'shoes', 'fight', 'scores', 'scores.girls', 'energy', 'story', 'taken', 'credits', 'controls', 'keys', 'over', 'over.end',
+              'name1', 'name2', 'clear.text', 'extra.text')     # each a CALL of three bytes: CALL e_page
+
+
 def painted_sites(hooks):
-    """[(address, bytes)] of the game's bytes the painted hooks need; the build's own dissolve step goes back to the game's"""
+    """[(8K page, offset, bytes)] of the game's bytes the painted hooks need; the build's own dissolve step goes back to the game's"""
     S = art.S
     j = lambda op, t: bytes((op,)) + int(hooks['syms'][t], 16).to_bytes(2, 'little')
-    JP, CALL, JPNZ = 0xC3, 0xCD, 0xC2                           # not-address: instructions
-    return [(S('local.figures.start'), j(JP, 'e_list')), (S('local.pass.flipped'), j(JP, 'e_show')), (S('local.boss.call'), j(CALL, 'e_boss')),
+    JP, CALL, JPNZ, CALLNZ = 0xC3, 0xCD, 0xC2, 0xC4             # not-address: instructions
+    page = lambda n: 'local.page.' + n
+    put = [(S('local.figures.start'), j(JP, 'e_list')), (S('local.pass.flipped'), j(JP, 'e_show')), (S('local.boss.call'), j(CALL, 'e_boss')),
             (S('local.crocs.start'), j(JP, 'e_crocs')), (S('local.scene.end'), j(JP, 'e_new')), (S('local.scene.load'), j(JP, 'e_load')),
             (S('local.dissolve.call'), j(CALL, 'e_fade')),
-            (S('local.dissolve.next') + 1, bytes((JPNZ,)) + S('local.dissolve.step').to_bytes(2, 'little'))]
+            (S('local.dissolve.next') + 1, j(JPNZ, 'e_row')), (S('local.dissolve.entry'), j(JP, 'e_dis'))]
+    put = [(a, b, 2) for a, b in put]
+    put += [(S(page(n)), j(CALL, 'e_page'), art.T.bank(page(n))) for n in PAGE_CALLS]
+    put += [(S(page(n)), b, art.T.bank(page(n))) for n, b in (
+        ('clear.girl1', j(CALLNZ, 'e_nop')), ('clear.girl2', j(CALLNZ, 'e_nop')), ('clear.drawn', j(CALL, 'e_both')), ('clear.frame', j(CALL, 'e_count')),
+        ('extra.frame', j(CALL, 'e_count')), ('extra.letter', j(CALL, 'e_rise')), ('curtain.step', j(CALL, 'e_curt')),
+        ('flash.step', j(CALL, 'e_flash') + b'\0'), ('flash.end', j(JP, 'e_dark')), ('title.loop', j(JP, 'e_first')))]
+    return [(2 * (2 if k is None else k) + (a >> 13 & 1), a & PAGE - 1, b) for a, b, k in put]
 
 
 def code_pages(prof, path=None):
@@ -520,7 +585,7 @@ def code_pages(prof, path=None):
     at = int(h['syms']['p_times'], 16)
     for s, n in enumerate(WAITS):
         page[at + 2 * s:at + 2 * s + 2] = n.to_bytes(2, 'little')
-    lst = b''.join(bytes((a >> 13, a & 255, a >> 8 & 0x1F, len(b))) + b for a, b in painted_sites(h)) + b'\xFF'      # not-address: 0x8000 is page 4
+    lst = b''.join(bytes((p, o & 255, o >> 8, len(b))) + b for p, o, b in painted_sites(h)) + b'\xFF'
     return {READER: reader_page(prof['pack_hooks'], path), PAINT: bytes(page).ljust(PAGE, b'\0'), ROMPG: (rom.ljust(ROMLEN, b'\0') + lst).ljust(PAGE, b'\0')}
 
 
