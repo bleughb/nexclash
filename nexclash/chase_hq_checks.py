@@ -37,10 +37,7 @@ def memory(z80, build=None):
     rom = bytes(zt.rom128_0())
     if build:
         build.apply(s)
-        if isinstance(build, cp.Colours):
-            rom = rom[:build.PAD_AT] + build.pad_code + rom[build.PAD_AT + len(build.pad_code):]
-        else:
-            rom = rom[:0x2000] + bytes(build.page)
+        rom = rom[:0x2000] + bytes(build.page)
     return bytearray(rom + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[0]))
 
 
@@ -144,21 +141,35 @@ def pages(now):
 
 SCRIPT = [((), 0x10, 0), ((), 0x10, 0), ((), 0, 0), ((), 0, 0), ((), 0x10, 0), ((), 0x10, 0), ((), 0, 8), ((), 0, 0), ((24,), 0, 1), ((), 0x10, 0), ((), 0xFF, 0), ((), 0xFF, 0),
           ((28,), 0xFF, 16), ((), 0, 0), ((), 0x10, 0), ((), 0, 8)]
+
+
+def early(mem):
+    """ENTER while the painting was read: the title's wait gets it once, and nothing where there was none. The page is memory in play, so it is tried in memory"""
+    y, bad, up = cp.hooks()[1], [], 0x7000
+    code = bytes(mem[y['pad']:y['pad_end']]).replace(zt.w16(y['kept']), zt.w16(y['kept'] + up))
+    for kept in (0, 1):
+        m = bytearray(mem)
+        m[y['pad'] + up:y['pad_end'] + up], m[y['kept'] + up] = code, kept
+        regs, wrote = Machine(m).call(y['pad_enter'] + up)
+        if (regs['A'] & 1 == 0) != bool(kept) or wrote.get(y['kept'] + up, kept) != 0:
+            bad.append(('kept', kept, regs['A']))
+    return bad
+
+
 # places in the pad's code (from its label on) and what a fault has there: every one has to be found
 FAULTS = [('no test for a port where nothing answers', 4, 0x00), ('left and right at once count', 11, 0x00), ('up and down at once count', 18, 0x00), ('the gear is left out', 22, 0x0F),
           ('one of the turbo buttons only', 27, 0x20), ('turbo and quit mixed up', 31, 0xFB), ('Start is the turbo', 37, 0xEB), ('ENTER by the pad after the controls are chosen too', 48, 0x28),
-          ('ENTER from a port where nothing answers', 53, 0x20), ('ENTER by any of the pad', 57, 0x1F), ('another key than 4', 99, 0xEF), ('the button counts before it is let go', 89, 0x20),
-          ('pressed once, chosen for ever', 109, 0x49)]
+          ('ENTER from a port where nothing answers', 53, 0x20), ('ENTER by any of the pad', 57, 0x1F), ('ENTER kept from the start, for ever', 72, 0xB7), ('ENTER kept from the start is lost', 65, 0x28), ('another key than 4', 112, 0xEF), ('the button counts before it is let go', 102, 0x20),
+          ('pressed once, chosen for ever', 122, 0x49)]
 
 
 def check(z80, say=print):
     was = memory(z80)
-    art = speed.find_inputs(z80)[0]
-    builds = {'every line off': cp.Patch(), 'all five lines': cp.Patch(list(cp.LINES)), 'colours, Speed': cp.Colours('Speed', art), 'colours, Orig. pace': cp.Colours('Orig. pace', art)}
+    builds = {'every line off': cp.Patch(), 'all five lines': cp.Patch(list(cp.LINES))}
     ok = True
     for name, b in builds.items():
         now = memory(z80, b)
-        bad = reading(was, now) + pages(now)
+        bad = reading(was, now) + pages(now) + early(now)
         say('%-20s %s' % (name, 'as the original without a pad, all 254 values of a pad' if not bad else 'WRONG %d %s' % (len(bad), bad[:4])))
         ok &= not bad
     now = memory(z80, cp.Patch())
@@ -169,7 +180,7 @@ def check(z80, say=print):
             raise ValueError('no fault: ' + what)
         m[at + i] = v
         try:
-            found = len(pages(m) or reading(was, m, 3))
+            found = len(pages(m) or early(m) or reading(was, m, 3))
         except ValueError:
             found = 1
         say('fault: %-44s %s' % (what, 'found (%d)' % found if found else 'NOT FOUND'))
@@ -228,8 +239,7 @@ def files(z80):
     out = {}
     with tempfile.TemporaryDirectory(dir=os.environ.get('NEXCLASH_TMP') or None) as d:
         f = os.path.join(d, 'x.nex')
-        for name, make in (('every line off', lambda: cp.build(z80, f)), ('all five lines', lambda: cp.build(z80, f, list(cp.LINES))),
-                           ('colours, Speed', lambda: cp.colours(z80, f, 'Speed')), ('colours, Orig. pace', lambda: cp.colours(z80, f, 'Orig. pace'))):
+        for name, make in (('every line off', lambda: cp.build(z80, f)), ('all five lines', lambda: cp.build(z80, f, list(cp.LINES)))):
             p = make()
             with open(f, 'rb') as h:
                 out[name] = h.read(), p

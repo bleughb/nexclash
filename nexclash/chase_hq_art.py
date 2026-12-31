@@ -23,6 +23,7 @@ import struct
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
 PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_WIDE, PG_TILE = 22, 32, 33, 34, 36, 68, 38, 40, 39, 42, 48, 58, 83
+PG_LATE, PG_TILES_END, BAR_W = 140, 150, 184            # not-address: the tiles that come last, the first page behind them; the bar's columns
 PG_PIC, PG_ZIP, ZIPS, PICPAL = 150, 154, 6, 0x1800      # not-address: the game's pages, all of them packed, their colours' place in PG_PAL
 SCREENS = ('options', 'title', 'monitor', 'ending', 'congratulations')
 NTHING = 64                                             # not-address: numbers of things, 0 is none

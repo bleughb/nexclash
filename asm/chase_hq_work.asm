@@ -18,6 +18,7 @@ g_music EQU 0x000A                              ; not-address
 g_fast  EQU 0x000B                              ; not-address
 g_say   EQU 0x000C                              ; not-address
 p_tune  EQU 0x000D                              ; not-address: the tunes' first page
+g_enter EQU 0x000E                              ; not-address: ENTER while the pack was read
 w_at    = 0x0010                                ; not-address: slot 0's first bytes stay free
 w_at0   EQU w_at
 ; ---- two states of the game. Positions are 8.8 segments; the lists begin with S0's segment
@@ -257,6 +258,7 @@ FX_LEN  EQU s1_low - s0_low
 w_at    = (w_at + 7) & -8
         S_ w_fade, 8
         ASSERT w_fade >> 8 == (w_fade + 7) >> 8
+        S_ b_was, 4                             ; four of the Next's registers, as the game had them
         B_ s_page                               ; the page that is there, P_DARK to P_CONG, 0: none
         B_ s_rows                               ; pages have used the road's rows and colours
         B_ v_none                               ; + 1: the player's car is not there; + 2: the turbos are not

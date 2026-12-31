@@ -88,8 +88,15 @@ pad_enter: ld a,(0x8001)
         and 0x10
         ld a,0xFE
         ret nz
-.key:   ld a,0xBF
+.key:   ld a,(kept)
+        or a
+        jr nz,.kept
+        ld a,0xBF
         in a,(0xFE)
+        ret
+.kept:  xor a                                   ; ENTER while the painting was still coming from the card: now
+        ld (kept),a
+        ld a,0xFE
         ret
 ; and on the page of the controls, once it is let go: key 4, the keyboard, beside which the pad goes on working. The byte behind the CALL, which does
 ; nothing, says how far it is: 0 not let go yet since the page is there, 0x40 up, 0x49 down
@@ -255,6 +262,12 @@ boot_resume: di
         ld (g_say),a
         ld a,PG_TUNE1
 .big:   ld (p_tune),a
+        nextreg 0x52,PG_CODE
+        nextreg 0x53,PG_CODE + 1
+        call start0
+        ld a,(g_paint)
+        or a
+        call nz,dark                            ; the original's title is not to be seen
         nextreg 0x57,PG_READ
         ld hl,PACKNAME                          ; the loader writes the pack's name where Enhanced colours, a build of its own, has nothing
         ld de,nxb_path
@@ -279,15 +292,23 @@ boot_resume: di
         ld b,0x20                               ; not-address
         ldir
         ; the pack from the card. The card's calls want the 48K's ROM, not the 128K's, and bank 5 in slots 2 and 3
-        nextreg 0x8E,3
-        nextreg 0x50,PG_WORK                    ; (the ROM's register puts the ROM into slots 0 and 1)
-        nextreg 0x57,PG_READ
-        call PACKRUN
-        nextreg 0x8E,0
-        nextreg 0x50,PG_WORK
-        ld a,(j_ok)                             ; no pack, or a bad one: the game stays as it is
+        ld de,1                                 ; first what the title needs, and it is there after a second
+        call card
+        jr z,.lost
+        ld a,(g_paint)
         or a
+        call nz,title_up
+        ld de,0                                 ; then the rest, while a bar under it grows
+        call card
         jr nz,.none
+        ld a,(g_paint)
+        or a
+        call nz,title_down
+        jr .lost1
+.lost:  ld a,(g_paint)
+        or a
+        call nz,as_was
+.lost1: xor a                                   ; no pack, or a bad one: the game stays as it is
         ld (g_paint),a
         ld (g_say),a
 .none:  ld a,(g_paint)
@@ -308,6 +329,8 @@ boot_resume: di
         ld bc,0x2000                            ; not-address
         ldir
         nextreg 0x51,PG_HOOK
+        ld a,(g_enter)
+        ld (kept),a
         nextreg 0x52,PG_CODE
         nextreg 0x53,PG_CODE + 1
         call start
@@ -346,6 +369,7 @@ cfg_moves:   db 0
 cfg_music:   db 0
 cfg_speed:   db 0
 cfg_speech:  db 0
+kept: db 0                                      ; ENTER was pressed too early (this page as memory; in the ROM it stays 0)
 
         ASSERT $ <= 0x2800
         INCLUDE "chase_hq_start.asm"

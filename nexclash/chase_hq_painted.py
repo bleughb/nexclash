@@ -13,11 +13,11 @@ from . import chase_hq as speed, chase_hq_art as art, chase_hq_music as music, c
 from . import z80tonex as zt
 
 PAGE = 8192
-GAME_ID, FITS, CODEC, SYSTEM = 'chase-h-q-1989', 'chase-h-q.play.1', 'nxc.chase-hq-painted-zx0@1', 'spectrum-next'
+GAME_ID, FITS, CODEC, SYSTEM = 'chase-h-q-1989', 'chase-h-q.play.1', 'nxc.chase-hq-painted-zx0@2', 'spectrum-next'
 MENU_BANK = 23                                          # empty in every build, Enhanced colours' too: the G+H menu's (nxc's tools/play_menu.py)
 READER, HOOK, CODE, SCREENS, SPEECH = 16, 17, 18, 22, 24            # pages of the .nex; the start-up puts the last two where asm/chase_hq_shared.asm has them
 PACK_BANK, PACK_BASE = 8, 0xE000
-PACK_PATH = 0x1E00                                      # PACKNAME: where the loader writes the pack's name. In Enhanced colours' builds nothing lies there
+PACK_PATH = 0x1E00                                      # PACKNAME: where the loader writes the pack's name
 PART, MAX_ENTRY = 10, 8 * PAGE - 1                      # pages in an entry; bytes, the reader's buffer
 LINES = {'Painted scenery': 'cfg_painted', 'Enhanced movement': 'cfg_moves', 'Atari ST music': 'cfg_music', 'Enhanced speed': 'cfg_speed',
          'Arcade speech': 'cfg_speech'}
@@ -46,19 +46,28 @@ def picture_pack(paint, say=None):
     with ThreadPoolExecutor(3) as pool:
         small = dict(zip(pages, pool.map(nxc.zx0, pages.values())))
     small = {p: s if len(s) < PAGE else bytes(pages[p]) for p, s in small.items()}      # what cannot be packed: a stream of 8192 bytes is the page itself
-    parts, one = [], []                                 # each a run of pages that follow each other; Layer 2's own last
-    for p in sorted(p for p in pages if not art.PG_SET <= p < art.PG_SET + 10):
-        if one and (p != one[-1] + 1 or len(one) == PART or sum(len(small[q]) + 2 for q in one + [p]) + 2 > MAX_ENTRY):
-            parts.append(one)
-            one = []
-        one.append(p)
-    parts += [one, list(range(art.PG_SET, art.PG_SET + 10))]
+    title, late = [list(range(art.PG_SET, art.PG_SET + 10)), list(range(art.PG_PAL, art.PG_FACE + 1)), list(range(art.PG_ZIP, art.PG_ZIP + art.ZIPS))], art.PG_LATE
+
+    def runs(l, most):                                  # pages that follow each other
+        parts, one = [], []
+        for p in l:
+            if one and (p != one[-1] + 1 or len(one) == PART or sum(len(small[q]) + 2 for q in one + [p]) + 2 > most):
+                parts.append(one)
+                one = []
+            one.append(p)
+        return parts + [one]
+    # first what the title needs; last the pages that are the reader's buffer for all others, from a buffer of two pages
+    rest = sorted(set(pages) - set(sum(title, [])))
+    last = runs([p for p in rest if late <= p < art.PG_TILES_END], 2 * PAGE)
+    parts = title + runs([p for p in rest if not late <= p < art.PG_TILES_END], MAX_ENTRY) + last
     voice = sorted(say or ())                           # nothing in them can be packed
     voice = [voice[i:i + 7] for i in range(0, len(voice), 7)]
-    e, made = {nxb.key(0, 0): bytes((len(parts), len(voice)))}, [{'key': nxb.key(0, 0), 'kind': 0, 'number': 0, 'from': ['things.json'], 'what': 'the number of parts'}]
+    more = [sum(map(len, parts[len(title):])), sum(map(len, voice))]                            # pages after the title: the bar grows with each
+    head = struct.pack('<4B2H', len(parts), len(voice), len(title), len(last), *(256 * (art.BAR_W - 4) // n + 1 for n in (more[0], sum(more))))
+    e, made = {nxb.key(0, 0): head}, [{'key': nxb.key(0, 0), 'kind': 0, 'number': 0, 'from': ['things.json'], 'what': 'the number of parts'}]
     for n, l in enumerate(parts):
         data = bytes((l[0], len(l))) + struct.pack('<%dH' % len(l), *(len(small[p]) for p in l)) + b''.join(small[p] for p in l)
-        if len(data) > (MAX_ENTRY if n < len(parts) - 1 else 2 * PAGE - 1):
+        if len(data) > (MAX_ENTRY if n < len(parts) - len(last) else 2 * PAGE):
             raise ValueError('an entry of %d bytes' % len(data))
         e[nxb.key(1, n)] = data
         made.append({'key': nxb.key(1, n), 'kind': 1, 'number': n, 'from': ['things.json', 'player.png', 'panel.png', 'skies', 'title.png'], 'what': 'pages %d to %d' % (l[0], l[-1])})
@@ -86,21 +95,6 @@ def add_pad(snap, syms):
         snap.banks[bank] = type(b)(bytes(b[:i]) + b'\xCD' + zt.w16(syms[to]) + b'\0' + bytes(b[i + 4:]))
 
 
-class Colours(speed.Patch):
-    """Enhanced colours at one of its two paces, as the engine of 1.8 has it, with the pad"""
-    PAD_AT = 0x1000                                     # in both ROM copies, in what is BASIC's line editor in one of them; the game calls neither
-
-    def __init__(self, cset, art):
-        super().__init__(cset, art)
-        h, y = hooks()
-        self.pad_code = bytes.fromhex(h['painted_hook'])[y['pad'] - 0x2000:y['pad_end'] - 0x2000]
-        self.pad = {k: self.PAD_AT + y[k] - y['pad'] for k in ('pad', 'pad_enter', 'pad_four')}
-
-    def apply(self, snap):
-        super().apply(snap)
-        add_pad(snap, self.pad)
-
-
 class Patch:
     """The z80tonex patch object. lines: names of LINES that are on; path: the pack's, for a build that no loader tells it"""
     name = 'Chase H.Q., painted'
@@ -123,7 +117,8 @@ class Patch:
         self.slot1 = (HOOK, y['regblock'])
         self.altrom = self.altrom0 = (0x2000, y['hook_end'])
         self.extra_banks = {CODE // 2: code.ljust(2 * PAGE, b'\0'), SCREENS // 2: bytes.fromhex(h['painted_scr']).ljust(PAGE, b'\0') + tunes(y),
-                            SPEECH // 2: bytes.fromhex(h['painted_say']).ljust(PAGE, b'\0'), MENU_BANK: bytes(2 * PAGE)}
+                            SPEECH // 2: b'', MENU_BANK: bytes(2 * PAGE)}
+        self.say, self.painted = bytes.fromhex(h['painted_say']), TOGGLE in lines
         self.sites = []
         self._set_page()
 
@@ -140,6 +135,12 @@ class Patch:
         self.rom[y('boot_iff')] = 0xFB if snap.iff1 else 0
         self.rom[y('boot_r') + 1] = (snap.r - 7) & 0x7F | snap.r & 0x80
         self._set_page()
+        at, b = self.syms['ATTR_AT'], snap.banks[5]
+        if len(self.say) > at:
+            raise ValueError("Arcade speech's code is too long")
+        self.extra_banks[SPEECH // 2] = (self.say.ljust(at, b'\0') + bytes(b[0x1800:0x1B00])).ljust(PAGE, b'\0')
+        if self.painted:                                # the original's title is not seen before the painted one: START's DARK puts them back
+            snap.banks[5] = type(b)(bytes(b[:0x1800]) + bytes(768) + bytes(b[0x1B00:]))
         add_pad(snap, self.syms)
         self.original_pc = snap.pc
         snap.pc = self.syms['boot_resume']
@@ -172,22 +173,6 @@ def build(z80, out, lines=(), path=None):
         zt.convert(str(z80), str(out), patch=p, quiet=True)
     with open(out, 'rb') as f:
         nex = finish(f.read())
-    with open(out, 'wb') as f:
-        f.write(nex)
-    return p
-
-
-def colours(z80, out, cset):
-    """Enhanced colours' .nex at the pace CSET, 'Speed' or 'Orig. pace'. Its paintings lie beside the snapshot"""
-    data, _ = speed.find_inputs(z80)
-    p = Colours(cset, data)
-    with speed._alt_sources():
-        zt.convert(str(z80), str(out), patch=p, quiet=True)
-    with open(out, 'rb') as f:
-        nex = finish(f.read())
-    nex[8] = 1                                          # its banks need 2 MB
-    for bank in speed.ALT_SOURCES:
-        put(nex, bank, p.PAD_AT, p.pad_code)
     with open(out, 'wb') as f:
         f.write(nex)
     return p

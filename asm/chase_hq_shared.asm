@@ -36,7 +36,13 @@ PG_TUNE1 EQU 48         ; not-address: ten: their frames, where there is 1 MB: n
 PG_TUNE2 EQU 162        ; not-address: and where there are 2
 PG_PLAY EQU 46          ; not-address: two that nothing here touches, also with 1 MB: the menu in play
 PG_LAST EQU 223         ; not-address: the last one of 2 MB
+ATTR_AT EQU 0x1800      ; not-address: in the file, behind Arcade speech's code: the title's attributes, that are black in the game's screen with the
+                        ; painting on: the loader shows it before anything here runs
+PG_LATE EQU 140         ; not-address: the tiles from here on come last from the pack: these eight are the buffer for all else
 PG_PIC  EQU 150         ; not-address: four: the page of the game that is there, 256 columns of 128 dots
+BAR_X   EQU 64          ; not-address: the bar while the pack is read: columns and rows of Layer 2
+BAR_W   EQU 184         ; not-address
+BAR_Y   EQU 88          ; not-address
 PG_ZIP  EQU 154         ; not-address: to 159: all of them packed
 PICPAL  EQU 0x9800      ; not-address: PG_PAL at slot 4: their colours, 128 each
 PG_TEXT EQU 160         ; not-address: two: patterns of two letters each, 120 at most
