@@ -239,16 +239,28 @@ class Sizes(object):
     def thing(self, art, own, left_out, kind, colours, turned, dist, x, y, rows):
         """What a plot of the game's looks like in its series: the game's picture `own` (its address) without its first rows, `rows` of it at x, y -> (dots,
         x, y), or None: a thing without a series"""
-        p, of = art.pictures[own]
-        if kind == 0 or of not in self.series:
+        if kind == 0 or art.pictures[own][1] not in self.series:
             return None
-        tall, wide = p.shape
-        k = [g[1] for g in self.series[of]['own']].index(own)
-        half = SCENERY[of][k][1] if of in SCENERY else wide / 2
-        middle = x + (wide - half if turned else half)
-        by = self.jump if of == JUMP and dist >= FIGURES[k] else self.series[of]['curve']
-        d, at = self.series[of]['pictures'][by[2 * min(dist, 126) + 2 + (kind == 4)]]
+        key = 2 * min(dist, 126) + 2 + (kind == 4)
+        middle, feet = self.stands(art, own, left_out, turned, x, y)
+        return self.look(art, own, left_out, colours, turned, dist, key, y + rows >= 192, rows, middle, feet)
+
+    def stands(self, art, own, left_out, turned, x, y):
+        """-> twice the thing's middle, the row under its feet"""
+        (tall, wide), of = art.pictures[own][0].shape, art.pictures[own][1]
+        half = 2 * SCENERY[of][[g[1] for g in self.series[of]['own']].index(own)][1] if of in SCENERY else wide
+        return 2 * x + (2 * wide - half if turned else half), y - left_out + tall
+
+    def jumps(self, art, own, dist):
+        """A rider larger than his distance has it: he jumps"""
+        of = art.pictures[own][1]
+        return of == JUMP and dist >= FIGURES[[g[1] for g in self.series[of]['own']].index(own)]
+
+    def look(self, art, own, left_out, colours, turned, dist, key, whole, rows, middle, feet):
+        """The thing with its picture `own` at `dist`, drawn as large as `key` has it, with twice its middle and its feet there -> (dots, x, y)"""
+        p, of = art.pictures[own]
+        d, at = self.series[of]['pictures'][(self.jump if self.jumps(art, own, dist) else self.series[of]['curve'])[key]]
         at = at if not turned else 2 * d.shape[1] - at
-        behind = 0 if y + rows >= 192 else tall - left_out - rows           # rows the hill hides, under its feet
+        behind = 0 if whole else len(p) - left_out - rows                   # rows the hill hides, under its feet
         d = colours[d[:, ::-1] if turned else d]
-        return d[:max(0, len(d) - behind)], math.floor((2 * middle - at) / 2), y - left_out + tall - len(d)
+        return d[:max(0, len(d) - behind)], math.floor((middle - at) / 2), feet - len(d)

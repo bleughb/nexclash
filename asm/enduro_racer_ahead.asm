@@ -760,7 +760,7 @@ poll:   call now16                              ; (the clock wants to be looked 
         push af
         nextreg 0x54,GAME4
         call keys_now
-        ld a,d
+.now:   ld a,d
         ld (v_d2),a
         pop af
         nextreg 0x54,a
@@ -781,6 +781,7 @@ poll:   call now16                              ; (the clock wants to be looked 
 .not:   pop af
         pop hl
         ret
+polled  EQU poll.now                            ; (behind the reading: the check's)
 ; decide: when they have been read: was the step worked out with the right ones? If not it is done again from the copy, and this does not return.
 ; All lost
 decide: ld a,(v_ev)

@@ -908,7 +908,8 @@ p_menu: ld a,(v_page)
         call barrows
 .m:     jp nomap
 
-; ---- a race begins: the painted place at once, empty
+; ---- a race begins: the painted place at once, empty. The game comes by here after every fall too (it is the other player's turn, if there is one): the
+; view stays as it was then until the next picture, as the game's own does
 p_panel: ld a,(v_off)
         or a
         call nz,off
@@ -918,6 +919,9 @@ p_panel: ld a,(v_off)
         ld (hl),0xFF
         ldir
         call panel
+        ld a,(v_l2)
+        or a
+        jr nz,.keep
         call hlib_pace_open
     IFDEF MOVE
         ld a,(SITE_LOCAL_VAR_TURN)
@@ -955,8 +959,10 @@ p_panel: ld a,(v_off)
         ld (v_quiet),a
         inc a
     ENDIF
-        ld (v_fresh),a
         ld (v_flip),a
+        jr .fresh
+.keep:  ld a,1
+.fresh: ld (v_fresh),a
         ret
 
 ; panel: the 48 patterns of the empty panel, and the sprites in their places

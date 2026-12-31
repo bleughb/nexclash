@@ -166,7 +166,7 @@ class Plots(object):
 
     def __init__(self, sim):
         self.sim, self.objects, self.texts, self.marks, self.rows, self.dist = sim, [], [], [], None, 0
-        self.panel, self.turn = {}, None
+        self.panel, self.turn, self.who, self.from_, self.dashes = {}, None, [], 0, []
         self.at = {S('local.riders.bytes'): lambda: self.plot('r'), S('local.riders.dots'): lambda: self.plot('r'),
                    S('local.player.bytes'): lambda: self.sim.registers[1] & 0x40 or self.plot('p'), S('local.player.dots'): lambda: self.plot('p'),
                    S('local.extras.dots'): lambda: self.plot('x'), S('local.scenery.call'): self.noted, S('local.scenery.plot'): lambda: self.plot('s'),
@@ -174,10 +174,11 @@ class Plots(object):
                    START + 3: self.ground, S('local.marks.dot'): self.dot, S('local.marks.dash'): self.dash}
 
     def noted(self):
-        self.dist = self.sim.registers[0]
+        r, m = self.sim.registers, self.sim.memory
+        self.dist, self.from_ = r[0], m[(r[12] + 2) & 0xFFFF] | m[(r[12] + 3) & 0xFFFF] << 8   # and its place in the stage's list
 
     def stage(self):
-        self.objects, self.texts = [], []
+        self.objects, self.texts, self.who = [], [], []
 
     def ground(self):
         m = self.sim.memory
@@ -189,9 +190,11 @@ class Plots(object):
 
     def dot(self):                                  # the game's table has nothing for the first dot of a byte, and the others one to the left
         x = self.sim.registers[3]
+        self.dashes += [(self.row(), x - 1, 1)] if x & 7 else []
         self.marks += [(self.row(), x - 1)] if x & 7 else []
 
     def dash(self):
+        self.dashes.append((self.row(), self.sim.registers[3], 8))
         self.marks += [(self.row(), x) for x in range(self.sim.registers[3], 256)][:8]
 
     def plot(self, who):
@@ -201,6 +204,7 @@ class Plots(object):
         a = m[ix + 3] | m[ix + 4] << 8 if turned else de
         kind = {'p': 0, 'x': 3, 's': 4}.get(who, 1 + (m[iy] & 1))
         dist = m[iy + 4] if who == 'r' else self.dist if who == 's' else 0         # the player's own things: nothing is nearer
+        self.who.append({'s': ('scenery', self.from_), 'x': ('dust', sum(w[0] == 'dust' for w in self.who))}.get(who, (kind, iy)))
         self.objects.append((dist, kind, ((iy & 255) + 5 >> 4) & 7 if who == 'r' else 0, a, turned, r[6] - 256 * (r[1] & 1), r[7], r[2]))
 
     def glyph(self):
@@ -834,6 +838,9 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     pack = pp.reader_bank(er.load_profile()['painted_hooks'], NXB)
     patch = Painted(('Original colours',), pack=pack)       # as the patch has it: "Enhanced colours" is a line of its own, off at the start
     count, examples, first, states = verify(patch, rzx_path, quick, 14, each, part)
+    found = er.recorded(rzx_path, None, 1, (0, 1), where=START)[1]
+    if each > 1:                                            # the letters over the view stand there for a few updates only: a thinned run can go by them
+        states += [q[1:] for q in found if q[1][S('local.var.lap.text')] > 1][:2]
     bad = [k for k in count if k.endswith('!')]
     say('Painted   : %s (%d updates, %d pictures, %d marks, %d letters over the view, %d digits in the panel: every dot, the game\'s memory and registers)' % (
         'OK' if not bad else 'FAILED', count['updates'], count['pictures'], count['marks'], count['letters over the view'], count['digits in the panel']))
@@ -855,8 +862,9 @@ def prove(rzx_path, say, quick=None, each=1, part=(0, 1)):
     outside = {}
     if getattr(paintings()[2], 'outside', None):
         from . import enduro_racer_pages_check as pc
-        found = er.recorded(rzx_path, None, 1, (0, 1), where=START)[1]
-        last = found[-1][1:], found[len(found) // 3][1:]
+        fall = S('local.var.crash')
+        up = next(k for k in range(3, len(found)) if found[k - 1][1][fall] and not found[k][1][fall])
+        last = found[-1][1:], found[len(found) // 3][1:], found[up - 3][1:]
         c, _, numbers = pc.verify(patch, first, last)
         wrong = [k for k in c if k.endswith('!')]
         say('Pages     : %s (%d pictures, %d slides, %d packs with something missing; every dot, the game\'s memory; %s)' % ('OK' if not wrong else 'FAILED',

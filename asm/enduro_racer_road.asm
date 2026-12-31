@@ -342,6 +342,21 @@ below:  ld a,(r_l)
         ld a,(iy+1)
         ld (r_k),a
         ld a,(r_dl)                             ; the bands go on, 16 rows each
+    IFDEF MOVE                                  ; every fourth row a distance nearer. In full: on the way between two pictures all its bits count
+        ld (r_d),a
+        xor a
+        ld (r_l),a
+.r:     ld de,ROAD
+        add iy,de
+        ld hl,r_l
+        ld a,(hl)
+        inc (hl)
+        and 3
+        ld hl,r_d
+        jr nz,.as
+        dec (hl)
+.as:    ld a,(hl)
+    ELSE
         add a,a
         add a,a
         ld (r_d),a
@@ -352,6 +367,7 @@ below:  ld a,(r_l)
         ld (r_d),a
         sra a
         sra a
+    ENDIF
         ld hl,r_ph
         add a,(hl)
         cpl

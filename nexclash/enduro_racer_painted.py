@@ -283,8 +283,9 @@ def moved_banks(hooks, on=False, music=None):
 
 # ---- what a view has to show ------------------------------------------------------------------------------------------------
 
-def road_rows(m, S):
-    """The 80 rows of the ground from the game's memory: [(band, None, middle) or (band, how wide a kerb is, where the left and the right one begin)]"""
+def road_rows(m, S, band=None):
+    """The 80 rows of the ground from the game's memory: [(band, None, middle) or (band, how wide a kerb is, where the left and the right one begin)].
+    band: something else to have of a distance and how far the player has come, in the place of the band"""
     ph, first, at = ~m[S('local.road.scroll')] & 255, m[S('local.road.first')], S('local.road.list')
     curve, scale, half, off = S('local.road.curve'), S('local.road.scale'), S('local.road.half'), S('local.road.offset')
 
@@ -297,7 +298,7 @@ def road_rows(m, S):
         p = abs(v) * m[scale + d] * 4 >> 8
         mid = 128 - p if (v < 0) != (m[S('local.road.side')] == 0x28) else 128 + p       # not-address: JR Z
         return mid - m[half + d], mid + m[half + d]
-    band = lambda d: int(not (d + ph) & 4)
+    band = (lambda d, of=band: of(d + ph)) if band else lambda d: int(not (d + ph) & 4)
     out, seen, n, i = [None] * 80, [], first, at
     while n < 80 and m[i] != 0xFF:
         d, run = m[i], 1

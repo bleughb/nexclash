@@ -1670,10 +1670,29 @@ later:  ld a,(v_pn)
         xor a
         ld (v_later),a
         ret
-digits: ld bc,0x243B
+; timed: a change of the picture, in the interrupt, wherever that comes. With the panel's digits it takes up to 2 ms: out of the step's time, which
+; counts eight times, and into what is waited less
+timed:  ld bc,0x243B
         in a,(c)
         push af
-        ld hl,0x0754                            ; not-address: registers 7 and 0x54
+        call hlib_pace_hold
+        call flip
+        ld hl,(HLIB_V_PACE + 14)
+        push hl
+        call hlib_pace_resume
+        pop de
+        ld hl,(HLIB_V_PACE + 14)
+        or a
+        sbc hl,de
+        call x16
+        ld de,(HLIB_V_PACE + 4)
+        add hl,de
+        ld (HLIB_V_PACE + 4),hl
+        pop af
+        ld bc,0x243B
+        out (c),a
+        ret
+digits: ld hl,0x0754                            ; not-address: registers 7 and 0x54
         call .rd
         push de
         ld hl,0x5656                            ; not-address
@@ -1700,9 +1719,6 @@ digits: ld bc,0x243B
         ld a,d
         and 3
         nextreg 7,a
-        pop af
-        ld bc,0x243B
-        out (c),a
         xor a
         ret
 .rd:    ld bc,0x243B
@@ -2535,7 +2551,7 @@ h_irq:  ld (i_sp),sp                            ; JP h_irq stands for LD HL,(the
 .show:  ld (hl),0
         ld a,1
         ld (v_flip),a
-.now:   call flip
+.now:   call timed
 .in:    ld a,(v_fast)                           ; the engine's sound goes by the step the player sees
         or a
         call z,shadows

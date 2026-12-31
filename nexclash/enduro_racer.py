@@ -1317,6 +1317,8 @@ def prove_all(rzx_path, say, quick=None, each=1, part=(0, 1)):
     if pp.folder():
         from . import enduro_racer_painted_check as ck
         parts.append(lambda tell: ck.prove(rzx_path, tell, quick, each, part))
+        from . import enduro_racer_moved_check as mk
+        parts.append(lambda tell: mk.prove(rzx_path, tell, each))
     if em.folder():
         from . import enduro_racer_music_check as mc
         parts.append(lambda tell: mc.prove(rzx_path, tell))

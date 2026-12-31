@@ -534,9 +534,9 @@ matches: call newrec
         cp 3
         jr nc,.next
         jr .yes
-.rider: ld a,d
+.rider: ld a,d                                  ; the same one, up to 16 nearer (at full speed it is 10) or 8 farther; else the record's next owner
         add a,8
-        cp 17
+        cp 25
         jr nc,.next
 .yes:   ld a,c
         add a,a
@@ -662,6 +662,7 @@ mv_mid: ld a,(frac_)
         jr .m
 .mn:    ld a,(v_gen)
 .m:     call marks_
+        call between_parts                      ; (marks, a whole new sky and a long interrupt are more than a frame)
         nextreg 0x56,PG_WORK
         call clean
         call between_parts
@@ -703,6 +704,7 @@ mv_last: ld a,255
         call between_parts
         ld a,(v_gen)
         call marks_
+        call between_parts                      ; (marks, a whole new sky and a long interrupt are more than a frame)
         nextreg 0x56,PG_WORK
         call clean
         pop ix
@@ -730,7 +732,7 @@ target: ld (g_turn),a
         xor PG_L2A ^ PG_L2B
         ld (v_dst),a
         ret
-; between_parts: the clock and the keys are looked at while a picture is made
+; between_parts: the clock and the keys are looked at while a picture is made: at least once a frame, or the clock loses one
 between_parts:
         push ix
         push iy
@@ -1640,6 +1642,9 @@ mk_shift: ld a,e
         ld (mk_row),a
         push bc
         push hl
+        ld hl,g_crest                           ; above a hill's top there is no road: they go with the middle of the ground behind it
+        cp (hl)
+        jr c,.hill
         ld d,a
         ld e,ROAD
         mul d,e
@@ -1675,10 +1680,21 @@ mk_shift: ld a,e
         ld e,c
 .n:     or a
         sbc hl,de
-        ld (mk_by),hl
+.by:    ld (mk_by),hl
         pop hl
         pop bc
         ret
+.hill:  call newrec
+        ld a,(mk_gen)
+        ld hl,v_gen
+        cp (hl)
+        call nz,oldrec
+        ld hl,(g_mid)
+        ld e,(ix+R_MID)
+        ld d,(ix+R_MID + 1)
+        or a
+        sbc hl,de
+        jr .by
 
 ; ---- what the things covered of the sky in this picture is put back, or all of it is new
 clean:  ld a,(v_dst)

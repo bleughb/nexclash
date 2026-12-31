@@ -613,6 +613,26 @@ def pack_test(patch, first, art, what):
 
 
 # ---- all of it -----------------------------------------------------------------------------------------------------------------------
+def fall_test(tpl, memory, registers, updates=8):
+    """A fall ends: the game prints its panel anew, as at the start of a race, and the view stays as it was until the next picture"""
+    c, clear, (p, n) = Counter(), S('local.panel.clear'), tpl.next(memory, list(registers))
+    chance = {S('local.chance'): lambda: p.registers.__setitem__(15, 0)}
+    for _ in range(updates):
+        er.go(p, (er.SHOWN,), chance, limit=9000000)
+        ck.interrupt(p)
+        seen = n.view()
+        er.go(p, (START, clear), chance, limit=9000000)
+        if p.registers[24] == clear:
+            er.go(p, (clear + 3,), limit=9000000)
+            ck.interrupt(p)
+            c['falls: pictures compared'] += 1
+            if seen is None or n.view() is None or (n.view() != seen).any():
+                c['the view goes when a fall is over!'] += 1
+            return c
+    c['no fall ends here!'] += 1
+    return c
+
+
 def _part(work):
     """One of the walks -> Counter, {name: picture}, numbers"""
     what, patch, first, last = work
@@ -620,6 +640,8 @@ def _part(work):
     try:
         if what.startswith('pack '):
             return what, pack_test(patch, first, ck.paintings()[2].outside, what[5:]), {}, {}
+        if what == 'fall':
+            return what, fall_test(ck.Template(patch, first), *last[2]), {}, {}
         if what in ('names', 'race', 'time out'):
             tpl = ck.Template(patch, first)
         if what in ('names', 'time out'):
@@ -647,12 +669,12 @@ def _part(work):
         return what, c, q.pictures if q else {}, {}
 
 
-PARTS = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'late')
+PARTS = ('credits', 'menu', 'modes', 'names', 'time out', 'attract', 'race', 'late', 'fall')
 
 
 def verify(patch, first, last, parts=None):
-    """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end, and one
-    from the middle of a race"""
+    """-> Counter (keys ending in ! are failures), {name: picture}, {part: numbers}. last: a state of the recording's last race near its end, one
+    from the middle of a race and one just before a fall is over"""
     parts = parts or PARTS + tuple('pack ' + k for k in packs())
     count, pictures, numbers = Counter(), {}, {}
     for what, c, pics, nums in er.each_of(_part, [(k, patch, first, last) for k in parts]):
@@ -690,6 +712,7 @@ def negative_patches(pack):
     fault('the credits a dot too high', 'credits', 'rise', [0x3E, 164], [0x3E, 163])
     fault('a sixth of a page left out', 'credits', 'p_wipe', [0x3E, 6, 0x96], [0x3E, 5, 0x96])
     fault('the slide a step late', 'credits', 'p_wipe', [0xC6, 32], [0xC6, 31])
+    fault('an empty view after a fall', 'fall', 'p_panel', [0xB7, 0x20], [0xB7, 0x28])
     fault("no look at the beam before a row's transfer", 'late', 'copy8k', [0xFE, 3, 0x38], [0xFE, 0, 0x38])
     wait = ck.Painted(pack=pack).syms['hlib_pace_wait'].to_bytes(2, 'little')
     fault("the slide's steps not waited out", 'credits', 'stepped', b'\xCD' + wait, [0, 0, 0], 1)

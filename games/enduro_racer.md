@@ -93,6 +93,24 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - A frame takes 1,200 T of 3.5 MHz, 1.7 % of the time; a hook takes it out of its waiting, else it goes to the debt. The race with it: plain +0.45 %, painted +1.6 % (without it +0.15 % and +1.2 %).
 - With the line off the build has two empty banks (11 and 15) and is else the same bytes.
 
+## Enhanced movement (asm/enduro_racer_ahead.asm, _move.asm, _refresh.asm, nexclash/enduro_racer_sizes.py and _moved_check.py)
+- A line of its own, off at the start, which needs "Painted scenery". The game shows a new picture 5 to 6 times a second; with the line on there are pictures in between, one every two frames,
+  drawn from where things were to where they will be. A third set of hooks, in pages of its own: with the line off nothing of it is in memory's way and the bytes that run are 1.3's.
+- The game's step is worked out at once, at 28 MHz, when a picture has come on show; what it would draw is noted with its registers and drawn later in the same order (46 notes at most, room for 60).
+  What the original takes for it is counted, and the game's own picture comes at the original's time, plus one frame (20 ms) for all pictures alike: without it the first one in between was often missing.
+- The keys are read when the original reads them. For the throttle, the brake, H and R the step waits. The steering's reading comes much later: the step is worked out with the keys as they are, and if they are
+  others at the original's moment, everything behind the steering is put back from a copy and done again. After every update the memory, the registers and the sound chip's values are the original's.
+- Not in between, with how it is known: a crash and getting up (0x916E), the noise of one (0x6462), a new stage (0x5E23), the count to the start (0x5E24), a thing without a partner in the picture before: a rider by the
+  place of their record and its count of owners, scenery by its place in the stage's list and the way the road has gone. What goes comes off with the game's picture, what is new comes with it.
+- In a touch the beeper makes a noise with the processor, and nothing can be drawn: the update with the touch keeps the original's gap, the one after it is smooth again.
+- A picture that would come too late is left out. Never the game's own.
+- Sizes: with 2 MB each thing has one series of sizes about 7 % apart, made when the patch starts from the pack's largest pictures (13 series, 271 pictures, pages 96 to 150); with 1 MB the pack's own sizes, 10 to 20 %
+  apart, so things grow in larger steps there. If one of the series cannot be read the line works with the pack's own.
+- The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
+- The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times.
+- The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
+  and the four places with it, go on alike). The build leaves the value of the update before. The check allows this one difference there only, registers A' and F' only, and counts it.
+
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
 - Controls: the game's keys and its key menu; a pad (port 0x1F) always works beside them, its Start pauses. G and H together are not the pause (H), so the menu in play opens.
@@ -170,3 +188,5 @@ Build: the patch from the NexClash menu.
 ## Stage log
 - 2026-12-29: engine, checks, patch.
 - 2026-12-29: painting support; the builds without paint are the same bytes.
+- 2026-12-30: painted scenery (1.1), the painted pages (1.2), Atari ST music (1.3), Enhanced movement (1.4).
+- 2026-12-30, 1.4: when a fall is over the view stays as it was, as in the original; 1.1 to 1.3 showed an empty landscape there for about 0.2 s.
