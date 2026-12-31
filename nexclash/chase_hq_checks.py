@@ -1,8 +1,10 @@
 """Chase H.Q. painted: checks that need no recording and no emulator.
 
-    python -m nexclash.chase_hq_checks SNAPSHOT        the pad beside the keys, in the builds' own bytes, each with faults that have to be found
+    python -m nexclash.chase_hq_checks SNAPSHOT        the pad beside the keys and the ROM under the game, in the builds' own bytes, each with faults that have to be found
 """
+import os
 import sys
+import tempfile
 
 from skoolkit.simulator import Simulator
 
@@ -172,7 +174,66 @@ def check(z80, say=print):
             found = 1
         say('fault: %-44s %s' % (what, 'found (%d)' % found if found else 'NOT FOUND'))
         ok &= bool(found)
-    return ok
+    return rom(files(z80), z80, say) and ok
+
+
+# What the game reads below 0x4000 as data: over a whole play (9,440 updates) and beside it (the title and its drive, the controls, a game to its end) these six
+# instructions and no other, 0x0000 to 0x0020 and no other address. A part of the road's edge that lies past the end of its buffer; each puts what it read, with
+# some dots added, back where it was, which is ROM: nothing comes of the value. The bytes are Sinclair's in every build all the same.
+ROM_READ = range(0, 0x21)
+ROM_READERS = (0xC65C, 0xC6A5, 0xCA85, 0xCAC8, 0xCAE7, 0xCB29)
+
+
+def rom_image(nex, patch, number):
+    """the 16K that a build puts at 0 with ROM NUMBER selected: its copy of that ROM, and over it the build's own bytes. The game plays with ROM 0"""
+    i = cp.place(nex, speed.ALT_SOURCES[1 - number])
+    out = bytearray(nex[i:i + 0x4000])
+    lo, hi = patch.altrom
+    out[lo:hi] = patch.page[lo & 0x1FFF:(lo & 0x1FFF) + hi - lo]
+    return bytes(out)
+
+
+def own_bytes(image, sinclair):
+    """-> [(first, last)] of what is not Sinclair's, runs less than 32 bytes apart put together"""
+    out = []
+    for i in range(0x4000):
+        if image[i] != sinclair[i]:
+            if out and i - out[-1][1] < 32:
+                out[-1][1] = i
+            else:
+                out.append([i, i])
+    return [tuple(x) for x in out]
+
+
+def rom(builds, z80, say=print):
+    """the ROM's bytes that the game reads, in every build; and that reading them leads nowhere"""
+    ok, bank = True, bytes(zt.Z80Snapshot(str(z80)).banks[3])       # the drive's code: bank 3, copied to bank 0 before a stage
+    for at in ROM_READERS:                              # LD A,(DE); AND (HL); INC L; OR (HL); LD (DE),A
+        ok &= bank[at - 0xC000:at - 0xC000 + 5] == bytes.fromhex('1AA62CB612')
+    say('the six places that read the ROM put the value back there: %s' % ('yes' if ok else 'NO'))
+    real = zt.rom128_0(), zt.rom48()
+    look = lambda img, n: [a for a in ROM_READ if img[a] != real[n][a]]                         # noqa: E731
+    for name, b in builds.items():
+        for n in (0, 1):
+            bad, own = look(rom_image(*b, n), n), own_bytes(rom_image(*b, n), real[n])
+            say('%-20s ROM %d: 0000 to 0020 %s; not Sinclair\'s: %s' % (name, n, 'WRONG' if bad else 'Sinclair\'s', ' '.join('%04X-%04X' % x for x in own) or 'nothing'))
+            ok &= not bad
+    found = look(real[1], 0) and look(real[0], 1) and all(look(real[0][:a] + bytes((real[0][a] ^ 1,)) + real[0][a + 1:], 0) for a in ROM_READ)
+    say('fault: %-44s %s' % ('another ROM there, or one byte of it', 'found' if found else 'NOT FOUND'))
+    return ok and bool(found)
+
+
+def files(z80):
+    """the builds: (the .nex, without the painting; the patch object)"""
+    out = {}
+    with tempfile.TemporaryDirectory(dir=os.environ.get('NEXCLASH_TMP') or None) as d:
+        f = os.path.join(d, 'x.nex')
+        for name, make in (('every line off', lambda: cp.build(z80, f)), ('all five lines', lambda: cp.build(z80, f, list(cp.LINES))),
+                           ('colours, Speed', lambda: cp.colours(z80, f, 'Speed')), ('colours, Orig. pace', lambda: cp.colours(z80, f, 'Orig. pace'))):
+            p = make()
+            with open(f, 'rb') as h:
+                out[name] = h.read(), p
+    return out
 
 
 def pad_code():
