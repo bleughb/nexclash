@@ -41,6 +41,7 @@ COPY_T = 48706                                      # not-address: T of the orig
 FRAME_T = 69888
 LINES = range(56, 176)                              # not-address: the window of the scenery
 FIRST, SHOWN = 96, 80                               # not-address: the copier's lines
+FLOOR = range(171, 176)                             # not-address: lines where the game draws its figures' flat shadow
 KEYCOL = 0xE3                                       # not-address: the colour Layer 2 shows as see-through
 word = lambda m, a: m[a] | m[a + 1 & 0xFFFF] << 8
 pair = lambda r, k: r[k[0]] << 8 | r[k[1]]
@@ -843,17 +844,22 @@ class Check:
             if v != mine[y]:
                 return self.fail('the picture below is not the clean scenery', 'behind %s, line %d, column %d' % (NAMES[k], y, 256 - (v ^ mine[y]).bit_length()))
             c['dots of the painting compared'] += on[y].bit_count()
-        if k == COPY and w.shown:                   # what the original's figures have changed on its screen lies under the paintings, a dot aside
-            out = total = 0
+        if k == COPY and w.shown:                   # what the original's figures have changed on its screen lies under the paintings, a dot aside;
+            out = total = floor = 0                 # but for the flat shadow on the floor, which the paintings leave out on purpose
             wide = [v | v << 1 | v >> 1 for v in on]
             for y in range(FIRST, FIRST + SHOWN):
                 d = (org[y] ^ self.under[y - FIRST]) & ~side
                 total += d.bit_count()
-                out += (d & ~(wide[y - 1] | wide[y] | (wide[y + 1] if y < 191 else 0))).bit_count()
+                n = (d & ~(wide[y - 1] | wide[y] | (wide[y + 1] if y < 191 else 0))).bit_count()
+                if y in FLOOR:
+                    floor += n
+                else:
+                    out += n
             c['dots of the original\'s figures'] += total
+            c['of these the shadow on the floor (report)'] += floor
             c['of these beside the painting (report)'] += out
-            c['worst picture, per mille beside (report)'] = max(c['worst picture, per mille beside (report)'], 1000 * out // max(total, 400))      # not-address: dots
-            if out > max(60, total // 8):           # not-address: dots
+            c['worst picture, dots beside (most)'] = max(c['worst picture, dots beside (most)'], out)
+            if out > 60:                            # not-address: dots
                 self.fail('a painting does not lie on its figure', '%d of %d dots' % (out, total), w.shown[:4])
 
     # "Painted scenery"

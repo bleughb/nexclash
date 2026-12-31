@@ -77,6 +77,15 @@ z_ev:   push bc
         ret
 ; JP from hlib_pace_wait, PAGE0 at slot 0: HL = the original's time, A = the speed: its first instructions, and the wait but for its last lines
 z_wait: ld b,a
+        ld a,l
+        cp low COPYTIME
+        jr nz,.o
+        ld a,h
+        cp high COPYTIME
+        jr nz,.o
+        ld l,low (COPYTIME - ZPART)     ; the copier's own wait
+        ASSERT high COPYTIME == high (COPYTIME - ZPART)
+.o:
         ld a,(HLIB_V_PACE + 10)
         or a
         jr z,.go                ; no window is open

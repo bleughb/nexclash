@@ -39,5 +39,6 @@ COPYTIME EQU 3479               ; not-address: the original's copier from its fi
 PLOTK   EQU 61                  ; not-address: the plotter's one run at 3.5 MHz against its two runs here, sixteenths
 DRAWK   EQU 126                 ; not-address: "Enhanced colours": the drawing of an actor at 3.5 MHz against 28 MHz, sixteenths
 HOOKPART EQU 24                 ; not-address: what a hook takes at the caller's speed on its way in and out, about 330 T
-YPART   EQU 34                  ; not-address: the same for a hook of "Painted scenery"
+YPART   EQU 42                  ; not-address: the same for a hook of "Painted scenery"
+ZPART   EQU 107                 ; not-address: what "Atari ST music" costs a picture outside the waits, about 1,500 T: the copier's wait is shorter by it
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K

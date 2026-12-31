@@ -350,6 +350,7 @@ def auto(a, z80, name, out, say):
                 faults[what] = bool(ex)
                 say('Negative  : %s -> %s' % (what, 'caught (%s)' % ex[:110] if ex else 'MISSED'))
                 continue
+            say('Done      : %s: %d frames, %d pictures compared, %d faults (%.0f s)' % (label, k['frames'], k['pictures compared'], len(ex), t))
             c = total.setdefault((kind, what), collections.Counter())
             most = {q: max(c[q], k[q]) for q in k if 'worst' in q or 'fastest' in q or 'latest' in q or '(most)' in q}
             c.update(k)
