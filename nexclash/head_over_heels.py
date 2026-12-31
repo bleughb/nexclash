@@ -253,13 +253,14 @@ class EnhancedPatch(OriginalPatch):
         super().apply(snap)
 
 
-def build(source, destination, assets=None, loading=None, music=None):
-    """Exact archive release; private assets opt into Enhanced, loading is a .scr, music the kept trace of head_over_heels_music.py."""
+def build(source, destination, assets=None, loading=None, music=None, tunes=True):
+    """Exact archive release; private assets opt into Enhanced, loading is a .scr, music the kept trace of head_over_heels_music.py;
+    tunes False: only its banks, empty, for a patch whose menu has the line (a line cannot bring banks)."""
     if hashlib.md5(Path(source).read_bytes()).hexdigest() != SOURCE_MD5:
         raise ValueError('Unsupported Head Over Heels source')
     patch = EnhancedPatch(assets) if assets else OriginalPatch()
     if music:
-        head_over_heels_music.add(patch, music)
+        head_over_heels_music.add(patch, music, on=tunes)
     Z.convert(str(source), str(destination), patch=patch, quiet=True)
     if loading:
         screen = Path(loading).read_bytes()
@@ -319,18 +320,18 @@ def auto(a, z80, name, out, say):
         loading = Path(z80).with_suffix('.scr')
     music = adjacent / head_over_heels_music.FILE
     music = music if music.is_file() else None
-    modes = [('Plain', None, None)] + ([('Enhanced', assets, None)] if assets else [])
+    modes = [('Plain', None, False)] + ([('Enhanced', assets, False)] if assets else [])
     if music:       # the line is made on the plain build; both together are built for their boot checks
-        modes += [('Music', None, music)] + ([('Both', assets, music)] if assets else [])
+        modes += [('Music', None, True)] + ([('Both', assets, True)] if assets else [])
     ok = True
     for label, data, tunes in modes:
         destination = Path(out) / (name + ('_enhanced' if data else '') + ('_music' if tunes else '') + '.nex')
-        patch = build(z80, destination, data, loading, tunes)
+        patch = build(z80, destination, data, loading, music, tunes)
         errors = boot_problems(destination, z80, patch); ok &= not errors
         say(f'{label:10}: {destination.name} {hashlib.md5(destination.read_bytes()).hexdigest()}')
         say(f'Boot      : {errors[:3] if errors else "PASS (128K RAM, registers/R, hidden ROM, NEXLOAD)"}')
         if tunes and not data and getattr(a, 'rzx', None) and not getattr(a, 'quick', None):
-            ok &= head_over_heels_music.checks(z80, tunes, a.rzx, say)
+            ok &= head_over_heels_music.checks(z80, music, a.rzx, say)
         if data and not tunes:
             for recording in getattr(a, 'rzx', []) or []:
                 counts, failures, states = verify(patch, recording, stop=getattr(a, 'quick', None), collect=1, progress=say)

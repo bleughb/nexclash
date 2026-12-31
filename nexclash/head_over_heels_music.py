@@ -90,8 +90,8 @@ def stub(syms):
     return bytes((0xED, 0x91, 0x50, page, 0xCD)) + syms['mu_go'].to_bytes(2, 'little') + bytes((0xED, 0x91, 0x50, 0xFF, 0xC9))
 
 
-def add(patch, path, poke=None):
-    """The line into a build's patch object"""
+def add(patch, path, poke=None, on=True):
+    """The line into a build's patch object. on False: only its banks, empty"""
     music = Music(path)
     page, syms = player(music, poke)
     first = syms['PG_DATA']
@@ -103,7 +103,9 @@ def add(patch, path, poke=None):
     for i in range(len(whole) // 16384):
         if first // 2 + i in patch.extra_banks:
             raise ValueError('bank %d is taken' % (first // 2 + i))
-        patch.extra_banks[first // 2 + i] = whole[i * 16384:(i + 1) * 16384]
+        patch.extra_banks[first // 2 + i] = whole[i * 16384:(i + 1) * 16384] if on else bytes(16384)
+    if not on:
+        return patch
     patch.music, patch.music_page, patch.music_data, before = music, page, whole, patch.apply
 
     def apply(snap):
