@@ -142,7 +142,7 @@ class Machines(bc.Machines):
             while R[PC] != end or R[SP] != stop:
                 ops[m[R[PC]]]()
                 n += 1
-                if due and R[IFF] and nx.wall() >= self.next_int and m[(R[PC] - 1) & 0xFFFF] != 0xFB:       # not-address: EI: none right behind it
+                if due and R[IFF] and n > 5 and nx.wall() >= self.next_int and m[(R[PC] - 1) & 0xFFFF] != 0xFB:       # not-address: EI: none right behind it; n: one that comes before the original's HALT ends nothing there either
                     self.interrupt(R, m)
                     due = False
                 if n > 400000:                      # not-address: instructions at most

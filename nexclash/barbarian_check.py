@@ -30,7 +30,8 @@ FONT = 0x5CA8                                       # not-address: the game's le
 SCREEN, ATTR, SCREEN_END = hwaddr.SCREEN, hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE
 PAGE = 8192
 ROM = 255
-HOME = [ROM, 24, 10, 11, 4, 5, 0, 1]                # not-address: the pages of the game
+ROMCOPY = 46                                        # not-address: the page with the ROM's first half
+HOME = [ROMCOPY, 24, 10, 11, 4, 5, 0, 1]            # not-address: the pages of the game
 START = [ROM, ROM, 10, 11, 4, 5, 20, 21]            # not-address: and of the start-up stub
 STACK = 200                                         # not-address: bytes below SP that nobody reads
 IX, IY = (8, 9), (10, 11)                           # not-address: registers' numbers
@@ -97,6 +98,7 @@ class Next(hooklib.NextModel):
 
     def slot(self, k, v):
         was, m = self.map[k], self.sim.memory
+        self.nr[hwaddr.NR_MMU0 + k] = v
         for p in {was, v}:
             self.sync(p)
         if was == v:

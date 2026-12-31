@@ -26,6 +26,7 @@ from . import barbarian_painted as bp
 from . import hwaddr, runchecks, sitetable
 from .detectors import is_barbarian_the_ultimate_warrior      # noqa: F401  (the registry's detector)
 from .hooklib import CMP
+from .z80tonex import rom48
 
 NAME = 'barbarian_the_ultimate_warrior'
 T = sitetable.load(NAME)
@@ -44,6 +45,7 @@ RESTORE = 0x3E00
 REGBLOCK = 0x3F00
 FIGCODE = 0x0400            # not-address: in the page of slot 0: "Enhanced colours" (asm: shared)
 F_FIG, F_PNT, F_MUS = 0x3DFD, 0x3DFE, 0x3DFF       # the flags of the menu's lines in the slot-1 page
+ROM_BANK = 23               # a copy of the ROM: its first page is at slot 0 for the whole game, with room in it for the G+H menu's way in
 MUSIC_BANK = 11             # "Atari ST music": the player and the tunes (asm: shared: MUSPG)
 Y_WAYS = 0x3400             # and "Painted scenery"'s ways in (asm: shared: Y_WIPE)
 PLANE0, PLANE1, PSIZE = 0x2000, 0x2C00, 0xC00
@@ -71,7 +73,8 @@ def restore_tail(p, s):
     from . import z80tonex as zt
     tail, _, restore, _ = zt.build_tail(s, p.tail_addr, p.slot1, False)
     entry = RESTORE + len(tail)
-    code = (b'\xF3\x21' + zt.w16(RESTORE) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0'
+    slot0 = b'\xED\x91' + bytes((hwaddr.NR_MMU0, 2 * ROM_BANK)) if p.rom_copy else b''
+    code = (b'\xF3' + slot0 + b'\x21' + zt.w16(RESTORE) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0'
             + tail[restore:])
     end = entry + len(code)
     if end > REGBLOCK:
@@ -90,6 +93,7 @@ class _PagePatch:
     hook_page_data = b''
     uses_printer_buffer = True
     started = False                         # the boot checks set it: memory as the game finds it, not as the build has it
+    rom_copy = False                        # slot 0 has the copy of the ROM (ROM_BANK) while the game runs
     keep_printer_buffer = True              # the game reads 253 bytes of the printer buffer
     tail_addr = TAIL_ADDR
 
@@ -125,6 +129,7 @@ class Patch(_PagePatch):
     """The clash fix; figures: the painted ones (barbarian_painted.Figures), "Enhanced colours"; painted: "Painted scenery", which goes with them;
     pack_path: a test build's, for a loader that does not write it; music: "Atari ST music" (barbarian_music.Music); room: banks of the lines that are off, listed empty: a line cannot add banks"""
     name = 'Barbarian figures -> hardware sprites (slot-1 page, two-plane scratch redirect)'
+    rom_copy = True
 
     def apply(self, snap):
         if self.painted:            # the opening screen's colours: with the start-up, which writes them; the build has that screen black
@@ -149,7 +154,7 @@ class Patch(_PagePatch):
             raise ValueError('hook code assembled at 0x%04X, not 0x%04X' % (self.syms['h_plot'], CODE_ORG))
         self.code = bytes.fromhex(h['page'])
         super().__init__(self.code)
-        self.more = {k: bytes(hwaddr.BANK_SIZE) for k in room}
+        self.more = {ROM_BANK: bytes(rom48()), **{k: bytes(hwaddr.BANK_SIZE) for k in room}}
         self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = self.syms['setup']
         self.low = bytes.fromhex(h['low']).ljust(8192, b'\0')

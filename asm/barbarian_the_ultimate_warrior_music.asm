@@ -117,10 +117,10 @@ z_first_end:
 ; JP from SITE_MAIN_LOOP: EI, HALT, DI
 z_halt: push af
         push bc
+        ld a,(SITE_LOCAL_FRAME_COUNT)
+        ld c,a                  ; first: interrupts can be on here (a fight's first picture)
         ld a,EV_FIGHT
         call z_ev
-        ld a,(SITE_LOCAL_FRAME_COUNT)
-        ld c,a
         ei
 .l:     call z_poll
         ld a,(SITE_LOCAL_FRAME_COUNT)
