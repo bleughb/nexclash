@@ -1,0 +1,28 @@
+{
+ "id": "lesson.sprite-window-over-border",
+ "kind": "pitfall",
+ "claim": "With NextReg 0x15 bit 1 set (sprites over the border) and bit 5 clear, the sprites' clip window (0x19) cuts nothing. Figures that must end at the edge of a view need bit 1 clear, or bit 5 and the window's doubled columns.",
+ "limit": "Seen in JNext only; it agrees with the register's description.",
+ "evidence": [
+  {
+   "game": "games/the_untouchables.md",
+   "text": "Men of part 4 stood on the lower frame and men of part 1 on the right one, while the checker's model, which applied the window always, found no difference. With 0x15 = 1 the pictures are cut; the corrected model finds 404 faults in 1,562 cases of the old code.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "sprites",
+  "clip window",
+  "border",
+  "NextReg 0x15",
+  "NextReg 0x19",
+  "view"
+ ],
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

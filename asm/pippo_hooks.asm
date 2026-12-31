@@ -1326,7 +1326,7 @@ OUTLINE   EQU 0x00                              ; not-address: black, every figu
 figpal: ; type      0     1     2     3     4     5     6     7
         DB 0, 0, BODY, OUTLINE, 0xB6, 0xB6, 0, 0, 0x00, 0x00, 0x00, 0xFC, 0xE3, 0x16, 0xB4, 0x1F   ; not-address: 1 the player: black till the first view; 4 and 5 his inside and outline
         FIGSET 0x1C, 0xE0, 0x14, 0xFF, 0xA0, 0x1F, 0x1C, 0xA2   ; not-address: 8-15
-        FIGSET 0xFC, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF, 0x00, 0x00   ; not-address: 16-21
+        FIGSET 0xFC, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF, 0x9A, 0x00   ; not-address: 16-22; 22 the burst: a sprite only while it is a spring
         DS 13 * 16,0                             ; not-address: the other palette offsets: unused
 setup_end:
 

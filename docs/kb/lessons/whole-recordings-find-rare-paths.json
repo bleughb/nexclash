@@ -20,6 +20,12 @@
    "text": "Quick runs of 2,000 frames passed; the full recording's kept states held a 24-pixel plot made with figures kept, and 4 of 16 set-full and too-tall cases failed (a width left over by the burn sent the plot to the 16-pixel plotter).",
    "quote": "the 2,000-frame quick runs kept no 24-pixel plot made while figures were kept",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pippo.md",
+   "text": "1.2: a thing that borrows another kind's pictures (type 22 drawn as a spring) had no colour and showed black. The recording has it 3 times, first at frame 40,298; the verify stopped at 20,000 of 196,685 frames. Replaying the whole recording in nine parts, three at a time, took about 14 minutes.",
+   "quote": "The first one comes at frame 40,298; the verify stopped at 20,000 and the look had never shown one.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
