@@ -9,8 +9,8 @@ Engine: nexclash/hard_drivin.py: route 1 (HDPatch, Next, verify, unit_tests, neg
   Spec, NextSteps, verify_steps, unit_tests_steps, steps_negatives), auto, boot_problems; asm/hard_drivin_hooks.asm +
   hard_drivin_wset.inc -> docs/profiles/hard_drivin.json; asm/hard_drivin_steps.asm -> hard_drivin_steps.json.
   Builds: hard_drivin.nex (plain, tail 0x6C00) d74f75e6, hard_drivin_smooth.nex 9fb23f8e (both unchanged by phase
-  1), hard_drivin_steps.nex (default) 51cdf766 (phase 2; ladder 182484d7); with the loading
-  screen hard_drivin_steps_loading.nex 4fe6cbe2, hard_drivin_smooth_loading.nex f789a1c7; the .nxc = steps +
+  1), hard_drivin_steps.nex (default) eda76a4b (1.1; phase 2 51cdf766, ladder 182484d7); with the loading
+  screen hard_drivin_steps_loading.nex b5cb9d1e, hard_drivin_smooth_loading.nex f789a1c7; the .nxc = steps +
   screen, toggle "Original time steps" = smooth + screen, 5 trainers (sections "Loading screen" and "Trainers").
 Checks: phase 2: `auto --quick 2000` PASSED (49 / 49 negatives); stamped selftest PASSED (whole
   RZX: steps 9,330 cases = 1,555 x adaptive / N = 1 / 2 / 4 / 5 / 10, 0 fail; pace 10.00 / 10.02 / 10.70).
@@ -83,6 +83,7 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
 - lesson.7ffd-write-maps-rom-over-slot-1: used: the hook page mapped again after the game's 7FFD writes, unchanged in phase 2
 
 ## Lessons
+- [kb lesson.reference-model-shares-the-gap] failed (demonstrated): the lap time ran once a sub-step in the build and in its Spec; found by reading the original's counters, proven by the recording's next entry
 - [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.jnext-28mhz-ratio-varies: K 6.17-6.28 by scene in JNext] observed: the render's 3.5 MHz : 28 MHz ratio moves with the scene's contention share; a fixed K lagged, the latest calibration sample tracks it.
 - [kb lesson.runtime-k-calibration: a 3.5 MHz re-render on scratch pages measures K] demonstrated: calibration render with IM 2 through the hook page, kept samples -0.14 .. +0.43 % of the original render's time over the whole RZX.
@@ -147,6 +148,14 @@ moves the car once an update (~4 a second). Route 2a (user: "a good idea"): ever
   calls) -> h_mul88 (~46 vs 216 T); unit tests exhaustive over the reachable inputs. View copy DC37 -> h_copy: a
   1,031-byte zxnDMA program (OTIR), then the original's last row from DE07 (HL 8FE0, H'L' 4FEF, DE49 = 1, DE4F = SP,
   DC41 at SP - 2) so registers and self-modified bytes are the original's; NextSteps models port 0x6B (5 T a byte).
+- Lap time (1.1): 0xF503 adds a tick to 0x954B-0x954D once an update, 5 a second, like the race clock. 1.0 ran it once a
+  sub-step, 4 to 5 times too fast (JNext: 1:39 of lap time in 24 s of race clock). Gate 0xF503 LD A,(nn) -> RET on all but
+  the last sub-step. Spec had the same gap, so build = Spec saw nothing: the check now also holds eleven once-an-update
+  counters (ONCE) against the recording's next entry, whatever N. An event (race start, checkpoint) may land one update
+  early: the car reaches it inside the update; then every byte must be the one the original has after its next update.
+- Race clock (1.1): the start countdown 0x91DC ends when the car moves (0xFD6D), and the clock (0xA3CF) counts no second
+  before. The car moves in an early sub-step, the clock counts in the last: a start in the clock's fifth update lost a
+  second. Gate 0xFD6D JR Z -> JR on all but the last sub-step; the same check found it (updates 559, 1069).
 - Gears: a held gear key shifted once a sub-step (N = 4: 1 -> 3 in one update; down: 3 -> 0); gate 0xA658 RET Z ->
   RET on all but the first sub-step (asm g_gear, Spec STEP_GATES): 1, 2, 3, 3 as the original.
 - Heading blend (display only, bl_on, default on): h_blend at 9EE3: d = A9A5 - 80h, M2 = D1A5 at heading +- 1,
@@ -228,7 +237,7 @@ Checks: trainer_conflicts() empty; unit_trainers 5 / 5 negatives; each on: both 
 engine's build (12 / 12); all five on, whole RZX: smooth 3,112 checks, steps 6,220 cases, 0 fail. Recorded arrivals: 0xA356 1,501, 0xA3D7 309, 0xA5ED 90; 9 replays and No crashes: synthetic states only.
 
 ## Hardware checklist
-Test 5 (phase 2, rung 10 off: steps 51cdf766, _loading 4fe6cbe2; the ladder alone as a second pair): not yet
+Test 5 (1.1: steps eda76a4b, _loading b5cb9d1e; the lap time beside the race clock; the ladder alone as a second pair): not yet
 run. Feel vs test 3, hitches
 when the view fills after a near-empty scene, stopwatch, gears, events, soak.
 Test 3 (phase 1: steps 9cc6f829, _loading 9d1a130d, _noblend 51f63a0f): done 2026-11-24 on
