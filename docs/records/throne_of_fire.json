@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "throne_of_fire_sprites.nex",
-   "md5": "6096ee4afce841c9c0ecd069fa4c70fc"
+   "md5": "852172abef60c66c0e2aa17e0b8d2852"
   },
   "nooutline": {
    "file": "throne_of_fire_nooutline.nex",
-   "md5": "c0b8e886cb1724ee70f0b7feefab2363"
+   "md5": "2f4ddb23f0dd0b38c42719ca2f6eabb7"
   },
   "bright": {
    "file": "throne_of_fire_bright.nex",
-   "md5": "efba311f0d97e6a4c6edb60ee9550728"
+   "md5": "04f9179a17928f7bc3f6660422ad1b73"
   }
  },
  "repro": [],
@@ -133,8 +133,8 @@
  "built_from": {
   "sources": "d1064b885eb5ae4d",
   "outputs": {
-   "sprites": "6096ee4afce841c9c0ecd069fa4c70fc",
-   "nooutline": "c0b8e886cb1724ee70f0b7feefab2363"
+   "sprites": "852172abef60c66c0e2aa17e0b8d2852",
+   "nooutline": "2f4ddb23f0dd0b38c42719ca2f6eabb7"
   }
  },
  "results": [
@@ -158,8 +158,8 @@
  "verified": {
   "deps": {
    "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
-   "asm/throne_of_fire_hooks.asm": "f540fdcd920f387b",
-   "docs/profiles/throne_of_fire.json": "df35044202cf12c0",
+   "asm/throne_of_fire_hooks.asm": "0b10fa31e402b537",
+   "docs/profiles/throne_of_fire.json": "d4d7e8e839aa9ad9",
    "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -169,7 +169,7 @@
    "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -195,7 +195,7 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
@@ -203,13 +203,13 @@
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "407453a970a9e3fb",
-   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
    "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/startpics.py": "10c0822096b1d23c",
    "nexclash/tailplace.py": "a33843be5d74926c",
-   "nexclash/throne_of_fire.py": "79461fbea53b4a97",
+   "nexclash/throne_of_fire.py": "a175413399ad5b05",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
@@ -217,8 +217,8 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "9fe12d7726158bf3",
-   "proof": "26a468e0a334e079",
+   "recipe": "26feefcbb2054a24",
+   "proof": "399de4233990f741",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ca990b9aa4ea70ca"
   },
@@ -235,8 +235,8 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
-   "asm/throne_of_fire_hooks.asm": "f540fdcd920f387b",
-   "docs/profiles/throne_of_fire.json": "df35044202cf12c0",
+   "asm/throne_of_fire_hooks.asm": "0b10fa31e402b537",
+   "docs/profiles/throne_of_fire.json": "d4d7e8e839aa9ad9",
    "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -246,7 +246,7 @@
    "nexclash/codescan.py": "c5d4838198746660",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -272,7 +272,7 @@
    "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
    "nexclash/patchreads.py": "4e147a04b8c7bb30",
    "nexclash/pngpic.py": "51135d3c99609fde",
-   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
@@ -280,13 +280,13 @@
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "407453a970a9e3fb",
-   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
    "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/startpics.py": "10c0822096b1d23c",
    "nexclash/tailplace.py": "a33843be5d74926c",
-   "nexclash/throne_of_fire.py": "79461fbea53b4a97",
+   "nexclash/throne_of_fire.py": "a175413399ad5b05",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
@@ -294,14 +294,20 @@
    "nexclash/z80tonex.py": "f6b3230139f1d9f1",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "9fe12d7726158bf3",
-   "proof": "26a468e0a334e079",
+   "recipe": "26feefcbb2054a24",
+   "proof": "399de4233990f741",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ca990b9aa4ea70ca"
   },
   "date": "2026-12-31",
   "accepted": "throne_of_fire",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every screen copy, the cells where the original screen differs from the build's: a sprite pixel over each",
+   "checked": 14684,
+   "figure": 0,
+   "original": 7672
+  }
  },
  "speed": {
   "build": "6096ee4afce841c9c0ecd069fa4c70fc",
@@ -358,6 +364,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "852172abef60c66c0e2aa17e0b8d2852",
+    "note": "Sprite pictures are made at start-up from your own copy; rooms with a large object in front no longer fill with fragments"
    }
   ]
  }
