@@ -27,7 +27,7 @@ Open: ENTER sooner on the title ("Open"); the hardware checklist; an RZX verifie
 - Speed: the four drawing routines run at 28 MHz and return at the incoming clock; registers with R and the original SP restored at every wrapper. The render window opens at 8447 and closes at 84BF; its target is the original's quiet-scene time (Speed: 21,120 sixteenths, 85.99 ms), no debt carried. The ten calls to the sound maintenance 83B8 run at the game's clock, each held to the original's quiet-scene offset, so the siren keeps its spacing.
 - Start-up: the tail transfers to boot_resume in the hidden ROM, on a private stack, which restores the whole printer buffer (the tail included), R and the registers, then jumps to the snapshot's PC.
 - Enhanced colours: a parallel Layer 2 colour buffer follows every original plot in the original order (row hooks installed by colour_init once the game has unpacked its plotters), with a sprite dashboard, Copper horizon split, coloured radio portraits and message pane. Behind one byte, enh_enable: 0 in the default, where colour never initialises (no Layer 2, sprites, Copper, display offsets or row hooks) and the game draws its original pictures through the speed engine.
-- Three sets from one source (asm/chase_hq_hooks.asm, CHQ_SET): the default (enh_enable 0); "Speed" (Enhanced at the Speed targets); "Orig. pace" (Enhanced; the final pace target is worked out for each update: 11/16 x the update's own time without limiter waits + 9.96 x road geometry's time + 0.8 x road pixels' time + 12.8 ms, fitted against the original in JNext). They differ only in bank 12 (the hidden-ROM page).
+- Three sets from one source (asm/chase_hq_hooks.asm, CHQ_SET): the default (enh_enable 0); "Speed" (Enhanced at the Speed targets); "Orig. pace" (Enhanced; the target is worked out for each update from its own times, fitted against the original in JNext). They differ only in bank 12 (the hidden-ROM page).
 - Banks: alt ROM sources at 45/44 (z80tonex ROM48_BANK / ROM128_0_BANK for this build only), so the default lists banks 0-45 and fits a 1MB Next; the colour sets list 0-109 (header byte 8 = 1792K, a 2MB Next), leaving 110-111 for the menu .nex.
 - DMA: Enhanced fills and copies use the zxnDMA from one template (E_DMA, both sources), interrupts already off in play; no core 3.03.00 DDMA or blitter path was evaluated for this engine (the pilot predates that rule); the default (Speed) uses no DMA.
 
@@ -70,9 +70,8 @@ lines beside it: Painted scenery, Enhanced movement (needs the first), Atari ST 
 In the .nxc, off by default, from the archive POK: Infinite credits 9C3E = 166, Infinite time 9C01 = 0 (bank 2); 1Hit to capture and Infinite turbos at their bank 3 source copies 350F = 62 and 30A5 = 0, which the game copies to B50F and B0A5 at its intro.
 
 ## Known issues
-- 1.x, Enhanced [Orig. pace]: whole runs -3.0 to +0.3 % (negative = faster), but stretches of 20 updates reach +13.4 % in the heaviest scenes: there the Enhanced drawing alone takes longer than the original.
+- 1.x, Enhanced [Orig. pace]: stretches of 20 updates up to +13.4 % in the heaviest scenes; Enhanced road motion is approximate and frames can tear.
 - The original's synchronous sound effects still stall play for up to about 0.8 s.
-- Enhanced road motion is approximate and frames can tear.
 
 ## Evidence (1.x: pilot run, emulator and simulator only; the full text with the pace table is in this file at commit f11e2b5c0)
 - 1.0 to 1.3: replay over 6 recordings (37,500 frames), native lockstep beside the original in 4 scenes x 3 trials, six tunnel routes: state, registers with R and sound equal; tunnel crash on 5 of 6 routes before the fix, 0 after. Orig. pace: whole runs -3.04 to +0.33 %, slowest 20 updates +1.2 to +13.4 %.
@@ -112,7 +111,6 @@ Package .nxc MD5 @NXC@, .nxb MD5 974df76fab4520d492162d0821c46e33, .nxcr MD5 @NX
 - Verification in this repo: an RZX verifier and unit tests for the current 67 sites (the pilot's 1.0 replay covered the Speed hooks of that version only); until then the record has no verify recipe and is stamped "checked" (rebuild), not "verified".
 - Art pages: an in-repo colour map of the painting and an engine-side compiler, so `chase_hq_art.bin` is no longer an input.
 - DDMA: the review the contribution rules ask for (docs/DDMA.md); Enhanced uses the plain zxnDMA.
-- Pace: stages 2-5, briefing and attract targets not re-measured since 1.1.
 
 ## Lessons
 - [deferred Open: reconsider when the Enhanced painting next changes (an in-repo colour map and compiler then)] The Enhanced pages are compiled from the painting over stage graphics captured from the running game, so main cannot make them from the snapshot; they are a local input (`chase_hq_art.bin`). An in-repo colour map and an engine-side compiler (as Gunfright's) would remove it.
@@ -129,17 +127,19 @@ Package .nxc MD5 @NXC@, .nxb MD5 974df76fab4520d492162d0821c46e33, .nxcr MD5 @NX
 - [local: in this game a tunnel without an end in view has no wall of its own] worked: the row where the road ends in a tunnel is where one of its edges turns back (C0E1); with it 161 of 206 updates have the game's row exactly, most others the next one. The lamps of that row still stand in front of the wall.
 - [local: this game's table of the wanted car counts it from row 1, wherever it is] worked: in the first row a car is drawn wherever it stands, beside the player's too; the place across decides.
 - [local: this game's test mode at 0x8000, in play key 1 the stage again, 2 the next, 3 the end, 4 a credit] worked: with it every briefing, stage and the ending can be looked at without a recording of them.
-- [local: this game's questions and briefings run loops of their own] process: the briefing, the question and GAME OVER are not in the main loop: each needs its own door, and each of them was looked at with the queue's numbers beside the picture.
+- [local: this game's questions and briefings run loops of their own] process: the briefing, the question and GAME OVER are not in the main loop: each needs its own door.
 - [kb lesson.menu-reads-what-lies-there-now] failed: the menu in play showed Infinite turbos ON on the title. While the title, the options and the tables are up, the game keeps its code of B000-BFFF in bank 3 (81AA swaps it) and other bytes lie there; a cheat's place then holds what it likes, here the
   cheat's own value. The way in had been put at the key routine (A0D6), which those pages call too. It is in the race's own loop now (84C2). A check presses G and H on every page and compares each line with what was chosen; the build before is its planted fault.
 - [kb lesson.menu-reads-what-lies-there-now] failed: cheats 3 and 4 were switched in bank 3, where the build has them; in the race the code is in bank 2 and bank 3 holds other bytes. The menu needs the place in play (`--live`).
 - [local: G_TEXT 3 copies the colours of column 1 over the view so that a text goes] failed: it was taken for full darkness, and the view was black for one update twice at every stage's end. Found by looking at single frames, not at the picture of an update.
 - [kb lesson.state-brings-its-core] process: a saved state brings the core it was made with: a check "on the older core" from states of the newer one repeats the first. The older core needs a run from its start.
-- [local: the test's own moment] process: where a check takes its picture 2 frames after the next update, the painted view may not be up yet; two rounds of wrong "differences" came of it. Follow both pictures frame by frame first, then choose the moment.
+- [local: the test's own moment] process: where a check takes its picture 2 frames after the next update, the painted view may not be up yet; two rounds of wrong "differences" came of it, and a third when 2.1 showed its views 3 frames earlier. Follow both pictures frame by frame first.
 - [kb lesson.numbers-rounded-on-the-way-tremble] failed: rows, edges and sizes were each rounded for themselves, and a thing's place moved every view while its size stood for several: tops of trees and lane lines went a dot to and fro: in 2.0 296 to 1,213 dots a view at seven places (mean 736), now 75 to 839 (429).
-  The owner saw it at once on the Next; no check had asked for it. The count of dots that change and are back one view later is a check now.
-- [local: tried, no gain] tried: rounding the road by its middle line instead of its edges: that line rests, the kerbs and the two beside it do not. A view more in the queue: no evener. Bands in one
-  colour at the far end: a few dots at most. Small sizes averaged over a wider part of the painting, no dot alone: as many dots there and back as before, and the windows of the houses gone.
+  The owner saw it at once on the Next. The count of dots that change and are back one view later is a check now.
+- [local: tried, no gain] tried: rounding the road by its middle line; a view more in the queue; bands in one colour at the far end; small sizes averaged over a wider part of the painting: as many dots there and back as before, and the windows of the houses gone.
+- [local: a place worked out from the right end needs the width the picture really has] failed: since a thing's size and row belong together, a car left of the road's way is placed by its right end. The nearest cars already have the largest picture, but the width was
+  worked out as if it still grew: they stood 9 to 14 dots too far right, in two test copies. They are measured in every round now.
+- [local: the reference must be the unpatched file] process: "the original" of the pace runs was the patch with every line off. The unpatched .z80 was timed at the end: 0.24 ms apart in 1,120 s, so the figures stood, by luck.
 - [kb lesson.evenness-from-the-pictures] process: views looked uneven (1, 2, 3 frames) by the engine's own counter, read once a frame; the pictures themselves stood one frame each. The counter was read in the middle of its change.
 - [local: a number that is always set is no signal] failed: the start kept "ENTER" from the pack's reader, whose number says 1 for "let go"; bit 1 is the press. And with 1 MB, where nothing is read, the place held what lay there: it is cleared first now.
 
@@ -147,7 +147,7 @@ Package .nxc MD5 @NXC@, .nxb MD5 974df76fab4520d492162d0821c46e33, .nxcr MD5 @NX
 - reuse: [none: z80tonex, nextboot and asm2profile did the conversion, boot check and profiles unchanged]
 - retries: [none: the first rebuild matched]
 - environment: [none: the pilot venv and references were enough]
-- hand-rolled: [local: pilot scripts] Lockstep, pace, coverage and loader runs were the pilot run's scripts, not the toolkit.
+- hand-rolled: [local: pilot scripts] Lockstep, pace, coverage and loader runs of 1.x, and 2.1's runs in the emulator, were scripts of their own, not the toolkit's.
 - scratch: [local: pilot run] Its work folder and the extraction scripts stay in private evidence.
 
 ## Stage log
