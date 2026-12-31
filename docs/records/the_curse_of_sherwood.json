@@ -306,7 +306,7 @@
   }
  },
  "speed": {
-  "build": "117cd029f2693abf6b8aa56b539d6ce1",
+  "build": "0a95028e86611ec0b0da4fda427d3fea",
   "pace": 0.9955,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-29"
@@ -333,7 +333,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "117cd029f2693abf6b8aa56b539d6ce1",
+   "build": "0a95028e86611ec0b0da4fda427d3fea",
    "date": "2026-12-29",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
