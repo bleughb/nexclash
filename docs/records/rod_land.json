@@ -190,7 +190,7 @@
    "asm/rod_land_painted.asm": "2a536ebb91907dd4",
    "asm/rod_land_shared.asm": "28e5859cc238ee1c",
    "docs/profiles/rod_land.json": "602637313bda8d20",
-   "docs/sites/rod_land.json": "3ea570fc7212a805",
+   "docs/sites/rod_land.json": "60a7ccd0c37fea03",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/alpha.py": "609c5d75c5a67c0f",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -248,7 +248,7 @@
    "nexclash/rod_land.py": "495c2bd9dd750a95",
    "nexclash/rod_land_art.py": "3b91c01eb5ad219e",
    "nexclash/rod_land_lives_check.py": "9d4c872cd2f2952f",
-   "nexclash/rod_land_pages_check.py": "4c528403af6721c9",
+   "nexclash/rod_land_pages_check.py": "b3bd9c1d59aa7d4a",
    "nexclash/rod_land_painted.py": "86980b6427bb3a56",
    "nexclash/rod_land_painted_check.py": "729cc136b65e1eea",
    "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
@@ -279,18 +279,11 @@
    "recipe": "a8f214dde4f16cdf",
    "proof": "367d614ac86365ac",
    "rom": "8c34d957fb2cbbd0",
-   "dispatch": "da2f13ae630428ce"
+   "dispatch": "d5a237f17eb33be1"
   },
   "date": "2026-12-31",
   "accepted": "rod_land",
-  "via": "registered",
-  "visible_colour": {
-   "method": "attribute bytes the hooks write, original and build, at every event; cells checked = the cells the shown sprites cover",
-   "checked": 1374475,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "every plot writes pixels only (memory compare at each hook: no attribute byte differs): a figure takes the ink of the play area's cells, bright white on black, so no cell ever holds a figure's own colour"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "f9c41f351e7ad530bb2c730e3f7149b6",
