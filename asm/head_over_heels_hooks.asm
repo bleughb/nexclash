@@ -975,7 +975,7 @@ mutation_table:
         dw clear_column_one,clear_column_two,stored_column_one,stored_column_two
         dw tiled_column_two,tiled_column_one,ui_pixels,render_begin
         dw display_copy
-        dw pace_player
+        dw pace_player,set_scheme,wipe_begin
 mutation_noop:
         ret
 
@@ -1138,6 +1138,19 @@ h_player:
         push hl
         pop iy
         jp 0xA59D
+; The game's own colour scheme number (A) at its one routine that sets attributes: 0-7 rooms, 8 all black while a
+; room is drawn, 9 and 10 pages.
+h_scheme:
+        COLUMN_ENTER 22
+        ld c,a
+        add a,a
+        add a,c
+        jp 0x7407
+; The head of each of the four passes of the screen wipe. The wipe's own way back is a jump to this very address.
+h_wipe:
+        COLUMN_ENTER 23
+        ld hl,0x4000
+        jp 0x950C
 
 ; IRQs tick twice per frame (entry and exit), avoiding an unseen whole-line
 ; counter wrap. The library excludes ISR time; pace_player deducts that same
@@ -1513,8 +1526,15 @@ write_unwrap:
         ret
 
 ; The original animation XOR covers six rows of two bytes at stride three.
+; Head's eyebrows: the game flips the same bits in the image and then in the mask 0x48 further on. All these dots
+; stay opaque, so the mask's own colours (0 opaque, 255 see-through) must not change.
 xor_pixels:
         ld hl,(0x3EE4)
+        ld de,0xD168
+        and a
+        sbc hl,de
+        ret nc
+        add hl,de
         call shadow_write
         ex de,hl
         ld hl,(0x3EE6)
@@ -1733,7 +1753,7 @@ stored_column_start:
         ld hl,(0x3EE6)
         call column_dest
         ld a,(0x3EED)
-        jr column_run
+        jp column_run
 tiled_column_one:
         ld a,1
         jr tiled_column_start
@@ -1758,25 +1778,51 @@ ui_pixels:
         ld (col_mode),a
         ld hl,(0x3EE6)
         ld (col_source),hl
-        xor a
-        ld (render_text),a
-        ld a,(0x3EE5)           ; UI's one-byte, eight-row tiles are text
+        ; DrawSprite's own style number (A when it was called) lies under two saved pairs: 1 grey, 2 the scheme's
+        ; second colour, 3 the drawing's own colours. The game asks for 1 for what is not owned or not played.
+        ld hl,(saved_sp)
+        ld de,5
+        add hl,de
+        ld a,(hl)
+        ld (ui_style),a
+        ld hl,(col_source)
+        ld a,(0x3EE5)           ; one byte wide and eight rows: a letter
         cp 8
         jr nz,.source
         ld a,(col_width)
-        cp 1
+        dec a
         jr z,.text
 .source:
-        ld a,h
+        ld a,h                  ; the buffer for letters of double height
         cp 0xB6
         jr nz,.static
         ld a,l
         sub 0x6D
         cp 16
         jr nc,.static
-.text:
-        ld a,1
-        ld (render_text),a
+.text:  ; Letters have one colour: made from the bits, so the buffer needs no colours of its own.
+        ld de,0x2000
+        ld a,(0x3EE5)
+        ld b,a
+.letter:
+        ld c,(hl)
+        inc hl
+        push bc
+        ld b,8
+.dot:   rl c
+        sbc a,a
+        and 15
+        ld (de),a
+        inc e
+        djnz .dot
+        ld a,e
+        add a,40
+        ld e,a
+        jr nc,.same
+        inc d
+.same:  pop bc
+        djnz .letter
+        ret
 .static:
         ld hl,0x2000
         ld (col_dest),hl
@@ -1862,12 +1908,10 @@ column_dest:
         ld (col_dest),hl
         ret
 render_begin:
-        xor a
-        ld (render_text),a
+        ld a,3
+        ld (ui_style),a
         ret
-; Index71 and63 are identical yellow in the supplied palette. Index71 is
-; reserved for transparent original text; painted71 is remapped to63 only
-; during presentation, after all source mask arithmetic is complete.
+; The composed rectangle goes to Layer 2; colours are 0 to 15 of the current scheme, 0 is black.
 display_copy:
         ld hl,(0xA052)
         ld a,h
@@ -1915,24 +1959,36 @@ display_copy:
         ld hl,(display_source)
         ld a,(display_width)
         ld b,a
-        ld a,(render_text)
+        ld a,(ui_style)
+        cp 3
+        jr nz,.flat
+        srl b
+        srl b
+        srl b
+.cell:  push bc
+        DUP 8
+        ldi
+        EDUP
+        res 3,h
+        pop bc
+        djnz .cell
+        jr .next
+.flat:  ld c,1                  ; the Amiga's four styles: 0 gives colour 1, 1 colour 13, 2 colour 2
         or a
-        jr nz,.text
-.pixel:
-        ld a,(hl)
+        jr z,.dot
+        ld c,13
+        dec a
+        jr z,.dot
+        ld c,2
+.dot:   ld a,(hl)
         inc hl
         res 3,h
-        cp 71
-        jr nz,.put
-        ld a,63
-.put:  ld (de),a
+        or a
+        jr z,.put
+        ld a,c
+.put:   ld (de),a
         inc e
-        djnz .pixel
-        jr .next
-.text: ld a,71
-.fill: ld (de),a
-        inc e
-        djnz .fill
+        djnz .dot
 .next: call row_irq_poll
         ld hl,(display_source)
         ld bc,48
@@ -1952,16 +2008,42 @@ display_clear:
         ld hl,0xC000
         ld de,0xC001
         ld bc,8191
-        ld (hl),71
+        ld (hl),0
         ldir
         call row_irq_poll
         ld a,(display_y)
         inc a
         cp L2_PAGE+6
         jr nz,.page
+        nextreg 0x15,0          ; the picture in front again (see wipe_begin)
+        ret
+; The wipe eats the game's own bitmap. With the ULA in front, its paper black and its ink see-through, exactly the
+; dots the game still has show their colours; the clear at the end of the wipe puts the picture in front again.
+wipe_begin:
+        nextreg 0x15,8          ; sprites, ULA, Layer 2
+        ret
+; Colours 0-15 of scheme A. The table is private data: the engine puts it at PALETTES, 32 bytes a scheme, each
+; colour as its two NextREG 44 bytes.
+PALETTES EQU 0x0400
+set_scheme:
+        ld a,(0x3EED)
+        ld l,a
+        ld h,0
+        DUP 5
+        add hl,hl
+        EDUP
+        ld de,PALETTES
+        add hl,de
+        nextreg 0x43,0x10
+        nextreg 0x40,0
+        ld b,32
+.word:  ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .word
         ret
 mutation_end:
-        ASSERT mutation_end < 0x1E00
+        ASSERT mutation_end <= 0x1600
 shift_amount EQU 0x1F00
 shift_width EQU 0x1F01
 shift_height EQU 0x1F02
@@ -1983,7 +2065,7 @@ col_dest EQU 0x1F25
 col_base EQU 0x1F27
 col_offset EQU 0x1F29
 col_left EQU 0x1F2A
-render_text EQU 0x3738
+ui_style EQU 0x3738
 render_active EQU 0x3736
 render_speed EQU 0x3737
 display_x EQU 0x1F30

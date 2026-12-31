@@ -1,7 +1,8 @@
 """Head Over Heels (Ocean, 1987), exact128K release and optional Enhanced renderer.
 
 Private derived drawing assets are supplied by the caller, never stored in this repository.
-Enhanced colours: Anthony Lycett (Spec256).
+Enhanced colours follow the Amiga version (Ocean, 1989): each of the game's own colour schemes has its 16 colours,
+set where the game sets its attributes. Every shape is the Spectrum's own; a lit dot has a colour, a dark dot none.
 """
 import hashlib
 import json
@@ -11,6 +12,10 @@ from .detectors import head_over_heels_ENTRIES as ENTRIES
 
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
 CMP = hooklib.CMP_R
+SCHEMES = 11            # 0-7 rooms, 8 all black, 9 and 10 pages
+PALETTES = 0x0400       # in page 26: 32 bytes a scheme, two NextREG 44 bytes a colour
+SEE_THROUGH = 7         # NextREG 14; no colour of any scheme may have it
+START_SCHEME = 9        # the snapshot waits on the joystick page, already drawn
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -61,6 +66,33 @@ def build_original(source, destination):
     return patch
 
 
+def palette_bytes(palette):
+    """11 schemes of 16 nine-bit words to the bytes the scheme hook sends, or a refusal."""
+    values = [int.from_bytes(palette[i:i + 2], 'little') for i in range(0, len(palette), 2)]
+    if any(v > 511 or v >> 1 == SEE_THROUGH for v in values):
+        raise ValueError('Invalid Enhanced palette, or a colour that is the see-through one')
+    for scheme in range(SCHEMES):
+        row = values[scheme * 16:scheme * 16 + 16]
+        if row[0] or row[14] or (scheme == 8) != (not any(row)):
+            raise ValueError(f'Scheme {scheme}: colours 0 and 14 are black, and only scheme 8 is black throughout')
+    return bytes(b for v in values for b in (v >> 1, v & 1))
+
+
+def start_picture(bank5, bank2):
+    """The page the snapshot waits on, as Layer 2: its three inks are the page scheme's attributes 1, 2, 3 (BB73)."""
+    row = 0xBB73 - 0x8000 + 6 * START_SCHEME
+    ink = {bank2[row + 3] & 7: 13, bank2[row + 4] & 7: 2, bank2[row + 5] & 7: 15}
+    dots = bytearray(49152)
+    for y in range(192):
+        for x in range(32):
+            bits = bank5[(y & 192) << 5 | (y & 7) << 8 | (y & 56) << 2 | x]
+            if bits:
+                colour = ink[bank5[6144 + (y >> 3) * 32 + x] & 7]
+                at = y * 256 + x * 8
+                dots[at:at + 8] = bytes(colour if bits & 128 >> i else 0 for i in range(8))
+    return [bytes(dots[i:i + 16384]) for i in range(0, 49152, 16384)]
+
+
 class EnhancedPatch(OriginalPatch):
     """Direct companion pixels, with the original four-IRQ game pace retained."""
     name = 'Head Over Heels Enhanced'
@@ -87,22 +119,18 @@ class EnhancedPatch(OriginalPatch):
         for key, at in (('kernel', 0x0800), ('mutation', 0x1000), ('pace', 0x1600)):
             data = bytes.fromhex(hooks[key])
             low[at:at + len(data)] = data
-        self.extra_banks[13] = bytes(low) + bytes(8192)
         colours = (assets / 'colours.bin').read_bytes()
         palette = (assets / 'palette.bin').read_bytes()
-        if len(colours) != 393216 or len(palette) != 512:
+        if len(colours) != 393216 or len(palette) != 32 * SCHEMES:
             raise ValueError('Head Over Heels drawing asset length mismatch')
         self.assets = assets
         self.colours = colours
         for i in range(24):
             self.extra_banks[14 + i] = colours[i * 16384:(i + 1) * 16384]
-        for bank in range(38, 41):
-            self.extra_banks[bank] = bytes([71]) * 16384
-        values = [int.from_bytes(palette[i:i + 2], 'little') for i in range(0, 512, 2)]
-        if any(v > 511 for v in values) or values[71] >> 1 != 7:
-            raise ValueError('Invalid Enhanced palette or transparency reservation')
-        if any(v >> 1 == 7 for i, v in enumerate(values) if i != 71):
-            raise ValueError('Painted colour collides with transparency')
+        self.palettes = palette_bytes(palette)
+        at = PALETTES + 32 * START_SCHEME
+        low[PALETTES:PALETTES + len(self.palettes)] = self.palettes
+        self.extra_banks[13] = bytes(low) + bytes(8192)
         setup = bytearray()
 
         def nr(n, v):
@@ -110,12 +138,17 @@ class EnhancedPatch(OriginalPatch):
 
         for n, v in ((0x69, 0), (0x12, 38), (0x70, 0), (0x16, 0), (0x17, 0),
                      (0x15, 0), (0x1C, 1), (0x18, 0), (0x18, 255), (0x18, 0), (0x18, 191),
-                     (0x43, 0), (0x40, 24), (0x44, 0), (0x44, 0), (0x43, 0x10), (0x40, 0)):
+                     (0x43, 0), (0x40, 0)):
             nr(n, v)
-        for value in values:
-            nr(0x44, value >> 1)
-            nr(0x44, value & 1)
-        nr(0x14, 7)
+        # The ULA is only seen while the wipe runs, in front of the picture: ink see-through, paper and border black.
+        for value in [SEE_THROUGH] * 16 + [0] * 16:
+            nr(0x44, value)
+            nr(0x44, 0)
+        nr(0x43, 0x10)
+        nr(0x40, 0)
+        for value in self.palettes[at - PALETTES:at - PALETTES + 32]:
+            nr(0x44, value)
+        nr(0x14, SEE_THROUGH)
         nr(0x69, 0x80)
         setup.append(0xC9)
         self.setup_call = 0xD000
@@ -124,6 +157,8 @@ class EnhancedPatch(OriginalPatch):
     def apply(self, snap):
         if not snap.is128:
             raise ValueError('Head Over Heels Enhanced requires the supported128K release')
+        for i, page in enumerate(start_picture(snap.banks[5], snap.banks[2])):
+            self.extra_banks[38 + i] = page
         self.sites = []
         for pc, expected, label in self.entries:
             old = bytes.fromhex(expected)
@@ -194,8 +229,7 @@ def unit_tests(patch, states, neg=None):
 
 def auto(a, z80, name, out, say):
     import os
-    for key, value in (('publisher', 'Ocean, 1987'), ('colours_by', 'Anthony Lycett'),
-                       ('fix_label', 'Next presentation')):
+    for key, value in (('publisher', 'Ocean, 1987'), ('colours_by', 'Jon Attree')):
         if not getattr(a, key, None): setattr(a, key, value)
     assets = os.environ.get('NEXCLASH_HEAD_OVER_HEELS_ASSETS')
     loading = os.environ.get('NEXCLASH_HEAD_OVER_HEELS_SCREEN')
@@ -271,6 +305,7 @@ class Machine:
   self.pages[26][0x38:0x3b]=[0xc3,0x00,0x30]
   blob=bytes.fromhex(p['pace']);self.pages[26][0x1600:0x1600+len(blob)]=blob
   self.pages[24][0x1740:0x175c]=[0]*28
+  self.palette=[]
   self.pages[28]=[0x55]*8192;self.pages[29]=[0xaa]*8192
   mapping=[26,24,10,11,4,5,28,29]if private else[255,255,25,11,4,5,0,1]
   self.mem=Mem(self.pages,mapping,alt);self.nr={7:3 if private else clock,**{0x50+i:v for i,v in enumerate(mapping)}}
@@ -283,6 +318,7 @@ class Machine:
   self.nr[n]=(self.nr.get(n,0)&~v)if n==0xc8 else v
   if 0x50<=n<=0x57:self.mem.mapping[n-0x50]=v
   if n==7:self.clock_log.append(v)
+  if n in(0x15,0x40,0x43,0x44):self.palette.append((n,v))
  def read_port(self,r,p):
   if p==0x253b and self.selected in(0x1e,0x1f)and hasattr(self,'beam_base'):
    line=int((self.beam_base+(r[25]-self.beam_t)/(1<<self.nr[7]))/228)%311
@@ -311,13 +347,30 @@ class Preview:
  def __init__(self,sim,colours):
   self.sim=sim;self.mem=sim.memory
   self.col=[bytes(8)]*16384+[colours[i:i+8]for i in range(0,len(colours),8)]
-  self.mono=bytearray(self.mem);self.fallback=bytearray(65536)
+  self.mono=bytearray(self.mem)
   self.count=collections.Counter();self.error=[];self.frame_no=0
+  self.style=3;self.scheme=None;self.wiping=False;self.canvas=bytearray(49152)
  def w(self,n):return self.sim.registers[n]*256+self.sim.registers[n+1]
  def copy(self,d,s):
-  if 0xb66d<=s<0xb67d:
-   self.mono[s]=self.mem[s];self.fallback[s]=1
-  self.col[d]=self.col[s];self.mono[d]=self.mono[s];self.fallback[d]=self.fallback[s]
+  if 0xb66d<=s<0xb67d:        # letters of double height: the font's own colour, as the font's bits were doubled
+   self.mono[s]=self.mem[s];self.col[s]=bytes(15*(self.mem[s]>>i&1)for i in range(7,-1,-1))
+  self.col[d]=self.col[s];self.mono[d]=self.mono[s]
+ def shown(self):
+  """The rectangle at 93E8: x, y, bytes wide, rows, its colours after the panel's style, and dots that break the rule
+  that a lit dot has a colour and a dark one has none."""
+  m=self.mem;x=(m[0xa053]-64)*2;y=m[0xa055]-m[0x940b]
+  width=(m[0xa052]-m[0xa053])//4;height=m[0xa054]-m[0xa055];rows=[];wrong=[]
+  flat={0:1,1:13,2:2}.get(self.style)
+  for row in range(height):
+   line=b''
+   for byte in range(width):
+    at=0xb800|((row*6+byte)&255);cell=self.col[at]
+    for bit,v in enumerate(cell):
+     if bool(v)!=bool(m[at]&128>>bit) or v>15 or v==14:wrong.append((x+byte*8+bit,y+row,v))
+    line+=cell if flat is None else bytes(flat if v else 0 for v in cell)
+   rows.append(line);at=(y+row)*256+x
+   if 0<=y+row<192:self.canvas[at:at+len(line)]=line
+  return x,y,width,height,rows,wrong
  def flip(self,at,w,h):
   for y in range(h):
    row=b''.join(self.col[at+y*w+i]for i in range(w))[::-1]
@@ -326,7 +379,10 @@ class Preview:
    self.mono[at+y*w:at+(y+1)*w]=row
  def before(self,pc):
   r=self.sim.registers;m=self.mem
-  if pc==0x9562:self.ui_text=r[6]==8 and r[3]==1
+  if pc==0x9562:self.style=m[r[12]+5]
+  elif pc==0xa0b6:self.style=3
+  elif pc==0x7404:self.scheme=r[0];self.count[f'scheme_{r[0]}']+=1
+  elif pc==0x9509:self.wiping=True
   elif pc in BLITS:
    width,stride=BLITS[pc];dest=self.w(18);src=self.w(20);mask=self.w(22);height=r[2]
    self.count['masked']+=1
@@ -336,7 +392,6 @@ class Preview:
      old=self.col[d];new=self.col[s];mask_pixels=self.col[k]
      self.col[d]=bytes((old[j]&mask_pixels[j])|new[j] for j in range(8))
      self.mono[d]=(self.mono[d]&self.mono[k])|self.mono[s]
-     self.fallback[d]=0
   elif pc in COPIES:
    src=self.w(6)
    if self.mono[src]!=m[src]:
@@ -344,11 +399,9 @@ class Preview:
     if len(self.error)<20:self.error.append([self.frame_no,hex(pc),hex(src),self.mono[src],m[src]])
    self.copy(self.w(4),src);self.count['screen_copy']+=1
   elif pc==0x9569:
-   if getattr(self,"ui_text",False):self.mono[self.w(4)]=m[self.w(4)]
    self.copy(self.w(6),self.w(4))
-   if getattr(self,"ui_text",False):self.fallback[self.w(6)]=1
   elif pc in (0x9e5f,0x9e63,0x9e99,0x9eb0,0x9ebe,0x9ec2):self.copy(self.w(4),self.w(6))
-  elif pc in (0x9dfd,0x9e0c,0x9e0e):self.col[self.w(6)]=bytes(8);self.mono[self.w(6)]=0;self.fallback[self.w(6)]=0
+  elif pc in (0x9dfd,0x9e0c,0x9e0e):self.col[self.w(6)]=bytes(8);self.mono[self.w(6)]=0
   elif pc in(0x76db,0x9d6f,0x81ee):self.copy(self.w(4),self.w(6))
   elif pc==0x8213:
    at=self.w(4);mask=r[3]
@@ -360,10 +413,11 @@ class Preview:
    self.mono[at]|=mask^255
   elif pc==0xa33f:
    d=self.w(6);s=self.w(4)
-   self.col[d]=bytes(a^b for a,b in zip(self.col[d],self.col[s]))
+   if d<0xd168:self.col[d]=bytes(a^b for a,b in zip(self.col[d],self.col[s]))   # not the mask's half
    self.mono[d]^=self.mono[s]
   elif pc==0xa279:
-   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=r[5];self.fallback[at]=0
+   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=r[5]
+   if at==0x57ff and self.wiping:self.wiping=False;self.canvas=bytearray(49152)
   elif pc in(0xaecd,0xaf09):
    width=3 if pc==0xaecd else 4
    self.flip(self.w(4),width,r[2]);self.count['mirror']+=1
@@ -416,7 +470,8 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                 for n,v in [(7,0)]+[(0x50+i,v)for i,v in enumerate(MAP)]:b.nextreg(n,v)
                 colour=patch.colours
                 for page in range(28,76):b.pages[page]=list(colour[(page-28)*8192:(page-27)*8192])
-                for page in range(76,82):b.pages[page]=[71]*8192
+                for page in range(76,82):b.pages[page]=[0]*8192
+                b.pages[26][PALETTES:PALETTES+len(patch.palettes)]=list(patch.palettes)
                 blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
                 b.pages[24][0x1738]=0
                 if broken=='position':
@@ -431,7 +486,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                 for half in range(2):
                     part=data[half*8192:(half+1)*8192]
                     a.pages[bank*2+half]=part;b.pages[bank*2+half]=part[:]
-            a.r[:]=regs;b.r[:]=regs
+            a.r[:]=regs;b.r[:]=regs;b.palette=[]
             # This is a per-event proof, not a clock-continuous replay. Supply the
             # original recording's elapsed frame time at the player boundary. The
             # native matrix and beam-driven unit cases independently prove waits.
@@ -486,23 +541,28 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                 raise AssertionError(dict(pc=hex(pc),label=label,registers=rd,ram_pages=md,
                                           mapping=b.mem.mapping,clock=[expected_clock,b.nr[7]]))
             if pc==0x93e8:
-                x=(oracle.mem[0xa053]-64)*2;y=oracle.mem[0xa055]-oracle.mem[0x940b]
-                width=(oracle.mem[0xa052]-oracle.mem[0xa053])//4;height=oracle.mem[0xa054]-oracle.mem[0xa055]
+                x,y,width,height,rows,wrong=oracle.shown()
+                if wrong:raise AssertionError(dict(pc=hex(pc),label=label,rectangle=[x,y,width,height],
+                                                   dots_without_the_right_colour=wrong[:12]))
                 mismatch=[]
                 for row in range(height):
-                    for byte in range(width):
-                        addr=0xb800|((row*6+byte)&255)
-                        expected=oracle.col[addr]
-                        fallback=oracle.fallback[addr]
-                        for bit,v in enumerate(expected):
-                            dest=(y+row)*256+x+byte*8+bit;got=b.pages[76+dest//8192][dest%8192]
-                            want=71 if fallback else 63 if v==71 else v
-                            if got!=want and len(mismatch)<12:mismatch.append((x+byte*8+bit,y+row,got,want))
-                            pixels+=1
+                    for i,want in enumerate(rows[row]):
+                        dest=(y+row)*256+x+i;got=b.pages[76+dest//8192][dest%8192]
+                        if got!=want and len(mismatch)<12:mismatch.append((x+i,y+row,got,want))
+                        pixels+=1
                 if mismatch:raise AssertionError(dict(pc=hex(pc),label=label,rectangle=[x,y,width,height],pixels=mismatch))
+            if pc==0x7404:
+                at=32*regs[0]
+                want=[(0x43,0x10),(0x40,0)]+[(0x44,v)for v in patch.palettes[at:at+32]]
+                if regs[0]>=SCHEMES or b.palette!=want:
+                    raise AssertionError(dict(pc=hex(pc),label=label,scheme=regs[0],palette=b.palette[:6]))
+            if pc==0x9509 and b.palette!=[(0x15,8)]:raise AssertionError(dict(pc=hex(pc),label=label,sent=b.palette))
+            if pc==0xa279 and regs[6]==0x40 and (regs[2],regs[3])==(0x18,0) and (
+                    b.palette!=[(0x15,0)] or any(any(b.pages[page])for page in range(76,82))):
+                raise AssertionError(dict(pc=hex(pc),label=label,wipe='picture not cleared',sent=b.palette))
             checks+=1
             if progress and checks%1000==0:progress(f'hooks {checks}; pixels {pixels}; {time.monotonic()-started:.0f}s')
-        if pc in MODEL or pc==0x9562:oracle.before(pc)
+        if pc in MODEL or pc in(0x9562,0xa0b6,0x7404,0x9509):oracle.before(pc)
 
     try:
         frames,desync=rzx.trace(str(rzx_path),set(ROWS)|MODEL|{0xa27e},event,stop=stop)
