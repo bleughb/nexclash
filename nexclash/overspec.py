@@ -76,9 +76,11 @@ class Machine:
         self.text('load', path=os.path.abspath(path), paused=True)
 
     def run(self, frames, keys=''):
-        """Run frames, with the keys held ('o', 'caps+5')."""
+        """Run frames, with the keys held ('o', 'caps+5') or the joystick ('k:left+k:fire')."""
         k = key_names(keys)
-        if k:
+        if k and all(x.startswith('k:') for x in k):
+            self.text('joystick', directions=[x[2:] for x in k], frames=frames)
+        elif k:
             self.text('keys', keys=k, frames=frames)
         else:
             self.text('run', frames=frames)
@@ -92,9 +94,12 @@ class Machine:
     def register(self, number):
         return int(self.text('nextreg', register=number).split('=')[1].strip().lstrip('$')[:2], 16)
 
+    def sprites_shown(self):
+        return bool(self.register(0x15) & 1 and re.search(r' shown\b', self.text('sprites')))
+
     def own_figures(self):
         """Does the program show anything the original cannot: a sprite, or Layer 2?"""
-        return bool(self.register(0x69) & 0x80 or self.register(0x15) & 1 and re.search(r' shown\b', self.text('sprites')))
+        return bool(self.register(0x69) & 0x80 or self.sprites_shown())
 
     def memory(self, address, length):
         out = b''

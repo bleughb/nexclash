@@ -28,7 +28,7 @@ LABEL = 'shared-files'
 VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
     'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))   # nexclash/records.py VIEW_FILES (selfcheck: the same)
 VIEW_INPUTS = ('VERSION', 'docs/games_table.json') + tuple(             # what the views are made from; VERSION: a release has them current
-    'nexclash/%s.py' % m for m in ('records', 'recstore', 'speedtag', 'boardmark', 'editions', 'userflow'))
+    'nexclash/%s.py' % m for m in ('records', 'recstore', 'alpha', 'speedtag', 'boardmark', 'editions', 'userflow'))
 GENERATED = VIEWS + ('docs/techniques/index.json',)                                # all a group's own commit may write
 GAME_LINE = re.compile(r'(?m)^Game: ([a-z0-9_]+)$')
 SHARED_TREES = ('tools/', '.github/', '.claude/')
