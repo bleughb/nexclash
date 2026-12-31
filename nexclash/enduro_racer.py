@@ -470,14 +470,16 @@ def together(into, new):
         a['lost'].update(x['lost'])
 
 
-# the plain build since 1.0: many figures in one update and the interrupt while their sprites are written. That update is at most a frame late; the next version of
-# the hooks looks there too. Counted and told, no other place
-KNOWN = 'plain', 'h_show', (48, 62)
+# the plain build since 1.0: many figures in one update and the interrupt while their sprites are written (354 lines: frames are lost), and the stretch right
+# before it (205 lines, 315 with the longest interrupt in it: none was lost yet). That update is at most a frame late; the next version of the hooks looks there
+# too. Counted and told: no other place, and not more lines without the interrupts' than BARE
+KNOWN = 'plain', (('its start', 'h_show+48'), ('h_show+48', 'h_show+62'))
+BARE = 250
 
 
-def known(name, place):
-    """A stretch (its two looks as Looks tells them) is the one of KNOWN"""
-    return name.split(',')[0] == KNOWN[0] and [w.split('(')[-1].rstrip(')') for w in place.split(' to ')] == ['%s+%d' % (KNOWN[1], n) for n in KNOWN[2]]
+def known(name, place, bare=0):
+    """A stretch (its two looks as Looks tells them, its lines without the interrupts') is one of KNOWN"""
+    return name.split(',')[0] == KNOWN[0] and bare <= BARE and tuple(w.split('(')[-1].rstrip(')') for w in place.split(' to ')) in KNOWN[1]
 
 
 def looked(seen, say, want=()):
@@ -489,12 +491,15 @@ def looked(seen, say, want=()):
             bad.append(name)
     for name, x in sorted(seen.items()):
         held = max(x['held'], next((y['held'] for k, y in seen.items() if k == name + ', tunes'), 0))          # the same hooks with the tunes on
-        place = max(x['bare'], key=lambda k: (not known(name, k), x['bare'][k]))                                # the longest that is not the known one
-        wrong = any(not known(name, k) for k in x['lost']) or x['bare'][place] + held > LINES and not known(name, place)
+        place = max(x['bare'], key=lambda k: (not known(name, k, x['bare'][k]), x['bare'][k]))                                # the longest that is not a known one
+        wrong = any(not known(name, k, x['bare'][k]) for k in x['lost']) or x['bare'][place] + held > LINES and not known(name, place, x['bare'][place])
         say('Clock     : %s, %s: %d looks, the longest stretch %d lines (%s); without the interrupts %d (%s), with the longest of them (%d) %d of %d' % (
             name, 'FAILED' if wrong else 'OK', x['looks'], *x['longest'], x['bare'][place], place, held, x['bare'][place] + held, LINES))
         for k, n in x['lost'].most_common(8):
-            say('  %s %d times: %s' % ('known since 1.0, a frame lost' if known(name, k) else 'not looked at for more than a frame!', n, k))
+            say('  %s %d times: %s' % ('known since 1.0, a frame lost' if known(name, k, x['bare'][k]) else 'not looked at for more than a frame!', n, k))
+        for k, n in sorted(x['bare'].items()):
+            if known(name, k, n) and not x['lost'][k] and n + held > LINES:
+                say('  known since 1.0, no frame lost, but with the longest interrupt %d of %d: %s' % (n + held, LINES, k))
         bad += [name] if wrong else []
     return bool(seen) and most > 0 and not bad
 

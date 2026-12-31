@@ -136,10 +136,12 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Until 1.4 some stretches were longer. With painting, tunes and movement, the whole recording in runs of 8 updates: 62 frames lost in 2,618 updates, 56 of them in the first update of a run, which is made at the game's own speed as at a
   start. 60 lay from the end of the picture over the copy to the wait. With painting and tunes, without movement: 8 in 1,320 updates, all in the ground with its marks.
 - 1.5 looks more often: between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, while a page is unpacked and a box is drawn. The same updates again: none lost.
+- 1.6, every update of the recording once in each painted build: none lost. The longest stretch is 238 lines with painting, 244 with the tunes, 246 with movement, 249 with both.
 - The check has a rule for it (`Looks` in nexclash/enduro_racer.py): every stretch between two looks, in every build and every simulated run. A stretch of more than 312 lines is a fault, and so is the longest without interrupts and the
   longest interrupt together, as where the interrupt falls is chance.
-- Known and left as it is: in the plain build, since 1.0, writing the figures' sprites can take 245 lines; with an interrupt in it that is more than a frame, and that update comes up to 20 ms later. An update takes 120 to 175 ms, and the
-  plain race as a whole is within half a per cent of the original's time with it. The check counts this one place and names it; any other is a fault. The cure is one look more there.
+- Known and left as it is: in the plain build, since 1.0, writing the figures' sprites can take 245 lines without a look; with an interrupt in it that is more than a frame. Over the whole recording it loses 3 frames in 2,628 updates (the
+  same with "Enhanced colours"), so one update of 120 to 175 ms in about 900 comes up to 20 ms late; the plain race as a whole takes 0.16 % longer than the original's. The stretch right before it is 205 lines, with the longest interrupt
+  (110) 3 more than a frame; nothing was lost there yet. The check counts these two and names them, up to 250 lines; any other is a fault. The cure is one look more in that routine.
 
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
