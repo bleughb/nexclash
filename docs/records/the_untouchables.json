@@ -168,7 +168,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/designsim.py": "aa6ef96789a6e9ff",
-   "nexclash/detectors.py": "a9529a5ff2c05fbf",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -201,7 +201,7 @@
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "407453a970a9e3fb",
-   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
    "nexclash/sk.py": "e717eb0012dc21fb",
    "nexclash/spritecheck.py": "9f46dabafc2edfb3",
    "nexclash/sprites.py": "899f635303b25706",
@@ -223,13 +223,7 @@
   },
   "date": "2026-12-31",
   "accepted": "the_untouchables",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the buffer under each draw: the build writes none of the figure",
-   "checked": 67381,
-   "figure": 0,
-   "original": 67381
-  }
+  "via": "registered"
  },
  "verified": {
   "deps": {
