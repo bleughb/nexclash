@@ -626,7 +626,7 @@ init:   ld b,4
         inc hl
         push hl
         ex de,hl
-        ld de,0x6000            ; not-address: slot 3
+        ld de,0x6000            ; not-address: the window of slot 3
         call f.dzx0
         pop hl
         pop af

@@ -335,7 +335,7 @@ def reader_page(hooks, path=None):
     """The reader's page (asm: _pack), with the start-up's way in at its end"""
     from . import nxb
     syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
-    page = nxb.reader_page(bytes.fromhex(hooks['pack']), syms, 0xE000, (GAME_ID, FITS, CODEC), path)         # not-address: slot 7
+    page = nxb.reader_page(bytes.fromhex(hooks['pack']), syms, 0xE000, (GAME_ID, FITS, CODEC), path)         # not-address: the start of slot 7
     way = bytes.fromhex(hooks['way'])
     page[PAGE - len(way):] = way
     return page

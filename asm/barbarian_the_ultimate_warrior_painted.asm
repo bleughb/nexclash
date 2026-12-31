@@ -128,7 +128,7 @@ HEADY   EQU 11                  ; not-address: its first line on the screen
 MAXLIST EQU 200                 ; not-address: characters of a page
 
         ORG 0xA000              ; not-address: assembled here, for slot 0
-        DISP 0x0000             ; not-address: slot 0
+        DISP 0x0000             ; not-address: the window of slot 0
 paint:
 P_CACHE: ds 256                 ; what stands in the top eight cell rows
 P_LIST: ds 3 * MAXLIST          ; the text of a page that is not seen yet: character, cell row, column
@@ -445,7 +445,7 @@ cell:   ld a,d
         jp home
 ; 64 bytes from DE of page A to P_CELL
 fetch:  nextreg HW_NR_MMU0 + 2,a
-        ld hl,0x4000            ; not-address: slot 2
+        ld hl,0x4000            ; not-address: the window of slot 2
         add hl,de
         ld de,P_CELL
         ld bc,64
@@ -495,7 +495,7 @@ fade:   nextreg HW_NR_MMU0 + 2,PARTS
         ld d,a
         ld e,2 * NFADE
         mul d,e
-        ld hl,0x4000 + G_FADE   ; not-address: slot 2
+        ld hl,0x4000 + G_FADE   ; not-address: the window of slot 2
         add hl,de
         nextreg 0x43,0x10       ; Layer 2's first palette
         nextreg 0x40,NCOMMON
@@ -542,12 +542,12 @@ p_serpent: ld c,1
 .k:     ld a,iyl
         cp low SITE_LOCAL_ACTOR_RECORDS
         ld hl,P_HEADS
-        ld de,0x4000 + G_LEFT   ; not-address: slot 2
+        ld de,0x4000 + G_LEFT   ; not-address: the window of slot 2
         ld b,PARTS
         ld a,0
         jr z,.s
         inc hl
-        ld de,0x4000 + G_RIGHT  ; not-address: slot 2
+        ld de,0x4000 + G_RIGHT  ; not-address: the window of slot 2
         inc b
         ld a,256 - HEADW
 .s:     ld (.x + 1),a

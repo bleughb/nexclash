@@ -16,7 +16,7 @@ NCOL    EQU 219                 ; not-address: colours: 206 of the pictures, 13 
 O_LENS  EQU 2 * NCOL            ; not-address: kind 1, number 0, the opening picture: behind the colours six lengths, six streams
 KEYCOL  EQU 0xE3                ; not-address: the colour that is see-through
 
-        ORG 0xE000              ; not-address: slot 7
+        ORG 0xE000              ; not-address: the window of slot 7
 page:
 NXB_MAXE  EQU 8
 NXB_BUF   EQU PACKBUF
@@ -39,7 +39,7 @@ nxb_job:
         nextreg 0x55,NXB_BUF
         nextreg 0x43,0x10       ; Layer 2's first palette
         nextreg 0x40,0
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the window of slot 5
         ld b,NCOL
 .p:     ld a,(hl)
         inc hl
@@ -122,7 +122,7 @@ streams: ld a,c
         ld (.page + 1),a
         nextreg 0x55,NXB_BUF
         push bc
-        ld hl,0xA000            ; not-address: slot 5
+        ld hl,0xA000            ; not-address: the window of slot 5
         add hl,de
         push de
         ld de,j_lens
@@ -177,7 +177,7 @@ streams: ld a,c
         and 0x1F
         or 0xA0
         ld h,a
-        ld de,0x8000            ; not-address: slot 4
+        ld de,0x8000            ; not-address: the window of slot 4
         call dzx0
         ld a,d                  ; a page, no more and no less
         xor 0xA0                ; not-address: the end of slot 4
@@ -200,7 +200,7 @@ streams: ld a,c
         INCLUDE "lib/dzx0.inc"
 page_end:
         ASSERT page_end <= 0xFF80       ; not-address: the reader's stack, 112 bytes
-        SAVEBIN "bar_pack.bin",0xE000,page_end-0xE000   ; not-address: slot 7
+        SAVEBIN "bar_pack.bin",0xE000,page_end-0xE000   ; not-address: the window of slot 7
         ORG PACKRUN
 way:    jp nxb_run
         SAVEBIN "bar_way.bin",way,3

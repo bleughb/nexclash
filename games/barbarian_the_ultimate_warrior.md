@@ -26,7 +26,7 @@ The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$
 
 **Sprites and picture change** in the copier's hook, at the top of the frame: the list, the patterns (two sets a figure, one on show), then the scenery's lines. In a change of the scenery the figures' window begins below the line that has just changed.
 
-**The way of the pack**: the start-up reads all six entries once, checks each and unpacks it, shows the opening picture meanwhile and closes the file; nothing is read in play. One damaged entry, and there is no painting at all: the game goes on as with Enhanced colours.
+**The way of the pack**: the start-up reads all six entries once, checks each and unpacks it and closes the file; nothing is read in play. Until the painted opening is up (62 frames) the game's own stays on show, with the border black from the first moment (the tape's is white; the game's first instructions make it black): looked at frame by frame, no empty picture. One damaged entry, and there is no painting at all: the game goes on as with Enhanced colours.
 
 **R** is read once, 0x8BD9, as a random number: the hooks do not keep it, it stays random.
 
@@ -34,7 +34,7 @@ The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$
 
 **The ST's tunes.** Tune 1 (3:35, goes round) in every fight, not begun again between them; tune 3 (0:48) on the menu's pages and at the end. The Spectrum has one beeper tune, on the first menu page and at the end picture, which is silent with the line on; its effects stay, on the MIC bit, a quarter as loud as on the EAR bit. A third, very short tune (the file's second) is not used. Tune 3 ends on the ST; that it begins again is our choice, because the Spectrum's does. The game has its interrupts off nearly all the time, so the steps are counted by a CTC timer, 100 a second, and the player is called from the waits: the pace's, the HALT, the delay, the keys, the effects.
 
-**Pace**: `HLIB_V_PACE`; each hook owes the original's own time, the copier's hook waits it out. A game whose menu line for the music is on has the same pace: the player's time is a debt like any other.
+**Pace**: `HLIB_V_PACE`; each hook owes the original's own time, the copier's hook waits it out. The player's time is a debt like any other. A turn of the main loop ends in a HALT: a picture a few hundred T late comes a whole frame late, one a few hundred T early costs nothing. So the wait before the copier is shortened by what comes after it, `YPART` with the painted scenery and `ZPART` with the tunes. Before that 18 of 317 turns came a frame late with every line on (worst second 0.914 of the original's). Now, over 3,000 frames of the demo (652 turns, the package's own builds beside the original with R held): fix, fix and music, figures, painted: none late, worst second 0.999 to 1.000; every line on: one late, worst second 0.969; the whole run 1.001 to 1.004.
 
 **Cheats**, found in the code; each tried beside the original (`Infinite energy`: 2,600 frames under blows at 12, without it 0; `No beheading`: forced blows to the neck, a head lost without it, energy with it).
 | Cheat | Bytes |
@@ -45,7 +45,7 @@ The paintings and the tunes are not in the repository: `$NEXCLASH_PAINTINGS`, `$
 | Harder: best opponents | 8BDE 3AFCB9>3E0700: every opponent answers as the eighth |
 | Harder: hits cost double (both) | 9945 0F>0E |
 
-**The check** (`nexclash/barbarian_check.py`, `_music_check.py`, `_scenes.py`; `auto` runs all of it): the original plays the recording; at every place of a hook its own code and the build's run from the same state. Compared: memory, every register (or shown to be written before it is read), the slots, the speed found and given back, the time; behind every change of the picture all 49,152 dots of the Next's picture against one laid from the paintings by the original's own steps, which knows none of the build's numbers; every step of the tunes on the second AY and when it comes. Then scenes no recording has, with some of the game's variables set: every menu page, pause, way out; every move of both fighters at every place; heads off and bodies dragged away; the last fight lost and won, the princess, the end; the pack missing, of the wrong length, with one byte wrong in its head, its index, each picture; the hooks entered at 7, 14 and 28 MHz. 41 planted faults, each found.
+**The check** (`nexclash/barbarian_check.py`, `_music_check.py`, `_scenes.py`; `auto` runs all of it): the original plays the recording; at every place of a hook its own code and the build's run from the same state. Compared: memory, every register (or shown to be written before it is read), the slots, the speed found and given back, the time; behind every change of the picture all 49,152 dots of the Next's picture against one laid from the paintings by the original's own steps, which knows none of the build's numbers; every step of the tunes on the second AY and when it comes. Then scenes no recording has, with some of the game's variables set: every menu page, pause, way out; every move of both fighters at every place; heads off and bodies dragged away; the last fight lost and won, the princess, the end; the pack missing, of the wrong length, with one byte wrong in its head, its index, each picture; the hooks entered at 7, 14 and 28 MHz. 41 planted faults, each found. The flat shadow on the floor (lines 171 to 175) is left out of the paintings on purpose and counted apart; elsewhere at most 60 dots of the original's figure may lie beside its painting (most measured: 22).
 
 ## Snapshot and start (0b)
 48K snapshot, PC 0x84BB in RAM (game, not a loader). IM 2, DI, I 0xBF, vector 0xBFFF -> 0xF0F0 -> handler 0x95D9. SP 0xFFFA, border 0. Plain game.nex: FAILED, SP in the paged top 16K, no automatic place for the tail; needs --tail ADDR (or the tail-restore card). The printer buffer 0x5B00-0x5BFF is read by the game (253 bytes), so it is not free.
@@ -90,6 +90,7 @@ Attach: preview.png, game.nex (plain, hardware test; the plain build failed, so 
 - [local: this engine's first build gave the copier's time away] demonstrated (1.0): a fix that runs the game's own copier at 28 MHz and does not wait makes the game a fifth too fast. A comparison of memory and dots alone passes; the time of every hook has to be compared too, by the second of play.
 - [local: the ROM as data, only in some moments of this game] demonstrated (1.0): a table read past its end (the picture of a body dragged out) takes its address from the ROM, so the opponent's answer hangs on Sinclair's bytes. Found by listing every data read below 0x4000 over the whole recording, with the reading instruction.
 - [local: a check that runs the game's own code between hooks] demonstrated (1.0): a site left out of the build was not seen, because where there is no hook the original's writes count as the build's own. The check now says which places a line has to have, and where a figure's dots have to be.
+- [local: a loop that ends in HALT] demonstrated (1.0): waits that are right to a few hundred T on average still lose a whole frame whenever the sum is late. The comparison hook by hook passes; count the turns of the main loop that take a frame more than the original's, over a run of the finished package.
 - [local: what only forced scenes showed] demonstrated (1.0): four pictures of a body dragged to the right had no painting, and the tune stood still for a second under the rising sound at the sorcerer's end. 28,340 frames of recording have neither.
 
 ## Friction
@@ -133,6 +134,7 @@ Attach: preview.png, game.nex (plain, hardware test; the plain build failed, so 
 - Verify plan: at every plotter call compare registers (H mapped back) and memory (buffer excluded, 0xB995-0xB997 excluded as dead temp, scratch planes compared with a pure-Python model of the three plot modes); the sprite layer at each commit against the model of the original frame (original buffer minus ink = ULA; sprites = ink); negative controls: no map-back of H, no plane 1 clear, sprite colour wrong.
 
 ## Not covered
+With the plain clash fix a tile has one colour, and the opponent's head and weapon are drawn as an object: the upper half is white, the legs magenta. As in the first build; Enhanced colours is the answer to it.
 The "2 Players" tape. On a real Next: everything (see the checklist). The pictures 39 and 42 and the move 0x15 for the opponent, which no code of the game asks for.
 
 ## Hardware checklist (1.0, not yet played)

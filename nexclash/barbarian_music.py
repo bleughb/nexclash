@@ -24,7 +24,7 @@ FIGHT, MENU = 1, 2                                      # the player's numbers
 # the player's number: (the archive's, its steps, does the ST go round there)
 # The archive's third plays once, for 48 seconds; here it goes round, as the Spectrum's own tune does in its place. Its last beat is 33 steps before that, as
 # its other beats are. The archive's second, seven seconds, is not used: nothing says where the ST plays it
-TUNES = {FIGHT: (1, 21488, True), MENU: (3, 4785, False)}
+TUNES = {FIGHT: (1, 21488, True), MENU: (3, 4785, False)}        # not-address: 21488 and 4785 are lengths in steps
 MORE = 3000                                             # steps traced behind that: what goes round is there again
 
 

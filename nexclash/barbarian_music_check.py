@@ -290,7 +290,7 @@ class Player:
         """-> the blocks that have reached the second chip"""
         R, m, nx = self.two.b.registers, self.two.b.memory, self.nx
         nx.blocks, stop = [], 0xBE00                # not-address: no code of the hooks
-        R[SP], R[PC], R[IFF] = 0xBDFE, self.y[name], 0      # not-address: a stack
+        R[SP], R[PC], R[IFF] = 0xBDFE, self.y[name], 0      # not-address: a stack of the check's own
         m[0xBDFE], m[0xBDFF] = stop & 255, stop >> 8        # not-address: the same
         if a is not None:
             R[A] = a
