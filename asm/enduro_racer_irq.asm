@@ -14,9 +14,15 @@ h_isr_in:
         ld (HLIB_V_PACE + 4),hl
         jr .go
 .busy:
+    IFDEF MOVE                                  ; the clock stands since h_irq: the step ahead counts eight times, and neither a player of tunes nor the way
+        call owe_held                           ; into and out of this routine is any of it
+        call hlib_pace_hold
+        ld bc,0x243B
+    ELSE
         ld bc,0x243B
         in a,(c)
         ld (i_sel),a
+    ENDIF
         ld a,7
         out (c),a
         inc b
@@ -25,7 +31,13 @@ h_isr_in:
         ld (i_speed),a
         ld a,(v_speed)
         nextreg 0x07,a
+    IFNDEF MOVE
         call hlib_pace_hold
+    ELSE                                        ; that way is waited less
+        ld hl,(HLIB_V_PACE + 4)
+        add hl,BUSY_COST
+        ld (HLIB_V_PACE + 4),hl
+    ENDIF
 .go:    ld a,(v_busy)
         ld (i_busy),a
         ld hl,(SITE_LOCAL_VAR_IRQ_STACK)        ; the instruction this stands in for
@@ -39,10 +51,15 @@ h_isr_out:
         ld a,(i_busy)
         or a
         jr z,.go
+    IFNDEF MOVE
         call hlib_pace_resume
+    ENDIF
         ld a,(i_speed)
         nextreg 0x07,a
-        ld bc,0x243B
+    IFDEF MOVE
+        call hlib_pace_resume
+    ENDIF
+.sel:   ld bc,0x243B
         ld a,(i_sel)
         out (c),a
     IFDEF IRQ_OWN_STACK

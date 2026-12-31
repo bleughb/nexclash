@@ -495,6 +495,9 @@ class Picture(object):
         self.t, self.own, self.view, self.far, self.early = t, own, view, far, early    # early: made before the step was done again with other keys
 
 
+OVER = 5                                # ms: the build may look at the clock so long after the steering's moment and not see that it is over
+
+
 class Pair(object):
     """The game and the build with the line on from the same state, update by update. keys: a function of the
     update and the time in it (T of 3.5 MHz) -> the keys that are down, (half row, bit)."""
@@ -510,6 +513,7 @@ class Pair(object):
         self.p, self.n = tpl.next(memory, r, line)
         self.p.registers[26] = 1
         self.second, self.seconds = [], []      # when the steering was read, in the build and in the original
+        self.looks, self.waited = [], None
         down = lambda t: self.keys(self.updates, t - self.base - self.began[1])
         if pad:                                 # the same on the pad, which only the build has
             self.n.pad = lambda t: sum(PAD[b] for b in PAD if KEYS[b] in down(t))
@@ -526,7 +530,8 @@ class Pair(object):
         for k, (at, d) in enumerate(READINGS):
             self.at[at + 3] = lambda k=k, p=self.p: self.saw.__setitem__(k, p.registers[4])
         self.at[self.y['copy']] = self.steered
-        self.at[self.y['polled']] = lambda: self.second.append(self.t_p() - self.began[1])
+        self.at[self.y['poll']] = self.looked
+        self.at[self.y['polled']] = self.read
         self.left, self.legs, swap = False, False, self.o.opcodes[8]
 
         def swapped(r=self.o.registers):        # the original's EX AF,AF', whose it was last: behind the player's legs, and none were drawn
@@ -545,6 +550,16 @@ class Pair(object):
         return self.n.now() - self.base
 
     # the keys. By the clock both read them at about the same time, not at the same; so the original gets at each of its readings what the build has read
+    over = 0
+
+    def looked(self):
+        if self.p.memory[self.y['v_ev']] & 1:
+            self.looks.append(self.t_p() - self.began[1])
+
+    def read(self):
+        self.second.append(self.t_p() - self.began[1])
+        self.waited = self.looks[-2] if len(self.looks) > 1 else None       # the last look at the clock that said "not yet"
+
     def lines(self):
         """The build's own clock: the lines it has seen go by, with those of the interrupts"""
         m, at = self.p.memory, self.y['v_pace']
@@ -662,6 +677,7 @@ class Pair(object):
         """One update of both, compared"""
         c, n, p, o, y = self.c, self.n, self.p, self.o, self.y
         self.began, self.second, self.seconds, self.clock = (self.t_o(), self.t_p()), [], [], self.lines()
+        self.looks, self.waited = [], None
         self.ear.reads.clear()
         self.saw.clear()
         if not self.follow:
@@ -712,6 +728,10 @@ class Pair(object):
             c['the steering read, ms beside the original: %d to %d' % (by // 5 * 5, by // 5 * 5 + 5)] += 1
             if abs(by) > 15:
                 c['the steering read at the wrong moment!'] += 1
+            if self.waited is not None:         # between two looks at the clock it can pass; a look behind it has to see it
+                self.over = (self.waited - self.seconds[0] + min(0, self.began[1] - self.began[0])) / 3500.0
+                if self.over > OVER:
+                    c['the steering\'s moment is over and the build waits on!'] += 1
         self.updates += 1
         c['updates'] += 1
         self.same(plots)
@@ -933,7 +953,7 @@ def cases(states):
     rider = [S('local.riders.records') + 15 * k + 4 for k in range(6)]              # their distances
     out = [(first(lambda m, w: w[crash] and not m[crash], 3), 0, 0), (first(lambda m, w: any(9 <= w[r] - m[r] <= 16 and w[r] < 80 for r in rider)), 0, 0),
            (first(lambda m, w: m[S('local.var.lap.text')] > 1, 0), 0, 0), (min(1004, len(states) - 5), 0, 0),      # (that one: things of one place in the stage's list, ten apart)
-           (min(1227, len(states) - 5), 0, 0, 140),                         # (the panel changes in the middle of the step)
+           (min(1227, len(states) - 5), 0, 0, 220),                         # (the panel changes in the middle of the step)
            (first(lambda m, w: m[crash] and not w[crash]), 0, 0), (first(lambda m, w: m[noise] == 2 and w[noise] != 2), 0, 4), (first(lambda m, w: m[STAGE] != w[STAGE]), 0, 0),
            (first(lambda m, w: 4 < m[count] < 12), 0, 0), (len(states) - 4, 0, 0)]
     n = len(states)

@@ -13,7 +13,7 @@ Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.restore-speed
 - New feature: Enhanced colours: nearer trees and rocks cover the riders
 
 ## Next session
-Stage: built and verified against the recording; the patch packed. Inputs: enduro_racer.z80 (the state after the tape), enduro_racer.rzx (23,209 frames).
+Stage: 1.4 built (Painted scenery, Atari ST music, Enhanced movement) and checked against the recording; not yet played on a real Next. Inputs: enduro_racer.z80 (the state after the tape), enduro_racer.rzx (23,209 frames).
 Start with: the hardware checklist below, on a real Next. Ideas for later rounds are under "Approved defaults".
 
 ## Snapshot and start (0b)
@@ -80,6 +80,8 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   4. 1 row: no right kerb where the edge is left of the middle of the screen, in a row of a run.
   Stage 5 has no edges in the original: the sand and the sea are painted by the road's list.
 - Pace in OverSpec against the original, in each stage from the same moments: 1.000, 1.002, 1.000, 1.001, 0.995; the finish scene 0.980.
+- 1.4: a pack that cannot be read is tried once more. After that "PAINTED SCENERY NOT LOADED" comes on the title with a number: 0 no pack, 1 nothing in it usable, also not the second time, 3 the pages could be read and the
+  race's pictures not.
 
 ## Atari ST music (asm/enduro_racer_music.asm, nexclash/enduro_racer_music.py, ymtune.py and _music_check.py)
 - The three tunes of the Atari ST version (David Whittaker) on the Next's second AY, a line of its own that goes with every other one. NEXCLASH_MUSIC names the folder with the kept trace of
@@ -88,7 +90,10 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Each tune once round: 1,680, 8,533 and 2,560 frames; 9,751 bytes packed (seven streams, a small LZ, rings of 2K) in pages 22 and 23, the rings in 30 and 31. No samples and no envelopes in them.
 - The clock is the game's interrupt, which it never turns off. The player says which tune by the game's memory alone: the return address at the foot of its stack and its table of the
   picture's rows; in a hook, where the game's pages may be away, it goes on with what it had.
-- The first AY and the beeper stay the game's: the engine and the crashes are heard, the game's own two tunes ("AY sound") play with their channels at volume 0.
+- 1.4: the tune is in front (the owner could hardly hear it in 1.3 for the engine). The second AY is made mono, so both voices of the race come from both sides: RMS 2033, before 1062 left and 877 right.
+  The engine steps back: the beeper has one level only, so its loop runs on with its time and without its sound, and its note, the one the game has for a 128K, is made on the third AY: 655, before 1797. The crashes
+  and the touches stay the beeper's. The third AY is not the way to a louder tune: two chips with the same registers can be in opposite phase and take each other away.
+- The game's own two tunes ("AY sound") play with their channels at volume 0.
 - In the pause, and with G or H down, the second AY is silent and the tune stands: the menu in play knows only the first. A key of these that the player has chosen as a control does not stop it.
 - A frame takes 1,200 T of 3.5 MHz, 1.7 % of the time; a hook takes it out of its waiting, else it goes to the debt. The race with it: plain +0.45 %, painted +1.6 % (without it +0.15 % and +1.2 %).
 - With the line off the build has two empty banks (11 and 15) and is else the same bytes.
@@ -107,7 +112,9 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Sizes: with 2 MB each thing has one series of sizes about 7 % apart, made when the patch starts from the pack's largest pictures (13 series, 271 pictures, pages 96 to 150); with 1 MB the pack's own sizes, 10 to 20 %
   apart, so things grow in larger steps there. If one of the series cannot be read the line works with the pack's own.
 - The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
-- The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times.
+- The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times. The way in and out of every interrupt in a hook
+  (560 T, measured) is waited less.
+- A rider is the same one from the picture before if they are 16 nearer to 8 farther than expected: with 17 a rider passed at 9 or 10 an update had no pictures in between (25 updates of the recording).
 - The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
   and the four places with it, go on alike). The build leaves the value of the update before. The check allows this one difference there only, registers A' and F' only, and counts it.
 

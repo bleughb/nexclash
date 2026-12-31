@@ -63,6 +63,7 @@ ROAD_COST  EQU 20
 SHOW_COST  EQU 43
 GLYPH_COST EQU 14
 ISR_COST   EQU 29
+BUSY_COST  EQU 9                                ; and in a hook: what the way into and out of the interrupt takes (measured)
 PAGE_COST  EQU 14
 STEP_T     EQU (146640 + 26954) / 14 - 80       ; a step of the slide in the original, sixteenths of a line: T, and what the screen's memory makes it wait;
                                                 ; less what the interrupts take longer here
@@ -1672,11 +1673,17 @@ later:  ld a,(v_pn)
         ret
 ; timed: a change of the picture, in the interrupt, wherever that comes. With the panel's digits it takes up to 2 ms: out of the step's time, which
 ; counts eight times, and into what is waited less
-timed:  ld bc,0x243B
-        in a,(c)
-        push af
-        call hlib_pace_hold
+timed:  call held
         call flip
+        call owe_held
+        jp isr_out.sel
+; held: the clock stands from here on; the register chosen at port 0x243B is kept in i_sel. AF, BC, HL lost
+held:   ld bc,0x243B
+        in a,(c)
+        ld (i_sel),a
+        jp hlib_pace_hold
+; owe_held: the clock goes on, and the time it stood for goes to the debt. AF, BC, DE, HL lost
+owe_held:
         ld hl,(HLIB_V_PACE + 14)
         push hl
         call hlib_pace_resume
@@ -1684,13 +1691,15 @@ timed:  ld bc,0x243B
         ld hl,(HLIB_V_PACE + 14)
         or a
         sbc hl,de
+        push hl
+        ld de,(v_held)                          ; (and is none of what an interrupt of the original's takes)
+        add hl,de
+        ld (v_held),hl
+        pop hl
         call x16
         ld de,(HLIB_V_PACE + 4)
         add hl,de
         ld (HLIB_V_PACE + 4),hl
-        pop af
-        ld bc,0x243B
-        out (c),a
         ret
 digits: ld hl,0x0754                            ; not-address: registers 7 and 0x54
         call .rd
@@ -2555,6 +2564,9 @@ h_irq:  ld (i_sp),sp                            ; JP h_irq stands for LD HL,(the
 .in:    ld a,(v_fast)                           ; the engine's sound goes by the step the player sees
         or a
         call z,shadows
+        ld a,(v_busy)
+        or a
+        call nz,held
     ELSE
         ld a,(v_flip)
         or a
