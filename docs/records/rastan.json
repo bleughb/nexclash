@@ -160,15 +160,15 @@
   },
   "sprites": {
    "file": "rastan_sprites.nex",
-   "md5": "783793f3f239417839ae698a6d8d6f28"
+   "md5": "6a9639a5d4a5ea589c61ea744581838e"
   },
   "colours_original": {
    "file": "rastan_original_colours.nex",
-   "md5": "caff25d80bdb36638aa670872aa81082"
+   "md5": "17f91d992b09e856b8687ae92efbffef"
   },
   "painted_scenery": {
    "file": "rastan_painted_scenery.nex",
-   "md5": "4f7c781f424cb8efa6bebaf3f71adec4"
+   "md5": "8c731419321ec99c74df1881054364ce"
   }
  },
  "repro": [],

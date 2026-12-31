@@ -129,11 +129,11 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - Pace on the simulator: +1.15 % over runs of updates, where +1.3 % is the original's wait for memory the simulator leaves out.
 - Painted scenery, in the check of this repository, with made-up pictures (the paintings are never here): the build's own reader reads the pack from a simulated card into a 1 MB and a 2 MB Next; the view, the figures, the panel, GAME OVER, the pages
   outside play with their texts, the menu's lit line and every step of the fades, by the game's own code from page to page, against a picture worked out apart from the hooks from the original's memory; a page is not on show before it is whole; memory, registers, pages and speed as the original's; no change while the beam is in the view; no page written that is not the hooks'. Packs that are
-  missing, for another build, without the part, the panel, the pages or the finer set, with a part or one page damaged, with a page too long for the reader; the end that cannot be read a second time; the line off with a pack there: what is not there is as in the build without the line. 37 of 37 planted faults caught.
+  missing, for another build, without the part, the panel, the pages or the finer set, with a part or one page damaged, with a page too long for the reader; the end that cannot be read a second time; the line off with a pack there: what is not there is as in the build without the line. 40 of 40 planted faults caught.
 - OverSpec, the patch from the Next's Browser: title, all twelve parts one after another without a tape prompt, GAME OVER in part C and the way back to part A, the four cheats, the colours on and off, G+H in play, keyboard and pad.
 
 ## Hardware checklist
-Played by the owner on a real Next (KS3) on 2026-12-30, version 1.4: good. The points below were not reported one by one.
+Played by the owner on a real Next (KS3) on 2026-12-30, versions 1.4 and 1.5: good. The points below were not reported one by one.
 Build: the patch from the NexClash menu.
 1. Everything untouched in the menu: the plain original, black figures, the title's hero grey. With Enhanced colours on: the hero, enemies and weapons in their colours, no flicker and no figure left behind while the view scrolls.
 2. The pace, the clicks and the tune as in the original.
