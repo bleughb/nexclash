@@ -2930,8 +2930,8 @@
    "game": "Chuckie Egg",
    "doc": "chuckie_egg.md",
    "nex": {
-    "plain": "daa588edf9cd3a913689da0439f32081",
-    "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
+    "plain": "23cb2675e67a902bba931df04f941147",
+    "sprites": "4aa68544cfb391b03162656effe2367e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2940,7 +2940,7 @@
     "text": "runs at 0.9906 of the original's speed",
     "pace": 0.9906,
     "worst": 0.9905,
-    "date": "2026-12-25"
+    "date": "2026-12-31"
    },
    "variants": [
     {
@@ -2950,8 +2950,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "daa588edf9cd3a913689da0439f32081",
-      "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
+      "plain": "23cb2675e67a902bba931df04f941147",
+      "sprites": "4aa68544cfb391b03162656effe2367e"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -2959,7 +2959,7 @@
       "text": "runs at 0.9906 of the original's speed",
       "pace": 0.9906,
       "worst": 0.9905,
-      "date": "2026-12-25"
+      "date": "2026-12-31"
      }
     }
    ]
@@ -10134,17 +10134,14 @@
    "doc": "pac_mania.md",
    "nex": {
     "plain": "bc15fe9dcd3a22845f7dc4452728a257",
-    "sprites": "e4be5991e042acae5b23b88faf3d1ede",
-    "enhanced": "e6f3e7cfcfce3104cb4c1e867a2b77f2"
+    "sprites": "a5478ba00757cc75eec305d2ba327e8e",
+    "enhanced": "44b8990d85937109eb5b1991324d1bfd"
    },
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0049,
-    "worst": 0.995,
-    "date": "2026-12-26"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -10155,16 +10152,13 @@
      "proof": "differential",
      "nex": {
       "plain": "bc15fe9dcd3a22845f7dc4452728a257",
-      "sprites": "e4be5991e042acae5b23b88faf3d1ede",
-      "enhanced": "e6f3e7cfcfce3104cb4c1e867a2b77f2"
+      "sprites": "a5478ba00757cc75eec305d2ba327e8e",
+      "enhanced": "44b8990d85937109eb5b1991324d1bfd"
      },
      "grade": "machine-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0049,
-      "worst": 0.995,
-      "date": "2026-12-26"
+      "text": "speed not measured"
      }
     }
    ]
