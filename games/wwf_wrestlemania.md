@@ -3,7 +3,7 @@
 Techniques: patch.clean-scenery (the part drawer is replaced: the ring is drawn without wrestlers), patch.display-atomic-switch (sprites change at the game's own flip)
 
 ## Next session
-Stage: B2 passed 2026-12-30 (beta). Next: a test on a board; B3 is optional.
+Stage: B2 passed, beta 1.0. Next: a test on a board. 
 Inputs: the tape (turbo release) and the state it leaves when it has loaded; five recordings of a person's play, one a match, cut from one game.
 Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; checks nexclash/wwf_wrestlemania_check.py.
 
@@ -145,6 +145,7 @@ Engine: nexclash/wwf_wrestlemania.py; hooks asm/wwf_wrestlemania_hooks.asm; chec
 - 2026-12-30 engine, checks, delivery from the tape, sheet of five opponents looked at; both emulators looked at.
 - 2026-12-30 main merged, builds unchanged; pictures named for the look check; notes lines for the stages; emulator pictures close together.
 - 2026-12-30 the loads after a won match seen in the emulator (opponents 2 and 3); the reset of the mid-match test build traced to the recordings' loader.
+- 2026-12-31 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 
 ## Friction
 - reuse: [local: the model of the parts serves dots, order, colour and ownership checks] nothing to add
