@@ -35,6 +35,9 @@ LETTERS = 49                                # not-address: of the font, each col
 NCOL, NCOMMON = 219, 206                    # not-address: palette numbers: all; of the pictures (asm: NCOL, NCOMMON)
 KEYCOL = 0xE3                               # not-address: the colour Layer 2 shows as see-through
 SPAN = 72                                   # not-address: dots across: a picture and the same one turned round lie in one field of 9 cells
+CUT = {91: (1, -24), 92: (2, -24), 101: (20, 0), 102: (20, 0), 106: (33, 0), 107: (33, 0)}      # not-address: a picture that the game keeps cut off,
+#                                             for a fighter who comes in or is dragged out at the edge: the whole one and how far it is moved. The
+#                                             sprites' window cuts it at the same place
 ROW0 = 76                                   # not-address: the screen's line of the drawing's line 0
 
 
@@ -139,7 +142,7 @@ class Figures:
         d, self.tiles, self.syms = load(paint), Tiles(), syms
         self.d, self.sets = d, []
         frames = sorted({n for f in d['figures'].values() if f['who'] != 'cast' for n in f['frames']})
-        self.boxes = boxes(peek, frames)
+        self.boxes = boxes(peek, frames + list(CUT))
         figs, tab, self.lists, self.most = bytearray(), [0] * (3 * PICS), {}, 0
         base = syms['figs']
         for name, f in d['figures'].items():
@@ -159,6 +162,22 @@ class Figures:
             for n in f['frames']:
                 if tab[who * PICS + n]:
                     raise ValueError('picture %d of %s is painted twice' % (n, f['who']))
+                tab[who * PICS + n] = at
+        for n, (whole, dx) in CUT.items():
+            (x, y, w, h), (cx, cy, cw, ch) = self.boxes[whole, 0], self.boxes[n, 0]
+            if (x + w + dx, y + h) != (cx + cw, cy + ch) or cx < x + dx or cy < y:
+                raise ValueError('picture %d is no part of picture %d' % (n, whole))
+            for who in (0, 1):
+                at = tab[who * PICS + whole]
+                if not at or tab[who * PICS + n]:
+                    raise ValueError('picture %d: no painting of picture %d, or one of its own' % (n, whole))
+                if dx:                                      # the same tiles at another place
+                    e = bytearray(figs[at - base:at - base + 7 + 2 * figs[at - base]])      # not-address: a figure's record: seven bytes, its tiles
+                    e[3], e[5] = e[3] + dx & 255, e[5] - dx & 255
+                    if not (-128 <= x + dx + 32 and self.boxes[whole, 1][0] - dx + 32 < 128):
+                        raise ValueError('picture %d lies too far out' % n)
+                    at = base + len(figs)
+                    figs += e
                 tab[who * PICS + n] = at
         pieces, stay = bytearray(), []
         for h in d['heads']:

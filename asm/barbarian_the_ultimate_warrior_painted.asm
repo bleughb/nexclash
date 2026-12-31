@@ -96,21 +96,15 @@ y_text: YSITE p_text            ; JP from SITE_LOCAL_TEXT_PRINT
         push hl
         sub 0x30
         jp SITE_LOCAL_TEXT_PRINT + 3
-y_cells: YSITE p_cells          ; JP from SITE_LOCAL_CLEAR_CELLS
-        push hl
-        push bc
-        ld (hl),a
-        jp SITE_LOCAL_CLEAR_CELLS + 3
+y_cells: YSITE p_cells          ; the CALLs at SITE_LOCAL_CLEAR_CELLS and SITE_LOCAL_CLEAR_CELLS22
+        jp SITE_LOCAL_CLEAR_CELLS_TO
 y_in:   YSITE p_in              ; JP from SITE_LOCAL_FADE_IN
         push hl
         push bc
         push af
         jp SITE_LOCAL_FADE_IN + 3
-y_out:  YSITE p_out             ; JP from SITE_LOCAL_FADE_OUT
-        push hl
-        push bc
-        ld a,(hl)
-        jp SITE_LOCAL_FADE_OUT + 3
+y_out:  YSITE p_out             ; the CALL at SITE_LOCAL_FADE_OUT
+        jp SITE_LOCAL_FADE_OUT_TO
 y_windows: YSITE p_windows      ; JP from SITE_LOCAL_WINDOWS
         ld hl,0x482A            ; not-address: the site's own instruction, the first window on the screen
         jp SITE_LOCAL_WINDOWS + 3

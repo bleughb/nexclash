@@ -183,9 +183,10 @@ class Patch(_PagePatch):
             self.page = bytes(page)
             self.reader = bp.reader_page(self.prof['pack_hooks'], pack_path)
             self.paint = bytes.fromhex(g['paint']).ljust(8192, b'\0')
-            self.sites += [jump(n, 0xC3, y[e]) for n, e in (
-                ('local.text.print', 'y_text'), ('local.clear.cells', 'y_cells'), ('local.fade.in', 'y_in'), ('local.fade.out', 'y_out'),
-                ('local.windows', 'y_windows'), ('local.serpent.picture', 'y_serpent'))]
+            self.sites += [jump(n, op, y[e]) for n, op, e in (
+                ('local.text.print', 0xC3, 'y_text'), ('local.clear.cells', 0xCD, 'y_cells'), ('local.clear.cells22', 0xCD, 'y_cells'),
+                ('local.fade.in', 0xC3, 'y_in'), ('local.fade.out', 0xCD, 'y_out'), ('local.windows', 0xC3, 'y_windows'),
+                ('local.serpent.picture', 0xC3, 'y_serpent'))]
 
 
 def figure_syms(prof=None):
