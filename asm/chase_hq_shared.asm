@@ -66,6 +66,7 @@ S_PLACE EQU 0x8340      ; not-address: 5 stages x 64 things: the set of colours
 S_CARS  EQU 0x8480      ; not-address: 5 stages x 8 x (picture table in the game, thing)
 S_ROOF  EQU 0x8520      ; not-address: 30 x 2: the light on the roof
 S_FONT  EQU 0x855C      ; not-address: the letters' tiles
+S_INV   EQU 0x9900      ; not-address: 2^18 / (16 n + 512), the low bytes
 FADED   EQU 0x9400      ; not-address: PG_PAL at slot 4: the stage's colours as they are now
 ; ---- the game
 G_FRAC  EQU 0xA23F

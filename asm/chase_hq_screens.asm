@@ -713,5 +713,8 @@ p_inks: db 0xE3,0x57,0xE8,0xEB,0xD0,0x9B,0xF4,0xDB,  0xE3,0x77,0xF1,0xEF,0xF9,0x
         ds 16,0xE3                                                                                 ; the monitor
         ds 16,0xE3                                                                                 ; the end's picture
         db 0xE3,0x24,0x48,0x6D,0x8D,0xB1,0xD5,0xF9,  0xE3,0x25,0x49,0x92,0xB6,0xDB,0xDF,0xFF     ; the last words: the inks are how bright they are
+        DISP $ - 0x2000                         ; not-address: at slot 6
+        INCLUDE "chase_hq_forks.asm"
+        ENT
 scr_end:
         ASSERT scr_end <= 0xFFFF                ; not-address

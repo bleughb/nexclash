@@ -47,6 +47,7 @@
  "data": [
   "asm/chase_hq_banks.asm",
   "asm/chase_hq_cells.asm",
+  "asm/chase_hq_forks.asm",
   "asm/chase_hq_fx.asm",
   "asm/chase_hq_hook.asm",
   "asm/chase_hq_hooks.asm",

@@ -104,7 +104,12 @@ S_LEN   EQU w_at - s0_p
         W_ d_list
         W_ d_cars
         S_ d_none, 6 * 4 + 2
-        W_ d_base
+        W_ z_n                                  ; how far away a thing is: 48 * the row on flat ground it stands on, from the horizon,
+        W_ z_y                                  ; the row it does stand on, 8.8,
+        W_ z_x                                  ; the road's right edge there and where that would go, 16ths of a dot
+        B_ z_b                                  ; the row its size is for
+        W_ z_own                                ; the list of these, and before it how wide the thing is: 256ths of Z_N, 16ths of a dot
+        W_ d_road                               ; F_R or F_OR
         W_ d_drops                              ; sprites there was no room for, counted for the checks
         W_ d_worst                              ; the most sprites of a view
         B_ d_full
@@ -332,6 +337,8 @@ c_l     EQU 0x1FB0                              ; not-address: what goes from li
 c_r     EQU 0x1FB6                              ; not-address
 c_el    EQU 0x1FBC                              ; not-address
 c_er    EQU 0x1FC2                              ; not-address
+f_t     EQU 0x1FC8                              ; not-address: where its right edge would go from each row on, at the horizon
+f_ot    EQU 0x1C60                              ; not-address: and that of the other road
 p_stamp EQU 0x0680                              ; not-address: the 128 patterns: the view that used them last
 p_owner EQU 0x0700                              ; not-address: the tiles in them, a word each
 ; ---- four packets: what a view needs besides its Copper list

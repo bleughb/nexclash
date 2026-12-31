@@ -34,8 +34,6 @@ t_begin: ld a,(v_pack)
 .st:    ld a,(q_count)                          ; the views still to be seen, the one that is seen
         add a,2
         ld (d_safe),a
-        ld hl,w_base
-        ld (d_base),hl
         call order
         ; ---- the player's car
         nextreg 0x54,PG_SIZE
@@ -310,44 +308,20 @@ posts:  ld a,(d_i)
         ld l,a
         ld a,(hl)
         push af
-        call .foot
-        nextreg 0x54,PG_TAB
-        ld hl,(d_base)
-        ld a,(d_i)
-        inc a
-        add a,l
-        ld l,a
-        ld b,(hl)
-        nextreg 0x54,PG_SIZE
+        ld hl,f_r
+        call stand
         pop af                                  ; its place between the edges
-        push bc
-        ld c,a
-        ld a,(d_i)
-        add a,a
-        add a,v_l & 255                         ; not-address
-        ld l,a
-        ld h,v_l >> 8
-        ld e,(hl)
-        inc l
-        ld d,(hl)
-        add a,v_r - v_l
-        ld l,a
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
-        ld a,c
-        call across
-        ld (d_x),hl
-        xor a
-        ld (d_right),a
-        pop bc                                  ; B = its size
+        call between
         ld a,(d_type)
-        jp draw
+        ld b,a
+        ld a,(d_index)
+        jp draw.size
 .post:  ; A = type, E = 0 right, 16 left
         and 15
         add a,e
         ld c,a
+        ld a,e
+        ld (d_right),a                          ; not 0: D_X is the picture's right end
         ld a,(v_stage)
         ld d,a
         ld e,32
@@ -366,138 +340,99 @@ posts:  ld a,(d_i)
         jr nc,.o4
         inc h
 .o4:    ld b,(hl)                               ; how far from the edge at full size
-        call .foot
-        nextreg 0x54,PG_TAB
-        ld hl,(d_base)
-        ld a,(d_i)
-        inc a
-        add a,l
-        ld l,a
-        ld e,(hl)
-        nextreg 0x54,PG_SIZE
-        push de                                 ; E = its size
-        ld a,b
+        push bc
+        ld a,(d_fork)
         or a
-        jr z,.o
+        ld hl,f_r
+        jr z,.p1
+        ld a,(s_side)                           ; the left post at the left road's end in the middle, the right one at the right road's: which of the lists?
+        ld b,a
+        ld a,c
+        swapnib
+        xor b
+        rrca                                    ; carry: the road that is taken
+        jr c,.p1
+        ld hl,f_or
+        ld a,(s1_fork)
+        or a
+        jr nz,.p1
+        pop bc                                  ; the other road is there no longer
+        ret
+.p1:    call stand
+        pop bc
+        ld a,b                                  ; the offset, outwards, 16ths of a dot: * Z_N / 256
         bit 7,a
         jr z,.op
         neg
-.op:    ld d,a                                  ; * size / 81: * 3 / 256
+.op:    ld de,(z_n)
+        ld h,a
+        ld l,d
+        ld d,h
         mul d,e
-        ld h,d
-        ld l,e
-        add hl,hl
-        add hl,de
-        ld a,h
+        ld a,d
+        ld d,h
+        ld e,l
+        mul d,e
+        add de,a
         bit 7,b
         jr z,.o
-        neg
-.o:     ld e,a
-        add a,a
-        sbc a,a
-        ld d,a                                  ; DE = the offset, outwards
-        ld a,(d_i)                              ; less what the road has lost of its lanes there, on this side
+        ld hl,0
+        or a
+        sbc hl,de
+        ex de,hl
+.o:     push de
+        ld hl,(z_n)                             ; the road's width there
+        ld a,7 * 16
+        add hl,a
+        push hl
+        ld a,(d_i)                              ; the offset less what the road has lost of its lanes there, on this side
         add a,a
         add a,a
         add a,(v_cut + 3) & 255                 ; not-address
         bit 4,c
         jr z,.e
         sub 2
-.e:     ld l,a
+.e:     ex de,hl
+        ld l,a
         ld h,v_cut >> 8
         ld a,(hl)
+        ld hl,0
+        call lanes
+        ex de,hl
+        pop bc                                  ; BC = the width
+        pop hl
         or a
-        call nz,.lost
+        sbc hl,de
+        ex de,hl
+        ld hl,(z_x)
         ld a,(d_fork)
         or a
         jr nz,.fork
-        ld a,(d_i)
-        add a,a
-        bit 4,c
-        jr nz,.left
-        add a,v_r & 255                         ; not-address
-        ld l,a
-        ld h,v_r >> 8
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
-        add hl,de
-        xor a
-        jr .put
-.left:  add a,v_l & 255                         ; not-address
-        ld l,a
-        ld h,v_l >> 8
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
+        ld a,(d_right)
         or a
+        jr z,.right
+        sbc hl,bc
         sbc hl,de
-        ld a,7                                  ; the game's stand so much nearer on this side (55 of them measured, at every distance)
+        ld a,7 * 16                             ; the game's stand so much nearer on this side (55 of them measured, at every distance)
         add hl,a
-        ld a,1
         jr .put
-.fork:  ld a,(s_side)                           ; the left post at the left road's end in the middle, the right one at the right road's: which of the lists?
-        ld l,a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        rrca
-        xor l
-        and 1                                   ; 1: the road that is taken
-        ld h,v_r >> 8
-        jr nz,.fk1
-        ld h,w_or >> 8
-        ld a,(s1_fork)
+.fork:  srl b                                   ; halfway between its edges
+        rr c
+        sbc hl,bc                               ; (no carry, or half a 16th)
+        ld a,(d_right)
         or a
-        jr nz,.fk1
-        pop bc                                  ; the other road is there no longer
-        ret
-.fk1:   ld a,(d_i)
-        add a,a
-        add a,v_r & 255                         ; not-address
-        ld l,a
-        ld a,(hl)
-        inc l
-        push hl
-        ld h,(hl)
-        ld l,a
-        ex (sp),hl
-        ld a,l
-        add a,v_l - v_r - 1
-        ld l,a
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
-        ex (sp),hl
-        pop ix
-        push de
-        push ix
-        pop de
-        add hl,de
-        sra h
-        rr l                                    ; halfway between its edges
-        pop de
-        bit 4,c
-        jr nz,.fk2
-        add hl,de
-        xor a
-        jr .put
-.fk2:   or a
+        jr z,.right
         sbc hl,de
-        ld a,1
-.put:   ld (d_x),hl
-        ld (d_right),a                          ; 1: D_X is the picture's right end
-        pop bc
-        ld b,c
+        jr .put
+.right: add hl,de
+.put:   call dots
         ld a,(d_type)
+        ld b,a
         cp N_LEG
-        jp nz,draw
+        ld a,(d_index)
+        jp nz,draw.size
         ; a gantry: the right leg comes first; with the left one what lies across them, the leg's size, as many pieces as it takes, behind both
-        call draw
+        call draw.size
         ld hl,d_gaterow
         ld a,(d_right)
         or a
@@ -562,82 +497,302 @@ posts:  ld a,(d_i)
         ld a,16
         add hl,a
         jr .piece
-.lost:  push bc                                 ; DE less A eighths of a lane, A / 32 of the road's width
-        push de
-        ld b,a
+; the row D_I + 1's numbers -> Z_, then TIE. HL = the road's list: F_R or F_OR
+stand:  ld (d_road),hl
         ld a,(d_i)
+        inc a
         add a,a
-        add a,v_l & 255                         ; not-address
+        ld e,a
+        add a,l
         ld l,a
-        ld h,v_l >> 8
-        ld e,(hl)
+        ld c,(hl)
         inc l
-        ld d,(hl)
-        add a,v_r - v_l
+        ld b,(hl)
+        ld (z_x),bc
+        ld a,e
+        add a,f_w & 255                         ; not-address
         ld l,a
+        ld h,f_w >> 8
         ld a,(hl)
         inc l
         ld h,(hl)
         ld l,a
-        or a
-        sbc hl,de                               ; 295 to 700 or so
-        srl h
-        rr l
-        srl h
-        rr l
-        ld d,l
-        ld e,b
-        mul d,e
-        ld b,3
-        bsrl de,b
-        ex de,hl
-        pop de
-        ex de,hl
-        or a
-        sbc hl,de
-        ex de,hl
-        pop bc
-        ret
-.foot:  ld a,(d_i)                              ; where the row stands, and what hides it. C, DE, B kept
+        add hl,-7 * 16
+        ld (z_n),hl
+        ld a,e
+        add a,f_y & 255                         ; not-address
+        ld l,a
+        ld h,f_y >> 8
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        ld (z_y),bc
+        ld a,(d_i)
         add a,v_h & 255                         ; not-address
         ld l,a
         ld h,v_h >> 8
-        ld a,(hl)
-        add a,128
-        ld (d_feet),a
-        ld e,a
-        ld a,l
+        ld e,(hl)
         add a,v_m - v_h
         ld l,a
         ld a,(hl)
+        call crest
+        ld a,(d_i)
+        ld hl,w_base + 1
+        add hl,a
+        ld b,(hl)
+        jp tie
+
+; A = the highest row before a thing: that hides what is lower; E = its own -> D_CREST
+crest:  add a,128
+        ld d,a
+        ld a,e
         add a,128
+        ld e,a
+        ld a,d
         cp e
         jr c,.f1
         ld a,255                                ; it stands in view
 .f1:    ld (d_crest),a
         ret
 
-; DE = the left edge, HL = the right one, A = 256ths -> HL = the place between them. BC lost
-across: or a
-        sbc hl,de
-        ld b,a
-        ld c,h
-        push de
-        ld d,l
-        ld e,a
+; HL = 16ths of a dot -> D_X. AF, B, DE, HL lost
+dots:   ld a,8
+        add hl,a
+        ex de,hl
+        ld b,4
+        bsra de,b
+        ld (d_x),de
+        ret
+
+; A = a place between the road's edges at Z_N, 256ths from the left one: the left end of the thing D_TYPE, of the size D_INDEX -> D_X
+between: ld hl,(z_n)
+        ld bc,7 * 16
+        add hl,bc
+        neg
+        jr z,.l
+        ld e,h
+        ld d,a
+        ld h,a
+        mul d,e
+        ld a,d
+        ld d,h
+        ld h,a                                  ; (H < 19: that is 0 to 18)
+        ld a,e
+        ld e,l
         mul d,e
         ld l,d
-        ld h,0
-        ld a,c
+        add hl,a
+.l:     ex de,hl
+        ld hl,(z_x)
         or a
-        jr z,.n
-        ld d,a
-        ld e,b
+        sbc hl,de
+        push hl
+        ld a,(d_i)                              ; is it left of where the road goes from there?
+        add a,a
+        add a,f_t & 255                         ; not-address
+        ld l,a
+        ld h,f_t >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        pop hl
+        push hl
+        or a
+        sbc hl,de
+        bit 7,h
+        pop hl
+        jr z,dots
+        push hl                                 ; then its right end is where it should be, whatever the size
+        ld hl,(z_own)
+        dec hl
+        ld c,(hl)
+        ld hl,(z_n)
+        ld d,c
+        ld e,l
         mul d,e
+        ld a,d
+        ld d,c
+        ld e,h
+        mul d,e
+        add de,a
+        push de
+        ld a,(d_type)
+        and 0x7F
+        ld l,a
+        ld h,S_DIR >> 11
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,(d_index)
+        add a,a
+        add a,a
+        add hl,a
+        ld d,(hl)                               ; the picture's
+        ld e,16
+        mul d,e
+        pop hl
+        or a
+        sbc hl,de
+        pop de
         add hl,de
-.n:     pop de
+        jr dots
+
+; ---- a thing's size and the row it stands on belong together. Its sizes are steps, and if its feet went on between them, its top would go back a little with
+; every view and jump up with each size, and that is seen as a trembling. So it stands on the row that its size is right for, or a part of the way there. A
+; thing that reaches above the horizon needs all of it, a car, which is below it, a third: then its top never goes back while it comes nearer. Sideways it goes
+; on as it does: from the edge that is the nearer one to the point it comes from, its width only ever grows the way that it goes.
+; D_TYPE, B = its row's size, Z_N, Z_Y -> D_INDEX, Z_B, D_FEET. AF, BC, DE, HL lost
+tie:    ld a,(d_type)
+        and 0x7F
+        ld l,a
+        ld h,S_DIR >> 11
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        inc l
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)                               ; its ladder
+        inc l
+        ld a,b
+        cp 97
+        jr c,.l
+        ld a,96
+.l:     add de,a
+        ld a,(de)
+        ld (d_index),a
+        ld c,a
+        ld e,(hl)
+        inc l
+        ld d,(hl)                               ; the rows that its sizes are for: 48 times, a word, and rounded
+        inc l
+        ld b,(hl)                               ; the last of them
+        inc l
+        ld a,(hl)
+        ld (.s),a
+        ex de,hl
+        ld (z_own),hl
+        ld a,c
+        add hl,a
+        add hl,a
+        add hl,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        ld (z_b),a
+        ld hl,(z_n)
+        ex de,hl
+        or a
+        sbc hl,de                               ; so much more than the row's
+        ld (.diff),hl
+        ld a,h
+        ld (.sign),a
+        rla
+        ld a,c
+        jr c,.less
+        cp b                                    ; the smallest: farther than it is made for
+        jr nz,.d
+        ld hl,(z_y)
+        jp .feet
+.less:  or a                                    ; the largest: nearer
+        ld hl,(z_y)
+        jp z,.feet
+        ld hl,(.diff)
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.d:
+        ld a,h
+        cp 2
+        jr c,.d1
+        ld hl,0x01FF                            ; not-address
+.d1:    ld a,0
+.s      EQU $ - 1
+        inc a
+        jr z,.all
+        dec a                                   ; * A / 256
+        ld d,a
+        ld e,l
+        ld l,a
+        mul d,e
+        ld a,d
+        ld e,h
+        ld h,0
+        dec e
+        jr z,.d2
+        ld l,h
+.d2:    add hl,a
+.all:   ld b,h                                  ; BC = the way there: 9 bits
+        ld c,l
+        ld de,(z_n)
+        ld hl,-512
         add hl,de
+        jr c,.i1
+        ld hl,0
+.i1:    ld a,l                                  ; / 16
+        and 0xF0
+        or h
+        swapnib
+        ld l,a
+        cp 32                                   ; carry: one more bit of the table's
+        ld h,S_INV >> 8
+        ld h,(hl)
+        ld a,0
+        ld d,h
+        ld e,c
+        jr nc,.i2
+        ld a,c
+.i2:    mul d,e
+        add a,d
+        jr c,.i3
+        bit 0,b
+        jr z,.i4
+        add a,h
+        jr nc,.i4
+.i3:    ld a,255
+.i4:    ld d,a
+        ld hl,(z_y)                             ; DE of its row, 2^18 is all
+        push hl
+        ld a,h
+        ld (.vs),a
+        rla
+        jr nc,.v
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.v:     call mul16
+        ld b,2
+        bsrl de,b
+        ld a,0
+.vs     EQU $ - 1
+        xor 0
+.sign   EQU $ - 1
+        rla
+        pop hl
+        jr c,.n
+        add hl,de
+        jr .feet
+.n:     sbc hl,de                               ; (and 1 / 256 of a dot)
+.feet:  ld a,l
+        rla
+        ld a,h
+        adc a,128
+        ld (d_feet),a
         ret
+.diff:  dw 0
 
 ; ---- a car: HL = its entry in D_ORDER: row + 1, the part of the way to the next row, which car
 car:    inc hl
@@ -660,56 +815,55 @@ car:    inc hl
         ld a,(hl)
         cp 0xE0
         ret nc
+        ld hl,f_r
+        ld (d_road),hl
         call .stand
-        jr .size
-.stand: ld a,(d_i)                              ; the road's height there, and what hides it
-        add a,w_h & 255                         ; not-address
-        ld l,a
-        ld h,w_h >> 8
-        ld a,(hl)
-        inc l
-        ld b,(hl)
-        call .mid
-        add a,128
-        ld (d_feet),a
-        ld e,a
-        ld a,l
-        add a,w_m - w_h - 1
-        ld l,a
-        ld a,(hl)
-        add a,128
-        cp e
-        jr c,.f1
-        ld a,255
-.f1:    ld (d_crest),a
-        ret
-.size:  nextreg 0x54,PG_TAB
-        ld hl,(d_base)
-        ld a,(d_i)
-        add a,l
-        ld l,a
-        ld a,(hl)
-        inc l
-        ld b,(hl)
-        nextreg 0x54,PG_SIZE
-        call .umid
-        push af                                 ; its size
         ld a,(d_i)
         add a,a
-        add a,w_l & 255                         ; not-address
+        jr .size
+.stand: ld a,(d_i)                              ; the road's height there, and what hides it
+        add a,a
+        add a,f_y & 255                         ; not-address
         ld l,a
-        ld h,w_l >> 8
-        push hl
+        ld h,f_y >> 8
         call .edge
-        pop hl
-        push de
-        ld a,l
-        add a,w_r - w_l
+        ld (z_y),de
+        ld a,e                                  ; its row, rounded, and what hides that
+        rla
+        ld a,d
+        adc a,0
+        ld e,a
+        add a,128
+        ld (d_feet),a
+        ld a,(d_i)
+        add a,w_m & 255                         ; not-address
         ld l,a
+        ld h,w_m >> 8
+        ld a,(hl)
+        jp crest
+.size:  push af
+        add a,f_w & 255                         ; not-address
+        ld l,a
+        ld h,f_w >> 8
         call .edge
         ex de,hl
-        pop de
-        push hl
+        add hl,-7 * 16
+        ld (z_n),hl
+        pop af
+        add a,f_r & 255                         ; not-address
+        ld l,a
+        ld h,f_r >> 8
+        call .edge
+        ld (z_x),de
+        ld a,(d_i)
+        ld hl,w_base
+        add hl,a
+        ld a,(hl)
+        inc l
+        ld b,(hl)
+        call .umid
+        ld b,a
+        call tie
         ld a,(d_xr)                             ; its place, between the states
         sub s1_cars & 255                       ; not-address
         rrca
@@ -718,32 +872,32 @@ car:    inc hl
         ld l,a
         ld h,s1_place >> 8
         ld a,(hl)
-        pop hl
-        call across
-        ld (d_x),hl
+        call between
         xor a
         ld (d_right),a
         ld a,(d_xr)
         sub s1_cars & 255                       ; not-address
         rrca
         rrca
+        ld c,a
         add a,v_hop & 255                       ; not-address
         ld l,a
         ld h,v_hop >> 8
         ld a,(d_feet)
         sub (hl)
         ld (d_feet),a
-        pop af
+        ld a,(d_index)
+        push af
+        ld a,(z_b)
         ld b,a
-        ld a,(d_xr)
-        sub s1_cars & 255                       ; not-address
-        rrca
-        rrca
+        ld a,c
         ld hl,f_target
         cp (hl)
         call z,fx_target
         ld a,(d_type)
-        jp draw
+        ld b,a
+        pop af
+        jp draw.size
 .edge:  ld e,(hl)                               ; DE = a word between two of a list, C 256ths on
         inc l
         ld d,(hl)
@@ -786,17 +940,7 @@ car:    inc hl
         sbc hl,de
         ex de,hl
         ret
-.mid:   ; A = A + (B - A) * C / 256, signed bytes. HL, C kept
-        xor 0x80
-        ld e,a
-        ld a,b
-        xor 0x80
-        ld b,a
-        ld a,e
-        call .umid
-        xor 0x80
-        ret
-.umid:  ld d,a                                  ; the same without signs
+.umid:  ld d,a                                  ; A = A + (B - A) * C / 256. HL, C kept
         ld a,b
         sub d
         ld b,d

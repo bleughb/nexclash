@@ -420,6 +420,12 @@ sides:  ld hl,(v_xf)
         exx
         ld (.f),hl
         exx
+        ld hl,f_t
+        ld a,(.f)
+        cp f_r & 255                            ; not-address
+        jr z,.o3
+        ld hl,f_ot
+.o3:    ld (.t),hl
         ld hl,f_w
         ld (.w),hl
         ld a,(v_frac)
@@ -504,6 +510,14 @@ sides:  ld hl,(v_xf)
         ld e,d
         ld d,0
         add hl,de                               ; where the road would go there
+        ex de,hl
+        ld hl,(.t)
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc hl
+        ld (.t),hl
+        ex de,hl
         pop de
         push de
         or a
@@ -584,6 +598,8 @@ sides:  ld hl,(v_xf)
         ld (.r),hl
         pop hl
         ret
+
+.t:     dw 0
 
 ; HL * DE -> DE:HL, without signs. AF, BC lost
 mul16:  ld b,l

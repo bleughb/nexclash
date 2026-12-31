@@ -519,7 +519,7 @@ class Things:
 
 
 # PG_SIZE: the things' directory, types and offsets, sets of colours, cars, sizes
-S_DIR, S_TYPE, S_PLACE, S_CARS, S_ROOF, S_FONT, S_REC = 0, 512, 832, 1152, 1312, 1372, 1376       # not-address
+S_DIR, S_TYPE, S_PLACE, S_CARS, S_ROOF, S_FONT, S_REC, S_INV = 0, 512, 832, 1152, 1312, 1372, 1376, 0x1900       # not-address
 TYPES = 16
 
 
@@ -536,7 +536,8 @@ def roof(p, mirrored):
 
 def size_page(th, offsets):
     """PG_SIZE and the two pages of PG_LIST.
-    S_DIR    8 bytes a thing: its sizes, its ladder (97 bytes: for each height of the row it stands on, which size), 4 free;
+    S_DIR    8 bytes a thing: its sizes, its ladder (97 bytes: for each height of the row it stands on, which size), OWN: for each size the row it is right for,
+             48 times that and rounded, 3 bytes, before them how wide it is, 256ths of the former, 16ths of a dot; the last size; how much of the way there it is moved, 256ths, 255 is all (tie, asm/chase_hq_things.asm);
              the player's car has its place there: its left end, the row below its feet + 32
     S_TYPE   5 stages x 2 sides x 16 types: thing + 128 mirrored; S_OFFS behind it: how far from the road's edge
     S_PLACE  5 stages x 64 things: the set of colours * 16
@@ -545,7 +546,7 @@ def size_page(th, offsets):
              the car's left end and up from the row below its feet
     S_FONT   the first letter's number as a tile: they follow each other
     S_REC    4 bytes a size: width, height, its list of tiles"""
-    size, lists, ladders, keys = bytearray(PAGE), bytearray(), {}, {}
+    size, lists, ladders, keys, own = bytearray(PAGE), bytearray(), {}, {}, {}
     at = S_REC
     for n in th.names:
         l = th.lists[n]
@@ -563,9 +564,11 @@ def size_page(th, offsets):
         keys[n] = key
         if key not in ladders:
             ladders[key] = bytes(min(range(len(hs)), key=lambda i: (abs(hs[i] * full - min(b, full) * hs[0]), i)) for b in range(97))
+            own[key] = b''.join(struct.pack('<HB', round(48 * h * full / hs[0]), round(h * full / hs[0])) for h in hs)
         size[8 * th.number[n]:8 * th.number[n] + 4] = struct.pack('<HH', 0x8000 + rec, 0)
-    if at > PAGE:
+    if at > S_INV:
         raise ValueError('%d bytes of sizes' % at)
+    size[S_INV:S_INV + 256] = bytes(round(2 ** 18 / (16 * n + 520)) & 255 for n in range(256))
     for i in range(30):
         size[S_ROOF + 2 * i:S_ROOF + 2 * i + 2] = bytes(roof(th.pics[PLAYER][i % 15], i > 14))
     struct.pack_into('<H', size, S_FONT, font)
@@ -573,6 +576,15 @@ def size_page(th, offsets):
     for key, b in ladders.items():
         place[key] = 0xA000 + len(lists)
         lists += b
+    stands = {n for n, _ in th.where.values()} | {n for l in OBSTACLES.values() for n in l.values()} | {n for n in th.names if n[0] == 's' and n[2:3] == '_'}
+    put = {}
+    for n in sorted(stands & set(th.names)):
+        w, h, full = th.lists[n][0][0], keys[n][0][0], keys[n][1]
+        key = own[keys[n]], round(256 * w / (3 * full))
+        if key not in put:
+            put[key] = 0xA001 + len(lists)
+            lists += bytes((min(255, key[1]),)) + key[0]
+        size[8 * th.number[n] + 4:8 * th.number[n] + 8] = struct.pack('<HBB', put[key], len(keys[n][0]) - 1, min(255, round(256 * max(h / full, w / 236))))
     size[8 * th.number[PLAYER] + 4:8 * th.number[PLAYER] + 6] = bytes((PLAYER_X, PLAYER_FEET + 32))
     if len(lists) > 2 * PAGE:
         raise ValueError('%d bytes of lists' % len(lists))
