@@ -2299,6 +2299,11 @@ def tools_check(src, ci=False):
           'buttons as asked, a fast move not lost; a used place, overlapping sites, a jump in a site and a wrong byte refused%s' % (
               'OK' if not mob else 'FAIL', '' if not mob else ' (%s)' % mob[:3]))
     bad = list(bad) + mob
+    from nexclash import artfiles as _artfiles
+    arb = _artfiles.selfcheck()
+    print('%-4s tools: art files on a made-up program: load by name, the next file picked, a file not on the card, a damaged one, a save and a '
+          'refused save%s' % ('OK' if not arb else 'FAIL', '' if not arb else ' (%s)' % arb[:3]))
+    bad = list(bad) + arb
     from nexclash import joyauto as _joyauto
     jab = side.call(_joyauto.selfcheck)
     print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
