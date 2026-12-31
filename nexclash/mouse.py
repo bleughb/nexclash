@@ -461,34 +461,35 @@ def add(z80, out, name, m, notes, say):
 
 
 def build(z80, out, opt):
-    """A program with no engine here (an art program): its plain conversion with the option always on, written to `out`."""
+    """A program with no engine here (an art program): its plain conversion with the option always on and its saves on the SD card (sdsave.py;
+    artfiles.py when it has the Art Studio's file code), written to `out`. -> (bytes, the lines to say)"""
+    import os
+    from . import artfiles, sdsave
     from . import z80tonex as zt
-    snap = zt.Z80Snapshot(z80)
-    port = snap.port7ffd if snap.is128 else 0
-    patch = zt.plain_patch(snap, None, True)                                            # True: the loader leaves its own bytes at 0x5B00-0x5BFF
-    if patch is None:                                                                   # the machine's own ROMs: a program of this age calls them
-        from .tailplace import Plain128, PlainAltrom
-        patch = Plain128(True) if snap.is128 else PlainAltrom(True)
-        patch.tail_addr = None
-    want, rom = dict(snap.banks), None if snap.is128 else bytearray(patch.page)
-    spans = apply(want, snap.is128, port, opt, rom)                                     # refused before anything is written
-    if rom is not None and bytes(rom) != patch.page:
-        patch.page, patch.altrom = bytes(rom), (0x2000, 0x4000)
+    patch, seen = sdsave.SdPatch(sdsave.tape_name(out)), {}
     plain = patch.apply
 
-    def both(s):                                                                        # in the snapshot, before the conversion keeps its bytes
+    def both(s):                                                        # in the snapshot, before the conversion keeps its bytes
         plain(s)
-        apply(s.banks, s.is128, port, opt, None if s.is128 else bytearray(b'\xFF' * 0x2000))
+        port = s.port7ffd if s.is128 else 0
+        rom, files = bytearray(patch.page), artfiles.find(joy.snap_view(s))
+        spans = apply(s.banks, s.is128, port, opt, None if s.is128 else rom)
+        if files:
+            spans += artfiles.fit(patch, s, files, rom)
+        patch.page = bytes(rom)
+        patch.extra_banks[patch.slot1[0] // 2] = patch.page + bytes(8192)
+        seen.update(spans=spans, want=dict(s.banks), files=files, pc=s.pc, is128=s.is128, rom=patch.altrom_low[1] + patch.page)
     patch.apply = both
-    zt.convert(z80, out, quiet=True, patch=patch, keep_printer_buffer=True)
+    zt.convert(z80, out, quiet=True, patch=patch)
     with open(out, 'rb') as h:
-        data = h.read()
-    lost = boot_lost(data, spans, want, snap.is128, snap.pc, bytes(0x2000) + bytes(rom) if rom is not None else None)
+        data = zt.automap_off(h.read())
+    with open(out, 'wb') as h:
+        h.write(data)
+    lost = boot_lost(data, seen['spans'], seen['want'], seen['is128'], seen['pc'], seen['rom'])
     if lost:
-        import os
         os.remove(out)
         raise ValueError('%04X-%04X: the start-up code writes there; choose another org / ram' % (lost[0], lost[-1]))
-    return len(data)
+    return len(data), ['saves go to %s beside the .nex%s' % (patch.tape, ', and by name to <NAME>.TAP' if seen['files'] else '')]
 
 
 # ------------------------------------------------------------------------------------------- what a game reads
@@ -872,7 +873,8 @@ def main(argv):
         print('\n'.join(lines))
         return 1 if bad else 0
     if argv[:1] == ['build'] and len(argv) == 4:
-        print('%s (%d bytes)' % (argv[2], build(argv[1], argv[2], parse(argv[3]))))
+        size, said = build(argv[1], argv[2], parse(argv[3]))
+        print('%s (%d bytes)' % (argv[2], size), *said, sep='\n  ')
         return 0
     if argv in ([], ['selfcheck']):
         bad = selfcheck()

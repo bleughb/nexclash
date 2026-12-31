@@ -88,7 +88,8 @@ runs the program's own step routine once a count. Its speed setting, walls and m
 - `set`: the bytes that choose the AMX mouse and its speed. A speed of 0 can hang the program (it divides by it).
 - `org` (about 150 bytes): best 3B10, unused bytes of the ROM copy that `build` puts in a 48K program; else free RAM. `ram` (4 bytes): free RAM.
   Zero bytes are not proof of free RAM: these programs build tape headers and print or cut pictures through 0x5B00-0x5BFF, which looks empty. `limit N`: the most steps a frame (default 40 hex); the rest of a faster move is dropped.
-- Which of the port's three button bits is left, middle or right is not proven (`BUTTON_AMX`); the programs below take any button.
+- Buttons: bit 7 is the main one, the Next's left (AMX Art asks for "EXEC" and waits for that bit alone). Which of bits 6 and 5 is middle or
+  right is not proven (`BUTTON_AMX`); the programs below take any of them for the rest.
 
 A program with no engine here is built from its snapshot, the mouse always on:
 
@@ -101,7 +102,8 @@ It keeps the machine's own ROMs, which these programs call, and is booted once a
 |---|---|---|
 | OCP Art Studio (48K) | `amx x AAC8 y AAD1 tick AAF0 buttons AAFC init AA79; set 87FF:00>04,87F9:00>01; org 3B10; ram 8705` | menus, pen, drawing |
 | Advanced Art Studio (128K) | `switch 87FF:02>05,87F9:00>01` (its own Kempston choice) | menus, pen, drawing |
-| AMX Art (48K) | `amx x 82E7 y 8302 tick 8315 buttons 83BF,83CD,83DB; org 3B10; ram 6200` | pointer; its pull-down menu in the simulator |
+| AMX Art (48K) | `amx x 82E7 y 8302 tick 8315 buttons 83BF,83CD,83DB; org 3B10; ram 6200` | menus, save and load a page |
 
-These are for one snapshot of each; check the bytes of another (the module refuses what does not match). Saving pictures is not part of
-this: the programs still save to tape or Microdrive.
+These are for one snapshot of each; check the bytes of another (the module refuses what does not match).
+
+`build` also puts their tape saves on the SD card, by name: docs/SDSAVE.md, "Art programs".
