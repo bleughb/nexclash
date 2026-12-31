@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "zombie_calavera_prologue_sprites.nex",
-   "md5": "30852201c33958cb7fda0be6f09c55ea"
+   "md5": "fb5c4dd927da3ace7c2fdd94d90830da"
   },
   "coloured": {
    "file": "zombie_calavera_prologue_coloured.nex",
-   "md5": "a371bfebfe4dcffa3e2e4c08426f9f91"
+   "md5": "517be7a3060890d2c08e5c708fd93321"
   },
   "coloured_noedges": {
    "file": "zombie_calavera_prologue_nooutline.nex",
-   "md5": "adfb0cde568de918dcf9053c57cef5cc"
+   "md5": "84d9ba0027ae9a93d775944894dae1a5"
   }
  },
  "repro": [],
@@ -112,9 +112,9 @@
  "built_from": {
   "sources": "ad654b56e1fa3cf3",
   "outputs": {
-   "sprites": "30852201c33958cb7fda0be6f09c55ea",
-   "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
-   "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+   "sprites": "fb5c4dd927da3ace7c2fdd94d90830da",
+   "coloured": "517be7a3060890d2c08e5c708fd93321",
+   "coloured_noedges": "84d9ba0027ae9a93d775944894dae1a5"
   }
  },
  "results": [
@@ -127,14 +127,83 @@
    "build": "30852201"
   }
  ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/zombie_calavera_prologue_hooks.asm": "f7c27c49af5ff344",
+   "docs/profiles/zombie_calavera_prologue.json": "dc14287a9686f4ab",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/zombie_calavera_prologue.json": "ddbbac0a3273323e",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "nexclash/zombie_calavera_prologue.py": "23e3473715cecdc7",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5cc4d101c1b7124d",
+   "proof": "f63f6353490a8134",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "33b572fb3dd9311e"
+  },
+  "date": "2026-12-31",
+  "accepted": "zombie_calavera_prologue",
+  "via": "registered"
+ },
  "speed": {
-  "build": "30852201c33958cb7fda0be6f09c55ea",
-  "pace": 0.9782,
-  "worst": 0.9779,
+  "build": "fb5c4dd927da3ace7c2fdd94d90830da",
+  "pace": 0.9605,
+  "worst": 0.9137,
   "how": "emulator (JNext), start + speed test against zombie_calavera_prologue.nex",
-  "frames": 1414,
-  "updates": 566,
-  "date": "2026-12-25"
+  "frames": 1375,
+  "updates": 548,
+  "date": "2026-12-31"
  },
  "mark": {
   "mark": "beta",
@@ -220,67 +289,13 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "fb5c4dd927da3ace7c2fdd94d90830da",
+    "note": "Sprite pictures are made at start-up from your own copy"
    }
   ]
- },
- "checked": {
-  "deps": {
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/zombie_calavera_prologue_hooks.asm": "f7c27c49af5ff344",
-   "docs/profiles/zombie_calavera_prologue.json": "dc14287a9686f4ab",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "docs/sites/zombie_calavera_prologue.json": "ddbbac0a3273323e",
-   "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
-   "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
-   "nexclash/dizzy5.py": "f004783ae34cc3c5",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/figmask.py": "0948d2cca8e63653",
-   "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
-   "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "40a794421a9c9ac8",
-   "nexclash/scenerypaint.py": "43b09c6b48a42026",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
-   "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
-   "nexclash/zombie_calavera_prologue.py": "4ce0538549b484f1",
-   "skoolkit": "10.2",
-   "pillow": "13.0.0",
-   "recipe": "561c6d7b17312b5b",
-   "proof": "45537e11af8fe83a",
-   "rom": "e50ee485fb4a21d2",
-   "dispatch": "33b572fb3dd9311e"
-  },
-  "date": "2026-12-25",
-  "accepted": "zombie_calavera_prologue",
-  "via": "registered"
  }
 }
