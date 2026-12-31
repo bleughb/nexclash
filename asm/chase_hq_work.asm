@@ -112,6 +112,10 @@ S_LEN   EQU w_at - s0_p
         W_ d_drops                              ; sprites there was no room for, counted for the checks
         W_ d_worst                              ; the most sprites of a view
         B_ d_full
+        B_ d_index                              ; which of its sizes the last thing had
+        W_ d_gate                               ; a gantry's right leg: its left end, and its row
+        B_ d_gaterow
+        W_ d_beam
 ; ---- the clock: lines of the original's picture, 228 T states each
         W_ g_sp
         B_ g_a

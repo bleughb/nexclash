@@ -21,7 +21,7 @@ import struct
 
 PAGE = 8192
 # pages of memory, as asm/chase_hq_shared.asm has them
-PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_TILE = 22, 32, 33, 34, 36, 48, 38, 40, 39, 42, 64, 74
+PG_SET, PG_TAB, PG_SIZE, PG_LIST, PG_MAP, PG_SKY, PG_PAL, PG_PANEL, PG_LIGHT, PG_FACE, PG_GATE, PG_TILE = 22, 32, 33, 34, 36, 58, 38, 40, 39, 42, 48, 73
 PG_PIC, PICPAL = 140, 0x1800                            # not-address: the game's pages, their colours' place in PG_PAL
 SCREENS = ('options', 'title', 'monitor', 'ending', 'congratulations')
 NTHING = 64                                             # not-address: numbers of things, 0 is none
@@ -29,11 +29,12 @@ PLAYER, GROUND0 = 'player', 0x80
 STAGES, TUNNELS = 5, (1, 2, 4, 5)
 # the things with numbers of their own (asm/chase_hq_shared.asm, N_...); the others follow by name
 FIRST = (PLAYER, 'helicopter', 'arrow_here', 'burst', 'flame_1', 'flame_2', 'smoke', 'dust', 'sparkle', 'beacon', 'turbo', 'shadow', 'arrow', 'arm', 'bar', 'shard',
-         'helicopter_shadow', 'letters', 'officers', 'suspect_1', 'suspect_2', 'suspect_3', 'suspect_4', 'suspect_5')
+         'helicopter_shadow', 'letters', 'officers', 'suspect_1', 'suspect_2', 'suspect_3', 'suspect_4', 'suspect_5', 'scaffold', 'beam')
 # those that are only ever seen in one size: {thing: the paintings that are its pictures}
 ONCE = {'helicopter': ('helicopter_1', 'helicopter_2'), 'smoke': ('smoke_1', 'smoke_2', 'smoke_3', 'smoke_4'), 'burst': ('burst',), 'sparkle': ('sparkle',), 'beacon': ('beacon',)}
 HELICOPTER = {2, 4}                                     # the stages with one
 LAMP = 'lamp_tunnel'                                    # posts of type 1
+GANTRIES, GANTRY_LEFT = (3, 5), 24                      # the stages with steel gantries over the road, posts of type 2; the left leg's place, as offsets.json has the right one's
 # what lies on the road: {stage: {picture table in the game: thing}}; the cars are named by theirs: s1_6492
 OBSTACLES = {1: {0x6D82: 'barrel_fire', 0x6DF2: 'barrier', 0x6A46: 'stone', 0x6A70: 'speck'}, 2: {0x760F: 'barrier'},
              3: {0x724F: 'barrel_fire', 0x72BF: 'barrier', 0x69F1: 'stone', 0x6A1B: 'speck'}, 4: {0x7215: 'barrier', 0x70D8: 'crate_side'}, 5: {0x7220: 'barrier'}}
@@ -262,6 +263,8 @@ class Things:
         pics = {n: [np.array([list(bytes.fromhex(r)) for r in p['dots']], np.uint8) for p in l] for n, l in j['things'].items()}
         self.where = {(x['stage'], x['side'], x['type']): (x['thing'], x['mirrored']) for x in j['is']}
         self.where.update({(s, side, 1): (LAMP, False) for s in TUNNELS for side in (0, 1)})
+        self.where.update({(s, 1, 2): ('scaffold', False) for s in GANTRIES})
+        pics['beam'] = [self.beam(p, pics['scaffold'][0]) for p in pics['scaffold']]
         for n, l in ONCE.items():
             q = [pics[k][0] for k in l]
             for k in l:
@@ -294,6 +297,7 @@ class Things:
             for n in l.values():
                 used[n].add(s)
         used['helicopter'] = used['helicopter_shadow'] = HELICOPTER
+        used['beam'] = set(GANTRIES)
         for s in range(1, STAGES + 1):
             used['suspect_%d' % s] = {s}
         for n in [n for n in pics if not used[n] and n not in FIRST and n not in STONES]:
@@ -325,6 +329,38 @@ class Things:
         self.pics, self.used = pics, used
         self._palettes()
         self._tiles()
+
+    def beam(self, leg, big):
+        """16 dots of the girder on a gantry's legs, as high as the leg LEG and empty below: the leg's own steel, lying, three quarters as thick. BIG: the largest leg"""
+        import numpy as np
+        h, w = leg.shape
+        t = max(3, round(w * 3 / 4))
+        by = sorted(set(np.unique(big).tolist()) - {0}, key=lambda c: sum(self.colours[c]))
+        at = lambda *rgb: min(by, key=lambda c: sum((a - b) ** 2 for a, b in zip(self.colours[c], next_colour(rgb))))      # noqa: E731
+        black, dark, brown, orange, yellow, light = by[0], at(73, 36, 36), at(182, 73, 0), at(255, 146, 0), at(255, 219, 0), at(255, 255, 109)
+        rail = [yellow] if t < 7 else [yellow, orange] if t < 16 else [light, yellow, orange] if t < 21 else [light, yellow, orange, brown]
+        a = np.zeros((h, 16), np.uint8)
+        a[0] = a[t - 1] = black
+        a[1:1 + len(rail)] = np.array(rail)[:, None]
+        if t > 5:
+            a[t - 1 - len(rail):t - 1] = np.array(rail)[:, None]
+        lo, hi = 1 + len(rail), t - 1 - len(rail)       # between the rails: rows LO to HI - 1
+        if hi - lo > 1:
+            a[lo] = a[hi - 1] = black
+        step = 16 if t > 11 else 8
+        for x0 in range(0, 16, step):
+            for y in range(lo, hi):                     # the braces, crosswise, and the post between them
+                u = (y - lo + .5) / (hi - lo) * (step - 3)
+                for x in (int(u), step - 4 - int(u)):
+                    x += x0 + 3
+                    a[y, x] = orange if x - x0 - 3 == int(u) else yellow
+                    if t > 13 and a[y, min(x + 1, 15)] == 0:
+                        a[y, min(x + 1, 15)] = black
+            if t > 5:
+                a[lo:hi, x0:x0 + 3] = (yellow, orange, black) if t > 9 else (orange, black, 0)
+                if t > 19:
+                    a[lo:hi, x0:x0 + 3] = (light, orange, dark)
+        return a
 
     def numbers(self, rows, raw):
         """Rows of colours, None see-through -> their numbers; raw: 0 to 255 each"""
@@ -510,7 +546,7 @@ def size_page(th, offsets):
     for (s, side, t), (n, mirrored) in th.where.items():
         i = 32 * (s - 1) + 16 * side + t
         size[S_TYPE + i] = th.number[n] | (128 if mirrored else 0)
-        off[i] = offsets.get('%d %d %d' % (s, side, t), LAMP_OUT if n == LAMP else 0) & 255
+        off[i] = offsets.get('%d %d %d' % (s, side, t), LAMP_OUT if n == LAMP else GANTRY_LEFT if (side, t) == (1, 2) else 0) & 255
     for s in range(1, STAGES + 1):
         for i, n in enumerate(sorted(n for n in th.names if n.startswith('s%d_' % s))):
             struct.pack_into('<HB', size, S_CARS + 32 * (s - 1) + 4 * i, int(n[3:], 16), th.number[n])

@@ -21,17 +21,17 @@ PG_SIZE EQU 33          ; not-address: the things' sizes, slot 4
 PG_LIST EQU 34          ; not-address: two: lists of tiles and ladders, slots 5 and 6
 PG_MAP  EQU 36          ; not-address: where a tile's pattern is, slot 7
 PG_CLIP EQU 37          ; not-address: patterns cut off by a hill, slot 6
-PG_SKY  EQU 48          ; not-address: five times three: the skies
+PG_SKY  EQU 58          ; not-address: five times three: the skies
 PG_PAL  EQU 38          ; not-address
 PG_PANEL EQU 40         ; not-address: two: the panel as painted
 PG_LIGHT EQU 39         ; not-address: the roof lights: red off and on, blue off and on, 40 x 48 each
 PG_FACE EQU 42          ; not-address: the portraits, 32 x 40 each
 PG_NOISE EQU 43         ; not-address: the noises that are always the same, made once at the start
-PG_GATE EQU 64          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
-PG_TILE EQU 74          ; not-address: the tiles, 64 a page
+PG_GATE EQU 48          ; not-address: ten: a second picture for Layer 2: the tunnel's mouth, and the road's rows once more
+PG_TILE EQU 73          ; not-address: the tiles, 64 a page, to 139
 PG_SCR  EQU 45         ; not-address: the pages' code, slot 7
 PG_MUSIC EQU 23         ; not-address: the tunes, packed, until the start-up's end
-PG_TUNE1 EQU 64         ; not-address: ten: their frames, where there is 1 MB: no painting then,
+PG_TUNE1 EQU 48         ; not-address: ten: their frames, where there is 1 MB: no painting then,
 PG_TUNE2 EQU 162        ; not-address: and where there are 2
 PG_PLAY EQU 46          ; not-address: two that nothing here touches, also with 1 MB: the menu in play
 PG_LAST EQU 223         ; not-address: the last one of 2 MB
@@ -119,4 +119,6 @@ N_HSHADE EQU 17         ; not-address
 N_LETTERS EQU 18         ; not-address
 N_OFFICER EQU 19         ; not-address
 N_WANTED EQU 20         ; not-address: five
+N_LEG    EQU 25         ; not-address: a gantry's leg, on both sides of the road
+N_BEAM   EQU 26         ; not-address: 16 dots of what lies across the two
 S_CAR    EQU S_DIR + 8 * N_PLAYER + 4 ; not-address: where the player's car stands: its left end, the row below its feet + 32

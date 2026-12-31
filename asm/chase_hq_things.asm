@@ -488,7 +488,74 @@ posts:  ld a,(d_i)
         pop bc
         ld b,c
         ld a,(d_type)
-        jp draw
+        cp N_LEG
+        jp nz,draw
+        ; a gantry: the right leg comes first; with the left one what lies across them, the leg's size, as many pieces as it takes, behind both
+        call draw
+        ld hl,d_gaterow
+        ld a,(d_right)
+        or a
+        ld a,(d_i)
+        jr nz,.across
+        ld (hl),a
+        ld hl,(d_x)
+        ld de,32 + 256 + 16                     ; not-address: farther to the right nothing of it is seen
+        or a
+        sbc hl,de
+        jr c,.g1
+        ld hl,0
+.g1:    add hl,de
+        ld (d_gate),hl
+        ret
+.across: cp (hl)
+        ld (hl),255                             ; not-address
+        ret nz                                  ; it has no right leg
+        ld hl,(d_x)
+        ld a,(d_w)
+        add hl,a
+.g2:    bit 7,h                                 ; nor to the left of the view
+        jr nz,.g3
+        ld a,h
+        or a
+        jr nz,.piece
+        ld a,l
+        cp 17
+        jr nc,.piece
+.g3:    ld a,16
+        add hl,a
+        jr .g2
+.piece: ld (d_beam),hl
+        ld de,(d_gate)
+        or a
+        sbc hl,de
+        ret nc
+        ld a,(d_full)
+        or a
+        ret nz
+        ld a,l                                  ; the last one ends at the leg
+        cp -16 & 255                            ; not-address
+        jr c,.g4
+        inc h
+        jr nz,.g4
+        ld hl,-16
+        jr .g5
+.g4:    ld hl,(d_beam)
+        or a
+        sbc hl,de
+.g5:    add hl,de
+        ld de,-32
+        add hl,de
+        ld (d_x),hl
+        xor a
+        ld (d_right),a
+        nextreg 0x54,PG_SIZE
+        ld a,(d_index)
+        ld b,N_BEAM
+        call draw.size
+        ld hl,(d_beam)
+        ld a,16
+        add hl,a
+        jr .piece
 .lost:  push bc                                 ; DE less A eighths of a lane, A / 32 of the road's width
         push de
         ld b,a
@@ -971,7 +1038,8 @@ draw:   ld c,a
         inc l
         ld d,(hl)
         pop af
-.rec:   add a,a
+.rec:   ld (d_index),a
+        add a,a
         add a,a
         ex de,hl
         add hl,a
