@@ -8,8 +8,10 @@ import hashlib
 import json
 from pathlib import Path
 from . import enginekit, z80tonex as Z, hooklib, head_over_heels_music
-from .detectors import head_over_heels_ENTRIES as ENTRIES
+from .detectors import head_over_heels_ENTRIES
 
+# the places the detector knows the game by, and two more that only the engine needs
+ENTRIES = head_over_heels_ENTRIES + ((0x7404, '4F8781', 'h_scheme'), (0x9509, '210040', 'h_wipe'))
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
 CMP = hooklib.CMP_R
 SCHEMES = 11            # 0-7 rooms, 8 all black, 9 and 10 pages

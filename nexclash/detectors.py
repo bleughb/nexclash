@@ -537,8 +537,7 @@ head_over_heels_ENTRIES = (
     (0x9EBC, '477E12', 'h_stored_column_two'), (0x9E57, '26006F', 'h_tiled_column_two'),
     (0x9E91, '26006F', 'h_tiled_column_one'), (0x9562, '7C2100B8', 'h_ui'),
     (0xA0B6, 'ED5354A0', 'h_render_begin'), (0x93E8, '2A52A0', 'h_display_copy'),
-    (0xA59A, 'E5FDE1', 'h_player'), (0x7404, '4F8781', 'h_scheme'),
-    (0x9509, '210040', 'h_wipe'))
+    (0xA59A, 'E5FDE1', 'h_player'))
 
 
 def is_head_over_heels(snap):
