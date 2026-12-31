@@ -53,12 +53,7 @@ t_begin: ld a,(v_pack)
         ld (d_crest),a
         xor a
         ld (d_right),a
-        ld hl,25                                ; tiles are drawn where they come into view
-        ld (d_lo),hl
-        ld hl,280 - 25
-        ld (d_span),hl
-        ld a,97
-        ld (d_ty),a
+        call window
         ret
 things: call t_begin
         ; the turbos left, on top of everything
@@ -179,8 +174,18 @@ things: call t_begin
 .posts: ld a,(d_i)
         cp 20
         jr nc,.out
+        ld hl,g_row0                            ; at a bend in the tunnel the game's lamps of that row still stand in front of the wall
+        cp (hl)
+        jr nz,.p
+        ld a,(g_in)
+        or a
+        jr z,.p
+        call window
         call posts
-        ld hl,d_i
+        call .hole
+        jr .p1
+.p:     call posts
+.p1:    ld hl,d_i
         inc (hl)
         ld a,(hl)
         and 3
@@ -251,6 +256,14 @@ things: call t_begin
         ret c
         cp 97
         ret c
+        ld (d_ty),a
+        ret
+
+window: ld hl,25                                ; tiles are drawn where they come into view
+        ld (d_lo),hl
+        ld hl,280 - 25
+        ld (d_span),hl
+        ld a,97
         ld (d_ty),a
         ret
 
