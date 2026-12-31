@@ -2300,6 +2300,12 @@ def tools_check(src, ci=False):
           'buttons as asked, a fast move not lost; a used place, overlapping sites, a jump in a site and a wrong byte refused%s' % (
               'OK' if not mob else 'FAIL', '' if not mob else ' (%s)' % mob[:3]))
     bad = list(bad) + mob
+    from nexclash import lightgun as _lightgun
+    lgb = _lightgun.selfcheck()
+    print('%-4s tools: light gun aiming on made-up programs: with both aims off every read is the program\'s own; on, each gun\'s trigger and light, '
+          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused%s' % (
+              'OK' if not lgb else 'FAIL', '' if not lgb else ' (%s)' % lgb[:3]))
+    bad = list(bad) + lgb
     from nexclash import artfiles as _artfiles
     arb = _artfiles.selfcheck()
     print('%-4s tools: art files on a made-up program: load by name, the next file picked, a file not on the card, a damaged one, a save and a '
