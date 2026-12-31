@@ -96,7 +96,7 @@ p_setup:
         inc l
         djnz .c
         ld hl,.text
-        ld de,0x50E2                            ; not-address
+        ld de,0x50E2                            ; not-address: the message's place on the screen
 .t:     ld a,(hl)
         or a
         jr z,.said
@@ -139,7 +139,7 @@ p_setup:
         ld a,(v_43)
         nextreg 0x43,a
         nextreg 0x4B,0                          ; the see-through number
-        ld bc,0x303B                            ; no sprite from before
+        ld bc,HW_PORT_SPRITE_SLOT                            ; no sprite from before
         xor a
         out (c),a
         ld h,2                                  ; 128 of 4 bytes
@@ -148,7 +148,7 @@ p_setup:
         djnz .sp
         dec h
         jr nz,.sp
-        ld bc,0x243B                            ; the interrupt's line: 248, at 60 Hz 224
+        ld bc,HW_PORT_NEXT_REG_SELECT                            ; the interrupt's line: 248, at 60 Hz 224
         ld a,5
         out (c),a
         inc b
@@ -176,7 +176,7 @@ p_setup:
         dec d
         jr nz,.f
         ret
-.line:  ld bc,0x243B                            ; Z: the beam is in the first half of the picture's lines
+.line:  ld bc,HW_PORT_NEXT_REG_SELECT                            ; Z: the beam is in the first half of the picture's lines
         ld a,0x1E
         out (c),a
         inc b
@@ -226,7 +226,7 @@ j_art:  ld hl,2                                 ; kind 2, number 0: the art
         ld (v_dst),a
         nextreg 0x12,PG_L2B / 2
         nextreg 0x15,0
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a
         dec a
@@ -349,7 +349,7 @@ stream: nextreg 0x54,PG_ART
         ld h,(hl)
         ld l,e
         nextreg 0x54,a
-        ld de,0xC000                            ; not-address: slot 6
+        ld de,0xC000                            ; not-address: the page in slot 6
         jp dzx0
 
 ; the slide is over: the page's own picture
@@ -408,7 +408,7 @@ copy8k: push bc
         ld a,(guard_a + 1)
         ld (.g + 1),a
         ld d,32
-.r:     ld bc,0x253B
+.r:     ld bc,HW_PORT_NEXT_REG_DATA
 .w:     in a,(c)
 .g:     sub 246
         cp 3
@@ -786,7 +786,7 @@ p_box:  ld a,(v_page)
         call frame
         ld a,PG_TMP
         ld (t_page),a
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the page in slot 4
 .r:     push de
         push hl
         call spot
@@ -966,11 +966,11 @@ p_panel: ld a,(v_off)
         ret
 
 ; panel: the 48 patterns of the empty panel, and the sprites in their places
-panel:  ld bc,0x303B
+panel:  ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         nextreg 0x54,PG_HUD
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the page in slot 4
         ld d,48
 .p:     ld bc,0x005B
         otir
@@ -986,7 +986,7 @@ panel:  ld bc,0x303B
 ; sprites: the 48 of the panel, B dots further left
 sprites:
         ld e,b
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld d,0                                  ; the pattern
@@ -1038,7 +1038,7 @@ map:    ds 32 * 24                              ; the cells on show, 0xFF none
     IFNDEF MOVE
 ; "Enhanced movement": with the line on, and on a core whose DMA has the second dimension (3.03), the three pages of the build with it take the places
 ; of this one's (enduro_racer_moved.asm); it goes on there. If not, all stays as it is. In the place of p_setup, once
-mv_look: ld bc,0x243B
+mv_look: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,1
         out (c),a
         inc b
@@ -1052,11 +1052,11 @@ mv_look: ld bc,0x243B
         nextreg 0x56,GAME6
         jp p_setup
 .on:    ld hl,(v_sp)
-        ld (MV_SP + 0xA000),hl                  ; not-address
+        ld (MV_SP + 0xA000),hl                  ; not-address: the page of the pictures in between, in slot 5
         ld a,(v_speed)
-        ld (MV_SPEED + 0xA000),a                ; not-address
+        ld (MV_SPEED + 0xA000),a                ; not-address: the page of the pictures in between, in slot 5
         di
-        ld hl,0xC000                            ; not-address: slot 6
+        ld hl,0xC000                            ; not-address: the page in slot 6
         ld de,hooks_org
         ld bc,0x2000
         ldir

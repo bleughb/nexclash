@@ -22,9 +22,9 @@ RECORD = 'enduro_racer'
 T = sitetable.load(RECORD)
 S = T.site
 HOOK_PAGE, SHAPE6, INK7, SHAPE7, STORE6 = 24, 25, 26, 27, 28       # 8K pages, as in the source
-ENTRY = 0x8106                          # LD SP,0 / IM 2 / EI / CALL the screen clear: where the loaded game starts
+ENTRY = S('local.start.entry')          # LD SP,0 / IM 2 / EI / CALL the screen clear: where the loaded game starts
 BUFFER, ROWS = S('buffer.base'), S('local.rows.table')
-RIDERS = 0xA69C                         # in the game's loop: CALL the riders, the first of an update's plots
+RIDERS = S('local.riders.call')         # in the game's loop: CALL the riders, the first of an update's plots
 SHOWN = S('local.backdrop.call')        # and the first instruction after the copy
 SOUND = S('local.irq.sound')            # the interrupt routine's timed loop for the beeper
 KINDS = ('player', 'rider', 'vehicle', 'dust')
@@ -121,12 +121,12 @@ class Patch(object):
                 pack = pack[:pp.PAGE] + music.dress(pack[pp.PAGE:], {k: int(v, 16) for k, v in profile['painted_hooks']['syms'].items()}, pp.HOOK)
         self.page = bytes(self.code)
         # the pages the hooks fill themselves are named too: nothing else may take them
-        self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(16384), 14: bytes(16384)}
+        self.extra_banks = {12: bytes(self.code) + bytes(8192), 13: bytes(hwaddr.BANK_SIZE), 14: bytes(hwaddr.BANK_SIZE)}
         if pack:
             self.extra_banks[pp.PACK_BANK] = pack
             self.extra_banks.update(pp.moved_banks(profile['moved_hooks'], move, music))
         if music is not None:                   # the player and the tunes, and its rings
-            self.extra_banks.update(music.banks if music else {k: bytes(16384) for k in MUSIC_BANKS})
+            self.extra_banks.update(music.banks if music else {k: bytes(hwaddr.BANK_SIZE) for k in MUSIC_BANKS})
         self.music, self.sites = music, []
         for name, op, hook in SITES:
             at, to = S(name), self.syms[hook]
@@ -189,9 +189,9 @@ def unpainted(code):
     at = syms['paint_org'] - 0x2000
     if any(code[at:at + len(block)]):
         for a, old, new in links:
-            if code[a - 0x1FFF:a - 0x1FFD] != new.to_bytes(2, 'little'):
+            if code[a - 0x1FFF:a - 0x1FFD] != new.to_bytes(2, 'little'):  # not-address: a place in the hooks' page
                 raise ValueError('not a painted build of this version')
-            code[a - 0x1FFF:a - 0x1FFD] = old.to_bytes(2, 'little')
+            code[a - 0x1FFF:a - 0x1FFD] = old.to_bytes(2, 'little')  # not-address: a place in the hooks' page
         code[at:at + len(block)] = bytes(len(block))
     return bytes(code)
 
@@ -216,9 +216,9 @@ def painted(code, rules):
         raise ValueError('the painting block\'s place is taken')
     out[at:at + len(block)] = block
     for a, old, new in links:
-        if out[a - 0x1FFF:a - 0x1FFD] != old.to_bytes(2, 'little') or out[a - 0x2000] not in (0xCD, 0xD4):
+        if out[a - 0x1FFF:a - 0x1FFD] != old.to_bytes(2, 'little') or out[a - 0x2000] not in (0xCD, 0xD4):  # not-address: a place in the hooks' page
             raise ValueError('no call of %04X at %04X' % (old, a))
-        out[a - 0x1FFF:a - 0x1FFD] = new.to_bytes(2, 'little')
+        out[a - 0x1FFF:a - 0x1FFD] = new.to_bytes(2, 'little')  # not-address: a place in the hooks' page
     c, on = syms['p_colours'] - 0x2000, syms['p_lined'] - 0x2000
     out[c:c + 6 * len(KINDS)] = bytes(v for kind in parts for part in kind for v in part)
     out[on:on + len(KINDS)] = bytes(lined)
@@ -440,7 +440,7 @@ def alone(sim, entry, shape=None):
     m = list(sim.memory)
     m[BUFFER:ROWS] = [0] * (ROWS - BUFFER)
     one = machine(m, sim.registers)
-    one.memory[0x5B00:0x5B02] = m[0x5B00:0x5B02]
+    one.memory[hwaddr.PRINTER_BUFFER:hwaddr.PRINTER_BUFFER + 2] = m[hwaddr.PRINTER_BUFFER:hwaddr.PRINTER_BUFFER + 2]
     r = one.registers
     m = one.memory
     if shape:
@@ -468,10 +468,10 @@ class Template(object):
         m = image(patch, first, patch.code)
         sim = machine(m, patched=True)
         self.model = n = Next(sim, {**blank_pages(), **music_pages(patch)})
-        sim.registers[12], sim.registers[24] = 0xFFF0, S('screen.clear')
+        sim.registers[12], sim.registers[24] = 0xFFF0, S('screen.clear')  # not-address: a stack for the test
         go(sim, (S('local.clear.go'),))
-        self.hooks, self.pages, self.palette = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}, dict(n.palette)
-        self.left = bytes(sim.memory[0x4000:0x10000])
+        self.hooks, self.pages, self.palette = bytes(sim.memory[0x2000:hwaddr.SCREEN]), {k: bytes(v) for k, v in n.pages.items()}, dict(n.palette)
+        self.left = bytes(sim.memory[hwaddr.SCREEN:0x10000])
         self.regs = {k: n.nr.get(k) for k in (0x15, 0x4B, 0x43)}
 
     def next(self, memory, registers, rng=None):
@@ -492,7 +492,7 @@ def image(patch, memory, hooks):
     m = list(memory)
     for a, data in patch.writes(lambda x: memory[x]):
         m[a:a + len(data)] = data
-    m[0x2000:0x4000] = hooks
+    m[0x2000:hwaddr.SCREEN] = hooks
     return m
 
 
@@ -502,7 +502,7 @@ def next_from(tpl, memory, registers, rng=None):
     sim = machine(image(p, memory, tpl.hooks), registers, patched=True)
     pages = {k: list(v) for k, v in tpl.pages.items()}
     for k in (INK7, SHAPE7):
-        pages[k][ROWS - 0xE000:ROWS - 0xE000 + 384] = memory[ROWS:ROWS + 384]
+        pages[k][ROWS - 0xE000:ROWS - 0xE000 + 384] = memory[ROWS:ROWS + 384]  # not-address: the page in slot 7
     n = Next(sim, pages)
     n.palette = dict(tpl.palette)
     if rng:
@@ -638,8 +638,7 @@ def without(memory, registers, chance):
 
 # what the game's interrupt routine keeps for itself (the tune's place, the sounds' counters, what it sends to the AY, its way back, its stack): with interrupts these
 # run on with their number, in the original too
-IRQ_VARS = tuple(a for x, y in ((0x643A, 0x643B), (0x6460, 0x6460), (0x6524, 0x6525), (0x6560, 0x6590), (0x67FB, 0x6800), (0x6817, 0x6837),
-                                (0x6852, 0x6852)) for a in range(x, y + 1))
+IRQ_VARS = tuple(S('local.irq.vars.' + x) + k for x, n in (('a', 2), ('b', 1), ('c', 2), ('d', 49), ('e', 6), ('f', 33), ('g', 1)) for k in range(n))
 
 
 def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
@@ -663,16 +662,16 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
         skip.update(range(*PLOTTER))
     if irq:
         skip.update(IRQ_VARS)
-    if a[0x5800:BUFFER] != b[0x5800:BUFFER] or a[ROWS:] != b[ROWS:]:
-        for at in list(range(0x5800, BUFFER)) + list(range(ROWS, 0x10000)):
+    if a[hwaddr.ATTR:BUFFER] != b[hwaddr.ATTR:BUFFER] or a[ROWS:] != b[ROWS:]:
+        for at in list(range(hwaddr.ATTR, BUFFER)) + list(range(ROWS, 0x10000)):
             if a[at] != b[at] and at not in skip and not sp - 120 <= at < sp:
                 c['%s: memory %04X!' % (tag, at)] += 1
     if b[BUFFER:ROWS] != want.memory[BUFFER:ROWS]:
         c['%s: buffer!' % tag] += 1
-    if b[0x4000:0x5800] != want.memory[0x4000:0x5800]:
+    if b[hwaddr.SCREEN:hwaddr.ATTR] != want.memory[hwaddr.SCREEN:hwaddr.ATTR]:
         c['%s: screen!' % tag] += 1
-    c['colour cells'] += 768
-    c['colour cells unlike the original\'s'] += sum(x != y for x, y in zip(a[0x5800:0x5B00], b[0x5800:0x5B00]))
+    c['colour cells'] += hwaddr.ATTR_SIZE
+    c['colour cells unlike the original\'s'] += sum(x != y for x, y in zip(a[hwaddr.ATTR:hwaddr.PRINTER_BUFFER], b[hwaddr.ATTR:hwaddr.PRINTER_BUFFER]))
     lined = tpl.patch.lined
     want, got = plots.picture(colour, lined), n.picture()
     for k, v in plots.covered.items():
@@ -692,7 +691,7 @@ def compare(c, o, p, n, plots, want, tpl, tag, colour=True, irq=False):
     if not colour:                      # one colour, as at the start of the patch: ULA and sprites together are the original's picture
         off = 0
         for y in range(192):
-            at = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+            at = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
             shown = int.from_bytes(bytes(b[at:at + 32]), 'big')
             for x, v in enumerate(got.get(y, ())):
                 shown |= (v & 15 == 1) << (255 - x)
@@ -744,7 +743,7 @@ def update(tpl, memory, registers, seed=0, irq=None, colour=True, over=True, ori
         regs = list(p.registers)
         p.registers[24] = S('local.over.entry')
         go(p, (S('local.over.go'),))
-        if o.memory[0x4000:0x5800] != p.memory[0x4000:0x5800]:
+        if o.memory[hwaddr.SCREEN:hwaddr.ATTR] != p.memory[hwaddr.SCREEN:hwaddr.ATTR]:
             c['end of play: the picture is not the original\'s!'] += 1
         if n.picture():
             c['end of play: sprites left!'] += 1
@@ -787,7 +786,7 @@ def in_a_row(tpl, memory, registers, updates=12, timed=False):
         done += 1
         if not timed:
             a, b, sp = o.memory, p.memory, o.registers[12]
-            bad = [i for i in range(0x5800, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
+            bad = [i for i in range(hwaddr.ATTR, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
             if bad:
                 c['in a row: memory %04X (update %d)!' % (bad[0], k)] += 1
                 break
@@ -821,13 +820,13 @@ def setup_test(patch, first):
     for a, (w, h) in pictures(m).items():
         want[a:a + w * h] = filled(m[a:a + w * h], w)
         c['shapes'] += 1
-    if bytes(tpl.pages[SHAPE6]) != bytes(want[0xC000:0xE000]):
+    if bytes(tpl.pages[SHAPE6]) != bytes(want[0xC000:0xE000]):  # not-address: the page in slot 6
         c['set-up: shapes at C000!'] += 1
     for page, src in ((INK7, m), (SHAPE7, want)):
         got = tpl.pages[page]
-        if got[:0xB00] != bytes(src[0xE000:0xEB00]) or any(got[0xB00:0x1E00]):
+        if got[:0xB00] != bytes(src[0xE000:0xEB00]) or any(got[0xB00:0x1E00]):  # not-address: the page in slot 7
             c['set-up: page %d!' % page] += 1
-    if any(tpl.left[S('start.tail') - 0x4000:S('start.tail') - 0x4000 + 168]):
+    if any(tpl.left[S('start.tail') - hwaddr.SCREEN:S('start.tail') - hwaddr.SCREEN + 168]):
         c['set-up: the start-up code is still there!'] += 1
     if tpl.regs != {0x15: 1, 0x4B: 0, 0x43: 0}:
         c['set-up: registers!'] += 1
@@ -878,7 +877,7 @@ def full_test(tpl, memory, registers, what):
     if what == 'scenery':
         if n.picture() != plots.picture():
             c['full scenery list: sprites!'] += 1
-    elif n.picture() or p.memory[BUFFER:ROWS] != o.memory[BUFFER:ROWS] or p.memory[0x4000:0x5800] != o.memory[0x4000:0x5800]:
+    elif n.picture() or p.memory[BUFFER:ROWS] != o.memory[BUFFER:ROWS] or p.memory[hwaddr.SCREEN:hwaddr.ATTR] != o.memory[hwaddr.SCREEN:hwaddr.ATTR]:
         c['full %s: not as the original draws it!' % what] += 1
     if any(o.registers[i] != p.registers[i] for i in CMP):
         c['full %s: registers!' % what] += 1
@@ -910,7 +909,7 @@ class Keys(object):
         return v
 
     def write_port(self, registers, port, value, *_):
-        if port & 0xFF == 0xFE or port in (0xFFFD, 0xBFFD):
+        if port & 0xFF == 0xFE or port in (hwaddr.PORT_AY_REG, hwaddr.PORT_AY_DATA):
             self.out.append((port, value))
 
 
@@ -944,7 +943,7 @@ def keys_test(tpl, memory, registers):
                 raise ValueError('the pause does not end')
         m.set_tracer(Keys(*script[0]))
         m.registers[24] = S('local.pause.call')
-        go(m, (S('local.pause.call') + 3,), {S('keys.scan'): look})
+        go(m, (S('local.pause.call') + 3,), {S('local.keys.scan'): look})
         return done[0]
     none, h, g_h, q = ((), 0), ((Keys.H,), 0), ((Keys.G, Keys.H), 0), ((Keys.Q,), 0)
     for script, want in (([h, h, h, none, none, q], None), ([none, none, none, h], None), ([g_h], 0), ([h, h, h, g_h], 3), ([h, h, none, g_h], 3),
@@ -961,9 +960,9 @@ def quiet(out):
     """What goes to the ports, with every volume of the AY chip 0"""
     reg, res = None, []
     for port, v in out:
-        if port == 0xFFFD:
+        if port == hwaddr.PORT_AY_REG:
             reg = v
-        elif port == 0xBFFD and reg in (8, 9, 10):
+        elif port == hwaddr.PORT_AY_DATA and reg in (8, 9, 10):
             v = 0
         res.append((port, v))
     return res
@@ -990,12 +989,12 @@ def sound_test(patch, first, memory, registers, interrupts=24, template=None, be
                     s.set_tracer(log)
                     if k > interrupts:                  # and what the game does once an update until it is over
                         sp = s.registers[12] = regs[12] - 2
-                        s.memory[sp], s.memory[sp + 1] = 0x86, 0xA1
+                        s.memory[sp], s.memory[sp + 1] = S('local.sound.fade.back') & 255, S('local.sound.fade.back') >> 8
                         s.registers[24] = S('local.sound.fade')
-                        go(s, (0xA186,))
+                        go(s, (S('local.sound.fade.back'),))
                     elif k == interrupts:               # a crash
                         s.registers[24] = S('local.sound.hit')
-                        go(s, (0xA186,))
+                        go(s, (S('local.sound.fade.back'),))
                     else:
                         s.registers[26] = 1
                         if not s.accept_interrupt(s.registers, s.memory, regs[24]):

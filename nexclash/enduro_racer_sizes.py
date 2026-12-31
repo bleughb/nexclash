@@ -220,7 +220,7 @@ class Sizes(object):
                     p, place = at[of, j]
                     struct.pack_into('<BHBBbBB', tab, T_SIZE + 8 * n, where[of][0] + p, place, d.shape[1], d.shape[0], middle - d.shape[1], 0, 0)
                     n += 1
-            struct.pack_into('<HBB', tab, T_SERIES + 4 * i, 0x8000 + T_SIZE + 8 * self.series[of]['first'], where[of][1], 0)
+            struct.pack_into('<HBB', tab, T_SERIES + 4 * i, 0x8000 + T_SIZE + 8 * self.series[of]['first'], where[of][1], 0)  # not-address: the page in slot 4
         if T_SIZE + 8 * n > T_SERIES or len(curves) * 256 > T_SIZE:
             raise ValueError('sizes: %d of them, too many for their table' % n)
         for i, a in enumerate(sorted(art.pictures)):

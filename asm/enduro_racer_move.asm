@@ -14,7 +14,7 @@
 ; mv_sites   the game's sites and the Copper; mv_tables what the pack's tables have to have besides
 ; Two generations of everything: V_GEN is the new one's.
         MMU 7,PG_MOVE
-        ORG 0xE000                              ; not-address: slot 7
+        ORG 0xE000                              ; not-address: the page in slot 7
 WORK    EQU 0xC000                              ; not-address: PG_WORK at slot 6
 W_RES   EQU WORK + 0x200                        ; RES bytes a plot, twice MAXNOTE
 W_ID    EQU WORK + 0x700                        ; who it is (2), its distance, 0
@@ -380,8 +380,8 @@ whose:  ld a,(v_big)
         ret
 PG_SIZES EQU 96                                 ; not-address: the first page only a Next with 2 MB has; at slot 4:
 T_SIZE   EQU 0x8E00                             ; not-address: behind the curves, 256 bytes a series
-T_SERIES EQU 0x9800                             ; not-address
-T_WHO    EQU 0x9840                             ; not-address
+T_SERIES EQU 0x9800                             ; not-address: a table in the page at slot 4
+T_WHO    EQU 0x9840                             ; not-address: a table in the page at slot 4
 SIZED    EQU 0x9B00                             ; not-address: the records of the picture being made, 16 bytes each
 
 ; sided: the rows only one of the two has a road in: as the other one's, moved by what they are apart in the first row both have. IX the old one's
@@ -1274,9 +1274,9 @@ t_rec:  db PG_HUD + 1,0,0,8,0,255,255,0,0,0,0,0,0,8,8,0
         ENDM
 ground: ld a,(v_gen)                            ; the new one's words are the second ones, or the first
         or a
-        ld hl,0xE1C1                            ; POP BC, POP HL
+        ld hl,0xE1C1                            ; POP BC, POP HL  ; not-address: two instructions to be written
         jr nz,.o
-        ld hl,0xC1E1
+        ld hl,0xC1E1                            ; not-address: two instructions to be written
 .o:     ld (g_p1),hl
         ld (g_p2),hl
         ld (g_p3),hl
@@ -1308,12 +1308,12 @@ ground: ld a,(v_gen)                            ; the new one's words are the se
         ld hl,gr_init
         ld bc,GR_N * 256 + DMAP
         otir
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F
         out (c),a
         ld bc,0xD000 + DMAP                     ; not-address: row 112 at slot 6, the port
         ld de,0x25F7
-        ld hl,0xD387
+        ld hl,0xD387                            ; not-address: an instruction to be written
         exx
         ld a,(g_crest)                          ; a hill's top: only ground above it
         ld b,a
@@ -1810,7 +1810,7 @@ bjob:   ld a,(jb_w)
         inc d
         ld e,d
         inc e
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F
         out (c),a
         inc b
@@ -2324,7 +2324,7 @@ mv_sites: ld hl,sites
         ldi
         inc bc
         djnz .l
-        ld bc,0x243B                            ; the interrupt's line: 248, at 60 Hz 224
+        ld bc,HW_PORT_NEXT_REG_SELECT                            ; the interrupt's line: 248, at 60 Hz 224
         ld a,5
         out (c),a
         inc b

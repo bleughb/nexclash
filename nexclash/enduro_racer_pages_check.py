@@ -4,13 +4,13 @@ letters are read back from the screen by the game's font, its colours tell the b
 paintings (scene), not from anything the patch has noted."""
 from collections import Counter
 
-from . import enduro_racer as er, enduro_racer_pages as pg, enduro_racer_painted as pp, enduro_racer_painted_check as ck
+from . import enduro_racer as er, enduro_racer_pages as pg, enduro_racer_painted as pp, enduro_racer_painted_check as ck, hwaddr
 
 S = er.S
 FRAME, IRQ = 312 * 224, ck.IRQ_LINE * 224
 KEYS = {'1': (3, 0), 'SPACE': (7, 0), 'A': (1, 0), 'Q': (2, 0), 'P': (5, 0), 'O': (5, 1), 'G': (1, 4), 'H': (6, 4)}
 STEPS, RISE = 32, 164                   # of the slide, of the credits
-SCREEN_WAITS = 26954                    # T a step of the slide waits for the screen's memory, by the simulator that has it; asm: STEP_T
+SCREEN_WAITS = 26954                    # T a step of the slide waits for the screen's memory, by the simulator that has it; asm: STEP_T  # not-address: a time in T states
 TOP = 0x10000                           # not-address: the game's stack begins at the top of the memory
 
 
@@ -86,7 +86,7 @@ class Run(object):
 
 def original(first):
     m = list(first)
-    m[:0x4000] = rom()
+    m[:hwaddr.SCREEN] = rom()
     sim = er.machine(m)
     k = Quiet()
     sim.set_tracer(k)
@@ -108,8 +108,8 @@ def screen(m):
     out = {}
     for r in range(24):
         for c in range(32):
-            b = bytes(m[0x4000 | (r & 0x18) << 8 | k << 8 | (r & 7) << 5 | c] for k in range(8))
-            a = m[0x5800 + 32 * r + c]
+            b = bytes(m[hwaddr.SCREEN | (r & 0x18) << 8 | k << 8 | (r & 7) << 5 | c] for k in range(8))
+            a = m[hwaddr.ATTR + 32 * r + c]
             if a & 7 != a >> 3 & 7:
                 out[c, 8 * r] = font.get(b), a
     return out
@@ -254,7 +254,7 @@ class Pair(object):
         """The same once more; late: T by which the patched machine's beam is further on"""
         import copy
         o, r = original(self.o.m), list(self.o.r)
-        o.m[:0x4000] = self.o.m[:0x4000]
+        o.m[:hwaddr.SCREEN] = self.o.m[:hwaddr.SCREEN]
         o.r[:] = r
         sim = er.machine(self.p.m, self.p.r, patched=True)
         sim.memory[:], sim.registers[:] = self.p.m, self.p.r
@@ -295,8 +295,8 @@ class Pair(object):
         """The game's memory at the same place"""
         a, b, sp = self.o.m, self.p.m, self.o.r[12] or TOP
         self.c['pages: looks at the memory'] += 1
-        if a[0x4000:] != b[0x4000:]:
-            bad = [i for i in range(0x4000, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
+        if a[hwaddr.SCREEN:] != b[hwaddr.SCREEN:]:
+            bad = [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
             self.count(not bad, '%s, memory %04X' % (tag, bad[0] if bad else 0))
         self.count(self.o.r[12] == self.p.r[12] and self.o.r[26] == self.p.r[26], '%s, the stack or the interrupts' % tag)
         self.count(self.n.slots == {1: pp.HOOK, 4: 4, 6: 0, 7: 1}, '%s, pages left' % tag)

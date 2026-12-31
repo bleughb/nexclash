@@ -17,9 +17,9 @@ h_isr_in:
     IFDEF MOVE                                  ; the clock stands since h_irq: the step ahead counts eight times, and neither a player of tunes nor the way
         call owe_held                           ; into and out of this routine is any of it
         call hlib_pace_hold
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
     ELSE
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
         ld (i_sel),a
     ENDIF
@@ -59,7 +59,7 @@ h_isr_out:
     IFDEF MOVE
         call hlib_pace_resume
     ENDIF
-.sel:   ld bc,0x243B
+.sel:   ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,(i_sel)
         out (c),a
     IFDEF IRQ_OWN_STACK

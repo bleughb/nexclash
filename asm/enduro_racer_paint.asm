@@ -488,10 +488,10 @@ narrow: push bc
         jr nz,.w
         ret
 paint_end:
-        ASSERT paint_end <= 0x4000
+        ASSERT paint_end <= 0x4000              ; not-address: the end of the page in slot 1
 
 ; the calls turned over: where, what is called there, what instead
-        ORG 0x4000
+        ORG 0x4000                              ; not-address: the page behind, in slot 2
 links:  dw figure.c_grab1, grab, p_grab1
         dw figure.c_grab2, grab, p_grab2
         dw h_show.c_sprites, sprites, p_sprites

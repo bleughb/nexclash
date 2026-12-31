@@ -730,7 +730,7 @@ sprites:
         ld a,(v_half)
         xor 32
         ld (v_half),a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld (v_pat),a                            ; the pattern, 2 to a number: v_n6 says which
         xor a
@@ -950,7 +950,7 @@ attr:   push hl
         ret
 
 ; commit: the sprites on: the new attributes at once, the ones left over off
-commit: ld bc,0x303B
+commit: ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld a,(v_made)
@@ -1132,7 +1132,7 @@ setup:  push ix
         ld (hl),0
         ldir
         ; the game's page at 0xC000 -> SHAPE6, 256 bytes at a time
-        ld hl,0xC000
+        ld hl,0xC000                            ; not-address: the page in slot 6
 .c:     push hl
         nextreg 0x56,GAME6
         ld de,attrs
@@ -1213,8 +1213,8 @@ setup:  push ix
         pop ix
         ret
 
-page7:  ld hl,0xE000                            ; the page at 0xE000 into the one at 0xC000, its buffer empty
-        ld de,0xE000 - WINDOW
+page7:  ld hl,0xE000                            ; the page at 0xE000 into the one at 0xC000, its buffer empty  ; not-address: the page in slot 7
+        ld de,0xE000 - WINDOW                   ; not-address: the page in slot 7
         ld bc,0x2000
         ldir
         ld hl,SITE_BUFFER_BASE - WINDOW
@@ -1488,8 +1488,8 @@ attrs:   ds MAXTILE * 5                         ; and 256 bytes of the start's c
 FLOOD:   ds 448 + 16
 regblock: ds 96                                 ; the start-up code's
 page_end:
-         ASSERT page_end <= 0x4000
-STORE    EQU 0xC000                             ; in STORE6: 3,456 bytes on the starting grid (measured), 1,986 in play
-STORE_END EQU 0xE000
+         ASSERT page_end <= 0x4000              ; not-address: the end of the page in slot 1
+STORE    EQU 0xC000                             ; in STORE6: 3,456 bytes on the starting grid (measured), 1,986 in play  ; not-address: the page in slot 6
+STORE_END EQU 0xE000                            ; not-address: the end of the page in slot 6
 
         SAVEBIN "enduro_racer_hooks.bin", hooks_org, regblock - hooks_org

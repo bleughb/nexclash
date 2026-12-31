@@ -44,9 +44,9 @@ h_pause:
         call .look
         jr z,.up
         ret
-.look:  ld bc,0x9A13                            ; the game's: Z when nothing is pressed
+.look:  ld bc,0x9A13                            ; not-address: the game's own count for the delay. Z when nothing is pressed
         call SITE_LOCAL_KEYS_DELAY
-        call SITE_KEYS_SCAN
+        call SITE_LOCAL_KEYS_SCAN
         inc a
         ret nz
         in a,(0x1F)

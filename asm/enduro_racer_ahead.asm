@@ -364,7 +364,7 @@ h_refill:                                       ; for CALL 9E7B: the backdrop ba
         ld d,a
         ld e,192                                ; 383 = 2 * 191.5
         mul d,e
-        ld hl,24378
+        ld hl,24378                             ; not-address: a time in T states
         add hl,de
         add hl,de
         ld a,(rk + 1)
@@ -752,7 +752,7 @@ poll:   call now16                              ; (the clock wants to be looked 
         ret c
         ld hl,v_ev
         res 0,(hl)
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x54
         out (c),a
         inc b
@@ -1284,13 +1284,13 @@ flat:   ld a,(v_l2)
 mv_in:  ld sp,stack
         nextreg 0x56,PG_MREAD
         ld hl,0xC500                            ; not-address: slot 6; behind the tables and the path the loader writes
-        ld de,0xE500                            ; not-address: slot 7
+        ld de,0xE500                            ; not-address: a buffer in slot 7
         ld bc,0x1B00
         ldir
         nextreg 0x56,PG_MCODE
         nextreg 0x57,PG_MOVE
-        ld hl,0xC000                            ; not-address
-        ld de,0xE000                            ; not-address
+        ld hl,0xC000                            ; not-address: the page in slot 6
+        ld de,0xE000                            ; not-address: the page in slot 7
         ld bc,0x2000
         ldir
         nextreg 0x56,GAME6

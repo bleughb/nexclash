@@ -6,7 +6,7 @@ import os
 import random
 from collections import Counter
 
-from . import enduro_racer as er, enduro_racer_painted as pp, hooklib, nxb, nxbreader
+from . import enduro_racer as er, enduro_racer_painted as pp, hooklib, nxb, nxbreader, hwaddr
 from .dma import SimDMA
 
 S, T = er.S, er.T
@@ -94,7 +94,7 @@ class Machine(hooklib.NextModel):
         return 0 if port & 255 == 0x1F else hooklib.NextModel.read_port(self, regs, port)
 
     def write_port(self, regs, port, value, *x):
-        if port == 0x123B:
+        if port == hwaddr.PORT_LAYER2:
             self.l2 = value >> 1 & 1
         elif port & 255 == 0x6B:
             jobs, was = self.copier.jobs, self.now()
@@ -147,9 +147,9 @@ class Machine(hooklib.NextModel):
         import numpy as np
         m, out = self.sim.memory, np.zeros((192, 256, 3), np.uint8)
         for y in range(192):
-            a = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+            a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
             bits = np.unpackbits(np.array(m[a:a + 32], np.uint8))
-            at = np.array(m[0x5800 + (y >> 3) * 32:0x5820 + (y >> 3) * 32]).repeat(8)
+            at = np.array(m[hwaddr.ATTR + (y >> 3) * 32:hwaddr.ATTR + 32 + (y >> 3) * 32]).repeat(8)
             c = np.where(bits > 0, at & 7, at >> 3 & 7)
             v = np.where(at & 64, 255, 215)
             out[y] = np.stack([(c >> 1 & 1) * v, (c >> 2 & 1) * v, (c & 1) * v], 1)
@@ -293,7 +293,7 @@ class Template(object):
     def __init__(self, patch, first):
         self.patch, self.first, self.art = patch, bytes(first), paintings()[2]
         go = S('local.race.begin')
-        sim, n = boot(patch, first, start=(0xFFF0, go))     # not-address: a stack
+        sim, n = boot(patch, first, start=(0xFFF0, go))  # not-address: a stack for the test
         self.on, self.bad, self.booted = sim.memory[patch.syms['v_on']], list(n.bad), {p: bytes(n.page(p)) for p in range(pp.SKY, pp.LAST + 1)}
         self.files = list(n.files)
         self.cleared = not any(sim.memory[S('start.tail'):S('start.tail') + 168])
@@ -305,7 +305,7 @@ class Template(object):
         er.go(sim, (S('local.panel.clear') + 3,), limit=9000000)
         interrupt(sim)
         self.start = sim, n
-        self.hooks, self.pages = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}
+        self.hooks, self.pages = bytes(sim.memory[0x2000:hwaddr.SCREEN]), {k: bytes(v) for k, v in n.pages.items()}
         self.state = {k: getattr(n, k) for k in ('l2', 'pal', 'pattern', 'attrs', 'nr', 'clip', 'slots')}
 
     def next(self, memory, registers, rng=None, line=None):
@@ -318,10 +318,10 @@ class Template(object):
         n.copier.st['nr'] = n.nr
         sim.memory[self.patch.syms['v_turn']] = memory[S('local.var.turn')]
         regs = list(sim.registers)              # the panel with the numbers it has by now, as in play
-        sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0
-        sim.memory[0xFFF0], sim.memory[0xFFF1], under = er.SHOWN & 255, er.SHOWN >> 8, sim.memory[0xFFF0:0xFFF2]
+        sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0  # not-address: a stack for the test
+        sim.memory[0xFFF0], sim.memory[0xFFF1], under = er.SHOWN & 255, er.SHOWN >> 8, sim.memory[0xFFF0:0xFFF2]  # not-address: a stack for the test
         er.go(sim, (er.SHOWN,), limit=9000000)
-        sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs
+        sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs  # not-address: a stack for the test
         n.t_last, n.real = regs[25], float(n.line_ * n.t_line)
         return sim, n
 
@@ -345,7 +345,7 @@ LARGE = (7, 13, 15)                     # the columns of the stage and of the tw
 def game_panel(m):
     """The panel's digits as the game has them on its own screen, by its own two fonts, dot by dot: {(column, row): the painting's glyph}, blanks left out"""
     thin, large, out = S('local.font.thin') + 0x180, S('local.font.large'), {}
-    line = lambda y, c: m[0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | c]
+    line = lambda y, c: m[hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | c]
     small = {bytes(m[thin + 8 * k:thin + 8 * k + 8]): k for k in range(10)}
     big = {bytes(m[large + 30 * k:large + 30 * k + 30]): k for k in range(10)}
     for r, c in THIN:
@@ -462,7 +462,7 @@ def depth(c, art, m, objects):
 
 # ---- an update -------------------------------------------------------------------------------------------------------------------
 WAITS = 7400                            # T the copy waits for the screen's memory on the machine, in the build's sum; the simulator has no such waits
-LATE = 20000                            # an update by itself; one with many letters is later once, and the next ones make up for it
+LATE = 20000                            # an update by itself; one with many letters is later once, and the next ones make up for it  # not-address: a time in T states
 
 
 def update(tpl, memory, registers, seed=0, irq=None, original=None, line=None):
@@ -518,9 +518,9 @@ def same(c, tag, tpl, o, p, n, irq=False, skip=()):
         raise ValueError('%s: pages left %s' % (tag, n.slots))
     if n.nr[7] & 3:
         c['%s: speed left!' % tag] += 1
-    if a[0x4000:0x10000] != b[0x4000:0x10000]:
+    if a[hwaddr.SCREEN:0x10000] != b[hwaddr.SCREEN:0x10000]:
         skip = set(skip) | set(er.SCRATCH) | set(er.IRQ_VARS if irq else ()) | {at + i for at, _, new in tpl.patch.sites for i in range(len(new))}
-        bad = [i for i in range(0x4000, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
+        bad = [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp]
         if bad:
             c['%s: memory %04X!' % (tag, bad[0])] += 1
 
@@ -657,7 +657,7 @@ def card_test(patch, first, memory, registers):
         n.slots.pop(5)
         n.__class__ = Machine
         er.low_z80n().install(sim, n.nextreg)
-        hooks, o = bytes(sim.memory[0x2000:0x4000]), er.machine(memory, registers)
+        hooks, o = bytes(sim.memory[0x2000:hwaddr.SCREEN]), er.machine(memory, registers)
         p = er.machine(er.image(patch, memory, hooks), registers, patched=True)
         q = Machine(p, {k: list(v) for k, v in n.pages.items()})
         chance = []

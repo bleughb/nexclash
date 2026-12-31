@@ -134,7 +134,7 @@ class Pages(object):
             if not free:
                 raise ValueError('the pages\' paintings take more than %d pages packed' % ART_PAGES)
             p = max(free)[1]
-            kit[A_LIST + 3 * i:A_LIST + 3 * i + 3] = struct.pack('<BH', ART + 1 + p, 0x8000 + len(store[p]))
+            kit[A_LIST + 3 * i:A_LIST + 3 * i + 3] = struct.pack('<BH', ART + 1 + p, 0x8000 + len(store[p]))  # not-address: the page in slot 4
             store[p] += packed[i]
         out = [bytes(kit)] + [bytes(b).ljust(PAGE, b'\0') for b in store]
         out[-1] = out[-1][:T_TITLE] + colours('title')

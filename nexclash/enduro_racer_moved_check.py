@@ -6,7 +6,7 @@ import copy
 import random
 from collections import Counter
 
-from . import enduro_racer as er, enduro_racer_painted as pp, enduro_racer_painted_check as ck
+from . import enduro_racer as er, enduro_racer_painted as pp, enduro_racer_painted_check as ck, hwaddr
 from .dma import SimDMA
 
 S, T = er.S, er.T
@@ -138,12 +138,12 @@ class Machine(ck.Machine):
             return out
         if port & 255 == 0x1F and self.pad:
             return self.pad(self.now())
-        if port == 0x253B and self.sel == 1:
+        if port == hwaddr.PORT_NEXT_REG_DATA and self.sel == 1:
             return self.nr[1]
         return ck.Machine.read_port(self, regs, port)
 
     def write_port(self, regs, port, value, *x):
-        if port in (0xFFFD, 0xBFFD) and not self.in_irq:
+        if port in (hwaddr.PORT_AY_REG, hwaddr.PORT_AY_DATA) and not self.in_irq:
             self.writes.append((port, value))
         ck.Machine.write_port(self, regs, port, value)
 
@@ -232,7 +232,7 @@ class Moved(object):
             self.base.pack = self.base.extra_banks[pp.PACK_BANK]
         self.syms = {k: int(v, 16) for k, v in profile['moved_hooks']['syms'].items()}
         self.music, self.extra_banks, self.pack = music, self.base.extra_banks, self.base.pack
-        table = self.extra_banks[pp.MCODE // 2][pp.PAGE + self.syms['sites'] - 0xE000:]      # not-address: slot 7
+        table = self.extra_banks[pp.MCODE // 2][pp.PAGE + self.syms['sites'] - 0xE000:]  # not-address: the page in slot 7
         self.sites, new = [], {}
         for k in range(self.syms['SITES_N']):
             r = table[5 * k:5 * k + 5]
@@ -247,7 +247,7 @@ class Moved(object):
         m = list(memory)
         for a, _, data in self.sites:
             m[a:a + len(data)] = data
-        m[0x2000:0x4000] = hooks
+        m[0x2000:hwaddr.SCREEN] = hooks
         return m
 
 
@@ -257,7 +257,7 @@ class Template(object):
     def __init__(self, patch, first, make=Card, card=None):
         self.patch, self.first, self.art = patch, bytes(first), ck.paintings()[2]
         go, y = S('local.race.begin'), patch.syms
-        sim, n = ck.boot(patch.base, first, card, start=(0xFFF0, go), make=make)      # not-address: a stack
+        sim, n = ck.boot(patch.base, first, card, start=(0xFFF0, go), make=make)  # not-address: a stack for the test
         self.moves = all(sim.memory[a:a + 3] == list(b) for a, b in patch.jumps.items())
         self.on = sim.memory[(patch if self.moves else patch.base).syms['v_on']]        # (without the line it is the other build that runs)
         self.big = self.moves and sim.memory[y['v_big']]
@@ -269,7 +269,7 @@ class Template(object):
         er.go(sim, (S('local.panel.clear') + 3,), limit=9000000)
         ck.interrupt(sim)
         self.start = sim, n
-        self.hooks, self.pages = bytes(sim.memory[0x2000:0x4000]), {k: bytes(v) for k, v in n.pages.items()}
+        self.hooks, self.pages = bytes(sim.memory[0x2000:hwaddr.SCREEN]), {k: bytes(v) for k, v in n.pages.items()}
         self.state = {k: getattr(n, k) for k in ('l2', 'pal', 'pattern', 'attrs', 'nr', 'clip', 'slots', 'cop', 'cop_at')}
 
     def next(self, memory, registers, line=0):
@@ -280,10 +280,10 @@ class Template(object):
         n.copier.st['nr'] = n.nr
         sim.memory[self.patch.syms['v_turn']] = memory[S('local.var.turn')]
         regs = list(sim.registers)
-        sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0
-        sim.memory[0xFFF0], sim.memory[0xFFF1], under = er.SHOWN & 255, er.SHOWN >> 8, sim.memory[0xFFF0:0xFFF2]
+        sim.registers[12], sim.registers[24], sim.registers[26] = 0xFFF0, self.patch.syms['refresh'], 0  # not-address: a stack for the test
+        sim.memory[0xFFF0], sim.memory[0xFFF1], under = er.SHOWN & 255, er.SHOWN >> 8, sim.memory[0xFFF0:0xFFF2]  # not-address: a stack for the test
         er.go(sim, (er.SHOWN,), limit=9000000)
-        sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs
+        sim.memory[0xFFF0:0xFFF2], sim.registers[:] = under, regs  # not-address: a stack for the test
         n.t_last, n.real = regs[25], float(n.line_ * n.t_line)
         return sim, n
 
@@ -484,7 +484,7 @@ class Ear(object):
         return out
 
     def write_port(self, registers, port, value, *_):
-        if port in (0xFFFD, 0xBFFD) and not self.run.in_irq:
+        if port in (hwaddr.PORT_AY_REG, hwaddr.PORT_AY_DATA) and not self.run.in_irq:
             self.writes.append((port, value))
 
 
@@ -616,7 +616,7 @@ class Pair(object):
             if k > limit:
                 raise ValueError('did not get to its end: at %04X' % pc)
             if inside and pc == inside[0] and r[12] == inside[1]:
-                if lies and r[12] >= 0x4000:            # (the hooks have a stack of their own)
+                if lies and r[12] >= hwaddr.SCREEN:            # (the hooks have a stack of their own)
                     m[r[12] - 4:r[12]] = lies
                     self.c['the way back in a picture, put right: %s' % ('the original' if sim is self.o else 'the build')] += 1
                 inside = None
@@ -843,7 +843,7 @@ class Pair(object):
         if n.nr[7] & 3 != (3 if ahead else 0):
             c['speed left!'] += 1
         skip = set(er.SCRATCH) | set(er.IRQ_VARS) | {at + i for at, _, new in self.tpl.patch.sites for i in range(len(new))}
-        bad = [i for i in range(0x4000, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp] if a[0x4000:] != b[0x4000:] else []
+        bad = [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in skip and not sp - 120 <= i < sp] if a[hwaddr.SCREEN:] != b[hwaddr.SCREEN:] else []
         if bad:
             c['memory %04X!' % bad[0]] += 1
             self.bad = bad
@@ -867,8 +867,8 @@ def heard(writes):
     """The writes to the sound chip, the volumes as the build without "AY sound" has them: silent"""
     out, at = [], None
     for port, v in writes:
-        at = v if port == 0xFFFD else at
-        out.append((port, 0 if port == 0xBFFD and at in (8, 9, 10) else v))
+        at = v if port == hwaddr.PORT_AY_REG else at
+        out.append((port, 0 if port == hwaddr.PORT_AY_DATA and at in (8, 9, 10) else v))
     return out
 
 
@@ -1009,7 +1009,7 @@ def planted(profile):
     """-> {fault: the build with it}"""
     hooks, out = profile['moved_hooks'], {}
     y = {k: int(v, 16) for k, v in hooks['syms'].items()}
-    pages = {'hooks': (pp.MHOOK, 0x2000, bytes.fromhex(hooks['ahead'])), 'way': (pp.MCODE, 0xE000, bytes.fromhex(hooks['move'])),
+    pages = {'hooks': (pp.MHOOK, 0x2000, bytes.fromhex(hooks['ahead'])), 'way': (pp.MCODE, 0xE000, bytes.fromhex(hooks['move'])),  # not-address: the page in slot 7
              'reader': (pp.MREAD, 0xE000, bytes.fromhex(hooks['reader']))}       # not-address: slots 1 and 7
 
     def data(what):

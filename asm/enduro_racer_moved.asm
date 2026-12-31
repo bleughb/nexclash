@@ -8,7 +8,7 @@
         MMU 1,PG_HOOK
         SAVEBIN "enduro_racer_ahead.bin",hooks_org,page_end - hooks_org
         MMU 7,PG_READ
-        SAVEBIN "enduro_racer_reader.bin",0xE000,pack_end - 0xE000      ; not-address: slot 7
+        SAVEBIN "enduro_racer_reader.bin",0xE000,pack_end - 0xE000; not-address: the page in slot 7
         SAVEBIN "enduro_racer_reader_way.bin",PACKRUN,3
         MMU 7,PG_MOVE
-        SAVEBIN "enduro_racer_move.bin",0xE000,move_end - 0xE000        ; not-address: slot 7
+        SAVEBIN "enduro_racer_move.bin",0xE000,move_end - 0xE000; not-address: the page in slot 7

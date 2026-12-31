@@ -171,12 +171,12 @@ class Art(object):
             w = a.shape[1]
             for i, b in enumerate(spare):                       # whole, each row in one page
                 if len(b) + a.size <= PAGE // 2:
-                    spot[key] = SKY + 4 * i + 3, 0x9000 + len(b)
+                    spot[key] = SKY + 4 * i + 3, 0x9000 + len(b)  # not-address: the page in slot 4
                     b += a.tobytes()
                     return spot[key]
             if len(store[-1]) + w > PAGE:
                 store.append(bytearray())
-            spot[key] = OBJ + len(store) - 1, 0x8000 + len(store[-1])
+            spot[key] = OBJ + len(store) - 1, 0x8000 + len(store[-1])  # not-address: the page in slot 4
             for row in a:
                 if len(store[-1]) + w > PAGE:
                     store.append(bytearray())
@@ -189,7 +189,7 @@ class Art(object):
         for i, a in enumerate(order):
             h, w = self.pictures[a][0].shape
             at = T_PIC + 8 * (i + 1)
-            tab[at:at + 7] = struct.pack('<HBBBH', a, w // 8, h, len(self.sets[a]), 0x8000 + T_LOC + len(locs))
+            tab[at:at + 7] = struct.pack('<HBBBH', a, w // 8, h, len(self.sets[a]), 0x8000 + T_LOC + len(locs))  # not-address: the page in slot 4
             for q in self.sets[a]:
                 locs += struct.pack('<BHB', *put(q), 0)
         if len(order) > 126 or len(locs) > T_CNT - T_LOC:

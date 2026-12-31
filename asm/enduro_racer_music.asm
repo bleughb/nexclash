@@ -40,7 +40,7 @@ mu_on:  jp 0                                    ; behind that instruction
 mu_vols: db 7,0x38,8,0,9,0,10,0                 ; the start of a tune of the game's: its two channels silent, the engine's as its own table has it
 mu_eng: db 10,ENGINE                            ; the engine's with "AY sound", in place of the game's 15
 mu_stub_end:
-        ASSERT mu_stub_end <= 0x4000            ; not-address
+        ASSERT mu_stub_end <= 0x4000            ; not-address: the end of the page in slot 1
 
         MMU 0,PG_MUS
         ORG 0x0000                              ; not-address
@@ -80,7 +80,7 @@ mu_run: ld (mu_sp),sp
         HLIB_SPEED_IN_ABC mu_spd
         call tick
         HLIB_SPEED_OUT_A mu_spd
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,(mu_sel)
         out (c),a
         ld sp,(mu_sp)
@@ -242,7 +242,7 @@ engine: ld a,(SITE_LOCAL_VAR_AY)
         ld b,5
 .s:     adc hl,hl
         djnz .s
-        ld bc,0xFFFD                            ; not-address
+        ld bc,HW_PORT_AY_REG
         ld a,c
         out (c),a                               ; the third
         ld de,0x0300                            ; not-address: register 3 and 2: channel B, the one in the middle
@@ -254,7 +254,7 @@ engine: ld a,(SITE_LOCAL_VAR_AY)
         ld de,0x073D                            ; not-address: the mixer: its tone alone
         call .de
         ld de,0x0900 + ENGINE                   ; not-address
-.vol:   ld bc,0xFFFD                            ; not-address
+.vol:   ld bc,HW_PORT_AY_REG
         ld a,c
         out (c),a
         call .de
@@ -268,7 +268,7 @@ engine: ld a,(SITE_LOCAL_VAR_AY)
         ret
 
 ; the second AY's volumes 0, and the third's
-silent: ld bc,0xFFFD                            ; not-address
+silent: ld bc,HW_PORT_AY_REG
         ld a,c
         out (c),a
         call .all
@@ -289,7 +289,7 @@ silent: ld bc,0xFFFD                            ; not-address
         jr nz,.v
         ret
 
-write:  ld bc,0xFFFD                            ; not-address
+write:  ld bc,HW_PORT_AY_REG
         ld a,0xFE
         out (c),a
         ld hl,mu_regs
@@ -309,7 +309,7 @@ write:  ld bc,0xFFFD                            ; not-address
 
 boot:   inc a
         ld (mu_ready),a
-        ld bc,0x243B                            ; not-address
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,8
         out (c),a
         inc b

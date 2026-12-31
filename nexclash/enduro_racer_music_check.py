@@ -4,7 +4,7 @@ out here from the trace; the third the engine's note as the original's own routi
 channels silent and the engine quieter; the beeper what the original sends, without the engine; the game's memory is the original's; the time is measured."""
 from collections import Counter
 
-from . import enduro_racer as er, enduro_racer_music as em, enduro_racer_painted as pp, enduro_racer_painted_check as ck, enduro_racer_pages_check as pc
+from . import enduro_racer as er, enduro_racer_music as em, enduro_racer_painted as pp, enduro_racer_painted_check as ck, enduro_racer_pages_check as pc, hwaddr
 
 S = er.S
 FIRST, SECOND, THIRD = 0xFF, 0xFE, 0xFD # port FFFD: which AY; the player's choices
@@ -25,11 +25,11 @@ class Note(object):
             m[S('local.var.ay')], m[S('local.var.noise')], m[S('local.var.skid')] = 0, 0, 0
             m[S('local.var.way.on')], m[S('local.var.speed')], m[S('local.var.speed.low')] = int(k[0]), speed, low
             r[12], r[24] = 0xFF00, S('local.irq.way')                           # not-address: any stack
-            m[0xFF00:0xFF02] = 0x00, 0xFE                                       # not-address
+            m[0xFF00:0xFF02] = 0x00, 0xFE  # not-address: an interrupt table for the test
             o, log = er.machine(m, r), Log()
             o.set_tracer(log)
-            er.go(o, (0xFE00,))                                                 # not-address
-            got = dict(zip([v for p, v in log.out if p == 0xFFFD], [v for p, v in log.out if p == 0xBFFD]))
+            er.go(o, (0xFE00,))  # not-address: the test's own interrupt routine
+            got = dict(zip([v for p, v in log.out if p == hwaddr.PORT_AY_REG], [v for p, v in log.out if p == hwaddr.PORT_AY_DATA]))
             self.known[k] = got[4] | got[5] << 8
         return self.known[k]
 
@@ -53,14 +53,14 @@ class Ears(object):
             self.played()
 
     def write_port(self, regs, port, value, *x):
-        if port == 0xFFFD:
+        if port == hwaddr.PORT_AY_REG:
             if value >= 0xFC:
                 self.chip = value
                 return
             if self.chip == FIRST:
                 self.first.append((port, value))
             self.reg = value
-        elif port == 0xBFFD:
+        elif port == hwaddr.PORT_AY_DATA:
             if self.chip == FIRST:
                 self.first.append((port, value))
             elif self.chip == SECOND:
@@ -141,11 +141,11 @@ def silent_tunes(out, on):
     "AY sound" (without it every volume is 0)"""
     reg, res = None, []
     for port, v in out:
-        if port == 0xFFFD:
+        if port == hwaddr.PORT_AY_REG:
             reg = v
-        elif port == 0xBFFD and reg in ((8, 9) if on else (8, 9, 10)):
+        elif port == hwaddr.PORT_AY_DATA and reg in ((8, 9) if on else (8, 9, 10)):
             v = 0
-        elif port == 0xBFFD and reg == 10 and v:
+        elif port == hwaddr.PORT_AY_DATA and reg == 10 and v:
             v = ENGINE if v == 15 else v - 2
         res.append((port, v))
     return res
@@ -156,7 +156,7 @@ class Log(pc.Quiet):
         self.out, self.beeper = [], []
 
     def write_port(self, regs, port, value, *_):
-        if port in (0xFFFD, 0xBFFD):
+        if port in (hwaddr.PORT_AY_REG, hwaddr.PORT_AY_DATA):
             self.out.append((port, value))
         elif port & 255 == 0xFE:
             self.beeper.append(value & 0x10)
@@ -189,7 +189,7 @@ def sound_test(make, memory, registers, interrupts=24):
                             sp = s.registers[12] = regs[12] - 2
                             s.memory[sp], s.memory[sp + 1] = 0x86, 0xA1             # not-address: its RET
                             s.registers[24] = S('local.sound.fade')
-                        er.go(s, (0xA186,))                                         # not-address
+                        er.go(s, (er.S('local.sound.fade.back'),))
                         s.registers[24], s.registers[12] = regs[24], regs[12]
                 sent = [log.out if on else er.quiet(log.out), n.first]
                 c['sound: not the same in a crash!'] += sent[0] != sent[1] or log.beeper != n.beeper
@@ -266,7 +266,7 @@ class Beside(pc.Pair):
     def same(self, tag):
         a, b, sp = self.o.m, self.p.m, self.o.r[12] or pc.TOP
         self.c['places with the memory compared'] += 1
-        bad = [i for i in range(0x5800, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
+        bad = [i for i in range(hwaddr.ATTR, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
         self.count(not bad, '%s, memory %04X' % (tag, bad[0] if bad else 0))
         self.count(self.o.r[12] == self.p.r[12] and self.o.r[26] == self.p.r[26], '%s, the stack or the interrupts' % tag)
 

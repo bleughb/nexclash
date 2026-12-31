@@ -65,7 +65,7 @@ GLYPH_COST EQU 14
 ISR_COST   EQU 29
 BUSY_COST  EQU 9                                ; and in a hook: what the way into and out of the interrupt takes (measured)
 PAGE_COST  EQU 14
-STEP_T     EQU (146640 + 26954) / 14 - 80       ; a step of the slide in the original, sixteenths of a line: T, and what the screen's memory makes it wait;
+STEP_T     EQU (146640 + 26954) / 14 - 80       ; a step of the slide in the original, sixteenths of a line: T, and what the screen's memory makes it wait;  ; not-address: times in T states
                                                 ; less what the interrupts take longer here
 START_T    EQU 8870                             ; what a page's start behind it and its longest sixths take (measured): the last step is shorter by that
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
@@ -570,7 +570,7 @@ flip:
         ret nz
         inc a
         ld (v_l2),a
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a
         ld a,(v_page)
@@ -597,7 +597,7 @@ dma_up: ld hl,dm_up                             ; both ports count up
 dma_fix: ld hl,dm_fix                           ; port A stands still: a fill
 dma_set: ld bc,DM_SET * 256 + 0x6B
         otir
-        ld bc,0x243B                            ; the line's low byte for the guard: the interrupt routine puts the choice back
+        ld bc,HW_PORT_NEXT_REG_SELECT                            ; the line's low byte for the guard: the interrupt routine puts the choice back
         ld a,0x1F
         out (c),a
         ret
@@ -650,7 +650,7 @@ sk_page: ld a,d
         cp e
         jr nz,sk_row
         ld d,HORIZON - 96
-sk_row:   ld bc,0x253B
+sk_row:   ld bc,HW_PORT_NEXT_REG_DATA
 sk_g:     in a,(c)
 guard_a: sub 246
         cp 3
@@ -709,7 +709,7 @@ ground: call dma_fix
         nextreg 0x56,a
         ld a,0xD0                               ; not-address: row 112 at slot 6
         ld (g_d),a
-g_row:  ld bc,0x253B
+g_row:  ld bc,HW_PORT_NEXT_REG_DATA
 g_g:    in a,(c)
 guard_b: sub 244                                ; a row with its kerbs takes up to three lines
         cp 5
@@ -1265,7 +1265,7 @@ nextrow: ld hl,(b_ptr)
         ld a,h
         cp 0xA0                                 ; not-address: slot 4's end
         ret c
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the page in slot 4
         ld (b_ptr),hl
         ld hl,b_page
         inc (hl)
@@ -1678,7 +1678,7 @@ timed:  call held
         call owe_held
         jp isr_out.sel
 ; held: the clock stands from here on; the register chosen at port 0x243B is kept in i_sel. AF, BC, HL lost
-held:   ld bc,0x243B
+held:   ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
         ld (i_sel),a
         jp hlib_pace_hold
@@ -1704,7 +1704,7 @@ owe_held:
 digits: ld hl,0x0754                            ; not-address: registers 7 and 0x54
         call .rd
         push de
-        ld hl,0x5656                            ; not-address
+        ld hl,0x5656                            ; not-address: a register number twice
         call .rd
         push de
         nextreg 7,3
@@ -1730,7 +1730,7 @@ digits: ld hl,0x0754                            ; not-address: registers 7 and 0
         nextreg 7,a
         xor a
         ret
-.rd:    ld bc,0x243B
+.rd:    ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),h
         inc b
         in d,(c)
@@ -1798,7 +1798,7 @@ cell:   ld e,a
         srl d
         jr nc,.up
         set 7,a
-.up:    ld bc,0x303B
+.up:    ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld d,a
         ld a,e                                  ; its base: 256 bytes a pattern, 32 a page
@@ -2492,7 +2492,7 @@ h_rise: call SITE_LOCAL_RISE_ENTRY              ; for CALL 84B2: the credits, a 
         ret
 
 ; off: Layer 2 and the panel's sprites off. AF, BC lost
-off:    ld bc,0x123B
+off:    ld bc,HW_PORT_LAYER2
         xor a
         ld (v_off),a
         ld (v_l2),a

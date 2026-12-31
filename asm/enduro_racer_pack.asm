@@ -4,17 +4,17 @@
 ; J_OK = 1: all of it is in memory. 0 (no pack, a bad one, the card's error): the game shows its own pictures. The file is closed either way:
 ; nothing is read later.
 PACKRUN EQU 0xFFFD                              ; not-address: the way in
-j_ok    EQU 0xFFFC                              ; not-address
+j_ok    EQU 0xFFFC                              ; not-address: a word above the reader's stack
 NBUF    EQU 5                                   ; pages of the buffer
 JPAGES  EQU 6                                   ; pages of memory in an entry
 SPAGES  EQU 9                                   ; and of the sizes for "Enhanced movement"
 PG_BUF  EQU PG_L2A                              ; not-address: Layer 2's pictures are not in use yet
 
         MMU 7,PG_READ
-        ORG 0xE000                              ; not-address: slot 7
+        ORG 0xE000                              ; not-address: the page in slot 7
 NXB_MAXE  EQU 16
 NXB_BUF   EQU PG_BUF
-NXB_STACK EQU 0xFFF0                            ; not-address
+NXB_STACK EQU 0xFFF0                            ; not-address: the reader's own stack
         INCLUDE "lib/nxb_reader.asm"
 
 j_page: DB 0                                    ; where the entry's pages go
@@ -50,7 +50,7 @@ job:    xor a
         call nxb_load
         ret c
         nextreg 0x56,PG_BUF
-        ld a,(0xC000)                           ; not-address: slot 6
+        ld a,(0xC000)                           ; not-address: the page in slot 6
         ld (j_all),a
         or a
         jp z,nxb_fail
@@ -93,7 +93,7 @@ job:    xor a
     IFDEF MOVE
         ; kind 3: every thing in many sizes, for the second megabyte if there is one (nexclash/enduro_racer_sizes.py). Not there, damaged: without them
         nextreg 0x54,PG_SIZES
-        ld hl,0x8000                            ; not-address: slot 4
+        ld hl,0x8000                            ; not-address: the page in slot 4
         ld (hl),0x5A
         ld a,(hl)
         ld (hl),0xA5
@@ -176,8 +176,8 @@ sets:   ld a,(ix+1)
         ld a,(j_part)
         add a,0xC0                              ; not-address: slot 6
         ld b,a
-        ld hl,0xA000                            ; not-address: slot 5
-        ld de,0x8000                            ; not-address: slot 4
+        ld hl,0xA000                            ; not-address: the page in slot 5
+        ld de,0x8000                            ; not-address: the page in slot 4
 .b:     ld c,(hl)
         ld a,(bc)
         ld (de),a
@@ -234,7 +234,7 @@ pages:  ld (j_page),a
         add a,a
         ld c,a
         ld b,0
-        ld hl,0xA000                            ; not-address: slot 5
+        ld hl,0xA000                            ; not-address: the page in slot 5
         ld de,j_lens
         push bc
         ldir
@@ -260,7 +260,7 @@ pages:  ld (j_page),a
         and 0x1F
         or 0xA0
         ld h,a
-        ld de,0x8000                            ; not-address: slot 4
+        ld de,0x8000                            ; not-address: the page in slot 4
         call dzx0
         ld a,d
         xor 0xA0                                ; not-address: the end of slot 4
@@ -289,7 +289,7 @@ each:   ld hl,(nxb_ent + 8)
         ld a,PG_BUF
 .p:     nextreg 0x56,a
         ld (nxb_pg),a
-        ld hl,0xC000                            ; not-address: slot 6
+        ld hl,0xC000                            ; not-address: the page in slot 6
 .k:     push hl
         ld hl,(j_left)
         ld a,(pages.what)
