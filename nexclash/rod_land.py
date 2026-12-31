@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, rod_land_art as art, runchecks, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, rod_land_art as art, rod_land_painted as pp, runchecks, sitetable, visiblecheck
 
 ENGINE = 'rod_land'
 T = sitetable.load(ENGINE)
@@ -126,7 +126,9 @@ def pictures_of(banks):
 class Patch:
     name = 'Rod-Land: every figure -> hardware sprites, bosses -> Layer 2 (alt ROM hooks, 48 bytes of hook RAM under the stack)'
 
-    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None, white=False):
+    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None, white=False, pages=None, painted=False):
+        """pages: {8K page: bytes} of the paintings' code (rod_land_painted.code_pages), in every build that comes with the pack; painted:
+        "Painted scenery", the three bytes of the set-up that make the build read it"""
         self.hooks, self.ring, self.cmap, self.white = hooks, ring, cmap, white
         self.leave, self.change = leave, change     # a negative's: sites not hooked, a change to the compiled art
         self.prof = load_profile() if hooks else None
@@ -136,6 +138,8 @@ class Patch:
         if hooks:
             at = self.syms['palette'] - self.syms['setup']
             self.stub_extra = self.stub_extra[:at] + art.palette(white)[1] + self.stub_extra[at + 256:]
+            if pages:
+                self.stub_extra = pp.with_setup(self.stub_extra, self.syms['setup'], painted)
         self.setup_call = self.syms['setup'] if hooks else None
         self.hook_page_data = b''
         self.uses_printer_buffer = False
@@ -154,7 +158,7 @@ class Patch:
         self.page = bytes(page)
         self.altrom_low = (ALT_PAGE + 1, rom[:PAGE])
         self.sites = []
-        self.extra_banks = {}
+        self.extra_banks = {p // 2: pages.get(p & ~1, bytes(PAGE)) + pages.get(p | 1, bytes(PAGE)) for p in pages or {}} if hooks else {}
 
     def compiled(self, banks):
         pics, extras, boss, sets = pictures_of(banks)
