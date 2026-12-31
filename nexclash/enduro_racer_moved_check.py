@@ -258,7 +258,8 @@ class Template(object):
         self.patch, self.first, self.art = patch, bytes(first), ck.paintings()[2]
         go, y = S('local.race.begin'), patch.syms
         sim, n = ck.boot(patch.base, first, card, start=(0xFFF0, go), make=make)      # not-address: a stack
-        self.on, self.moves = sim.memory[y['v_on']], all(sim.memory[a:a + 3] == list(b) for a, b in patch.jumps.items())
+        self.moves = all(sim.memory[a:a + 3] == list(b) for a, b in patch.jumps.items())
+        self.on = sim.memory[(patch if self.moves else patch.base).syms['v_on']]        # (without the line it is the other build that runs)
         self.big = self.moves and sim.memory[y['v_big']]
         n.slots.pop(5)
         n.__class__ = Machine
