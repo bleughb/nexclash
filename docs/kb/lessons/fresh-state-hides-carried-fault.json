@@ -1,0 +1,27 @@
+{
+ "id": "lesson.fresh-state-hides-carried-fault",
+ "kind": "pitfall",
+ "claim": "A check that pokes new code into a saved state and sets the engine's variables anew cannot find faults carried over from before, such as a queue out of step: also drive through the real change with the finished build.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-30: a picture outside the loop set one end of the queue of views back and not the other; views then came out of order in stages 2 to 5. Checks from states with the variables set anew passed; 60 frames after each real change of stage found it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "saved state",
+  "queue",
+  "check",
+  "stage change",
+  "order"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B2",
+  "B3"
+ ]
+}

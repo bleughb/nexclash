@@ -111,6 +111,17 @@ Nothing has run on a Next. To check: start-up and the briefing; the 28 MHz windo
 - [kb lesson.ld-a-i-read-twice: single LD A,I in 1.2] 1.2's Enhanced read I once in two places (sound_tick, pace_wait_e) to pick the clock for a check; main's IFF audit (the --tools run) forbids that, and the pilot had no such audit. 1.3 calls iff_off at both (CALL + JR C, the same 5 bytes), which reads twice; iff_off sits at the end of the page so no other label moves. Default bytes change too (the code is shared) though it never runs there; pace equal to 1.2 in every mode.
 - [none: pace lessons] The Orig. pace fit and menu-bank lessons are in the pilot run's notes; nothing here changes them.
 
+- [kb lesson.road-place-counter-wraps] failed: a car's place is its segment and a part; ahead of the camera was "no carry after the subtraction". The game counts segments in a byte, so near its end everything ahead was dropped (296 of 9,440 updates). Now only the difference counts.
+- [kb lesson.dropped-view-undo-its-uploads] failed: views prepared and never shown left their patterns marked as loaded.
+- [kb lesson.fresh-state-hides-carried-fault] failed: the monitor's car set `v_pack` to 0 and left `q_head`: from the second briefing on the views of stages 2 to 5 were shown one to three places out of order, in every build up to 30 December, 18:44. Both are set now.
+- [local: this game plays with ROM 0 selected, most 128K games with the 48K ROM] failed: the G+H menu's way in lay in the 48K ROM's copy only, and the game never came past it. The printer routine's place in both copies has it now.
+- [local: this game's own samples are timed loops at 0x8136, called from more than one place] failed: they were played while the engine had the machine at 28 MHz, eight times too fast. The door puts them at the game's own speed wherever the call is, and leaves them out while Arcade speech is on.
+- [local: in this game a tunnel without an end in view has no wall of its own] worked: the row where the road ends in a tunnel is where one of its edges turns back (C0E1); with it 161 of 206 updates have the game's row exactly, most others the next one. The lamps of that row still stand in front of the wall.
+- [local: this game's table of the wanted car counts it from row 1, wherever it is] worked: in the first row a car is drawn wherever it stands, beside the player's too; the place across decides.
+- [local: this game's test mode at 0x8000, in play key 1 the stage again, 2 the next, 3 the end, 4 a credit] worked: with it every briefing, stage and the ending can be looked at without a recording of them.
+- [local: this game's questions and briefings run loops of their own] process: the briefing, the question and GAME OVER are not in the main loop: each needs its own door, and each of them was looked at with the queue's numbers beside the picture.
+- [local: a rule of the menu cannot name a colour set of this size] process: with Enhanced colours on, 1.8's engine runs, and the five lines below do nothing; the help line says so.
+
 ## Friction
 - reuse: [none: z80tonex, nextboot and asm2profile did the conversion, boot check and profiles unchanged]
 - retries: [none: the first rebuild matched]
