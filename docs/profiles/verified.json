@@ -13351,8 +13351,8 @@
    "doc": "the_curse_of_sherwood.md",
    "nex": {
     "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
-    "sprites": "d9a03727a23a4114610372f2c1998914",
-    "nooutline": "d669fd021577c61a312a7534c390c025"
+    "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+    "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -13371,8 +13371,8 @@
      "proof": "differential",
      "nex": {
       "plain": "f1efbfe648d0877ab83f3d1d28f58d20",
-      "sprites": "d9a03727a23a4114610372f2c1998914",
-      "nooutline": "d669fd021577c61a312a7534c390c025"
+      "sprites": "0a95028e86611ec0b0da4fda427d3fea",
+      "nooutline": "d10e37b07e37b6a37c070c24a422f6a7"
      },
      "grade": "human-played",
      "mark": "beta",
