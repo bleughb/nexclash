@@ -1034,12 +1034,38 @@ neg_clip: nextreg 0x19,CLIP_X0
         ld hl,CWIN+128*(P_BALL2-P_STAT)
         ld bc,128
         ldir
-        nextreg 0x55,GPAGE      ; not-address
+        ld hl,empties           ; the figures' pictures, made into patterns by now: emptied for the game
+.e:     ld a,(hl)               ; the page ($FF: the end)
+        inc hl
+        cp 0xFF
+        jr z,.ed
+        nextreg 0x53,a          ; MMU slot 3
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; from here, in slot 3
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; so many pairs: mask $FF, data 0
+        inc hl
+        ex de,hl
+.p:     ld (hl),0xFF
+        inc hl
+        ld (hl),0
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.p
+        ex de,hl
+        jr .e
+.ed:    nextreg 0x55,GPAGE      ; not-address
         nextreg 0x53,SPAGE      ; not-address
         nextreg 0x15,0x01       ; sprites on, over the ULA, a higher number in front
         ret
 colours: ds 11*16               ; RRRGGGBB: the engine's palette()
 colours_end:
+empties: ds 16*5+1              ; page, place in slot 3, pairs: the engine's empties()
 setup_end:
 
         SAVEBIN "arkdoh_area.bin",SITE_LOCAL_START_ONCE,area_end-SITE_LOCAL_START_ONCE
