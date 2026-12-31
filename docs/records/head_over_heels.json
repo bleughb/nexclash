@@ -38,14 +38,20 @@
    {
     "name": "colours.bin",
     "path": "head_over_heels/colours.bin",
-    "md5": "eccfadb46671eee398b617295c304ad1",
-    "role": "Private derived drawing/loading data, not a recording; excluded from source contribution"
+    "md5": "8ea81c8ac06f2d4369e230760449f5ab",
+    "role": "Private colour data after the Amiga version (Ocean, 1989), made from the drawings of both; not a recording; excluded from source contribution"
    },
    {
     "name": "palette.bin",
     "path": "head_over_heels/palette.bin",
-    "md5": "d57f9dfbcf2c66931979568b89822155",
-    "role": "Private derived drawing/loading data, not a recording; excluded from source contribution"
+    "md5": "c316e0db4283eb3f004454c7a1126de2",
+    "role": "Private colour data after the Amiga version (Ocean, 1989), made from the drawings of both; not a recording; excluded from source contribution"
+   },
+   {
+    "name": "dark_dots.txt",
+    "path": "head_over_heels/dark_dots.txt",
+    "md5": "a24df3f1ef14ef48efb9753449e3699b",
+    "role": "Private colour data after the Amiga version (Ocean, 1989), made from the drawings of both; not a recording; excluded from source contribution; the dots that are opaque black in the game and have a colour"
    },
    {
     "name": "head_over_heels.scr",
@@ -93,7 +99,7 @@
    "head_over_heels_game_over.rzx"
   ],
   "auto_record": false,
-  "minutes": 7
+  "minutes": 14
  },
  "outputs": {
   "plain": {

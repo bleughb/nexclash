@@ -13,7 +13,10 @@ from .detectors import head_over_heels_ENTRIES as ENTRIES
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
 CMP = hooklib.CMP_R
 SCHEMES = 11            # 0-7 rooms, 8 all black, 9 and 10 pages
+DISPLAY = 0x0980        # in page 26: the picture side of the hooks
 PALETTES = 0x0400       # in page 26: 32 bytes a scheme, two NextREG 44 bytes a colour
+RENDER_K = 104          # the game's code: its time at 3.5 MHz over that at 28 MHz, in sixteenths (measured, 6.5)
+SEE = 14                # a figure's see-through dots as the hooks have them; no drawing has colour 14
 SEE_THROUGH = 7         # NextREG 14; no colour of any scheme may have it
 START_SCHEME = 9        # the snapshot waits on the joystick page, already drawn
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,10 +108,32 @@ def check_colours(colours, memory, dark):
                     if colours[(a + size - 0x4000) * 8:(a + size - 0x3FFF) * 8] != want:
                         bad.append((hex(a + size), 'mask'))
                     used.add(a + size)
+    head = MASK_HALF - 72
+    for half in (0, 12):                                # the eyebrows: bytes 0-1 of Head turned round, 1-2 as stored
+        for y in range(6):
+            for x in range(16):
+                at = head + (4 + y) * 3 + (x + (0 if half == 0 else 8)) // 8
+                flips = colours[(EYEBROWS[0] + half + y * 2 - 0x4000) * 8 + x]
+                there = [colours[(at + 72 - 0x4000) * 8 + x % 8]]
+                if half and flips and there != [0]:
+                    bad.append((hex(at), 'an eyebrow over a see-through dot'))
     bad += [(hex(a), 'listed, but no drawing') for a in listed]
     bad += [(hex(a), 'colours where no drawing is') for a in range(0x4000, 0x10000)
             if a not in used and any(colours[(a - 0x4000) * 8:(a - 0x3FFF) * 8])]
     return bad
+
+
+def one_plane(colours):
+    """The colours as the hooks draw them: a figure's see-through dots hold colour 14, which no drawing uses, and what
+    the game's masks have here is empty. The door the game builds at F9D8 has the same form."""
+    out = bytearray(colours)
+    for start, width, rows, count, masked in DRAWINGS + ((0xF9D8, 3, 56, 1, True),):
+        size = width * rows * 8
+        for n in range(count if masked else 0):
+            at = (start - 0x4000) * 8 + 2 * n * size
+            out[at:at + size] = bytes(SEE if m else v for v, m in zip(out[at:at + size], out[at + size:at + 2 * size]))
+            out[at + size:at + 2 * size] = bytes(size)
+    return bytes(out)
 
 
 def palette_bytes(palette):
@@ -123,10 +148,10 @@ def palette_bytes(palette):
     return bytes(b for v in values for b in (v >> 1, v & 1))
 
 
-def start_picture(bank5, bank2):
-    """The page the snapshot waits on, as Layer 2: its three inks are the page scheme's attributes 1, 2, 3 (BB73)."""
-    row = 0xBB73 - 0x8000 + 6 * START_SCHEME
-    ink = {bank2[row + 3] & 7: 13, bank2[row + 4] & 7: 2, bank2[row + 5] & 7: 15}
+def start_picture(bank5):
+    """The page the snapshot waits on, as Layer 2: its three inks are the page scheme's attributes 1, 2, 3 (73BB)."""
+    row = 0x73BB - 0x4000 + 6 * START_SCHEME
+    ink = {bank5[row + 3] & 7: 13, bank5[row + 4] & 7: 2, bank5[row + 5] & 7: 15}
     dots = bytearray(49152)
     for y in range(192):
         for x in range(32):
@@ -156,12 +181,12 @@ class EnhancedPatch(OriginalPatch):
         for key, at in self.blocks.items():
             data = bytes.fromhex(hooks[key])
             page[at - 8192:at - 8192 + len(data)] = data
-        page[0x1732:0x1739] = bytes(7)
+        page[0x1732:0x173D] = bytes(11)
         page[0x1740:0x175C] = bytes(28)
         self.page = bytes(page)
         low = bytearray(Z.rom48()[:8192])
         low[0x38:0x3B] = bytes.fromhex('C30030')
-        for key, at in (('kernel', 0x0800), ('mutation', 0x1000), ('pace', 0x1600)):
+        for key, at in (('kernel', 0x0800), ('display', DISPLAY), ('mutation', 0x1000), ('pace', 0x1600)):
             data = bytes.fromhex(hooks[key])
             low[at:at + len(data)] = data
         colours = (assets / 'colours.bin').read_bytes()
@@ -171,8 +196,9 @@ class EnhancedPatch(OriginalPatch):
         self.assets = assets
         self.colours = colours
         self.dark = read_dark_dots(assets)
+        drawn = one_plane(colours)
         for i in range(24):
-            self.extra_banks[14 + i] = colours[i * 16384:(i + 1) * 16384]
+            self.extra_banks[14 + i] = drawn[i * 16384:(i + 1) * 16384]
         self.palettes = palette_bytes(palette)
         at = PALETTES + 32 * START_SCHEME
         low[PALETTES:PALETTES + len(self.palettes)] = self.palettes
@@ -207,7 +233,8 @@ class EnhancedPatch(OriginalPatch):
         bad = check_colours(self.colours, memory, self.dark)
         if bad:
             raise ValueError(f'Head Over Heels colours do not fit the game: {bad[:4]}')
-        for i, page in enumerate(start_picture(snap.banks[5], snap.banks[2])):
+        self.memory = memory
+        for i, page in enumerate(start_picture(snap.banks[5])):
             self.extra_banks[38 + i] = page
         self.sites = []
         for pc, expected, label in self.entries:
@@ -362,12 +389,14 @@ class Machine:
   self.pages[28]=[0x55]*8192;self.pages[29]=[0xaa]*8192
   mapping=[26,24,10,11,4,5,28,29]if private else[255,255,25,11,4,5,0,1]
   self.mem=Mem(self.pages,mapping,alt);self.nr={7:3 if private else clock,**{0x50+i:v for i,v in enumerate(mapping)}}
-  self.mem[0x3732]=0;self.mem[0x3734]=0;self.mem[0x3735]=0;self.mem[0x3736]=0;self.mem[0x3737]=0
+  self.pages[24][0x1732:0x173d]=[0]*11
   self.mem[0x3702]=0xab;self.mem[0x3705]=clock;self.mem[0x3706]=0;self.mem[0x3707]=1
   self.sim=_rw_simulator()(self.mem,config={'int_active':0});self.r=self.sim.registers;self.r[:]=regs
   self.selected=0;self.ay=[];self.ay_clocks=[];self.paging=[];self.clock_log=[]
   self.sim.set_tracer(self);z80n.install(self.sim,self.nextreg)
  def nextreg(self,n,v):
+  if n==7 and hasattr(self,'beam_base'):    # the beam so far at the clock until now
+   self.beam_base+=(self.r[25]-self.beam_t)/(1<<self.nr[7]);self.beam_t=self.r[25]
   self.nr[n]=(self.nr.get(n,0)&~v)if n==0xc8 else v
   if 0x50<=n<=0x57:self.mem.mapping[n-0x50]=v
   if n==7:self.clock_log.append(v)
@@ -546,7 +575,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
         0x9dfd,0x9e0c,0x9e0e,0x76db,0x9d6f,0x81ee,0x8213,0x821a,0xa33f,0xa279,
         0xaecd,0xaf09,0x9ece,0x9ef6}
     oracle=None;counts=collections.Counter();pixels=0;checks=0;started=time.monotonic()
-    a=b=None;failure=None;broken=getattr(patch,'proof_fault',None);last_player_line=None
+    a=b=None;failure=None;broken=getattr(patch,'proof_fault',None)
     # A279 (fill with E) is also its own loop head: the original's taken JR NZ at
     # A27E re-enters it, the patched build never does (the trampoline runs the loop).
     back_edge=False
@@ -556,7 +585,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
             m.sim.opcodes[m.mem[m.r[24]]]()
         raise RuntimeError(('timeout',hex(m.r[24]),hex(end),m.r[12],sp))
     def event(pc,sim):
-        nonlocal a,b,pixels,checks,last_player_line,oracle,back_edge
+        nonlocal a,b,pixels,checks,oracle,back_edge
         if oracle is None:
             oracle=Preview(sim,patch.colours,patch.dark);strange=oracle.adopt()
             if strange:raise AssertionError(dict(start='state of the drawings not understood',where=strange[:6]))
@@ -579,11 +608,11 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
                     at=next(a for a in range(0xcd30+30,0xcd30+72)if ~(oracle.mono[a]|oracle.mono[a+72]|oracle.dark[a])&255)
                     bit=(~(oracle.mono[at]|oracle.mono[at+72]|oracle.dark[at])&255).bit_length()-1
                     cell=bytearray(oracle.col[at]);cell[7-bit]=5;oracle.col[at]=bytes(cell)
-                colour=b''.join(oracle.col[0x4000:])
+                colour=one_plane(b''.join(oracle.col[0x4000:]))
                 for page in range(28,76):b.pages[page]=list(colour[(page-28)*8192:(page-27)*8192])
                 for page in range(76,82):b.pages[page]=[0]*8192
                 b.pages[26][PALETTES:PALETTES+len(patch.palettes)]=list(patch.palettes)
-                blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+                for at,key in((0x1000,'mutation'),(DISPLAY,'display')):blob=bytes.fromhex(p[key]);b.pages[26][at:at+len(blob)]=blob
                 b.pages[24][0x1738]=0
                 if broken=='position':
                     at=SYM['display_copy'];code=bytes(b.pages[26][at:at+20]);i=code.index(bytes.fromhex('D64087'));b.pages[26][at+i+1]=63
@@ -606,12 +635,10 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
             # original recording's elapsed frame time at the player boundary. The
             # native matrix and beam-driven unit cases independently prove waits.
             b.beam_base=counts['7376']*70908+regs[25];b.beam_t=regs[25]
-            if pc==0xa59a:
-                now=b.beam_base//228
-                elapsed=0 if last_player_line is None else max(0,now-last_player_line)
-                for off,value in ((0,now%311),(2,elapsed),(14,0),(18,0),(26,0)):
-                    b.pages[24][0x1740+off:0x1742+off]=[value&255,value>>8]
-                last_player_line=now
+            # This is a proof event by event, not a run on one clock: an open window gets one line since its last
+            # reading, so its wait runs as well. Its length is the unit tests' (pace) and the native measurement's.
+            now=(int(b.beam_base//228)-1)%311;held=b.pages[24][0x174e:0x1750]
+            if b.pages[24][0x174a]:b.pages[24][0x1740:0x1742]=[now&255,now>>8];b.pages[24][0x1752:0x1754]=held
             # Original code can page outside our hooks. Start each isolated
             # comparison with the recording's actual visible bank.
             for n,v in [(7,clock)]+[(0x50+i,v)for i,v in enumerate(entry_map)]:a.nextreg(n,v)
@@ -714,7 +741,7 @@ def _unit_tests(patch,states,neg=None):
         for m in(a,b):m.mem[0xff80:0xff82]=[0x00,0x80]
         for page in range(28,76):b.pages[page]=[(page*11+i*7)&255 for i in range(8192)]
         initial=bytes(v for page in range(28,76)for v in b.pages[page])
-        blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+        for at,key in((0x1000,'mutation'),(DISPLAY,'display')):blob=bytes.fromhex(p[key]);b.pages[26][at:at+len(blob)]=blob
         if fault=='source':
             # Damage the source pixel bank only; the independently retained
             # expected canvas must still detect it.
@@ -752,7 +779,7 @@ def _unit_tests(patch,states,neg=None):
         for m in(a,b):m.mem[0xff80:0xff82]=[0x00,0x80];m.mem[hl:hl+n]=[0x33]*n
         for page in range(28,76):b.pages[page]=[(page*11+i*7)&255 for i in range(8192)]
         initial=bytes(v for page in range(28,76)for v in b.pages[page])
-        blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+        for at,key in((0x1000,'mutation'),(DISPLAY,'display')):blob=bytes.fromhex(p[key]);b.pages[26][at:at+len(blob)]=blob
         site=0xa277 if fault=='old_site' else 0xa279
         if fault:   # the ROM-slot copy runs after the hook's NEXTREG 0x51,255; page 24 before it
             for where,code in((0x2f00+start,b.mem.rom),(0x0f00+start,b.pages[24])):code[where:where+len(old_trampoline)]=list(old_trampoline)
@@ -774,7 +801,7 @@ def _unit_tests(patch,states,neg=None):
         b=Machine(source,True,clock,r)
         for k,v in [(7,clock)]+[(0x50+i,v)for i,v in enumerate(mapping)]:b.nextreg(k,v)
         for m in(a,b):m.palette=[]
-        blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+        for at,key in((0x1000,'mutation'),(DISPLAY,'display')):blob=bytes.fromhex(p[key]);b.pages[26][at:at+len(blob)]=blob
         b.pages[26][PALETTES:PALETTES+len(patch.palettes)]=list(patch.palettes)
         at=syms['h_scheme'];old=list(b.mem[0x7404:0x7407]);b.mem[0x7404:0x7407]=[0xc3,at&255,at>>8]
         for m in(a,b):m.run(0x7407,0xff80)
@@ -783,8 +810,10 @@ def _unit_tests(patch,states,neg=None):
         mismatch|=b.mem.mapping!=mapping or b.nr[7]!=clock
         mismatch|=b.palette!=[(0x43,0x10),(0x40,0)]+[(0x44,v)for v in patch.palettes[32*scheme:32*scheme+32]]
         counts['scheme'+('!'if mismatch else'')]+=1
+    for name,good in pace_cases(source,regs,p,syms,mapping):counts[name+(''if good else'!')]+=1
     # The colour set against the game's drawings, and four sets that must be refused.
-    memory=bytes(16384)+bytes(banks[5])+bytes(banks[2])+bytes(banks[0])
+    # From the snapshot: in a recording some figures are turned round already.
+    memory=patch.memory
     counts['colour_set'+('!'if check_colours(patch.colours,memory,patch.dark)else'')]+=1
     first=0xcd30+34;see=next((a,b)for a in range(first,0xd000)for b in range(8)if patch.colours[(a+72-0x4000)*8+b]==255)
     lit=next((a,b)for a in range(first,0xd000)for b in range(8)if memory[a]&128>>b)
@@ -795,6 +824,51 @@ def _unit_tests(patch,states,neg=None):
         if listed:dark[a]=dark.get(a,0)|128>>b
         counts['negative_'+name+(''if check_colours(bytes(wrong),memory,dark)else'!')]+=1
     return counts
+
+
+TRACE=0
+def pace_cases(source,regs,p,syms,mapping):
+    """The two parts of the game's code that run at 28 MHz must end when the original's would have, whatever the hooks
+    took: every shift the game has, and a composing of a given length; each once more with the wait's target wrong."""
+    def machine(r,old,sites):
+        m=Machine(source,not old,0,r);m.nextreg(0x52,10)
+        for k,v in [(7,0)]+[(0x50+i,v)for i,v in enumerate(mapping)]:m.nextreg(k,v)
+        for at,key in((0x1000,'mutation'),(DISPLAY,'display')):
+            blob=bytes.fromhex(p[key]);m.pages[26][at:at+len(blob)]=blob
+        for page in range(28,82):m.pages[page]=[0]*8192
+        m.beam_base=0;m.beam_t=r[25]
+        for site,label,size in()if old else sites:
+            at=syms[label];m.mem[site:site+size]=[0xc3,at&255,at>>8]+[0]*(size-3)
+        return m
+    def go(m,end):
+        for _ in range(400000):
+            if m.r[24]==end:return
+            m.sim.opcodes[m.mem[m.r[24]]]()
+        raise RuntimeError(('timeout',hex(m.r[24]),hex(end)))
+    def real(m):return m.beam_base+(m.r[25]-m.beam_t)/(1<<m.nr[7])
+    for width,amount,rows,wrong in[(w,a,n,0)for w in(3,4)for a in(1,2,3)for n in(4,15,24)]+[(3,1,24,1)]:
+        r=list(regs);r[24]=0x9ef6;r[12]=0xff80;r[26]=0;r[25]=0;r[0]=amount
+        r[6]=0xcd;r[7]=0x30;r[4]=0xcd;r[5]=0x30+3
+        old=machine(r,True,());new=machine(r,False,((0x9ef6,'h_shift',3),(0x9f36,'h_shift_done',3)))
+        if wrong:
+            blob=bytes(new.pages[26]);i=blob.index(bytes((124,103,149,125)));new.pages[26][i]=62
+        for m in(old,new):m.mem[0xada4]=width;m.mem[0xa057]=rows;go(m,0x9f39)
+        late=(real(new)-real(old))/228
+        if TRACE:print('shift',width,amount,rows,wrong,round(real(old)),round(late,2))
+        yield('negative_shift_time',abs(late)>8)if wrong else('shift_time',abs(late)<=4)
+    first=None
+    for lines,wrong in((12,0),(40,0),(90,0),(40,1)):
+        r=list(regs);r[24]=0xa0b6;r[12]=0xff80;r[26]=0;r[25]=0;r[4]=72;r[5]=96
+        new=machine(r,False,((0xa0b6,'h_render_begin',4),(0x93e8,'h_display_copy',3)))
+        for at,v in((0xa052,96),(0xa053,72),(0x940b,72)):new.mem[at]=v
+        if wrong:
+            blob=bytes(new.pages[26]);i=blob.index(bytes((0x4f,0x3e,RENDER_K)));new.pages[26][i+2]=52
+        go(new,0xa0ba);new.beam_base+=228*lines;new.r[24]=0x93e8;go(new,0x93eb)
+        late=real(new)/228-lines*RENDER_K/16
+        if first is None:first=late     # the ends' time, constant: here without the memory waits of the machine
+        late-=first
+        if TRACE:print('composing',lines,wrong,round(late,2))
+        yield('negative_composing_time',abs(late)>12)if wrong else('composing_time',abs(late)<=2)
 
 
 def room_schemes(memory):
