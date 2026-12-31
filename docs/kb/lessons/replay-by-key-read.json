@@ -1,0 +1,28 @@
+{
+ "id": "lesson.replay-by-key-read",
+ "kind": "method",
+ "claim": "To play a whole recording in an emulator, answer each of the game's own key reads with the recording's value for the read of the same number, not keys by frame: the play cannot drift, and a build and its original reach the same end.",
+ "limit": "Needs a game that draws no random numbers from R or a clock, and a way to answer a port read (a MAME Lua read tap filtered by PC; the ROM's own key scan reads the same rows).",
+ "evidence": [
+  {
+   "game": "games/mag_the_magician.md",
+   "text": "3,150 passes answered at the read routine 0x6C7E through a MAME read tap: sprite and plain build both come to the won game's page. By frame, four alignments one frame apart all went astray.",
+   "quote": "the recording answered at the game's own key reads plays the whole game",
+   "shown_on": "mame"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "replay",
+  "emulator",
+  "keys",
+  "recording",
+  "read tap",
+  "Lua",
+  "drift",
+  "whole game"
+ ],
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}

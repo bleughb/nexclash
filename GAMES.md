@@ -180,6 +180,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | M.O.V.I.E. (1986)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/M.O.V.I.E.%20%281986%29%28Imagine%29/M.O.V.I.E.%20%281986%29%28Imagine%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Mad Mix 2 - en el Castillo de los Fantasmas (1990)(Topo Soft)(128K)(ES) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29.nxc) | Bronze | Nov 2026 |
 | Mad Mix Game (1988)(Topo Soft)(ES) | not yet | Beta | Dec 2026 |
+| Mag the Magician (48K) | not yet | Beta | Dec 2026 |
 | Magnetron | not yet | Beta | Dec 2026 |
 | Majikazo (2012)(RetroWorks) | not yet | Beta | Dec 2026 |
 | Manic Miner (1983)(Bug-Byte Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29.nxc) | Bronze | Nov 2026 |
@@ -225,6 +226,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Pippo (1986)(Mastertronic) | not yet | Beta | Dec 2026 |
 | Platoon (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Platoon%20%281988%29%28Ocean%29%5B128K%5D/Platoon%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Pogo (1984)(Ocean Software) | not yet | Bronze | Dec 2026 |
+| Power Drift (128K) | not yet | Beta | Dec 2026 |
 | Preliminary Monty (2009)(Andrew Zhiglov)(128K) | not yet | Bronze | Dec 2026 |
 | Pssst (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D.nxc) | Silver | Nov 2026 |
 | Pyjamarama (1984)(Mikro-Gen) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pyjamarama%20%281984%29%28Mikro-Gen%29/Pyjamarama%20%281984%29%28Mikro-Gen%29.nxc) | Beta | Nov 2026 |
