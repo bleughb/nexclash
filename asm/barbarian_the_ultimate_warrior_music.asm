@@ -8,7 +8,7 @@
 ; - z_wait: while a hook of ours waits for the original's time (the copier and the drawing: most of a fight);
 ; - z_halt: in place of the main loop's HALT: till the game's interrupt has come. Here a fight's tune is asked for;
 ; - z_delay: in the game's delay, once a millisecond; it is as long as before: its inner loop is shortened by what this takes;
-; - z_beep: between the steps of an effect; z_keys: whenever a key is looked at. Their time is made good like that of every hook;
+; - z_beep, z_rise: between the steps of an effect; z_keys: whenever a key is looked at. Their time is made good like that of every hook;
 ; - z_menu: in place of the beeper's tune, on the first menu page and at the end: the game's own way out of it, a key; z_page: that page begins.
 ; z_pause: silence till the main loop runs again. The menu in play (G + H) knows the first AY only: with both keys down the tune stands.
 ; Interrupts may be on: the game's handler uses none of the slots 0 to 3, and the player's stack has room for it.
@@ -158,8 +158,18 @@ z_keys: ld c,a
         ld a,c
         and 7
         jp SITE_LOCAL_KEY_DOWN + 3
+; CALL from SITE_LOCAL_BEEP_RISE: A = a step's length
+z_rise: push af
+        ld a,CTC_A
+        in a,(CTC_N)
+.seen:  cp 0
+        ld a,EV_LATE
+        call nz,z_ev
+        pop af
+        jp SITE_LOCAL_BEEP_STEP
 z_more_end:
 z_seen2 EQU z_keys.seen
+z_seen4 EQU z_rise.seen
         ASSERT z_more_end <= 0x4000     ; not-address: slot 1's end
 
         ORG Z_LAST
@@ -301,6 +311,7 @@ m_due:  ld a,CTC_A
         ld (z_seen + 1),a
         ld (z_seen2 + 1),a
         ld (z_seen3 + 1),a
+        ld (z_seen4 + 1),a
         ld d,a
         ld a,e
         sub d

@@ -123,6 +123,11 @@ class _PagePatch:
 class PlainPatch(_PagePatch):
     """The plain .nex: no hooks; the slot-1 page holds only the tail restore."""
     name = 'Barbarian plain conversion'
+    rom_copy = True                         # the game reads bytes of the ROM as data (site local.answer.offset), and the Next's own has others there
+
+    def __init__(self):
+        super().__init__()
+        self.more = {ROM_BANK: bytes(rom48())}
 
 
 class Patch(_PagePatch):
@@ -213,7 +218,7 @@ class Patch(_PagePatch):
             self.sites += [jump(n, op, z[e]) for n, op, e in (
                 ('main.loop', 0xC3, 'z_halt'), ('local.delay.outer', 0xC3, 'z_delay'), ('local.key.down', 0xC3, 'z_keys'),
                 ('local.beep.play', 0xC3, 'z_beep'), ('local.tune.menu', 0xCD, 'z_menu'), ('local.tune.end', 0xCD, 'z_menu'),
-                ('local.page.first', 0xCD, 'z_page'), ('local.pause.begin', 0xCD, 'z_pause'))]
+                ('local.page.first', 0xCD, 'z_page'), ('local.pause.begin', 0xCD, 'z_pause'), ('local.beep.rise', 0xCD, 'z_rise'))]
             self.sites.append((S('local.beep.up'), T.expected('local.beep.up')[:2], b'\x3E\x08'))      # the effects under the tune: MIC, not EAR
 
 

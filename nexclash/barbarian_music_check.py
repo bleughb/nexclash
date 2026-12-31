@@ -6,8 +6,8 @@ MusicCheck  over a recording or keys: at each of the line's places the original'
             interrupt. Which tune is due is told here from the original's own steps: its menu page, its beeper tune, its main loop, its pause. Every block of
             registers that reaches the second chip has to be the next step of that tune, and as many steps on as hundredths of a second have passed
 tunes()     both tunes from the first step to well behind their way round
-chord()     G and H down: silence, and the tune goes on where it was
-NEGATIVES   planted faults, each of which one of these must find"""
+stands()    the pause, G and H down: silence, and the tune goes on where it was
+The planted faults, each of which one of these must find: barbarian_scenes.py"""
 import collections
 
 from . import barbarian_check as bc
@@ -18,10 +18,10 @@ from .hooklib import IFF, PC, SP, A, T
 
 LOOP, DELAY_OUTER, KEY, BEEP = (S(n) for n in ('main.loop', 'local.delay.outer', 'local.key.down', 'local.beep.play'))
 TUNE_MENU, TUNE_END, PAGE_FIRST, PAUSE = (S('local.' + n) for n in ('tune.menu', 'tune.end', 'page.first', 'pause.begin'))
-CLEAR, BEEP_PAUSE = S('local.page.clear'), S('local.beep.pause')
+CLEAR, BEEP_PAUSE, RISE = S('local.page.clear'), S('local.beep.pause'), S('local.beep.rise')
 DELAY = S('local.delay.inner') - 3                  # LD BC,n: the delay's first instruction
 CLOCK_T = 35000                                     # not-address: a hundredth of a second at 3.5 MHz
-OWN = range(0x8448, 0x8450)                         # not-address: the beeper tune's own variables: with the line on nobody plays it
+OWN = range(0x8448, 0x8451)                         # not-address: the beeper tune's own variables: with the line on nobody plays it
 MOST, ROUND = 4, 240                                # not-address: steps made good at once; where the clock begins anew
 LATE = 60                                           # not-address: milliseconds: no step may be later in a fight
 VECTOR = 0xBFFF                                     # not-address: the game's interrupt mode 2, I = 0xBF
@@ -90,8 +90,8 @@ class Next(bc.Next):
 
 
 class Machines(bc.Machines):
-    END = {**bc.END, LOOP: 3, DELAY: RET, KEY: RET, BEEP: RET, TUNE_MENU: 3, TUNE_END: 3, PAGE_FIRST: CLEAR - PAGE_FIRST, PAUSE: BEEP_PAUSE - PAUSE}
-    NAMES = {**bc.NAMES, LOOP: 'main loop', DELAY: 'delay', KEY: 'key', BEEP: 'effect', TUNE_MENU: 'menu tune', TUNE_END: 'end tune', PAGE_FIRST: 'menu page', PAUSE: 'pause'}
+    END = {**bc.END, LOOP: 3, DELAY: RET, KEY: RET, BEEP: RET, TUNE_MENU: 3, TUNE_END: 3, PAGE_FIRST: CLEAR - PAGE_FIRST, PAUSE: BEEP_PAUSE - PAUSE, RISE: 3}
+    NAMES = {**bc.NAMES, LOOP: 'main loop', DELAY: 'delay', KEY: 'key', BEEP: 'effect', TUNE_MENU: 'menu tune', TUNE_END: 'end tune', PAGE_FIRST: 'menu page', PAUSE: 'pause', RISE: 'rising sound'}
     NEXT = Next
 
     def __init__(self, *a, **k):
@@ -120,7 +120,7 @@ class Machines(bc.Machines):
         R[T] += 19                                  # not-address: T to take it
 
     def run_original(self, pc, end, want):
-        self.outs, self.reads, self.press = [], 0, 400 if pc in (TUNE_MENU, TUNE_END) else None     # not-address: half-rows the original's tune reads first
+        self.outs, self.reads, self.press = [], 0, 40 if pc in (TUNE_MENU, TUNE_END) else None      # not-address: half-rows the original's tune reads first
         R, m = self.o.registers, self.o.memory
         if pc != LOOP:
             return bc.Machines.run_original(self, pc, end, want)
@@ -235,11 +235,13 @@ class MusicCheck(bc.Check):
             self.heard.ask(bm.FIGHT)
         elif pc == PAUSE:
             self.heard.hold = True
-        nx.blocks = []
+        nx.blocks, extra = [], self.extra
         bc.Check.event(self, pc, m, R)
+        if pc == KEY and self.heard.hold:           # the pause waits for a key: no time that the game has less of
+            self.extra = extra
         for b in nx.blocks:
             self.heard.block(*b)
-        if pc == BEEP:
+        if pc in (BEEP, RISE):
             bad, late = two.effect()
             self.effect_late = max(self.effect_late, late)
             for q in bad:

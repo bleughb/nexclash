@@ -35,7 +35,7 @@ LETTERS = 49                                # not-address: of the font, each col
 NCOL, NCOMMON = 219, 206                    # not-address: palette numbers: all; of the pictures (asm: NCOL, NCOMMON)
 KEYCOL = 0xE3                               # not-address: the colour Layer 2 shows as see-through
 SPAN = 72                                   # not-address: dots across: a picture and the same one turned round lie in one field of 9 cells
-CUT = {91: (1, -24), 92: (2, -24), 101: (20, 0), 102: (20, 0), 106: (33, 0), 107: (33, 0)}      # not-address: a picture that the game keeps cut off,
+CUT = {91: (1, -24), 92: (2, -24), **{n: (20, 0) for n in (101, 102, 103, 104)}, **{n: (33, 0) for n in (106, 107, 108, 109)}}      # not-address: a picture that the game keeps cut off,
 #                                             for a fighter who comes in or is dragged out at the edge: the whole one and how far it is moved. The
 #                                             sprites' window cuts it at the same place
 ROW0 = 76                                   # not-address: the screen's line of the drawing's line 0
@@ -165,7 +165,7 @@ class Figures:
                 tab[who * PICS + n] = at
         for n, (whole, dx) in CUT.items():
             (x, y, w, h), (cx, cy, cw, ch) = self.boxes[whole, 0], self.boxes[n, 0]
-            if (x + w + dx, y + h) != (cx + cw, cy + ch) or cx < x + dx or cy < y:
+            if y + h != cy + ch or cy < y or cx < x + dx or cx + cw > x + dx + w or cx > x + dx and cx + cw < x + dx + w:
                 raise ValueError('picture %d is no part of picture %d' % (n, whole))
             for who in (0, 1):
                 at = tab[who * PICS + whole]

@@ -23,6 +23,8 @@ PLOT, COPY, PICTURE, PIECES, OBJECT, STAR = (S(n) for n in (
 LINE, SHORT, ROW, CELLS, CELLS22, TEXT, FADE_IN, FADE_OUT, WINDOWS, SERPENT = (S('local.' + n) for n in (
     'clear.line', 'clear.short', 'scene.colours', 'clear.cells', 'clear.cells22', 'text.print', 'fade.in', 'fade.out', 'windows', 'serpent.picture'))
 RESTORE = S('local.buffer.restore')
+SPLASH, WAIT = S('local.splash.back'), S('local.tune.wait')
+NO_MATTER = {0: (SPLASH, WAIT, WAIT + 2, WAIT + 4)}    # not-address: the ROM's first byte: who reads it makes nothing of it
 RECS, RECSZ, ACTOR_CALL = S('local.actor.records'), S('local.actor.record_size'), S('local.actor.plot_call')
 BUF, BUFSIZE, ROWTAB, SCRATCH = S('buffer.base'), 0xC00, S('local.copier.row_table'), S('local.plot.scratch')       # not-address: 96 rows of 32
 POINTER, ROOM, STARCELL = S('local.scenery.pointer'), S('local.scenery.room'), S('local.star.cell')
@@ -310,7 +312,7 @@ class Wanted:
         self.ink, self.inked = [[0] * 192 for _ in range(4)], None
         self.layer, self.page = [0] * 192, 'opening'
         self.marks, self.heads, self.step, self.text = {}, ['quiet', 'quiet'], 0, False
-        self.score = set()                          # the score line's cells printed since the check began
+        self.score, self.codes = set(), {}          # the score line's cells printed since the check began; the pages' characters
         self.memo = {}
 
     def restore(self, m):
@@ -551,7 +553,7 @@ class Machines:
             sims.append(s)
         x, y = sims
         rx, ry = x.registers, y.registers
-        for _ in range(400000):                     # not-address: instructions at most
+        for _ in range(4000000):                    # not-address: instructions at most: a page is cleared, with its waits, before the menu takes them
             x.opcodes[x.memory[rx[PC]]]()
             y.opcodes[y.memory[ry[PC]]]()
             if rx[PC] != ry[PC]:
@@ -601,6 +603,7 @@ class Check:
         for q in self.started:
             self.fail('start: ' + q)
         self.begin, self.asleep = begin, begin > 0
+        self.rom = {}                               # the ROM's bytes that the game reads as data, and who does
 
     # the replay's side
     def on_sim(self, sim):
@@ -621,6 +624,17 @@ class Check:
     def on_write(self, a, v, pc, m):
         if self.until is None and not self.asleep:
             self.two.own(a, v)
+
+    read_filter = (SCREEN, ())
+
+    def on_read(self, a, pc, m):
+        """The game reads below the screen what is no instruction of its own: the build has to have Sinclair's byte there"""
+        if 0 <= a - pc < 4 or pc in self.rom.get(a, ()):
+            return
+        self.rom.setdefault(a, set()).add(pc)
+        mine = self.two.nx.page(HOME[a // PAGE])[a % PAGE]
+        if mine != self.m[a] and pc not in NO_MATTER.get(a, ()):
+            self.fail('another byte where the game reads the ROM', '%04X, read at %04X: %02X, Sinclair\'s %02X' % (a, pc, mine, self.m[a]))
 
     def fail(self, why, *info):
         self.c[why.split(': ')[0] + '!'] += 1
@@ -658,6 +672,9 @@ class Check:
             return self.fail('a jump into a patched instruction', '%04X' % pc)
         if pc in (FADE_IN, FADE_OUT) and self.patch.painted and pair(R, (H, L)) == (STEP_UP if pc == FADE_IN else STEP_DOWN):
             self.page_look()
+        if pc in (LINE, SHORT) and self.patch.painted and self.w.text:         # the text has gone, its lines are to follow
+            self.page_look()
+            self.w.text = False
         if pc in self.two.events:
             self.event(pc, m, R)
         self.wanted(pc, m, R)
@@ -699,6 +716,7 @@ class Check:
                     w.score.add(a & 31)
             else:
                 w.text = True
+                w.codes[line_of(a) >> 3, a & 31] = R[A]
         elif pc in (LINE, SHORT):
             w.wipe(line_of(pair(R, (H, L))))
             w.step, w.page = 0, 'menu'
@@ -901,7 +919,7 @@ class Check:
             return
         mine = [got[0][y * 256 + 16:y * 256 + 240] + got[1][y * 256 + 16:y * 256 + 240] for y in LINES]      # not-address: the window's dots
         lines = [line(y) for y in LINES]
-        if k not in (COPY, STAR) and self.lines:
+        if k not in (COPY, STAR, None) and self.lines:
             for y in LINES:
                 i = y - LINES[0]
                 if lines[i] == self.lines[i] and k != WINDOWS:
@@ -933,11 +951,13 @@ class Check:
                 g = bytes(m[a + (y << 8)] for y in range(8))
                 if not any(g):
                     continue
-                ch = q.glyph.get(g)
+                ch = w.codes.get((row, col))        # the game's 0 and O have the same dots: its own code says which
+                if ch is None or bytes(m[FONT + 8 * (ch - 0x30):FONT + 8 * (ch - 0x2F)]) != g:
+                    ch = q.glyph.get(g)
                 if ch is None:
                     return self.fail('a character that is not known', row, col, g.hex())
                 ink = m[ATTR + row * 32 + col] & 7
-                if bool(ink) != bool(w.step):
+                if w.step in (0, 7) and bool(ink) != bool(w.step):      # not-address: between them a row of a darker colour goes sooner than the others
                     self.fail('the original\'s text is not at step %d' % w.step, row, col, ink)
                 if not w.step:
                     continue
@@ -953,10 +973,12 @@ class Check:
                 self.c['characters of pages compared'] += 1
         self.c['steps of pages compared'] += 1
         self.compare(rows, more, 'a page at step %d' % w.step)
+        self.painted_scenery(None, bytes(m[SCREEN:SCREEN_END]))          # what the next change of a line begins with
 
     def ending(self):
         """What the whole play says"""
         c, worst, best = self.c, 0, 0
+        c['bytes of the ROM read as data (report)'] = len(self.rom)
         for k in range(len(self.pace) - LOOPS):
             part = self.pace[k:k + LOOPS]
             r = sum(p[2] for p in part) / (FRAME_T * max(1, sum(p[1] for p in part)))

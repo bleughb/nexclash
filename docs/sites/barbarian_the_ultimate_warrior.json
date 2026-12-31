@@ -51,6 +51,11 @@
   {"name": "local.page.first", "addr": "0x8D27", "bytes": "cda096214548", "mask": "ffffffffffff", "note": "the menu begins: CALL local.page.clear. \"Atari ST music\": CALL z_page"},
   {"name": "local.page.clear", "kind": "value", "value": "0x96A0", "note": "clears a page line by line"},
   {"name": "local.pause.begin", "addr": "0x8ABF", "bytes": "cd599ccdf79b", "mask": "ffffffffffff", "note": "the key for the pause is down: CALL the pause's effect; the game goes on when it is pressed again. \"Atari ST music\": CALL z_pause"},
-  {"name": "local.beep.pause", "kind": "value", "value": "0x9C59", "note": "that effect"}
+  {"name": "local.beep.pause", "kind": "value", "value": "0x9C59", "note": "that effect"},
+  {"name": "local.beep.rise", "addr": "0x9AEC", "bytes": "cd2a9c18ec", "mask": "ffffffffff", "note": "the sorcerer is beaten: a sound that rises for a second, 255 turns of two steps: CALL the second step. \"Atari ST music\": CALL z_rise"},
+  {"name": "local.beep.step", "kind": "value", "value": "0x9C2A", "note": "one step, A = its length"},
+  {"name": "local.answer.offset", "addr": "0x8BCA", "bytes": "e1cd2395110800", "mask": "ffffffffffffff", "note": "the computer's fighter chooses a move: its table for the other's picture has words for the pictures 0 to 89 only; for one who comes in, lies or is dragged out (90 to 109) the words behind it are taken for places, and they lie in the ROM. games/barbarian_the_ultimate_warrior.md has the list"},
+  {"name": "local.splash.back", "addr": "0x8A82", "bytes": "7ee6f877c9", "mask": "ffffffffff", "note": "takes a splash's colour away again; before the first one its place is 0: reads the ROM's first byte and writes it back there"},
+  {"name": "local.tune.wait", "addr": "0x84F3", "bytes": "cb2ecb2ecb2e", "mask": "ffffffffffff", "note": "the beeper's tune: SRA (HL) three times with HL = 0, only to wait"}
  ]
 }
