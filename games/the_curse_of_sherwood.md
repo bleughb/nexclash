@@ -75,6 +75,7 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify 
 
 ## Lessons
 - [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 161 of 162 pictures worked out, 13 dots of our own, 2.5 s at start-up: the slowest, its body rule looks left, right and down. Not solved: the doorway.
+- [local: the start-up finder solves no picture made of three separate pieces] worked: 1.2: `_door` writes the doorway's steps by hand; `_dots` copies the player's own dots (sinking, vanishing) from the player's copy. Build twice after a change of pictures: the recipe worked out live and the kept one can give other bytes.
 - [local: this game calls the ROM interrupt routine from its compose loop] failed: a bare build without the start-up automap step loses the stack at 0xF80A in an emulator; try the finished file.
 - [local: a self-switched plot store] worked: the RET replaces the LD (nn),A that switches the plot's opcode; the byte it wrote is read by the skipped loop alone.
 - [local: a plot place inside its own loop] failed: a verifier counted the whole loop at each turn; count a returned-from loop once.
@@ -102,3 +103,4 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify 
 - 2026-12-28 first whole run: hooks clean; the ROM read, the tail and the colour-cell count repaired; rom_paths passes over the whole recording.
 - 2026-12-28 JNext pace 0.9947 of the original (worst third 0.9971); quick 2,000-frame check passes; the whole-recording verify is still to run.
 - 2026-12-29 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.2: no picture is carried (derived: pictures 0, copies 100); the player's dots for sinking and vanishing are made at start-up too.

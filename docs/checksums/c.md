@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Chuckie Egg (chuckie_egg): `chuckie_egg.nex` daa588edf9cd3a913689da0439f32081, `chuckie_egg_sprites.nex` dcd7f744a73eb59e7ce3236b57c8cef9; verified 2026-12-23
+- Chuckie Egg (chuckie_egg): `chuckie_egg.nex` 23cb2675e67a902bba931df04f941147, `chuckie_egg_sprites.nex` 4aa68544cfb391b03162656effe2367e; verified 2026-12-31
 - Commando (commando): `commando.nex` 509b4ad6c9ef57ea95dedc91f0830a48, `commando_sprites.nex` e51bc661ce0576082c038cfd159d34c8; verified 2026-12-21
 - Crystal Kingdom Dizzy (128K) (crystal_kingdom_dizzy): `crystal_kingdom_dizzy_sprites.nex` 7197d77cccb091e7c0095dde2f044cec; verified 2026-12-02 (machine-played)
 - Cyclone (cyclone): `cyclone.nex` 0497202d81162430984beb99d2903794, `cyclone_sprites.nex` 3df74d9cf0af961091deac17c7cb2594; verified 2026-12-02
