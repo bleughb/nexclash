@@ -9,10 +9,13 @@ twice from the recorded state, as the game and as patched, and works out for its
 plotter alone on an empty buffer, each body by a flood fill of its own, the covering by distance, the order by distance."""
 import argparse
 import functools
+import hashlib
 import os
+import pickle
 import random
 import sys
 import threading
+import time
 import traceback
 from collections import Counter
 
@@ -39,6 +42,7 @@ OPTIONS = {'Original colours': (('opt_colour', 1, 0),),         # a byte of the 
 # With the beeper the game still sets the AY chip's volumes, a note never changed on channel C: nothing to hear on a 48K, which has no AY, but a
 # Next has one. The volumes in these two tables, and in the crash's fade, are 0 unless "AY sound" is on.
 VOLUMES = ('local.sound.volumes', 'local.sound.crash')
+HOOK_BANKS = (8, 11, 12, 18, 21)        # the pages with code of every line, and the packed tunes
 MUSIC_BANKS = (11, 15)                  # "Atari ST music" (enduro_racer_music.py): empty with the line off
 MUSIC_SITES = ('local.sound.start.a', 'local.sound.start.b')    # its table for the start of a tune of the game's
 CHANGED = {'Original colours': 1, 'AY sound': 8}        # bytes of the build an option changes
@@ -395,8 +399,8 @@ def go(sim, stop, at=None, limit=4000000, irq=None, clock=None):
 
 
 def nothing_seen():
-    """What Looks counts: bare is {place: the most lines without an interrupt's}"""
-    return dict(looks=0, held=0, longest=(0, ''), bare={}, lost=Counter())
+    """What Looks counts: bare is {place: the most lines without an interrupt's}; bytes: the names of the bytes it was seen on"""
+    return dict(looks=0, held=0, longest=(0, ''), bare={}, lost=Counter(), bytes=set())
 
 
 LOOKED = {}                             # this process's: {name of the build: what Looks has seen of it}
@@ -413,6 +417,7 @@ class Looks(object):
         y = patch.syms
         self.sim, self.now, self.pace, self.wild = sim, now, y['v_pace'], False
         self.one = LOOKED.setdefault(built(patch), nothing_seen())
+        self.one['bytes'].add(bytes_name(patch.extra_banks))
         self.names = sorted((v, k) for k, v in y.items() if (0x2000 <= v < hwaddr.SCREEN or v >= 0xE000) and not k.isupper() and not k.startswith(('hlib', 'v_')))      # not-address: the hooks' pages
         self.last = [None, None]                # the window's, the debt's: when, how much was held by then, who
         self.at = {y['hlib_since']: lambda: self.look(0), y['hlib_pace_open']: lambda: self.open(0), y['hlib_debt_tick']: lambda: self.look(1), y['hlib_debt_open']: lambda: self.open(1)}
@@ -454,8 +459,35 @@ LINES = 312                             # of a frame
 
 def built(patch):
     """What a build has on, for the check's words"""
-    kind = {'Moved': 'painted, movement', 'Painted': 'painted'}.get(type(patch).__name__, 'plain, outlines' if patch.lined else 'plain')
+    kind = {'Moved': 'painted, movement', 'Painted': 'painted'}.get(type(patch).__name__) or ('plain, outlines' if patch.lined else 'plain')
     return kind + ', tunes' if patch.music else kind
+
+
+def bytes_name(banks):
+    """The name of a build's bytes: the MD5 of all pages of its hooks, in order. Out of it stay what is no code and may differ in a finished patch: where the
+    picture pack's path is, and in the plain page, which is not in place with the paintings on, the byte of the line for the colours"""
+    from . import nxb
+    out = hashlib.md5()
+    for bank in HOOK_BANKS:
+        b = bytearray(banks.get(bank, b'').ljust(hwaddr.BANK_SIZE, b'\0'))
+        if bank == pp.PACK_BANK:
+            b[nxb.READER_PATH:nxb.READER_PATH + nxb.PATH_AREA] = bytes(nxb.PATH_AREA)
+        elif bank == HOOK_PAGE // 2:
+            b[int(load_profile()['hooks']['syms']['opt_colour'], 16) - 0x2000] = 0
+        out.update(b)
+    return out.hexdigest()
+
+
+def finished(nxc, game):
+    """The same names out of a finished patch, by its own menu -> {name of the build: name of its bytes}"""
+    from . import nxc as x
+    with open(nxc, 'rb') as f:
+        patch = f.read()
+    game, out = x.read_file(game), {}
+    for name, lines in (('painted', ()), ('painted, movement', (pp.MOVE_TOGGLE,))):
+        for tunes in ((), ('Atari ST music',)):
+            out[name + ', tunes' * bool(tunes)] = bytes_name(x.nex_banks(x.apply(patch, game=game, toggles=(pp.TOGGLE,) + tunes + lines)))
+    return out
 
 
 def together(into, new):
@@ -468,6 +500,7 @@ def together(into, new):
         for place, lines in x['bare'].items():
             a['bare'][place] = max(a['bare'].get(place, 0), lines)
         a['lost'].update(x['lost'])
+        a['bytes'] |= x['bytes']
 
 
 # the plain build since 1.0: many figures in one update and the interrupt while their sprites are written (354 lines: frames are lost), and the stretch right
@@ -483,14 +516,20 @@ def known(name, place, bare=0):
     return bare <= KNOWN.get(name, -1) and tuple(w.split('(')[-1].rstrip(')') for w in place.split(' to ')) in PLACES
 
 
-def looked(seen, say, want=()):
-    """-> True: the clock was looked at often enough, in every build. want: the builds that have to be among them"""
+def looked(seen, say, want=(), ready=None):
+    """-> True: the clock was looked at often enough, in every build, and each ran on the bytes it has to. want: the builds that have to be among them.
+    ready: finished()'s names; a build that ran on other bytes than the finished patch has counts as not run"""
     bad, most = [], max([x['held'] for x in seen.values()] or [0])
     seen = {name: x for name, x in seen.items() if x['looks']}
     for name in want:
         if name not in seen:
             say('Clock     : %s, FAILED: this build was never run' % name)
             bad.append(name)
+    for name, x in sorted(seen.items()):
+        other = not x['bytes'] or name.startswith('painted') and len(x['bytes']) != 1 or name in (ready or {}) and x['bytes'] != {ready[name]}
+        say('Bytes     : %s, ran on %s%s' % (name, ' and '.join(sorted(x['bytes'])) or 'bytes without a name', '; FAILED, that is no run of the build' if other else
+                                             ', the finished patch\'s' if name in (ready or {}) else ''))
+        bad += [name] if other else []
     for name, x in sorted(seen.items()):
         held = max(x['held'], next((y['held'] for k, y in seen.items() if k == name + ', tunes'), 0))          # the same hooks with the tunes on
         place = max(x['bare'], key=lambda k: (not known(name, k, x['bare'][k]), x['bare'][k]))          # the longest that is not a known one
@@ -1274,6 +1313,7 @@ JOBS = min(3, int(os.environ.get('NEXCLASH_WORKERS') or 3), os.cpu_count() or 1)
 _POOL = []                              # prove_all's workers, for all of its parts
 _ONE = threading.RLock()
 SEEN = {}                               # LOOKED of all workers together
+KEPT = Counter()                        # stretches run now, and taken from an earlier run
 
 
 def machine_error(e):
@@ -1284,14 +1324,65 @@ def machine_error(e):
     raise e
 
 
+# a long check in stretches: with NEXCLASH_STRETCHES=<folder> each writes its result there as soon as it is through, and a check that is started again
+# takes the good ones from there. stretches.txt is for reading: when, good or not, the name of the bytes it ran on, which one, what is wrong
+@functools.lru_cache(maxsize=1)
+def _checkers():
+    """The MD5 of all a stretch's result comes from besides its own work: the toolkit's files and the paintings"""
+    out, here = hashlib.md5(), os.path.dirname(os.path.abspath(__file__))
+    names = [os.path.join(here, n) for n in os.listdir(here) if n.endswith('.py')]
+    for top, _, files in os.walk(pp.folder(), followlinks=True) if pp.folder() else ():
+        names += [os.path.join(top, n) for n in files]
+    for n in sorted(names):
+        with open(n, 'rb') as f:
+            out.update(hashlib.md5(f.read()).digest())
+    return out.digest()
+
+
+def _stretch(f, x):
+    """The file of a stretch's result, by all that goes into it; None: no folder is given"""
+    folder = os.environ.get('NEXCLASH_STRETCHES')
+    if not folder:
+        return None
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, hashlib.md5(_checkers() + pickle.dumps((f.__module__, f.__qualname__, x), 4)).hexdigest() + '.result')
+
+
+def wrong_in(x):
+    """What a stretch's result has against the build: its counters whose names end in !, or no result at all"""
+    if isinstance(x, dict):
+        return [k for k, v in x.items() if str(k).endswith('!') and v]
+    return ['no result'] if x is None else [k for v in x for k in wrong_in(v)] if isinstance(x, (tuple, list)) else []
+
+
+def _kept(path):
+    """A good result of an earlier run, or None"""
+    if path and os.path.exists(path):
+        with open(path, 'rb') as f:
+            return pickle.load(f)
+    return None
+
+
 def _work(work):
     """A worker's job. What goes wrong in it comes back as text: such a copy's Z80NError cannot be sent, and the pool then told only that"""
-    f, x = work
+    f, x, path, planted = work
     LOOKED.clear()
     try:
-        return True, f(x), dict(LOOKED)
+        out = True, f(x), dict(LOOKED)
     except Exception:
-        return False, traceback.format_exc(), {}
+        out = False, traceback.format_exc(), {}
+    if path:
+        bad = wrong_in(out[1]) if out[0] else [out[1].strip().split('\n')[-1]]
+        if out[0] and planted:              # good is what was caught
+            bad = [] if out[1] and (bad or isinstance(out[1], str)) else ['a planted fault is not caught']
+        if not bad:
+            with open(path + '.%d' % os.getpid(), 'wb') as g:       # whole or not at all
+                pickle.dump(out, g)
+            os.replace(path + '.%d' % os.getpid(), path)
+        with open(os.path.join(os.path.dirname(path), 'stretches.txt'), 'a') as g:
+            g.write('%s %s %s %s %s %s\n' % (time.strftime('%H:%M:%S'), 'BAD ' if bad else 'good', ' '.join(sorted(b for v in out[2].values() for b in v['bytes'])) or 'no bytes seen',
+                                            os.path.basename(path)[:8], f.__name__ + (' ' + x[0] if x and isinstance(x[0], str) else ''), '; '.join(bad)[:300]))
+    return out
 
 
 def each_of(f, works, planted=False):
@@ -1299,7 +1390,12 @@ def each_of(f, works, planted=False):
     import multiprocessing
 
     def results(pool):
-        for good, x, seen in pool.imap(_work, [(f, w) for w in works], 1):
+        paths = [_stretch(f, w) for w in works]
+        kept = {k: r for k, r in enumerate(map(_kept, paths)) if r}
+        run = pool.imap(_work, [(f, w, p, planted) for k, (w, p) in enumerate(zip(works, paths)) if k not in kept], 1)
+        KEPT['run'] += len(paths) - len(kept)
+        KEPT['kept'] += len(kept)
+        for good, x, seen in (kept[k] if k in kept else next(run) for k in range(len(paths))):
             if not good:
                 raise RuntimeError('in a worker of the check:\n' + x)
             if not planted:
@@ -1452,7 +1548,10 @@ def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
         from . import enduro_racer_music_check as mc
         parts.append(lambda tell: mc.prove(rzx_path, tell))
     told = [[] for _ in parts]
-    ok = True
+    ok, done = True, os.environ.get('NEXCLASH_FINISHED')         # a finished patch and the game's file, with a | between them
+    ready = finished(*done.split('|')) if done and pp.folder() else {}
+    for name, b in ready.items():
+        say('Finished  : %s, the bytes of its hooks %s' % (name, b))
     with multiprocessing.get_context('spawn').Pool(JOBS) as pool, ThreadPoolExecutor(len(parts)) as threads:
         _POOL.append(pool)
         try:
@@ -1469,7 +1568,9 @@ def prove_all(plain, rzx_path, say, quick=None, each=1, part=(0, 1)):
             _POOL.clear()
     want = ['plain'] + (['painted', 'painted, movement'] if pp.folder() else [])
     want += ['plain, tunes'] + (['painted, tunes', 'painted, movement, tunes'] if pp.folder() else []) if em.folder() else []
-    return looked(SEEN, say, want) and ok
+    if KEPT['kept']:
+        say('Stretches : %d run now, %d taken from an earlier run on the same bytes, by the same check' % (KEPT['run'], KEPT['kept']))
+    return looked(SEEN, say, want, ready) and ok
 
 
 def auto(a, z80, name, out, say):

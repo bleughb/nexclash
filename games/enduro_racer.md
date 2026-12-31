@@ -112,31 +112,33 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
   apart, so things grow in larger steps there. If one of the series cannot be read the line works with the pack's own.
 - The core: from 3.03 on (the DMA's second dimension). Read once at the start; before it the line does nothing and the race is the painted one as it is without it.
 - The change of a picture and the panel's digits with it are made in the interrupt, up to 2.3 ms: that time is taken out of the step's, which counts eight times, and is waited less. The
-  same holds for the tunes' player and for the way in and out of the interrupt (126 T, measured): with the player counted into the step the race with the tunes was about 1.9 % slower than without them.
-- Pace in OverSpec, 1.5 with painting, tunes and movement on, against 1.0 from the same recorded places: 430 equal updates of the five stages (69 s), -0.53, +0.63, -0.17, -0.18 and +0.00 %, together -0.09 %.
-- Different pictures a second there, driving, the updates with a noise or a crash left out: stages 1 to 5 23.6, 23.3, 23.4, 23.5 and 23.9; with them 19.9 to 22.9. Of the gaps
-  88 to 89 % are two frames, 11 % three, less than half a per cent four.
+  same holds for the tunes' player and for the way in and out of the interrupt (126 T, measured).
+- Pace in OverSpec, 1.5 with painting, tunes and movement on, against 1.0 from the same recorded places: 430 equal updates of the five stages (69 s): -0.53 to +0.63 % a stage, together -0.09 %.
+- Different pictures a second there, driving, the updates with a noise or a crash left out: 23.3 to 23.9 a stage; with them 19.9 to 22.9. Of the gaps
+  88 to 89 % are two frames, 11 % three.
 - A rider is the same one from the picture before if they are 16 nearer to 8 farther than expected: with 17 a rider passed at 9 or 10 an update had no pictures in between (25 updates of the recording).
 - The second AF: the marks' routine leaves something in it if the bike flies without its legs, in a stage with marks (0xA048; one update of the recording, 1034). Nothing reads it before it is written again (1,295 updates,
   and the four places with it, go on alike). The build leaves the value of the update before. The check allows and counts this one difference, there only.
 
 ## The panel's digits and the pictures (1.6)
 - With "Enhanced movement" the panel's digits that belong to a picture are made in the interrupt that shows it. With G and H down for the menu the game goes over to its own speed; if TIME changes in that very update, it
-  prints its digit while the smooth picture before still waits. In 1.4 and 1.5 an interrupt in those 1.4 to 2.8 ms made the picture's digits in the middle of the game's, through the same port for the sprites' patterns: a few dots in the
-  wrong place, or half an old digit, until that digit was made again. Found by the comparison at one place of 2,618.
+  prints its digit while the smooth picture before still waits. In 1.4 and 1.5 an interrupt in those 1.4 to 2.8 ms made the picture's digits in the middle of the game's: a few dots in the
+  wrong place, or half an old digit, until that digit was made again. Found at one place of 2,618.
 - 1.6: such a digit is finished first and the picture's come right behind it, less than a frame later.
 - The check does such updates with the beam at one line after the other until an interrupt falls into a digit (one digit, two, a noise, a new stage, a fall) and compares the panel's dots after each digit.
 
 ## The hooks' clock (1.5)
 - asm/lib/hlib_pace.asm reads the screen's line, which starts again every frame: of more than 312 lines between two looks a frame is lost, and the update gets up to 20 ms longer. An interrupt with movement holds up to 168 lines, so
   the hooks may work 144 there without a look.
-- Until 1.4 some stretches were longer. With painting, tunes and movement, the whole recording in runs of 8 updates: 62 frames lost in 2,618 updates, 56 of them in the first update of a run, which is a start. With painting and tunes: 8 in 1,320.
-- 1.5 looks more often: between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, in an unpacking and in a box.
-- 1.6, every update of the recording once in each painted build: none lost. The longest stretch is 238 lines with painting, 244 with the tunes, 246 with movement, 249 with both.
-- The check has a rule for it (`Looks` in nexclash/enduro_racer.py): every stretch between two looks, in every build and every simulated run. More than 312 lines is a fault, and so are the longest without interrupts and the
-  longest interrupt together, as where an interrupt falls is chance.
+- Until 1.4 some stretches were longer: 62 frames lost in 2,618 updates with painting, tunes and movement. 1.5 looks between the parts of a picture, at every fourth thing, in the halves of a new sky, between the ground's pages, in an unpacking and in a box.
+- 1.6, every update of the recording once in each painted build: none lost. The longest stretch: 238 lines with painting, 244 with the tunes, 246 with movement, 249 with both.
+- The rule (`Looks` in nexclash/enduro_racer.py) holds for every stretch between two looks in every simulated run: more than 312 lines is a fault, and so are the longest without interrupts and the longest interrupt together,
+  as where one falls is chance. The tightest place: the copy at 0x2DFC in the build with movement, 142 lines and the longest interrupt (168) = 310 of 312. Two lines are left: nothing may be added there without a look of its own.
+- "Enhanced movement", 1.6, on the finished patch's bytes (hooks 47703e51, with the tunes 5e322e95): 9,024 updates without a fault, 64 of the same comparison with the tunes, 26 of 26 planted faults.
+- A run counts only by its bytes' name: the check prints the MD5 of each build's hook pages; NEXCLASH_FINISHED="patch.nxc|the game's file" takes them out of a finished patch, and another name is a fault.
+  NEXCLASH_STRETCHES=folder: each stretch writes its result there at once, and a check started again takes the good ones of the same bytes, paintings and toolkit.
 - Known and left as it is: in the plain build, since 1.0, writing the figures' sprites can take 245 lines without a look; with an interrupt in it that is more than a frame. Over the whole recording it loses 3 frames in 2,628 updates (the
-  same with "Enhanced colours"): about one update in 900 comes up to 20 ms late, the whole race takes 0.16 % longer. The stretch right before it is 205 lines, 315 with the longest interrupt; nothing was lost there yet. The check counts these two and names them, up to 250 lines (295 with a paint file's outlines, measured 289); any other is a fault. The cure is one look more in that routine.
+  same with "Enhanced colours"): the race takes 0.16 % longer. The stretch right before it is 205 lines, 315 with the longest interrupt. The check counts these two and names them, up to 250 lines (295 with a paint file's outlines, measured 289); any other is a fault. The cure is one look more in that routine.
 
 ## Approved defaults
 - Pace: the original's. Colours: off at the start, as every line of the menu: the original's black see-through figures (the owner's rule, 2026-12-30). "Enhanced colours" is the set behind the line.
@@ -169,11 +171,11 @@ Start with: the hardware checklist below, on a real Next. Ideas for later rounds
 - End of play after every one of them: the screen is the original's, dot for dot, and no sprite is left.
 - Painted: two paint files (all kinds with a black outline; mixed colours, the dust without an outline) over the whole recording: every dot of body, inside and outline where it has to be, 699,636 outline
   dots, none lost; everything else the original's; the first plot to the end of the copy +0.6 % of the original's time. A paint file on the finished .nex gives the bytes the builder gives with it, and goes off again.
-- Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, the original's colours, runs of updates in a row. 12 of 12 planted faults caught.
+- Units: the 41 shapes, a full list of each kind, a new stage, interrupts at any instruction, runs of updates in a row. 12 of 12 planted faults caught.
 - Sound: the interrupt routine's loop always ran at the game's speed. 24 interrupts in a row at each of 12 updates, in both tunes from their start and with a crash:
   "AY sound" sends the values the original sends on a 128K to the same ports; without it the same but for the volumes, and in 5,000 interrupts of each tune nothing raises one.
-- Heard in OverSpec, 38 seconds of play with crashes, each source by itself, against the original with the same keys: the beeper's pitch the same in every 2 seconds, its level within 2 %, the
-  AY chip silent; "AY sound" as the original with 0x7C2F at 0; the same time and speed at the end.
+- Heard in OverSpec, 38 seconds of play with crashes, against the original with the same keys: the beeper's pitch the same in every 2 seconds, its level within 2 %, the
+  AY chip silent; "AY sound" as the original with 0x7C2F at 0.
 - Visible colour: all 768 colour cells after every update, the build's against the original's: 0 unlike.
 - Controls: every key and every button at each of the six reads; the pause with seven scripts of keys (G and H in both orders, a pad).
 
