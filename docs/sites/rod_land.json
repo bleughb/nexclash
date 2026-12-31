@@ -463,6 +463,46 @@
    "bytes": "00000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "free bytes under the game's stack: 384 bytes never read, written or run; the hooks keep 32"
+  },
+  {
+   "name": "local.data.items",
+   "kind": "value",
+   "value": "0x88A6",
+   "note": "the item list, 16 x 4 bytes: address in the work map, code (10 a flower, 22 to 32 a score mark, 2 nothing), count"
+  },
+  {
+   "name": "local.data.item.next",
+   "kind": "value",
+   "value": "0x95B5",
+   "note": "operand: where the scene loader puts the next item"
+  },
+  {
+   "name": "local.data.flower",
+   "kind": "value",
+   "value": "0x850A",
+   "note": "the drawing code of cell code 10: the flowers' phase"
+  },
+  {
+   "name": "local.code.flower1",
+   "addr": "0x8F1B",
+   "bytes": "d936002c36002436",
+   "mask": "ffffffffffffffff",
+   "note": "draws a flower, first phase; the scene loader changes the bytes it writes"
+  },
+  {
+   "name": "local.code.flower2",
+   "addr": "0x8F7D",
+   "bytes": "d936002c36002436",
+   "mask": "ffffffffffffffff",
+   "note": "... second phase; the third is at 0x8FDF"
+  },
+  {
+   "name": "local.data.digits",
+   "addr": "0xB1BA",
+   "kind": "data",
+   "bytes": "007cfec6c6c6fe7c0018383818187e7e",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the panel's digits, 8 bytes each"
   }
  ]
 }
