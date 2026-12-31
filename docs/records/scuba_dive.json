@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "scuba_dive_sprites.nex",
-   "md5": "f6270a0d2c107f2091f63e6ad8622990"
+   "md5": "901113124cdd493253d764a7e827aafe"
   }
  },
  "repro": [],
@@ -130,7 +130,7 @@
  "built_from": {
   "sources": "91ec0b5449e2a78c",
   "outputs": {
-   "sprites": "f6270a0d2c107f2091f63e6ad8622990"
+   "sprites": "901113124cdd493253d764a7e827aafe"
   }
  },
  "checked": {
@@ -232,7 +232,7 @@
   }
  },
  "speed": {
-  "build": "f6270a0d2c107f2091f63e6ad8622990",
+  "build": "901113124cdd493253d764a7e827aafe",
   "pace": 1.0068,
   "how": "the pace step of its B2 check (emulator)",
   "date": "2026-12-28"
@@ -335,6 +335,12 @@
    "original": 51078
   }
  },
+ "carried": {
+  "build": "901113124cdd493253d764a7e827aafe",
+  "pictures": 0,
+  "copies": 238,
+  "notice": "Pictures: made from your own copy of the game when it starts."
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
@@ -351,7 +357,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "f6270a0d2c107f2091f63e6ad8622990",
+   "build": "901113124cdd493253d764a7e827aafe",
    "date": "2026-12-28",
    "not_met": {
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
@@ -387,15 +393,15 @@
    {
     "version": "1.1",
     "date": "2026-12-29",
-    "build": "f6270a0d2c107f2091f63e6ad8622990",
+    "build": "901113124cdd493253d764a7e827aafe",
     "note": "the sprite pictures are made at start-up from the game"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "901113124cdd493253d764a7e827aafe",
+    "note": "Sprite pictures are made at start-up from your own copy"
    }
   ]
- },
- "carried": {
-  "build": "f6270a0d2c107f2091f63e6ad8622990",
-  "pictures": 2048,
-  "copies": 238,
-  "notice": "Pictures: made from your own copy of the game when it starts. Carries 2286 bytes made from the game."
  }
 }
