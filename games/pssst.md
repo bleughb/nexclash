@@ -27,6 +27,9 @@ Two whole machine-played recordings (20,098 and 20,083 frames, 7 games each, fir
 | Boot | simulated: registers and RAM as the snapshot |
 | ROM paths | pass: 572 ROM bytes used, every byte the game runs as recorded |
 | OverSpec | the patch from its menu: loading screen, the game's menu, play |
+- Since 1.1 the patterns are made at start-up from your own copy (nexclash/startauto.py, maker in bank 3); the loading
+  stub saves and restores the game's screen, so the file carries neither (checked with nexclash.derived: pictures 0).
+- The edition built from the other dump (pssst_ed9fe5c9) is 1.1 too, built and checked the same way.
 
 ## Recordings
 - The rzxarchive lists a recording of this game and denies its distribution. The two here are machine-played from
@@ -117,6 +120,9 @@ unchanged; the game's speed as the original's over a minute of play.
 - 2026-11-20: the bitmap is kept (the figures stay drawn under their sprites); only the colour paint goes.
 - 2026-11-20: the flower stays the game's (one picture too tall for two sprites, and it only moves as it grows).
 
+## Lesson use
+- [none: a repair of what the file carries; docs/ENGINE_CONTRACT.md "Ready-made pictures" was followed]
+
 ## Lessons
 - [kb lesson.enhanced-palette-rgb-check: this engine's build step] An Enhanced build's fixed colours were compared as symbols only, never with
   the RGB the set-up uploads (Codex review 2026-11-20): palette_wrong replays the boot's NEXTREG writes against the
@@ -131,6 +137,8 @@ unchanged; the game's speed as the original's over a minute of play.
   third of the edge cases here: this plotter runs on into the next row. The unit places are the game's own.
 - [local: this game's verifier] The replay stopped at 6,000 frames of a 20,000 frame recording: a default meant
   for a free run. A recording is replayed to its end.
+- [local: this build] worked: the patterns are one plain read each of the game's rows (no dot of our own), so they
+  are made at start-up; the loading stub holds the game's screen in a spare page, not in the file.
 
 ## Friction
 - reuse: [local: this game's module] jetpac_v11's module and hooks, turned into this game's by two scripts; the
