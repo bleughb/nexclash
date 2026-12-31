@@ -113,7 +113,7 @@
   {"name": "local.race.begin", "kind": "value", "value": "0x8755", "note": "a race"},
   {"name": "local.rise.call", "addr": "0x8138", "bytes": "cdb284cde184", "note": "CALL 84B2: the credits, a dot up; patched: CALL h_rise"},
   {"name": "local.rise.entry", "kind": "value", "value": "0x84B2", "note": "the whole screen a dot up"},
-  {"name": "local.menu.lines", "addr": "0x818C", "bytes": "21805801800200", "note": "LD HL,5880: what has a paper goes black, then all lines of the menu are printed; patched: CALL h_menu"},
+  {"name": "local.menu.lines", "addr": "0x818C", "bytes": "2180580180027e", "note": "LD HL,5880: what has a paper goes black, then all lines of the menu are printed; patched: CALL h_menu"},
   {"name": "local.box.a", "addr": "0x820F", "bytes": "cdc58321e48c", "note": "CALL 83C5: the box of the control modes; patched: CALL h_box"},
   {"name": "local.box.b", "addr": "0x8258", "bytes": "cdc58321158d", "note": "the same: the box of the keys"},
   {"name": "local.box.entry", "kind": "value", "value": "0x83C5", "note": "a box: BC its place, HL its size"},

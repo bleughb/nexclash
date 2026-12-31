@@ -21,21 +21,51 @@
   ]
  },
  "modules": [
-  "enduro_racer"
+  "enduro_racer",
+  "enduro_racer_moved_check",
+  "enduro_racer_music",
+  "enduro_racer_music_check",
+  "enduro_racer_pages",
+  "enduro_racer_pages_check",
+  "enduro_racer_painted",
+  "enduro_racer_painted_check",
+  "enduro_racer_sizes"
  ],
  "own_modules": [
-  "enduro_racer"
+  "enduro_racer",
+  "enduro_racer_moved_check",
+  "enduro_racer_music",
+  "enduro_racer_music_check",
+  "enduro_racer_pages",
+  "enduro_racer_pages_check",
+  "enduro_racer_painted",
+  "enduro_racer_painted_check",
+  "enduro_racer_sizes"
  ],
  "data": [
+  "asm/enduro_racer_ahead.asm",
   "asm/enduro_racer_hooks.asm",
+  "asm/enduro_racer_irq.asm",
+  "asm/enduro_racer_keys.asm",
+  "asm/enduro_racer_move.asm",
+  "asm/enduro_racer_moved.asm",
+  "asm/enduro_racer_music.asm",
+  "asm/enduro_racer_pack.asm",
+  "asm/enduro_racer_pages.asm",
   "asm/enduro_racer_paint.asm",
+  "asm/enduro_racer_painted.asm",
+  "asm/enduro_racer_refresh.asm",
+  "asm/enduro_racer_road.asm",
+  "asm/enduro_racer_time.asm",
   "docs/profiles/enduro_racer.json",
   "docs/sites/enduro_racer.json"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm",
+  "asm/lib/dzx0.inc",
   "asm/lib/hlib_iff.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -53,7 +83,7 @@
   ],
   "auto_record": false,
   "minutes": 10,
-  "note": "auto: every update of the recording as the original and as built, from the recorded state: registers, all memory, the buffer and the screen against the original without its figures, every sprite dot against the game's own plotter and a flood fill, the end of play after each; the time of both; full lists, interrupts at any instruction, a new stage, runs of updates in a row; two painted builds; 12 planted faults"
+  "note": "auto: every update of the recording as the original and as built, from the recorded state: registers, all memory, the buffer and the screen against the original without its figures, every sprite dot against the game's own plotter and a flood fill, the end of play after each; the time of both; full lists, interrupts at any instruction, a new stage, runs of updates in a row; two painted builds; 12 planted faults. \"Painted scenery\" (1.1, 1.2) and \"Enhanced movement\" (1.4): with $NEXCLASH_PAINTINGS set auto proves those builds too, every dot of the race, the panel and the pages against models made from the original's own calls and the paintings, and the movement's pictures in between against a second model made from the original's updates alone, with keys and pad changing at any moment. \"Atari ST music\" (1.3): with $NEXCLASH_MUSIC set auto proves that line. These builds hang on the paintings and the tunes, which are not in the repository, so their MD5s are not pinned here"
  },
  "outputs": {
   "plain": {
@@ -62,7 +92,7 @@
   },
   "sprites": {
    "file": "enduro_racer_sprites.nex",
-   "md5": "0c6a3b24bdff91b8de59b53133f36b99"
+   "md5": "d2a04d711897cf0ccb2c754d27ec136f"
   }
  },
  "repro": [],
@@ -121,7 +151,7 @@
  "built_from": {
   "sources": "6be01c68f6e7c556",
   "outputs": {
-   "sprites": "0c6a3b24bdff91b8de59b53133f36b99"
+   "sprites": "d2a04d711897cf0ccb2c754d27ec136f"
   }
  },
  "results": [
