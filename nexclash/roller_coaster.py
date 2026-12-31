@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, hooklib, hwaddr, lookcheck, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'roller_coaster'
 T = sitetable.load(GAME)
@@ -172,6 +172,56 @@ class Art:
             raise ValueError('the pictures do not fit: table %d, %d patterns' % (len(self.table), len(self.patterns)))
 
 
+# the pictures again, as steps over the game's and the ROM's own bytes (startpics.py): look() above is what they must give
+INK, OUT, EDGE, FILLED = 1, 2, 4, 8     # not-address: bits of a canvas dot while a picture is made
+
+
+def _source(at, size):
+    """Where the maker reads a picture: the game's address, or for one of the ROM's the place in the ROM image the build holds"""
+    if at >= ROM_BYTES:
+        return at
+    if at < PAGE < at + size:
+        raise ValueError('a ROM picture at %04X over the two halves of the image' % at)
+    return ROM_PAGE // 2, at - PAGE if at >= PAGE else at + PAGE
+
+
+def picture_recipe(get, art, figures):
+    """The sprite patterns of `art` (the default colours) made from the memory: a canvas dot is art.boxes' dot."""
+    r, made = startpics.Recipe(), set()
+    for fig in figures:
+        at, w, h, _depth, _force, kind = fig
+        spots = art.at[figure_name(fig)][1]
+        new = []
+        for x, y, n in spots:
+            if n not in made:
+                made.add(n)
+                new.append((x, y, n))
+        if not new:
+            continue
+        line = kind.startswith('moving line')
+        # a line is wider than the canvas: made a pattern at a time, from the bytes that reach it (no fill, so none further off matter)
+        for group in ([[n] for n in new] if line else [new]):
+            b0, b1 = 0, w
+            if line:
+                x = group[0][0]
+                b0, b1 = max(0, (x - 2) // 8), min(w, (x + 17) // 8 + 1)
+            r.size(max([8 * (b1 - b0) + 2] + [x - 8 * b0 + 17 for x, _y, _n in group]), max([h + 2] + [y + 17 for _x, y, _n in group]))
+            r.read(INK, _source(at + b0, (b1 - b0) + w * (h - 1)), b1 - b0, h, line=w, x=1, y=1)
+            if line:
+                r.near(INK, INK, EDGE)
+                r.map({EDGE: OUTLINE})
+            else:
+                r.flood(INK | OUT, 0, OUT)      # what hangs together with the canvas's edge: outside the drawing
+                r.map({0: FILLED, OUT: 0})
+                r.near(INK | FILLED, INK | FILLED, EDGE)
+                r.map({INK: BODY, FILLED: BODY if at == S('local.pics.pig.solid') else INSIDE, EDGE: OUTLINE})
+            for x, y, n in group:
+                r.dest(PAT_PAGE // 2 + n * PAT // BANK, n * PAT % BANK)
+                r.cut([(x - 8 * b0, y)])
+        r.mark()
+    return r
+
+
 class Patch:
     name = 'Roller Coaster figures -> hardware sprites over a second screen without them (ready-made pictures)'
     uses_printer_buffer = True          # the game reads it: kept
@@ -227,7 +277,7 @@ class Patch:
         bad = T.check(_view(snap))
         if bad:
             raise ValueError('not the Roller Coaster dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        self.ram = bytes(ram)               # the game as it starts: the unit cases' ground
+        self.ram = ram_before = bytes(ram)  # the game as it starts: the unit cases' ground
         self.set_art(ram)
         for a, old, new in self.sites:
             if bytes(ram[a - BANK:a - BANK + len(old)]) != old:
@@ -238,6 +288,25 @@ class Patch:
         for p in range(HOOK_PAGE, max(self.pages) + 1, 2):
             extra[p // 2] = self.pages[p] + self.pages[p + 1]
         self.extra_banks = extra
+        self.start_pictures = self.recipe(snap, ram_before)
+
+    def recipe(self, snap, before):
+        """The pictures made at start-up (startpics.py); with a paint file the colours go behind them as dots of our own."""
+        r = picture_recipe(reader(before), self.art, self.prof['figures'])
+        if self.cmap:
+            plain = Patch(prof=self.prof, cmap={})
+            plain.set_art(before)
+            base = dict(self.extra_banks)
+            for b in _BANKS:
+                base[b] = plain.pages[2 * b] + plain.pages[2 * b + 1]
+            r.whole = True
+            maker, page = startpics.layout(r, max({*snap.banks, *base}) + 1)
+            wrote = {}
+            startpics.run_page(startpics._pages({**snap.banks, **base, **maker}), page, wrote)
+            for b in _BANKS:
+                if base[b] != self.extra_banks[b]:
+                    startpics.changes(r, b, base[b], self.extra_banks[b], wrote)
+        return r
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------
@@ -356,6 +425,8 @@ def build(z80, out, name, say=print):
             md5 = hashlib.md5(f.read()).hexdigest()
         say('%-10s: %s  %s  tail %04X  boot %s' % (label, os.path.basename(path), md5, conv[1], 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         good = good and not bad
+        if tail:
+            good = startpics.told(path, patch, say) and good
     return good, patch
 
 
