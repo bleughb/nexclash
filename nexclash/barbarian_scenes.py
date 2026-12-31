@@ -187,14 +187,19 @@ def starts(make, z80, path, pack, folder, frames=560):
 # Ways into the middle of a site
 # ---------------------------------------------------------------------------------------------
 
-def ways(patch, m, code=((0x8000, 0xBF90),)):
+CODE = 0x8000, 0xBFFF                               # not-address: the game's code and tables; below and above are pictures, scenery and the buffer
+
+
+def ways(patch, m):
     """Words, and relative jumps, that point behind a site's first byte: [(kind, place, target)]. m: the original's memory"""
     inside = {a + k for a, _old, new in patch.sites for k in range(1, len(new))}
-    out = [('word', a, word(m, a)) for a in range(hwaddr.PRINTER_BUFFER, 0xFFFF) if word(m, a) in inside]
-    for lo, hi in code:
-        for a in range(lo, hi):
-            if m[a] in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38) and (a + 2 + (m[a + 1] ^ 0x80) - 0x80) & 0xFFFF in inside:
-                out.append(('jump', a, (a + 2 + (m[a + 1] ^ 0x80) - 0x80) & 0xFFFF))
+    out = []
+    for a in range(*CODE):
+        to = (a + 2 + (m[a + 1] ^ 0x80) - 0x80) & 0xFFFF
+        if word(m, a) in inside:
+            out.append(('word', '%04X' % a, '%04X' % word(m, a)))
+        if m[a] in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38) and to in inside:      # not-address: the relative jumps
+            out.append(('jump', '%04X' % a, '%04X' % to))
     return out
 
 
@@ -366,8 +371,8 @@ def make(build, plant=None):
     return p, s, Card({PACK: HAVE['pack'][0]}) if painted else None
 
 
-def _recording(build, rzx, start, end, most=4):
-    """A part of the recording: from the first change of the scenery behind frame `start` to the one behind `end`"""
+def _recording(build, rzx, start, end, stop=None, most=4):
+    """A part of the recording: from the first change of the scenery behind frame `start` to the one behind `end`, or to the frame `stop`"""
     import os
     import tempfile
     from . import rzx as rz
@@ -377,7 +382,7 @@ def _recording(build, rzx, start, end, most=4):
             cut = os.path.join(d, 'part.rzx')
             rz.cut(str(rzx), start, 1 << 30, cut)
         c = (mc.MusicCheck if patch.music else bc.Check)(patch, snap, bp.folder(), card, most=most, begin=bool(start), end=end and end - start + 2)
-        k, ex = bc.play(c, rzx=cut if start else rzx, stop=None)
+        k, ex = bc.play(c, rzx=cut if start else rzx, stop=stop)
     return k, [(e[0] + start,) + e[1:] for e in ex]
 
 
@@ -431,7 +436,7 @@ def jobs(builds, rzx, frames, quick=None, faults=True):
         starts_ = range(0, quick or frames, PART) if k in whole else (0,)
         for s in starts_:
             last = s + PART >= (quick or frames)
-            out.append(('recording: ' + k, '_recording', (k, rzx, s, quick if last else s + PART)))
+            out.append(('recording: ' + k, '_recording', (k, rzx, s, None if last else s + PART, quick if last and not s else None)))
         for name in ('menu',) if quick else SCENES:
             out.append(('scenes: ' + k, '_scene', (k, name)))
     for speed in () if quick else (1, 2, 3):        # a game set to another speed: every hook gives back the one it found

@@ -12,7 +12,7 @@
   {"name": "local.actor.records", "kind": "value", "value": "0xB559", "note": "the first actor record (player); the records follow every local.actor.record_size bytes: opponent, third actor"},
   {"name": "local.actor.record_size", "kind": "value", "value": 9, "note": "bytes between the actor records"},
   {"name": "buffer.base", "kind": "value", "value": "0x5E00", "note": "the back buffer: rows 32 bytes apart, the figures' rows at 0x5E02 on"},
-  {"name": "local.copier.row_table", "addr": "0x5C08", "kind": "data", "bytes": "82488249824a824b", "mask": "ffffffffffffffff", "note": "the copier's table of screen row addresses (it pops one a row into DE; row 4 of the buffer first): the sprite rows follow it"},
+  {"name": "local.copier.row_table", "kind": "value", "value": "0x5C08", "note": "built when the game starts, so a start state does not have it yet: the copier's table of screen row addresses (it pops one a row into DE; row 4 of the buffer first): the sprite rows follow it"},
   {"name": "local.copier.sp_save", "kind": "value", "value": "0xB574", "note": "the word the copier's first instruction LD (nn),SP stores the game's SP in; the hook replays that instruction"},
   {"name": "local.actor.picture", "addr": "0x9208", "bytes": "fd7708219daccd1595", "mask": "ffffffffffffffffff", "note": "draws an actor: A = the picture its animation has come to: LD (IY+8),A / LD HL,the table of pictures. \"Enhanced colours\": JP x_act"},
   {"name": "local.actor.pieces", "addr": "0x9222", "bytes": "cda391f1c9", "mask": "ffffffffff", "note": "CALL the loop over the 4 x 3 pieces of the actor's picture. \"Enhanced colours\": CALL x_draw"},
