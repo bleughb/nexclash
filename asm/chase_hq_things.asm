@@ -34,6 +34,8 @@ t_begin: ld a,(v_pack)
 .st:    ld a,(q_count)                          ; the views still to be seen, the one that is seen
         add a,2
         ld (d_safe),a
+        ld a,1
+        ld (d_soon),a
         call order
         ; ---- the player's car
         nextreg 0x54,PG_SIZE
@@ -1522,13 +1524,13 @@ tile:   push hl
         ret
 
 ; a slot for a pattern: one that no view still to be seen uses, or else one that this view does not -> A, C set: none. DE kept.
-; D_NOW: 1: nobody sees it, it can be loaded at once
+; D_NOW: 1: nobody sees it, it can be loaded at once. D_SOON: 1: there may be more of these
 slot:   push de
         ld a,(d_safe)
         ld e,a
         ld a,(d_stamp)
         ld d,a
-        ld a,1
+        ld a,(d_soon)
         ld (d_now),a
         ld a,(d_next)
         add a,128
@@ -1544,8 +1546,13 @@ slot:   push de
         djnz .s
         xor a                                   ; none: an older one, but that has to wait until its last view has gone
         ld (d_now),a
+        ld (d_soon),a                           ; the view's next one need not ask again
         dec e
+        ld a,e
+        ld (d_safe),a
         jr nz,.a
+        inc a
+        ld (d_safe),a
         pop de
         scf
         ret

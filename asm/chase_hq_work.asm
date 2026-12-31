@@ -88,6 +88,7 @@ S_LEN   EQU w_at - s0_p
         B_ d_safe                               ; a pattern that no view used since so many is in none that is still to be seen
         B_ d_next                               ; the pattern that was given away last
         B_ d_now
+        B_ d_soon
         B_ d_type
         B_ d_feet
         B_ d_crest
