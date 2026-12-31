@@ -279,6 +279,50 @@ pick:   ld e,(hl)                               ; a word of a list, within -400 
         ld de,700
         ret
 
+; all of it in the tunnel, the road is seen as far as a bend lets it be, as the game has it: up to where one of its edges is about to turn back, from the slot 3 on,
+; or to the slot 8. There the opening stands as at the tunnel's end, with nothing but black behind it. A = the slot's kind -> 0 there
+bend:   ld c,a
+        ld a,(g_in)
+        or a
+        ld a,c
+        ret z
+        ld a,(r_i)
+        cp 8
+        jr nc,.yes
+        cp 3
+        jr c,.no
+        add a,a
+        add a,w_r & 255                         ; not-address
+        ld b,a
+        call .two
+        jr c,.yes                               ; the right edge goes to the right
+        ld a,b
+        add a,w_l - w_r
+        call .two
+        jr c,.no
+        ld a,h
+        or l
+        jr z,.no
+.yes:   xor a                                   ; the left one to the left
+        ret
+.no:    ld a,c
+        ret
+.two:   ld l,a                                  ; an edge there and a slot further on -> C: it goes to the right. Z in HL: straight on
+        ld h,w_r >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ex de,hl
+        or a
+        sbc hl,de
+        add hl,hl
+        ret
+
 ; the tunnel's mouth and its end stand where a slot begins that is inside, or outside again. A = the slot's kind, R_I the slot
 gate:   and 0xC4
         cp 0x40
@@ -608,6 +652,21 @@ road:   call cuts
         dec a
         ld (g_row0),a
         ld iyl,191
+        ld a,(v_ring)                           ; all of the road inside?
+        add a,w_type & 255                      ; not-address
+        ld l,a
+        ld h,w_type >> 8
+        ld b,21
+.in:    ld a,(hl)
+        and 0xC4
+        cp 0x40
+        jr nz,.in1
+        inc l
+        djnz .in
+.in1:   ld a,b
+        sub 1
+        sbc a,a
+        ld (g_in),a
 .slot:  ld a,(r_i)
         cp 21
         jp nc,.top
@@ -625,6 +684,7 @@ road:   call cuts
         ld a,(g_mode)
         ld (.was),a
         ld a,(hl)
+        call bend
         call gate
         ld a,(g_mode)
         cp 0
@@ -1393,11 +1453,17 @@ road:   call cuts
         ld a,64
         ld (hl),a
 .h1:    ld b,a
+        ld (g_shut),a
+        ld a,(g_in)
+        or a
         ld a,iyl
+        jr nz,.h7                               ; a bend: black above the road
         cp b
         jr c,.h2                                ; the road fills it
         ld ix,.h2
         jp .sky
+.h7:    inc a
+        ld (g_shut),a
 .h2:    ld hl,(g_x2)
         ld a,h
         or a
@@ -1433,7 +1499,7 @@ road:   call cuts
         ld l,0x18
         push hl
         MOVE 0x1C,1
-        ld a,(g_top)
+        ld a,(g_shut)
         cp 65
         jp c,.last
         dec a

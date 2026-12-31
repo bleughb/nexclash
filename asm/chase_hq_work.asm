@@ -302,6 +302,9 @@ w_at    = (w_at + 7) & -8
         B_ e_level
         B_ e_turn
         B_ e_was                                ; G_LATE, an update ago
+        ; ---- the tunnel's bends
+        B_ g_in                                 ; all of the road in view is inside
+        B_ g_shut                               ; nothing is seen above this line
         ASSERT w_at <= 0x1F00
 w_text  EQU 0x0200                              ; not-address: pairs of letters: x, row, which. The stack never comes that far down (it needs less than 100 bytes)
 NTEXT   EQU 64                                  ; not-address

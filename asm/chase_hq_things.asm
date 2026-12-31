@@ -65,7 +65,7 @@ things: call t_begin
         ld a,191 + 32
         ld (d_feet),a
         ld a,(v_none)
-        or a
+        and 2
         jr nz,.car0
         ld a,(s1_turbo)
         and 3

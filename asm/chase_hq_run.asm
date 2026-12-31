@@ -305,7 +305,7 @@ d_demo: ld a,(g_door)
         cp 20
         ld a,2
         jr nz,.a
-        inc a
+        dec a
 .a:     ld (v_none),a
         ld a,(g_prev)
         cp 19
@@ -381,7 +381,8 @@ d_long: ld hl,(t_now)
         ld hl,(t_now)
         jp due_now
 ; ---- out of the loop: the game shows its own pictures
-d_out:  ld a,(v_pack)                           ; the queue is empty: the packet built next is the first one
+d_out:  call undone
+        ld a,(v_pack)                           ; the queue is empty: the packet built next is the first one
         ld (q_head),a
         xor a
         ld (q_count),a
@@ -637,6 +638,53 @@ plan:   ld a,(g_moves)
         rr l
         sra h
         rr l
+        ret
+
+; views that are never shown: the patterns that waited for them have not come. The tiles are nowhere, then
+undone: ld a,(q_count)
+        or a
+        ret z
+        ld b,a
+        ld a,(q_head)
+.q:     push af
+        push bc
+        ld b,a
+        call packet
+        push hl
+        ld bc,K_LOADS
+        add hl,bc
+        ld a,(hl)
+        pop hl
+        or a
+        jr z,.n
+        ld bc,K_LOAD
+        add hl,bc
+        ld b,a
+        nextreg 0x57,PG_MAP
+.p:     ld a,(hl)
+        add hl,4
+        push hl
+        add a,a
+        ld l,a
+        ld h,p_owner >> 8
+        xor a
+        ld e,(hl)
+        ld (hl),a
+        inc l
+        ld d,(hl)
+        ld (hl),a
+        ld hl,0xE000                            ; not-address
+        add hl,de
+        dec a
+        ld (hl),a
+        pop hl
+        djnz .p
+        nextreg 0x57,1
+.n:     pop bc
+        pop af
+        inc a
+        and NPACK - 1
+        djnz .q
         ret
 
 ; the packet just built goes to the queue, to be shown from line DE on
