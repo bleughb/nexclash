@@ -92,7 +92,8 @@ was read for ideas only and no code was copied.
 - https://github.com/jorgegv/jnext (Jorge Gonzalez Villalonga) - JNext headless Next emulator.
 - https://mdf200.itch.io/cspect (Mike Dailly) - CSpect emulator.
 - https://www.mamedev.org - MAME.
-- https://github.com/damieng-zx/zx84 (Damien Guard) - ZX84 emulator (MIT): the floating-bus timing of nexclash/floatbus.py, the ideas of the beam log and the reboot trap, and the reference count for Arkanoid and Terra Cresta.
+- https://github.com/damieng-zx/zx84 (Damien Guard) - ZX84 emulator (MIT): the floating-bus timing of nexclash/floatbus.py, the ideas of the beam log and the reboot trap, the reference count for Arkanoid and Terra Cresta, and how programs read light guns and pens (docs/LIGHTGUN.md).
+- https://github.com/MiSTer-devel/ZX-Spectrum_MISTer, https://github.com/chernandezba/zesarux, https://velesoft.speccy.cz/lightpen-cz.htm - ports and bits of the light guns and pens (docs/LIGHTGUN.md); facts only, no code.
 - https://github.com/retro-computer-tv/spectrum-racing-the-ula (Retro Computer TV) - three small programs that race the ULA (MIT): the known answers of nexclash/ulacheck.py.
 - https://fuse-emulator.sourceforge.net - Fuse.
 - https://github.com/frno7/psgplay (frno7) - psgplay, for the SNDH music trace.
