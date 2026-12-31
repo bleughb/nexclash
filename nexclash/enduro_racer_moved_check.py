@@ -1033,7 +1033,9 @@ FAULTS = (('a byte missing from the copy', 'hooks', 'ranges', (4, 0x31, 0x7C), (
           ('a size by something else', 'way', 'sized', (0xFD, 0x5E, 6), (0xFD, 0x5E, 4)),
           ("a turned thing's middle not turned", 'way', 'sized', (0x20, 2, 0xED, 0x44), (0x28, 2, 0xED, 0x44)),
           ('every picture in between a frame late', 'hooks', 'mv_run', (0xC6, 0xFF, 0x47, 0xF3), (0xC6, 0, 0x47, 0xF3)),
-          (UNLOOKED, 'way', 'between_parts', (0xCD, 'hlib_pace_tick', 0xCD, 'poll'), bytes(6)))
+          (UNLOOKED, 'way', 'between_parts', (0xCD, 'hlib_pace_tick', 0xCD, 'poll'), bytes(6)),
+          (UNLOOKED, 'way', 'mv_last', (0xCD, 'texts_', 0xC3, 'hlib_pace_tick'), (0xCD, 'texts_', 0xC9, 0, 0)),
+          (UNLOOKED, 'way', 'things', (0xE5, 0xC5, 0xCD, 'hlib_pace_tick'), (0xE5, 0xC5, 0, 0, 0)))
 
 
 UNSEEN = 'an older core not seen'

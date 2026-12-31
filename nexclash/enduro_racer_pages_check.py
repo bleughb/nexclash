@@ -47,7 +47,9 @@ class Machine(ck.Machine, Keys):
 
 
 class Run(object):
-    """A machine that goes on with an interrupt a frame, where the beam has it"""
+    """A machine that goes on with an interrupt a frame, where the beam has it. edge: one came while the game had its stack at the start of its picture
+    buffer, to fill it: the address it goes back to lies in the two bytes below then, and the game's interrupt routine puts zeros there"""
+    edge = 0
 
     def __init__(self, sim, keys, now):
         self.sim, self.k, self.now = sim, keys, now
@@ -74,6 +76,7 @@ class Run(object):
             if t >= self.due:
                 if r[26]:
                     if self.sim.accept_interrupt(r, m, prev):
+                        self.edge += r[12] + 2 == er.BUFFER
                         pc = r[24]
                         self.due += FRAME
                 elif t >= self.due + 32:
@@ -268,7 +271,9 @@ class Pair(object):
         n.t_last, n.real = sim.registers[25], self.n.now() + late
         er.Looks(sim, n.now, self.patch)
         o.due = o.next()
-        return Pair(self.patch, o, patched(sim, n), n, self.art, self.c)
+        q = Pair(self.patch, o, patched(sim, n), n, self.art, self.c)
+        q.o.edge, q.p.edge = self.o.edge, self.p.edge
+        return q
 
     def count(self, good, what):
         if not good:
@@ -299,6 +304,9 @@ class Pair(object):
         """The game's memory at the same place"""
         a, b, sp = self.o.m, self.p.m, self.o.r[12] or TOP
         self.c['pages: looks at the memory'] += 1
+        if self.o.edge or self.p.edge:
+            self.skip |= {er.BUFFER - 2, er.BUFFER - 1}
+            self.c['pages: with an interrupt at the start of the buffer'] += 1
         if a[hwaddr.SCREEN:] != b[hwaddr.SCREEN:]:
             bad = [i for i in range(hwaddr.SCREEN, 0x10000) if a[i] != b[i] and i not in self.skip and not sp - 120 <= i < sp]
             self.count(not bad, '%s, memory %04X' % (tag, bad[0] if bad else 0))

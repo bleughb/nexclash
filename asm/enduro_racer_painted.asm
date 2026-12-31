@@ -67,7 +67,7 @@ BUSY_COST  EQU 9                                ; and in a hook: what the way in
 PAGE_COST  EQU 14
 STEP_T     EQU (146640 + 26954) / 14 - 80       ; a step of the slide in the original, sixteenths of a line: T, and what the screen's memory makes it wait;  ; not-address: times in T states
                                                 ; less what the interrupts take longer here
-START_T    EQU 8870                             ; what a page's start behind it and its longest sixths take (measured): the last step is shorter by that
+START_T    EQU 3878                             ; what a page's start behind it takes (measured): the last step is shorter by that
 MAXNOTE    EQU 40                               ; plots an update (measured: 27)
 MAXTEXT    EQU 48                               ; letters over the view (32)
 MARKS_T    EQU 250                              ; the game's marks: T that do not go by the list
@@ -472,7 +472,7 @@ render: ld a,(v_flip)                           ; the one before was not shown y
         call palette
 .p:     call sky
         call hlib_pace_tick
-        call ground
+        call ground                             ; (looks at the clock in between)
         call marks
         call hlib_pace_tick
         call objects
@@ -597,7 +597,7 @@ dma_up: ld hl,dm_up                             ; both ports count up
 dma_fix: ld hl,dm_fix                           ; port A stands still: a fill
 dma_set: ld bc,DM_SET * 256 + 0x6B
         otir
-        ld bc,HW_PORT_NEXT_REG_SELECT                            ; the line's low byte for the guard: the interrupt routine puts the choice back
+line_low: ld bc,HW_PORT_NEXT_REG_SELECT         ; the line's low byte for the guard: the interrupt routine puts the choice back
         ld a,0x1F
         out (c),a
         ret
@@ -805,9 +805,9 @@ guard_b: sub 244                                ; a row with its kerbs takes up 
         ld a,(hl)
         cp 0xE0                                 ; not-address: slot 6's end
         jp nz,g_row
-        ld a,(g_page)
-        inc a
-        ld (g_page),a
+        ld hl,g_page
+        inc (hl)
+        ld a,(hl)
         nextreg 0x56,a
         ld b,a
         ld a,0xC0                               ; not-address: slot 6
@@ -815,8 +815,10 @@ guard_b: sub 244                                ; a row with its kerbs takes up 
         ld a,(v_dst)
         add a,6
         cp b
-        jp nz,g_row
-        ret
+        ret z
+        call hlib_pace_tick                     ; (it asks for the line's high byte last)
+        call line_low
+        jp g_row
 ; clamp: HL signed -> 0 to 256. AF lost
 clamp:  bit 7,h
         jr nz,.z
@@ -1915,7 +1917,7 @@ h_road: ld a,(v_on)
         SPEED_IN
         call hlib_debt_open
         call begin
-        call road
+        call looked
         call find_marks
     ENDIF
         ld a,ROAD_COST
@@ -2588,6 +2590,10 @@ dotbits: db 0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01
 dashbits: db 0xFF,0x7F,0x3F,0x1F,0x0F,0x07,0x03,0x01
         db 12,27,52,77,102,127,152,177          ; T of the game's shift, by the dot in the byte
 fills:  db C_ROAD,C_ROAD + 1,0,0,0,C_LEFT,C_LEFT + 1,C_RIGHT,C_RIGHT + 1
+    IFNDEF MOVE
+looked: call road                               ; (its place is here for the ALIGN above)
+        jp hlib_debt_tick
+    ENDIF
         ALIGN 2
 cells:  ds 32 * 4,0xFF                          ; the panel's glyphs, its rows 1 to 4
 EMPTY:  ds 64
@@ -2728,10 +2734,7 @@ roads:   ds 80 * ROAD
 stack:
 regblock: ds 96                                 ; the start-up code's
 page_end:
-        ASSERT page_end <= 0x4000               ; not-address: one page
-    IFDEF MOVE
         ASSERT page_end <= 0x3FD8               ; not-address: the player of the ST tunes has its place there
-    ENDIF
         DISPLAY "painted hooks' page ends at ",/H,page_end
 
         INCLUDE "enduro_racer_pack.asm"         ; and enduro_racer_pages.asm in it

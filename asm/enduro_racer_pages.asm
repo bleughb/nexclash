@@ -350,7 +350,61 @@ stream: nextreg 0x54,PG_ART
         ld l,e
         nextreg 0x54,a
         ld de,0xC000                            ; not-address: the page in slot 6
-        jp dzx0
+; unzx: dzx0 (asm/lib/dzx0.inc) with a look at the clock at every 64th match: these 8K take up to 26 ms, and of more than a frame between two looks the clock
+; loses one. A step of the slide has a window open, a box or the menu a debt
+unzx:   ld bc,0xFFFF
+        push bc
+        inc bc
+        ld a,0x80
+.lit:   call dzx0.elias
+        ldir
+        add a,a
+        jr c,.new
+        call dzx0.elias
+.copy:  ex (sp),hl
+        push hl
+        add hl,de
+        ldir
+        ld hl,z_n
+        dec (hl)
+        call z,look
+        pop hl
+        ex (sp),hl
+        add a,a
+        jr nc,.lit
+.new:   pop bc
+        ld c,0xFE
+        call dzx0.loop
+        inc c
+        ret z
+        ld b,c
+        ld c,(hl)
+        inc hl
+        rr b
+        rr c
+        push bc
+        ld bc,1
+        call nc,dzx0.back
+        inc bc
+        jr .copy
+; look: at the clock, in a page's work. HL lost
+look:   push af
+        push bc
+        push de
+        ld a,64
+        ld (z_n),a
+        ld a,(v_win)
+        or a
+        ld hl,hlib_debt_tick
+        jr z,.go
+        ld hl,hlib_pace_tick
+.go:    call .to
+        pop de
+        pop bc
+        pop af
+        ret
+.to:    jp (hl)
+z_n:    db 64
 
 ; the slide is over: the page's own picture
 p_start: ld a,(v_next)
@@ -789,6 +843,7 @@ p_box:  ld a,(v_page)
         ld hl,0x8000                            ; not-address: the page in slot 4
 .r:     push de
         push hl
+        call look
         call spot
         ld a,h
         xor 0x40
@@ -880,6 +935,7 @@ p_menu: ld a,(v_page)
         pop bc
 .r:     push de                                 ; and from there to the picture
         push bc
+        call look
         call spot
         ld a,h
         xor 0x40
