@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, visiblecheck, z80n
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startpics, visiblecheck, z80n
 
 GAME = 'inside_outing'
 T = sitetable.load(GAME)
@@ -173,6 +173,72 @@ def load_colours():
     return coloursheet.load(rc.build_colours_path(COLOURS))
 
 
+# ---- the pictures made at start-up (startpics.py): pattern() said as steps --------------------------------------------
+def recipe_of(figures, holes, true, differ):
+    """figures: [(place, bytes a line in the bitmap, bytes, lines, kind, [(page, offset)])]; holes: [(place, bytes a line in the
+    bitmap, bytes, lines, a wall, (page, offset))] (furniture); true: the game's 0x6000-0xBFFF kept in pages from PG_TRUE, but
+    for the places `differ`, which the file does not hold as the game's. -> Recipe"""
+    r = startpics.Recipe()
+
+    def read(a, stride, w, h, edge):
+        for bit, q in ((1, 0), (4, 1)):                     # not-address: bits; ink, then the dots the mask does not clear
+            r.read(bit, a + 2 + q, w, h, byte=2, line=2 * stride, x=edge, y=edge, invert=bool(q))
+
+    def put(places, w, h):
+        for page, at in places:
+            r.dest(page // 2, (page & 1) * PAGE + at - 0xC000)          # not-address: slot 6 begins there
+            r.rect([(0, 0)], w, h)
+    for a, stride, w, h, kind, places in figures:
+        r.mark()
+        r.size(8 * w + 2, h + 2)
+        read(a, stride, w, h, 1)
+        r.near(1, 1 | 4, 8)                                 # not-address: bits; the outline: an open dot beside a lit one
+        r.map({1: ENTRY[kind, 'body'], 5: ENTRY[kind, 'body'], 4: ENTRY[kind, 'inside'], 8: ENTRY[kind, 'outline'], 0: 0})    # not-address: bits
+        put(places, 8 * w + 2, h + 2)
+    for a, stride, w, h, wall, place in holes:
+        r.mark()
+        r.size(8 * w, h)
+        read(a, stride, w, h, 0)
+        r.map({4: HOLE, 5: HOLE, 1: 0 if wall else HOLE, 0: 0})          # not-address: bits
+        put([place], 8 * w, h)
+    at, end = 3 * PAGE, 3 * PAGE + len(true)                             # not-address: 0x6000 and what follows
+    while at < end:
+        if at in differ:
+            at += 1
+            continue
+        n = 1
+        while at + n < end and at + n not in differ and (at + n) % PAGE:
+            n += 1
+        k = at - 3 * PAGE
+        r.copy(at, n, PG_TRUE // 2 + k // hwaddr.BANK_SIZE, k % hwaddr.BANK_SIZE)
+        at += n
+    return r
+
+
+class StartPictures:
+    """What z80tonex takes: the recipe, and behind it whatever a paint file changes."""
+
+    def __init__(self, recipe, plain):
+        self.recipe, self.plain, self.seconds = recipe, plain, 0.0
+
+    def __deepcopy__(self, _memo):
+        return self
+
+    def worked(self, game, made):
+        base = self.plain and {**made, **self.plain()}
+        if not base or all(bytes(made[b]) == bytes(base[b]) for b in base):
+            return self.recipe
+        import copy
+        r, wrote = copy.deepcopy(self.recipe), {}
+        r.whole = True
+        maker, page = startpics.layout(r, max({*game, *made}) + 1)
+        startpics.run_page(startpics._pages({**game, **base, **maker}), page, wrote)
+        for b in sorted(base):
+            if bytes(made[b]) != bytes(base[b]):
+                startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+
 # ---- the patch --------------------------------------------------------------------------------------------------------
 class Patch:
     name = 'Inside Outing figures -> Layer 2 over the game\'s empty rooms (alternate ROM, one RAM page in slot 1 while a hook draws)'
@@ -229,7 +295,7 @@ class Patch:
             return PG_ART + i, at + 0xC000                                  # not-address: slot 6 begins there
         rows, self.pictures, self.blank = {}, {}, []
         ring = {}
-        made = []
+        made, figures, holes = [], [], []
         whole = listed(self.prof)
         stride = {q[2]: q[3] for q in whole}
         full = {q[5] for q in whole}
@@ -245,6 +311,7 @@ class Patch:
             made.append((kind, a, w, h, numbers, p))
         for kind, a, w, h, numbers, p in made:
             pg, at = store(p, KINDS.index(kind) if kind in ('hero', 'man') else None)
+            figures.append((a, stride[a], w, h, kind, [(pg, at)]))
             for k in numbers:
                 self.pictures[kind, k] = p
                 if kind != 'man':
@@ -261,6 +328,7 @@ class Patch:
                     lit, clear = dots(peek, *q)                             # the walls' ink changes from room to room, their mask does not
                     p = [[HOLE if not c or (i and q[0] not in self.walls(peek)) else 0 for i, c in zip(*r)] for r in zip(lit, clear)]
                     have[q] = store(p) + (p,)
+                    holes.append((q[0], q[1], q[1], q[2], q[0] in self.walls(peek), have[q][:2]))
                 pg, at, p = have[q]
                 self.pictures['furniture', k] = p
                 rows[k] = bytes((1, 8 * q[1], q[2], 0, pg, at & 255, at >> 8, 0))
@@ -273,6 +341,7 @@ class Patch:
         self.true = [bytes(peek(3 * PAGE + i) for i in range(k * PAGE, k * PAGE + PAGE)) for k in range(3)]
         if len(self.art) > PG_TRUE - PG_ART:
             raise ValueError('more pictures than there are pages')
+        self.figures, self.holes = figures, holes
         return self
 
     def walls(self, peek):
@@ -293,14 +362,20 @@ class Patch:
             if bytes(ram[a:a + 3]) != old:
                 raise ValueError('unexpected code at %04X' % a)
         self.make(bytes(ram).__getitem__)
-        self.empty(ram)
+        peek, before = bytes(ram).__getitem__, bytes(ram)
         for a, _old, new in self.sites:
             ram[a:a + 3] = new
         self.start(snap, ram)
+        # the figures' pictures stay in the file as the game's own; the setup empties them when the maker has read them
+        self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) + b''.join(
+            a.to_bytes(2, 'little') + n.to_bytes(2, 'little') for a, n in self.blank) + bytes(2)
         snap.banks[5], snap.banks[2], snap.banks[top(snap)] = (bytes(ram[k * n:k * n + n]) for k in (1, 2, 3))
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
         for at, pages in ((PG_ART, self.art), (PG_TRUE, self.true)):
             self.extra_banks.update(banked(at, pages))
+        differ = {a for a in range(3 * PAGE, 6 * PAGE) if ram[a] != before[a]}          # not-address: 0x6000-0xBFFF
+        plain = self.cmap and (lambda: banked(PG_ART, Patch(self.prof, self.outline, {}).make(peek).art))
+        self.start_pictures = StartPictures(recipe_of(self.figures, self.holes, b''.join(self.true), differ), plain)
 
 
     def start(self, snap, ram):
@@ -381,7 +456,11 @@ def boot_check(nex, z80, patch):
                "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1,
                '7FFD': s.port7ffd & 0x3F}                         # not-address: port value
         bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-        ram = bytes(hwaddr.BANK_SIZE) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[top(s)])
+        ram = bytearray(bytes(hwaddr.BANK_SIZE) + bytes(s.banks[5]) + bytes(s.banks[2]) + bytes(s.banks[top(s)]))
+        if isinstance(patch, Patch):
+            q = copy.deepcopy(patch)
+            q.apply(zt.Z80Snapshot(str(z80)))
+            q.empty(ram)                        # the setup takes the figures' pictures out
         diffs = [a for a in range(hwaddr.SCREEN, len(ram)) if mem[a] != ram[a] and not TAIL <= a < TAIL + TAIL_ROOM]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))

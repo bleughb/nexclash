@@ -12,6 +12,7 @@ The verify replays the ORIGINAL: at every hook site the original against the pat
 included, memory), then the shown sprite layer in the play area (192 x 192) against the pictures the plotted bytes show.
 """
 import collections
+import copy
 import hashlib
 import json
 import os
@@ -337,8 +338,7 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(PAGE)}
         for p in range(LIB_PAGE, max(self.pages), 2):
             self.extra_banks[p // 2] = self.pages[p] + self.pages[p + 1]
-        self.start_pictures = None if self.fault else startauto.auto(
-            self.art.at, RECOLOUR['roles'], keep=GAME, plain=self.cmap and (lambda: self.unpainted(mem)))
+        self.start_pictures = None if self.fault else _Pictures(self.art, self.cmap and (lambda: self.unpainted(mem)))
 
     def unpainted(self, mem):
         """{bank: bytes} of the pictures without the colour map (startauto.py)"""
@@ -355,6 +355,65 @@ def entries(y):
             out.append((at, cap))
             at += cap
     return out + [(DIVER_FIRST, CAPS[2]), (OCTO_FIRST, CAPS[3])]
+
+
+# ---- the pictures at start-up -------------------------------------------------------------------------------------------------
+
+BY_HAND = ('boat:1', 'boat:2')      # one and two divers on the deck: two bytes a line from another place, too few for the finder
+
+
+def _boats(r, art):
+    """The steps of the boats BY_HAND: the boat, the crew's bytes written into its deck as the game does, then look() for a boat: its
+    gaps under SEE_THROUGH dots belong to it, a line round all, and the drawing above the water in the deck's entry."""
+    end, crew = S('local.boat.end'), S('local.boat.crew')
+    base = end - WIDE * ROWS
+    line, col = divmod(BOAT_DECK - WIDE - base, WIDE)
+    for name in BY_HAND:
+        n = int(name.split(':')[1])
+        left, top, img = art.box['boat', n]
+        x0, y0 = left + 1, top + 1                                          # not-address: the margin of a dot
+        r.mark()
+        r.size(max(8 * WIDE + 2, x0 + img.shape[1]), max(ROWS + 2, y0 + img.shape[0]))
+        r.read(1, base, WIDE, ROWS, x=1, y=1)
+        r.keep(1 + 8 * col, 1 + line, 16, 6)                                # not-address: the deck's two bytes, six lines
+        r.read(1, crew + 16 * (n - 1), 2, 6, x=1 + 8 * col, y=1 + line)     # not-address: a crew's bytes
+        r.places(0x87, 0, SEE_THROUGH['boat'] - 1, 2, 4)                    # not-address: 2 a small gap, 4 a large one
+        r.near(3, 3, 8)                                                     # not-address: 8 the line round it
+        r.box(0, 0, r.w, ABOVE + 1, 16)                                     # not-address: 16 above the water
+        r.map({1: BODY, 2: INSIDE, 4: 0, 8: OUTLINE, 12: OUTLINE, 16: 0, 17: DECK, 18: INSIDE, 20: 0, 24: OUTLINE, 28: OUTLINE})
+        for _x, _y, tile in art.at[name][1]:
+            bank, off = divmod(TILE * tile, startpics.BANK)
+            r.dest(LIB_PAGE // 2 + bank, off)
+            r.cut([(x0 + _x, y0 + _y)])
+
+
+class _Pictures(startauto.Auto):
+    """The finder's pictures (startauto.py), then the boats BY_HAND"""
+
+    def __init__(self, art, plain):
+        roles = RECOLOUR['roles']
+        super().__init__(startauto.from_figures(art.at, roles['banks']), plain=plain, keep=GAME)
+        self.art = art
+
+    def worked(self, game, made):
+        r = copy.deepcopy(super().worked(game, made))
+        self.unsolved = [u for u in self.unsolved if u[0] not in BY_HAND]
+        _boats(r, self.art)
+        if self.plain:                                  # the paint goes behind, as for the finder's pictures
+            alone, wrote = startpics.Recipe(self.view, self.bank), {}
+            _boats(alone, self.art)
+            maker, page = startpics.layout(alone, max({*game, *made}) + 1)
+            startpics.run_page(startpics._pages({**game, **maker, **{b: bytes(startpics.BANK) for b in made}}), page, wrote)
+            base = {**made, **self.plain()}
+            for b in sorted(base):
+                if bytes(made[b]) != bytes(base[b]):
+                    startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+    def line(self):
+        return 'Recipe    : %d pictures worked out, %d dots of our own, %d by hand%s' % (
+            len(self.pictures) - len(self.unsolved) - len(BY_HAND), self.own, len(BY_HAND),
+            '; NOT SOLVED, carried as before: %s' % ', '.join(u[0] for u in self.unsolved) if self.unsolved else '')
 
 
 # ---- painting (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) ---------------------------------------------------------------------

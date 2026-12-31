@@ -24,7 +24,7 @@ import hashlib
 import json
 import os
 
-from . import figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
+from . import figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startpics, tailplace, visiblecheck
 from . import recolour as rc
 
 NAME = 'zombie_calavera_prologue'
@@ -173,6 +173,34 @@ def _raw(peek):
     return bytes(peek(a + k) for a, n in BLANK for k in range(n))
 
 
+def recipe(peek, look):
+    """patterns() as steps for the start-up: a frame's ink from the graphics the build keeps (KEEP), coloured looks with the
+    closed details filled from one dot each and the outline worked out"""
+    ink, gap, edge = 1, 2, 4                         # not-address: canvas bits; 2 is also the palette's black
+    colour, outline = LOOKS[look]
+    r = startpics.Recipe()
+    for _name, first, count in TYPES:
+        n = frame_size(first)
+        inks = [frame_ink(peek, first + k) for k in range(count)]
+        masks = figmask.body_masks([(n, n, i) for i in inks]) if colour else ()
+        for k in range(count):
+            f = first + k
+            at = sum(q for _a, q in BLANK[:1]) if f == SHOT else frame_addr(f) - GFX
+            r.dest(PAT_BANK, f * 4 * 128)            # not-address: four patterns a frame
+            r.size(32, 32)                           # not-address: the four patterns' dots
+            r.read(ink, (ALT_PAGE // 2, KEEP + at), n // 8, n, byte=COL_STEP, line=2, x=1, y=1)
+            if colour:
+                seeds = [(x + 1, y + 1) for x, y in (min(q) for q in figmask._regions(masks[k].body - masks[k].ink))]
+                if seeds:
+                    r.fill(seeds, ink | gap, 0, gap)
+                if outline:
+                    r.near(ink | gap, ink | gap, edge)
+                    r.map({edge: gap})
+            r.cut([(0, 0)] if f == SHOT else [(0, 0), (16, 0), (0, 16), (16, 16)])
+            r.mark()
+    return r
+
+
 # ---------------------------------------------------------------------------------------------
 # The build
 # ---------------------------------------------------------------------------------------------
@@ -233,6 +261,8 @@ class Patch:
         if hashlib.md5(_raw(peek)).hexdigest() != GFX_MD5:
             raise ValueError('the figure graphics are not the expected ones: %s' % hashlib.md5(_raw(peek)).hexdigest())
         self.extra_banks = {PAT_BANK: pattern_bank(self, patterns(peek, self.look, self.cmap))}
+        # made at start-up; a build with a colour map of its own carries them (none has one: a paint file goes through recolour())
+        self.start_pictures = None if rc.entries(self.cmap) else recipe(peek, self.look)
         self.sites = self.sites[:NCODE] + ([(a, bytes(ram[a - n:a - n + k]), bytes(k)) for a, k in BLANK] if self.blank else [])
         for a, old, new in self.sites:
             cur = bytes(ram[a - n:a - n + len(old)])
