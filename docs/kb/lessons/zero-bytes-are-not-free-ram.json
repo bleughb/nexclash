@@ -1,0 +1,28 @@
+{
+ "id": "lesson.zero-bytes-are-not-free-ram",
+ "kind": "fact",
+ "claim": "RAM that is zero in the snapshot is not proof of free RAM: a program may use it only when it saves, prints or cuts. Search for its address first; the build's own ROM copy has unused bytes no program can write.",
+ "limit": "Seen in two art programs with hooks in the printer buffer. ROM bytes suit code only, and must stay clear of xxFF / xx00, which an IM 2 vector may read.",
+ "evidence": [
+  {
+   "game": "docs/MOUSE.md",
+   "text": "OCP Art Studio builds its tape headers at 0x5B80, inside the place first chosen for the mouse hooks: the first save would have written over them.",
+   "shown_on": "simulator",
+   "quote": "Zero bytes are not proof of free RAM: these programs build tape headers and print or cut pictures through 0x5B00-0x5BFF, which looks empty."
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "next_check": "Run a save, a print and a cut on every build whose hooks sit in RAM chosen for being zero.",
+ "words": [
+  "free RAM",
+  "printer buffer",
+  "5B00",
+  "hooks",
+  "org",
+  "ROM copy",
+  "tape header"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
