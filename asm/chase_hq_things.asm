@@ -639,9 +639,15 @@ between: ld hl,(z_n)
         pop hl
         or a
         sbc hl,de
-        pop de
+        jr c,.g
+        ld a,(d_index)                          ; the largest picture, and nearer than it is made for: it grows no more, so its left end is the one
+        or a
+        jr nz,.g
+        ld h,a
+        ld l,a
+.g:     pop de
         add hl,de
-        jr dots
+        jp dots
 
 ; ---- a thing's size and the row it stands on belong together. Its sizes are steps, and if its feet went on between them, its top would go back a little with
 ; every view and jump up with each size, and that is seen as a trembling. So it stands on the row that its size is right for, or a part of the way there. A
