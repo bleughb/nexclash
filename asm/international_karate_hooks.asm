@@ -10,6 +10,9 @@
 ;   e_commit     (the CALL after the visible copy): per fighter whose flag is set, the work area is shown as 6 x 3 sprites of
 ;                16 x 16, 4 bit (an all-zero block hides its sprite); the patterns are rebuilt only when the pose (image
 ;                pointer, mirror flag) is not the one built last; then the game's own end-of-frame routine.
+;   e_hit      (the bonus round's hit test, 0x73D3): the game adds the two screen bytes where the flying thing's top line
+;                goes: not 0 = hit. In the original the fighters stand in the screen; here their ink is taken from their work
+;                areas, which hold the picture just shown (the test comes right after the frame routine).
 ;   e_clr0-3     (the four clears of the screen): every sprite hidden, then the displaced LD HL,nn.
 ; The hooks live in alt ROM image 1 at 0x386E; the state, the bit expansion tables and the keys in scratch.area (RAM the game
 ; never touches). 28 MHz inside, the caller's speed kept.
@@ -100,6 +103,123 @@ neg_reg: pop hl
         pop bc
         pop af
         jp SITE_LOCAL_END_OF_FRAME
+
+; ---- local.bonus.hit: AND A / INC HL / ADD A,(HL) -> CALL e_hit; HL = the thing's cell, its first byte in A ------------
+e_hit:  push bc
+        push de
+        push af
+        HLIB_SPEED_IN_SP
+        call hk_ink
+        or (hl)
+        ld d,a
+        inc hl
+        call hk_ink
+        or (hl)
+        ld e,a
+        HLIB_SPEED_OUT_SP
+        pop af
+        ld a,d
+neg_sum: add a,e                                ; the game's own sum and flags
+        pop de
+        pop bc
+        ret
+
+; the ink the fighters on show have in the screen byte HL -> A; BC lost
+hk_ink: push de
+        ld a,(V_FLAGS)
+        ld c,a
+        ld b,0
+        bit 0,c
+        jr z,.n1
+        ld de,(V_POS1)
+        call hk_off
+        jr c,.n1
+        push hl
+        ld hl,SITE_LOCAL_WORK_FIGHTER1
+        add hl,de
+        ld b,(hl)
+        pop hl
+.n1:
+neg_two: bit 1,c
+        jr z,.n2
+        ld de,(V_POS2)
+        call hk_off
+        jr c,.n2
+        push hl
+        ld hl,SITE_LOCAL_WORK_FIGHTER2
+        add hl,de
+        ld a,(hl)
+        or b
+        ld b,a
+        pop hl
+.n2:    ld a,b
+        pop de
+        ret
+
+; screen byte HL in the work area whose top-left byte is at DE in the back buffer -> DE = its offset; carry: outside. HL, BC kept
+hk_off: push bc
+        ld a,e
+        and 31
+        ld c,a
+        ld a,l
+        and 31
+        sub c
+        jr c,hk_no
+neg_col: cp 12                                  ; not-address: bytes across
+        jr nc,hk_no
+        ld c,a
+        push hl
+        call hk_line
+        ex de,hl
+        ld e,a
+        ld a,h
+        sub BUFHI
+        ld h,a
+        call hk_line
+        ld b,a
+        ld a,e
+        pop hl
+        sub b
+        jr c,hk_no
+        cp 48                                   ; not-address: rows
+        jr nc,hk_no
+        push hl
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        add hl,hl
+        add hl,hl
+        ld e,c
+        add hl,de
+        ex de,hl
+        pop hl
+        pop bc
+        or a
+        ret
+hk_no:  pop bc
+        scf
+        ret
+
+; screen address HL -> A = its line, 0-191; B lost
+hk_line: ld a,h
+        and 0x18
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,h
+        and 7
+        or b
+        ld b,a
+        ld a,l
+        and 0xE0
+        rrca
+        rrca
+        or b
+        ret
 
 ; hide B sprites from the id in A
 hk_hide_n:

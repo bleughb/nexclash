@@ -110,6 +110,40 @@
    "evidence": "games/pippo.md Lessons",
    "cause": "sprites set or hidden at another moment than the original changes the screen",
    "despite": "rule"
+  },
+  {
+   "id": "F11",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.2",
+   "class": "ROM-PATHS-EARLY",
+   "what": "the plain build leaves out the 3-2-1-GO countdown with its border effect: 0x692D reads the ROM's 0x386E and shows it only where that byte is 0xFF; NextZXOS's ROM has another byte there",
+   "evidence": "games/pippo.md 1.2: original and plain build side by side with the same keys, 200 of 200 border frames equal after the repair (JNext), MAME by eye",
+   "cause": "the plain build ran on the Next's own ROM; nobody asked which ROM bytes the game reads",
+   "why_missed": "nexclash/rom48.py is not run on a plain build",
+   "why_not_caught": {
+    "A1": "the design's ROM step did not exist yet",
+    "B2": "the ROM check plays the sprite builds only, which carry Sinclair's ROM"
+   },
+   "repair": "the plain build carries Sinclair's ROM as its alternate ROM, the start-up's register block at 0x3880 so that 0x386E stays 0xFF (class Plain in nexclash/pippo.py)"
+  },
+  {
+   "id": "F12",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "check",
+   "stage": "released",
+   "version": "1.2",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "things that are springs while the burst's type 22 is drawn show black: the build had no colour for that type",
+   "evidence": "games/pippo.md 1.2: 3 times in the recording, 268 draws, first at frame 40,298",
+   "cause": "the notes named type 22 as an effect that stays on the board; that it borrows the spring's pictures was not seen",
+   "why_not_caught": {
+    "B2": "the check stopped at frame 20,000 of 196,685; the first case comes at 40,298"
+   },
+   "repair": "type 22 has a colour of its own (0x9A, soft green); a type the build does not name now fails the check; the whole recording replayed"
   }
  ]
 }

@@ -42,6 +42,23 @@
    "why_not_caught": {
     "released": "owner rule came later"
    }
+  },
+  {
+   "id": "F4",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.5",
+   "class": "LISTED-FROM-A-WINDOW",
+   "what": "the Knight and the room's figures stay on top of the two full-screen adverts of object 43",
+   "evidence": "games/spellbound_magic_knight.md 1.5: JNext, same keys, original beside default and Enhanced build",
+   "cause": "the copy routine of the adverts was not in the list of screen writers",
+   "why_not_caught": {
+    "A1": "the list came from the recordings, and none reads the advert",
+    "B2": "as A1"
+   },
+   "repair": "site 0x7FE6 takes all figure sprites off; the room build after the adverts sets them again; a made-up case with the old fault as its control"
   }
  ]
 }

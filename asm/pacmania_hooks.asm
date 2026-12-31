@@ -157,7 +157,7 @@ com:    push bc
         nextreg 0x34,a
         ld a,(COUNT)
         cp b
-        jr z,.hide
+        jp z,.hide
         jr c,.hide
         ld a,b
         add a,a
@@ -207,19 +207,24 @@ com:    push bc
         dec hl
         dec hl
         dec hl                  ; HL = record
-        ld a,e
-        or a
-        ld a,d
-        jr z,.ink
         ld a,l
-        cp low PACREC
-        ld a,d
-        jr nz,.ink
-        ld a,h
-        cp high PACREC
-        ld a,d
-        jr nz,.ink
+        sub low PACREC
+        jr nz,.fig
+        bit 0,e
+        jr z,.fig
         ld a,0xE0               ; bright yellow, attribute 0x46
+        jr .ink
+.fig:   rrca                    ; A = 4 x the record's number: one colour for a ghost whatever its pose (1.2)
+        rrca
+        add a,low rows
+        ld l,a
+        ld h,high rows
+        ld a,(hl)
+        dec a
+        jr nz,.own
+        ld a,d
+        inc a
+.own:   dec a
 .ink:   nextreg 0x37,a
         ld a,c
         srl a
@@ -242,6 +247,9 @@ com:    push bc
         pop bc
         pop af
         ret
+; The palette offset of records 0-11: 1 = the room's ink, else the offset + 2 (the painted set's ghosts, pacmania.py ROWS).
+rows:   db 1,1,1,1,1,1,1,1,1,1,1,1
+        ASSERT high rows == high (rows + 11)
 ; ---- frames rewritten at run time: which form is in the frame now? A = its pattern, or the frame if none ----
 v85:    push bc
         push de
