@@ -1,0 +1,28 @@
+{
+ "id": "lesson.dropped-view-undo-its-uploads",
+ "kind": "pitfall",
+ "claim": "When a prepared view is never shown (too late, or the game leaves its loop), the pattern uploads that waited for it never happen: mark those patterns as not loaded, or later views use slots with old pictures.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-30: at the end of a stage up to four queued views were dropped; one slot of 128 then held the wrong half of a picture at every look until it was needed anew. With the marks undone: 0 wrong of 705 slots looked at.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "queue",
+  "sprite",
+  "pattern",
+  "upload",
+  "dropped",
+  "cache"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

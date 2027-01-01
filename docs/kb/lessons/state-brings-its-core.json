@@ -1,0 +1,27 @@
+{
+ "id": "lesson.state-brings-its-core",
+ "kind": "pitfall",
+ "claim": "A saved emulator state brings the core it was made with: starting the emulator with another core and loading that state checks the first core again. A check on another core needs a run from its own start.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-30: 6,320 frames \"on core 3.02.05\" from states of 3.03.03 gave the very same list of findings as before; NextREG 0x01 and 0x0E read 3.03.03 after the load.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Read NextREG 0x01 and 0x0E after loading a state.",
+ "words": [
+  "saved state",
+  "core",
+  "emulator",
+  "check"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B2",
+  "B3"
+ ]
+}
