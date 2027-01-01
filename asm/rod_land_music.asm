@@ -503,8 +503,10 @@ mu_pass: xor a
         or h
         and GH_BIT
         jp nz,mu_tick
-; silence, until the next frame is due
-mu_hush: jp yp_silent
+; silence, until the next frame is due. The line of the last call is long past: behind a pause it must not pass for a new frame
+mu_hush: ld hl,0
+        ld (mu_last),hl
+        jp yp_silent
 mu_at_clear: ld a,AT_CLEAR
         jr mu_at
 mu_at_extra: ld a,AT_EXTRA

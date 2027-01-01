@@ -152,13 +152,13 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - The rods, shoes and fight pages come only when port 0xFE answers with bit 6 clear (0xF57C). A Next (emulator) answers so, the toolkit's model does not: check the pages with both.
 - Cheats: each is an instruction in the girl's own copy of the code, so it takes two bytes: lives 0xC817 and 0xE49F (DEC A), immunity 0xC886 and 0xE50E (CALL Z).
 - Menu in play (G and H): called at 0xBDBF; its way in stands at 0x8040, for the dissolve reads the ROM copy from 0x0078 to 0x2777.
-- With it on, "No figure outlines" and "Original colours" change nothing.
-- Pace in the emulator, 35 scenes, two girls, 80 passes each: 6,045 frames in the original, 6,071 painted: 0.996. The simulator has no memory waits: its frames are no measure. 1 MB: pages above 95 stay untouched.
+- With it on, lines 4 and 5 change nothing.
+- Pace in the emulator, 35 scenes, two girls, the same 80 passes: original 6,176 frames, clash fix 6,186, painted 6,191; with music 6,168, 6,169; lowest scene 0.983, with music 0.991. With other chance (0.93 to 0.96 in 4, 11, 27, 28, 32) or the simulator's clock: no measure. 1 MB: pages above 95 stay untouched.
 
 ## Atari ST music (1.4)
-- Files: asm/rod_land_music.asm (ways in: ROM copy 0x3740; player: page 90 at slot 0), rod_land_music.py (tunes, sites), rod_land_music_check.py. Player and tunes: bank 45; rings: pages 20, 21, the start-up's.
-- The game's player (start 0xE988, writer 0xF11D) runs on; only its tune's volumes go out as 0, its effects' 2 steps softer; the tunes play 3 louder. An effect then has 0.8 to 1.0 of the tune's level, 4 to 5 times it without.
-- Interrupts stay off: the tune's clock in play is the video line. Calls come from the pass, its HALT's interrupt, the unpacker, long loops, the dissolve, BOSS CLEAR!'s wait and a hook's looks at the line; the first behind the interrupt's line plays a frame. The interrupt always plays one.
+- Files: asm/rod_land_music.asm (ways in: ROM copy 0x3740; player: page 90 at slot 0), rod_land_music.py (tunes, sites), rod_land_music_check.py. Player, tunes: bank 45; rings: pages 20, 21.
+- The game's player (start 0xE988, writer 0xF11D) runs on; only its tune's volumes go out as 0, its effects' 2 steps softer; the tunes play 3 louder. An effect then has 0.8 to 1.0 of the tune's level.
+- Interrupts stay off: the tune's clock in play is the video line. Calls come from the pass, its HALT's interrupt, the unpacker, long loops, the dissolve, BOSS CLEAR!'s wait, a hook's looks at the line; the first behind the interrupt's line plays. The interrupt always does.
 - What the calls take is made good: the game's player runs at 28 MHz in play (0x98E1, 0x9CB0), a dissolve's row 0x20 at 7 MHz.
 - A tune goes on through a block's scenes, lost lives and the loading. Pause, G and H: silent at once, then on from there.
 - Tunes: the game's own (title, stories, GAME OVER); the arcade's (scenes 11 to 21, bosses; probably 3, 5 to 10, BOSS CLEAR!, ending); our choice (1, 2, 22 on, EXTRA).
@@ -184,7 +184,7 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - [local: this game's plotters run over the screen's edge into the ROM; Player.hard_rom] failed: a simulator that keeps the original's writes into the ROM changes what the game reads from address 5 later (scene 10 has no first kind of enemy: its pointer is 0). Undo such writes at once
 - [local: the flash before a boss is 25 dark and 25 white halves; stops FE5A and FE6A in rod_land_pages_check] failed: the check stopped in the dark half only, where a flash nobody sees looks right; the planted fault showed it, only once all faults ran on the final build
 - [local: Player.int_active in rod_land_pages_check] failed: the simulator models LD A,I (P/V = 0 when an interrupt falls into it) by its own frames, not the machine's: a page's IFF came back wrong in the check only. Set its window to 0 and do it where the interrupt is taken
-- [local: opace, a probe of this game] failed: pace measured in two runs with other random numbers gave 0.90 for a scene that has 0.98: give both the same numbers at every pass, or compare many scenes
+- [local: opace, a probe of this game] failed: pace measured in two runs with other random numbers gave 0.90 for a scene that has 0.98. HALT moves R: set R at every LD A,R (0xB152) from one list, then all figures agree
 - [local: this game's pages all come by keys or by one value; rod_land_pages_check] worked: two machines over the game's own code, compared at the same places, need no recording: keys and one value are enough to reach every page
 - [deferred Open: reconsider when the shared lesson cards are next extended] failed: a player called from loops with interrupts off told frames by the video line going back; in a loop of HALTs every interrupt comes at the same line, equal reads as "no time has passed", and 100 frames were silent. The interrupt itself always plays
 - [deferred Open: reconsider when the shared lesson cards are next extended] failed: the line tells no more than one frame: after a little over one or two frames without a call it reads as none. Place calls so that the longest way between two is under a frame where it can be, and count what is left (here 4 frames at most, while a scene loads)
