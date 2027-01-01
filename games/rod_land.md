@@ -153,7 +153,7 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - Cheats: each is an instruction in the girl's own copy of the code, so it takes two bytes: lives 0xC817 and 0xE49F (DEC A), immunity 0xC886 and 0xE50E (CALL Z).
 - Menu in play (G and H): at 0xC4E7, once a pass, right behind the music's look at the keys (0xC4E4), not at 0xBDBF, whose bytes the redefine page writes (0xFAF3, 0xFB00). Its way in: 0x8040, as the dissolve reads the ROM copy from 0x0078 to 0x2777.
 - With it on, lines 4 and 5 change nothing.
-- Pace in the emulator, 35 scenes, two girls, the same 80 passes: original 6,176 frames, clash fix 6,186, painted 6,191; with music 6,168, 6,169; lowest scene 0.983, with music 0.991. With other chance (0.93 to 0.96 in five) or the simulator's clock: no measure. 1 MB: pages above 95 stay untouched.
+- Pace in the emulator, 35 scenes, two girls, the same 80 passes: original 6,176 frames, clash fix 6,186, painted 6,191; with music 6,169, 6,177; lowest scene 0.983, with music 0.991. With other chance (0.93 to 0.96 in five) or the simulator's clock: no measure. 1 MB: pages above 95 stay untouched.
 
 ## Atari ST music (1.4)
 - Files: asm/rod_land_music.asm (ways in: ROM copy 0x3740; player: page 90 at slot 0), rod_land_music.py (tunes, sites), rod_land_music_check.py. Player, tunes: bank 45; rings: pages 20, 21.
