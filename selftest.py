@@ -218,7 +218,8 @@ def _audit_env(d, tag):
     if os.path.exists(log):
         os.remove(log)
     # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
+    # the command log is off too: in a worktree tools/stoplog.py reads the branch from the main clone's .git, a file outside d and the repository
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off', NEXCLASH_COMMAND_LOG='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
@@ -2145,6 +2146,10 @@ def tools_check(src, ci=False):
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
               'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
     bad = list(bad) + eb
+    from nexclash import simpool as _pool
+    pb = _pool.selfcheck()
+    print('%-4s tools: simpool - a long replay leaves no memory behind%s' % ('OK' if not pb else 'FAIL', '' if not pb else ' (%s)' % pb))
+    bad = list(bad) + pb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
@@ -2927,6 +2932,7 @@ def tools_check(src, ci=False):
 
         rom_paths_check(src, ez, er, work, ok)
         altrom0_check(src, work, ok)
+        rom128_check(src, work, ok)
         rom3_v210_check(src, work, ok)
         automap_off_check(src, work, ok)
     finally:
@@ -2990,6 +2996,58 @@ def altrom0_check(src, work, ok):
                % (game, kind), zt.altrom0(p) == (0x3500, 0x3600) and bytes(st['alt'][0]) == bytes(want), zt.altrom0(p))
         finally:
             zt.ALTROM_FILL = fill
+
+
+def rom128_check(src, work, ok):
+    """A build may ask for the 128K's second ROM (patch.rom128 = True, z80tonex.whole_rom): a 128K game that reads ROM bytes as numbers past 0x0B51 needs
+    it. Chuckie Egg built with the whole fill: without the wish its ROM bank is Sinclair's 48K one; with it only that bank is another, and booted in the
+    Next model it reads the 128K's bytes outside its own, as nextboot.alt_image has them. Negative: the build without the wish is not taken for one.
+    A build may also put bytes of its own anywhere into that ROM (patch.rom_bytes): only those differ. Negative: bytes past the ROM's end are refused."""
+    import copy
+    from nexclash import chuckie, nextboot as nb, z80tonex as zt
+    rec = R.load('chuckie_egg')
+    z80 = os.path.join(src, rec['inputs']['snapshot']['path'])
+    if not os.path.isfile(z80) or md5(z80) != rec['inputs']['snapshot']['md5']:
+        print('SKIP tools: the 128K\'s ROM on chuckie_egg (reference snapshot not found)')
+        return
+    fill, zt.ALTROM_FILL = zt.ALTROM_FILL, 'whole'
+    try:
+        made = {}
+        part = bytes(range(1, 65))
+        for wish in (False, True, 'bytes'):
+            p = chuckie.ChuckiePatch()
+            if wish is True:
+                p.rom128 = True
+            elif wish:
+                p.rom_bytes = {0x0B40: part}
+            nex = os.path.join(work, 'rom128_%s.nex' % wish)
+            zt.convert(z80, nex, quiet=True, patch=copy.deepcopy(p))
+            st = nb.boot(nex, zt.Z80Snapshot(z80).pc, sysrom=nb.system_rom3()[0])
+            made[wish] = (nb.load_nex(nex)[0], bytes(st['alt'][1]), bytes(nb.alt_image(p)))
+        lo, hi = chuckie.ChuckiePatch().altrom
+        out = [a for a in range(0x4000) if not lo <= a < hi]
+        old, new = bytes(zt.rom48()), zt.rom128_1()
+        same = [b for b in made[True][0] if bytes(made[True][0][b]) != bytes(made[False][0][b])]
+        ok('the 128K\'s ROM: a build that does not ask for it has Sinclair\'s 48K ROM in its bank, one that asks differs from it in that bank only',
+           bytes(made[False][0][zt.ROM48_BANK]) == old and bytes(made[True][0][zt.ROM48_BANK]) == new and same == [zt.ROM48_BANK], same)
+        ok('the 128K\'s ROM: chuckie_egg boots with it (0x0B52: %s), and as alt_image has it; negative: without the wish %s' % (
+            made[True][1][0xB52:0xB56].hex(), made[False][1][0xB52:0xB56].hex()),
+           all(made[True][1][a] == made[True][2][a] == new[a] for a in out) and all(made[False][1][a] == made[False][2][a] == old[a] for a in out)
+           and any(made[False][1][a] != new[a] for a in out), None)
+        want = old[:0x0B40] + part + old[0x0B40 + len(part):]
+        ok('bytes of its own in the ROM: chuckie_egg boots with them and with the 48K ROM around them, as alt_image has it',
+           not lo < 0x0B40 + len(part) <= hi and bytes(made['bytes'][0][zt.ROM48_BANK]) == want and
+           all(made['bytes'][1][a] == made['bytes'][2][a] == want[a] for a in out), None)
+        p = chuckie.ChuckiePatch()
+        p.rom_bytes = {0x3FF0: part}
+        try:
+            zt.whole_rom(p)
+            refused = False
+        except ValueError:
+            refused = True
+        ok('bytes of its own in the ROM: negative: bytes past its end are refused', refused, None)
+    finally:
+        zt.ALTROM_FILL = fill
 
 
 def automap_off_check(src, work, ok):

@@ -490,7 +490,7 @@ setup_end:
 
 ; ---- Loading screen stub (nexclash-patch build/all2/add_screen.py STUB, bank 13; ported 2026-11-04) ----
 ; pssst.loading_nex() makes bank 13 (pages 26, 27; entry bank, PC 0xC000): ld_head at 0xC000, zero
-; to 0xC200, the game's own bank 5 screen bytes (6912), zero to 0xFFD0, ld_tail. On entry .nexload has
+; to 0xC200, the tape's loading screen (6912), zero to 0xFFD0, ld_tail. On entry .nexload has
 ; left slots 2-5 = 10,11,4,5, slots 6-7 = this bank, DI, SP = 0xDFFE and 0xC000 pushed just below SP.
 ; No byte outside this bank differs when it leaves; its last instruction puts page 5 back, so the next
 ; fetch is 0xC000 (bank 10) with no trampoline in RAM. The border stays as the loader set it.
@@ -503,7 +503,8 @@ TIMEOUT EQU 250             ; frames: 5 s at 50 Hz
 CAP     EQU 250             ; most frames to wait for a held key to go
 CLEAR   EQU 3               ; frames with no key before leaving
 LINE    EQU 192             ; first line below the picture
-PICTURE EQU 0xC200          ; the game's own screen bytes (pssst.loading_nex)
+PICTURE EQU 0xC200          ; the tape's loading screen (pssst.loading_nex)
+SAVE    EQU 0xE000          ; page 27: the game's own screen while the picture stands
 
         ORG 0xC000
 start:  di
@@ -517,6 +518,14 @@ start:  di
         ld      bc,0x243B
         in      a,(c)
         ld      (SEL),a
+        ld      hl,SCREEN
+        ld      de,SAVE
+        ld      bc,SCRLEN
+        ldir
+        ld      hl,PICTURE
+        ld      de,SCREEN
+        ld      bc,SCRLEN
+        ldir
 ; A key counts only after the keyboard has been seen clear, so one held at the start doesn't.
         ld      hl,TIMEOUT
         ld      d,0             ; 1 = armed
@@ -554,7 +563,7 @@ leave:  ld      hl,CAP
         or      l
         jr      nz,.wait
 .go:    call    frame
-        ld      hl,PICTURE
+        ld      hl,SAVE
         ld      de,SCREEN
         ld      bc,SCRLEN
         ldir

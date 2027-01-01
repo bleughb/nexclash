@@ -15,7 +15,7 @@ import hashlib
 import importlib
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, spritecheck, startpics, tailplace, visiblecheck
 
 GAME = 'throne_of_fire'
 T = sitetable.load(GAME)
@@ -69,7 +69,8 @@ SIDE_INKS = 0x68ED             # not-address: the game's ink of each side, in SI
 HEADS, ITEMS, FRONTS = 0xD600, 0xDA5B, 0xC008    # not-address: the game's picture data
 ITEM_BIAS = 0xC0C0              # not-address: the game adds this to each tile word (0xA18A)
 TILES_ITEM = 0xE800             # not-address: the item tiles (in the buffer's lines that are never shown)
-NFRONT = 14
+FRONT_REACH, FRONT_BASE = 0x7224, 0xBFE8    # not-address: the game's table of far offsets and what 0x7A35 adds to one
+FRONT_KINDS = range(10, 16)     # the kinds of object 0x7A30 draws in front: two pictures each, one over the other
 PRINCES = ((2, 7, 0x20), (13, 3, 0x40), (25, 2, 0x60))  # column, picture, man: the arguments at 0x602D-0x6045
 ROWS = tuple((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192))
 COLOURS = 'docs/profiles/throne_of_fire_colours.json'
@@ -174,6 +175,23 @@ def front_picture(get, at):
     return pic
 
 
+def front_list(get):
+    """Every picture the game's table can put in front (0x7A35-0x7A49: IX = 0xBFE8 + the kind's byte, then the next eight
+    bytes), by the game's own bytes: not only those a recording reaches."""
+    return sorted({FRONT_BASE + get(FRONT_REACH + d) + 8 * k for d in FRONT_KINDS for k in (0, 1)})
+
+
+def front_number(at):
+    """The picture number the hooks make of a front picture's address (asm: vw_f)."""
+    low = at & 255
+    if low >= 0x80:             # not-address: the two beyond the first run of fourteen places
+        low -= 0x90             # not-address: into the free places
+    n = (low >> 3) - 1
+    if not (at >> 8 == FRONTS >> 8 and 0 <= n < 14 and not at & 7):     # not-address: the places before the table's end
+        raise ValueError('front picture %04X has no place in the picture table' % at)
+    return FRONT_PIC + n
+
+
 def outlined(pic):
     """Black, one dot up, down, left and right, where a lit dot has nothing of the picture beside it."""
     out = dict(pic)
@@ -201,8 +219,8 @@ def pictures(get):
         out.append((HEAD_PIC + 6 + v, 'head', '1crown%d' % v, 16, head_picture(get, HEADS + 32, bool(v & 1), bool(v & 2)), True))
     for j in range(25):
         out.append((ITEM_PIC + j, 'weapon', '%d' % j, 16, item_picture(get, j), True))
-    for j in range(NFRONT):
-        out.append((FRONT_PIC + j, 'front', '%d' % j, 8, front_picture(get, FRONTS + 8 * j), False))
+    for at in front_list(get):
+        out.append((front_number(at), 'front', '%d' % ((at - FRONTS) // 8), 8, front_picture(get, at), False))
     return out
 
 
@@ -307,6 +325,112 @@ def colour_faults(patch, get, bright=False):
     return out
 
 
+# the pictures again, as steps over the game's own bytes (startpics.py): pictures() above is what they must give
+INK, LIT2, RING, OPAQUE = 1, 2, 4, 8    # not-address: bits of a canvas dot; INK / LIT2 become FILL / LINE
+EDGE = 8                                # not-address: canvas dots left of and above a picture's dot 0
+
+
+def _steps(get):
+    """[(number, width, height, steps(recipe))] of every picture, by the numbers pictures() gives: drawn with dot 0,0 at
+    EDGE,EDGE as FILL and LINE, nothing else on the canvas."""
+    out = []
+
+    def body(a, w, h, tiles, masks):
+        cells, p, ctl = [], a, 0
+        for c in range(w * h):
+            if c % 4 == 0:
+                ctl, p = get(p), p + 1
+            pair = ctl >> (c % 4 * 2) & 3
+            m = t = None
+            if pair & 1:
+                m, p = masks + 8 * get(p), p + 1
+            if pair & 2:
+                t, p = tiles + 8 * get(p), p + 1
+            if pair:
+                cells.append((EDGE + c % w * 8, EDGE + c // w * 8, m, t))
+
+        def steps(r):
+            for x, y, m, t in cells:
+                if m is None:
+                    r.box(x, y, 8, 8, OPAQUE)
+                else:
+                    r.read(OPAQUE, m, 1, 8, x=x, y=y, invert=True)
+                if t is not None:
+                    r.read(INK, t, 1, 8, x=x, y=y)
+            r.map({OPAQUE: LINE, OPAQUE | INK: FILL})
+        return p - a, steps
+
+    def head(a, set5, set12):
+        def steps(r):
+            r.read(INK, a, 2, 16, x=EDGE, y=EDGE)
+            for k, v in ((5, set5), (12, set12)):
+                if v is not None:
+                    (r.box if v else r.keep)(EDGE + 5, EDGE + k, 1, 1, INK if v else 0)
+            r.near(INK, INK, LIT2)
+            # what is read and ringed outside the 16 x 15 head is not in the picture
+            r.keep(0, 0, r.w, EDGE)
+            r.keep(0, EDGE + 15, r.w, r.h - EDGE - 15)
+            r.keep(0, 0, EDGE, r.h)
+            r.keep(EDGE + 16, 0, r.w - EDGE - 16, r.h)
+        return steps
+
+    def item(j):
+        def steps(r):
+            for half in range(2):
+                a = ITEMS + 4 * j + 2 * half
+                w = (get(a) | get(a + 1) << 8) + ITEM_BIAS & 0xFFFF
+                for i, at in enumerate((w & 255, w >> 8)):
+                    r.read(INK, TILES_ITEM + at, 1, 8, line=256, x=EDGE + 8 * i, y=EDGE + 8 * half)
+        return steps
+
+    def front(a):
+        def steps(r):
+            for dx in (-8, 0, 8):               # the ring goes round inside the byte: the neighbours as copies beside it
+                r.read(INK, a, 1, 8, x=EDGE + dx, y=EDGE)
+            r.beside(INK, [(0, -1), (0, 1)], 1, INK, LIT2)
+            r.keep(0, 0, EDGE, r.h)
+            r.keep(EDGE + 8, 0, r.w - EDGE - 8, r.h)
+        return steps
+
+    for base, n, _c, w, h, tiles, masks, first in SETS:
+        a = base
+        for i in range(n):
+            ln, steps = body(a, w, h, tiles, masks)
+            out.append((first + i, 8 * w, 8 * h, steps))
+            a += ln
+    for j in range(7):
+        kw = (False, False) if j == 1 else (None, None)
+        out.append((HEAD_PIC + j, 16, 16, head(HEADS + 32 * j, *kw)))
+    for v in (1, 2, 3):
+        out.append((HEAD_PIC + 6 + v, 16, 16, head(HEADS + 32, bool(v & 1), bool(v & 2))))
+    for j in range(25):
+        out.append((ITEM_PIC + j, 16, 16, item(j)))
+    for at in front_list(get):
+        out.append((front_number(at), 16, 8, front(at)))
+    return out
+
+
+def picture_recipe(get, art, outline):
+    """The sprite patterns of `art` (the default colours) made from the game's memory."""
+    r = startpics.Recipe()
+    n = hwaddr.BANK_SIZE
+    for num, width, height, steps in _steps(get):
+        if num not in art.recs:
+            continue
+        tiles = art.recs[num][1]
+        r.size(max([EDGE + width + 8] + [EDGE + tx + 18 for tx, _ty, _n in tiles]),
+               max([EDGE + height + 2] + [EDGE + ty + 18 for _tx, ty, _n in tiles]))
+        steps(r)
+        if outline and art.pics[num][0] != 'front':
+            r.near(FILL, FILL | LINE, RING)
+            r.map({RING: OUTLINE})
+        for tx, ty, k in tiles:
+            r.dest(ART_PAGE // 2 + k * 128 // n, k * 128 % n)        # not-address: 128 bytes a pattern
+            r.cut([(EDGE + tx, EDGE + ty)])
+        r.mark()
+    return r
+
+
 class Patch:
     name = 'Throne of Fire persons -> hardware sprites over the bare room (alt ROM, state page, outline option)'
     uses_printer_buffer = False
@@ -383,6 +507,24 @@ class Patch:
         self.extra_banks = {ALT_PAGE // 2: self.page + self.state0, SCRPG // 2: bytes(n)}
         for i in range(0, len(self.pictures), n):
             self.extra_banks[ART_PAGE // 2 + i // n] = self.pictures[i:i + n]
+        self.start_pictures = self.recipe(snap, ram)
+
+    def recipe(self, snap, before):
+        """The pictures made at start-up (startpics.py); with a paint file the colours go behind them as dots of our own."""
+        mem = bytes(hwaddr.BANK_SIZE) + bytes(before)
+        r = picture_recipe(mem.__getitem__, self.art, self.outline)
+        if self.cmap:
+            n = hwaddr.BANK_SIZE
+            plain = Patch(outline=self.outline, memory=mem.__getitem__).pictures
+            base = {**self.extra_banks, **{ART_PAGE // 2 + i // n: plain[i:i + n] for i in range(0, len(plain), n)}}
+            r.whole = True
+            maker, page = startpics.layout(r, max({*snap.banks, *base}) + 1)
+            wrote = {}
+            startpics.run_page(startpics._pages({**snap.banks, **base, **maker}), page, wrote)
+            for b in range(ART_PAGE // 2, ART_PAGE // 2 + 4):
+                if base.get(b) != self.extra_banks.get(b):
+                    startpics.changes(r, b, base[b], self.extra_banks[b], wrote)
+        return r
 
 
 def build(z80, out, name, say=print):
@@ -407,7 +549,7 @@ def build(z80, out, name, say=print):
     zt.convert(z80, offf, None, True, quiet=True, patch=offp, keep_printer_buffer=True)
     bad3 = boots(offf, offp)
     b0, b1 = open(spr, 'rb').read(), open(offf, 'rb').read()
-    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    ndiff = sum(1 for x, y in zip(patch.pictures, offp.pictures) if x != y)
     say('Toggle    : "%s" %s  %s  the base with %d bytes of the pictures changed, boot %s' % (
         figoutline.MENU, os.path.basename(offf), md5(offf), ndiff, 'OK' if not bad3 else 'MISMATCH'))
     brp = Patch(bright=True)
@@ -423,7 +565,8 @@ def build(z80, out, name, say=print):
                        toggles={**figoutline.toggle(os.path.basename(offf)),
                                 BRIGHT_MENU: {'logic': False, 'what': BRIGHT_WHAT, 'default': os.path.basename(brf),
                                               'loading': None, 'colours': {}}}, other=[]), f, indent=1)
-    return not bad and not bad2 and not bad3 and not bad4 and ndiff > 0 and nbr > 0, patch
+    same = [startpics.told(f, p, say) for f, p in ((spr, patch), (offf, offp), (brf, brp))]
+    return not bad and not bad2 and not bad3 and not bad4 and ndiff > 0 and nbr > 0 and all(same), patch
 
 
 def colour_identity(peek):
@@ -1138,6 +1281,52 @@ def the_cases():
     return out
 
 
+def front_table_faults(patch, state):
+    """Every picture the game's table can put in front, drawn by the build beside one person: the sprite layer must gain
+    exactly that picture at its place and lose nothing. -> ([fault], pictures tried)"""
+    _n, _pc, R0, mem0 = state
+    base = bytearray(mem0)
+    for y in range(16, 104):
+        for col in range(32):
+            base[BUF + ROWS[y] + col] = 0
+
+    def shown(at):
+        mem = bytearray(base)
+        mem[VARX], mem[VARX + 1], mem[VARPIC], mem[VARPIC + 1] = 5, 0, 13, 1
+        M = Machine(patch)
+        R = list(R0)
+        R[4] = 7
+        fl, _name, _i = event(M, S('composer.entry'), mem.__getitem__, R)
+        after = _original(S('composer.entry'), mem, R)
+        place = None
+        if at is not None:
+            Rf = list(R0)
+            Rf[4], Rf[5], Rf[8], Rf[9], Rf[RPC] = 0x0B, 6, at >> 8, at & 255, S('front.call')     # not-address: DE = the cell place, IX = the picture
+            M.view = 0
+            f2, _name, _i = event(M, S('front.call'), after.__getitem__, Rf)
+            fl += f2
+            place = M.fronts[0][-1][0] if M.fronts[0] else None
+        Rc = list(R0)
+        Rc[RPC] = S('copy.entry')
+        event(M, S('copy.entry'), after.__getitem__, Rc)        # its screen judging is the replay's work, not this check's
+        return M.ns.layer(), place, fl
+
+    faults, alone = [], shown(None)[0]
+    tried = front_list(base.__getitem__)
+    for at in tried:
+        layer, place, fl = shown(at)
+        if place is None:
+            faults.append('%04X: not listed %s' % (at, fl[:1]))
+            continue
+        left, top = (place & 31) * 8, ((place >> 8 & 0x18) | place >> 5 & 7) * 8
+        want = {(left + x, top + y): v for (x, y), v in front_picture(base.__getitem__, at).items()}
+        missing = sum(1 for q, v in want.items() if q not in layer or layer[q][0] < PAL_FRONT or layer[q][1] != v)
+        other = sum(1 for q in set(layer) | set(alone) if q not in want and layer.get(q) != alone.get(q))
+        if missing or other or not want or not alone:
+            faults.append('%04X: %d of its %d dots missing, %d dots changed elsewhere' % (at, missing, len(want), other))
+    return faults, len(tried)
+
+
 NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('the speed left at 28 MHz', 'neg_spd', b'\0\0\0\0'),
     ('R not set on the way out', 'neg_r', b'\0\0'),
@@ -1153,6 +1342,7 @@ NEGATIVES = (   # (name, symbol, replacement): each must be caught
     ('a view\'s list never emptied (a dead view listed again)', 'neg_view', b'\0\0\0'),
     ('the pictures in front do not cover the men', 'neg_front', b'\0\0\0'),
     ('picture numbers 59 and up listed', 'neg_59', b'\0'),
+    ('the far pictures in front numbered past the picture table', 'neg_far', b'\0\0'),
     ('IX and IY swapped on the way out', 'neg_ix', b'\xdd\xe1\xfd\xe1'),
 )
 # name's symbol -> the frames its broken build is replayed over (else the first 3,000)
@@ -1208,6 +1398,11 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         if not u:
             fails['no unit case captured'] = 1
+        ff, nf = front_table_faults(patch, st[0]) if st else ([], 0)
+        if ff:
+            fails['pictures in front, by the table: %s' % '; '.join(ff[:4])] = len(ff)
+        say('In front  : %d pictures the game\'s table can draw, each as sprites at its place: %s' % (
+            nf, 'all right' if nf and not ff else 'FAILED %s' % ff[:4]))
         nq = min(quick or 3000, 3000)
         outcomes = {}
         for (nm, sym, _b), (_n, q) in zip(NEGATIVES, negative_patches(patch)):
@@ -1215,7 +1410,9 @@ def auto(a, z80, name, out, say):
             w = PLANT_WINDOWS.get(sym, (0, nq))
             nc = verify(q, r, stop=w[1], windows=(w,))[0]
             caught = any(k.endswith('!') for k in nc)
-            if not caught and st:
+            if not caught and st and sym == 'neg_far':
+                caught = bool(front_table_faults(q, st[0])[0])
+            elif not caught and st:
                 caught = any(k.endswith('FAIL!') for k in unit_tests(q, st[0], the_cases()))
             outcomes[nm] = caught
         get = first_memory(r)
