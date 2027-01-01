@@ -368,7 +368,7 @@
    "nexclash/manualskip.py": "de5c11a493d098e1",
    "nexclash/mouse.py": "c8de6769dfcbb842",
    "nexclash/newfeat.py": "52dd2cb194302cb0",
-   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextboot.py": "882f7d1c0b9a20b4",
    "nexclash/nextmodel.py": "dcdcac24339c6eb2",
    "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxbreader.py": "aa1305134988cd63",
@@ -386,7 +386,7 @@
    "nexclash/sdauto.py": "5cdb44952a9b465f",
    "nexclash/sdengine.py": "291669a8e1783a6e",
    "nexclash/sdsave.py": "2d5b301e86ab94bb",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simpool.py": "b7f3770a0b519819",
    "nexclash/simrun.py": "407453a970a9e3fb",
    "nexclash/sitetable.py": "046d9ee9f76c1627",
    "nexclash/sk.py": "e717eb0012dc21fb",
@@ -401,25 +401,18 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "b8c569bdf8d49811",
    "nexclash/wholescan.py": "f4bb330ffb510c25",
-   "nexclash/ymtune.py": "1be1b5efb3734fd2",
+   "nexclash/ymtune.py": "64e9da3bde604169",
    "nexclash/z80n.py": "dc9c158f0676527e",
-   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "nexclash/z80tonex.py": "2785edca320c8f0e",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "e9d1a1790fee98e6",
    "proof": "c688c7eb48809cf6",
-   "rom": "8c34d957fb2cbbd0",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "e72b98884d40a267"
   },
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "accepted": "enduro_racer",
-  "via": "registered",
-  "visible_colour": {
-   "method": "all 768 colour cells of the screen after every update of the recording, the build's against the original's",
-   "checked": 2016768,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "one ink on one paper a band: the original draws its figures in the black of the scenery and writes no colour cell for them"
-  }
+  "via": "registered"
  }
 }
