@@ -124,7 +124,7 @@ a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and 
 NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
 Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
 (`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
-`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole; `rom128 = True`: over the 128K's ROM 1, for a 128K game that reads ROM bytes as numbers); ROM bytes below 0x2000 (a JP into the hooks at a
+`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole; `rom128 = True`: over the 128K's ROM 1, for a 128K game that reads ROM bytes as numbers; `rom_bytes = {address: bytes}`: a second part's code in it, where the game reads and runs no ROM); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
 altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,

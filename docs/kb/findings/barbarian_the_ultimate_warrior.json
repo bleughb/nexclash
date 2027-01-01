@@ -8,9 +8,50 @@
    "class": "A-COLOUR",
    "fatal": true,
    "what": "released 1.0 draws fighters as coloured lines, colour by tile not figure",
-   "state": "counted",
-   "cause": "not known yet",
-   "despite": "none"
+   "state": "repaired",
+   "cause": "one colour a figure type, and the opponent's head and weapon count as objects",
+   "despite": "none",
+   "repair": "Enhanced colours in 2.0: every figure painted, each with its own colours; the plain fix keeps the one colour",
+   "why_not_caught": {
+    "A1": "one colour a figure was the design",
+    "B2": "dots were compared, colours not looked at"
+   },
+   "version": "2.0",
+   "evidence": "games/barbarian_the_ultimate_warrior.md, Not covered: with the plain fix the upper half of the opponent is white, the legs magenta"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-30",
+   "state": "repaired",
+   "by": "builder",
+   "stage": "released",
+   "version": "2.0",
+   "class": "PACE-TOO-FAST",
+   "what": "the fights run too fast: 127 and 131 turns of the main loop in 500 frames of the demo, the original 113, 113 and 119",
+   "evidence": "games/barbarian_the_ultimate_warrior.md, Version 2.0, Pace: the published 1.0 (_sprites bec789df) beside the original in OverSpec",
+   "repair": "asm/lib/hlib_pace.asm: every hook owes the original's own time and the copier's hook waits it out",
+   "cause": "the copier's 48,700 T are done at 28 MHz and nothing waits for the rest of the original's time",
+   "why_not_caught": {
+    "A1": "the design counted only added time, not time taken away",
+    "B2": "the speed test of 2026-12-25 measured 14 % too fast, but the speed tag is no gate"
+   }
+  },
+  {
+   "id": "F3",
+   "date": "2026-12-30",
+   "state": "repaired",
+   "by": "builder",
+   "stage": "released",
+   "version": "2.0",
+   "class": "ROM-PATHS-EARLY",
+   "what": "the opponent chooses some answers from ROM bytes (0x9528 past the end of its table); the Next's own ROM has others there",
+   "evidence": "games/barbarian_the_ultimate_warrior.md, The ROM read as data: every read below 0x4000 over the whole recording, with the reading instruction",
+   "repair": "page 46, a copy of Sinclair's ROM, at slot 0 for the whole game; the check compares each such byte as it is read",
+   "cause": "no list of the game's reads below 0x4000 was made at the design",
+   "why_not_caught": {
+    "A1": "the reads were not listed",
+    "B2": "compared memory and dots at the hooks, not the ROM bytes the game reads"
+   }
   }
  ]
 }
