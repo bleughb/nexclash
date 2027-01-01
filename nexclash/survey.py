@@ -1097,9 +1097,9 @@ def fanout_check():
 def selfcheck():
     """Made-up Z80 headers: an unmodelled machine (Pentagon, +3) or a cut-short snapshot is a one-line refusal, a
     48K / 128K snapshot is read as before. -> failures."""
-    import tempfile
     from skoolkit.snapshot import Snapshot
-    bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
+    from . import leftovers
+    bad, t = [], leftovers.folder('nexclash_survey_hw_')
 
 
     def z80(hw, banks, v3=True):
@@ -1142,8 +1142,8 @@ def selfcheck():
     if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC27F' not in got[0] or 'outside any CALL' not in got[0]:
         bad.append('back buffer writers: per copier %r' % got)
     bad += selfcheck_128k_shapes()
-    from . import contended
-    bad += contended.selfcheck()
+    from . import borders, contended, ulacheck
+    bad += contended.selfcheck() + borders.selfcheck() + ulacheck.selfcheck()
     bad += selfcheck_batch(t)
     bad += selfcheck_whole(t)
     bad += selfcheck_a1()
@@ -2121,7 +2121,10 @@ def joystick_section(z80, out, js, executed=None):
         record = controls.from_discover(rep) if rep else None
         found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
         js['joystick'] = dict(found, route=joyauto.plan(found, record)[0])
-        return joyauto.report(found, record)
+        from . import mouse
+        seen = mouse.look(snap.banks)
+        js['mouse'] = seen
+        return joyauto.report(found, record) + mouse.report(seen)
     except (ValueError, OSError, KeyError) as e:
         return ['## Joystick', '- not looked at: %s' % e]
 
@@ -2248,7 +2251,7 @@ def code_of_file(path, mem, sc, is128, js):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False, contended=False, part=None):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace, pictables, walkers
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof, tailplace, pictables, walkers, borders
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -2384,7 +2387,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     smc = codescan.SmcTracker()
     from . import bank128, nextports
     ports = nextports.Tap()                                   # the game's OUTs that reach Next hardware
-    bt, wt = BeamTracker(), walkers.Tracker()
+    bt, wt, brt = BeamTracker(), walkers.Tracker(), borders.Tracker()
     probe = None
     if not rz and not contended:
         from .contended import timing_probe
@@ -2392,7 +2395,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
     mo = [P.Moments()] if preview else []                    # screens.png: from this pass, no second replay
-    hooks = Multi(sc, it, pt, mt, ct, smc, ports, bt, wt, FrameLine(total, log), *mo, *([pg] if is128 else []))
+    hooks = Multi(sc, it, pt, mt, ct, smc, ports, bt, wt, brt, FrameLine(total, log), *mo, *([pg] if is128 else []))
     if contended and not rz:                                  # (a recording holds its machine's timing already)
         from .contended import contended_run
         n = contended_run(z80, frames or 500, hooks, keys)[0]
@@ -2543,7 +2546,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             info['beeper'] = codescan.beeper(mem, info['routine'])
         judge_stores(mem, info, pt.stores[info['routine']], pt.calls, is128)
     f_lines, js['findings'] = findings(pt, it, n, routines)
-    f_lines = (timing_lines(probe) if probe else []) + bt.lines(js) + f_lines + dispatch_lines(pt, js)
+    f_lines = (timing_lines(probe) if probe else []) + bt.lines(js) + brt.lines(js) + f_lines + dispatch_lines(pt, js)
     f_lines += tile_layer_maps(pt, routines, mem, js['findings'])
     f_lines += code_findings(mem, sc, smc, is128, js)
     if is128:
@@ -2616,7 +2619,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))
     if not known:
         say('- Known code: no routine resembles a game in docs/kb (`python -m nexclash.kb list`).')
-    say('- At stage end: `python -m nexclash.kb add %s --game <game>` (docs/kb: the next game starts from this one).'
+    say('- Now: `python -m nexclash.kb add %s --game <game>`: the last check asks for docs/kb/games/<game>.json, and the next game starts from it.'
         % os.path.basename(out))
     say('')
     md.extend(lessons(js))
@@ -2706,9 +2709,16 @@ def main(argv=None):
                     'snapshot block (0 = the first; default: the first one unless a later one holds clearly more play)')
     ap.add_argument('--top', type=int, default=6, help='plot routines to report (default 6)')
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
+    ap.add_argument('--report', action='store_true', help='then the scouting report: one page to paste into a chat (scout.md in the output folder), '
+                    'printed in place of the survey')
     a = ap.parse_args(argv)
+    if a.report and not a.out:
+        a.out = os.path.splitext(a.z80)[0] + '_survey'
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
                       fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording, contended=a.contended, part=a.part)
+    if a.report:
+        from . import scout
+        text = scout.write(a.out, a.z80, js)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot', 'not-a-snapshot') else 0
 

@@ -2,6 +2,7 @@
 """Check the docs against the code and against their size budgets (CLAUDE.md "End of every stage").
 
     python tools/doccheck.py            exit 0 = PASS, 1 = FAIL (problems listed)
+    python tools/doccheck.py --all      on a game's branch (add-<game>) too: every warning, not only the game's own. A FAIL is never left out
 
 FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - `python nexclash.py CMD --flag`: CMD or the flag does not exist (each command's --help is read);
@@ -43,7 +44,7 @@ BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
           'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'docs/BATCH_REVIEW.md': 2500, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
-          'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
+          'docs/stages/A0.md': 2250, 'docs/stages/ALPHA.md': 2600, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
           'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md without its lesson sections (lesson_bytes); older notes over it are listed and must not grow
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
@@ -332,12 +333,24 @@ def board_tested(recs, rule, is_new=None):
     return True, why
 
 
-def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=board_tested, shape=paint_shape, unlined=None):
+def _alpha():
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import alpha
+    return alpha
+
+
+def off(records, engine, rule):
+    """Are this engine's games all alphas that are let off this rule (nexclash/alpha.py let_off)?"""
+    recs = [r for r in records if r.get('engine') == engine]
+    return bool(recs) and all(rule in _alpha().let_off(r) for r in recs)
+
+
+def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=board_tested, shape=paint_shape, unlined=None, strict=False):
     """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
     file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES (only the
     scenery map is asked). The engines from before the rule are listed in PAINT_LEGACY (a warning); an entry that now passes,
     or is no engine, fails until taken off. An engine whose current build has a board pass is accepted as it was tested, shown
-    RULES BEHIND (board_tested). Body, inside and outline as parts a paint file changes (OUTLINE) came on 2026-12-26: `unlined`, the
+    RULES BEHIND (board_tested). An alpha's engine is let off (alpha_contract names it; strict: asked all the same, for its beta). Body, inside and outline as parts a paint file changes (OUTLINE) came on 2026-12-26: `unlined`, the
     file's second list, holds the paintable engines from before. -> (fail {title: lines}, warn {title: lines})."""
     if records is None:
         from nexclash import records as R
@@ -351,6 +364,8 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
     old = 0
     for mod in engines:
+        if not strict and off(records, mod, 'paint'):
+            continue
         names = defs.get(mod, set())
         miss = paint_missing(names)
         why = None
@@ -394,7 +409,7 @@ def paint_one(engine, records=None):
     d = json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))
     if engine in d['engines']:
         return []
-    fail, _ = paint_contract([engine], legacy=set(), unlined={engine} & set(d['outline']), records=records)
+    fail, _ = paint_contract([engine], legacy=set(), unlined={engine} & set(d['outline']), records=records, strict=True)
     return [x for xs in fail.values() for x in xs]
 
 
@@ -649,9 +664,9 @@ def colour_rule_selfcheck():
     return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
-def own_contract(engines=None, records=None, is_new=None, source=None, begun=None):
+def own_contract(engines=None, records=None, is_new=None, source=None, begun=None, strict=False):
     """A new engine with figure parts has a verify that calls lookcheck.own() (lookcheck.asks). New: none of its records is marked,
-    verified or on main; an older one, or one under way before the rule (begun: docs/audit_open.json "own"), is a warning.
+    verified or on main (an alpha is let off, and new again at its beta: strict); an older one, or one under way before the rule (begun: docs/audit_open.json "own"), is a warning.
     -> (fail lines, the names of older engines without it)"""
     sys.path.insert(0, ROOT)
     from nexclash import lookcheck, records as R
@@ -666,10 +681,12 @@ def own_contract(engines=None, records=None, is_new=None, source=None, begun=Non
             begun = json.load(f).get('own', [])
     fail, old = [], []
     for mod in sorted({m for m, _ in _engines()}) if engines is None else engines:
+        if not strict and off(records, mod, 'figures'):
+            continue
         src = (source or read)(mod)
         if not lookcheck.unasked(src) and not lookcheck.weak(mod, src):
             continue
-        lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']))
+        lines = [lookcheck.asks(r, mod, src, released=bool(is_new) and not is_new('docs/records/%s.json' % r['name']) and not _alpha().shown(r))
                  for r in records if r.get('engine') == mod] or [lookcheck.asks({}, mod, src)]
         if all(lines) and mod not in begun:
             fail.append(lines[0])
@@ -688,10 +705,10 @@ def own_contract_selfcheck():
     return [] if ok else ['own_contract self-check failed: %r %r' % (f, old)]
 
 
-def asm_contract(engines=None, records=None, is_new=None, source=None):
+def asm_contract(engines=None, records=None, is_new=None, source=None, strict=False):
     """A new engine's assembly meets hooklib.new_engine_problems (the safe interrupt-state read, no fixed speed, R through
     interrupts, the sprite see-through index). New: as own_contract (none of its records marked, verified or on main);
-    an older one is a warning, but the see-through index is asked of every engine (all write it since 2026-12-29).
+    an older one is a warning (an alpha on main too, but not at its beta: strict), but the see-through index is asked of every engine (all write it since 2026-12-29).
     -> (fail lines, the names of older engines with a finding)"""
     sys.path.insert(0, ROOT)
     from nexclash import hooklib, records as R
@@ -715,7 +732,7 @@ def asm_contract(engines=None, records=None, is_new=None, source=None):
         got = [x for x in got if x not in every]
         if not got:
             continue
-        done = all(r.get('mark') or r.get('verified') or (is_new and not is_new('docs/records/%s.json' % r['name']))
+        done = all(_alpha().released(r) or (is_new and not is_new('docs/records/%s.json' % r['name']) and not (strict and _alpha().shown(r)))
                    for r in recs) if recs else bool(is_new) and not is_new('nexclash/%s.py' % mod)
         old.append(mod) if done else fail.extend('%s: %s' % (mod, x) for x in got)
     return fail, old
@@ -733,15 +750,59 @@ def asm_contract_selfcheck():
     return [] if ok else ['asm_contract self-check failed: %r %r %r' % (f, old, g)]
 
 
-def engine_one(engine):
+def alpha_contract(records=None, is_new=None, stale=None, form=None):
+    """Every alpha (nexclash/alpha.py): its mark is well formed and its check saw this very build and source; what it is let off is
+    said, one line a game. stale, form: tools/marks.py alpha_stale / problems, or planted ones. -> (fail lines, warn lines)"""
+    from nexclash import records as R
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import marks
+    alpha, fail, warn = _alpha(), [], []
+    recs = [r for r in (R.all_records() if records is None else records) if alpha.shown(r)]
+    is_new = (is_new or newness()[0]) if recs else None
+    for r in recs:
+        fail.extend('mark: ' + x for x in (form or marks.problems)(r))
+        why = (stale or marks.alpha_stale)(r)
+        if why:                                 # a rebuild by a shared change on main is no fault of the next branch
+            (fail if not is_new or is_new('docs/records/%s.json' % r['name']) else warn).append(
+                '%s: %s: python tools/alphacheck.py -d FOLDER again' % (r['name'], why))
+        warn.append(alpha.open_line(r))
+    return fail, warn
+
+
+def alpha_contract_selfcheck():
+    """-> failures. An alpha is let off paint and the figures' comparison and named; not the assembly rules, nor anything at its beta (strict, on
+    main too); a beta or an unmarked game is let off nothing; a mark that says too little or a check of another build fails."""
+    import copy
+    base = {'name': 'a', 'engine': 'a', 'outputs': {'sprites': {'md5': 'x'}}, 'mark': {'mark': 'alpha', 'version': '1.0', 'history': [
+        {'version': '1.0', 'mark': 'alpha', 'by': 'alpha check', 'earned': '2026-12-31', 'build': 'x',
+         'evidence': dict(emulator='e', frames=3000, compared=2000, build='x', sources='s')}]}}
+    thin = copy.deepcopy(base)
+    del thin['mark']['history'][0]['evidence']['frames']
+    beta = copy.deepcopy(base)
+    beta['mark']['mark'] = beta['mark']['history'][0]['mark'] = 'beta'
+    asked = {'a': {'auto'}}
+    paint = lambda r, **k: bool(paint_contract(['a'], asked, set(), [r], lambda recs, rule: (False, 'no'), **k)[0])
+    own = lambda r, new=True, **k: bool(own_contract(['a'], [r], lambda rel: new, lambda m: "RECOLOUR = {'roles': {}}", [], **k)[0])
+    asm = lambda r, new=True, **k: bool(asm_contract(['a'], [r], lambda rel: new, lambda m, x: {'asm/a_hooks.asm': ' nextreg 0x07,0\n'}, **k)[0])
+    none = {'name': 'a', 'engine': 'a'}
+    got = [paint(base), paint(base, strict=True), paint(beta), paint(none), own(base), own(base, False, strict=True), own(beta), own(none),
+           asm(base), asm(base, False), asm(base, False, strict=True), asm(beta), asm(none)]
+    bad = [] if got == [False, True, True, True, False, True, False, True, True, False, True, False, True] else ['alpha_contract self-check: %s' % got]
+    ok = lambda r, why=None, new=True: alpha_contract([r], lambda rel: new, lambda _: why)
+    if ok(base)[0] or 'open for beta' not in ok(base)[1][0] or not ok(thin)[0] or not ok(base, 'moved')[0] or ok(base, 'moved', False)[0] or ok(beta) != ([], []):
+        bad.append('alpha_contract self-check: %r %r %r' % (ok(base), ok(thin), ok(beta)))
+    return bad
+
+
+def engine_one(engine, strict=True):
     """The source-only engine contract lines of the upload for one engine (negative controls counted, auto(), on_desync):
-    runner precheck."""
+    runner precheck; tools/alphacheck.py for what an alpha is asked too (strict=False)."""
     fail, _ = negatives_contract([engine], legacy=NEG_LEGACY & {engine})
     out = [x for t, xs in fail.items() for x in ['%s: %s' % (t, y) for y in xs]]
     if os.path.exists(os.path.join(ROOT, 'nexclash', engine + '.py')):
         out += ['%s: %s' % (t, y) for t, xs in auto_contract().items() for y in xs if y in ('nexclash/%s.py' % engine, engine)]
-        out += own_contract([engine])[0]
-        out += asm_contract([engine])[0]
+        out += own_contract([engine], strict=True)[0] if strict else []
+        out += asm_contract([engine], strict=True)[0]
     return out
 
 
@@ -756,6 +817,36 @@ def lesson_bytes(f):
     session reads. A known lesson met again is one more bullet there, so the page's budget leaves them out."""
     b = open(f, 'rb').read().replace(bytes([13, 10]), bytes([10]))
     return sum(len(x) for x in re.findall(rb'^## Lesson(?:s| use)[ ]*$.*?(?=^## |\Z)', b, re.M | re.S))
+
+
+def for_game(warn, names):
+    """The warnings of one game, and one line for the rest (they are on main already, and hid the game's own). -> ({title: lines}, line or '')"""
+    mine = re.compile(r'(?<![A-Za-z0-9_])(%s)(?![a-z0-9])' % '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True)))
+    own = {k: [x for x in v if mine.search(x)] for k, v in warn.items()}
+    own = {k: v for k, v in own.items() if v}
+    n, kinds = sum(map(len, warn.values())) - sum(map(len, own.values())), len([k for k in warn if len(own.get(k, ())) < len(warn[k])])
+    return own, '%d warning line(s) of %d kind(s) are not of %s: `python tools/doccheck.py --all` shows them' % (n, kinds, min(names, key=len)) if n else ''
+
+
+def branch_names():
+    """On a branch add-<game>: the game's name and its record's engine files; else an empty set"""
+    import stoplog
+    game = stoplog.branch_game(ROOT)
+    if not game:
+        return set()
+    try:
+        with open(os.path.join(ROOT, 'docs', 'records', game + '.json'), encoding='utf-8') as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = {}
+    return {game} | set(rec.get('own_modules', []))
+
+
+def for_game_selfcheck():
+    w = {'a': ['nexclash/zed.py  x', 'nexclash/zedx.py  y'], 'b': ['12 engines from before'], 'c': ['zed_ed1 blocked']}
+    own, line = for_game(w, {'zed'})
+    ok = own == {'a': w['a'][:1], 'c': w['c']} and line.startswith('2 warning line(s) of 2 kind(s) are not of zed') and for_game({}, {'zed'}) == ({}, '')
+    return [] if ok else ['tools/doccheck.py for_game: %r %r' % (own, line)]
 
 
 def main():
@@ -850,6 +941,11 @@ def main():
         fail['engine contract: new assembly (nexclash/hooklib.py new_engine_problems)'].extend(af + asm_contract_selfcheck())
     if old:
         warn['engine contract: older assembly the new-engine rules would not pass'].append('%d engines from before' % len(old))
+    af, aw = alpha_contract()
+    if af + alpha_contract_selfcheck():
+        fail['alpha: the mark and its check (nexclash/alpha.py)'].extend(af + alpha_contract_selfcheck())
+    if aw:
+        warn['alpha: EXPERIMENTAL, not checked properly'].extend(aw)
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):
         try:
@@ -893,7 +989,7 @@ def main():
     import learncheck                     # lessons dispositioned, technique use, probes, new cards (docs/LEARNING.md)
     lb = learncheck.check({'heads': heads, 'c2': c2, 'mods': mods, 'cli': fl, 'has_section': has_section})
     if lb:
-        fail['learning loop (python tools/learncheck.py)'].extend(lb)
+        fail['learning loop (python tools/learncheck.py)'].extend(lb + learncheck.example(lb))
     for f, cap in BUDGET.items():
         if os.path.exists(f) and lf_size(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))
@@ -909,7 +1005,14 @@ def main():
         if words and os.path.exists(rec) and (lambda r: r.get('mark') or r.get('verified'))(json.load(open(rec, encoding='utf-8'))):
             warn['released game whose `Stage:` line still speaks of a failed or open check (tools/stage_close.py)'].append(
                 '%s  "%s"' % (f.replace(os.sep, '/'), words))
+    if for_game_selfcheck():
+        fail['doccheck self-check'].extend(for_game_selfcheck())
+    names, rest = branch_names() if '--all' not in sys.argv else set(), ''
+    if names:
+        warn, rest = for_game(warn, names)
     for title, d in (('WARN', warn), ('FAIL', fail)):
+        if title == 'FAIL' and rest:
+            print('WARN ' + rest)
         for k, v in d.items():
             print('%s %s (%d)' % (title, k, len(v)))
             for x in v[:40]:

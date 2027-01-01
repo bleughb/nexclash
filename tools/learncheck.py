@@ -70,6 +70,41 @@ LOCAL_MIN = 25      # characters of reason a [local: ...] needs after the cut-of
 EDITION = re.compile(r'_ed[0-9a-f]{8}$')
 
 
+# printed with a refusal of the form: every section filled in, as the checks accept it (selfcheck proves that)
+EXAMPLE = """## Lessons
+- [local: at B1 verify; cost 2 runs; this game keeps its lives in the byte the first hook used] failed: the first hook's latch
+- [local: the room table is copied once per room, so one hook there is enough] worked: one hook in place of nine
+
+## Friction
+- reuse: [none: the hooks fit this game's own drawing only]
+- retries: [local: at B1 verify; cost 2 runs; the latch above] and [repair: the assembler's message should name the include order] 3 assemblies
+- environment: [none: nothing had to be worked round]
+- hand-rolled: [none: every step had its command]
+- scratch: [none: two throw-away scripts, dropped]
+
+## Technique use
+- patch.restore-speed: used
+
+## Lesson use
+- lesson.negative-control-must-reach-path: helped
+"""
+FORM = re.compile(r'games/[\w-]+\.md: .*(lesson|friction|technique use|marker|disposition|[Rr]etries)', re.I)
+
+
+def example(problems):
+    """The filled-in example's lines when a problem is one of the form of a game's notes, else none"""
+    return ['How it looks when it is right:'] + ['    ' + x for x in EXAMPLE.splitlines() if x] if any(FORM.match(x) for x in problems) else []
+
+
+def example_selfcheck():
+    bad = ['learncheck.EXAMPLE is refused: ' + x for x in notes_check('games/zed.md', EXAMPLE) + game_rules(
+        'games/zed.md', EXAMPLE, cards(), {'stages': [], 'stops': [dict(stage='B1', stop='verify', n=2)]})[0] + fact_problems('games/zed.md', EXAMPLE)]
+    broken = notes_check('games/zed.md', EXAMPLE.replace('- scratch: [none', '- scratch: none'))
+    if not broken or len(example(broken)) < 10 or example(['docs/x.md: too long']):
+        bad.append('learncheck: the example does not come with a refusal: %r' % broken)
+    return bad
+
+
 def lesson_kind(item):
     """'failed' | 'worked' | 'process' when the bullet has that marker right after its tags, else None."""
     m = LEAD.match(item)
@@ -172,9 +207,10 @@ def post_cutoff_problems(cs, cut=None):
         recs = new_game_records()
     finally:
         LEARN_RULES_FROM = old
+    late = alpha_docs()
     for n, r in recs:
         g = os.path.join(ROOT, 'games', r.get('doc', n + '.md'))
-        if not os.path.isfile(g):
+        if not os.path.isfile(g) or 'games/' + os.path.basename(g) in late:
             continue
         b, w = game_rules('games/' + os.path.basename(g), open(g, encoding='utf-8').read(), cs,
                           _json(os.path.join(ROOT, 'docs', 'kb', 'cost', n + '.json')),
@@ -659,6 +695,17 @@ def record_docs():
     return {'games/' + json.load(open(p, encoding='utf-8')).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
 
 
+def alpha_docs(recs=None):
+    """games/<doc> whose every record is an alpha: lessons and the knowledge entry are open for its beta (nexclash/alpha.py). -> set"""
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import alpha
+    recs = [json.load(open(p, encoding='utf-8')) for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))] if recs is None else recs
+    late, other = set(), set()
+    for r in recs:
+        (late if 'intake' in alpha.let_off(r) else other).add('games/' + r.get('doc', ''))
+    return late - other
+
+
 def probe_registry():
     """selftest.py's PROBE_SMOKE (read, not imported) -> ({probe file: smoke function}, module-level
     function names, True when tools_check runs the registry)."""
@@ -756,11 +803,15 @@ def check(ctx=None):
         print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
     elif not base:
         print('learncheck: no git (release zip): changed games found against MANIFEST.json: %d' % len(changed))
-    rdocs = record_docs()
+    rdocs, alphas = record_docs(), alpha_docs()
     lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
         rel = os.path.relpath(g, ROOT).replace(os.sep, '/')    # git's and the records' paths use '/' (Windows)
         t = open(g, encoding='utf-8').read()
+        if rel in alphas:
+            import notesfill
+            bad += [x for x in [notesfill.problem(rel, t)] if x]
+            continue
         stray = []
         lessons = _section(t, 'Lessons', stray)
         revisited = changed is not None and rel in changed and rel in rdocs
@@ -822,8 +873,13 @@ def check(ctx=None):
         w = visiblecheck.stored_problem(json.load(open(p, encoding='utf-8')))
         if w:
             bad.append('%s: %s' % (os.path.basename(p), w))
-    for w in pw:
+    import stoplog
+    game = stoplog.branch_game(ROOT) if '--all' not in sys.argv else ''        # on a game's branch: its own, and how many others
+    mine = [w for w in pw if not game or re.search(r'games/%s\.md' % re.escape(game), w)]
+    for w in mine:
         print('learncheck: WARNING ' + w)
+    if len(mine) < len(pw):
+        print('learncheck: %d warning(s) on other games (--all shows them)' % (len(pw) - len(mine)))
     return bad
 
 
@@ -1047,7 +1103,7 @@ def facts_selfcheck():
 
 def capture_selfcheck():
     """One failing and one passing case per rule of game_rules (docs/LEARNING_CAPTURE.md)."""
-    bad = []
+    bad = example_selfcheck()
     F, W = '- [none: nothing failed here] failed: -\n', '- [none: nothing new worked] worked: -\n'
     cs = {'c.one': ({}, [], '')}
     lesson = lambda body: '## Lessons\n' + body + '\n'

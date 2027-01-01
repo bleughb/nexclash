@@ -57,9 +57,17 @@ game's early IM 1 ISR and KEY-SCAN (0x0038-0x02D8, before it sets IM 2) run Sinc
 Sprites: slot n = n-th plotted (higher on top); 16x16 4-bit; 102 patterns: frames 0-85, 86-95 fruit score forms, 96-101 ghost score forms. Nibble 0 clear, 1 the figure's ink (palette offset), 2-14 fixed, 15 black paper. Clip window x 8-167, y 8-183. y from 0xB8 is y - 192.
 Colours, default: record 0xB3B4 (Pac-Man) bright yellow in play, every other figure the room's ink, as the original's cells.
 Enhanced (owner's look, approved 2026-11-03, docs/profiles/pac_mania_enhanced.json + ENHANCED_FIXED palette): Pac-Man yellow,
-red mouth; ghost frames 20-31 red, 54-62 cyan, 45-53 orange; frightened 32-40, 82-84 blue; eyes white; rising 76-79 red; fruit
+red mouth; the ghosts by record (1.2, below): the jumper cyan, the others red; frightened 32-40, 82-84 blue; eyes white; rising 76-79 red; fruit
 and scores from the MVV package's older Spec256 conversion, painter not established. Bank 11 and the palette are byte-identical
 to the approved build (out/painted/pac_mania_enhanced.nex).
+
+## 1.2: one colour for each ghost (2026-12-31)
+Enhanced only. The painted map gave the pose its colour (walk red, jump cyan, look orange), so the jumping ghost turned red when it walked and any
+red ghost flashed orange when it looked round. Records 1-6 (0xB3B8-) are the six ghosts, each its own for the whole game (six recordings). A ghost's
+body is now nibble 1 in the map, and the commit takes the palette row from a table by record number (`rows`, pacmania.py GHOST_ROWS): record 1, the
+jumper, bright cyan; 2-6 bright red. In the default build the table says "the room's ink": the picture is as before. Frightened (blue), eyes and
+score forms use fixed nibbles and stay. Check: `ghost_check` runs the commit for every ghost pose in four room colours: one colour a ghost; the
+set before 1.2 is reported.
 
 ## Verify (what it checks)
 v1/work/vf.py -> pacmania.verify: original and patched replayed side by side (Python Simulator, flat 64K view + the banks off
@@ -136,6 +144,7 @@ The panel shows at most five lives faces (the original's own).
 - [kb lesson.csimulator-rom-replace-in-place: a CSimulator ROM swap after construction] Replacing skoolkit's Memory.roms tuple after the CSimulator is built does
   nothing: write the new ROM into the existing ROM buffer in place (v1/work/m128b.py). Recordings made the other way desync on
   the 48K ROM (IM 1 at 0x004B differs).
+- [kb lesson.figure-colour-from-its-record] 1.2: the jumping ghost turned red when it walked; the row now comes from the record.
 
 ## Friction
 - reuse: [local: the pilot's 128K frame model (runs/beyond_the_ice_palace work/m128.py) and nexclash.pace / nextboot.rom_paths used as they are]

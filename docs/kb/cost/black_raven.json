@@ -1,0 +1,41 @@
+{
+ "game": "black_raven",
+ "stages": [],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item f"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "look: look fault, item g"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "original: N ran only N times in N frames after the start keys"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "own rules: `python selftest.py --rules` names N line of your files, e"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, JNext, GAME.nex"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "start-up: original"
+  }
+ ]
+}

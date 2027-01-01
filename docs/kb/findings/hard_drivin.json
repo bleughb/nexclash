@@ -1,0 +1,37 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.1",
+   "class": "CHECK-GAP-MISSED",
+   "what": "the lap time runs 4 to 5 times too fast in the default build: 0xF503 counts once a sub-step, not once an update",
+   "evidence": "games/hard_drivin.md 1.1: same keys in JNext, 24 s of race clock gave 1:39 of lap time, now 24 s; MAME by eye",
+   "cause": "the list of routines that must run once an update left it out",
+   "why_not_caught": {
+    "B2": "the model the build is compared with takes its gates from the same list; only N = 1 was held against the recording"
+   },
+   "repair": "a gate on 0xF503 (RET on all but the last sub-step); the check holds eleven once-an-update counters against the recording for every step count, with a control that the old fault is reported"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.1",
+   "class": "CHECK-GAP-MISSED",
+   "what": "at about one start in five the race clock loses a second: the countdown ends in an early sub-step, before the clock's count of that update",
+   "evidence": "games/hard_drivin.md 1.1: updates 559 and 1069 of the recording against its next entry",
+   "cause": "0xFD6D ends the countdown in whichever sub-step the car first moves",
+   "why_not_caught": {
+    "B2": "as F1: the model has the same gates as the build"
+   },
+   "repair": "a gate on 0xFD6D; the check of F1 sees it"
+  }
+ ]
+}

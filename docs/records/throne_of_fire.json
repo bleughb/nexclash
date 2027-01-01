@@ -1,0 +1,428 @@
+{
+ "name": "throne_of_fire",
+ "game": "Throne Of Fire (48K)",
+ "doc": "throne_of_fire.md",
+ "engine": "throne_of_fire",
+ "reference": "throne_of_fire",
+ "inputs": {
+  "snapshot": {
+   "name": "throne_of_fire.z80",
+   "md5": "64726416590ed231fd6d9bd89a58ade9",
+   "path": "throne_of_fire/throne_of_fire.z80",
+   "note": "the [a] dump: the one the recording runs"
+  },
+  "recordings": [
+   {
+    "name": "throne_of_fire.rzx",
+    "md5": "0d348dc6fa5035dd26f5918477467947",
+    "path": "throne_of_fire/throne_of_fire.rzx",
+    "role": "verify: a person's play, 17081 frames (128K start state)"
+   }
+  ]
+ },
+ "modules": [
+  "throne_of_fire"
+ ],
+ "own_modules": [
+  "throne_of_fire"
+ ],
+ "data": [
+  "asm/throne_of_fire_hooks.asm",
+  "docs/profiles/throne_of_fire.json",
+  "docs/sites/throne_of_fire.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "throne_of_fire.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: in windows of the replay, original and build at every hook with registers and memory; the sprite layer over the bare screen against the original's screen at every copy; 430 composer cases; 16 planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "throne_of_fire.nex",
+   "md5": "73de2c5d5083127c991bdcb20887cf13"
+  },
+  "sprites": {
+   "file": "throne_of_fire_sprites.nex",
+   "md5": "852172abef60c66c0e2aa17e0b8d2852"
+  },
+  "nooutline": {
+   "file": "throne_of_fire_nooutline.nex",
+   "md5": "2f4ddb23f0dd0b38c42719ca2f6eabb7"
+  },
+  "bright": {
+   "file": "throne_of_fire_bright.nex",
+   "md5": "04f9179a17928f7bc3f6660422ad1b73"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Throne Of Fire (48K)",
+  "engine_col": "throne_of_fire (throne_of_fire.md)",
+  "build": "throne_of_fire_sprites.nex (persons as ready-made sprites in their side's colour over the bare room)",
+  "software": "Checked against windows of the recording",
+  "hardware": "Not tested.",
+  "next": "Whole-recording verify, OverSpec, a hardware round."
+ },
+ "checks": [
+  "asm2profile:throne_of_fire"
+ ],
+ "techniques": [
+  {
+   "application": "throne_of_fire.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the game's composer writes a spare page; each composed part a ready-made sprite",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, a part's composer at 7 MHz when the hooks' time is owed; the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R at every hook return as the original leaves it",
+   "phases": []
+  },
+  {
+   "application": "throne_of_fire.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail stands in the printer buffer and is put back from the alt ROM",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/throne_of_fire.md"
+   ],
+   "coverage": "four states cut from the recording, about 790 frames each, in an emulator",
+   "result": "0.996 to 1.014 of the plain build from the same states"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/throne_of_fire.md"
+   ],
+   "coverage": "the windows of the recording",
+   "result": "the game's composer keeps its registers and time; nothing reads the composed persons back (design poke run)"
+  },
+  "decision": "sprites over the bare room",
+  "next_experiment": "hardware: two views with a fight and a death"
+ },
+ "built_from": {
+  "sources": "d1064b885eb5ae4d",
+  "outputs": {
+   "sprites": "852172abef60c66c0e2aa17e0b8d2852",
+   "nooutline": "2f4ddb23f0dd0b38c42719ca2f6eabb7"
+  }
+ },
+ "results": [
+  {
+   "application": "throne_of_fire.figures",
+   "check": "the sprite layer over the build's screen against the original's screen at every copy",
+   "scope": "frames 0-3000, 7000-7600, 11000-11600 and 15300-17081 of the recording",
+   "evidence": "games/throne_of_fire.md#registers",
+   "status": "pass",
+   "build": "70048d4e"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x3901",
+   "to": "0x3901",
+   "why": "one read by 0xFFC2 in the first frame of the recording, which starts on a 128K inside its own interrupt code at 0xFFF4: the byte read is the recording machine's, 0x06 there; the game read from its 48K file reads 0xFF here as on a 48K, and the verifier compares every hooked place with the original"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/throne_of_fire_hooks.asm": "0b10fa31e402b537",
+   "docs/profiles/throne_of_fire.json": "d4d7e8e839aa9ad9",
+   "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/alpha.py": "609c5d75c5a67c0f",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/artfiles.py": "019c551ee73eaca6",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "fb34e48887025a50",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/mouse.py": "c8de6769dfcbb842",
+   "nexclash/newfeat.py": "52dd2cb194302cb0",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "a1ee46eff5abfa96",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "f8a9c4b9143acfbb",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "291669a8e1783a6e",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "df8836d7c53346a5",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/throne_of_fire.py": "a175413399ad5b05",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "26feefcbb2054a24",
+   "proof": "399de4233990f741",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "574a06934917cc34"
+  },
+  "date": "2027-01-01",
+  "accepted": "throne_of_fire",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every screen copy, the cells where the original screen differs from the build's: a sprite pixel over each",
+   "checked": 14684,
+   "figure": 0,
+   "original": 7672
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "104b23d6a1cec4de",
+   "asm/throne_of_fire_hooks.asm": "0b10fa31e402b537",
+   "docs/profiles/throne_of_fire.json": "d4d7e8e839aa9ad9",
+   "docs/sites/throne_of_fire.json": "f0b863020d0b681f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/alpha.py": "609c5d75c5a67c0f",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/artfiles.py": "019c551ee73eaca6",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/lookcheck.py": "fb34e48887025a50",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/mouse.py": "c8de6769dfcbb842",
+   "nexclash/newfeat.py": "52dd2cb194302cb0",
+   "nexclash/nextboot.py": "8f4919a2c4496a18",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "a1ee46eff5abfa96",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "f8a9c4b9143acfbb",
+   "nexclash/pngpic.py": "51135d3c99609fde",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "291669a8e1783a6e",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/spritecheck.py": "df8836d7c53346a5",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/throne_of_fire.py": "a175413399ad5b05",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "26feefcbb2054a24",
+   "proof": "399de4233990f741",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "574a06934917cc34"
+  },
+  "date": "2027-01-01",
+  "accepted": "throne_of_fire",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every screen copy, the cells where the original screen differs from the build's: a sprite pixel over each",
+   "checked": 14684,
+   "figure": 0,
+   "original": 7672
+  }
+ },
+ "speed": {
+  "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (simulator; emulator 1.0003)",
+  "date": "2026-12-31"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-31",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+   "date": "2026-12-31",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 4, bright 1, the game's own), and which one is the player is not known: look",
+    "figure-holes-see-through": "look item h: the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 2326 (build frame 2319) at (27, 86))"
+   },
+   "look_open": {
+    "h": "the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 2326 (build frame 2319) at (27, 86))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-31"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6096ee4afce841c9c0ecd069fa4c70fc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "c0b8e886cb1724ee70f0b7feefab2363",
+     "bright": "efba311f0d97e6a4c6edb60ee9550728"
+    },
+    "mark": "beta",
+    "earned": "2026-12-31",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "852172abef60c66c0e2aa17e0b8d2852",
+    "note": "Sprite pictures are made at start-up from your own copy; rooms with a large object in front no longer fill with fragments"
+   }
+  ]
+ }
+}

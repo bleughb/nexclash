@@ -18,6 +18,7 @@ Nothing else in the profile is touched. --check exits 1 on any difference (bytes
 symbols, a missing/extra block) - the test for an assembler upgrade and for a stale profile.
 """
 import argparse
+import ast
 import glob
 import json
 import os
@@ -29,6 +30,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import sjasm  # noqa: E402
 from nexclash import sitetable  # noqa: E402
 
@@ -55,6 +57,27 @@ def block_name(filename, name=None, have=()):
     base = os.path.splitext(os.path.basename(filename))[0]
     key = base.split('_', 1)[1] if '_' in base else base
     return base[len(name) + 1:] if name and base.startswith(name + '_') and key not in have else key
+
+
+def collected_elsewhere(src, profiles=PROFILES, root=ROOT):
+    """The SAVEBIN names every profile's other sources write: a file included for its code is collected by its own profile."""
+    out = set()
+    for p in glob.glob(os.path.join(profiles, '*.json')):
+        with open(p, encoding='utf-8') as f:
+            text = f.read()
+        if '"source"' not in text:
+            continue
+        try:
+            d = json.loads(text)
+        except ValueError:
+            continue
+        for k, h in d.items() if isinstance(d, dict) else ():
+            if (k == 'hooks' or k.endswith('_hooks')) and isinstance(h, dict) and h.get('source'):
+                own = os.path.join(root, h['source'])
+                if os.path.isfile(own) and os.path.abspath(own) != os.path.abspath(src):
+                    with open(own, encoding='utf-8', errors='replace') as f:
+                        out.update(SAVEBIN.findall(f.read()))
+    return out
 
 
 def assemble(src, exe, defines=(), name=None, have=()):
@@ -84,6 +107,9 @@ def assemble(src, exe, defines=(), name=None, have=()):
             raise RuntimeError('sjasmplus %s:\n%s' % (src, msg.strip()))
         blocks = {}
         stray = sorted(set(f for f in os.listdir(tmp) if f.lower().endswith('.bin')) - set(names))
+        if stray:
+            others = collected_elsewhere(src)
+            stray = [f for f in stray if f not in others]
         if stray:   # a SAVEBIN in an INCLUDEd file: assembled but not collected (R-Type, 2026-11-17)
             sys.stderr.write('asm2profile: WARNING %s wrote %s, not collected: only SAVEBIN lines in the '
                              'top file become blocks\n' % (os.path.basename(src), ', '.join(stray)))
@@ -104,6 +130,9 @@ def run(name, exe, check, add_syms=()):
     path = os.path.join(PROFILES, name + '.json')
     text = open(path).read()
     prof = json.loads(text)
+    said = None if check else engine_names_note(name)
+    if said:
+        print(said)
     sections = ['hooks'] + [k for k in prof if k.endswith('_hooks') and 'source' in prof[k]]
     results = [update_blocks(name if k == 'hooks' else name + '/' + k, prof[k], exe, check, add_syms)
                for k in sections]
@@ -121,6 +150,61 @@ def site_name_warning(game, names):
     clash = sitetable.name_clash(list(names))
     return clash and 'WARNING site names %s and %s: one is the start of the other (B1 refuses it). Rename: %s' % (
         clash + (sitetable.unclash_hint(game),))
+
+
+def engine_names_note(name, sources=None, recorded=None, surveyed=None):
+    """What the last check asks of a new engine, said at its first assembly, when it still costs nothing (seen: five engines finished and
+    three stamped before it was asked) -> a line, or None: a profile a record names, a module with everything. sources: {file name: text}."""
+    import doccheck
+    if recorded is None:
+        recorded = os.path.exists(os.path.join(ROOT, 'docs', 'records', name + '.json')) or not new_profile(name)
+    if recorded:
+        return None
+    if sources is None:
+        sources = {}
+        for p in glob.glob(os.path.join(ROOT, 'nexclash', name + '.py')) + glob.glob(os.path.join(ROOT, 'nexclash', name + '_*.py')):
+            with open(p, encoding='utf-8') as f:
+                sources[os.path.basename(p)] = f.read()
+    names, counted = set(), False
+    for f, text in sources.items():
+        try:
+            if f == name + '.py':
+                names = top_names(text)
+            counted = counted or doccheck.calls_negatives(text)
+        except SyntaxError:
+            pass                                    # half written: asked again at the next assembly
+    miss = doccheck.paint_missing(names)
+    want = ['name %s (docs/ENGINE_CONTRACT.md; an engine without sprites: NO_SPRITES = True and scenery_map)' % ', '.join(miss)] if miss else []
+    want += [] if counted else ['count its negative controls with runchecks.negatives (docs/ENGINE_TEMPLATES.md)']
+    said = ['NOTE before the proof run nexclash/%s.py must %s' % (name, ', and '.join(want))] if want else []
+    if not (os.path.exists(os.path.join(ROOT, 'docs', 'kb', 'games', name + '.json')) if surveyed is None else surveyed):
+        said.append('NOTE docs/kb/games/%s.json is asked for at the end, and its survey takes minutes: start it now: `python -m nexclash.survey '
+                    'GAME.z80 --rzx GAME.rzx -o DIR`, then `python -m nexclash.kb add DIR --game %s`' % (name, name))
+    return '\n'.join(said) or None
+
+
+def new_profile(name):
+    """No record names this profile: it is a new engine's"""
+    mark = 'docs/profiles/%s.json"' % name
+    for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')):
+        with open(p, encoding='utf-8') as f:
+            if mark in f.read():
+                return False
+    return True
+
+
+def top_names(text):
+    """The names a module's top level gives: its own and the imported ones"""
+    out = set()
+    for n in ast.parse(text).body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            out.update((a.asname or a.name).split('.')[0] for a in n.names)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                out.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+    return out
 
 
 def update_blocks(name, h, exe, check, add_syms):
@@ -185,6 +269,29 @@ def selfcheck():
     if 'unclash zed' not in (site_name_warning('zed', ['local.a', 'local.a.row']) or '') or site_name_warning('zed', ['local.a', 'local.ab']):
         print('asm2profile selfcheck: FAIL site name warning')
         return 1
+    paint = 'from .paint import recolour, colour_identity\nRECOLOUR, COLOURS = {}, 1\ndef scenery_map(z): pass\n'
+    count = 'from . import runchecks\ndef auto(): runchecks.negatives([], {})\n'
+    for what, src, old, want in (('nothing yet', {}, False, ('RECOLOUR', 'NO_SPRITES', 'runchecks.negatives')),
+                                 ('half written', {'zed.py': 'def ('}, False, ('RECOLOUR',)),
+                                 ('all but the count', {'zed.py': paint}, False, ('runchecks.negatives',)),
+                                 ('no sprites', {'zed.py': 'NO_SPRITES = True\n' + count}, False, ('name scenery_map (',)),
+                                 ('the count in its verifier', {'zed.py': paint, 'zed_verify.py': count}, False, None), ('released', {}, True, None)):
+        got = engine_names_note('zed', src, old, True)
+        if bool(got) != bool(want) or any(w not in got for w in want or ()):
+            print('asm2profile selfcheck: FAIL the names a new engine needs, %s: %r' % (what, got))
+            return 1
+    if 'kb add' not in (engine_names_note('zed', {'zed.py': paint + count}, False, False) or '') or engine_names_note('zed', {}, True, False):
+        print('asm2profile selfcheck: FAIL the survey of a new game')
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        for f, text in (('a.asm', ' SAVEBIN "x_hooks.bin",0,1\n'), ('b.asm', ' INCLUDE "a.asm"\n INCLUDE "c.inc"\n SAVEBIN "x_paint.bin",0,1\n'),
+                        ('p.json', '{"hooks": {"source": "a.asm"}, "paint_hooks": {"source": "b.asm"}}'), ('q.json', '{"source": 1}')):
+            with open(os.path.join(tmp, f), 'w') as h:
+                h.write(text)
+        got = [sorted(collected_elsewhere(os.path.join(tmp, f), tmp, tmp)) for f in ('a.asm', 'b.asm')]
+        if got != [['x_paint.bin'], ['x_hooks.bin']]:       # x_inc.bin of c.inc is in nobody's list: the warning stays
+            print('asm2profile selfcheck: FAIL files collected elsewhere %r' % got)
+            return 1
     try:
         exe = sjasm.find()
     except sjasm.Missing:
@@ -229,4 +336,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    import stoplog
+    own = [x for x in sys.argv[1:] if not x.startswith('-')]
+    sys.exit(stoplog.logged('asm2profile', own[0] if own and not {'--check', '--all'} & set(sys.argv) else '', main))
