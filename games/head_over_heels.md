@@ -2,112 +2,89 @@
 
 ## Next session
 
-Stage: 4 (hardware). Hardware: untested. v1.0 published as .nxc 1.0 (2026-11-08, nxc repo 4a18183) at the owner's request, not yet played by him. Default is the original monochrome look; Enhanced colours are a menu option, off by default.
-Inputs (staged by the record, never in this repo): the 128K snapshot (MD5 757bbabf), three recordings, the tape's loading screen `head_over_heels.scr` (MD5 9ce8b2d5) and the colour data derived from Anthony Lycett's Spec256 set, `colours.bin` (MD5 eccfadb4) and `palette.bin` (MD5 d57f9dfb).
-Build: `nexclash.py auto` writes `NAME.nex` and, with the colour data, `NAME_enhanced.nex` (MD5s in the record). The 2026-12-20 fill-entry hook fix changed Enhanced only (aa5fb0b3); the published 1.0 Enhanced still has the fault (Lessons).
-Checks: `selftest.py --game head_over_heels --verify`: both rebuilds and boot checks, replay of the walk, death and game-over recordings with R, game banks and pixels, the broken builds. Native pace, soaks and real loader runs are the review run's (Evidence).
-Pending: nxc Enhanced patch update for the fill-entry fix; hardware review; natural completion; channel C effect phase.
+Stage: 4 (hardware). v2.0 built and packed 2026-12-31, not published by this branch; published is .nxc 1.4 with the earlier colours. No 2.0 on a real Next yet.
+Inputs (staged by the record, never in this repo): the 128K snapshot (MD5 757bbabf), three recordings, the loading screen `head_over_heels.scr` (9ce8b2d5), the colours `colours.bin`, `palette.bin`, `dark_dots.txt` and the music's kept trace `head_over_heels_st.ymt` (f691ea82).
+Build: `nexclash.py auto` writes `NAME.nex`, `NAME_enhanced.nex`, `NAME_music.nex` and `NAME_enhanced_music.nex` (MD5s in the record; base builds carry the music's banks empty when the trace is there).
+Checks: `selftest.py --game head_over_heels --verify` with the Next's ROM (NEXCLASH_NEXT_ROM).
+Start with: publish 2.0 in nxc, then the hardware checklist below.
+Open: walking pace against the original, play to the end, a sound effect's start with Enhanced colours.
 
 ## Inputs and presentation
 
-- Exact128K archive Z80: MD5 757bbabf443a643cbe376ebfb11baa79,46,256 bytes, eight RAM banks.
+- Exact 128K archive Z80: MD5 757bbabf443a643cbe376ebfb11baa79, 46,256 bytes, eight RAM banks.
   PC0051/SPFFDA is a captured ROM interrupt, not a BASIC loader; IM2/I97/DI, port7FFD10.
-- Supplied colour source MD5 eba2dc3cc6717b60d31a97adef51318e;128K reference SNA
-  2923ed7ce912bee0d52b7b29ed3d39c7. Every ninth monochrome byte matches its reference.
-  All70 figure bitmap/mask families match the archive exactly after four horizontal flips.
-  The128K executable and AY music are retained; no conversion executable is transplanted.
-- Enhanced colours: Anthony Lycett (Spec256). Menu label is Enhanced; off by default.
-  Patch by Jon Attree; NexClash / Dean Woodyatt (Bleugh.biz). No added outline or repaint.
-- Default keeps the original monochrome presentation. No colour-clash-removal claim.
-  Enhanced covers room art, figures, floors, constructed doors and static HUD icons.
-  Game-built and fixed UI glyphs retain the original ULA text/attributes.
-- Loading TAP MD5 a550220f26615e452d2e27384801cd18, block5; extracted6912-byte screen
-  MD5 9ce8b2d53cd49ed8341a39a8de6c2e1c, included with a50-frame display delay.
-- Archive POK MD5 96fa7154f6c45130715db4e6dd0dd7a5. Eight optional verified trainers:
-  lives42195=0; immunity41837=24; ammo35315=0; spring35333/35334=0; mega43132=0;
-  respawn34803=134; retain hush36944=0; starter templates41602=7/41609=153.
-  First archive lives alternative42198 still decrements. Runtime starter pokes are reset;
-  use the templates. Conflicting starter variants are consolidated into all items/99 shots.
+- Default: the original's one colour a room. No colour clash is removed and none is claimed. Both lines are off at the start.
+- Enhanced colours: after the Amiga version (Ocean, 1989), the colours and not the drawings. That program holds the Spectrum's
+  drawings in four planes under the same numbers, its palettes (eight room schemes, two for pages) and the same room list; the exact
+  values were read from the running game. Every lit Spectrum dot has a colour. 577 dark dots have one too: only inside the figure's
+  own mask and only where `dark_dots.txt` names them. In 59 drawings the Amiga's picture is another one: nearest colours there.
+- Panel: an item's icon is grey until owned; Head or Heels is in colour while played (DrawSprite's own style number).
+- Atari ST music: the two tunes of the ST version (Keith Tinman, 1989) on the second AY. ST tune 1 for the driver's 0xC3 (theme), ST tune 2 for
+  0xC1 (start of a game). The Amiga program, which still has the driver's numbers, plays the same two pieces for these two numbers
+  (compared note for note). For 0xC2, 0xC4-0xC8 and the effects the ST's file has nothing: they stay the Spectrum's.
+- Trainers (archive POK MD5 96fa7154f6c45130715db4e6dd0dd7a5): lives 42195=0; immunity 41837=24; ammo 35315=0; spring 35333/35334=0;
+  mega 43132=0; respawn 34803=134; hush puppies 36944=0; all items 41602=7 / 41609=153. The archive's first address for lives, 42198, still
+  takes a life. The starter addresses are filled again at a new game, so the templates are changed.
+- The published 1.4's "Next presentation" line changed three bytes, the G + H hook at 7383; the finished patch has that hook anyway. Nothing is lost without it.
 
 ## Runtime and memory
 
-- Keep every original bitmap and game-state write. The independent colour model follows
-  AND/OR masks, shifts, mirrors, XOR animation, door construction, tiled/stored columns,
-  UI copies, screen clears and absolute dirty rectangles. Masks contain painted bits too.
-- Buffer B800-B8FF is mirrored by a2048-byte ring at2000. B900 is the bit-reversal LUT;
-  BA00 onward is scene state, never a discardable drawing buffer.
-- Original shifts9EF6-9F36 and pure composition A0B6-93E8 run at28MHz; colour hooks restore
-  the speed they entered. Both IRQ bridges retain the outer game clock for AY playback.
-  The original final ULA copy and sound/delay code keep their original clock and instructions.
-- Shared hlib_iff, HLIB_SPEED_IN/OUT and hlib_r. The original70F1 four-IRQ wait is unchanged.
-  hlib_pace supplies a1220-scanline real-time floor at A59A, below the original quiet interval.
-  IRQ hold/resume ticks prevent unseen frame wraps. Long busy updates earn no later speed-up.
-- The actual update probe is A597. Normal IM2 path FFFF->FFF4->7376 and private IM1 forwarding
-  both run the original ISR7376-7394 and banked AY routine. Pending pulses are checked between
-  short drawing spans. A spare page25/MMU2 interrupt stack survives original7FFD writes.
-- Page24 code and companion buffer; page25 IRQ stack; page26 low helper code/private vector;
-  expanded colour pages28-75; Layer2 pages76-81. Full hidden ROM banks46/47. Highest bank47:
-  default and Enhanced fit1MB. Temporary NEXLOAD5B00-5BFF workspace is restored completely.
-- Reserve duplicate palette index71 for transparency, mapping painted71 to identical63 only
-  at final display copy. Preserve visible white255 and reset ULA bright-black entry24 to black.
-- DMA/DDMA evaluated against docs/DDMA.md: neither replaces the required per-pixel AND/OR
-  and shifts. CPU copies avoid extra core gating and interrupt latency; no DMA claim is made.
+- The game's own bitmap, memory and drawing code stay. Hooks draw the same shapes a second time, a byte for each dot, into a private
+  ring at 2000 (the game's B800-B8FF, eight times), and copy the composed rectangle to Layer 2.
+- One plane for each drawing with a see-through colour (14, SEE) and LDIX, in place of an image and a mask plane; straight runs for
+  shifts, turns, columns and clears; SP pushes for the full-screen clear.
+- Scheme hook: the game's one routine that sets attributes gets the scheme number in A (0-7 rooms, 8 all black while a room is drawn,
+  9 and 10 pages). The 16 colours are sent there, so the change falls where the game's own does.
+- Pace: the hooks' time is a debt. The shift of a drawing and the composing of a rectangle, the game's own code, run at 28 MHz and
+  wait at their end until their original time less the debt is over (RENDER_K 104, 6.5 times). Interrupt time counts nowhere.
+- Pages: 24 hook code, 25 interrupt stack, 26 helpers, palettes and picture code, 28-75 colours, 76-81 Layer 2, 82-87 music frames, 88 player;
+  hidden ROM banks 46/47. Highest bank 47: fits 1 MB with every line on.
+- Normal IM2 path FFFF->FFF4->7376 and private IM1 forwarding both run the original ISR 7376-7394 and the banked AY routine.
+- Temporary NEXLOAD5B00-5BFF workspace is restored completely.
+- Music: 12 bytes of the driver's writer (bank 1, C000) become a call to page 88. The driver runs on as ever, so memory, R and
+  registers stay the original's; while one of the two tunes plays, the first AY has no volume and the second gets the ST's frame. H held: the tune stands still.
+- DMA and DDMA evaluated against docs/DDMA.md: neither does the masked copy or the shifts; the LDIX and straight runs need no core gate. No DMA is used.
 
 ## Evidence and scope
 
-- Boot: exact registers including R and all131,072 game RAM bytes (outside intentional hook
-  bytes), both converter startup and NEXLOAD overwrite, with NextZXOS26.11 system ROM.
-- Frozen source selftest passes all15,400 recorded frames, including the final menu-text
-  correction and normal music-handler R checks. Per-record counts are in the private report.
-- Death1200 frames:7568 hooks/274048 pixels. Game-over2200 frames:2398 hooks/8704 pixels.
-  These start from an actual captured collision entry with seeded collision/lives state;
-  all subsequent game execution is original and recorded, with no runtime intervention.
-- R is compared at every recorded hook, including complete normal music-handler calls.
-  The normal-handler reference uses the same reserved stack; all original game banks compare. Private/normal ISR ABI and nested render IRQs
-  are separately injected, covering four incoming clocks and both caller interrupt states.
-  IRQ controls use a reserved reference stack; the actual interrupted return word in original
-  RAM is explicitly excluded in those injection cases. This is not full native RAM lockstep.
-- Full compositor checks cover eight captured rooms/rectangles through return:34 cases.
-  Combined nested-render IRQ suite41 cases. Mutation108, columns142, final copy291, private
-  vector28, shared pace50. The otherwise unreached76DB LDDR is covered by32 engine units.
-  Fill with E (A279; key redefinition at762B, E=FF, unreached) and zero fill (A277, falls in):
-  36 fill units (E=FF/5A, 1/9/257 bytes, four clocks); old site and old trampoline must fail.
-  Recorded wrong-source, wrong-position and wrong-R builds fail; reverse-copy and pace units
-  also contain negative controls. The source-only replay proof is nexclash/head_over_heels.py.
-- Per-event replay keeps colour state continuous but supplies original elapsed frame time to
-  independent player-hook calls. Actual waits are checked by beam-driven units and native trials.
-- Native pace: two scenes, three seeds,200 player updates each. Quiet -0.0111% to+0.0056%; busy
-  -0.4144% to+0.0037%; worst20-update window+0.0158%. All201 tracked states agree per trial.
-  Final menu-corrected build passes. Effects are counted after original DI at967C.
-- Each native trial has800 actual music-handler calls at3.5MHz and17600 AY port writes.
-  Music channelsA/B match; asynchronous channelC effects differ in interrupt phase. Hardware
-  acknowledgement counters omit software-forwarded pending pulses; use actual handler gaps.
-- Known issues: channelC sound-effect phase differs after accelerated drawing. No full ordered
-  AY-stream identity claim. Native raster/physical hardware behavior remains untested.
-- Missing: a natural full-game completion and hardware testing. Finite replay/capture coverage
-  is not a claim that every room or possible game path has been visited.
+- Recordings: walk 12,000, death 1,200, game over 2,200 frames; every hook's registers with R, all game banks, the drawn dots
+  against a separate two-plane model. Death and game over start from a captured collision with set lives; no change after that.
+- Broken builds that must fail, each for its own sign: source, position, refresh count, style, scheme, dark dot. Five broken colour sets must be refused.
+- All 301 rooms of the game's list: the scheme is the list's (the Amiga version's list is the same), no wrong dot.
+- Pace in JNext, 24 rooms (the 16 busiest of 301 by median, 8 others), 60 updates each, standing still, equal random numbers and objects:
+
+| Build | least | mean | most | rooms over 2 % |
+|---|---|---|---|---|
+| 1.4 | -0.2 % | +18 % | +58.6 % | 18 |
+| 2.0 | -0.6 % | +0.4 % | +1.9 % | 0 |
+
+  Longest single update of 2.0: +30 %. Page changes 1.4 to 1.5 frames longer, the picture of a new room 2.2 frames longer, its drawing 3 frames shorter to 0.6 longer.
+- Music: driver and player beside the original over a made-up order with every tune and change, and over the recordings' own orders: no
+  difference in memory, R or registers; second AY equal to the trace frame by frame. Interrupt: +12 to +39 T in the model, +1 to +4 T on average in JNext. Six broken players must fail.
+- The packed 2.0 in OverSpec from the Browser with loaders 26.12.29, .30 and .31: everything on, and ENTER alone, where joystick page, title, crowns page
+  and first room are the untouched game's dot for dot; G + H on the title, in a page change and in play. The second AY's log is the trace; behind G + H it stops and goes on at the next frame.
+- Sound with Enhanced colours, measured in 1.0's native trials and not again for 2.0:
+  Music channelsA/B match; asynchronous channelC effects differ in interrupt phase.
+- Not checked: walking pace against the original, pace anywhere but JNext, 2.0 on a real Next, play to the end.
 
 ## Rebuild and artwork
 
-- `python -m nexclash.head_over_heels SOURCE.z80 OUT.nex` builds the original presentation.
-  Add `--assets DIR --loading SCREEN.scr` for private derived Enhanced pixels and loading art.
-  DIR contains colours.bin393216 bytes and palette.bin512 bytes; source files are never bundled.
-- `auto` recognizes the exact128K hook signatures. It uses private colours.bin/palette.bin and
-  matching-stem .scr beside a staged snapshot, or NEXCLASH_HEAD_OVER_HEELS_ASSETS/SCREEN.
-  The manifest names default and optional Enhanced explicitly. Replay and negative proofs run
-  through the engine, with full memory/R and displayed pixel checks, not stored pass flags.
-- Editable artwork stays in pilot out/HEAD_OVER_HEELS_PAINTING_SPRITES.png. The private
-  importer preserves that file, rejects edits outside each original edge, and exports drawing
-  ranges only (9D03-9D44, A349-A354, C050-FB27); other colour memory starts empty.
-- Never commit snapshots, recordings, ROMs, colour planes, derived artwork or NEX files.
-  The source contribution contains code, profile, evidence metadata, notes and integration diff.
+- `python -m nexclash.head_over_heels SOURCE.z80 OUT.nex` builds the original presentation; `--assets DIR --loading SCREEN.scr` the coloured one.
+- `python -m nexclash.head_over_heels_music trace PSGPLAY Head_Over_Heels.sndh OUT.ymt` makes the music's trace.
+- Colours, sources, tool and pack script are private (intake/head_over_heels). Never commit snapshots, recordings, ROMs, colour planes, music or NEX files.
 
-## Hardware review (not yet performed)
+## Hardware review (2.0 not yet played)
 
-Check the original loading screen and menus, both presentations on a 1MB Next,
-busy room changes with AY music, door/foreground occlusion, death and game-over,
-restart and all eight trainers under NextZXOS v2.10 (26.11). Verify raster stability
-and the full hidden-ROM startup on the actual target. No board result is recorded.
+- Every line off: loading screen, menus, one room, G + H.
+- Enhanced colours: title, joystick page, crowns page; a busy room (moving belts, several enemies); some rooms one after another; panel icons
+  before and after taking the bag, the hooter and the bunnies; swap Head and Heels; key selection page; death and game over.
+- Atari ST music: theme on the title, start tune, then the game's own sounds; H held; G + H in the theme.
+
+## Design changes
+
+- 2026-12-31: image and mask planes gave way to one plane with a see-through colour. Reason: busy rooms ran up to 59 % slower than the original in 1.4. Earlier warning sign: the
+  first pace measurement had only two scenes, both with time to spare.
+- 2026-12-31: the shared 1220-line floor and the four-interrupt wait alone gave way to the debt repaid in the shift and the composing: a floor cannot give time back.
 
 ## Technique use
 
@@ -117,15 +94,17 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
 - patch.iff-safe-read: used: shared safe reads and exact caller-IFF restoration.
 - patch.preserve-r: used: refresh wrap/bit7, original IRQ credits and failing negative controls.
 - patch.restore-speed: used: four clocks plus nested rendering and original AY clock.
-- patch.pace-limiter: used: shared minimum guard alongside the original four-IRQ cap.
+- patch.pace-limiter: used: 2.0 repays a debt in the game's own code; the minimum guard stays for quiet rooms.
 - patch.isr-deferral: no help: timely forwarding is required throughout long drawing spans.
 
 ## Lesson use
 
 - lesson.displaced-loop-entries: helped: its loop-trampoline rule fixed the site choice; its scan
   covered back edges only, so the A277/A279 label pair was missed (new lesson in Lessons).
+- lesson.pace-debt-fast-body: helped: the debt repaid by the game's own drawing at 28 MHz.
 
 ## Lessons
+
 
 - [kb lesson.snapshot-taken-in-loader: Head Over Heels entry] PC0051 is a captured interrupt, not sufficient evidence of a
   loader. Original simulator execution reaches the menu and rooms; retain the exact archive source.
@@ -213,20 +192,35 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
 
 - [local: Head Over Heels upstream] A stamp from a frozen branch does not carry over: main's shared boot code had changed since its base, and the stamp named another Next ROM, so it was verified and stamped again on main's tree with the ROM most games use.
 
+- [kb lesson.masked-plot-one-plane-ldix: Head Over Heels one plane] worked: one byte a dot with one unused colour as see-through, copied by LDIX, replaced an image plane and a mask plane.
+  With straight runs for the shifts the coloured drawing ran three to six times faster. It needs a colour that no drawing uses, and figures whose masks only hide or show.
+- [kb lesson.pace-debt-fast-body: Head Over Heels busy rooms] worked: the hooks' time is a debt; the shift and the composing run at 28 MHz and each waits at its end until its original time less the debt is over.
+  24 rooms went from up to +58.6 % to -0.6..+1.9 %. The time outside a hook's two readings of the line must be measured hook by hook and is scaled by K like the rest: guessed, it made rooms 6 % too fast.
+- [kb lesson.pace-compare-equal-random-and-objects: Head Over Heels pace comparison] failed: the first room ranking compared builds in which the menu's wait had stepped the random numbers differently, so enemies stood elsewhere.
+  8 of 24 room numbers were not in the game's list and still drew a room. Now: the random step out of all copies, every object's place compared, room numbers from the list, rooms ranked by the median update.
+- [local: Head Over Heels average ranking] failed: at the pace ranking; cost one ranking of 301 rooms; the average put rooms first in which the player was hit and the room drawn again. The median does not.
+- [local: Head Over Heels full-screen copies] failed: at the page changes; cost one more round of the drawing code; the updates were at the original's pace while page and room changes still were not, for their clears and columns (in 1.4 a new room's drawing took 8 to 14 frames longer). Measure page and room changes apart from updates.
+- [local: Head Over Heels unit memory] failed: at the unit tests; cost two runs; a unit with zeroed memory passed code that read the scheme table with the wrong bank in. The units now start from the snapshot's memory.
+- [kb lesson.nxc-toggle-adds-no-banks: Head Over Heels music line] failed: the first pack was refused, as a toggle of an .nxc may not add banks (a colour set may).
+  The base build and the colour build now carry the music's four banks empty, so the line changes bytes only.
+- [local: Head Over Heels tune numbers] worked: which ST tune belongs to which of the game's moments was read from the Amiga program, which kept the Spectrum driver's numbers, and not chosen by ear.
+
 ## Friction
 
 - reuse: [local: Head Over Heels recorder] Private128K recorder preserves all banks and AY state.
 - retries: [local: Head Over Heels menus] Inspect title, menus and game-over as well as rooms.
   2026-12-20, two verifier-mistake retries: NOP padding failed the R check; a reused name in the new
   units patched the wrong colour offset and hid the old-trampoline control until renamed.
+  2026-12-31, design-change: the drawing was written again for busy rooms (Design changes).
 - environment: [local: Head Over Heels cards] Real-loader writes use disposable card copies only.
 - hand-rolled: [local: Head Over Heels proof] Source-only per-event colour oracle is game-specific;
-  native timing and IRQ injection cover its deliberate timing abstraction.
+  native timing and IRQ injection cover its deliberate timing abstraction. Room ranking and pace against the original in JNext: scripts kept with the pace audit, outside this repo.
 - scratch: [local: Head Over Heels proof] Portable replay and LDDR units are part of the engine;
   capture/input/artwork-source helpers remain private and do not enter the contribution.
 
 ## Stage log
 
+- 2026-12-31 stage 4: 2.0: colours after the Amiga version with a palette for each scheme, dark dots by list, faster drawing with the original's pace, the line Atari ST music, the A279 fix of 2026-12-20 now in the packed patch. All three recordings, all rooms and all planted faults again.
 -2026-11-09: upstream on current main: registration (the source package's engines.py line), record order 247 (230 is taken), views; rebuilt both published MD5s and re-verified and re-stamped on main's tree, since the shared boot model and record code had changed since c086e2b.
 -2026-11-08: published as .nxc 1.0 (nxc 4a18183) at the owner's request, not yet played by him.
 -2026-11-08: fetched main c086e2b, verified the archive/reference, recorded original128K play.
@@ -244,3 +238,4 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
  26.11 card copies;20000-frame native soaks pass both modes. Source-only contribution prepared.
 - 2026-12-20 stage 4 (fill-entry hook fix A277->A279, units, re-verified): 2 retries (verifier-mistake), survey skipped: maintenance fix of an existing engine; no new intake.
 - 2026-12-21 hook-span suspect 0x820F (from 81B4): proven harmless by bytes and the win-path state; no engine change, builds unchanged.
+- 2026-12-31 stage 4 (2.0: the Amiga version's colours by scheme, original pace in busy rooms, Atari ST music line; full verification passed): 1 retry (design-change), survey skipped: an existing engine with new colours and a new line; no new intake.

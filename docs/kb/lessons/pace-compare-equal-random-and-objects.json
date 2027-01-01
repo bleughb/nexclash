@@ -1,0 +1,30 @@
+{
+ "id": "lesson.pace-compare-equal-random-and-objects",
+ "kind": "pitfall",
+ "claim": "Compare the pace of builds room by room only with equal random numbers and every object in the same place; take room numbers from the game's own list and rank rooms by the median update.",
+ "evidence": [
+  {
+   "game": "games/head_over_heels.md",
+   "text": "The menu's wait had stepped the random numbers differently in each build, so enemies stood elsewhere, and 8 of 24 room numbers were not in the game's list and still drew a room.",
+   "quote": "8 of 24 room numbers were not in the game's list and still drew a room",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "stage": [
+  "B2",
+  "B3"
+ ],
+ "words": [
+  "pace",
+  "random numbers",
+  "rooms",
+  "median",
+  "ranking",
+  "objects",
+  "compare builds"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

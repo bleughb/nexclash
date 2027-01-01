@@ -1,0 +1,30 @@
+{
+ "id": "lesson.numbers-rounded-on-the-way-tremble",
+ "kind": "pitfall",
+ "claim": "More pictures between two updates show every rounding: a row, edge or size rounded on the way, or a place that moves while the size stands, goes a dot to and fro and flickers. Keep fractions, round once, step place and size together.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-31: a painted road at 48 views a second had 296 to 1,213 dots a view that changed and were back one view later (seven places, mean 736), the original none; the owner called it flickery at once. Fractions for the road and one step for a thing's row and size took it to 75 to 839 (mean 429).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Count the dots that change and are back one view later, at places in every stage, before the owner sees it; compare with a game whose movement is liked.",
+ "words": [
+  "flicker",
+  "smooth",
+  "movement",
+  "in-between views",
+  "rounding",
+  "sprite size",
+  "road"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
