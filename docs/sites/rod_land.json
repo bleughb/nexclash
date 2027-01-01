@@ -1123,6 +1123,298 @@
    "kind": "value",
    "value": "0xE42F",
    "note": "girl 2: what she does"
+  },
+  {
+   "name": "local.music.at.vector",
+   "addr": "0xEF30",
+   "bank": 3,
+   "bytes": "21d88c22ff88",
+   "mask": "ffffffffffff",
+   "note": "the end of the pages with music: LD HL,0x8CD8 / LD (0x88FF),HL, the interrupt that does nothing. Patched with \"Atari ST music\": mu_isr"
+  },
+  {
+   "name": "local.music.at.write",
+   "addr": "0xF11D",
+   "bank": 6,
+   "bytes": "21e9f11600",
+   "mask": "ffffffffff",
+   "note": "the player's writer: 11 registers from 0xF1E9 to the chip. Patched with \"Atari ST music\": JP mu_write"
+  },
+  {
+   "name": "local.music.at.start",
+   "addr": "0xE988",
+   "bank": 6,
+   "bytes": "af3240f1",
+   "mask": "ffffffff",
+   "note": "the player's start, HL = the tune: XOR A / LD (0xF140),A. Patched with \"Atari ST music\": CALL mu_start / NOP"
+  },
+  {
+   "name": "local.music.at.scene",
+   "addr": "0xC3AE",
+   "bank": 0,
+   "bytes": "cdacfdcd",
+   "mask": "ffffffff",
+   "note": "a scene begins to be set up. Patched with \"Atari ST music\": CALL mu_scene"
+  },
+  {
+   "name": "local.music.at.head",
+   "addr": "0xC3BA",
+   "bank": 0,
+   "bytes": "cdbfbdcdddc3",
+   "mask": "ffffffffffff",
+   "note": "the head of the pass: CALL 0xBDBF, the pause key. Patched with \"Atari ST music\": CALL mu_head"
+  },
+  {
+   "name": "local.music.at.girls",
+   "addr": "0xC3CE",
+   "bank": 0,
+   "bytes": "cd74c6cd",
+   "mask": "ffffffff",
+   "note": "behind the girls' moves. Patched with \"Atari ST music\": CALL mu_moved"
+  },
+  {
+   "name": "local.music.at.show",
+   "addr": "0xC3D7",
+   "bank": 0,
+   "bytes": "cddb98c3bac3",
+   "mask": "ffffffffffff",
+   "note": "before the pass waits at its HALT and draws. Patched with \"Atari ST music\": CALL mu_show"
+  },
+  {
+   "name": "local.music.at.cells",
+   "addr": "0x99CB",
+   "bytes": "cd278d3a",
+   "mask": "ffffffff",
+   "note": "the pass redraws its cells. Patched with \"Atari ST music\": CALL mu_cells"
+  },
+  {
+   "name": "local.music.at.unpack",
+   "addr": "0xBDBB",
+   "bytes": "d244bdc9",
+   "mask": "ffffffff",
+   "note": "a scene's pictures are unpacked: JP NC,the next piece. Patched with \"Atari ST music\": JP NC,mu_unpack"
+  },
+  {
+   "name": "local.music.at.rows1",
+   "addr": "0xB9D8",
+   "bytes": "21010019af",
+   "mask": "ffffffffff",
+   "note": "a scene with a big enemy is set up: its picture shifted, 7 times. Patched with \"Atari ST music\": CALL mu_rows1"
+  },
+  {
+   "name": "local.music.at.rows2",
+   "addr": "0xB9EE",
+   "bytes": "21ffff1906",
+   "mask": "ffffffffff",
+   "note": "... and the other way, 7 times: CALL mu_rows2"
+  },
+  {
+   "name": "local.music.at.rows3",
+   "addr": "0xFDA1",
+   "bank": 4,
+   "bytes": "010d00091d",
+   "mask": "ffffffffff",
+   "note": "the elephant is shifted, 480 rows: a row is done. Patched with \"Atari ST music\": CALL mu_rows3"
+  },
+  {
+   "name": "local.music.at.rows4",
+   "addr": "0xB56D",
+   "bytes": "7ad6085708",
+   "mask": "ffffffffff",
+   "note": "the other screen is cleared before a dissolve: 8 lines are done. Patched with \"Atari ST music\": CALL mu_rows4"
+  },
+  {
+   "name": "local.music.at.row",
+   "addr": "0xB5D0",
+   "bytes": "7bc6205f",
+   "mask": "ffffffff",
+   "note": "a row of the dissolve is done: LD A,E / ADD A,32. Patched with \"Atari ST music\": CALL mu_row"
+  },
+  {
+   "name": "local.music.at.drive1",
+   "addr": "0x98E1",
+   "bytes": "cd83eacd",
+   "mask": "ffffffff",
+   "note": "the pass calls the game's player, for the effects. Patched with \"Atari ST music\": CALL mu_drive"
+  },
+  {
+   "name": "local.music.at.drive2",
+   "addr": "0x9CB0",
+   "bytes": "cd83eac3",
+   "mask": "ffffffff",
+   "note": "... and once more. Patched with \"Atari ST music\": CALL mu_drive"
+  },
+  {
+   "name": "local.music.at.draw1",
+   "addr": "0x96ED",
+   "bytes": "cd278d11",
+   "mask": "ffffffff",
+   "note": "a scene's first picture is drawn. Patched with \"Atari ST music\": CALL mu_draw"
+  },
+  {
+   "name": "local.music.at.draw2",
+   "addr": "0x971B",
+   "bytes": "cd278dc3",
+   "mask": "ffffffff",
+   "note": "... and its second. Patched with \"Atari ST music\": CALL mu_draw"
+  },
+  {
+   "name": "local.music.at.panel",
+   "addr": "0xA195",
+   "bytes": "cd539fcd",
+   "mask": "ffffffff",
+   "note": "the panel is written. Patched with \"Atari ST music\": CALL mu_panel"
+  },
+  {
+   "name": "local.music.at.key",
+   "addr": "0xB51F",
+   "bytes": "afdbfeeebf",
+   "mask": "ffffffffff",
+   "note": "BOSS CLEAR! waits for a key: XOR A / IN A,(0xFE). Patched with \"Atari ST music\": CALL mu_key"
+  },
+  {
+   "name": "local.music.at.pause",
+   "addr": "0xBDC6",
+   "bytes": "cdf98c3ef7",
+   "mask": "ffffffffff",
+   "note": "the pause key is down: the chip falls silent. Patched with \"Atari ST music\": CALL mu_pause"
+  },
+  {
+   "name": "local.music.at.extra",
+   "addr": "0xB3C4",
+   "bytes": "3208b43e82",
+   "mask": "ffffffffff",
+   "note": "EXTRA begins: LD (0xB408),A. Patched with \"Atari ST music\": CALL mu_extra"
+  },
+  {
+   "name": "local.music.at.extra.end",
+   "addr": "0xB47B",
+   "bytes": "cdf98c210000",
+   "mask": "ffffffffffff",
+   "note": "EXTRA's letters stand: the chip falls silent. Patched with \"Atari ST music\": CALL mu_xend"
+  },
+  {
+   "name": "local.music.at.clear",
+   "addr": "0xB49C",
+   "bytes": "218a40cd",
+   "mask": "ffffffff",
+   "note": "BOSS CLEAR! begins: LD HL,its place. Patched with \"Atari ST music\": CALL mu_clear"
+  },
+  {
+   "name": "local.music.at.story",
+   "addr": "0x9477",
+   "bytes": "cdd4bbc39b94",
+   "mask": "ffffffffffff",
+   "note": "the story after scene 10. Patched with \"Atari ST music\": CALL mu_story"
+  },
+  {
+   "name": "local.music.at.ending",
+   "addr": "0x9494",
+   "bytes": "cdd4bbaf32cf94",
+   "mask": "ffffffffffffff",
+   "note": "the ending. Patched with \"Atari ST music\": CALL mu_ending"
+  },
+  {
+   "name": "local.music.to.isr",
+   "kind": "value",
+   "value": "0x8CD8",
+   "note": "where the interrupt in play goes: RETI"
+  },
+  {
+   "name": "local.music.to.scene",
+   "kind": "value",
+   "value": "0xFDAC",
+   "note": "called at 0xC3AE"
+  },
+  {
+   "name": "local.music.to.head",
+   "kind": "value",
+   "value": "0xBDBF",
+   "note": "called at 0xC3BA; the menu in play has its way in there"
+  },
+  {
+   "name": "local.music.to.moved",
+   "kind": "value",
+   "value": "0xC674",
+   "note": "called at 0xC3CE"
+  },
+  {
+   "name": "local.music.to.cells",
+   "kind": "value",
+   "value": "0x8D27",
+   "note": "called at 0x99CB"
+  },
+  {
+   "name": "local.music.to.unpack",
+   "kind": "value",
+   "value": "0xBD44",
+   "note": "the next piece"
+  },
+  {
+   "name": "local.music.to.quiet",
+   "kind": "value",
+   "value": "0x8CF9",
+   "note": "clears the chip"
+  },
+  {
+   "name": "local.music.to.story",
+   "kind": "value",
+   "value": "0xBBD4",
+   "note": "story L"
+  },
+  {
+   "name": "local.music.driver.frame",
+   "kind": "value",
+   "value": "0xEA83",
+   "note": "the game's player, one frame; it keeps every register"
+  },
+  {
+   "name": "local.music.driver.on",
+   "kind": "value",
+   "value": "0xF13A",
+   "note": "bank 6: 0 a tune plays, 1 effects only"
+  },
+  {
+   "name": "local.music.driver.effect",
+   "kind": "value",
+   "value": "0xF12F",
+   "note": "bank 6: an effect lies over channel A"
+  },
+  {
+   "name": "local.music.driver.regs",
+   "kind": "value",
+   "value": "0xF1E9",
+   "note": "bank 6: what its writer sends, registers 0 to 10"
+  },
+  {
+   "name": "local.music.driver.first",
+   "kind": "value",
+   "value": "0xF140",
+   "note": "bank 6: cleared at a tune's start"
+  },
+  {
+   "name": "local.music.tune.title",
+   "kind": "value",
+   "value": "0xF7F9",
+   "note": "the tune of the title and the controls"
+  },
+  {
+   "name": "local.music.tune.story",
+   "kind": "value",
+   "value": "0xFBA1",
+   "note": "the tune of the stories, of GAME OVER and the names"
+  },
+  {
+   "name": "local.music.extra.who",
+   "kind": "value",
+   "value": "0xB408",
+   "note": "whose EXTRA it is"
+  },
+  {
+   "name": "local.music.clear.text",
+   "kind": "value",
+   "value": "0x408A",
+   "note": "where BOSS CLEAR! is written"
   }
  ]
 }

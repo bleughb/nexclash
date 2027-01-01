@@ -355,8 +355,9 @@ class Duo:
             a, b = np.frombuffer(bytes(o.pages[p]), np.uint8), np.frombuffer(bytes(n.pages[p]), np.uint8)
             for i in np.flatnonzero(a != b):
                 i = int(i)
-                if p in (12, 13):                               # not-address: bank 6: looked at in the end
-                    self.later.setdefault((p, i), self.at)
+                if p in (12, 13):                               # not-address: bank 6: looked at in the end; "Atari ST music" changes two places there
+                    if (p, i) not in self.sites:
+                        self.later.setdefault((p, i), self.at)
                     continue
                 if p == 5 and i in SEED:                        # the game makes its random numbers from R, which counts instructions
                     continue

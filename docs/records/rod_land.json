@@ -25,18 +25,24 @@
   "rod_land_painted",
   "rod_land_painted_check",
   "rod_land_pages_check",
-  "rod_land_lives_check"
+  "rod_land_lives_check",
+  "rod_land_music",
+  "rod_land_music_check",
+  "ymtune"
  ],
  "own_modules": [
   "rod_land",
   "rod_land_painted",
   "rod_land_painted_check",
   "rod_land_pages_check",
-  "rod_land_lives_check"
+  "rod_land_lives_check",
+  "rod_land_music",
+  "rod_land_music_check"
  ],
  "data": [
   "asm/rod_land_boss.asm",
   "asm/rod_land_hooks.asm",
+  "asm/rod_land_music.asm",
   "asm/rod_land_pack.asm",
   "asm/rod_land_pages.asm",
   "asm/rod_land_paint.asm",
@@ -51,7 +57,8 @@
   "asm/lib/hlib_r.asm",
   "asm/lib/hlib_pace.asm",
   "asm/lib/hlib_iff.asm",
-  "asm/lib/nxb_reader.asm"
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/ymplay.asm"
  ],
  "rebuild": {
   "args": [

@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`, `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
-Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a Next. Next: the Atari ST tunes; a board test.
+Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a person on a Next. Next: a board test.
 
 ## Snapshot and start (0b)
 128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex, tail at 0x5B00 (printer buffer, never used by the game).
@@ -28,7 +28,7 @@ Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a 
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: none in the strict sense, but everything in play is bright white on black; telling it apart is the gain. BASIC: no. Edition: Storm 1991, 128K. In play: yes, all 35 scenes.
-- Nearest finished game: hudson_hawk (128K, two screens, sprites that change with the 7FFD flip). Different here: no copy of a buffer; the game puts back the cells under its old figures; four bosses are drawn as whole boxes under the figures.
+- Nearest finished game: hudson_hawk (128K, two screens, sprites that change with the 7FFD flip). Different here: the game puts back the cells under its old figures; four bosses are whole boxes under them.
 - Structure (read in code, proved by the replay): two screens, bank 5 and 7. A pass (0x98DB, called at 0xC3D7) waits for the interrupt and changes the screens (0x93AF), puts back cells of the hidden screen from the map 0x8526 (0x9D5C, 0x9DF7, 0x9D37, 0x9CB6, 0x9E1C into the work map 0x8420, drawer 0x8D27), draws the boss if there is one, then the figures in a fixed order (0x99CE to 0x9B40), then moves the records' old places on. Two frames a pass, three when much is drawn.
 - The picture is only: cell map 0x8526 (16 x 11 cells of 16 x 16 dots, lines 0-175) with the item list 0x88A6 (16 entries of 4 bytes: place, code, time), and the figure table. The art of a cell is in its drawing code (word at 0x8500 + code); the code of a scene's platform, ladder and flowers is rewritten at the scene start.
 - Records (+0 line + 32, +1 x in 2-dot steps, +2 picture): 24 x 24 (0xA43D, table 0x8AFC, data bank 7 or 5, 6 bytes a line: 3 ink, 3 mask): player one 0x97CE, player two 0x97EF, enemies 0x9822, 0x982F, 0x983C, 0x9849, 0x9856 (active byte +3). 16 x 16 (0xA1CE, table 0x8A7A, data bank 3, 2 ink, 2 mask): 0x9863 and nine more, 11 bytes each, to 0x98C6 (active +3). Wand 48 x 8 (0xACA7, table 0x8A01, pairs mask, ink, every second line backwards): 0x97DE, 0x97FF, x byte = min(x >> 2 less 5, 31), cut at both edges. 24 x 24 at whole bytes (0xA7C6, list 0xA7BE by +4): balls 0x9810, 0x9819, swing lines 0x97E6, 0x9807 (active +2). Rising ladder 16 wide (0xA735): 0x97D6, 0x97F7: +0 cell row + 4, +1 byte pair, +2 active, +3 pieces of 8 lines. Blast 104 x 56 (0xB004): 0x98D1 line, 0x98D2 x, 0x98D3 picture 0xD040 or 0xD5F0 in bank 3.
@@ -137,25 +137,31 @@ Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a 
 - Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator)); B3 waits for the owner's `- Look: YYYY-MM-DD, pass: <their words>` line
 
 ## Painted scenery (1.3)
-- Files: asm/rod_land_shared.asm (pages, variables), rod_land_paint.asm (alternate ROM: lists, loader, dissolve), rod_land_painted.asm + _boss + _pages (page 87 in slot 0), rod_land_pack.asm (page 86: reads the .nxb), nexclash/rod_land_painted.py (makes the pack: codec in docs/formats/NXB.md). Without PAINTED the hooks are 1.2's, byte for byte: the clash fix of 1.3 is 1.2's with two banks more (43, 44).
-- Checks: rod_land_painted_check.py (scenes, over the recording); rod_land_pages_check.py (pages) and rod_land_lives_check.py (lives, cheats, options) run original and build side by side from the game file on.
-- Layers: scenery, platforms, ladders and panel on Layer 2 (two pictures, one a screen of the game); flowers, girls, enemies, everything that moves as sprites of 15 colours; the ULA is off, but the game goes on drawing its cells there, so its memory stays the original's.
-- Order in the list: flowers, front cells of scene 30, ladders, girls, small ones, wands, enemies, balls, swing lines, blast. When more than 128 sprites are asked for, the blast gives way: it hurts nobody.
+- Files: asm/rod_land_shared.asm (pages, variables), rod_land_paint.asm (alternate ROM: lists, loader, dissolve), rod_land_painted.asm + _boss + _pages (page 87 in slot 0), rod_land_pack.asm (page 86: reads the .nxb), nexclash/rod_land_painted.py (makes the pack: codec in docs/formats/NXB.md). Without PAINTED the hooks are 1.2's, byte for byte.
+- Checks: rod_land_painted_check.py (scenes, over the recording); rod_land_pages_check.py and rod_land_lives_check.py (lives, cheats, options) run original and build side by side.
+- Layers: scenery, platforms, ladders and panel on Layer 2 (a picture for each screen); flowers and all that moves as sprites of 15 colours; the ULA is off, the game draws there unseen.
+- Order: as in the clash fix, flowers first. Past 128 sprites the blast gives way.
 - Boss scenes 4, 13, 30, 35: the game leaves the item list of the scene before in memory. Do not draw it.
 - Sending patterns gives slot 0 back to the ROM: map page 87 again after it.
-- Scene load: interrupts are off in the original too, and there is no music then. The build reads the card in that time and waits out the rest of it.
-- Pages (docs/sites/rod_land.json `local.page.*`): the painting on Layer 2, over it the game's own screen from the page's first text line on, its paper see-through (ULANext, ink = bits 0-2), inks 4 to 7 in four shades by the copper. Before a whole page dissolves the letters go into Layer 2's picture and the game's screen, all lit, becomes the mask its own dissolve eats.
-- Not in the recording, reached by keys or a value set at the loop's head (0xC3BA): the title after the scores, rods, shoes, fight, scores, both redefine pages, EXTRA, life energy, GAME OVER, both names.
-- Allowed in the checks and named there: registers the game's own plotter leaves behind; the random number at 0xB150 (made from R); R after a dissolve; the screen on show during a page's dissolve; the panel's letters one frame late on the bonus page.
-- Different from the original, on purpose: on the bonus page its rising letters leave a trail of their outlines, the painted ones rise alone.
-- A page's picture is checked whole (CRC-32) before a dot of it is shown, at its first showing, in pieces of 2 KB with the music between them. ENTER to the title: 294 frames plain, 493 with the clash fix, 540 painted. A damaged page: the game's own page, its girls painted; a damaged place: black behind the painted cells; anything else damaged: the clash fix's own graphics.
+- Scene load: the build reads the card in the original's time and waits out the rest of it.
+- Pages (docs/sites/rod_land.json `local.page.*`): the painting on Layer 2, over it the game's own screen from its first text line on, its paper see-through (ULANext, ink = bits 0-2), inks 4 to 7 in four shades by the copper. Before a whole page dissolves the letters go into Layer 2's picture; the game's screen, all lit, becomes the dissolve's mask.
+- Not in the recording, reached by keys or a value set at the loop's head (0xC3BA): rods, shoes, fight, scores, both redefine pages, EXTRA, life energy, GAME OVER, both names.
+- Different on purpose: the bonus page's rising letters leave a trail of outlines, the painted ones none.
+- A page's picture is checked whole (CRC-32) before a dot of it is shown in pieces of 2 KB with the music between them. ENTER to the title: 294 frames plain, 493 with the clash fix, 540 painted. Damaged: a page is the game's own, its girls painted; a place is black behind the painted cells; for anything else the clash fix's graphics show.
 - The game's text stands in dots 8 to 243 across and down to line 183: the painted backs keep that free.
-- The rods, shoes and fight pages come only when port 0xFE answers with bit 6 clear (0xF57C). The toolkit's model answers with bit 6 set, a Next (seen in an emulator) with it clear. Checks of the pages must run with both answers.
-- Cheats: each is an instruction in the girl's own copy of the code, so it takes two bytes: lives 0xC817 and 0xE49F (DEC A), immunity 0xC886 and 0xE50E (CALL Z). 1.2 had only the first of each: player two still died.
-- Menu in play (G and H): called at 0xBDBF; its way in stands at 0x8040, not in the ROM copy as in 1.2: the dissolve reads the ROM from 0x0078 to 0x2777, and a few dots of it came out otherwise there.
-- With Painted scenery on, "No figure outlines" and "Original colours" change nothing: the painted figures have their own patterns and colours.
-- Pace in the emulator, all 35 scenes, two girls, 80 passes each: 6,045 frames in the original, 6,071 painted: 0.996. The simulator leaves out the original's memory waits: its frames are no measure.
-- 1 MB: pages above 95 are neither written nor read (filled with a pattern at the title: unchanged after play).
+- The rods, shoes and fight pages come only when port 0xFE answers with bit 6 clear (0xF57C). A Next (emulator) answers so, the toolkit's model does not: check the pages with both.
+- Cheats: each is an instruction in the girl's own copy of the code, so it takes two bytes: lives 0xC817 and 0xE49F (DEC A), immunity 0xC886 and 0xE50E (CALL Z).
+- Menu in play (G and H): called at 0xBDBF; its way in stands at 0x8040, for the dissolve reads the ROM copy from 0x0078 to 0x2777.
+- With it on, "No figure outlines" and "Original colours" change nothing.
+- Pace in the emulator, 35 scenes, two girls, 80 passes each: 6,045 frames in the original, 6,071 painted: 0.996. The simulator has no memory waits: its frames are no measure. 1 MB: pages above 95 stay untouched.
+
+## Atari ST music (1.4)
+- Files: asm/rod_land_music.asm (ways in: ROM copy 0x3740; player: page 90 at slot 0), rod_land_music.py (tunes, sites), rod_land_music_check.py. Player and tunes: bank 45; rings: pages 20, 21, the start-up's.
+- The game's player (start 0xE988, writer 0xF11D) runs on; only its tune's volumes go out as 0, its effects' 2 steps softer; the tunes play 3 louder. An effect then has 0.8 to 1.0 of the tune's level, 4 to 5 times it without.
+- Interrupts stay off: the tune's clock in play is the video line. Calls come from the pass, its HALT's interrupt, the unpacker, long loops, the dissolve, BOSS CLEAR!'s wait and a hook's looks at the line; the first behind the interrupt's line plays a frame. The interrupt always plays one.
+- What the calls take is made good: the game's player runs at 28 MHz in play (0x98E1, 0x9CB0), a dissolve's row 0x20 at 7 MHz.
+- A tune goes on through a block's scenes, lost lives and the loading. Pause, G and H: silent at once, then on from there.
+- Tunes: the game's own (title, stories, GAME OVER); the arcade's (scenes 11 to 21, bosses; probably 3, 5 to 10, BOSS CLEAR!, ending); our choice (1, 2, 22 on, EXTRA).
 
 ## Lessons
 - [local: Rod Land dims its playfield by one attribute byte] worked: the bonus dimming is followed by second sprite and Layer 2 palettes, picked from one attribute byte
@@ -180,6 +186,11 @@ Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a 
 - [local: Player.int_active in rod_land_pages_check] failed: the simulator models LD A,I (P/V = 0 when an interrupt falls into it) by its own frames, not the machine's: a page's IFF came back wrong in the check only. Set its window to 0 and do it where the interrupt is taken
 - [local: opace, a probe of this game] failed: pace measured in two runs with other random numbers gave 0.90 for a scene that has 0.98: give both the same numbers at every pass, or compare many scenes
 - [local: this game's pages all come by keys or by one value; rod_land_pages_check] worked: two machines over the game's own code, compared at the same places, need no recording: keys and one value are enough to reach every page
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: a player called from loops with interrupts off told frames by the video line going back; in a loop of HALTs every interrupt comes at the same line, equal reads as "no time has passed", and 100 frames were silent. The interrupt itself always plays
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: the line tells no more than one frame: after a little over one or two frames without a call it reads as none. Place calls so that the longest way between two is under a frame where it can be, and count what is left (here 4 frames at most, while a scene loads)
+- [local: mu_drive and mu_row in rod_land_music.asm, this game calls its driver twice a pass] worked: what added music costs is made good by running the game's own driver at 28 MHz and one row of a dissolve at 7 MHz; no wait and no frame more in any scene
+- [local: mu_piece and mu_beat of rod_land_music.asm; counted in rod_land_music_check] failed: inserted code let a routine fall through into the next one, and every piece unpacked played a frame of the tune; each frame was the right next one. Only counting the tune's frames in one frame of the picture showed it
+- [local: the event lists of this game's recording took all memory of the machine] failed: a measurement over a whole recording kept every event. Count in arrays of fixed size, leave out the loop that waits for the interrupt, and try 1,000 frames first
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
@@ -189,7 +200,7 @@ Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a 
 - scratch: [local: throwaway probes] boss starts, colour and tile counts, dropped.
 
 ## Open
-- Shared lesson cards: counting R per plotter, flips that wait in HALT, picture addresses changed in play, hook sites the game rewrites.
+- Shared lesson cards: counting R per plotter, flips that wait in HALT, picture addresses changed in play, hook sites the game rewrites, music by the video line.
 
 ## Technique use
 - patch.restore-speed: used
@@ -203,5 +214,5 @@ Stage: 1.3 (Painted scenery) built and checked, not yet played by a person on a 
 
 ## Stage log
 - 2026-12-23 stage 0; 2026-12-24 stage A1.
-- 2026-12-26 build: dimming, Original colours, 4-neighbour outline, figure parts.
+- 2026-12-26 build.
 - 2026-12-27: pace and look start as the recording does (controls 6 to 0 first): the old keys never moved the girl. Seen in JNext and OverSpec.
