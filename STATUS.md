@@ -6,13 +6,13 @@ checklists: games/<game>.md (named like the game's folder in the private repo; s
 facts: games/tid_engine.md). MD5s: the records; docs/checksums/ lists them (generated).
 
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
-402 records: 28 silver, 112 bronze, 261 beta, 1 no mark.
+412 records: 28 silver, 112 bronze, 271 beta, 1 no mark.
 
 | Page | Records |
 |---|---|
 | [0-9](docs/status/0-9.md) | 1 |
-| [A](docs/status/a.md) | 29 |
-| [B](docs/status/b.md) | 36 |
+| [A](docs/status/a.md) | 30 |
+| [B](docs/status/b.md) | 37 |
 | [C](docs/status/c.md) | 36 |
 | [D](docs/status/d.md) | 19 |
 | [E](docs/status/e.md) | 10 |
@@ -23,20 +23,20 @@ facts: games/tid_engine.md). MD5s: the records; docs/checksums/ lists them (gene
 | [J](docs/status/j.md) | 7 |
 | [K](docs/status/k.md) | 7 |
 | [L](docs/status/l.md) | 10 |
-| [M](docs/status/m.md) | 27 |
+| [M](docs/status/m.md) | 28 |
 | [N](docs/status/n.md) | 12 |
-| [O](docs/status/o.md) | 8 |
-| [P](docs/status/p.md) | 21 |
+| [O](docs/status/o.md) | 9 |
+| [P](docs/status/p.md) | 22 |
 | [Q](docs/status/q.md) | 3 |
-| [R](docs/status/r.md) | 19 |
+| [R](docs/status/r.md) | 20 |
 | [S](docs/status/s.md) | 41 |
-| [T](docs/status/t.md) | 27 |
-| [U](docs/status/u.md) | 5 |
+| [T](docs/status/t.md) | 28 |
+| [U](docs/status/u.md) | 6 |
 | [V](docs/status/v.md) | 2 |
-| [W](docs/status/w.md) | 10 |
+| [W](docs/status/w.md) | 11 |
 | [X](docs/status/x.md) | 0 |
 | [Y](docs/status/y.md) | 2 |
-| [Z](docs/status/z.md) | 3 |
+| [Z](docs/status/z.md) | 4 |
 <!-- end generated -->
 
 Platform on hardware: alt ROM ($8C) PASS 2026-09-27; plain 48K and 128K conversion run.

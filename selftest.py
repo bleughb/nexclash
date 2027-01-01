@@ -41,6 +41,7 @@
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
   the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN;
   and a recording of 500,000 frames or more whole: nexclash/longrec.py; else its start and 24 random sections),
+  --no-next-rom (stamp a proof without the Next's own ROM: else --game --verify --stamp is refused without it),
   --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
   for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
@@ -217,7 +218,8 @@ def _audit_env(d, tag):
     if os.path.exists(log):
         os.remove(log)
     # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
+    # the command log is off too: in a worktree tools/stoplog.py reads the branch from the main clone's .git, a file outside d and the repository
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off', NEXCLASH_COMMAND_LOG='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
@@ -462,6 +464,8 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
+    if not mod and not rec.get('edition') and getattr(rc.engine_of(rec), 'RECOLOUR', None):        # an edition's pictures are its main game's
+        lines.append('OPEN %s recolour: not checked: RECOLOUR names neither this record as its game nor one of its builds as its output' % rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
         return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
@@ -1068,8 +1072,9 @@ def visible_gate_check():
     """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
     an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
     -> failures"""
-    from nexclash import hiddendots, lookcheck, roomshown, runchecks, setupcheck, shownrun, spritecheck, visiblecheck, windows, zx0pack
-    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + lookcheck.selfcheck() + windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
+    from nexclash import hiddendots, lookcheck, roomshown, runchecks, setupcheck, shownrun, spritecheck, tilelayer, visiblecheck, windows, zx0pack
+    bad = visiblecheck.selfcheck() + spritecheck.selfcheck() + setupcheck.selfcheck() + tilelayer.selfcheck() + lookcheck.selfcheck()
+    bad += windows.selfcheck() + zx0pack.selfcheck() + extra_tails_check()
     bad += shownrun.selfcheck() + roomshown.selfcheck() + hiddendots.selfcheck()
     with tempfile.TemporaryDirectory() as d:
         for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
@@ -2071,10 +2076,10 @@ def tools_check(src, ci=False):
     workflow = side.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
-    from nexclash import nextports as _np
+    from nexclash import leftovers, nextports as _np
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, cleanedges as _ce, designcheck as _dc, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = side.call(R.selfcheck) + R.verified_selfcheck() + snapinfo.selfcheck() + leftovers.selfcheck() + _nb.ports_selfcheck() + _np.selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ce.selfcheck() + side.call(_dc.selfcheck) + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     for mod in ('startpics', 'startauto', 'derived'):        # pictures made at start-up: the Z80 code against its twin, a fault a step; what a patch carries
         bad += [] if side.run([sys.executable, '-W', 'ignore', '-m', 'nexclash.' + mod], cwd=HERE).returncode == 0 else [mod + ' selfcheck']
     sc = side.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
@@ -2098,6 +2103,7 @@ def tools_check(src, ci=False):
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'speedtest.py'), '--selfcheck']).returncode == 0 else ['speedtest selfcheck']    # start + speed test: made-up runs, no emulator
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'playtest.py'), '--selfcheck']).returncode == 0 else ['playtest selfcheck']
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'alphacheck.py'), '--selfcheck']).returncode == 0 else ['alphacheck selfcheck']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
@@ -2140,6 +2146,10 @@ def tools_check(src, ci=False):
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
               'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
     bad = list(bad) + eb
+    from nexclash import simpool as _pool
+    pb = _pool.selfcheck()
+    print('%-4s tools: simpool - a long replay leaves no memory behind%s' % ('OK' if not pb else 'FAIL', '' if not pb else ' (%s)' % pb))
+    bad = list(bad) + pb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
@@ -2289,6 +2299,23 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import mouse as _mouse
+    mob = _mouse.selfcheck()
+    print('%-4s tools: mouse option on made-up programs: a still or missing mouse changes no byte, register, flag or R; steps, walls, scales and '
+          'buttons as asked, a fast move not lost; a used place, overlapping sites, a jump in a site and a wrong byte refused%s' % (
+              'OK' if not mob else 'FAIL', '' if not mob else ' (%s)' % mob[:3]))
+    bad = list(bad) + mob
+    from nexclash import lightgun as _lightgun
+    lgb = _lightgun.selfcheck()
+    print('%-4s tools: light gun aiming on made-up programs: with both aims off every read is the program\'s own; on, each gun\'s trigger and light, '
+          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused%s' % (
+              'OK' if not lgb else 'FAIL', '' if not lgb else ' (%s)' % lgb[:3]))
+    bad = list(bad) + lgb
+    from nexclash import artfiles as _artfiles
+    arb = _artfiles.selfcheck()
+    print('%-4s tools: art files on a made-up program: load by name, the next file picked, a file not on the card, a damaged one, a save and a '
+          'refused save%s' % ('OK' if not arb else 'FAIL', '' if not arb else ' (%s)' % arb[:3]))
+    bad = list(bad) + arb
     from nexclash import joyauto as _joyauto
     jab = side.call(_joyauto.selfcheck)
     print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
@@ -2905,6 +2932,7 @@ def tools_check(src, ci=False):
 
         rom_paths_check(src, ez, er, work, ok)
         altrom0_check(src, work, ok)
+        rom128_check(src, work, ok)
         rom3_v210_check(src, work, ok)
         automap_off_check(src, work, ok)
     finally:
@@ -2968,6 +2996,42 @@ def altrom0_check(src, work, ok):
                % (game, kind), zt.altrom0(p) == (0x3500, 0x3600) and bytes(st['alt'][0]) == bytes(want), zt.altrom0(p))
         finally:
             zt.ALTROM_FILL = fill
+
+
+def rom128_check(src, work, ok):
+    """A build may ask for the 128K's second ROM (patch.rom128 = True, z80tonex.whole_rom): a 128K game that reads ROM bytes as numbers past 0x0B51 needs
+    it. Chuckie Egg built with the whole fill: without the wish its ROM bank is Sinclair's 48K one; with it only that bank is another, and booted in the
+    Next model it reads the 128K's bytes outside its own, as nextboot.alt_image has them. Negative: the build without the wish is not taken for one."""
+    import copy
+    from nexclash import chuckie, nextboot as nb, z80tonex as zt
+    rec = R.load('chuckie_egg')
+    z80 = os.path.join(src, rec['inputs']['snapshot']['path'])
+    if not os.path.isfile(z80) or md5(z80) != rec['inputs']['snapshot']['md5']:
+        print('SKIP tools: the 128K\'s ROM on chuckie_egg (reference snapshot not found)')
+        return
+    fill, zt.ALTROM_FILL = zt.ALTROM_FILL, 'whole'
+    try:
+        made = {}
+        for wish in (False, True):
+            p = chuckie.ChuckiePatch()
+            if wish:
+                p.rom128 = True
+            nex = os.path.join(work, 'rom128_%d.nex' % wish)
+            zt.convert(z80, nex, quiet=True, patch=copy.deepcopy(p))
+            st = nb.boot(nex, zt.Z80Snapshot(z80).pc, sysrom=nb.system_rom3()[0])
+            made[wish] = (nb.load_nex(nex)[0], bytes(st['alt'][1]), bytes(nb.alt_image(p)))
+        lo, hi = chuckie.ChuckiePatch().altrom
+        out = [a for a in range(0x4000) if not lo <= a < hi]
+        old, new = bytes(zt.rom48()), zt.rom128_1()
+        same = [b for b in made[True][0] if bytes(made[True][0][b]) != bytes(made[False][0][b])]
+        ok('the 128K\'s ROM: a build that does not ask for it has Sinclair\'s 48K ROM in its bank, one that asks differs from it in that bank only',
+           bytes(made[False][0][zt.ROM48_BANK]) == old and bytes(made[True][0][zt.ROM48_BANK]) == new and same == [zt.ROM48_BANK], same)
+        ok('the 128K\'s ROM: chuckie_egg boots with it (0x0B52: %s), and as alt_image has it; negative: without the wish %s' % (
+            made[True][1][0xB52:0xB56].hex(), made[False][1][0xB52:0xB56].hex()),
+           all(made[True][1][a] == made[True][2][a] == new[a] for a in out) and all(made[False][1][a] == made[False][2][a] == old[a] for a in out)
+           and any(made[False][1][a] != new[a] for a in out), None)
+    finally:
+        zt.ALTROM_FILL = fill
 
 
 def automap_off_check(src, work, ok):
@@ -3832,7 +3896,7 @@ def main():
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
              '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
-             '--dispatch-check', '--recording'}
+             '--dispatch-check', '--recording', '--no-next-rom'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -3890,6 +3954,10 @@ def main():
     if not given:
         import atexit
         atexit.register(print, '\n' + line)
+        no = nextrom.refusal(flags, os.environ, given)
+        if no:
+            print(no)
+            return 2
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:
@@ -3992,4 +4060,6 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import stoplog
+    sys.exit(stoplog.logged('selftest', _arg('--game') or '', main))

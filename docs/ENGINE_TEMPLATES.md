@@ -43,7 +43,7 @@ The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__`
    fixed speed; `HLIB_R_IN` needs `DEFINE HLIB_R_ISR <the game's ISR>` (jump to `hlib_r_isr` for interrupts inside a hook)
    or `; R: interrupts off: <why>` or `; R: own interrupt routine: <what adds the counts>`; sprites need NextReg 0x4B written. A hold of seconds: `hlib_long.asm` (hlib_pace
    holds 13 frames). A hook that must hold interrupts off takes the frame interrupt it held off at its exit: `hlib_late.asm`. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
-   (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
+   (asm/lib/hlib_speed.asm, included BEFORE its first use: it holds macros; the libraries with code go to the end); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
    Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
@@ -89,6 +89,9 @@ Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it who
   `betadisk.run` on a `betadisk.Drive`. What it saves: `sdengine.install(..., tape=False)`.
 - More sectors than the memory of an unexpanded Next holds (pages up to 95), or saves written sector by sector: nexclash/diskcard.py. The
   player's disk image lies on the card beside the .nex, the saves go into a second file; `stub` goes over the game's sector routines.
+- Patched code runs on `nexclash.sk.rw_simulator()`: SkoolKit's own Simulator drops every write below 0x4000. With `z80n.install` (or
+  `hooklib.NextModel`) on that one, a hook page in slot 0 or 1 that writes to such a page stops with LowWriteError. Not seen: a hook in
+  RAM (0x4000 up) that writes there, and a simulator without `z80n.install`. A drop that is right: `sim.low_drop = '<why>'`. Older engines (`sk.LOW_LEGACY`) get one WARN.
 - A hook that stands in slot 0 or 1, or calls a routine of the game that pages: `bankednext.BankedNext`, not the flat `hooklib.NextModel`.
   An unlocked write to 0x7FFD puts the ROM back in slots 0 and 1: such a call goes on in the ROM, and the flat model does not show it.
 
@@ -121,7 +124,7 @@ a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and 
 NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
 Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
 (`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
-`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
+`altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole; `rom128 = True`: over the 128K's ROM 1, for a 128K game that reads ROM bytes as numbers); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
 altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,

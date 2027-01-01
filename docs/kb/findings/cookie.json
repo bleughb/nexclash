@@ -1,0 +1,26 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "PICTURE-CARRIED",
+   "what": "the build carried sprite pictures made from the game, and the loading stub a copy of the game's screen",
+   "evidence": "python -m nexclash.derived on the 1.0 sprite build: pictures and copies over 1,024 bytes",
+   "new_class": {
+    "means": "the build holds pictures derived from the game instead of making them at start-up from the player's copy"
+   },
+   "repair": "patterns made at start-up from the player's copy; the loading stub keeps the game's screen in memory instead of the file",
+   "cause": "engine made on 2026-11-20, before the start-up picture maker and the carried-bytes measurement (2026-12-29)",
+   "why_not_caught": {
+    "A1": "no start-up picture maker or rule existed when it was designed",
+    "B1": "verify compares what is on screen, not where the bytes come from",
+    "B2": "the emulator look shows the same pictures either way"
+   }
+  }
+ ]
+}

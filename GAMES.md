@@ -20,6 +20,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Antiquity Jones (2012)(Paul Jenkinson) | not yet | Beta | Dec 2026 |
 | Arc of Yesod, The (1985)(Thor Computer Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D/Arc%20of%20Yesod%2C%20The%20%281985%29%28Thor%20Computer%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Arkanoid (1987)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Arkanoid%20%281987%29%28Imagine%29/Arkanoid%20%281987%29%28Imagine%29.nxc) | Bronze | Nov 2026 |
+| Arkanoid - Revenge of Doh (128K) | not yet | Beta | Dec 2026 |
 | Army Moves (1987)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Army%20Moves%20%281987%29%28Imagine%29%28128K%29%5Bre-release%5D/Army%20Moves%20%281987%29%28Imagine%29%28128K%29%5Bre-release%5D.nxc) | Bronze | Nov 2026 |
 | Atic Atac (1983)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Atic%20Atac%20%281983%29%28Ultimate%20Play%20The%20Game%29/Atic%20Atac%20%281983%29%28Ultimate%20Play%20The%20Game%29%5Ba8%5D%5Ba8%5D.nxc) | Bronze | Oct 2026 |
 | Atom Ant (1990)(Hi-Tec)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Atom%20Ant%20%281990%29%28Hi-Tec%29%2848K-128K%29/Atom%20Ant%20%281990%29%28Hi-Tec%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
@@ -36,6 +37,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Battlecar Marauder (1988)(Hewson Consultants)(128K) | not yet | Beta | Dec 2026 |
 | Batty (128K) | not yet | Beta | Dec 2026 |
 | Beyond the Ice Palace (1988)(Elite Systems)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Black Raven (128K) | not yet | Beta | Dec 2026 |
 | Bobby Bearing (1986)(Edge, The) | not yet | Beta | Dec 2026 |
 | Bomb Jack (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bomb%20Jack%20%281986%29%28Elite%20Systems%29/Bomb%20Jack%20%281986%29%28Elite%20Systems%29.nxc) | Bronze | Nov 2026 |
 | Booty (1984)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Booty%20%281984%29%28Firebird%29/Booty%20%281984%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
@@ -179,6 +181,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | M.O.V.I.E. (1986)(Imagine) | [NXC](https://github.com/jattree/nxc/blob/main/patches/M.O.V.I.E.%20%281986%29%28Imagine%29/M.O.V.I.E.%20%281986%29%28Imagine%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Nov 2026 |
 | Mad Mix 2 - en el Castillo de los Fantasmas (1990)(Topo Soft)(128K)(ES) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29/Mad%20Mix%202%20-%20en%20el%20Castillo%20de%20los%20Fantasmas%20%281990%29%28Topo%20Soft%29%28128K%29%28ES%29.nxc) | Bronze | Nov 2026 |
 | Mad Mix Game (1988)(Topo Soft)(ES) | not yet | Beta | Dec 2026 |
+| Mag the Magician (48K) | not yet | Beta | Dec 2026 |
 | Magnetron | not yet | Beta | Dec 2026 |
 | Majikazo (2012)(RetroWorks) | not yet | Beta | Dec 2026 |
 | Manic Miner (1983)(Bug-Byte Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29.nxc) | Bronze | Nov 2026 |
@@ -213,6 +216,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Olli & Lissa II - Halloween (1987)(Silverbird Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29/Olli%20%26%20Lissa%20II%20-%20Halloween%20%281987%29%28Silverbird%20Software%29.nxc) | Silver | Nov 2026 |
 | Olli & Lissa III - The Candlelight Adventure (1989)(Codemasters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29/Olli%20%26%20Lissa%20III%20-%20The%20Candlelight%20Adventure%20%281989%29%28Codemasters%29.nxc) | Silver | Nov 2026 |
 | Operation Wolf (1988)(Ocean) | not yet | Beta | Dec 2026 |
+| Outcast | not yet | Beta | Dec 2026 |
 | Pac-Mania (1988)(Grandslam)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29.nxc) | Beta | Nov 2026 |
 | Pang (1990)(Ocean)(128K) | not yet | Beta | Dec 2026 |
@@ -223,6 +227,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Pippo (1986)(Mastertronic) | not yet | Beta | Dec 2026 |
 | Platoon (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Platoon%20%281988%29%28Ocean%29%5B128K%5D/Platoon%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Pogo (1984)(Ocean Software) | not yet | Bronze | Dec 2026 |
+| Power Drift (128K) | not yet | Beta | Dec 2026 |
 | Preliminary Monty (2009)(Andrew Zhiglov)(128K) | not yet | Bronze | Dec 2026 |
 | Pssst (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D/Pssst%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D.nxc) | Silver | Nov 2026 |
 | Pyjamarama (1984)(Mikro-Gen) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pyjamarama%20%281984%29%28Mikro-Gen%29/Pyjamarama%20%281984%29%28Mikro-Gen%29.nxc) | Beta | Nov 2026 |
@@ -231,6 +236,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | R-Type (1988)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/R-Type%20%281988%29%28Electric%20Dreams%20Software%29/R-Type%20%281988%29%28Electric%20Dreams%20Software%29.nxc), [NXC RZX snapshot](https://github.com/jattree/nxc/blob/main/patches/R-Type%20%281988%29%28Electric%20Dreams%20Software%29/R-Type%20%281988%29%28Electric%20Dreams%20Software%29%5BRZX%20snapshot%5D.nxc) | Beta | Nov 2026 |
 | Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%281990%29%28Ocean%29%28128K%29/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%281990%29%28Ocean%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Bronze | Oct 2026 |
 | Rambo - First Blood Part II (1985)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29.nxc) | Beta | Nov 2026 |
+| Rampage (48K) | not yet | Beta | Dec 2026 |
 | Ranarama (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
 | Rebelstar - 1 Player (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Renegade (1987)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Renegade%20%281987%29%28Imagine%29%28128K%29/Renegade%20%281987%29%28Imagine%29%28128K%29.nxc) | Bronze | Nov 2026 |
@@ -289,9 +295,11 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Thanatos (128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
 | The Legend of Avalon (48K) | not yet | Beta | Dec 2026 |
+| The Untouchables (128K) | not yet | Beta | Dec 2026 |
 | The Way of the Exploding Fist (48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Throne Of Fire (48K) | not yet | Beta | Dec 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
 | Thrust (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Thunderbirds (1989)(Grandslam)(128K) | not yet | Beta | Dec 2026 |
@@ -316,8 +324,10 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Who Dares Wins II (1986)(Alligata Software) | not yet | Beta | Dec 2026 |
 | Winter Sports (1985)(Electric Dreams Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29/Winter%20Sports%20%281985%29%28Electric%20Dreams%20Software%29.nxc) | Beta | Nov 2026 |
 | Wizard's Lair (1985)(Bubble Bus) | not yet | Beta | Dec 2026 |
+| WWF WrestleMania (128K) | not yet | Beta | Dec 2026 |
 | Yie Ar Kung-Fu (1985)(Imagine Software)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29/Yie%20Ar%20Kung-Fu%20%281985%29%28Imagine%20Software%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Zombie Calavera Prologue (2010)(Ubhres Productions)(ES) | not yet | Beta | Dec 2026 |
+| Zona 0 (128K) | not yet | Beta | Dec 2026 |
 | Zorro (1986)(U.S. Gold) | not yet | Beta | Dec 2026 |
 | Zynaps (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
 <!-- end generated -->

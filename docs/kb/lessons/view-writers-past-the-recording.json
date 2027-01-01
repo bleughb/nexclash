@@ -1,0 +1,32 @@
+{
+ "id": "lesson.view-writers-past-the-recording",
+ "kind": "pitfall",
+ "claim": "Sprites over a game's own view: list every routine that writes the view after the figures, also the text printer. Play on past the recording's end: stage and place texts may be printed there only, over passing figures.",
+ "limit": "Games that draw figures into a view and write road, beams, gear box or letters over them afterwards. A recording that never ends a race cannot show the writers of the end.",
+ "evidence": [
+  {
+   "game": "games/power_drift.md",
+   "text": "The printer 0xC42E writes STAGE n and 1ST, 2ND, 3RD into the view after the rivals. The recording never reached it; a race played to its end in the simulator did: a passing car's sprite stood before the letters until the letters were cut out of it.",
+   "shown_on": "simulator",
+   "quote": "letters printed into the view after the rivals were not listed as writers"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "printer",
+  "view writers",
+  "sprites before letters",
+  "race end",
+  "stage text",
+  "recording too short",
+  "depth"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

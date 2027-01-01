@@ -1,0 +1,21 @@
+{
+ "game": "zona_0",
+ "stages": [],
+ "stops": [
+  {
+   "n": 4,
+   "stage": "B1",
+   "stop": "original: N ran only N times in N frames after the start keys"
+  },
+  {
+   "n": 3,
+   "stage": "B1",
+   "stop": "look: look fault, item c"
+  },
+  {
+   "n": 1,
+   "stage": "B1",
+   "stop": "reach, simulator, original"
+  }
+ ]
+}

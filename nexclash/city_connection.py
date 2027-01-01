@@ -10,10 +10,11 @@ palette entry a figure kind (KINDS). The car is black, its windows and its outli
 shows the sprites and copies while the beam is below the picture, and waits until the original's copy would have ended.
 """
 import collections
+import copy
 import json
 import os
 
-from . import enginekit, figoutline, hwaddr, runchecks, scenerypaint, sitetable
+from . import enginekit, figoutline, hwaddr, runchecks, scenerypaint, sitetable, startauto, startpics
 
 ENGINE = 'city_connection'
 T = sitetable.load(ENGINE)
@@ -207,14 +208,16 @@ def tiles(pix):
     return out
 
 
-def make_tables(peek, cmap=None, outline=True):
-    """-> (the figure table for the state page, {bank: its pattern bytes})."""
+def make_tables(peek, cmap=None, outline=True, at=None):
+    """-> (the figure table for the state page, {bank: its pattern bytes}). at: a dict that is given where the figures' patterns lie."""
     figs = figures(peek)
     pix = [figure_pixels(peek, f, cmap, outline) for f in figs]
     ptr, body, pats = bytearray(2 * len(figs)), bytearray(), []
     for n, p in enumerate(pix):
         ts = tiles(p)
         ptr[2 * n:2 * n + 2] = (FTAB + 2 * len(figs) + len(body)).to_bytes(2, 'little')
+        if at is not None:
+            at['f%d' % n] = ('at', [(dx, dy, len(pats) + i) for i, (dx, dy, _r, _t) in enumerate(ts)])
         body.append(len(ts))
         for dx, dy, rows, t in ts:
             i = len(pats)
@@ -242,6 +245,44 @@ def colour_identity(peek):
 # ---------------------------------------------------------------------------------------------
 # the build
 # ---------------------------------------------------------------------------------------------
+
+class _Pictures(startauto.Auto):
+    """The finder's pictures (startauto.py), then the can by hand: figure_pixels() draws no line below it, and the finder does not know that."""
+
+    def __init__(self, fig, at, part, outline, where, cars, plain):
+        super().__init__(startauto.from_figures(where, PBANKS[:1]) + startauto.from_rects(cars), plain=plain, keep=ENGINE)
+        self.fig, self.at, self.part, self.outline = fig, at, part, outline
+
+    def _can(self, r):
+        _name, _kind, _mask, pic, wide, lines, _how = self.fig
+        r.size(8 * wide + 2, lines + 2)                 # the figure with a dot of margin
+        r.read(1, pic, wide, lines, x=1, y=1)
+        r.flood(5, 0, 4)                                # the outside; what is blank and not outside is inside
+        r.map({0: 2, 4: 0})
+        r.near(3, 3, 4)                                 # the outline,
+        r.keep(0, lines + 1, 8 * wide + 2, 1)           # none below it: it stands on the road
+        r.map({1: self.part['body'], 2: self.part['inside'], 4: self.part['outline'] if self.outline else 0})
+        for dx, dy, i in self.at:
+            r.dest(PBANKS[0] + i * 128 // RAM, i * 128 % RAM)
+            r.cut([(dx + 1, dy + 1)])
+
+    def worked(self, game, made):
+        r = copy.deepcopy(super().worked(game, made))
+        self._can(r)
+        if self.plain:                                  # the paint goes behind, as for the finder's pictures
+            alone, wrote = startpics.Recipe(self.view, self.bank), {}
+            self._can(alone)
+            maker, page = startpics.layout(alone, max({*game, *made}) + 1)
+            startpics.run_page(startpics._pages({**game, **maker, **{b: bytes(startpics.BANK) for b in made}}), page, wrote)
+            base = {**made, **self.plain()}
+            for b in sorted(base):
+                if bytes(made[b]) != bytes(base[b]):
+                    startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+    def line(self):
+        return super().line() + '; the can by hand'
+
 
 class Patch:
     name = 'City Connection figures -> hardware sprites (alt ROM + state page; one hook, at the copy of the picture buffer)'
@@ -280,7 +321,15 @@ class Patch:
         if len(self.page_code) > CODE_END:
             raise ValueError('state page code reaches the tables')
         page[:len(self.page_code)] = self.page_code
-        tab, self.pattern_banks = make_tables(peek, self.cmap, self.outline)
+        where = {}
+        tab, self.pattern_banks = make_tables(peek, self.cmap, self.outline, where)
+        # the patterns are made at start-up from the player's own copy (startpics.py, startauto.py); a paint goes behind them
+        cars = {'car%d' % k: [(i % 4 * 8, i // 4 * 8, 8, 8, PBANKS[1 + (16 * k + i) * 128 // RAM], (16 * k + i) * 128 % RAM, 4, 8)
+                              for i in range(16)] for k in range(CARS)}
+        plain = (lambda: make_tables(peek, {}, self.outline)[1]) if self.cmap else None
+        figs = figures(peek)
+        can = next(n for n, f in enumerate(figs) if f[1] == 'can')
+        self.start_pictures = _Pictures(figs[can], where.pop('f%d' % can)[1], parts(self.cmap, figs[can]), self.outline, where, cars, plain)
         page[FTAB:FTAB + len(tab)] = tab
         self.hook_page_data = bytes(page)
         self.extra_banks = {12: self.page + bytes(PAGE)}

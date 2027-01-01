@@ -128,6 +128,10 @@ def main():
 if __name__ == '__main__':
     from nexclash.machine import Refused
     try:
-        sys.exit(main())
+        stoplog = None
+        if sys.argv[1:2] == ['auto'] and os.environ.get('NEXCLASH_COMMAND_LOG') != 'off':        # a failed command goes into this clone's log (tools/stoplog.py), on a game's branch
+            sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+            import stoplog
+        sys.exit(stoplog.logged('nexclash.py auto', stoplog.branch_game(), main) if stoplog else main())
     except Refused as e:
         sys.exit('nexclash: ' + str(e))
