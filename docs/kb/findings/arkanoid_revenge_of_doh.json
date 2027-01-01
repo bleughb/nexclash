@@ -1,0 +1,26 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "PICTURE-CARRIED",
+   "what": "the build carried sprite pictures and the game's raw pictures derived from the game",
+   "evidence": "nexclash.derived on the released sprite build: pictures 6656 proven + 6272 beside them, copies 13892; after: pictures 0, copies 330",
+   "new_class": {
+    "means": "a released build holds pictures made from the game instead of making them at start-up"
+   },
+   "repair": "the patterns and the raw picture bank are made at start-up from the player's own copy; the setup empties the game's pictures after that; the build's byte compare holds the patterns to the engine's",
+   "cause": "engine made on 2026-12-30: the design made the patterns on the PC, put a raw copy of the pictures beside them and emptied the originals in the file, so the start-up maker was not used",
+   "why_not_caught": {
+    "A1": "the design check did not ask where the build's pictures come from",
+    "B1": "verify compares what is on screen, not where the pictures come from",
+    "B2": "the look and the speed test see the same pictures either way"
+   }
+  }
+ ]
+}

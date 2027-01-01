@@ -120,6 +120,7 @@ pixels) placed on the cell grid, never at pixel positions.
 - [local: play pictures need the finished builds and keys timed from the program's start] failed: builds straight from build() (no automap step, no record's ROM) hung at the menu in JNext; on the finished builds keys 300 to 700 frames late missed the menu, which leaves for the high scores after about 480 frames. Use the full command's files and count Pace start from the program's start (a .nex starts on JNext's frame 500). Warning sign: a menu dead even to P.
 - [local: the glider is a sprite in one room and drawn by the game in the next] failed: filled and outlined there, and the check used the same picture maker, so it agreed. A rule against the original's screen and one look in every room cured it.
 - [local: cut by front scenery took the body only] failed: the outline is baked into the pictures, so covered parts kept their outline and the model cut alike. The verify now asks the rule.
+- [local: figures of 8 x 8 cells from a code list] worked: the maker makes the tiles as drawn; the setup makes the turned tiles and both 1-bit planes from them (asm planes:), so no picture data stays in the file.
 
 ## Friction
 - reuse: [none: nothing reusable seen]
@@ -142,3 +143,4 @@ pixels) placed on the cell grid, never at pixel positions.
 - 2026-12-28 two guards in one map drawn whole, time counted from the maps, R and the left-out loops' operands as in the original; whole recording clean; 24 planted faults; start keys corrected (a key after the briefing).
 - 2026-12-28 glider as the original in every room (yellow, no fill, no outline, gaps see-through); outline and inside of covered parts off; 26 planted faults. Sprites 18e99bf23b1206b18d4d02b3f6bcc34e, plain 17328885b014a92c03b1f9d06b99fbb8; emulator pace 1.0056.
 - 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.1: tiles and planes are made at start-up from the player's own copy (about 2.9 s before the menu).
