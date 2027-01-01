@@ -409,15 +409,15 @@ R_BROKEN = (                    # (what, a byte sequence of hlib_r_isr, its repl
 LATE_HARNESS = os.path.join(LIB, 'hlib_late_selftest.asm')
 
 
-def _t_late(code, syms, im=2):
+def _t_late(code, syms, im=2, hz=50):
     """The hook of LATE_HARNESS (interrupts off for B turns of a loop) started at lines all round the frame, at 3.5 and 28 MHz, with a
-    32 T /INT pulse at line 248: a pulse that began while they were off is taken once, at the exit; none is taken twice; every
+    32 T /INT pulse at line 248 (224 of 264 at 60 Hz): a pulse that began while they were off is taken once, at the exit; none is taken twice; every
     register and the stack reach the caller as without it."""
-    c = collections.Counter()
+    c, at, lines = collections.Counter(), 224 if hz == 60 else 248, 264 if hz == 60 else 312
     isr = [0xF5, 0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0xF1, 0xFB, 0xC9]                  # count at 0x9100, EI, RET
     for speed in (0, 3):
-        for turns in (1, 6, 14) if not speed else (2, 40, 120):
-            for line in list(range(200, 312, 3)) + [0, 40, 120, 247]:
+        for turns in (1, 6, 14) if not speed else (2, 40, 110 if hz == 60 else 120):       # shorter than a frame
+            for line in list(range(at - 48, lines, 3)) + [0, 40, 120, at - 1]:
                 m = [0] * 65536
                 m[0x8000:0x8000 + len(code)] = code
                 m[0x7000:0x7000 + len(isr)] = isr
@@ -425,7 +425,8 @@ def _t_late(code, syms, im=2):
                 m[0x60FF], m[0x6100] = 0x00, 0x70
                 from skoolkit.simulator import Simulator
                 sim = Simulator(m, {'SP': 0xFF00})
-                nm = NextModel(sim, speed, line=line)
+                nm = NextModel(sim, speed, line=line, lines=lines)
+                nm.nr[5] = 4 if hz == 60 else 0
                 rg, mem, ops = sim.registers, sim.memory, sim.opcodes
                 before = [0x5A, 0x41, turns, 2, 3, 4, 5, 6]
                 rg[:8] = before
@@ -433,7 +434,7 @@ def _t_late(code, syms, im=2):
                 rg[SP] = 0xFEFE
                 mem[0xFEFE], mem[0xFEFF] = STOP & 255, STOP >> 8
                 rg[PC] = syms['hook']
-                frame, pulse = nm.t_line * nm.lines, nm.t_line * 248
+                frame, pulse = nm.t_line * nm.lines, nm.t_line * at
                 off, on, done = None, None, set()
                 while rg[PC] != STOP:
                     if rg[PC] == syms['hlib_late_due']:
@@ -2010,6 +2011,14 @@ def selfcheck():
     out.append(('hooklib interrupt held off (hlib_late_take): %d cases, %d with the pulse inside the window, IM 1 and IM 2: taken once at the '
                 'exit, registers and stack kept' % (lt['cases'] + lt1['cases'], lt['held'] + lt1['held']),
                 [k for x in (lt, lt1) for k in x if k.endswith('!')] + ([] if lt['held'] > 20 else ['too few held cases!'])))
+    rate = assemble(LATE_HARNESS, ('RATE',))                # HLIB_V_LINES: the picture rate asked at every look
+    lr = [_t_late(*rate, hz=hz) for hz in (50, 60)]
+    out.append(('hooklib interrupt held off with HLIB_V_LINES: %d cases at 50 Hz, %d at 60 Hz (line 224 of 264): taken once, registers and '
+                'stack kept' % tuple(x['cases'] for x in lr),
+                [k for x in lr for k in x if k.endswith('!')] + ([] if min(x['held'] for x in lr) > 20 else ['too few held cases!'])))
+    fixed = _t_late(*assemble(LATE_HARNESS), hz=60)
+    out.append(('hooklib interrupt held off negative: at 60 Hz the library without HLIB_V_LINES is caught',
+                [] if fixed['a held interrupt not taken once (IM 2)!'] else ['an interrupt lost at 60 Hz not seen!']))
     lost = _t_late(*assemble(LATE_HARNESS, ('NO_TAKE',)))
     out.append(('hooklib interrupt held off negative: a hook that does not take it is caught',
                 [] if lost['a held interrupt not taken once (IM 2)!'] else ['a lost interrupt not seen!']))
