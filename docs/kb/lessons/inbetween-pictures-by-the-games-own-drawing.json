@@ -1,0 +1,29 @@
+{
+ "id": "lesson.inbetween-pictures-by-the-games-own-drawing",
+ "kind": "method",
+ "claim": "A game that draws each update from its variables can show in-between pictures without a new renderer: run its own list, clear and draw routines at 28 MHz on copies of the 8K pages they write, with the places part way to the new ones.",
+ "limit": "One game, one colour, interrupts off. Copy the state from before the update's own drawing, which may advance counters. What is seen is one update late.",
+ "evidence": [
+  {
+   "game": "games/fat_worm.md",
+   "text": "63,291 pictures between 32,055 passes, each pixel for pixel the picture of an independent model; the game's memory the original's at every pass.",
+   "quote": "the game's own list, clear and draw routines run again on copies of the 8K pages they write",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "in-between views",
+  "shadow pages",
+  "MMU",
+  "smooth",
+  "back buffer",
+  "own renderer",
+  "28 MHz",
+  "zxnDMA"
+ ],
+ "card": "patch.inbetween-views",
+ "review": "source-checked",
+ "as_of": "1.5.0"
+}
