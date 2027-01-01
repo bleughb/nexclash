@@ -106,7 +106,7 @@ class Ear(pc.Player):
             if self.feed and i < len(self.feed['at']) and self.feed['at'][i] == PAUSE_KEY != at and port >> 8 == 0xF7:            # not-address: keys 1 to 5
                 self.feed['i'] += 1                             # the menu in play stands in the place of this look at the keys and does it for the game
                 return self.feed['keys'][i]
-            if at < 0x4000 and at not in self.keys_at:          # not-address: the build's own look at the keys: none, or G and H
+            if at < 0x4000 and at not in self.keys_at and port >> 8 != 0xF7:                    # not-address: the build's own look at the keys: none, or G and H; not that for the game's pause key
                 return self.idle & 0xEF if self.menu else self.idle                             # not-address: their bit in both rows
             if self.feed and at >= 0x4000 and not WAITS[0] <= at < WAITS[1] + 4 and not self.on_page():              # not-address: the ROM
                 i = self.feed['i']
