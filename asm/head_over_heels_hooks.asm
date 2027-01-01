@@ -112,11 +112,463 @@ source_offset: db 0
 bytes_left: db 0
 destination: dw 0
 kernel_end:
+        ASSERT kernel_end <= 0x0980
         SAVEBIN "hoh_kernel.bin",planar_copy,kernel_end-planar_copy
 
-; Direct eight-bit masked plot. BC is the private colour buffer, HL the mask
-; in MMU6, DE the bitmap in MMU7. Each original byte becomes eight pixels.
-; Source pages may cross at any byte; destination wraps just like B800-B8FF.
+; The picture side: a composed rectangle or the whole screen on Layer 2, the scheme's colours, and the ring's columns.
+        ORG 0x0980
+render_begin:
+        ld a,3
+        ld (ui_style),a
+        ret
+; The composed rectangle goes to Layer 2; colours are 0 to 15 of the current scheme, 0 is black.
+display_copy:
+        ld hl,(0xA052)
+        ld a,h
+        sub 64
+        add a,a
+        ld (display_x),a
+        ld a,l
+        sub h
+        srl a
+        srl a
+        and 7
+        ret z
+        add a,a
+        add a,a
+        add a,a
+        ld (display_width),a
+        ld hl,(0xA054)
+        ld a,l
+        sub h
+        ret z
+        ld (display_rows),a
+        ld a,(0x940B)            ; 0 for UI,72 for room coordinates
+        ld b,a
+        ld a,h
+        sub b
+        ld (display_y),a
+        ld a,(ui_style)
+        cp 3
+        jp z,display_own
+        ld hl,0x2000
+        ld (display_source),hl
+.row:  ld a,(display_y)
+        ld d,a
+        and 31
+        or 0xC0
+        ld e,a
+        ld a,d
+        srl a
+        srl a
+        srl a
+        srl a
+        srl a
+        add a,L2_PAGE
+        nextreg 0x56,a
+        ld d,e
+        ld a,(display_x)
+        ld e,a
+        ld hl,(display_source)
+        ld a,(display_width)
+        ld b,a
+        ld a,(ui_style)
+        ld c,1                  ; the Amiga's four styles: 0 gives colour 1, 1 colour 13, 2 colour 2
+        or a
+        jr z,.dot
+        ld c,13
+        dec a
+        jr z,.dot
+        ld c,2
+.dot:   ld a,(hl)
+        inc hl
+        res 3,h
+        or a
+        jr z,.put
+        ld a,c
+.put:   ld (de),a
+        inc e
+        djnz .dot
+        call row_irq_poll
+        ld hl,(display_source)
+        ld bc,48
+        add hl,bc
+        res 3,h
+        ld (display_source),hl
+        ld hl,display_y
+        inc (hl)
+        ld hl,display_rows
+        dec (hl)
+        jp nz,.row
+        ret
+; A drawing's own colours: whole cells of eight dots, line under line, a new page at every 32nd.
+display_own:
+        ld a,(display_width)
+        ld c,a
+        neg
+        ld (.line+2),a          ; add de,256 less the width: the same x one line down
+        ld a,48
+        sub c
+        ld (.source+2),a
+        ld l,a                  ; the cells left out, 18 bytes for each eight dots
+        ld h,0
+        add hl,hl
+        ld b,h
+        ld c,l
+        srl a
+        srl a
+        ld l,a
+        ld h,0
+        add hl,bc
+        ld bc,.cells
+        add hl,bc
+        ld (.enter+1),hl
+        ld a,(display_x)
+        ld e,a
+        ld a,(display_y)
+        ld b,a
+        and 31
+        or 0xC0
+        ld d,a
+        ld a,b
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,L2_PAGE
+        nextreg 0x56,a
+        exx
+        ld c,a
+        ld a,(display_rows)
+        ld b,a
+        exx
+        ld hl,0x2000
+.row:
+.enter: jp .cells
+.cells:
+        DUP 6
+        DUP 8
+        ldi
+        EDUP
+        res 3,h
+        EDUP
+.source:
+        add hl,0x0000
+        res 3,h
+.line:  add de,0x0000
+        exx
+        dec b
+        jr z,.done
+        ld a,b
+        and 7
+        call z,row_irq_poll
+        exx
+        bit 5,d
+        jp z,.row
+        res 5,d
+        exx
+        inc c
+        ld a,c
+        nextreg 0x56,a
+        exx
+        jp .row
+.done:  exx
+        jp row_irq_poll
+display_clear:
+        ld a,L2_PAGE
+.page:  ld (display_y),a
+        nextreg 0x56,a
+        ld hl,0xE000
+        ld de,0
+.block: di                      ; 256 dots with SP in the picture: 50 us, and a pulse in them is polled for below
+        ld (display_source),sp
+        ld sp,hl
+        DUP 128
+        push de
+        EDUP
+        ld sp,(display_source)
+        ei
+        call row_irq_poll
+        dec h
+        ld a,h
+        cp 0xC0
+        jp nz,.block
+        ld a,(display_y)
+        inc a
+        cp L2_PAGE+6
+        jp nz,.page
+        nextreg 0x15,0          ; the picture in front again (see wipe_begin)
+        ret
+; The wipe eats the game's own bitmap. With the ULA in front, its paper black and its ink see-through, exactly the
+; dots the game still has show their colours; the clear at the end of the wipe puts the picture in front again.
+wipe_begin:
+        nextreg 0x15,8          ; sprites, ULA, Layer 2
+        ret
+; Colours 0-15 of scheme A. The table is private data: the engine puts it at PALETTES, 32 bytes a scheme, each
+; colour as its two NextREG 44 bytes.
+PALETTES EQU 0x0400
+set_scheme:
+        ld a,(0x3EED)
+        ld l,a
+        ld h,0
+        DUP 5
+        add hl,hl
+        EDUP
+        ld de,PALETTES
+        add hl,de
+        nextreg 0x43,0x10
+        nextreg 0x40,0
+        ld b,32
+.word:  ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .word
+        ret
+; All columns address the original B800-B8FF ring. Its expanded counterpart
+; is the 2048-byte private buffer at2000, so wrap at2800, not an MMU boundary.
+clear_column_one:
+        ld a,1
+        jr clear_column_start
+clear_column_two:
+        ld a,2
+clear_column_start:
+        ld (col_width),a
+        ld hl,(0x3EE0)          ; original alternate DE
+        call column_dest
+        ld a,(0x3EED)
+        jp column_clear
+stored_column_one:
+        ld a,1
+        jr stored_column_start
+stored_column_two:
+        ld a,2
+stored_column_start:
+        ld (col_width),a
+        ld a,2                  ; a wall's drawing is two bytes wide, whatever is seen of it
+        ld (col_step),a
+        ld hl,(0x3EE4)
+        ld (col_source),hl
+        ld hl,(0x3EE6)
+        call column_dest
+        ld a,(0x3EED)
+        jp column_copy
+tiled_column_one:
+        ld a,1
+        jr tiled_column
+tiled_column_two:
+        ld a,0
+tiled_column:                   ; a floor's pattern: 16 rows of two bytes, 256 dots, so the offset wraps by itself
+        ld (.width+1),a
+        ld b,a
+        add a,a
+        add a,a
+        add a,a
+        add a,32
+        ld (.skip+2),a
+        ld hl,(0x3EE6)
+        call column_dest
+        ex de,hl
+        ld hl,(0x3EE8)
+        push de
+        call shadow_read
+        pop de
+        ld (.base+1),hl
+        ld a,(read_page)
+        inc a
+        nextreg 0x57,a
+        exx
+        ld a,(0x3EE3)           ; original alternate B: the rows
+        ld b,a
+        ld a,(0x3EED)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        exx
+.row:
+.base:  ld hl,0
+        add hl,a
+        DUP 8
+        ldi
+        EDUP
+        res 3,d
+.width: ld a,0
+        or a
+        jr nz,.skip
+        DUP 8
+        ldi
+        EDUP
+        res 3,d
+.skip:  add de,0x0000
+        res 3,d
+        exx
+        ld a,c
+        add a,16
+        ld c,a
+        dec b
+        exx
+        jp nz,.row
+        jp row_irq_poll
+ui_pixels:
+        ld a,(0x3EE8)
+        ld (col_width),a
+        ld (col_step),a
+        ld hl,(0x3EE6)
+        ld (col_source),hl
+        ; DrawSprite's own style number (A when it was called) lies under two saved pairs: 1 grey, 2 the scheme's
+        ; second colour, 3 the drawing's own colours. The game asks for 1 for what is not owned or not played.
+        ld hl,(saved_sp)
+        ld de,5
+        add hl,de
+        ld a,(hl)
+        ld (ui_style),a
+        ld hl,(col_source)
+        ld a,(0x3EE5)           ; one byte wide and eight rows: a letter
+        cp 8
+        jr nz,.source
+        ld a,(col_width)
+        dec a
+        jr z,.text
+.source:
+        ld a,h                  ; the buffer for letters of double height
+        cp 0xB6
+        jr nz,.static
+        ld a,l
+        sub 0x6D
+        cp 16
+        jr nc,.static
+.text:  ; Letters have one colour: made from the bits, so the buffer needs no colours of its own.
+        ld de,0x2000
+        ld a,(0x3EE5)
+        ld b,a
+.letter:
+        ld c,(hl)
+        inc hl
+        push bc
+        ld b,8
+.dot:   rl c
+        sbc a,a
+        and 15
+        ld (de),a
+        inc e
+        djnz .dot
+        ld a,e
+        add a,40
+        ld e,a
+        jr nc,.same
+        inc d
+.same:  pop bc
+        djnz .letter
+        ret
+.static:                        ; black where the drawing is see-through
+        ld hl,0x2000
+        ld (col_dest),hl
+        ld a,(0x3EE5)           ; original H is the UI height
+        push af
+        call column_clear
+        pop af
+column_copy:                    ; A rows of col_width bytes, col_step apart, from col_source to the ring
+        ld (col_rows),a
+        ld a,(col_step)
+        ld hl,col_width
+        sub (hl)
+        add a,a
+        add a,a
+        add a,a
+        ld (.source+2),a
+        call column_cells
+        ld (.dest+2),a
+        ld bc,.cells
+        add hl,bc
+        ld (.enter+1),hl
+        ld hl,(col_source)
+        call shadow_read
+        ld a,(read_page)        ; the page after it as well: a drawing may lie across the two
+        inc a
+        nextreg 0x57,a
+        ld de,(col_dest)
+        exx
+        ld a,(col_rows)
+        ld b,a
+        exx
+.row:   ld a,SEE
+.enter: jp .cells
+.cells:
+        DUP 6
+        DUP 8
+        ldix
+        EDUP
+        res 3,d
+        EDUP
+.source:
+        add hl,0x0000
+.dest:  add de,0x0000
+        res 3,d
+        exx
+        dec b
+        ld a,b
+        exx
+        jp z,row_irq_poll
+        and 7
+        call z,row_irq_poll
+        jp .row
+column_clear:                   ; A rows of col_width bytes black, from col_dest on
+        ld (col_rows),a
+        call column_cells
+        ld (.dest+2),a
+        ld bc,.cells
+        add hl,bc
+        ld (.enter+1),hl
+        ld a,(col_rows)
+        ld b,a
+        ld hl,(col_dest)
+.row:   xor a
+.enter: jp .cells
+.cells:
+        DUP 6
+        DUP 8
+        ld (hl),a
+        inc hl
+        EDUP
+        res 3,h
+        EDUP
+.dest:  add hl,0x0000
+        res 3,h
+        dec b
+        jp z,row_irq_poll
+        ld a,b
+        and 7
+        call z,row_irq_poll
+        jp .row
+column_cells:                   ; HL = the code of the cells that a row of col_width leaves out of six, A = their dots
+        ld a,(col_width)
+        ld l,a
+        ld a,6
+        sub l
+        ld d,a
+        ld e,18
+        mul d,e
+        ex de,hl
+        add a,a
+        add a,a
+        add a,a
+        ret
+column_dest:
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        set 5,h
+        ld (col_dest),hl
+        ret
+display_end:
+        ASSERT display_end <= 0x1000
+        SAVEBIN "hoh_display.bin",render_begin,display_end-render_begin
+
+; Masked plot, a byte for each dot. A drawing's see-through dots hold the colour SEE, which no drawing uses, so one
+; plane does the work of the game's image and mask: LDIX copies every dot but these. The drawing lies in MMU6 and 7
+; together, so it cannot end inside a row; the destination wraps like the game's B800-B8FF.
+SEE EQU 14
         ORG 0x2A00
 masked_pixels:
         ld a,(plot_h)
@@ -125,79 +577,60 @@ masked_pixels:
         ld a,(plot_w)
         or a
         ret z
-        ld a,(mask_page)
-        nextreg 0x56,a
+        ld c,a
         ld a,(bitmap_page)
+        nextreg 0x56,a
+        inc a
         nextreg 0x57,a
-        ld hl,(mask_ptr)
-        ld de,(bitmap_ptr)
-        ld bc,(plot_dst)
-.row:   ld a,(plot_w)
-        ld (plot_left),a
-.byte:
-        REPT 8
-        ld a,(bc)
-        and (hl)
-        ex de,hl
-        or (hl)
-        ex de,hl
-        ld (bc),a
-        inc bc
-        inc hl
-        inc de
-        ENDR
-        res 3,b
-        call source_wrap
-        ld a,(plot_left)
-        dec a
-        ld (plot_left),a
-        jr nz,.byte
-        ld a,(plot_w)
-        neg
-        add a,6
+        ld a,(plot_skip)
+        ld (.source_skip+2),a
+        ld a,6
+        sub c
+        add a,a
+        add a,a
+        add a,a
+        ld (.dest_skip+2),a
+        ld a,5                  ; cells of a row of five that this width leaves out, 18 bytes each
+        sub c
+        add a,a
+        ld c,a
         add a,a
         add a,a
         add a,a
         add a,c
         ld c,a
-        jr nc,.dest
-        inc b
-.dest:  res 3,b
-        push bc
-        ld a,(plot_skip)
-        ld c,a
         ld b,0
+        ld hl,.cells
         add hl,bc
-        ex de,hl
-        add hl,bc
-        ex de,hl
-        pop bc
-        call source_wrap
-        call row_irq_poll
+        ld (.enter+1),hl
+        exx
         ld a,(plot_h)
-        dec a
-        ld (plot_h),a
-        jp nz,.row
-        ret
-source_wrap:
-        bit 5,h
-        jr z,.bitmap
-        res 5,h
-        ld a,(mask_page)
-        inc a
-        ld (mask_page),a
-        nextreg 0x56,a
-.bitmap:
-        bit 7,d
-        ret nz
-        set 7,d
-        set 6,d
-        set 5,d
-        ld a,(bitmap_page)
-        inc a
-        ld (bitmap_page),a
-        nextreg 0x57,a
-        ret
+        ld b,a
+        exx
+        ld hl,(bitmap_ptr)
+        ld de,(plot_dst)
+.row:   ld a,SEE
+.enter: jp .cells
+.cells:
+        DUP 5
+        DUP 8
+        ldix
+        EDUP
+        res 3,d
+        EDUP
+.source_skip:
+        add hl,0x0000
+.dest_skip:
+        add de,0x0000
+        res 3,d
+        exx
+        dec b
+        ld a,b
+        exx
+        ret z
+        and 3
+        call z,row_irq_poll
+        jp .row
 row_irq_poll:
         push af
         push bc
@@ -214,11 +647,8 @@ row_irq_poll:
 plot_w: db 0
 plot_h: db 0
 plot_skip: db 0
-plot_left: db 0
 plot_dst: dw 0
-mask_ptr: dw 0
 bitmap_ptr: dw 0
-mask_page: db 0
 bitmap_page: db 0
 masked_end:
         SAVEBIN "hoh_masked.bin",masked_pixels,masked_end-masked_pixels
@@ -349,7 +779,6 @@ h_plot:
 .pages_ready:
         exx
         ld (game_src),de
-        ld (game_mask),hl
         ld a,c
         exx
         ld l,a
@@ -359,18 +788,11 @@ h_plot:
         add hl,hl
         set 5,h
         ld (plot_dst),hl
-        ld hl,(game_mask)
-        call address_pixel
-        ld (mask_page),a
-        set 7,h
-        set 6,h
-        ld (mask_ptr),hl
         ld hl,(game_src)
         call address_pixel
         ld (bitmap_page),a
         set 7,h
         set 6,h
-        set 5,h
         ld (bitmap_ptr),hl
         di
         nextreg 0x50,26
@@ -381,7 +803,10 @@ h_plot:
         call pending_irq
         ei
 .masked:
+        call hlib_nest_open
         call masked_pixels
+        ld c,COST_PLOT
+        call cost_close
         di
         ld a,(saved_56)
         nextreg 0x56,a
@@ -512,7 +937,6 @@ saved_56 EQU 0x3706
 saved_57 EQU 0x3707
 plot_target EQU 0x3708
 game_src EQU 0x370A
-game_mask EQU 0x370C
         SAVEBIN "hoh_plot.bin",h_plot,plot_hook_end-h_plot
 
 ; Private IM1 forwarding. The original
@@ -855,7 +1279,7 @@ generic_enter:
         call pending_irq
         ei
 .run:
-        call mutation_dispatch
+        call paced_dispatch
         di
         ld a,(saved_56)
         nextreg 0x56,a
@@ -975,7 +1399,7 @@ mutation_table:
         dw clear_column_one,clear_column_two,stored_column_one,stored_column_two
         dw tiled_column_two,tiled_column_one,ui_pixels,render_begin
         dw display_copy
-        dw pace_player
+        dw mutation_noop,set_scheme,wipe_begin
 mutation_noop:
         ret
 
@@ -1138,11 +1562,21 @@ h_player:
         push hl
         pop iy
         jp 0xA59D
+; The game's own colour scheme number (A) at its one routine that sets attributes: 0-7 rooms, 8 all black while a
+; room is drawn, 9 and 10 pages.
+h_scheme:
+        COLUMN_ENTER 22
+        ld c,a
+        add a,a
+        add a,c
+        jp 0x7407
+; The head of each of the four passes of the screen wipe. The wipe's own way back is a jump to this very address.
+h_wipe:
+        COLUMN_ENTER 23
+        ld hl,0x4000
+        jp 0x950C
 
-; IRQs tick twice per frame (entry and exit), avoiding an unseen whole-line
-; counter wrap. The library excludes ISR time; pace_player deducts that same
-; time from its real-time floor. Both private and normal bridges preserve all
-; interrupted registers and restore the prior low mapping around these calls.
+; Interrupt time is left out of every reading: it lengthened the original's code as well.
 pace_irq_hold:
         push af
         xor a
@@ -1165,11 +1599,9 @@ pace_irq_common:
         pop af
         or a
         jr z,.hold
-        call hlib_pace_resume
-        call hlib_pace_tick
+        call irq_resume
         jr .done
-.hold: call hlib_pace_tick
-        call hlib_pace_hold
+.hold: call hlib_pace_hold
 .done: ld a,(0x5D09)
         nextreg 0x50,a
         pop hl
@@ -1259,11 +1691,71 @@ loop_stubs_end:
         ASSERT loop_stubs_end <= 0x3000
         SAVEBIN "hoh_loops.bin",loop_stubs,loop_stubs_end-loop_stubs
 
-; Companion shifts operate on complete colour indices, including mask planes.
-; A shifted monochrome byte becomes eight pixels; padding is0 for bitmap and
-; 255 for mask, preserving the supplied AND/OR mask arithmetic.
+; Companion shifts operate on complete colour indices. A shifted monochrome byte becomes eight pixels; the padding is
+; see-through. The game shifts its mask as well: our one plane has that already.
         ORG 0x1000
 shift_pixels:
+        ; Rows of the source, 3 or 4 bytes wide. If it does not cross into the next 8K page it is one run of LDIs: the
+        ; padding behind a row and before the next is always one byte's eight dots.
+        ld a,(0xA057)
+        or a
+        ret z
+        ld e,a
+        ld a,(0xADA4)
+        cp 5
+        jp nc,.any
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        mul d,e                 ; dots in the drawing, at most 1,024
+        ld hl,(0x3EE4)
+        push de
+        call shadow_read
+        pop bc
+        push hl
+        add hl,bc
+        ld a,h
+        pop hl
+        cp 0xE0
+        jp nc,.any
+        ld a,(0xADA4)           ; 32 dots and jump over what a narrower one leaves out
+        neg
+        add a,4
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (.enter+1),a
+        push hl
+        ld hl,0xBF20
+        call shadow_write
+        ex de,hl
+        pop hl
+        ld a,(0x3EED)
+        add a,a
+        jr z,.fast
+        push bc
+        ld b,a
+        ld a,SEE
+.head:  ld (de),a
+        inc de
+        djnz .head
+        pop bc
+.fast:
+.enter: jr .cells
+.cells:
+        DUP 32
+        ldi
+        EDUP
+        ld a,SEE                ; P/V still says whether dots are left
+        DUP 8
+        ld (de),a
+        inc de
+        EDUP
+        jp pe,.fast
+        jp row_irq_poll
+.any:   ; the general way, dot for dot over a page's end
         ld a,(0x3EED)
         add a,a
         ld (shift_amount),a
@@ -1276,16 +1768,11 @@ shift_pixels:
         ld (shift_height),a
         or a
         ret z
-        xor a
-        ld (shift_pad),a
         ld hl,0xBF20
         call shadow_write
         ex de,hl
         ld hl,(0x3EE4)
         call shadow_read
-.half:
-        ld a,(shift_height)
-        ld (shift_remaining),a
 .row:
         ld a,(shift_amount)
         call pad_pixels
@@ -1294,25 +1781,15 @@ shift_pixels:
         neg
         add a,8
         call pad_pixels
-        ld a,(shift_remaining)
+        ; Hardware interrupts stay enabled within a row. Poll every four
+        ; rows to bound an already-latched pulse.
+        ld a,(shift_height)
         dec a
-        ld (shift_remaining),a
-        jr z,.half_done
+        ld (shift_height),a
+        jp z,row_irq_poll
         and 3
         call z,row_irq_poll
         jr .row
-.half_done:
-        ; Hardware interrupts stay enabled within a row. Poll every four
-        ; rows and at each half end to bound an already-latched pulse.
-        call row_irq_poll
-        ld a,(shift_pad)
-        or a
-        ret nz
-        dec a
-        ld (shift_pad),a
-        ld hl,(0x3EE6)
-        call shadow_read
-        jr .half
 
 pad_pixels:
         or a
@@ -1325,14 +1802,14 @@ pad_pixels:
         add a,b
         jr c,.slow
 .fast:
-        ld a,(shift_pad)
+        ld a,SEE
 .next:
         ld (de),a
         inc de
         djnz .next
         jp write_wrap
 .slow:
-        ld a,(shift_pad)
+        ld a,SEE
         ld (de),a
         inc de
         call write_wrap
@@ -1445,41 +1922,59 @@ write_wrap:
 
 mirror_three:
         ld a,3
-        ld hl,(0x3EE6)
-        jr mirror_pixels
+        jr mirror_masked
 mirror_four:
         ld a,4
+mirror_masked:                  ; the game turns image and mask in one call: ours is the first half of the rows
         ld hl,(0x3EE6)
+        ld b,a
+        ld a,(0x3EE9)
+        srl a
         jr mirror_pixels
 mirror_two:
-        ld a,2
+        ld b,2
         ld hl,(0x3EE4)
-mirror_pixels:
-        ld (mirror_width),a
-        ld (mirror_address),hl
         ld a,(0x3EE9)
-        ld (mirror_remaining),a
-.row:
-        ld hl,(mirror_address)
+mirror_pixels:                  ; A rows of B bytes at HL, both ends of a row exchanged towards its middle
+        or a
+        ret z
+        ld (mirror_rows),a
+        push bc
         call shadow_read
-        ld (mirror_left),hl
-        ld hl,(mirror_address)
-        ld a,(mirror_width)
-        dec a
+        ld a,(read_page)        ; the page after it as well, so no row ends inside
+        inc a
+        nextreg 0x57,a
+        pop bc
+        ld a,b
+        add a,a
+        add a,a
+        ld (.left+2),a          ; add hl,4 dots a byte
         ld c,a
-        ld b,0
-        add hl,bc
-        call shadow_write
-        ld a,l
-        or 7
-        ld l,a
-        ex de,hl
-        ld hl,(mirror_left)
-        ld a,(mirror_width)
         add a,a
-        add a,a
+        ld e,a
+        add a,c
+        ld (.right+2),a         ; add de,12 dots a byte
+        ld a,4                  ; four pairs a byte, seven bytes of code a pair
+        sub b
+        ld d,a
+        ld a,e
+        ld e,28
+        mul d,e
+        push hl
+        ld hl,.pairs
+        add hl,de
+        ld (.enter+1),hl
+        pop hl
+        ld d,h
+        ld e,l
+        dec a
+        add de,a
+        ld a,(mirror_rows)
         ld b,a
-.pair:
+.row:
+.enter: jp .pairs
+.pairs:
+        DUP 16
         ld c,(hl)
         ld a,(de)
         ld (hl),a
@@ -1487,21 +1982,15 @@ mirror_pixels:
         ld (de),a
         inc hl
         dec de
-        call read_wrap
-        call write_unwrap
-        djnz .pair
-        call row_irq_poll
-        ld hl,(mirror_address)
-        ld a,(mirror_width)
-        ld c,a
-        ld b,0
-        add hl,bc
-        ld (mirror_address),hl
-        ld a,(mirror_remaining)
-        dec a
-        ld (mirror_remaining),a
-        jr nz,.row
-        ret
+        EDUP
+.left:  add hl,0x0000
+.right: add de,0x0000
+        dec b
+        jp z,row_irq_poll
+        ld a,b
+        and 7
+        call z,row_irq_poll
+        jp .row
 write_unwrap:
         bit 5,d
         ret nz
@@ -1513,8 +2002,15 @@ write_unwrap:
         ret
 
 ; The original animation XOR covers six rows of two bytes at stride three.
+; Head's eyebrows: the game flips the same bits in the image and then in the mask 0x48 further on. All these dots
+; stay opaque, so the call for the mask changes nothing here.
 xor_pixels:
         ld hl,(0x3EE4)
+        ld de,0xD168
+        and a
+        sbc hl,de
+        ret nc
+        add hl,de
         call shadow_write
         ex de,hl
         ld hl,(0x3EE6)
@@ -1542,8 +2038,18 @@ xor_pixels:
         jr nz,.row
         ret
 
-clear_pixels:
-        push ix
+clear_pixels:                   ; the whole screen: its colours are the picture's, and nothing is drawn from it
+        ld hl,(0x3EE4)
+        ld de,0x4000
+        and a
+        sbc hl,de
+        jr nz,.other
+        ld hl,(0x3EE8)
+        ld de,0x1800
+        and a
+        sbc hl,de
+        jp z,display_clear
+.other: push ix
         ld ix,(0x3EE8)
         ld hl,(0x3EE4)
         call shadow_write
@@ -1562,17 +2068,7 @@ clear_pixels:
         or ixl
         jr nz,.byte
         pop ix
-        ld hl,(0x3EE4)
-        ld de,0x4000
-        and a
-        sbc hl,de
-        ret nz
-        ld hl,(0x3EE8)
-        ld de,0x1800
-        and a
-        sbc hl,de
-        ret nz
-        jp display_clear
+        ret
 
 copy_setup:
         ld hl,(0x3EE6)
@@ -1668,31 +2164,18 @@ crop_door:
         ld (mut_mask),a
         ld hl,(0x3EE6)
         call shadow_read
-        push hl
-        ld hl,(0x3EE4)
-        call shadow_write
-        ex de,hl
-        pop hl
 .row:   ld a,(mut_mask)
         ld c,a
         ld b,8
 .pixel: rlc c
         jr c,.keep
-        ld (hl),0
-        ld a,255
-        ld (de),a
+        ld (hl),SEE
 .keep:  inc hl
-        inc de
         call read_wrap
-        call write_wrap
         djnz .pixel
         ld bc,16
         add hl,bc
-        ex de,hl
-        add hl,bc
-        ex de,hl
         call read_wrap
-        call write_wrap
         call row_irq_poll
         ld a,(mut_mask)
         add a,a
@@ -1704,288 +2187,26 @@ crop_door:
         jr nz,.row
         ret
 
-; All columns address the original B800-B8FF ring. Its expanded counterpart
-; is the 2048-byte private buffer at2000, so wrap at2800, not an MMU boundary.
-clear_column_one:
-        ld a,1
-        jr clear_column_start
-clear_column_two:
-        ld a,2
-clear_column_start:
-        ld (col_width),a
-        xor a
-        ld (col_mode),a
-        ld hl,(0x3EE0)          ; original alternate DE
-        call column_dest
-        ld a,(0x3EED)
-        jp column_run
-stored_column_one:
-        ld a,1
-        jr stored_column_start
-stored_column_two:
-        ld a,2
-stored_column_start:
-        ld (col_width),a
-        ld a,1
-        ld (col_mode),a
-        ld hl,(0x3EE4)
-        ld (col_source),hl
-        ld hl,(0x3EE6)
-        call column_dest
-        ld a,(0x3EED)
-        jr column_run
-tiled_column_one:
-        ld a,1
-        jr tiled_column_start
-tiled_column_two:
-        ld a,2
-tiled_column_start:
-        ld (col_width),a
-        ld a,2
-        ld (col_mode),a
-        ld hl,(0x3EE8)
-        ld (col_base),hl
-        ld a,(0x3EED)
-        ld (col_offset),a
-        ld hl,(0x3EE6)
-        call column_dest
-        ld a,(0x3EE3)           ; original alternate B
-        jr column_run
-ui_pixels:
-        ld a,(0x3EE8)
-        ld (col_width),a
-        ld a,3
-        ld (col_mode),a
-        ld hl,(0x3EE6)
-        ld (col_source),hl
-        xor a
-        ld (render_text),a
-        ld a,(0x3EE5)           ; UI's one-byte, eight-row tiles are text
-        cp 8
-        jr nz,.source
-        ld a,(col_width)
-        cp 1
-        jr z,.text
-.source:
-        ld a,h
-        cp 0xB6
-        jr nz,.static
-        ld a,l
-        sub 0x6D
-        cp 16
-        jr nc,.static
-.text:
-        ld a,1
-        ld (render_text),a
-.static:
-        ld hl,0x2000
-        ld (col_dest),hl
-        ld a,(0x3EE5)           ; original H is the UI height
-column_run:
-        ld (col_rows),a
-.row:  ld a,(col_mode)
-        or a
-        jr z,.clear
-        cp 2
-        jr nz,.stored
-        ld hl,(col_base)
-        ld a,(col_offset)
-        ld c,a
-        ld b,0
-        add hl,bc
-        jr .source
-.stored:
-        ld hl,(col_source)
-.source:
-        call shadow_read
-        ld de,(col_dest)
-        ld a,(col_width)
-        ld (col_left),a
-.byte: ld bc,8
-        DUP 8
-        ldi
-        EDUP
-        res 3,d
-        call read_wrap
-        ld a,(col_left)
-        dec a
-        ld (col_left),a
-        jr nz,.byte
-        jr .next
-.clear:
-        ld hl,(col_dest)
-        ld a,(col_width)
-        add a,a
-        add a,a
-        add a,a
-        ld b,a
-        xor a
-.zero: ld (hl),a
-        inc hl
-        res 3,h
-        djnz .zero
-.next: call row_irq_poll
-        ld hl,(col_dest)
-        ld bc,48
-        add hl,bc
-        res 3,h
-        ld (col_dest),hl
-        ld a,(col_mode)
-        cp 2
-        jr z,.tile
-        cp 3
-        ld a,2
-        jr nz,.step
-        ld a,(col_width)
-.step: ld c,a
-        ld b,0
-        ld hl,(col_source)
-        add hl,bc
-        ld (col_source),hl
-        jr .count
-.tile: ld a,(col_offset)
-        add a,2
-        and 31
-        ld (col_offset),a
-.count:
-        ld a,(col_rows)
-        dec a
-        ld (col_rows),a
-        jp nz,.row
-        ret
-column_dest:
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        set 5,h
-        ld (col_dest),hl
-        ret
-render_begin:
-        xor a
-        ld (render_text),a
-        ret
-; Index71 and63 are identical yellow in the supplied palette. Index71 is
-; reserved for transparent original text; painted71 is remapped to63 only
-; during presentation, after all source mask arithmetic is complete.
-display_copy:
-        ld hl,(0xA052)
-        ld a,h
-        sub 64
-        add a,a
-        ld (display_x),a
-        ld a,l
-        sub h
-        srl a
-        srl a
-        and 7
-        ret z
-        add a,a
-        add a,a
-        add a,a
-        ld (display_width),a
-        ld hl,(0xA054)
-        ld a,l
-        sub h
-        ret z
-        ld (display_rows),a
-        ld a,(0x940B)            ; 0 for UI,72 for room coordinates
-        ld b,a
-        ld a,h
-        sub b
-        ld (display_y),a
-        ld hl,0x2000
-        ld (display_source),hl
-.row:  ld a,(display_y)
-        ld d,a
-        and 31
-        or 0xC0
-        ld e,a
-        ld a,d
-        srl a
-        srl a
-        srl a
-        srl a
-        srl a
-        add a,L2_PAGE
-        nextreg 0x56,a
-        ld d,e
-        ld a,(display_x)
-        ld e,a
-        ld hl,(display_source)
-        ld a,(display_width)
-        ld b,a
-        ld a,(render_text)
-        or a
-        jr nz,.text
-.pixel:
-        ld a,(hl)
-        inc hl
-        res 3,h
-        cp 71
-        jr nz,.put
-        ld a,63
-.put:  ld (de),a
-        inc e
-        djnz .pixel
-        jr .next
-.text: ld a,71
-.fill: ld (de),a
-        inc e
-        djnz .fill
-.next: call row_irq_poll
-        ld hl,(display_source)
-        ld bc,48
-        add hl,bc
-        res 3,h
-        ld (display_source),hl
-        ld hl,display_y
-        inc (hl)
-        ld hl,display_rows
-        dec (hl)
-        jp nz,.row
-        ret
-display_clear:
-        ld a,L2_PAGE
-.page: ld (display_y),a
-        nextreg 0x56,a
-        ld hl,0xC000
-        ld de,0xC001
-        ld bc,8191
-        ld (hl),71
-        ldir
-        call row_irq_poll
-        ld a,(display_y)
-        inc a
-        cp L2_PAGE+6
-        jr nz,.page
-        ret
 mutation_end:
-        ASSERT mutation_end < 0x1E00
+        ASSERT mutation_end <= 0x1600
 shift_amount EQU 0x1F00
 shift_width EQU 0x1F01
 shift_height EQU 0x1F02
-shift_remaining EQU 0x1F03
-shift_pad EQU 0x1F04
 read_page EQU 0x1F05
 write_page EQU 0x1F06
-mirror_width EQU 0x1F07
-mirror_address EQU 0x1F08
-mirror_left EQU 0x1F0A
-mirror_remaining EQU 0x1F0C
+mirror_rows EQU 0x1F07
 mut_rows EQU 0x1F16
 mut_mask EQU 0x1F1A
 col_width EQU 0x1F20
-col_mode EQU 0x1F21
+col_step EQU 0x1F21
 col_rows EQU 0x1F22
 col_source EQU 0x1F23
 col_dest EQU 0x1F25
-col_base EQU 0x1F27
-col_offset EQU 0x1F29
-col_left EQU 0x1F2A
-render_text EQU 0x3738
+ui_style EQU 0x3738
 render_active EQU 0x3736
 render_speed EQU 0x3737
+shift_target EQU 0x373A
+irq_owed EQU 0x373C
 display_x EQU 0x1F30
 display_y EQU 0x1F31
 display_width EQU 0x1F32
@@ -1993,43 +2214,135 @@ display_rows EQU 0x1F33
 display_source EQU 0x1F34
         SAVEBIN "hoh_mutation.bin",shift_pixels,mutation_end-shift_pixels
 
-; Keep the game's four-IRQ limiter. This shared-library floor protects the
-; measured quiet pace without adding a second four-frame wait:1220 lines is
-; 79.48ms at128K timing, below the original81.04ms update but within2% of it.
-; Busy rendering may take longer; it never earns debt against the next update.
+; The game's pace. It waits for four interrupts an update, and a busy room needs longer than that. The hooks cost
+; time; two parts of the game's own code run at 28 MHz in turn: the shift of a drawing and the composing of a
+; rectangle. The hooks' time is a debt, and each of the two parts waits at its end until its original time less the
+; debt is over, so an update lasts as long as the original's however busy the room is. Interrupt time counts nowhere.
 HLIB_V_PACE EQU 0x3740
 HLIB_PACE_NL EQU 311
-pace_start_held EQU 0x375A
+CARRY EQU 2*HLIB_PACE_NL*16             ; two frames: what a composing leaves over at most, as a quiet room never repays it
+RENDER_K EQU 104                        ; a composing's original time for its time at 28 MHz, in sixteenths
+; What a hook takes outside its own two readings of the line, in 1/16 lines (measured hook by hook):
+COST_OUT EQU 53                         ; at the caller's clock
+COST_IN EQU 200                         ; inside a composing, times K as the composing's own time is
+COST_PLOT EQU 230                       ; the plot's
+COST_NONE EQU 113                       ; the end of a shift, which reads nothing
+COST_RENDER EQU 158                     ; the composing's own two hooks
+; What an interrupt takes longer than the game's own handler, less what a reading counts already:
+IRQ_OUT EQU 59                          ; in the game's code at its clock
+IRQ_IN EQU 109                          ; in a composing, its uncounted ends times K
+IRQ_READ EQU 23                         ; in a hook or a shift
         ORG 0x1600
 pace_library:
         INCLUDE "lib/hlib_pace.asm"
-pace_player:
-        ld a,(HLIB_V_PACE+10)
+paced_dispatch:
+        ld a,(mutation_kind)
+        cp 4
+        ret z
+        cp 21
+        ret z
+        cp 5
+        jr z,.shift_end
+        call hlib_nest_open
+        call mutation_dispatch
+        ld c,COST_IN
+        call cost_close
+        ld a,(mutation_kind)
+        cp 19
+        jp z,hlib_pace_open
+        cp 20
+        jr z,.render_end
         or a
-        jr z,.open
-        ld hl,0
-        ld (HLIB_V_PACE+4),hl
-        ld hl,(HLIB_V_PACE+14)
-        ld de,(pace_start_held)
-        and a
+        ret nz
+        ld a,(render_active)    ; a shift inside a composing is part of it
+        or a
+        ret nz
+        ; Exact: 442 T a row and 360 for three bytes, 532 and 419 for four; two dots' shift 366 and 438, 446 and 435.
+        ld hl,.times
+        ld a,(0xADA4)
+        cp 4
+        jr nz,.three
+        inc hl
+        inc hl
+.three: ld a,(0x3EED)
+        cp 2
+        jr nz,.odd
+        inc hl
+.odd:   ld d,(hl)               ; 1/64 lines a row
+        ld a,(0xA057)
+        ld e,a
+        mul d,e
+        ld hl,28*4
+        add hl,de
+        srl h
+        rr l
+        srl h
+        rr l
+        ld (shift_target),hl
+        jp hlib_pace_open
+.shift_end:
+        ld a,(render_active)
+        or a
+        jr nz,.part
+        ld hl,(shift_target)
+        ld a,(shift_speed)
+        jp hlib_pace_wait
+.part:  ld hl,COST_NONE
+        jp hlib_debt_add
+.times: db 124,103,149,125
+.render_end:
+        ld a,(render_active)
+        or a
+        ret z
+        ld hl,COST_RENDER
+        call hlib_debt_add
+        ld a,(render_speed)
+        ld c,a
+        ld a,RENDER_K
+        call hlib_pace_waitk
+        ld hl,(HLIB_V_PACE+4)
+        ld de,CARRY
+        or a
         sbc hl,de
-        ex de,hl
-        ld hl,1220
-        and a
-        sbc hl,de
-        jr nc,.target
-        ld hl,0
-.target:
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        xor a                   ; frame cap is real-time at every caller clock
-        call hlib_pace_wait
-.open: call hlib_pace_open
-        ld hl,(HLIB_V_PACE+14)
-        ld (pace_start_held),hl
+        ret c
+        ld (HLIB_V_PACE+4),de
         ret
+irq_resume:
+        call hlib_pace_resume
+        ld a,(hook_active)
+        or a
+        jr nz,.hook
+        ld hl,IRQ_IN
+        ld a,(render_active)
+        or a
+        jr nz,.add
+        ld l,IRQ_READ
+        ld a,(shift_active)
+        or a
+        jr nz,.add
+        ld l,IRQ_OUT
+.add:   jp hlib_debt_add        ; the game's own code was interrupted: nobody else has the debt in hand
+.hook:  ld hl,irq_owed          ; a hook was: it adds this at its end
+        ld a,(hl)
+        add a,IRQ_READ
+        ret c
+        ld (hl),a
+        ret
+cost_close:                     ; C = the unmeasured part inside a composing
+        push bc
+        ld hl,irq_owed
+        ld a,(hl)
+        ld (hl),0
+        ld l,a
+        ld h,0
+        call hlib_debt_add
+        pop bc
+        ld a,(render_active)
+        or a
+        ld a,COST_OUT
+        jp z,hlib_nest_close
+        ld a,c
+        jp hlib_nest_close
 pace_library_end:
         ASSERT pace_library_end < 0x1E00
         SAVEBIN "hoh_pace.bin",pace_library,pace_library_end-pace_library

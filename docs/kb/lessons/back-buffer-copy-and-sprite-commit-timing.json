@@ -38,6 +38,12 @@
    "text": "Attributes 62 lines after the copy: a doubled figure in 85 of 770 frames. Measure it: log the copy's start and end and the attribute writes in lines; a row is faulty when the beam passes it between its new pixels and the sprites' change. That named all 85.",
    "quote": "the sprites changed 62 lines apart from it",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/shadow_warriors.md",
+   "text": "A copy that runs 8 lines ahead of the beam, the sprites sent behind its sixth row: up to 60 lines, and the last rows showed a frame late (7 of 10 scrolls). The rows behind it now run at 28 MHz, each waiting for the rest of its own time: 32 lines ahead, the copy's end where it was.",
+   "quote": "the rows behind row 5 catch up",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

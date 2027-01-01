@@ -1,0 +1,299 @@
+{
+ "name": "fat_worm",
+ "game": "Fat Worm Blows a Sparky (48K)",
+ "doc": "fat_worm.md",
+ "engine": "fat_worm",
+ "reference": "fat_worm",
+ "inputs": {
+  "snapshot": {
+   "name": "fat_worm.z80",
+   "md5": "c9c7bc6dcb748f945cfdd19c9787dc7b",
+   "path": "fat_worm/fat_worm.z80",
+   "note": "the state after the tape as its loader leaves it: tap2sna.py on the TOSEC .tzx (MD5 3e94bc0ebd159b3e1696ba24f9f3210d), then python -m nexclash.fat_worm --start"
+  },
+  "recordings": [
+   {
+    "name": "fat_worm.rzx",
+    "md5": "61323c69a9a6f1cc286fdd51dc372d69",
+    "path": "fat_worm/fat_worm.rzx",
+    "role": "verify: one whole game, from the opening notice to the win (257,912 frames, 32,057 passes)"
+   }
+  ]
+ },
+ "modules": [
+  "fat_worm"
+ ],
+ "own_modules": [
+  "fat_worm"
+ ],
+ "data": [
+  "asm/fat_worm_hooks.asm",
+  "docs/profiles/fat_worm.json",
+  "docs/sites/fat_worm.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fat_worm.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 90,
+  "note": "auto: the original and the build side by side over the whole recorded game with the player's own controls, five ways (every line off; Enhanced speed; Enhanced scrolling; Harder: faster game; the last two together): all memory, the speaker's values, the registers at every pass (with a line on SP alone; tools/deadcheck.py for the others), the length of a pass, every in-between picture against an independent model's; every case of the lines about bugs and sparkies; 10 planted faults; each option's build one byte from the default"
+ },
+ "outputs": {
+  "plain": {
+   "file": "fat_worm.nex",
+   "md5": "fdc7387c9337d8bc8e20bf0482ef22f6"
+  },
+  "sprites": {
+   "file": "fat_worm_sprites.nex",
+   "md5": "e6ebeb31a6d2cea876f46631c242e33c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fat Worm Blows a Sparky (48K)",
+  "engine_col": "fat_worm (fat_worm.md)",
+  "build": "fat_worm_sprites.nex (new controls, the original's own pace and look; options Enhanced speed, Enhanced scrolling, Let go to brake)",
+  "software": "Verified against the recording",
+  "hardware": "Test patch 0.2, this engine, played by the owner on a real Next (2026-12-29) and approved for release; not point by point.",
+  "next": "The hardware checklist, point by point."
+ },
+ "checks": [
+  "asm2profile:fat_worm"
+ ],
+ "techniques": [
+  {
+   "application": "fat_worm.between",
+   "id": "patch.inbetween-views",
+   "revision": 2,
+   "target": "up to two pictures between two passes, by the game's own list, clear and draw routines on copies of its pages (option)",
+   "phases": []
+  },
+  {
+   "application": "fat_worm.steady",
+   "id": "patch.steady-busy-scenes",
+   "revision": 1,
+   "target": "one length for every pass, by the video line, the drawing at 28 MHz (option)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/fat_worm.md#pacing-measurement"
+   ],
+   "coverage": "every pass of the recorded game on the simulator, 18 scenes in an emulator",
+   "result": "every line off +0.15 percent; with Enhanced speed every pass 6 frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fat_worm.md#dependency-investigation"
+   ],
+   "coverage": "the whole recorded game",
+   "result": "nothing the game reads changes"
+  },
+  "decision": "the game's own code and pace by default; its own drawing at 28 MHz, and again on copies of its pages, as options",
+  "next_experiment": "the hardware checklist, point by point"
+ },
+ "built_from": {
+  "sources": "47fd96f3d47b2421",
+  "outputs": {
+   "sprites": "e6ebeb31a6d2cea876f46631c242e33c"
+  }
+ },
+ "results": [
+  {
+   "application": "fat_worm.between",
+   "check": "every in-between picture against an independent model's, all memory against the original's at every pass",
+   "scope": "the recording",
+   "evidence": "games/fat_worm.md#results",
+   "status": "pass",
+   "build": "e6ebeb31"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0000",
+   "to": "0x0042",
+   "why": "What the drawing reads past the end of its picture (0xF000-0xFFFF): a shape at the right or the lower edge goes on into the ROM's first rows. It writes each byte back where it read it (the ROM keeps its own), or, in a column that is cut off, not at all: 0xB836 and 0xB84C make that store (0xB92A) a NOP. Measured: the original twice over the recorded game, 32,055 passes, the second time with every ROM byte 0x0000-0x3CFF another one: all memory, sounds and registers the same."
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/fat_worm_hooks.asm": "1570d5d9bc8a88b2",
+   "docs/profiles/fat_worm.json": "11328c74dfd4310f",
+   "docs/sites/fat_worm.json": "ecee5bd1edc33454",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "fdcbe6bcc05880f9",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/fat_worm.py": "b7d6ee3c457151a5",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "95cb65f6d6885650",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/nextboot.py": "468bb35759b4a143",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "4e147a04b8c7bb30",
+   "nexclash/recolour.py": "a08c1023ad7a105a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "132ee0eb04f01565",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "eb00a3d93a1ac058",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "f6b3230139f1d9f1",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "cc5bd0ca716f3b7b",
+   "proof": "5cb6eb96dc0c3b6c",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "450169a26bb2595b"
+  },
+  "date": "2026-12-29",
+  "accepted": "fat_worm",
+  "via": "registered",
+  "visible_colour": {
+   "method": "all 768 colour cells of the screen at the end of every pass, the build's against the original's (part of the compare of the whole memory), with each of the five sets of lines",
+   "checked": 123091200,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the picture is black on one colour, bright green, in every one of its 512 cells at every pass: nothing drawn in it writes a colour cell, and the hooks write none; the map and the counters below it have colours, the same ones in both"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/fat_worm_hooks.asm": "1570d5d9bc8a88b2",
+   "docs/profiles/fat_worm.json": "11328c74dfd4310f",
+   "docs/sites/fat_worm.json": "ecee5bd1edc33454",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/alpha.py": "609c5d75c5a67c0f",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/artfiles.py": "019c551ee73eaca6",
+   "nexclash/bank128.py": "359f356eb3c13f19",
+   "nexclash/betadisk.py": "427f3b4ec5c917d6",
+   "nexclash/boardmark.py": "f24aa6cea42cee5d",
+   "nexclash/build.py": "70327283cc5bd34b",
+   "nexclash/buildcore.py": "eb2fd4b2b21a6b61",
+   "nexclash/codescan.py": "c5d4838198746660",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/controls.py": "9cf8c8b6bb54457b",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/derived.py": "33dd21b90ba96272",
+   "nexclash/detectors.py": "e6935b9b9915cb01",
+   "nexclash/diskset.py": "ee7f9d7d6a6c2f01",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "f1b64325e52dd1d2",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8e11051cfd5fce3",
+   "nexclash/fat_worm.py": "b7d6ee3c457151a5",
+   "nexclash/figoutline.py": "0d5408de60fb677a",
+   "nexclash/figpaint.py": "dd5ad293b1d3da5e",
+   "nexclash/floatbus.py": "5850b09ae934f7ef",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f0a3ba22533e6d2d",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joyauto.py": "0bf8d48a296691e6",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/longrec.py": "0cc7972bebaaacbc",
+   "nexclash/machine.py": "5e88d0aebdb39fe7",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/mouse.py": "c8de6769dfcbb842",
+   "nexclash/newfeat.py": "52dd2cb194302cb0",
+   "nexclash/nextboot.py": "882f7d1c0b9a20b4",
+   "nexclash/nextmodel.py": "dcdcac24339c6eb2",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
+   "nexclash/nxc.py": "dbff55ebb8aa58b9",
+   "nexclash/nxcout.py": "a1ee46eff5abfa96",
+   "nexclash/nxcr.py": "1a492dd04d07bbd1",
+   "nexclash/nxcrassets.py": "b828ed8dc03a25f3",
+   "nexclash/patchreads.py": "f8a9c4b9143acfbb",
+   "nexclash/recolour.py": "e7936f8bdee4c564",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "bdf3e1d81cc6a7ab",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdengine.py": "291669a8e1783a6e",
+   "nexclash/sdsave.py": "2d5b301e86ab94bb",
+   "nexclash/simpool.py": "b7f3770a0b519819",
+   "nexclash/simrun.py": "407453a970a9e3fb",
+   "nexclash/sitetable.py": "046d9ee9f76c1627",
+   "nexclash/sk.py": "e717eb0012dc21fb",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/startpics.py": "10c0822096b1d23c",
+   "nexclash/tailplace.py": "a33843be5d74926c",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "b8c569bdf8d49811",
+   "nexclash/wholescan.py": "f4bb330ffb510c25",
+   "nexclash/z80n.py": "dc9c158f0676527e",
+   "nexclash/z80tonex.py": "2785edca320c8f0e",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "cc5bd0ca716f3b7b",
+   "proof": "5cb6eb96dc0c3b6c",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "01edc44cc27c2c7d"
+  },
+  "date": "2027-01-01",
+  "accepted": "fat_worm",
+  "via": "registered"
+ }
+}

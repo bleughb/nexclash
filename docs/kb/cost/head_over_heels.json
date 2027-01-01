@@ -16,6 +16,44 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "design-change"
+   ],
+   "date": "2026-12-31",
+   "hours": null,
+   "retries": 1,
+   "rounds": null,
+   "stage": "4",
+   "survey_skipped": "an existing engine with new colours and a new line; no new intake",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 3,
+   "stage": "tools",
+   "stop": "asm2profile error: [JR] Target out of range"
+  },
+  {
+   "n": 2,
+   "stage": "tools",
+   "stop": "asm2profile error: Duplicate label"
+  },
+  {
+   "n": 1,
+   "stage": "tools",
+   "stop": "asm2profile error: [ASSERT] Assertion failed"
+  },
+  {
+   "n": 1,
+   "stage": "tools",
+   "stop": "selftest: FAIL GAME rebuild GAME.nex"
   }
  ]
 }
