@@ -1,19 +1,31 @@
 {
  "id": "lesson.kempston-mouse-ports-and-delta",
  "kind": "fact",
- "claim": "The Next's Kempston mouse is read at the full 16-bit ports FBDF (X), FFDF (Y) and FADF (buttons, wheel in the high nibble); X and Y are free-running 8-bit counters, so movement is the wrapped difference between two reads.",
- "limit": "Read from one public demo, not run here: button bit order, wheel direction, Y direction and NextReg 0x0A bits 1:0 (DPI) need a board test. Discard the first reads; a fast move aliases in 8 bits. No licence on the demo: ideas only.",
+ "claim": "The Next's PS/2 mouse reads as a Kempston mouse: FBDF X (up to the right), FFDF Y (up = away), FADF bit 0 right, 1 left, 2 middle, 0 = pressed, bits 7:4 wheel. X and Y wrap at 8 bits: movement is the difference of two reads.",
+ "limit": "Core source, two games' readers, an emulator; no board with a mouse yet. The core's port list and the manual say 1 = pressed, against the source. Over 127 between two reads aliases.",
  "evidence": [
   {
    "game": "reference",
    "source": "a published mouse demo (2026-09; no licence)",
    "text": "Reads X and Y once a frame after HALT (not in the interrupt handler), subtracts the previous read as 8 bits and sign-extends it into a 16-bit position (Y inverted); buttons XOR 7; wheel = bits 7:4 modulo 16; sets NextReg 0x0A bits 1:0 to 3; the pointer is hardware sprite 127.",
    "shown_on": "documentation"
+  },
+  {
+   "game": "reference",
+   "source": "the Next core's published source (zxnext.vhd, ps2_mouse.v; read 2026-12-30)",
+   "text": "Port FADF = wheel, 1, not button 2, not button 0, not button 1, with button 0 = left and 1 = right in the mouse circuit; ports decode on address lines 11-8 and the low byte.",
+   "shown_on": "documentation"
+  },
+  {
+   "game": "docs/MOUSE.md",
+   "text": "Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader).",
+   "shown_on": "simulator",
+   "quote": "Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader)."
   }
  ],
  "level": "inferred",
  "area": "platform",
- "next_check": "A board test that reads the three ports while moving, clicking and scrolling; then a patch whose input hook latches the mouse once a frame and returns the bits the game's own key or joystick read expects.",
+ "next_check": "Run tools/hwtests/mousetest on a board with a mouse.",
  "words": [
   "mouse",
   "kempston",

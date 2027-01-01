@@ -109,6 +109,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; the gain
 - [kb lesson.beam-wait-across-line-zero] failed: a wait that took every line from 256 up as safe changed a figure at the top on line 311, just before the beam reached it, and the high half read on 311 with the low half on 0 looked safe too (10 of 19,886 redraws); worked: lines 256-311 count as -56 to -1, a high bit with a low half under 4 is read again; one B1 run
 - [local: verify method of this engine, reusable for a game with interrupts off] worked: running the build in step with the original, fed with the original's port reads, compared all memory and every screen pixel after each redraw; it found the redraw's own 8-byte work buffer (0xDFB3) at once
 - [kb lesson.blank-figure-graphics-keep-the-time] worked: following the CALL to the redraw back to the loop led to one move entry with position and frame in registers; blanking the figure graphics keeps the library's time
+- [local: pictures-from-the-kept-graphics] worked: the start-up recipe reads the blanked figures from the copy kept for paint files.
 
 ## Friction
 - reuse: [none: Nebulus' Patch, build and auto taken as the model (48K, alt ROM hooks), hooklib.NextModel for the Next's side]
@@ -131,3 +132,4 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; the gain
 - 2026-12-23 stage B2 (counted check passed at attempt 1; divergence with the build's own bytes named).
 - 2026-12-23 stage B2 again (black default, coloured looks as the option; every look's patterns and palette tested; counted check passed at the first attempt; the whole recording in step once more).
 - 2026-12-23 stage B2 again (figures go and come with the rebuilt picture; verify and unit cases hold them to it).
+- 2026-12-31 1.1: sprite pictures made at start-up from the player's own copy; look unchanged.

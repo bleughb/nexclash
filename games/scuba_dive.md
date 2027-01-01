@@ -82,6 +82,7 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - The main loop has no HALT and the interrupts are mostly off: the hooks' time is the pace: worked out 0.9989 over the 12,000 busiest frames (simulator, 28 MHz as 6.5 x 3.5).
 
 ## Lessons
+- [local: the start-up finder cannot solve a picture with a few bytes of another written into it] worked: 1.2: `_boats` writes the two crewed boats' steps by hand (read, `keep`, read, `places`, `near`, `box`, `map`).
 - [kb lesson.start-up-recipe-worked-out-by-content] worked: 1.1: 282 of 284 pictures worked out, 91 dots of our own, 1.7 s at start-up. Not solved: two of the boats (their second colour follows no known rule).
 - [local: a shifted buffer hides fixed art] worked: rebuild 2026-12-28: the plotted image changes nearly every draw because the game shifts it, but shifting each record's source picture back matched every draw of the whole recording: the pictures are fixed, so they can be finished tiles in the .nex, placed to the dot; the hook then uploads only when the picture changes. Ask where a buffer comes from before calling it run-time art.
 - [local: this game keeps two picture pointers in a record, the start of the run and the running one] failed: rebuild: the record's (IX+9/10) is the first picture of its run, not the current one; the draw follows (IX+11/12), the address behind it.
@@ -125,3 +126,4 @@ Moving figures: likely (pixel memory redrawn through 99% of 300 s, 4+ frames a s
 - 2026-12-22 stage B2 (first build; two failed checks).
 - 2026-12-28 stage B2 (engine rebuilt: ready-made paintable pictures, octopus a sprite, fixed colours and order).
 - 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.2: the last two pictures (boats with one and two divers) are made at start-up: no picture carried.
