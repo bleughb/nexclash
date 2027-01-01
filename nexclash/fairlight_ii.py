@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startpics, visiblecheck
 
 GAME = 'fairlight_ii'
 T = sitetable.load(GAME)
@@ -193,6 +193,79 @@ def allot(cmap):
     return out
 
 
+# ---- the pictures made at start-up (startpics.py): pattern() and holes() said as steps ----------------------------------
+# bits of a dot while the rim is found: SOLID black line or body, OUT outside the mask, RIM; the rest are passing marks
+SOLID, LEVEL, OUT, GAP, RIM, UPRIGHT, LIT = 128, 64, 16, 8, 4, 2, 1                                  # not-address: bits
+
+
+def figure_steps(r, a, w, h, kind):
+    """The canvas gets what pattern() makes of the picture at a (ink bytes, then mask bytes), without paint."""
+    r.size(8 * w + 2, h + 2)
+    r.read(1, a + w * h, w, h, x=1, y=1, invert=True)               # inside the mask
+    r.read(2, a, w, h, x=1, y=1)                                    # ink
+    r.map({0: OUT, 2: OUT, 1: LIT, 3: SOLID})                       # light inside: LIT
+    r.near(OUT, OUT | SOLID, RIM)                                   # rim_dots() (1): light beside the outside
+    for pair in (((-1, 0), (1, 0)), ((0, -1), (0, 1))):             # in a gap of the black line
+        r.beside(SOLID, pair, 2, OUT | SOLID, GAP)
+    r.map({LIT | RIM: RIM, LIT | RIM | GAP: RIM | GAP, LIT | GAP: LIT})     # RIM alone: rim of (1) outside a gap
+    # (2): light with the outside only corner to corner, one of the two dots between being such a rim dot: that dot then has the
+    # outside at its own side (UPRIGHT) or above or below it (LEVEL)
+    r.beside(OUT, ((0, -1), (0, 1)), 1, OUT | SOLID | LIT | GAP, UPRIGHT)
+    r.beside(OUT, ((-1, 0), (1, 0)), 1, OUT | SOLID | LIT | GAP, LEVEL)
+    r.beside(UPRIGHT, ((-1, 0), (1, 0)), 1, OUT | SOLID, RIM)
+    r.beside(LEVEL, ((0, -1), (0, 1)), 1, OUT | SOLID, RIM)
+    r.keep(0, 0, 8 * w + 2, h + 2, OUT | SOLID | RIM)
+    # (3): a group of RIM_SPECK (2) light dots or fewer beside the rim is rim too
+    r.places(OUT | SOLID | RIM | 32 | 64 | 1, 0, RIM_SPECK, 32, 64, mark=1)                          # not-address: bits
+    r.near(RIM, OUT | SOLID | RIM | 64, GAP)                                                         # not-address: a bit
+    r.near(GAP, OUT | SOLID | RIM | GAP | 64, 2)                                                     # not-address: bits
+    r.map({SOLID: SOLID | 2, 32: SOLID | 1, 64: SOLID | 1, RIM: RIM, 32 | GAP: RIM, 32 | 2: RIM, OUT: OUT})    # not-address: bits
+    r.near(SOLID, SOLID, GAP)                                       # beside the figure: a rim dot and an outside dot are the line
+    line = ENTRY[kind, 'outline']
+    r.map({SOLID | 1: ENTRY[kind, 'body'], SOLID | 2: ENTRY[kind, 'ink'], RIM: 255, RIM | GAP: line, OUT: 0, OUT | GAP: line})   # not-address: entries
+
+
+def recipe_of(pictures):
+    """[(address, bytes a line, lines, mirrored, kind, place of the first picture, of the second)] -> Recipe; a place: (page, offset)"""
+    r = startpics.Recipe(view={0x4000: 5, 0x8000: 2, 0xC000: 1})                                     # not-address: the banks
+    for a, w, h, mirrored, kind, one, two in pictures:
+        r.mark()
+        figure_steps(r, a, w, h, kind)
+        for n, (page, at) in enumerate((one, two)):
+            if n:
+                if mirrored:
+                    r.flip()
+                else:                                               # holes()
+                    r.map({ENTRY[kind, 'body']: 255, ENTRY[kind, 'ink']: 255, ENTRY[kind, 'outline']: 0, 255: 0})    # not-address: entries
+            r.dest(page // 2, (page & 1) * PAGE + at)
+            r.rect([(0, 0)], 8 * w + 2, h + 2)
+    return r
+
+
+class StartPictures:
+    """What z80tonex takes: the recipe, and behind it whatever a paint file changes."""
+
+    def __init__(self, recipe, plain):
+        self.recipe, self.plain, self.seconds = recipe, plain, 0.0
+
+    def __deepcopy__(self, _memo):
+        return self
+
+    def worked(self, game, made):
+        base = self.plain and {**made, **self.plain()}
+        if not base or all(bytes(made[b]) == bytes(base[b]) for b in base):
+            return self.recipe
+        import copy
+        r, wrote = copy.deepcopy(self.recipe), {}
+        r.whole = True
+        maker, page = startpics.layout(r, max({*game, *made}) + 1)
+        startpics.run_page(startpics._pages({**game, **base, **maker}), page, wrote)
+        for b in sorted(base):
+            if bytes(made[b]) != bytes(base[b]):
+                startpics.changes(r, b, base[b], made[b], wrote)
+        return r
+
+
 def load_colours():
     from . import coloursheet, recolour as rc
     return coloursheet.load(rc.build_colours_path(COLOURS))
@@ -257,7 +330,7 @@ class Patch:
             at = len(art[i])
             art[i].extend(data)
             return PG_ART + i, at
-        self.pictures = {}
+        self.pictures, places = {}, []
         for kind, n, a, w, h, mirrored in listed(self.prof):
             size = w * h
             ink, mask = (bytes(peek(a + k * size + i) for i in range(size)) for k in (0, 1))
@@ -272,6 +345,7 @@ class Patch:
             test = next((i for i in range(len(both)) if both[i] != back[i]), None) if mirrored else None
             self.pictures[a] = (kind, w, h, one, two, mirrored)
             (p1, s1), (p2, s2) = store(one), store(two)
+            places.append((a, w, h, mirrored, kind, (p1, s1), (p2, s2)))
             bx = box(one)
             rows.append((a, bytes((a & 255, a >> 8, 8 * w + 2, h + 2, 16 * (KINDS.index(kind) + 1), p1, s1 & 255, s1 >> 8, p2, s2 & 255,
                                    s2 >> 8, both[test] if test is not None else 0)) + (0xFFFF if test is None else test).to_bytes(2, 'little')
@@ -295,6 +369,7 @@ class Patch:
         put('follow', bytes((int(self.outline),)) * len(KINDS))
         self.page = bytes(page)
         self.art = [bytes(p).ljust(PAGE, b'\0') for p in art]
+        self.places = places
         return self
 
     def apply(self, snap):
@@ -314,6 +389,13 @@ class Patch:
         self.extra_banks = {PG_HOOK // 2: self.page + bytes(PAGE)}
         if not self.paging_only:
             self.extra_banks.update(self.artbanks())
+            # the pictures are made at start-up from the player's own copy; painted colours go behind the recipe
+            plain = self.cmap and (lambda peek=bytes(ram).__getitem__: self.unpainted(peek))
+            self.start_pictures = StartPictures(recipe_of(self.places), plain)
+
+    def unpainted(self, peek):
+        """{bank: bytes} of the picture banks without the colour map"""
+        return Patch(self.prof, self.outline, {}, mono=self.mono).make(peek).artbanks()
 
     def artbanks(self):
         a, n = b''.join(self.art), hwaddr.BANK_SIZE

@@ -12,8 +12,10 @@ and memory; at every pixel blit rebuild the picture from the patched ULA (0x7000
 and compare it with the bytes the original shows (0x6000), bit for bit.
 """
 import collections
+import concurrent.futures
 import copy
 import hashlib
+import json
 import os
 
 from . import enginekit
@@ -856,13 +858,10 @@ def negative_patches(patch):
     return out
 
 
-def negative_run(patch, rzx, frames=2000):
-    """Each broken build on the start of the real recording. -> {name: failures found}."""
-    res = {}
-    for name, q in negative_patches(patch):
-        c, ex = verify(q, rzx, stop=frames)
-        res[name] = {k: v for k, v in c.items() if k.endswith('!')}
-    return res
+def negative_run(patch, rzx, pool, frames=2000):
+    """Each broken build on the start of the real recording, side by side. -> {name: failures found}."""
+    jobs = [(name, pool.submit(verify, q, rzx, stop=frames)) for name, q in negative_patches(patch)]
+    return {name: {k: v for k, v in f.result()[0].items() if k.endswith('!')} for name, f in jobs}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -887,12 +886,29 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s  (tail %d bytes at 0x%04X)' % (
         os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200], len(conv[2]), conv[1]))
     ok = not bad and not bad2
-    states = []
-    first = None
-    for r in list(a.rzx or []):
-        first = first or r
-        quick = getattr(a, 'quick', None)
-        c, ex, st = verify(patch, r, stop=quick, collect=3)
+    from . import manic_miner_movement as mv        # the option over it; its module is built on this one
+    move = os.path.join(out, name + '_movement.nex')
+    bad3, tail = mv.write(z80, move)
+    say('Movement  : %s  %s  boot %s  (the option "%s": tail %d bytes at 0x%04X)' % (
+        os.path.basename(move), md5(move), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], mv.MENU, tail[1], tail[0]))
+    ok = ok and not bad3
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {
+            mv.MENU: {'logic': False, 'what': mv.WHAT, 'default': name + '_movement.nex', 'loading': None, 'colours': {}}}}, f, indent=1)
+    if a.rzx:
+        with concurrent.futures.ProcessPoolExecutor(mv.workers()) as pool:      # every recording and broken build side by side
+            ok = proof(a, z80, patch, say, pool) and ok
+        ok = mv.run(z80, list(a.rzx), say, getattr(a, 'quick', None)) and ok
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
+
+
+def proof(a, z80, patch, say, pool):
+    """The sprite build against the original on the recordings, its unit cases, its broken builds. -> passed"""
+    ok, states, first, quick = True, [], a.rzx[0], getattr(a, 'quick', None)
+    jobs = [(r, pool.submit(verify, patch, r, stop=quick, collect=3), pool.submit(lockstep, patch, z80, r, stop=quick)) for r in a.rzx]
+    for r, seen, stepped in jobs:
+        c, ex, st = seen.result()
         states += st
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         ok = ok and not fails and c['picture blit'] > 0     # a replay that shows no frame proves nothing
@@ -914,7 +930,7 @@ def auto(a, z80, name, out, say):
         say('            hooks that never ran in this recording: %s' % (' '.join(unrun) or 'none'))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
-        lc, lx = lockstep(patch, z80, r, stop=quick)
+        lc, lx = stepped.result()
         lf = {k: v for k, v in lc.items() if k.endswith('!')}
         ok = ok and not lf
         say('Lockstep  : %s  whole patched game vs original, %d blits compared (pictures identical %d, cut short %d), '
@@ -923,6 +939,7 @@ def auto(a, z80, name, out, say):
             lc['inputs used'], lc['inputs total'],
             'IDENTICAL' if not lf else 'FAILED %s %s' % (lf, str(lx)[:300])))
     if states:
+        broken = [(k, pool.submit(unit_tests, q, states)) for k, q in negative_patches(patch)]
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf
@@ -931,13 +948,12 @@ def auto(a, z80, name, out, say):
         for k, v in u.items():
             if k.startswith('  '):
                 say('            %s' % k)
-        neg = negative_run(patch, first)
+        neg = negative_run(patch, first, pool)
         for k, v in neg.items():
             say('Negative  : %s -> %s' % (k, 'DETECTED %s' % str(sorted(v.items()))[:200] if v else 'NOT DETECTED!'))
             ok = ok and bool(v)
-        for k, q in negative_patches(patch):
-            un = unit_tests(q, states)
+        for k, f in broken:
+            un = f.result()
             hit = sum(v for x, v in un.items() if x.endswith('!'))
             say('Neg. unit : %s -> %s' % (k, 'DETECTED (%d failing cases)' % hit if hit else 'not seen by the unit cases'))
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok

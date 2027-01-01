@@ -135,7 +135,7 @@ def record(spec, snap, recs):
             'repro': [], 'status': spec['status'], 'checks': ['asm2profile:' + spec.get('profile', spec['engine'])],
             'techniques': [{'application': a, 'id': i, 'revision': v, 'target': t, 'phases': []}
                            for a, i, v, t in spec.get('techniques', [])],
-            'feasibility': spec['feasibility']}
+            **({} if spec.get('alpha') else {'feasibility': spec['feasibility']})}         # an alpha has it open (nexclash/alpha.py)
 
 
 def carry(old, new):

@@ -130,6 +130,27 @@
    "evidence": "games/fairlight_ii.md Lessons",
    "cause": "sprite or pattern capacity not counted before design",
    "despite": "rule"
+  },
+  {
+   "id": "F13",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "PICTURE-CARRIED",
+   "what": "the build carried sprite pictures derived from the game",
+   "evidence": "python -m nexclash.derived on the 1.0 sprite build counts pictures; 0 after",
+   "new_class": {
+    "means": "the build holds pictures derived from the game instead of making them at start-up from the player's copy"
+   },
+   "repair": "the pictures are made at start-up from the player's own copy; the build's byte compare holds them to the engine's",
+   "cause": "engine made on 2026-12-28, before the start-up picture maker and the carried-bytes measurement: the design was to make the pictures on the PC and put them in the file",
+   "why_not_caught": {
+    "A1": "no rule or tool for pictures made at start-up existed",
+    "B1": "verify compares what is on screen, not where the bytes come from",
+    "B2": "the emulator look shows the same pictures either way"
+   }
   }
  ]
 }

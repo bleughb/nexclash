@@ -2121,7 +2121,10 @@ def joystick_section(z80, out, js, executed=None):
         record = controls.from_discover(rep) if rep else None
         found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
         js['joystick'] = dict(found, route=joyauto.plan(found, record)[0])
-        return joyauto.report(found, record)
+        from . import mouse
+        seen = mouse.look(snap.banks)
+        js['mouse'] = seen
+        return joyauto.report(found, record) + mouse.report(seen)
     except (ValueError, OSError, KeyError) as e:
         return ['## Joystick', '- not looked at: %s' % e]
 
@@ -2706,9 +2709,16 @@ def main(argv=None):
                     'snapshot block (0 = the first; default: the first one unless a later one holds clearly more play)')
     ap.add_argument('--top', type=int, default=6, help='plot routines to report (default 6)')
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
+    ap.add_argument('--report', action='store_true', help='then the scouting report: one page to paste into a chat (scout.md in the output folder), '
+                    'printed in place of the survey')
     a = ap.parse_args(argv)
+    if a.report and not a.out:
+        a.out = os.path.splitext(a.z80)[0] + '_survey'
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
                       fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording, contended=a.contended, part=a.part)
+    if a.report:
+        from . import scout
+        text = scout.write(a.out, a.z80, js)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot', 'not-a-snapshot') else 0
 

@@ -111,6 +111,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: simulator key probe, specific to this snapshot] worked: key 1 at the menu starts play.
 - [local: this game's vector lies in the ROM where hook stubs usually go] worked: reading where the interrupt vector is fetched (I = 0x3A: 0x3AFF, 0x3B00) before choosing the hook span in the ROM image
 - [local: the clash measure of this game reads low] worked: counting the attributes under the figures' own boxes (six colours) showed the clash that the 1.9 % measure hides
+- [local: Quadrax keeps its 121 pictures 144 bytes each in data pages] worked: startauto rects, one 16 x 18 rect per picture and the set name as kind (the sparks have no outline), solved all 121 with no dots of our own.
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Verify loop] the engine follows the step-by-step replay of another library-figure game's engine (twin machine, port reads handed over); docs/ENGINE_CONTRACT.md does not show that shape, tools/templates/verify_contract.py only the per-site one
@@ -133,3 +134,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-22 stage A1 (design: both explorers as sprites from their records, one hook at the HALT).
 - 2026-12-23 stage B2 (full verifier; hook moved after the wait; counted check passed at the first attempt).
 - 2026-12-23 stage B2 (stage close: B2 passed at the first counted check): survey skipped: survey entry written at intake, unchanged since.
+- 2026-12-31 1.1: the 121 pictures are made at start-up from the player's copy (nexclash/startauto.py, docs/profiles/quadrax_pictures.json); derived: pictures 17,152 bytes before, 0 after.
