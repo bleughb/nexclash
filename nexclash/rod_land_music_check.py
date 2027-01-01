@@ -34,7 +34,6 @@ START, STOP, STORY, EXTRA, CLEAR = 0x8CDA, 0x8CE5, S('local.music.to.story'), A(
 WAITS = (A('key'), A('key') + 8)                                # BOSS CLEAR! waits for a key
 WAIT2, PAUSED, WRITER = pc.AT('extra.wait'), A('pause') + 3, A('write')
 NUMBER, VECTOR = S('local.data.scene.number'), S('local.data.page.isr')
-PAUSE_KEY = 0xBDC1                                              # not-address: where the game looks for its pause key, once a pass
 FIGURES = S('local.rec.player1'), 0x103                         # not-address: the records of all that moves
 # which tune belongs where: the list the builder agreed on, by scene, written down here once more
 TUNES_OF = [1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 2, 2, 8, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 8]
@@ -102,11 +101,7 @@ class Ear(pc.Player):
     def read_port(self, regs, port):
         at = self.R[PC]
         if port & 1 == 0 or port & 0xFF == 0x1F:                # not-address: the keys, a joystick
-            i = self.feed['i'] if self.feed else 0
-            if self.feed and i < len(self.feed['at']) and self.feed['at'][i] == PAUSE_KEY != at and port >> 8 == 0xF7:            # not-address: keys 1 to 5
-                self.feed['i'] += 1                             # the menu in play stands in the place of this look at the keys and does it for the game
-                return self.feed['keys'][i]
-            if at < 0x4000 and at not in self.keys_at and port >> 8 != 0xF7:                    # not-address: the build's own look at the keys: none, or G and H; not that for the game's pause key
+            if at < 0x4000 and at not in self.keys_at:          # not-address: the build's own look at the keys: none, or G and H
                 return self.idle & 0xEF if self.menu else self.idle                             # not-address: their bit in both rows
             if self.feed and at >= 0x4000 and not WAITS[0] <= at < WAITS[1] + 4 and not self.on_page():              # not-address: the ROM
                 i = self.feed['i']
