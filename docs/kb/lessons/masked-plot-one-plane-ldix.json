@@ -1,0 +1,30 @@
+{
+ "id": "lesson.masked-plot-one-plane-ldix",
+ "kind": "method",
+ "claim": "Give a masked drawing on a byte-per-dot buffer one plane with one unused colour as see-through and copy it with LDIX, instead of an image plane and a mask plane with AND/OR.",
+ "limit": "Needs a colour that no drawing uses, and masks that only hide or show.",
+ "evidence": [
+  {
+   "game": "games/head_over_heels.md",
+   "text": "One plane with colour 14 as see-through and LDIX, plus straight runs for shifts, made the coloured drawing three to six times faster than AND/OR with two planes.",
+   "quote": "With straight runs for the shifts the coloured drawing ran three to six times faster",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "words": [
+  "masked plot",
+  "LDIX",
+  "see-through colour",
+  "one plane",
+  "Layer 2",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
