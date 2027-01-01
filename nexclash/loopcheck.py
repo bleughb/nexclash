@@ -661,6 +661,14 @@ def same(a, b):
     return out
 
 
+def older_builds(records=None):
+    """{md5: 'NAME VERSION'} of the released builds a record's history lists before its newest version."""
+    if records is None:
+        records = [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')))]
+    return {h['build']: '%s %s' % (r['name'], h.get('version')) for r in records
+            for h in ((r.get('mark') or {}).get('history') or [])[:-1] if h.get('build')}
+
+
 def shipped_from(nxc_dir):
     """[{patch, version, nex_md5, patch_md5, trainers, packaging}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
     from . import nxc
@@ -677,14 +685,17 @@ def shipped_from(nxc_dir):
     return out
 
 
-def parity(shipped, builds):
+def parity(shipped, builds, older=None):
     """Check 4: -> (matched {patch: record}, open [(patch, why)], fail [(patch, why)], stale [patch]): a shipped base build
     that is no main build fails unless its entry names `open_pr` or `known`; an entry with those that now matches is
-    stale (shrink-only: take the note out)."""
+    stale (shrink-only: take the note out). older (older_builds()): a patch made from a version since replaced is open: a new
+    version of a game merges before its patch can be made again."""
     matched, opened, fail, stale = {}, [], [], []
     for e in shipped:
         rec = builds.get(e.get('nex_md5') or '')
         note = e.get('open_pr') and 'open engine PR %s' % e['open_pr'] or e.get('known')
+        if not rec and not note and (older or {}).get(e.get('nex_md5')):
+            note = 'made from %s, since replaced: the patch is due its update' % older[e['nex_md5']]
         if rec:
             matched[e['patch']] = rec
             if note:
@@ -893,7 +904,7 @@ def rules(root=ROOT):
     sf = os.path.join(root, 'docs', 'nxc_shipped.json')
     if os.path.exists(sf):
         sh = json.load(open(sf, encoding='utf-8')).get('patches', [])
-        m, o, f, st = parity(sh, main_builds())
+        m, o, f, st = parity(sh, main_builds(), older_builds())
         pb = ['parity: %s: %s' % x for x in f] + ['parity: %s matches main now: take its open_pr / known note out (shrink-only)' % x for x in st]
         bad += pb
         lines.append('%-4s loop: shipped patches = main builds: %d match, %d known open (not on main), %d new mismatch(es), %d stale note(s)' % (
@@ -1031,6 +1042,10 @@ def selfcheck():
     want(list(mt) == ['A/A.nxc', 'D/D.nxc'] and [x[0] for x in fl] == ['B/B.nxc'] and [x[0] for x in op] == ['C/C.nxc'] and st == ['D/D.nxc'],
          'parity: %s %s %s %s' % (mt, op, fl, st))
     want(not parity([sh[0]], builds)[2], 'parity: a clean shipped patch failed')
+    was = older_builds([{'name': 'b', 'mark': {'history': [{'version': '1.0', 'build': 'bb'}, {'version': '1.1', 'build': 'ee'}]}}])
+    want(was == {'bb': 'b 1.0'} and not parity([sh[1]], builds, was)[2] and len(parity([sh[1]], builds, was)[1]) == 1,
+         'parity: a patch of the version before was called no build of main')
+    want(parity([{'patch': 'E/E.nxc', 'nex_md5': 'ff'}], builds, was)[2], 'parity: a build no version had passed')
     was = {'A': dict(patch='A', nex_md5='aa', patch_md5='1', trainers='t1', packaging='p1')}
     now = lambda **k: packaging_changes([dict(was['A'], patch_md5='2', **k)], was)      # noqa: E731
     got = parity(now(trainers='t2'), builds)
@@ -1163,7 +1178,7 @@ def main(argv=None):
     if a.cmd == 'parity':
         sh = write_shipped(a.nxc) if a.nxc and a.write else shipped_from(a.nxc) if a.nxc else \
             json.load(open(SHIPPED_FILE, encoding='utf-8')).get('patches', [])
-        m, o, f, st = parity(sh, main_builds())
+        m, o, f, st = parity(sh, main_builds(), older_builds())
         print('PARITY: %d shipped, %d = a main build, %d known open, %d mismatch(es), %d stale note(s)' % (len(sh), len(m), len(o), len(f), len(st)))
         for x in f + o:
             print('  %s: %s' % x)

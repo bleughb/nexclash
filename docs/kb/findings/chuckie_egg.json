@@ -11,6 +11,24 @@
    "evidence": "games/chuckie_egg.md Lessons",
    "cause": "routine, table or address misread from code or an old note",
    "despite": "none"
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "reviewer",
+   "stage": "released",
+   "version": "1.1",
+   "class": "ROM-PATHS-EARLY",
+   "what": "the hens walk other ways than in the original: they choose by the ROM's first 256 bytes (0x9133), and both builds ran on NextZXOS's ROM",
+   "evidence": "games/chuckie_egg.md 1.1: same keys in JNext, the old build leaves the original's hen moves after 30, the new ones never in 362 and 364",
+   "cause": "the record was pinned to the Next's own ROM when Sinclair's became the default; the 89 differing data bytes in the note were not followed to what the game does with them",
+   "why_not_caught": {
+    "A1": "the design's ROM step did not exist yet",
+    "B2": "the check runs original and hook from one state; the hens' choice lies between the hooks"
+   },
+   "repair": "the pin is gone: Sinclair's ROM whole in the sprite build and in the plain build (tailplace.PlainAltrom)",
+   "why_missed": "rom48.py did report the 89 differing data bytes; the record carried them as known, from before the check was strict, and nobody followed them to the hens' choice"
   }
  ]
 }

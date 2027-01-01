@@ -1,0 +1,30 @@
+{
+ "id": "lesson.reference-model-shares-the-gap",
+ "kind": "method",
+ "claim": "A build checked against a model made from the same list of rules passes when the list has a gap: hold some of the original's own counters (clocks, scores) against the recording's next state too, at every step count.",
+ "limit": "An event reached inside the update (start line, checkpoint) may land one update early: allow it by name, count it, fail when it is common.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "1.1: the lap time ran once a sub-step, 4 to 5 times too fast. The build and its Spec took their gates from one list, so 9,330 cases were byte for byte equal; the recording's next entry shows it at the first driving update.",
+   "quote": "Spec had the same gap, so build = Spec saw nothing",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "reference model",
+  "Spec",
+  "sub-steps",
+  "counter",
+  "lap time",
+  "shared gap"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B2"
+ ],
+ "card": "patch.substep-updates"
+}

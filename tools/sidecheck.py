@@ -273,7 +273,7 @@ def toolkit(src=''):
     s.add(mod('loopcheck', 'rules'), cwd=ROOT)
     s.add(mod('handback', '--selfcheck'), cwd=ROOT)
     for name in ('tiercheck', 'prepush', 'depcheck', 'export_ingredients', 'marks', 'speedtest', 'playtest',
-                 'asm2profile', 'dmalint', 'sidecheck'):
+                 'asm2profile', 'dmalint', 'sidecheck', 'alphacheck'):
         s.add(tool(name, '--selfcheck'))
     s.add(tool('marks', 'list', '--counts'))
     s.add(tool('stagecheck', '--selfcheck'))

@@ -1,0 +1,26 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "PICTURE-CARRIED",
+   "what": "the build carried 22,016 bytes of sprite patterns made from the game and its ROM (41,384 counted with the data beside them)",
+   "evidence": "python -m nexclash.derived on the 1.0 sprite build counts pictures; 0 after",
+   "new_class": {
+    "means": "the build holds pictures derived from the game instead of making them at start-up from the player's copy"
+   },
+   "repair": "the patterns are made at start-up from the player's own copy; the build's byte compare holds them to the engine's",
+   "cause": "engine made on 2026-12-30 with its patterns made on the PC and written into the picture banks; the start-up maker was not used in its design",
+   "why_not_caught": {
+    "A1": "the engine contract's ready-made pictures rule was not applied: the engine put its patterns into the file",
+    "B1": "verify compares what is on screen, not where the bytes come from",
+    "B2": "the emulator look shows the same pictures either way"
+   }
+  }
+ ]
+}
