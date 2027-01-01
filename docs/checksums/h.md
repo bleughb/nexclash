@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Head Over Heels (head_over_heels): `head_over_heels.nex` b7ef0e9211c48e54c9d9c44ef229ae8e, `head_over_heels_enhanced.nex` aa5fb0b363c52a00782a27a5a47946e3; verified 2026-12-20 (player unconfirmed)
+- Head Over Heels (head_over_heels): `head_over_heels.nex` 21b96c9aac6dab82fd932d520c87beab, `head_over_heels_enhanced.nex` 9358c00fc86dc48c5d9a946d74f0f626, `head_over_heels_music.nex` 08d4d37bd169a11199786b878cbaa6f6, `head_over_heels_enhanced_music.nex` 72668df682ed039ac99fff2247d43454; verified 2026-12-31 (player unconfirmed)
 - Highway Encounter (highway_encounter): `highway_encounter.nex` 6756618c9be463425332270e5692ee0f, `highway_encounter_sprites.nex` d87bf6c4b7d2d5a7ab9c476c662975d5, `highway_encounter_enhanced.nex` 120660f84965bfedc4d9c55df33a7bc7, `highway_encounter_sprites_loading.nex` d67f82c483459c4c10b94b4d7730cea0, `highway_encounter_enhanced_loading.nex` fccadbf8626aed9c9c92778f84a3a2ec; verified 2026-12-02
 - Heartland (heartland): `heartland.nex` 62ee38aed9832c67c07dd3b4e088db2e, `heartland_sprites.nex` f3a67794cef7cdbd4cc7441b0b1c6376, `heartland_enhanced.nex` 7cd85c634b19d1ec0f713e2d55081e4d; verified 2026-12-21
 - Heartland (heartland_ed7758a2): `heartland_ed7758a2.nex` 5e30ab7e60113fa550baaf3e07f20ff3, `heartland_ed7758a2_sprites.nex` 4f722d3d0f7d89190234c8b8601cc0b4, `heartland_ed7758a2_enhanced.nex` d7ebdf20843026b735a08fe14838531c; verified never [edition of heartland]
