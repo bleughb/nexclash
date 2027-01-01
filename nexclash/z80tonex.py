@@ -377,8 +377,14 @@ def rom128_1():
 
 def whole_rom(patch):
     """The ROM an altrom_whole() build brings: Sinclair's 48K one, or the 128K's second for a patch with rom128 = True (its game reads ROM bytes as
-    numbers past 0x0B51). The build's own bytes lo..hi go over it."""
-    return rom128_1() if getattr(patch, 'rom128', False) else rom48()
+    numbers past 0x0B51), with patch.rom_bytes = {address: bytes} in it: a second part's code, where the game reads and runs no ROM. The build's own
+    bytes lo..hi go over it."""
+    rom = bytearray(rom128_1() if getattr(patch, 'rom128', False) else rom48())
+    for a, b in getattr(patch, 'rom_bytes', {}).items():
+        rom[a:a + len(b)] = b
+    if len(rom) != 0x4000:
+        raise ValueError('patch.rom_bytes leaves the ROM')
+    return bytes(rom)
 
 
 def altrom0(patch):

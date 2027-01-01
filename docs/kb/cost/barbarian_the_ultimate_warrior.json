@@ -28,6 +28,41 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "pacing",
+    "verifier-mistake",
+    "wrong-hook-site"
+   ],
+   "date": "2026-12-30",
+   "hours": null,
+   "retries": 4,
+   "rounds": null,
+   "stage": "3",
+   "survey_skipped": "the survey of stage 2 stands: same recording, same game code",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ],
+ "stops": [
+  {
+   "n": 1,
+   "stage": "tools",
+   "stop": "asm2profile error: Label not found"
+  },
+  {
+   "n": 1,
+   "stage": "tools",
+   "stop": "asm2profile error: [JR] Target out of range"
+  },
+  {
+   "n": 1,
+   "stage": "tools",
+   "stop": "selftest: FAIL GAME rebuild GAME.nex"
   }
  ]
 }
