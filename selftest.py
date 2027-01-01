@@ -3001,7 +3001,8 @@ def altrom0_check(src, work, ok):
 def rom128_check(src, work, ok):
     """A build may ask for the 128K's second ROM (patch.rom128 = True, z80tonex.whole_rom): a 128K game that reads ROM bytes as numbers past 0x0B51 needs
     it. Chuckie Egg built with the whole fill: without the wish its ROM bank is Sinclair's 48K one; with it only that bank is another, and booted in the
-    Next model it reads the 128K's bytes outside its own, as nextboot.alt_image has them. Negative: the build without the wish is not taken for one."""
+    Next model it reads the 128K's bytes outside its own, as nextboot.alt_image has them. Negative: the build without the wish is not taken for one.
+    A build may also put bytes of its own anywhere into that ROM (patch.rom_bytes): only those differ. Negative: bytes past the ROM's end are refused."""
     import copy
     from nexclash import chuckie, nextboot as nb, z80tonex as zt
     rec = R.load('chuckie_egg')
@@ -3012,11 +3013,14 @@ def rom128_check(src, work, ok):
     fill, zt.ALTROM_FILL = zt.ALTROM_FILL, 'whole'
     try:
         made = {}
-        for wish in (False, True):
+        part = bytes(range(1, 65))
+        for wish in (False, True, 'bytes'):
             p = chuckie.ChuckiePatch()
-            if wish:
+            if wish is True:
                 p.rom128 = True
-            nex = os.path.join(work, 'rom128_%d.nex' % wish)
+            elif wish:
+                p.rom_bytes = {0x0B40: part}
+            nex = os.path.join(work, 'rom128_%s.nex' % wish)
             zt.convert(z80, nex, quiet=True, patch=copy.deepcopy(p))
             st = nb.boot(nex, zt.Z80Snapshot(z80).pc, sysrom=nb.system_rom3()[0])
             made[wish] = (nb.load_nex(nex)[0], bytes(st['alt'][1]), bytes(nb.alt_image(p)))
@@ -3030,6 +3034,18 @@ def rom128_check(src, work, ok):
             made[True][1][0xB52:0xB56].hex(), made[False][1][0xB52:0xB56].hex()),
            all(made[True][1][a] == made[True][2][a] == new[a] for a in out) and all(made[False][1][a] == made[False][2][a] == old[a] for a in out)
            and any(made[False][1][a] != new[a] for a in out), None)
+        want = old[:0x0B40] + part + old[0x0B40 + len(part):]
+        ok('bytes of its own in the ROM: chuckie_egg boots with them and with the 48K ROM around them, as alt_image has it',
+           not lo < 0x0B40 + len(part) <= hi and bytes(made['bytes'][0][zt.ROM48_BANK]) == want and
+           all(made['bytes'][1][a] == made['bytes'][2][a] == want[a] for a in out), None)
+        p = chuckie.ChuckiePatch()
+        p.rom_bytes = {0x3FF0: part}
+        try:
+            zt.whole_rom(p)
+            refused = False
+        except ValueError:
+            refused = True
+        ok('bytes of its own in the ROM: negative: bytes past its end are refused', refused, None)
     finally:
         zt.ALTROM_FILL = fill
 
