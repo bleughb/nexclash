@@ -284,11 +284,12 @@
   },
   {
    "patch": "Head over Heels (1987)(Ocean)(128K)/Head over Heels (1987)(Ocean)(128K)[aka Foot and Mouth].nxc",
-   "version": "1.1",
-   "nex_md5": "b7ef0e9211c48e54c9d9c44ef229ae8e",
-   "patch_md5": "ad6deab567574bbf30d0499422b2c895",
+   "version": "2.0",
+   "nex_md5": "483de23f5d060c08a5330722d542c5bc",
+   "patch_md5": "ce749123149fba2535f6c7336b0bcdfb",
    "trainers": "180554cfe992",
-   "packaging": "9bf94a341d6c"
+   "packaging": "f6723eca79a2",
+   "known": "the shipped 2.0 base is main's 2.0 build and the cheat menu in play (G and H) that the patch's own packing adds: 3 bytes of the game and the menu's banks (compared 2026-12-31)"
   },
   {
    "patch": "Herbert's Dummy Run (1985)(Mikro-Gen)/Herbert's Dummy Run (1985)(Mikro-Gen).nxc",

@@ -1,0 +1,28 @@
+{
+ "id": "lesson.nxc-toggle-adds-no-banks",
+ "kind": "fact",
+ "claim": "A toggle of an .nxc may not add memory banks (a colour set may), for 48K and 128K games alike: give the base and the colour build the toggle's banks, empty, so the line changes bytes only.",
+ "evidence": [
+  {
+   "game": "games/head_over_heels.md",
+   "text": "The first pack with a music line was refused; base and colour build now carry the music's four banks empty.",
+   "quote": "a toggle of an .nxc may not add banks (a colour set may)",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "stage": [
+  "B3"
+ ],
+ "words": [
+  "nxc",
+  "toggle",
+  "banks",
+  "music line",
+  "empty banks",
+  "colour set"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
