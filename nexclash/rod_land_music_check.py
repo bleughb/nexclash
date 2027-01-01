@@ -497,11 +497,8 @@ class Choir:
                 for i in map(int, np.flatnonzero(a != b)):
                     if (p, i) in n.sites or p == 4 and (i < rl.NSTATE or 0 <= sp - i <= 80) or rl.in_plots(p, i) or (n.name, p, i) in self.told:       # not-address: bytes under the stack
                         continue
-                    if p == 4 and i in SP_KEPT and n.music and int(a[i]) - int(b[i]) in (0, 2, -254, 1, -255):
-                        continue                                # the cells' drawing keeps the stack pointer; it is called from one call further down
-                    if (p, i) in ((4, VECTOR & PAGE - 1), (4, VECTOR + 1 & PAGE - 1)) and n.music:
-                        if n.pages[4][VECTOR & PAGE - 1] | n.pages[4][VECTOR + 1 & PAGE - 1] << 8 == n.isr:
-                            continue                            # the interrupt in play is the music's
+                    if ck.by_music(n, p, i, a[i], b[i]):
+                        continue
                     self.told.add((n.name, p, i))
                     self.fail('memory differs', n.name, p, hex(i), int(a[i]), int(b[i]))
             for b in n.bad if not self.edge else [b for b in n.bad if b != 'a write into the ROM']:

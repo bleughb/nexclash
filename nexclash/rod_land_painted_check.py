@@ -54,6 +54,27 @@ def record(rzx, to):
     return got, len(idx)
 
 
+def has_music(n):
+    """Is it a build with "Atari ST music"? Its player has a jump where the game's writes the chip's registers"""
+    if not hasattr(n, 'musical'):                               # asked first when the build's file has just been taken in
+        n.musical = n.pages[13][S('local.music.at.write') & PAGE - 1] == 0xC3                 # not-address: bank 6; JP
+    return n.musical
+
+
+def under(n):
+    """Bytes under the game's stack that a hook may use: the music's calls come on top of a hook's own"""
+    return 80 if has_music(n) else 64                           # not-address: bytes
+
+
+def by_music(n, p, i, a, b):
+    """Two words of bank 2 are others with the music: the interrupt in play, and the stack pointer the cells' drawing keeps, which is called from one call further down"""
+    if p != 4 or not has_music(n):
+        return False
+    at = S('local.data.page.isr') & PAGE - 1
+    if i in (at, at + 1):
+        return n.pages[4][at] | n.pages[4][at + 1] << 8 == int(rl.load_profile()['music_hooks']['syms']['mu_isr'], 16)
+    return i in (0xDAF, 0xDB0) and int(a) - int(b) in (0, 2, -254, 1, -255)                  # not-address: 0x8DAF, a page's bytes
+
 class Events:
     def __init__(self, at):
         with open(at + '.idx', 'rb') as f:
@@ -220,7 +241,7 @@ class Machine(hooklib.NextModel):
                 self.card.rst8(r, m, {**self.nr, 0x50: self.slots[0], 0x51: self.slots[1]})      # not-address: NextReg numbers and bits
                 continue
             ops[op]()
-            if r[12] < low:
+            if PAGE * 2 <= r[12] < low:                         # the music's player has a stack of its own, in its page
                 low = r[12]
         return None
 
@@ -582,6 +603,7 @@ class Run:
         self.n = n = machine(self.rom, esxsim.Card({CARD_PATH: data}))
         for b, d in banks.items():
             n.pages[2 * b], n.pages[2 * b + 1] = bytearray(d[:PAGE]), bytearray(d[PAGE:])
+        has_music(n)
         n.pages[86][nxb.READER_PATH:nxb.READER_PATH + len(CARD_PATH) + 1] = CARD_PATH.encode() + b'\0'      # not-address: as the loader puts it there
         two = bytes(z80tonex.Z80Snapshot(z80).banks[2])         # the game's own: what differs from it is a hook's
         before = {4: two[:PAGE], 5: two[PAGE:]}
@@ -728,7 +750,7 @@ class Run:
             self.fail('memory slots differ', n.slots, o.slots)
         if n.nr[7] & 3 != (3 if kind == 'o' else 0):            # not-address: from a scene's load to its first change of screens the game runs at 28 MHz
             self.fail('speed not given back', kind, n.nr[7])
-        if sp - low > 64:                                       # not-address: bytes under the stack the game leaves alone
+        if sp - low > under(n):
             self.fail('stack too deep', sp - low)
         if n.c['upload into a shown pattern!']:
             self.fail('a pattern on show was changed', n.c.pop('upload into a shown pattern!'))
@@ -737,7 +759,7 @@ class Run:
         if n.card.bad:
             self.fail('card', n.card.bad[:2])
             n.card.bad.clear()
-        extra = {p for p in n.touched if p > 15} - set(range(80, 86)) - set(range(48, 80)) - {26, 86, 87}
+        extra = {p for p in n.touched if p > 15} - set(range(80, 86)) - set(range(48, 80)) - {26, 86, 87} - ({20, 21, 90} if has_music(n) else set())
         if extra:
             self.fail('pages of the build changed', sorted(extra))
         self.memory(kind, pages, o, n, sp, o7)
@@ -766,7 +788,7 @@ class Run:
             a, b = np.frombuffer(bytes(o.pages[p]), np.uint8), np.frombuffer(bytes(n.pages[p]), np.uint8)
             for i in np.flatnonzero(a != b):
                 i = int(i)
-                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 < sp - 0x8000 - i <= 64):        # not-address: where bank 2 stands; bytes under the stack
+                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 < sp - 0x8000 - i <= under(n)) or by_music(n, p, i, a[i], b[i]):        # not-address: where bank 2 stands
                     continue
                 if kind in 'lbk' and (p == hidden and i < 0x1800 and b[i] == pages[p][i] or rl.in_plots(p, i)):        # not-address: a figure's dots
                     continue

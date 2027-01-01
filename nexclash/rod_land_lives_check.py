@@ -145,7 +145,7 @@ class Lives(pc.Duo):
                 continue
             a, b = np.frombuffer(bytes(o.pages[p]), np.uint8), np.frombuffer(bytes(n.pages[p]), np.uint8)
             for i in map(int, np.flatnonzero(a != b)):
-                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 <= sp - i <= 64) or rl.in_plots(p, i) or (p, i) in self.lost0:       # not-address: bytes under the stack
+                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 <= sp - i <= pc.ck.under(n)) or rl.in_plots(p, i) or (p, i) in self.lost0 or pc.ck.by_music(n, p, i, a[i], b[i]):
                     continue
                 self.fail('memory differs', p, hex(i), int(a[i]), int(b[i]))
                 self.lost0.add((p, i))                          # said once

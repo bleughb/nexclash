@@ -159,8 +159,10 @@ class Player(ck.Machine):
             if op == 0x76:                                      # not-address: HALT
                 if not r[IFF]:
                     raise RuntimeError('HALT with interrupts off at %04X' % pc)
-                self.next_frame()
-                r[TS], r[PC] = int(self.due) + 1, pc + 1
+                if self.due is None or r[TS] < self.due:        # else one waits since the EI before
+                    self.next_frame()
+                    r[TS] = int(self.due) + 1
+                r[PC] = pc + 1
                 self.interrupt()
                 continue
             if pc == 8 and self.nr[0x0A] & 0x10 and self.card:  # not-address: RST 8 with the card's ROM
@@ -169,7 +171,7 @@ class Player(ck.Machine):
             ops[op]()
             if self.due is None:
                 self.next_frame()
-            elif r[TS] >= self.due:
+            elif r[TS] >= self.due and op != 0xFB:              # not-address: EI: the instruction behind it comes first
                 if op == 0xED and m[pc + 1] in (0x57, 0x5F) and r[IFF]:             # not-address: LD A,I and LD A,R: an interrupt at their end makes them say "off"
                     r[1] &= 0xFB                                # not-address: P/V
                 self.interrupt()
@@ -361,7 +363,7 @@ class Duo:
                     continue
                 if p == 5 and i in SEED:                        # the game makes its random numbers from R, which counts instructions
                     continue
-                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 <= sp - i <= 64):           # not-address: bytes under the stack
+                if (p, i) in self.sites or p == 4 and (lo <= i < lo + rl.NSTATE or 0 <= sp - i <= ck.under(n)) or ck.by_music(n, p, i, a[i], b[i]):
                     continue
                 if rl.in_plots(p, i) or p == 10 and self.whole_page() and name == 'step' and i < 0x1B00:       # not-address: the screen on show: the mask of a whole page
                     continue
