@@ -169,6 +169,7 @@ As under "Reads its own picture": none.
 - [local: a start inside a replaced instruction] failed: the saved PC was in the build's own jump.
 - [local: what an outline covered cannot be worked out later] worked: an outline taken away must give back what stands behind it; one put where nothing was has its own entry (0 of the kind): taking it away brought back a figure's column that no window had painted.
 - [local: the ring round a window needs the list of a larger window] worked: a gem's outline, gone on from a thing whose box only touched the window, left three dots of it bare for 332 passes. The verifier holds every dot an outline leaves against the original's own screen.
+- [local: figures the build empties in the game's own memory] worked: the file keeps the game's bytes, the start-up maker reads them (figures, holes, the true copy by copy()), and the setup empties them behind the maker; a recipe cannot write where it reads.
 
 ## Friction
 - reuse: [none: runner and survey]
@@ -189,3 +190,4 @@ As under "Reads its own picture": none.
 - 2026-12-27 stage B1 (hooks, engine, unit cases, ten broken builds; the first 9,000 frames).
 - 2026-12-28 repair: one dot at a pass end (frame 98,836) after an outline was taken away.
 - 2026-12-28 repair: the outline that goes on from an object right beside the window (frame 126,920). Builds: the record.
+- 2026-12-31 1.1: the figure pictures and the kept copy of the game's bytes are made at start-up from the player's own copy (about 1 s).

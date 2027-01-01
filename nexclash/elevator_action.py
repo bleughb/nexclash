@@ -20,7 +20,7 @@ import os
 import random
 import zlib
 
-from . import dma, figmask, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, sitetable, visiblecheck
+from . import dma, figmask, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, sitetable, startpics, visiblecheck
 from . import recolour as rc
 
 NAME = 'elevator_action'
@@ -127,24 +127,31 @@ def masked(ink, mask, outline=True, w=3):
     return Picture(bits(ink, w, w == 3), full - keep, outline)
 
 
+def at(q, a, wide, lines, mask=None):
+    """The picture with where its bytes lie (recipe())"""
+    q.src = (a, wide, lines, mask)
+    return q
+
+
 def pictures(peek, outline=True):
     """{(kind, n): Picture}"""
     rd = lambda a, n: bytes(peek(a + i) for i in range(n))
     out = {}
     for n in AGENTS + SPIES + (HUNDRED,):
         a = FIGURES + PIC_N * n
-        out['agent' if n in AGENTS else 'spy' if n in SPIES else 'hundred', n] = masked(rd(a, PIC_N), rd(a + MASKS.get(n, MASK_AT), PIC_N), outline)
+        out['agent' if n in AGENTS else 'spy' if n in SPIES else 'hundred', n] = at(
+            masked(rd(a, PIC_N), rd(a + MASKS.get(n, MASK_AT), PIC_N), outline), a, 3, PIC_N // 3, a + MASKS.get(n, MASK_AT))
     for n in (0, 1, 2, 6, 7, 8):
         a = HALVES + 64 * n                          # not-address: bytes of a picture two cells wide
-        out['agent', P_MADE + n] = masked(rd(a, 64), rd(a + 192, 64), outline, 2)       # not-address: its mask
+        out['agent', P_MADE + n] = at(masked(rd(a, 64), rd(a + 192, 64), outline, 2), a, 2, 32, a + 192)       # not-address: its mask
     for n in range(6):
-        out['agent', P_HEAD + n] = Picture(bits(rd(HEAD2 + 32 * n, 32), 2), None, outline)
+        out['agent', P_HEAD + n] = at(Picture(bits(rd(HEAD2 + 32 * n, 32), 2), None, outline), HEAD2 + 32 * n, 2, 16)
     for n, a in enumerate((HEAD3, HEAD3B, HEAD3B + 64)):
-        out['agent', P_TALL + n] = Picture(bits(rd(a, 48), 2), None, outline)
+        out['agent', P_TALL + n] = at(Picture(bits(rd(a, 48), 2), None, outline), a, 2, 24)
     out['shot', P_SHOT] = Picture(DOT, None, outline)
     for n in range(2):
-        out['shot', P_HIT + n] = Picture(bits(rd(HITS + 8 * n, 8), 1), None, outline)
-    out['number', P_NUM] = number(rd(NUMBER, 16))
+        out['shot', P_HIT + n] = at(Picture(bits(rd(HITS + 8 * n, 8), 1), None, outline), HITS + 8 * n, 1, 8)
+    out['number', P_NUM] = at(number(rd(NUMBER, 16)), NUMBER, 2, 8)
     return out
 
 
@@ -166,6 +173,7 @@ class Layout:
         data, tiles, seen = bytearray(), bytearray(), {bytes(128): 255}
         pics = bytearray(8 * 64)
         self.shapes = {}
+        self.cuts, self.outline = {}, outline       # {picture: [(pattern, x, y in the picture)]} of the patterns it is the first to hold
 
         def cut(v, x0, y0, cols, rows):
             out = []
@@ -190,10 +198,11 @@ class Layout:
                 x0 -= 16 * cols - 1 - (x1 - x0)
             else:
                 at = self.shapes[shape] = len(tiles)
-                for t in cut(v, x0, y0, cols, rows):
+                for i, t in enumerate(cut(v, x0, y0, cols, rows)):
                     if t not in seen:
                         seen[t] = len(data) // 128
                         data.extend(t)
+                        self.cuts.setdefault(key, []).append((seen[t], x0 + 16 * (i % cols), y0 + 16 * (i // cols)))
                     tiles.append(seen[t])
             pics[8 * n:8 * n + 8] = bytes((at, cols, rows, flip, 32 + dx + x0, 32 + dy + y0, KINDS.index(pal) << 4, 0))
         for (kind, n) in sorted(self.pics, key=lambda k: k[1]):
@@ -219,6 +228,75 @@ class Layout:
                     elif n:
                         v[x, y] = n
         return v
+
+
+def _layers(q):
+    """How many layers of its mask's edge figoutline.trim() takes off this figure as surround"""
+    ink, body, n = set(q.ink), set(q.ink) | set(q.msk), 0
+    near = figoutline.NEAR4
+    while body:
+        edge = {(x, y) for x, y in body if any((x + dx, y + dy) not in body for dx, dy in near)}
+        off = edge - ink
+        if len(off) * 2 < len(edge):
+            break
+        off |= {(x, y) for x, y in body - ink if sum((x + dx, y + dy) in off for dx, dy in near) >= 2}
+        body -= off
+        n += 1
+    return n
+
+
+def recipe(plan):
+    """plan.data as steps for the start-up, from the game's own pictures: the surround of a mask taken off, the inside, the line
+    round the figure, then each pattern that is new cut out"""
+    ink, body, out, off, corner = 1, 2, 4, 8, 16        # not-address: canvas bits; `off` also marks the line round the figure
+    four = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    r = startpics.Recipe()
+
+    def read(bit, a, wide, lines, zigzag, invert=False):
+        a -= UP
+        if not zigzag:
+            r.read(bit, a, wide, lines, x=1, y=1, invert=invert)
+            return
+        r.read(bit, a, wide, 1, x=1, y=1, invert=invert, again=[(a + 2 * wide * k, 1, 1 + 2 * k, 0xFF) for k in range(1, lines // 2)])
+        a += 2 * wide - 1                               # every second line from right to left
+        r.read(bit, a, wide, 1, byte=-1, x=1, y=2, invert=invert, again=[(a + 2 * wide * k, 1, 2 + 2 * k, 0xFF) for k in range(1, lines // 2)])
+
+    for key in sorted(plan.cuts, key=lambda k: plan.cuts[k][0][0]):
+        q = plan.pics[key]
+        ring = plan.outline
+        if key[0] == 'shot' and key[1] == P_SHOT:        # our own two lines of two dots
+            r.size(10, 4)                               # not-address: DOT with room round it
+            r.box(4, 1, 2, 2, ink)                      # not-address: DOT, one dot in
+        else:
+            a, wide, lines, mask = q.src
+            r.size(8 * wide + 2, lines + 2)
+            read(ink, a, wide, lines, mask is not None and wide == 3)
+        if key[0] == 'number':                           # no line: the digits on their whole box
+            r.box(1, 1, 16, 8, body)                    # not-address: the number's box
+            r.map({ink | body: INK, body: INSIDE})
+        elif key[0] != 'shot' and q.src[3] is not None:
+            read(body, q.src[3], wide, lines, wide == 3, invert=True)
+            r.map({ink: ink | body, ink | body: ink | body})
+            for _layer in range(_layers(q)):
+                r.map({0: out})
+                r.near(out, out | ink, off)
+                r.beside(off, four, 2, out | ink | off, corner)
+                r.map({body | off: out, body | corner: out})
+            r.map({out: 0})
+            if ring:
+                r.near(body, body, off)
+            r.map({ink | body: INK, body: INSIDE, off: RING})
+        else:
+            if ring:
+                r.near(ink, ink, body)
+                r.map({body: RING})
+        r.dest(PAT_BANK, plan.cuts[key][0][0] * 128)    # not-address: bytes of a pattern
+        for i, (n, x, y) in enumerate(plan.cuts[key]):
+            if n != plan.cuts[key][0][0] + i:
+                raise ValueError('%s: patterns out of order' % (key,))
+        r.cut([(x + 1, y + 1) for _n, x, y in plan.cuts[key]])
+        r.mark()
+    return r
 
 
 def _gfx(peek):
@@ -333,6 +411,8 @@ class Patch:
         if not self.sprites:
             return
         self.make(low(lambda a: ram[a]))
+        # made at start-up; a build with a colour map of its own carries them (none has one: a paint file goes through recolour())
+        self.start_pictures = None if rc.entries(self.cmap) else recipe(self.plan)
         self.extra_banks = {HOOK_PAGE // 2: self.page + bytes(BANK - len(self.page)), PAT_BANK: self.pats}
         self.sites = []
         for a, new in self.new:                      # in the start file's place; the game moves them with its program
