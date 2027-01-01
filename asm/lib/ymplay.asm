@@ -5,6 +5,10 @@
 ;   YP_RINGA, YP_RINGB  EQU: two 8K pages that nothing else uses while a tune plays: the streams' last 2K each. At slots 2 and 3
 ;   YP_TUNES            the label of the records' addresses, a word a tune, tune 1 first. A record: 1 byte: the part that follows the last
 ;                       one (0 the first), 0xFF: none: silence; then 23 bytes a part: its frames, then page and address (at slot 1) of each stream
+; May be given (DEFINE), for a page with little room or for two chips (the library once in a MODULE for each, then YP_TUNES is the module's own):
+;   YP_1K               the streams' last 1K each instead of 2K (ymtune.lz_encode(data, 1023)): two chips' rings are 14K then, and YP_RING is where the
+;                       first of the seven lies, a high byte (4 a stream); YP_RINGA and YP_RINGB are not asked for
+;   YP_CHIP             which chip: 0xFE the second one (if not given), 0xFD the third
 ; Its caller maps YP_RINGA and YP_RINGB before yp_frame and gives slots 1, 2 and 3 back afterwards.
 ;
 ;   yp_start    A = a tune, from its first frame
@@ -21,7 +25,13 @@ yp_per: DW 0, 0, 0
 yp_regs: DS 11                                  ; the second AY's registers 0 to 10
 yp_fb:  DS 10                                   ; a frame's bytes: three periods' steps, volume and mixer of three channels, the noise
 yp_nb:  DB 2, 2, 2, 1, 1, 1, 1                  ; bytes a frame of each stream
+        IFDEF YP_1K
+yp_rb:  DB YP_RING, YP_RING + 4, YP_RING + 8, YP_RING + 12, YP_RING + 16, YP_RING + 20, YP_RING + 24 ; its ring
+YP_HIGH EQU 3                                   ; not-address: the ring's pages less one
+        ELSE
 yp_rb:  DB 0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70 ; its ring
+YP_HIGH EQU 7                                   ; not-address: the ring's pages less one
+        ENDIF
 yp_st:  DS 7 * 10                               ; page, address, literals left, bytes to copy, from, to, ring
 
 yp_silent: ld hl,yp_mute
@@ -32,7 +42,11 @@ yp_write: ld hl,yp_regs
         ld d,0
 ; registers D to 10 from HL
 yp_out: ld bc,0xFFFD                            ; not-address
+        IFDEF YP_CHIP
+        ld a,YP_CHIP
+        ELSE
         ld a,0xFE
+        ENDIF
         out (c),a
 .r:     out (c),d
         ld b,0xBF
@@ -229,7 +243,7 @@ yp_frame: ld hl,(yp_left)
         or a
         sbc hl,de
         ld a,h
-        and 7
+        and YP_HIGH
         ld (ix+6),a
         ld (ix+5),l
 .cp:    dec (ix+4)
@@ -243,7 +257,7 @@ yp_frame: ld hl,(yp_left)
         ld c,a
         ld a,(ix+6)
         inc a
-        and 7
+        and YP_HIGH
         ld (ix+6),a
         ld a,c
 .put:   ld e,(ix+7)
@@ -257,7 +271,7 @@ yp_frame: ld hl,(yp_left)
         ret nz
         ld a,(ix+8)
         inc a
-        and 7
+        and YP_HIGH
         ld (ix+8),a
         ld a,c
         ret
