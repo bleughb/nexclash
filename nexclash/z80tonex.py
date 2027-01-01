@@ -368,6 +368,25 @@ def rom128_0():
     return bytes(read_bin_file(ROM128[0], 16384))
 
 
+def rom128_1():
+    """The 128K's second ROM (SkoolKit's copy): what a 128K game reads below 0x4000 in play. It differs from the 48K's in a few
+    bytes (0x004B, 0x0B52, 0x1349, 0x1B7D, 0x1BF4, 0x2646) and from 0x386E on."""
+    from skoolkit import ROM128, read_bin_file
+    return bytes(read_bin_file(ROM128[1], 16384))
+
+
+def whole_rom(patch):
+    """The ROM an altrom_whole() build brings: Sinclair's 48K one, or the 128K's second for a patch with rom128 = True (its game reads ROM bytes as
+    numbers past 0x0B51), with patch.rom_bytes = {address: bytes} in it: a second part's code, where the game reads and runs no ROM. The build's own
+    bytes lo..hi go over it."""
+    rom = bytearray(rom128_1() if getattr(patch, 'rom128', False) else rom48())
+    for a, b in getattr(patch, 'rom_bytes', {}).items():
+        rom[a:a + len(b)] = b
+    if len(rom) != 0x4000:
+        raise ValueError('patch.rom_bytes leaves the ROM')
+    return bytes(rom)
+
+
 def altrom0(patch):
     """(lo, hi) when the stub fills alt ROM image 0 (what a 128K game sees with ROM 0 selected) from the
     128K editor ROM + the build's bytes lo..hi of patch.page: patch.altrom0 on any alt ROM build of the new
@@ -993,7 +1012,7 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         if ROM48_BANK in banks:
             raise ValueError('bank %d holds the whole alt ROM image source (z80tonex.ROM48_BANK); the build uses it'
                              % ROM48_BANK)
-        banks[ROM48_BANK] = rom48()
+        banks[ROM48_BANK] = whole_rom(patch)
     if altrom0(patch):
         if ROM128_0_BANK in banks:
             raise ValueError('bank %d holds alt image 0\'s source (z80tonex.ROM128_0_BANK); the build uses it'

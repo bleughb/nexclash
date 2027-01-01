@@ -26,6 +26,9 @@ Two whole machine-played recordings (20,273 and 20,153 frames, 6 games each).
 | Boot | simulated: registers and RAM as the snapshot |
 | ROM paths | pass: every ROM byte the game runs as recorded |
 | OverSpec | the plain and the sprite build run to play |
+- Since 1.1 the patterns are made at start-up from your own copy (nexclash/startauto.py, maker in bank 3); the loading
+  stub saves and restores the game's screen, so the file carries neither (checked with nexclash.derived: pictures 0).
+- The four editions built from other dumps (cookie_ed427bc0, ed5cb948, edaacb4d, ede08b3d) are 1.1 too, built and checked the same way.
 
 ## Recordings
 - The rzxarchive lists a recording of this game and denies its distribution. The two here are machine-played from
@@ -106,6 +109,9 @@ game's speed as the original's over a minute of play.
   colours, figures as sprites.
 - 2026-11-20: the bitmap is kept (the figures stay drawn under their sprites); only the colour paint goes.
 
+## Lesson use
+- [none: a repair of what the file carries; docs/ENGINE_CONTRACT.md "Ready-made pictures" was followed]
+
 ## Lessons
 - [kb lesson.palette-check-reads-tables: this engine's build step] An Enhanced build's fixed colours were compared as symbols only, never with
   the RGB the set-up uploads (Codex review 2026-11-20): palette_wrong replays the boot's NEXTREG writes against the
@@ -117,6 +123,8 @@ game's speed as the original's over a minute of play.
   bottom line is above line 31 (a signed compare in the cut), and the sprites had shown one line of it.
 - [kb lesson.rewritten-graphics-no-prebuilt-patterns: this game's hooks] A copy of a routine the game rewrites as it runs keeps the bytes it was assembled
   with. Where every caller wants the change, the one instruction is changed in place.
+- [local: this build] worked: the patterns are one plain read each of the game's rows (no dot of our own), so they
+  are made at start-up; the loading stub holds the game's screen in a spare page, not in the file.
 
 ## Friction
 - reuse: [local: this game's module] pssst's module and hooks, turned into this game's by one script and a new

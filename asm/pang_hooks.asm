@@ -66,6 +66,46 @@ USED    EQU 0x0500      ; not-address: 128 x: the pattern is on show
 BUF     EQU 0x0580      ; not-address: 128 bytes: a pattern cut by a text
 PICS    EQU 0x0600      ; not-address: 64 pictures x 8: place in TILES, columns, rows, mirrored (8), x to add, y to add, palette * 16, 0
 TILES   EQU 0x0800      ; not-address: patterns of the pictures, 255: empty
+; ---- "Painted scenery" (PAINTED; asm/pang_pack.asm reads the picture pack): Layer 2 between the ULA and the sprites ----
+L_ON    EQU 0x0A00      ; not-address: 0 no painting, 1 on show, more: flips to go + 1
+L_HOLE  EQU 0x0A01      ; not-address: pixels of the text's hole, 0 none
+L_HX    EQU 0x0A02      ; not-address: its column
+L_M7    EQU 0x0A03      ; not-address: the game's page at slot 7
+L_NBAR  EQU 0x0A04      ; not-address: breaking bars of the stage
+L_ROW   EQU 0x0A05      ; not-address: 16 x the text's line that is cut out of a sprite
+L_PAN   EQU 0x0A06      ; not-address: 1: the painted frame and panel are on Layer 2
+L_SEC   EQU 0x0A07      ; not-address: what the painted panel shows: the seconds, the minutes,
+L_MIN   EQU 0x0A08      ; not-address
+L_PAIR  EQU 0x0A09      ; not-address: the pair of digits the game printed last,
+L_WHO   EQU 0x0A0A      ; not-address: who plays,
+L_SCORE EQU 0x0A80      ; not-address: both scores, 6 bytes
+L_BARS  EQU 0x0A10      ; not-address: 14 x 8: place in the map, what stands there, x, y, cells, 1 standing, 0 whole 1 broken 2 gone
+L_SAVE  EQU 0x0B00      ; not-address: the painting under a text, at most TEXTMAX cells
+L_STR   EQU 0x0E00      ; not-address: the text's characters
+L_MASK  EQU 0x0F00      ; not-address: 8 lines of 16: the dots of the painted letters, their black edge with them
+TEXTMAX EQU 12          ; not-address
+BLACK   EQU 254         ; not-address: Layer 2's black
+L_PAGE  EQU 0x0A0B      ; not-address: 0, or 1 + the painted page on show: title, map, bonus (player 1, 2, both), ending
+L_PTR   EQU 0x0A0C      ; not-address: 2 bytes: the characters the game prints on it
+L_SAID  EQU 0x0A0E      ; not-address: what the bubble has: the low byte of its place
+LSHOW   EQU 48          ; not-address: Layer 2's first page (bank 24), 256 x 192
+LCLEAN  EQU 54          ; not-address: 5 pages: the place without bars and ladders
+LPANEL  EQU LSHOW+5     ; not-address: the panel, lines 160-191
+LGROUND EQU 80          ; not-address: the panel without what changes
+LFONT   EQU 68          ; not-address: glyphs of 64 bytes, 255 see-through
+F_TEXT  EQU 79          ; not-address: A to Z for the texts over the window
+LDIG    EQU 69          ; not-address: two pages of tiles of 64 bytes, digits on their cell's ground:
+T_TIME  EQU 0           ; not-address: LDIG: 10 for the minutes, tens, units;
+T_ONE   EQU 30          ; not-address: 10 for each cell of player 1's score
+T_TWO   EQU 0           ; not-address: LDIG + 1: the same of player 2's;
+T_FACES EQU 60          ; not-address: four faces, eight cells without HIT FIRE
+SLOT2   EQU 10          ; not-address: the game's page at slot 2
+SCREEN2 EQU 0x4000      ; not-address: address of slot 2
+PACKPG  EQU 26          ; not-address: the pack reader's page
+PACKRUN EQU 0xFFFD      ; not-address: its entry, with the page at slot 7
+LPORT   EQU 0x123B      ; not-address: Layer 2's port: bit 1 on
+PAL_ALL EQU 0x10        ; not-address: NR 0x43: Layer 2 shows its first palette: everything;
+PAL_BARE EQU 0x14       ; not-address: its second: frame and panel round a black window
 ; ---- pictures (the engine's PIC_*) ----
 P_PLAYER EQU 4          ; not-address: 32 of them
 P_TAG   EQU 36          ; not-address: 4
@@ -234,9 +274,16 @@ show:   ld hl,(V_SP)
         jr z,.same              ; shown for the wipe: the texts were printed on both screens
         xor a
         ld (V_CUT),a
+        IFDEF PAINTED
+        call p_heal
+        call p_panel
+        ENDIF
 .same:  xor a
         ld (V_SHOTS),a
         ld (V_STEP),a
+        IFDEF PAINTED
+        call p_show
+        ENDIF
         call first
         ld hl,ROPES
 .r:     ld a,(hl)
@@ -681,6 +728,10 @@ cut:    push hl
         ld a,TEXTY
         sub (hl)
         ld e,a                  ; its first line
+        IFDEF PAINTED
+        xor a
+        ld (L_ROW),a
+        ENDIF
         ld b,8
 .y:     ld a,e
         cp 16
@@ -703,6 +754,10 @@ cut:    push hl
         cp (hl)
         pop hl
         jr nc,.keep
+        IFDEF PAINTED
+        call p_dot
+        jr z,.keep
+        ENDIF
         ld a,(hl)
         bit 0,b
         jr nz,.low
@@ -718,7 +773,13 @@ cut:    push hl
         cp 16
         jr nz,.x
         pop bc
-.ny:    inc e
+.ny:
+        IFDEF PAINTED
+        ld a,(L_ROW)
+        add a,16
+        ld (L_ROW),a
+        ENDIF
+        inc e
         djnz .y
         ret
 
@@ -757,7 +818,13 @@ e_text: ENTER
         LEAVE R_TEXT
         jp SITE_LOCAL_TEXT_PRINT
 R_TEXT  EQU 19
-text:   ld a,(V_CUT)
+text:
+        IFDEF PAINTED
+        call p_panel            ; the last second before TIME OVER has no flip any more
+        call p_text
+        ret c                   ; the blinking text is off: nothing is covered
+        ENDIF
+        ld a,(V_CUT)
         ld hl,V_LAST
         or a
         ret nz                  ; the blinking text and its second screen: cut already
@@ -835,7 +902,10 @@ e_wipe: ENTER
         LEAVE R_WIPE
         jp SITE_LOCAL_WIPE_COLOURS
 R_WIPE  EQU 19
-wipe:   xor a
+wipe:   IFDEF PAINTED
+        call p_panel            ; a life is lost: no flip shows its last digits
+        ENDIF
+        xor a
         ld (V_STEP),a
         ld a,(V_LAST)
         or a
@@ -926,12 +996,20 @@ e_step: jr z,.last
         LEAVE R_STEP
         jp SITE_LOCAL_WIPE_STEP
 .last:  ENTER
+        IFDEF PAINTED
+        ld hl,V_STEP
+        inc (hl)
+        call p_step             ; the last column
+        ENDIF
         call off
         LEAVE R_STEP
         jp SITE_LOCAL_WIPE_EXIT
 R_STEP  EQU 20
 step:   ld hl,V_STEP
         inc (hl)
+        IFDEF PAINTED
+        call p_step
+        ENDIF
         ld a,(V_LAST)
         or a
         ret z
@@ -1057,7 +1135,13 @@ masks:  ld a,(V_STEP)
 off:    xor a
         ld (V_LAST),a
         ld (V_CUT),a
-hideall: ld b,128
+        IFDEF PAINTED
+        ld (L_ON),a
+        ld (L_HOLE),a
+        nextreg 0x43,PAL_BARE   ; the window is black, as the game leaves it; frame and panel stay
+        ENDIF
+hideall:
+        ld b,128
 .h:     ld a,b
         dec a
         nextreg 0x34,a
@@ -1066,6 +1150,14 @@ hideall: ld b,128
         ret
 
 ; ==== the screen is cleared: CALL e_off over LD HL,the screen. The game's stack; interrupts may be on ===========================
+        IFDEF PAINTED
+e_off:  ENTER                   ; (interrupts are off: every page ends in its interrupt routine)
+        call hideall
+        call p_clear
+        LEAVE R_PAINT
+        ld hl,HW_SCREEN
+        ret
+        ELSE
 e_off:  push af
         push bc
         HLIB_SPEED_IN_SP
@@ -1083,6 +1175,7 @@ e_off:  push af
         ld hl,HW_SCREEN
         ret
 R_OFF   EQU 25
+        ENDIF
 
 ; ==== a new stage: CALL e_new over CALL its set-up: no notes, all patterns ======================================================
 e_new:  ENTER
@@ -1091,6 +1184,9 @@ e_new:  ENTER
         jp SITE_LOCAL_STAGE_SETUP
 R_NEW   EQU 19
 fresh:  call off
+        IFDEF PAINTED
+        call p_frame
+        ENDIF
         ld de,0x08F7            ; not-address: the game's window, x 8-247
         ld bc,0x0897            ; not-address: y 8-151
         call window
@@ -1149,6 +1245,693 @@ window: nextreg 0x1C,0x02
         ld a,c
         nextreg 0x19,a
         ret
+
+        IFDEF PAINTED
+; ==== Painted scenery: Layer 2 lies over the game's screen; the game goes on drawing underneath ================================
+; p_layer: A = 2 on, 0 off. NR 0x69 would do it too, but its other bits are the screen on show and the Timex port
+p_layer: ld bc,LPORT
+        out (c),a
+        ret
+
+; CALL e_paint over LD HL,the interrupt routine: the stage is set up, interrupts are off
+e_paint: ENTER
+        ld a,(SITE_LOCAL_STAGE_NUMBER)
+        ld e,a
+        ld d,0
+        call p_job
+        LEAVE R_PAINT
+        ld hl,SITE_IRQ_HANDLER
+        ret
+R_PAINT EQU 20
+
+; p_job: job D, E of the reader's page (asm/pang_pack.asm)
+p_job:  ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,HW_NR_MMU0+7
+        out (c),a
+        inc b
+        in a,(c)
+        ld (L_M7),a
+        nextreg HW_NR_MMU0+7,PACKPG
+        call PACKRUN
+        ld a,(L_M7)
+        nextreg HW_NR_MMU0+7,a
+        ret
+
+; ==== the pages outside the stages: a whole picture on Layer 2 pages of their own ================================================
+; p_clear: the screen is cleared for the next page: the colours in A, pushed first, tell which. Its picture comes from the card and is
+; on show before the game has drawn anything. For a stage what is on show goes black: p_frame brings the frame
+p_clear: ld a,(STK-1)
+        ld e,0
+        cp C_TITLE
+        jr z,.page
+        ld e,5
+        cp C_ENDING
+        jr z,.page
+        cp C_MAP
+        jr nz,.stage
+        ld a,(SITE_LOCAL_STAGE_NUMBER)
+.m:     sub 3
+        jr nc,.m
+        ld e,1
+        add a,3
+        jr z,.page              ; the first stage of a place: the map
+        ld a,(SITE_LOCAL_PANEL_PLAYERS)
+        and 3
+        inc a
+        ld e,a
+.page:  ld d,J_PAGE
+        jr p_job
+.stage: ld d,J_DARK
+        ld a,(L_PAGE)
+        or a
+        jr nz,p_job
+        jp p_layer
+C_TITLE EQU 0x45                ; not-address: the colours the game clears the screen with
+C_MAP   EQU 0x0E                ; not-address: map or bonus page
+C_ENDING EQU 0x33               ; not-address: (the number of the stage behind the last)
+J_PAGE  EQU 1                   ; not-address: the reader's jobs: page E
+J_DARK  EQU 2                   ; not-address: black
+J_BACK  EQU 3                   ; not-address: frame and panel again
+J_SAY   EQU 4                   ; not-address: the bubble's three lines
+J_MOUTH EQU 5                   ; not-address: a mouth
+J_BONUS EQU 6                   ; not-address: the bonus page's two lines
+J_RIDE  EQU 7                   ; not-address: the ending moves
+J_TELL  EQU 8                   ; not-address: its two lines
+J_WIPE  EQU 9                   ; not-address: column E of every cell black
+; p_page: job D, if there is a painted page
+p_page: ld a,(L_PAGE)
+        or a
+        jr nz,p_job
+        ret
+; CALL e_say over LD DE,nn: HL = the bubble's three lines, printed again and again
+e_say:  ENTER
+        ld a,(L_SAID)
+        cp l
+        jr z,.same
+        ld a,l
+        ld (L_SAID),a
+        ld (L_PTR),hl
+        ld d,J_SAY
+        call p_page
+.same:  LEAVE R_PAINT
+        ld de,SITE_LOCAL_TITLE_SAY_AT
+        ret
+; CALL e_mouth over LD DE,nn: HL = one of three mouths of 48 bytes
+e_mouth: ENTER
+        ld a,l
+        sub low SITE_LOCAL_TITLE_MOUTHS
+        ld e,a
+        ld d,J_MOUTH
+        call p_page
+        LEAVE R_PAINT
+        ld de,SITE_LOCAL_TITLE_MOUTH_AT
+        ret
+; CALL e_bonus over CALL the text routine
+e_bonus: ENTER
+        ld d,J_BONUS
+        call p_page
+        LEAVE R_TEXT
+        jp SITE_LOCAL_TEXT_PRINT
+; JP e_ride over JP
+e_ride: ENTER
+        ld d,J_RIDE
+        call p_page
+        LEAVE R_TEXT
+        jp SITE_LOCAL_ENDING_CAR
+; CALL e_tell over LD DE,nn: BC = the ending's two lines
+e_tell: ENTER
+        ld hl,(STK-4)           ; BC, pushed
+        ld (L_PTR),hl
+        ld d,J_TELL
+        call p_page
+        LEAVE R_PAINT
+        ld de,SITE_LOCAL_ENDING_TELL_AT
+        ret
+
+; CALL e_over over LD (nn),A: a stage has ended. The flip before the wipe comes later, or not at all: the last digits are drawn now
+e_over: ld (SITE_LOCAL_STAGE_TUNE),a
+        ENTER
+        call p_panel
+        LEAVE R_OVER
+        ret
+R_OVER  EQU 20
+
+; p_show: another picture of the game is on show. The first flip of a stage shows the empty window, the second its first picture
+p_show: ld a,(L_ON)
+        or a
+        ret z
+        dec a
+        jr z,.bars
+        ld (L_ON),a
+        dec a
+        ret nz
+        nextreg 0x43,PAL_ALL
+        ret
+; a bar that breaks is gone from the map at once, from the picture the game draws next: seen at the flip after the next
+.bars:  ld a,(L_NBAR)
+        or a
+        ret z
+        ld b,a
+        ld hl,L_BARS
+.b:     push bc
+        push hl
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        inc l
+        ld a,(de)
+        cp (hl)
+        jr z,.next
+        ld a,l
+        add a,5
+        ld l,a
+        ld a,(hl)
+        cp 2
+        jr z,.next
+        inc (hl)
+        or a
+        call nz,p_gone
+.next:  pop hl
+        ld bc,8
+        add hl,bc
+        pop bc
+        djnz .b
+        ret
+; p_gone: HL = the last byte of a broken bar's entry: the place comes back in its cells
+p_gone: dec l
+        ld c,(hl)               ; 1: standing
+        dec l
+        ld b,(hl)               ; its cells
+        dec l
+        ld d,(hl)
+        dec l
+        ld e,(hl)
+.c:     push bc
+        push de
+        call .cell
+        pop de
+        pop bc
+        ld a,c
+        or a
+        jr nz,.down
+        inc e
+        djnz .c
+        jr .slots
+.down:  inc d
+        djnz .c
+.slots: nextreg HW_NR_MMU0+2,SLOT2
+        nextreg HW_NR_MMU0+3,SLOT3
+        ret
+.cell:  ld a,d                  ; cell E, D of the window: line 8 + 8 x D, column 8 + 8 x E
+        inc a
+        ld d,a
+        rrca
+        rrca
+        and 7                   ; 32 lines a page
+        ld b,a
+        add a,LCLEAN
+        nextreg HW_NR_MMU0+2,a
+        ld a,b
+        add a,LSHOW
+        nextreg HW_NR_MMU0+3,a
+        ld a,e
+        inc a
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld e,a
+        ld a,d
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        ld h,a
+        or high WINDOW
+        ld d,a
+        set 6,h                 ; slot 2
+        ld bc,0x08FF            ; not-address: 8 lines; C: 64 LDIs do not reach B
+.l:     DUP 8
+        ldi
+        EDUP
+        ld a,l
+        sub 8
+        ld l,a
+        ld e,a
+        inc h
+        inc d
+        djnz .l
+        ret
+
+; p_text: a text goes onto the screen on show, or its blanks: GET READY blinks. Painted letters go over the painting. Blanks:
+; painting and sprites come back whole. Carry: nothing is covered, the hook is done
+p_text: ld a,(L_ON)
+        dec a
+        jr nz,.no
+        ld hl,STK-5             ; pushed: AF, BC, DE, HL, IX
+        ld a,(SITE_LOCAL_FLIP_SIDE)
+        xor (hl)                ; D: the text goes to the other screen, not to the one on show
+        rla
+        ret c
+        dec l
+        ld a,(hl)
+        and 31
+        add a,a
+        add a,a
+        add a,a
+        ld (L_HX),a
+        inc l
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld hl,L_STR
+        ld bc,0                 ; B = characters, C = 1: one is not a blank
+.n:     ld a,(de)
+        inc de
+        or a
+        jr z,.e
+        ld (hl),a
+        inc l
+        inc b
+        cp 32
+        jr z,.n
+        ld c,1
+        jr .n
+.e:     ld a,b
+        cp TEXTMAX+1
+        jr nc,.no
+        dec c
+        jr nz,p_blank
+        ld a,(L_HOLE)
+        or a
+        ret nz                  ; its second screen, or it stands there already (carry clear)
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        ld (L_HOLE),a
+        jp p_print
+.no:    or a
+        ret
+; the blanks: sprites cut for the text show their patterns again
+p_blank: call p_heal
+        ld a,(V_CUT)
+        or a
+        jr z,.d
+        xor a
+        ld (V_CUT),a
+        ld a,(V_LAST)
+        or a
+        jr z,.d
+        ld b,a
+        ld l,0
+.s:     ld h,high OWN
+        ld a,(hl)
+        cp 255
+        jr z,.k
+        ld h,high SHP
+        set 7,l
+        ld a,(hl)
+        res 7,l
+        ld h,high OWN
+        ld (hl),a
+        push bc
+        call rename
+        pop bc
+.k:     inc l
+        djnz .s
+.d:     scf
+        ret
+; p_print: the painting under the text is kept, then its letters go over it; L_MASK = their dots. Carry clear
+p_print: nextreg HW_NR_MMU0+3,LSHOW+(TEXTY-32)/32
+        nextreg HW_NR_MMU0+2,LFONT
+        ld de,L_SAVE
+        ld h,high WINDOW
+.k:     ld a,(L_HX)
+        ld l,a
+        ld a,(L_HOLE)
+        ld c,a
+        ld b,0
+        ldir
+        inc h
+        bit 3,h
+        jr z,.k
+        ld hl,L_MASK
+        ld b,128
+        xor a
+.z:     ld (hl),a
+        inc l
+        djnz .z
+        ld ix,L_STR             ; IXL: the character's number, its byte in a line of the mask
+.c:     ld a,(L_HOLE)
+        rrca
+        rrca
+        rrca
+        cp ixl
+        jr z,.done
+        ld a,(ix+0)
+        sub 'A'
+        cp 26
+        jr nc,.next
+        add a,F_TEXT
+        call p_glyph
+        ld a,(L_HX)
+        ld e,a
+        ld a,ixl
+        add a,a
+        add a,a
+        add a,a
+        add a,e
+        ld e,a
+        ld d,high WINDOW
+        ld a,ixl
+        ld (V_I),a
+        ld b,8
+.y:     push bc
+        ld b,8
+.x:     ld a,(hl)
+        inc l
+        cp 255                  ; carry: a dot
+        jr z,.s
+        ld (de),a
+.s:     rl c
+        inc e
+        djnz .x
+        ld a,e
+        sub 8
+        ld e,a
+        inc d
+        push hl
+        ld hl,V_I
+        ld a,(hl)
+        add a,16
+        ld (hl),a
+        sub 16
+        ld l,a
+        ld h,high L_MASK
+        ld (hl),c
+        pop hl
+        pop bc
+        djnz .y
+.next:  inc ixl
+        jr .c
+.done:  nextreg HW_NR_MMU0+2,SLOT2
+        nextreg HW_NR_MMU0+3,SLOT3
+        or a
+        ret
+; p_glyph: A = a glyph or tile (0-127) -> HL = its 64 bytes at slot 2. A lost
+p_glyph: ld h,a
+        xor a
+        srl h
+        rra
+        srl h
+        rra
+        ld l,a
+        set 6,h                 ; slot 2
+        ret
+
+; p_frame: a new stage: frame and panel are on show from its first moment, the window black until its picture is there
+p_frame: ld a,(L_PAGE)
+        or a
+        jr z,.stage
+        ld d,J_BACK             ; Layer 2 is off then
+        call p_job
+.stage: ld a,(L_PAN)
+        or a
+        ret z
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x69
+        out (c),a
+        inc b
+        in a,(c)
+        rla
+        ret c                   ; the stage before is there still
+        nextreg HW_NR_MMU0+2,LGROUND
+        nextreg HW_NR_MMU0+3,LPANEL
+        ld hl,SCREEN2
+        ld de,WINDOW
+        ld bc,0x2000            ; not-address: a page
+        ldir
+        nextreg HW_NR_MMU0+2,SLOT2
+        nextreg HW_NR_MMU0+3,SLOT3
+        ld a,2
+        jp p_layer
+
+; p_panel: the numbers the game has printed since the last picture, where they differ from those on show
+p_panel: ld a,(SITE_LOCAL_CLOCK+1)
+        ld hl,L_SEC
+        cp (hl)
+        jr z,.who
+        ld (hl),a
+        ld b,a
+        push bc
+        and 15
+        add a,T_TIME+20
+        ld de,WINDOW+17*8
+        ld c,LDIG
+        call p_tile
+        pop bc
+        ld a,b
+        and 15
+        cp 9                    ; the game prints the tens with a 9 only: 0:60 stands there as 0:00
+        jr nz,.min
+        ld a,b
+        swapnib
+        and 15
+        add a,T_TIME+10
+        ld de,WINDOW+16*8
+        ld c,LDIG
+        call p_tile
+.min:   ld a,(SITE_LOCAL_CLOCK)
+        cp 10
+        jr nc,.who              ; time over: no minutes
+        ld hl,L_MIN
+        cp (hl)
+        jr z,.who
+        ld (hl),a
+        add a,T_TIME
+        ld de,WINDOW+14*8
+        ld c,LDIG
+        call p_tile
+.who:   ld a,(SITE_LOCAL_PANEL_PLAYERS)
+        ld hl,L_WHO
+        cp (hl)
+        call nz,p_join
+        ld a,(SITE_LOCAL_PANEL_PAIR)
+        ld hl,L_PAIR
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld c,a
+        ld a,(SITE_LOCAL_PANEL_PLAYERS)
+        bit 1,a
+        jr nz,.two
+        srl c
+.two:   ld b,0
+        ld hl,SITE_LOCAL_PANEL_SCORES
+        add hl,bc
+        ld b,(hl)               ; the two digits
+        ld hl,L_SCORE
+        ld a,c
+        add a,l
+        ld l,a
+        ld a,(hl)
+        cp b
+        ret z
+        ld (hl),b
+        xor b
+        push af                 ; what has changed
+        ld a,c
+        ld hl,T_TWO*256+LDIG+1
+        ld e,25*8
+        sub 3
+        jr nc,.k
+        add a,3
+        ld hl,T_ONE*256+LDIG
+        ld e,1*8
+.k:     ld d,a
+        swapnib
+        add a,e
+        ld c,a                  ; the first digit's column
+        ld e,20
+        mul d,e
+        ld a,h
+        add a,e
+        ld h,a
+        ld e,c
+        ld d,(high WINDOW)+8    ; row 21
+        ld c,l
+        pop af
+        push af
+        and 0xF0
+        jr z,.low
+        push bc
+        push de
+        push hl
+        ld a,b
+        swapnib
+        and 15
+        add a,h
+        call p_tile
+        pop hl
+        pop de
+        pop bc
+.low:   pop af
+        and 15
+        ret z
+        ld a,b
+        and 15
+        add a,h
+        add a,10
+        add de,8
+; p_tile: tile A of page C to DE in the panel's page at slot 3
+p_tile: call p_glyph
+        ld a,c
+        nextreg HW_NR_MMU0+2,a
+        nextreg HW_NR_MMU0+3,LPANEL
+        ld bc,0x08FF            ; not-address: 8 lines; C: 64 LDIs do not reach B
+.l:     DUP 8
+        ldi
+        EDUP
+        add de,256-8
+        djnz .l
+        nextreg HW_NR_MMU0+2,SLOT2
+        nextreg HW_NR_MMU0+3,SLOT3
+        ret
+; p_join: A = who plays now. The second player has joined: HIT FIRE goes, four faces come
+p_join: ld b,(hl)
+        ld (hl),a
+        bit 2,a
+        ret z
+        bit 2,b
+        ret nz
+        ld a,T_FACES
+        ld de,WINDOW+3*0x800+27*8       ; not-address: row 23
+        ld b,4
+        call .row
+        ld de,WINDOW+2*0x800+24*8       ; not-address: row 22
+        ld b,8
+.row:   push bc
+        push de
+        push af
+        ld c,LDIG+1
+        call p_tile
+        pop af
+        pop de
+        pop bc
+        inc a
+        add de,8
+        djnz .row
+        ret
+; p_dot: A = a pixel of the text's line L_ROW/16. NZ: the text covers it. Keeps BC, DE, HL
+p_dot:  push hl
+        ld l,a
+        ld a,(L_HOLE)
+        or a
+        ld a,l
+        jr nz,.p
+        or 1                    ; no painting: a text covers its cells
+        pop hl
+        ret
+.p:     push bc
+        ld b,a
+        rrca
+        rrca
+        rrca
+        and 15
+        ld l,a
+        ld a,(L_ROW)
+        add a,l
+        ld l,a
+        ld h,high L_MASK
+        ld a,b
+        and 7
+        ld b,a
+        ld a,0x80
+        jr z,.t
+.s:     rrca
+        djnz .s
+.t:     and (hl)
+        pop bc
+        pop hl
+        ret
+; p_heal: the text is gone: the painting comes back under it
+p_heal: ld a,(L_HOLE)
+        or a
+        ret z
+        nextreg HW_NR_MMU0+3,LSHOW+(TEXTY-32)/32
+        ld hl,L_SAVE
+        ld d,high WINDOW
+        ld a,8
+.r:     push af
+        ld a,(L_HX)
+        ld e,a
+        ld a,(L_HOLE)
+        ld c,a
+        ld b,0
+        ldir
+        inc d
+        pop af
+        dec a
+        jr nz,.r
+        ld (L_HOLE),a
+        nextreg HW_NR_MMU0+3,SLOT3
+        ret
+
+; p_step: step V_STEP of the wipe has taken a pixel column more off every cell: the same of the painting, down to black
+p_step: ld a,(V_STEP)
+        add a,7
+        and 7
+        ld e,a
+        ld d,J_WIPE
+        ld a,(L_PAGE)
+        or a
+        jp nz,p_job
+        ld a,(L_ON)
+        dec a
+        ret nz
+        ld a,(V_STEP)
+        add a,7
+        ld c,a                  ; the column in the window's first cell
+        ld d,BLACK
+        ld a,LSHOW
+.p:     nextreg HW_NR_MMU0+3,a
+        push af
+        ld e,high WINDOW
+        ld ix,.x32
+        cp LSHOW+4
+        jr z,.short             ; lines 128-151
+        cp LSHOW
+        jr nz,.go
+        ld e,(high WINDOW)+8    ; lines 8-31
+.short: ld ix,.x24
+.go:    ld b,30
+        ld l,c
+        ld h,e
+        jp (ix)
+.x32:   DUP 8
+        ld (hl),d
+        inc h
+        EDUP
+.x24:   DUP 24
+        ld (hl),d
+        inc h
+        EDUP
+        ld a,l
+        add a,8
+        ld l,a
+        ld h,e
+        dec b
+        jr z,.done
+        jp (ix)
+.done:  pop af
+        inc a
+        cp LSHOW+5
+        jr nz,.p
+        nextreg HW_NR_MMU0+3,SLOT3
+        ret
+        ENDIF
 rom_end:
 
 ; ---- start-up, called once by the loader stub --------------------------------------------------------------------------------
@@ -1168,7 +1951,12 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         nextreg 0x41,a
         inc hl
         djnz .c
+        IFDEF PAINTED
+        call p_setup            ; (as long as what it takes the place of: the palette stays where it is)
+        nop
+        ELSE
         nextreg 0x4B,0
+        ENDIF
         ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
@@ -1209,6 +1997,50 @@ palette:
         KIND 0x1C,0x00          ; items: bright green
         KIND 0xFF,0x00          ; the aeroplane
 palette_end:
+        IFDEF PAINTED
+; from the pack, once, before the game runs: the opening picture, on show while the rest is read: frame, panel, the figures (patterns,
+; tables of the page STATE, the sprites' palette). The build has the game's own opening picture without its colours, all black: it is not
+; to be seen before the painted one; they come back under it, or at once if there is none
+p_setup: nextreg 0x4B,0
+        ld a,HW_NR_MMU0+7
+        call .read
+        push af
+        nextreg HW_NR_MMU0+7,PACKPG
+        nextreg HW_NR_MMU0,STATE
+        ld de,J_PAGE*256+6      ; not-address: the opening picture's number
+        call PACKRUN
+        ld hl,p_colours
+        ld de,HW_SCREEN+6144    ; not-address: its colour cells
+        ld bc,768               ; not-address: the cells of a screen
+        ldir
+        ld d,255
+        call PACKRUN
+        ld a,(L_PAGE)
+        or a
+        jr z,.e
+        ld e,HOLD               ; it stands as long as the game's own did with this start-up
+.f:     call .line
+        jr nz,.f
+.g:     call .line
+        jr z,.g
+        dec e
+        jr nz,.f
+.e:     nextreg HW_NR_MMU0,255
+        pop af
+        nextreg HW_NR_MMU0+7,a
+        ret
+.line:  ld a,0x1F               ; the beam's line, its low byte: 192 is there once a frame
+        call .read
+        cp 192                  ; not-address: a line
+        ret
+.read:  ld bc,HW_PORT_NEXT_REG_SELECT
+        out (c),a
+        inc b
+        in a,(c)
+        ret
+HOLD    EQU 44                  ; not-address: frames
+p_colours: ds 768               ; not-address: (the build writes them)
+        ENDIF
 setup_end:
 
         SAVEBIN "pang_rom.bin",ROM_ORG,rom_end-ROM_ORG
