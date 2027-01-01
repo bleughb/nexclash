@@ -22,8 +22,9 @@
 ; each one, so its fill no longer changes at cell edges. Score labels (0xC6C4, 0xC742) stay on the ULA.
 ; Slots: tiles 0-63, bombs 64-87, figures 88+2i and 89+2i (object i; a figure is up to 24 pixels wide).
 ; Higher on top, which is the game's own order: tiles, then bombs, then figures in object order.
-; Colours: one sprite palette, indices 1-15 (docs/COLOURS.md: the sheet's swatches); patterns from bomb_jack.py, a
-; figure kind's defaults plus the colour map. 0 = transparent; the 4th byte of a block entry is the palette offset, 0.
+; Colours: indices 1-15 (docs/COLOURS.md: the sheet's swatches); patterns from bomb_jack.py, a figure kind's defaults plus the
+; colour map. 0 = transparent; the 4th byte of a block entry is the palette offset: 0, or a painted figure's set.
+; PAINTED ("Painted scenery"): Layer 2 between the ULA and the sprites, asm/bomb_jack_paint.asm.
 ; One hook byte, TILEC 0x6E40 in the clean copy: the next tile slot, only live from the clear to 0xD98F, which
 ; rewrites the copy before anything reads it.
 
@@ -43,6 +44,10 @@ SAVEP   EQU 64989
 BOMB0   EQU 62227
 NSPR    EQU 110
 TILEC   EQU 0x6E40
+SCENERY EQU 0xE6F6
+PAINTPG EQU 27                  ; "Painted scenery": its code and variables, at slot 0 while they run
+PACKPG  EQU 26                  ; the picture pack's reader, at slot 7
+PACKRUN EQU 0xFFFD
 TILEPAL EQU 0
 TILE    EQU 0xD789
 SLOT_B  EQU 64
@@ -201,7 +206,7 @@ e_tl:   push af
         ld a,(62163)
         and 0xF8
         ld l,a
-        ld c,TILEPAL<<4
+tilepal: ld c,TILEPAL<<4         ; (its second byte: another palette offset for painted platforms)
         ld a,(62165)
 neg_tl: call xyy
         ld a,b
@@ -274,6 +279,21 @@ neg_y:  add a,32
         nextreg 0x39,a
         ret
 
+        IFDEF PAINTED
+; ---- the ways out of the page PAINTPG (asm/bomb_jack_paint.asm): the ROM back at slot 0, then on to the address on the stack ----
+o_ret:  nextreg 0x50,255
+        ret
+; the hidden scenery at 28 MHz (p_plc): what the pack took from the card's time comes back here. The caller's speed is on the stack
+o_plc:  nextreg 0x50,255
+        call SCENERY
+        ex (sp),hl
+        push af
+        ld a,h
+        nextreg 0x07,a
+        pop af
+        pop hl
+        ret
+        ENDIF
 ; 0x39FF-0x3A00 stay FF: the game runs IM 2 with I = 0x39, so the vector is read here and must stay 0xFFFF.
         DS 0x3A01-$,0xFF
 ; 16 rows x 3 pairs (mask, gfx) of nothing: the plot reads it through the stack
@@ -352,9 +372,39 @@ blockof:
         scf
         ret
 
+
+        IFDEF PAINTED
+; ---- the ways in: 0x0000-0x1FFF is the page PAINTPG while one of its routines runs ----
+        MACRO WAY to
+        nextreg 0x50,PAINTPG
+        jp to
+        ENDM
+t_cls:  WAY p_cls
+t_go:   WAY p_go
+t_gov:  WAY p_gov
+t_gv2:  WAY p_gv2
+t_tl:   WAY p_tl
+t_plc:  WAY p_plc
+t_lab:  WAY p_lab
+t_lbg:  WAY p_lbg
+t_chr:  WAY p_chr
+t_liv:  WAY p_liv
+t_act:  WAY p_act
+t_p0:   WAY p_p0
+t_p1:   WAY p_p1
+t_p2:   WAY p_p2
+t_p3:   WAY p_p3
+t_cyc:  WAY p_cyc
+; an interrupt while the page is there (the menu's texts are printed with interrupts on): the ROM's own routine, then the page again
+o_irq:  nextreg 0x50,255
+        call 0x0038
+        nextreg 0x50,PAINTPG
+        ret
+        ENDIF
 rom_end:
 
-; --- setup (stub bank, 0xD000): patterns from bank 11, palette, sprites off, sprites on ---
+; --- setup (stub bank, 0xD000): patterns from bank 11, the sprites' palette (256 colours of two bytes, behind this code), sprites off,
+; layer on ---
         ORG 0xD000
 setup:  ld bc,0x303B
         xor a
@@ -372,12 +422,15 @@ setup:  ld bc,0x303B
         jr nz,.pg
         nextreg 0x57,21
         nextreg 0x43,0x20       ; sprite palette 0, auto-increment
-        nextreg 0x40,1
-        ld hl,colours
-        ld b,15
+        nextreg 0x40,0
+        ld hl,SPRPAL
+        ld b,0
 .pal:   ld a,(hl)
         inc hl
-        nextreg 0x41,a          ; indexes 1-15, auto-increment
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
         djnz .pal
         nextreg 0x4B,0
         xor a
@@ -387,13 +440,25 @@ setup:  ld bc,0x303B
         cp 128
         jr nz,.h
         nextreg 0x15,0x01
+        IFDEF PAINTED
+        jp p_setup
+        ELSE
         ret
-; palette indices 1-15 (bomb_jack.py PALETTE)
-colours:
-        DB 0x00,0xFF,0x03,0xE0,0xFC     ; black, white, blue, red, yellow
-        DB 0x1C,0x14,0xC3,0x62,0xB6     ; green, dark green, magenta, purple, grey
-        DB 0xF8,0xF0,0xEC,0xE8,0x60     ; yellow-orange, orange, orange, dark orange, dark red
+        nop
+        nop
+        ENDIF
+; the picture pack's start (asm/bomb_jack_pack.asm), once, before the game runs: only the painted build comes here
+p_setup: nextreg 0x50,PAINTPG
+        nextreg 0x57,PACKPG
+        ld d,255
+        call PACKRUN
+        nextreg 0x57,21
+        nextreg 0x50,255
+        ret
 setup_end:
+SPRPAL  EQU setup_end           ; bomb_jack.py puts them here
 
+        IFNDEF PAINTED
         SAVEBIN "bj_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "bj_setup.bin",0xD000,setup_end-0xD000
+        ENDIF
