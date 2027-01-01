@@ -1,5 +1,5 @@
 ; Shared hook library: a tune of nexclash/ymtune.py (seven packed streams a part) on the Next's second AY, a frame a call.
-; For NEW engines whose menu offers another version's music. First user: asm/pang_music.asm. Tested by its game's checks.
+; For NEW engines whose menu offers another version's music. First user: asm/pang_music.asm. Tested by nexclash/ymtune.py selfcheck() and its game's checks.
 ;
 ; INCLUDE it in a page of the build's own that is at slot 0 while it runs (interrupts off, a stack of its own). Before the INCLUDE:
 ;   YP_RINGA, YP_RINGB  EQU: two 8K pages that nothing else uses while a tune plays: the streams' last 2K each. At slots 2 and 3
@@ -9,6 +9,8 @@
 ;   YP_1K               the streams' last 1K each instead of 2K (ymtune.lz_encode(data, 1023)): two chips' rings are 14K then, and YP_RING is where the
 ;                       first of the seven lies, a high byte (4 a stream); YP_RINGA and YP_RINGB are not asked for
 ;   YP_CHIP             which chip: 0xFE the second one (if not given), 0xFD the third
+;   YP_FAST             a frame in less than half the time, for some 400 bytes more: most of a tune's bytes are copies that go on, and each stream has code of its own
+;                       for them. The same bytes come out. A ring then begins at a page that its pages divide: as above it does
 ; Its caller maps YP_RINGA and YP_RINGB before yp_frame and gives slots 1, 2 and 3 back afterwards.
 ;
 ;   yp_start    A = a tune, from its first frame
@@ -32,7 +34,7 @@ YP_HIGH EQU 3                                   ; not-address: the ring's pages 
 yp_rb:  DB 0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70 ; its ring
 YP_HIGH EQU 7                                   ; not-address: the ring's pages less one
         ENDIF
-yp_st:  DS 7 * 10                               ; page, address, literals left, bytes to copy, from, to, ring
+yp_st:  DS 7 * 10                               ; page, address, literals left, bytes to copy, from, to, ring (from and to: places in it, with YP_FAST whole addresses)
 
 yp_silent: ld hl,yp_mute
         ld d,8
@@ -48,12 +50,20 @@ yp_out: ld bc,0xFFFD                            ; not-address
         ld a,0xFE
         ENDIF
         out (c),a
-.r:     out (c),d
+.r:
+        IFDEF YP_FAST
+        out (c),d
+        ld b,0xC0                               ; (OUTI takes one off first)
+        outi
+        ld b,0xFF
+        ELSE
+        out (c),d
         ld b,0xBF
         ld e,(hl)
         out (c),e
         ld b,0xFF
         inc hl
+        ENDIF
         inc d
         ld a,d
         cp 11
@@ -97,12 +107,17 @@ yp_part: ld hl,(yp_rec)
         inc hl
         ld a,(de)
         ld (ix+9),a
+        IFDEF YP_FAST
+        ld (ix+8),a
+        ENDIF
         inc de
         xor a
         ld (ix+3),a
         ld (ix+4),a
         ld (ix+7),a
+        IFNDEF YP_FAST
         ld (ix+8),a
+        ENDIF
         push de
         ld de,10
         add ix,de
@@ -121,10 +136,97 @@ yp_hush: xor a
         ld (yp_regs + 10),a
         ret
 
+        IFDEF YP_FAST
+        IFNDEF YP_BYTES_IS
+        DEFINE YP_BYTES_IS
+; a byte of a copy that goes on -> PLACE_; DE from, HL to. A, F lost
+        MACRO YP_BYTE place_
+        ld a,(de)
+        ld (hl),a
+        ld (place_),a
+        inc e
+        call z,yp_round_d
+        inc l
+        call z,yp_round_h
+        ENDM
+; the MANY_ bytes, 1 or 2, of this frame of the stream at STREAM_ -> PLACE_: a copy that goes on at once, anything else as yp_slow does it. AF, B, DE, HL, IX lost
+        MACRO YP_BYTES stream_, place_, many_
+        ld a,(stream_ + 4)
+        sub many_
+        jr c,.slow
+        ld (stream_ + 4),a
+        ld de,(stream_ + 5)
+        ld hl,(stream_ + 7)
+        YP_BYTE place_
+        IF many_ == 2
+        YP_BYTE place_ + 1
+        ENDIF
+        ld (stream_ + 5),de
+        ld (stream_ + 7),hl
+        jr .done
+.slow:  ld ix,stream_
+        ld hl,place_
+        ld b,many_
+        call yp_slow
+.done:
+        ENDM
+        MACRO YP_PERIOD at_
+        ld hl,(yp_per + at_)
+        ld de,(yp_fb + at_)
+        add hl,de
+        ld (yp_per + at_),hl
+        ld (yp_regs + at_),hl
+        ENDM
+        ENDIF
+; the next page of a ring, behind its last one the first
+yp_round_d: inc d
+        ld a,d
+        and YP_HIGH
+        ret nz
+        ld a,d
+        sub YP_HIGH + 1
+        ld d,a
+        ret
+yp_round_h: inc h
+        ld a,h
+        and YP_HIGH
+        ret nz
+        ld a,h
+        sub YP_HIGH + 1
+        ld h,a
+        ret
+; IX = a stream: B bytes of it -> HL
+yp_slow: ld a,(ix+0)
+        nextreg 0x51,a
+.b:     push hl
+        push bc
+        call yp_frame.getb
+        pop bc
+        pop hl
+        ld (hl),a
+        inc hl
+        djnz .b
+        ret
+        ENDIF
+
 yp_frame: ld hl,(yp_left)
         ld a,h
         or l
         jr z,yp_hush
+        IFDEF YP_FAST
+        YP_BYTES yp_st, yp_fb, 2
+        YP_BYTES yp_st + 10, yp_fb + 2, 2
+        YP_BYTES yp_st + 20, yp_fb + 4, 2
+        YP_BYTES yp_st + 30, yp_fb + 6, 1
+        YP_BYTES yp_st + 40, yp_fb + 7, 1
+        YP_BYTES yp_st + 50, yp_fb + 8, 1
+        YP_BYTES yp_st + 60, yp_fb + 9, 1
+        YP_PERIOD 0                             ; the periods
+        YP_PERIOD 2
+        YP_PERIOD 4
+        ld a,(yp_fb + 9)                        ; the noise
+        ld (yp_regs + 6),a
+        ELSE
         ld ix,yp_st
         ld hl,yp_fb
         ld de,yp_nb
@@ -169,6 +271,7 @@ yp_frame: ld hl,(yp_left)
         ldir
         ld a,(yp_fb + 9)                        ; the noise
         ld (de),a
+        ENDIF
         ld hl,yp_fb + 6                         ; volume, no tone (bit 5), no noise (bit 6)
         ld de,yp_regs + 8
         ld bc,0x0100                            ; not-address: the channel's bit, the mixer
@@ -244,12 +347,17 @@ yp_frame: ld hl,(yp_left)
         sbc hl,de
         ld a,h
         and YP_HIGH
+        IFDEF YP_FAST
+        or (ix+9)
+        ENDIF
         ld (ix+6),a
         ld (ix+5),l
 .cp:    dec (ix+4)
         ld e,(ix+5)
         ld a,(ix+6)
+        IFNDEF YP_FAST
         add a,(ix+9)
+        ENDIF
         ld d,a
         ld a,(de)
         inc (ix+5)
@@ -258,12 +366,17 @@ yp_frame: ld hl,(yp_left)
         ld a,(ix+6)
         inc a
         and YP_HIGH
+        IFDEF YP_FAST
+        or (ix+9)
+        ENDIF
         ld (ix+6),a
         ld a,c
 .put:   ld e,(ix+7)
         ld c,a
         ld a,(ix+8)
+        IFNDEF YP_FAST
         add a,(ix+9)
+        ENDIF
         ld d,a
         ld a,c
         ld (de),a
@@ -272,6 +385,9 @@ yp_frame: ld hl,(yp_left)
         ld a,(ix+8)
         inc a
         and YP_HIGH
+        IFDEF YP_FAST
+        or (ix+9)
+        ENDIF
         ld (ix+8),a
         ld a,c
         ret

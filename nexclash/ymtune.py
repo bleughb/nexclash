@@ -225,3 +225,98 @@ def lz_decode(enc, count):
     if len(out) != count or p != len(enc):
         raise ValueError('the stream does not end with its part')
     return bytes(out)
+
+
+def _made_up(seed, n):
+    """n frames of a tune of nobody's: notes, slides, arpeggios and noise. Its bars come again after some 700 frames, so that the periods' streams hold copies
+    from more than 1K back, and two of three kinds of bars change as they come again: literals, short and long copies"""
+    import random
+    r = random.Random(seed)
+    bars = [[(r.choice((0, 0, 1, -3)), r.randrange(40, 2000), r.randrange(4), r.randrange(32), r.randrange(4)) for _ in range(3)] for _ in range(14)]
+    longs, out, at = [r.choice((7, 24, 48, 130)) for _ in bars], [], 0
+    longs[0] += 700 - sum(longs) if sum(longs) < 700 else 0
+    while len(out) < n:
+        bar, long, at = bars[at % len(bars)], longs[at % len(bars)], at + 1
+        for k in range(long):
+            a, mix = bytearray(11), 0
+            for c, (slide, period, kind, noise, how) in enumerate(bar):
+                p = (period + slide * k + (kind == 1) * 90 * (k % 3) + (kind == 2) * r.randrange(3)) & 0xFFF
+                a[2 * c], a[2 * c + 1], a[8 + c] = p & 255, p >> 8, max(0, 15 - k // (2 + how))
+                mix |= (kind == 3) << c | (kind != 3) << (c + 3)
+                a[6] = noise if kind == 3 else a[6]
+            a[7] = mix
+            out.append(bytes(a))
+    return out[:n]
+
+
+def play(frames, defines=(), then=40, spoil=None):
+    """ymplay.asm in a simulator: a tune of two parts (the second one comes again and again) for its length and THEN frames more -> (frames that
+    differ from what was packed, the longest frame and the sum of all in T states, frames). spoil(memory, symbols): a planted fault"""
+    import os
+    from . import hooklib
+    from .sk import rw_simulator
+    code, syms = hooklib.assemble(os.path.join(hooklib.LIB, 'ymplay_selftest.asm'), defines)
+    window = 1023 if 'YP_1K' in defines else WINDOW
+    half, org, far, round_ = len(frames) // 5, 0x0100, 0, 0
+    parts, m = (frames[:half], frames[half:]), [0] * 65536
+    m[org:org + len(code)] = code
+    rec = syms['YP_TUNES'] + 2
+    m[rec - 2], m[rec - 1], m[rec] = rec & 255, rec >> 8, 1
+    at, put = rec + 1, 0x8000          # (the streams where a page would be too small for them)
+    for p in parts:
+        m[at:at + 2], at = len(p).to_bytes(2, 'little'), at + 2
+        for s in streams(p):
+            e = lz_encode(s, window)
+            far += window > 1023 and e != lz_encode(s, 1023)    # a copy from the ring's far half
+            round_ += len(s) > 2 * window                       # the ring filled more than twice
+            m[at:at + 3], at = [0x30, put & 255, put >> 8], at + 3
+            m[put:put + len(e)], put = e, put + len(e)
+    if put > 0xF000 or at > 0x2000:
+        raise ValueError('the made-up tune is too long for the test')
+    if spoil:
+        spoil(m, syms)
+    sim, end = rw_simulator()(m, {'SP': 0xFF00}), 0xFFF0
+    hooklib.NextModel(sim, 3)
+    rg, mem, ops = sim.registers, sim.memory, sim.opcodes
+
+    def call(name, a=0):
+        rg[0], rg[hooklib.SP], rg[hooklib.PC] = a, 0xFEFE, syms[name]
+        mem[0xFEFE], mem[0xFEFF] = end & 255, end >> 8
+        t = rg[hooklib.T]
+        while rg[hooklib.PC] != end:
+            ops[mem[rg[hooklib.PC]]]()
+            if rg[hooklib.T] - t > 200000:
+                raise ValueError('%s does not come back' % name)
+        return rg[hooklib.T] - t
+
+    call('yp_start', 1)
+    wrong, most, total, loop_ = 0, 0, 0, frames[half:]
+    for k in range(len(frames) + then):
+        t = call('yp_frame')
+        want = frames[k] if k < len(frames) else loop_[(k - len(frames)) % len(loop_)]
+        wrong += bytes(mem[syms['yp_regs']:syms['yp_regs'] + 11]) != want
+        most, total = max(most, t), total + t
+    if not round_ or window > 1023 and not far:
+        raise ValueError('the made-up tune does not try the whole ring')
+    return wrong, most, total, len(frames) + then
+
+
+def selfcheck():
+    """[(what, problems)] for selftest.py --tools"""
+    out, t = [], {}
+    for name, d in (('2K rings', ()), ('1K rings', ('YP_1K',))):
+        for fast in ((), ('YP_FAST',)):
+            runs = [play(_made_up(seed, 3200), d + fast) for seed in (1, 2, 3)]
+            t[name, bool(fast)] = [sum(r[2] for r in runs) / sum(r[3] for r in runs), max(r[1] for r in runs)]
+            out.append(('ymplay, %s%s: 3 made-up tunes, %d frames: every register as it was packed; %d T a frame, the longest %d'
+                        % (name, ', YP_FAST' if fast else '', sum(r[3] for r in runs), *t[name, bool(fast)]),
+                        ['%d frames differ' % sum(r[0] for r in runs)] if any(r[0] for r in runs) else []))
+        slow, quick = t[name, False][0], t[name, True][0]
+        out.append(('ymplay, %s: YP_FAST takes %.0f %% of the time' % (name, 100 * quick / slow), [] if quick < .6 * slow else ['not faster']))
+
+    def page_round(m, syms):                                # the ring's next page: one too far
+        a = syms['yp_round_d']
+        m[a] = 0                                            # INC D
+    bad = play(_made_up(1, 3200), ('YP_FAST',), spoil=page_round)[0]
+    out.append(('ymplay negative: a copy that does not go on into the ring\'s next page is caught (%d frames)' % bad, [] if bad else ['not seen']))
+    return out

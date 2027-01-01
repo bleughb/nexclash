@@ -2603,6 +2603,10 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import ymtune                 # the tune player (asm/lib/ymplay.asm): made-up tunes, both forms
+    for name, ybad in side.call(ymtune.selfcheck):
+        print('%-4s tools: %s%s' % ('OK' if not ybad else 'FAIL', name, '' if not ybad else ' (%s)' % str(ybad)[:200]))
+        cbad += len(ybad)
     from nexclash import bankednext             # the Next with its memory banks, for hooks that page
     kbad = bankednext.selfcheck()
     print('%-4s tools: banked Next model - a hook page at slot 0 keeps its variables, 7FFD and 1FFD put the ROM back in slots 0 and 1, a lock '
