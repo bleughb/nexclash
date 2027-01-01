@@ -4,6 +4,15 @@ Identity (proved by the snapshot's own bytes, 2026-12-13): this is International
 
 Techniques: `patch.scratch-redirect`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.tail-restore`, `optimise.pattern-cache`, `detect.gameplay-screen-readers`
 
+
+## 1.1: the bonus round (2026-12-31)
+The flying thing passed through the fighter and the round never ended. Its hit test (0x73D1-0x73D7) adds the two screen bytes where its top line
+goes: not 0 = hit. In the original the fighters stand in the screen; ours are sprites. Site 0x73D3 (AND A / INC HL / ADD A,(HL)) CALLs e_hit: the
+ink of the fighters on show at those two bytes, from their work areas (0x5B01, 0x5D43: the picture just shown, the test comes right after the frame
+routine), is ORed in and the same sum and flags come back. The notes below that call 0x73D8 a transition effect and 0x73D2 a dead read were wrong.
+Check: every hit test of the recording against the original's own result, 240 or so made-up places in, round and off the fighters, four broken
+builds (1.0 is one). JNext from the start of the first bonus round: the round ends as in the original.
+
 ## Next session
 Stage: 3 done: full verify PASSED and stamped (21,173 frames, 1,747 composer runs and commits, 77 clears (4 with sprites on show), 1,838,212 sprite pixels compared against the game's own composer, 19 of 19 negative controls caught). Pace: about 65K T per commit at 28 MHz (about 1.8 percent of a 464K T figure frame). Draft PR open; the owner plays the build.
 Not covered by the recording: bonus rounds with a third figure, other fighter graphics the picker 0xD8EE/0xD8F6 may select, two-player modes beyond what was played, any scene never reached, pause/menu windows other than the banners seen.
@@ -35,7 +44,7 @@ Moving figures: yes. Whole-recording survey: GATE OK, every CALL site to the top
 ## Lessons
 - [local: the figure image is already alone in a work area] International Karate composes both fighters from two private 12x48 byte work areas, so the sprite hook reads them at the frame commit and no plotter redirect is needed.
 - [local: a figure attribute write need not mean an attribute reader] The cell recolour goes to a buffer that only the frame copy reads; measure the reads on the screen attribute file before choosing a shadow.
-- [local: a dead read can look like a collision] 0x73D2 reads screen pixels but the value is discarded; check what happens to the byte before calling it gameplay.
+- [kb lesson.follow-a-screen-read-to-its-use] failed (demonstrated): 0x73D2 reads screen pixels and was noted as discarded; the sum goes to B and ends the bonus round (0x72E7)
 
 ## Friction
 - reuse: [none: the standard survey and probes covered it]

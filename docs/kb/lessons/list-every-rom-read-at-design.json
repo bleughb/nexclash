@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "2026-12-26 frank_n_stein_re_booted: the ten free runs counted ROM reads but the note only named the BEEPER; the ROM check of the first verify by hand found the noise reads.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/chuckie_egg.md",
+   "text": "1.1: the hens choose their way by the ROM's first 256 bytes; on the Next's own ROM they left the original's ways after 30 moves. The note had counted the differing bytes and stopped there: say for each reader what the game does with the byte.",
+   "quote": "With the Next's own ROM (1.0) they left the original's ways after 30 moves",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

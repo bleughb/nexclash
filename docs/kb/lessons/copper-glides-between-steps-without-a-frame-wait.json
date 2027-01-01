@@ -1,0 +1,32 @@
+{
+ "id": "lesson.copper-glides-between-steps-without-a-frame-wait",
+ "kind": "method",
+ "claim": "A game that never waits for the frame can still show figures moving every frame: at each picture copy make a Copper list of all sprites, then a frame of moves per WAIT pair, started from the beam's line. The game's code and pace stay.",
+ "limit": "Interrupts off, Copper unused otherwise. The picture trails the game by 30 to 45 ms. One game; the way must be short (4 pixels here) and each figure known from step to step.",
+ "evidence": [
+  {
+   "game": "games/manic_miner.md",
+   "text": "Steps of 4.33-4.76 frames, not whole. Jumps of up to 4 pixels became 1; 24.2 new pictures a second became 33.9; a step 0.50 % shorter to 0.21 % longer. No list cut off in 20 caverns. Measured in OverSpec.",
+   "quote": "a step is 4.33-4.76 frames, not a whole number",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.figure-glide",
+ "stage": [
+  "B1"
+ ],
+ "next_check": "Lists cut off by the next step, and moves away from the list's line, can be counted from an emulator's Copper trace.",
+ "words": [
+  "copper",
+  "glide",
+  "no frame wait",
+  "interrupts off",
+  "smooth",
+  "sprites",
+  "between steps"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

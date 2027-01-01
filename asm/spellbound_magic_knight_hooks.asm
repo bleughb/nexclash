@@ -18,6 +18,10 @@
 ;   0x6FA9  JP e_rm : room build starts: all figure sprites go.
 ;   0x90F1  CALL e_wn: a window opens: sprite tiles it touches are hidden; the next Knight commit shows them.
 ;   0x934E  JP e_wp : full screen wipe: all figure sprites go.
+;   0x7FE6  CALL e_ad: the two full-screen adverts (object 43) come: all figure sprites go; the room build after them sets them again.
+; Saved game (0x5B00-0xB7FF: the whole program with our sites in it):
+;   0x68BE  CALL e_sv: the game's own bytes at every site, the ROM's save (the card's, sdengine.install), the hooks back.
+;   0x68C9  CALL e_ld: the ROM's load, then the hooks: a save of any version, or of the original, comes back with this build's.
 ; Hook code: small stubs in alt ROM image 1 (0x386E-, free in the 48K ROM), the rest in page H at slot 4 with
 ; interrupts off (the ISR touches every slot). The plotter and blit themselves run with interrupts on.
 
@@ -32,6 +36,7 @@ STORE   EQU 28                  ; colour store: pages 28-43: 8 bytes per address
 CBLACK  EQU 8                   ; sprite palette index of black
 CWHITE  EQU 15
 BINK    EQU 13                  ; the balls: bright cyan, the colour they show on the room's black
+TPG     EQU 27                  ; page with the table of the sites: count, then address, the game's byte, ours (Python)
 KPAT    EQU 6                   ; Knight: tiles per image, images at pattern 0, 6, .. 42
 RFIRST  EQU 48                  ; first pattern of the room figures
 KSLOT   EQU 122                 ; Knight's sprites: 122-127 (on top)
@@ -247,6 +252,12 @@ e_wp:   ENTER
         ld hl,0
         jp 0x9351
 
+e_ad:   ENTER                           ; for LD HL,0x6A97 (the first advert's copy)
+        call c_all
+        LEAVE
+        ld hl,0x6A97
+        ret
+
 ; kwait (end of c_kn): after a conversion, under 90 lines before the frame interrupt (video line 248 of 311), wait for
 ; it. That frame is lost anyway (the game's work after the blit takes 7.3 ms or more); without the wait the game's own
 ; DI copy (0xA52F-0xA55B, 1.9-2.9 ms after the blit) can hold the interrupt off and lose it. Interrupts off: no wait.
@@ -292,6 +303,50 @@ kwait:  ld a,(V_MS)
         nextreg 0x07,a
         halt
         nextreg 0x07,3
+        ret
+
+; a saved game holds the program. Everything but SP kept for the ROM: A, F, DE, IX before it, the carry after it. Slot 6 is not used.
+e_sv:   push bc
+        ld c,0                      ; the game's own bytes
+        call swap
+        pop bc
+        call 0x04C2
+        jr e_ld2
+e_ld:   call 0x0556
+e_ld2:  push bc
+        ld c,1                      ; ours
+        call swap
+        pop bc
+        ret
+
+swap:   push af
+        push de
+        push hl
+        HLIB_IFF_DI
+        push af
+        nextreg 0x54,TPG
+        ld hl,0x8000
+        ld b,(hl)
+        inc hl
+.l:     nextreg 0x54,TPG
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        bit 0,c
+        jr z,.o
+        ld a,(hl)
+.o:     inc hl
+        nextreg 0x54,GP4
+        ld (de),a
+        djnz .l
+        pop af
+        HLIB_IFF_EI
+        pop hl
+        pop de
+        pop af
         ret
 
 rom_end:
