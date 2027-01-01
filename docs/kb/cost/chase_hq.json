@@ -1,0 +1,21 @@
+{
+ "game": "chase_hq",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-31",
+   "hours": null,
+   "retries": 4,
+   "rounds": null,
+   "stage": "3",
+   "survey_skipped": "no new survey: the 1.x one stands",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Bomb Jack (bomb_jack): `bomb_jack.nex` 55a84a1452b6624d726f682917027d34, `bomb_jack_sprites.nex` 3494df60c092860d2c9ad18987d92920; verified 2026-12-01 (machine-played)
+- Bomb Jack (bomb_jack): `bomb_jack.nex` 55a84a1452b6624d726f682917027d34, `bomb_jack_sprites.nex` 554ab4aaabc5d930eb974692353d8f32; verified 2026-12-30 (machine-played)
 - Bomb Jack (bomb_jack_ed85c3f2): `bomb_jack_ed85c3f2.nex` 696880d78bdb9e33302f02ce5f15d014, `bomb_jack_ed85c3f2_sprites.nex` 4aa6ec59649c8941782bc742925cb288; verified never [edition of bomb_jack]
 - Bomb Jack (bomb_jack_edaefb79): `bomb_jack_edaefb79.nex` c57c25ae2cc47b33ffc05d2a5188c0bf, `bomb_jack_edaefb79_sprites.nex` 71d845a355b542a7615c82464d6ef390; verified never [edition of bomb_jack]
 - Bomb Jack (bomb_jack_ed2f4b35): `bomb_jack_ed2f4b35.nex` 4123fc71d0078e5e1653d35f68891a79, `bomb_jack_ed2f4b35_sprites.nex` 2bc53dc9899e52d6fba65c0f5e98db66; verified never [edition of bomb_jack]
@@ -27,7 +27,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Bubble Bobble (bubble_bobble): `bubble_bobble.nex` 0361edf3c8f7aa408467518718480f83, `bubble_bobble_sprites.nex` a0d4e90d1e001cc2e07bca414a7c8801, `bubble_bobble_sprites_loading.nex` 2788435271e04090d5cf37394e99e697, `bubble_bobble_enhanced.nex` 10756ff45a0acab5dfd4c8c555f90865, `bubble_bobble_enhanced_loading.nex` ce436856001851b94c63ae6505e850d9; verified 2026-11-30
 - Bubble Bobble (bubble_bobble_edf7fe67): `bubble_bobble_edf7fe67.nex` 8f3340595af90335b3690f00dcc967b6, `bubble_bobble_edf7fe67_sprites.nex` 69646109f82324b6daf2866101773f58, `bubble_bobble_edf7fe67_sprites_loading.nex` 2026c8497f9c5a2c05d100b617d8f75c, `bubble_bobble_edf7fe67_enhanced.nex` a2738a80dea70535360d3c734ad502f9, `bubble_bobble_edf7fe67_enhanced_loading.nex` fadbe3e89c40e86fed6f842dd9524100; verified never [edition of bubble_bobble]
 - Back to Skool (back_to_skool): `back_to_skool.nex` d157d4fd5cb5a212ee44a3086ad73618, `back_to_skool_sprites.nex` 928ab6bbe93426cc8f39dab8c4c3ef38; verified never
-- Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` e69a04003e65ea7aca5be9baee6a7eb2, `barbarian_the_ultimate_warrior_sprites.nex` bec789df7542c322307f9f374da434d5; verified 2026-12-13
+- Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` 21e032e0abbde467c8484500ce4323de, `barbarian_the_ultimate_warrior_sprites.nex` d827ea755088c36dafddc7da7a691a11; verified 2026-12-30
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
 - Barbarian II: The Dungeon of Drax (128K) (barbarian_ii_the_dungeon_of_drax): `barbarian_ii_the_dungeon_of_drax.nex` 9517583aacb8e59245df65ce94ddb696, `barbarian_ii_the_dungeon_of_drax_sprites.nex` c0a8af990aa43e483e792e6654468e20; verified 2026-12-28
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never

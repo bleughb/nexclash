@@ -98,6 +98,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Elevator Action (1987)(Quicksilva)(48K-128K) | not yet | Bronze | Dec 2026 |
 | Elite (1985)(Firebird) | not yet | Beta | Nov 2026 |
 | Elite (1985)(Firebird)[a] | [NXC ELITE128](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITE128%5D.nxc), [NXC ELITEJCV](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5BELITEJCV%5D.nxc), [NXC a](https://github.com/jattree/nxc/blob/main/patches/Elite%20%281985%29%28Firebird%29/Elite%20%281985%29%28Firebird%29%5Ba%5D.nxc) | Beta | Nov 2026 |
+| Enduro Racer (48K) | not yet | - | Jan 2027 |
 | Enigma Force (1985)(Beyond) | not yet | Beta | Dec 2026 |
 | Escape from the Planet of the Robot Monsters (128K) | not yet | Beta | Dec 2026 |
 | Espada Sagrada, La (1990)(Topo Soft) | not yet | Beta | Dec 2026 |
@@ -107,11 +108,13 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Fairlight (1985)(The Edge)(128K) | not yet | Bronze | Nov 2026 |
 | Fairlight II (128K) | not yet | Beta | Dec 2026 |
 | Fantastic Voyage (1984)(Quicksilva) | not yet | Bronze | Dec 2026 |
+| Fat Worm Blows a Sparky (48K) | not yet | - | Jan 2027 |
 | Finders Keepers (1985)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D/Finders%20Keepers%20%281985%29%28Mastertronic%29%5BMagic%20Knight%201%5D.nxc) | Bronze | Nov 2026 |
 | Firelord (1986)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Firelord%20%281986%29%28Hewson%20Consultants%29/Firelord%20%281986%29%28Hewson%20Consultants%29.nxc) | Bronze | Nov 2026 |
 | Fist II - The Legend Continues (1986)(Melbourne House) | not yet | Bronze | Dec 2026 |
 | Flying Shark (1987)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Flying%20Shark%20%281987%29%28Firebird%29/Flying%20Shark%20%281987%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
 | Frank N Stein Re-booted (2011)(Colin Stewart) | not yet | Beta | Dec 2026 |
+| Frankie Goes to Hollywood (48K) | not yet | - | Jan 2027 |
 | Fred (1983)(Indescomp)(es) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Fred%20%281983%29%28Indescomp%29%28es%29/Fred.nxc) | Beta | Dec 2026 |
 | Freddy Hardest (1987)(Dinamic Software) | not yet | Beta | Dec 2026 |
 | Galaxians (1982)(Artic Computing) | not yet | Beta | Dec 2026 |
@@ -238,6 +241,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Rambo - First Blood Part II (1985)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29/Rambo%20-%20First%20Blood%20Part%20II%20%281985%29%28Ocean%29.nxc) | Beta | Nov 2026 |
 | Rampage (48K) | not yet | Beta | Dec 2026 |
 | Ranarama (1987)(Hewson Consultants) | not yet | Silver | Dec 2026 |
+| Rastan (48K) | not yet | - | Jan 2027 |
 | Rebelstar - 1 Player (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Renegade (1987)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Renegade%20%281987%29%28Imagine%29%28128K%29/Renegade%20%281987%29%28Imagine%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Renegade III - The Final Chapter (1989)(Imagine Software)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Renegade%20III%20-%20The%20Final%20Chapter%20%281989%29%28Imagine%20Software%29%5B48-128K%5D/Renegade%20III%20-%20The%20Final%20Chapter%20%281989%29%28Imagine%20Software%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
@@ -262,6 +266,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Scuba Dive (1983)(Durell) | not yet | Beta | Dec 2026 |
 | Sentinel, The (1986)(Firebird) | not yet | Beta | Dec 2026 |
 | Seymour at the Movies (1991)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
+| Shadow Warriors (1990)(Ocean)(128K) | not yet | - | Jan 2027 |
 | Silkworm (1989)(Virgin Games)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Silkworm%20%281989%29%28Virgin%20Games%29%28128K%29/Silkworm%20%281989%29%28Virgin%20Games%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Simpsons - Bart vs the Space Mutants (1991)(Ocean)(128K) (five-level test copy) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Simpsons%20-%20Bart%20vs%20the%20Space%20Mutants%20%281991%29%28Ocean%29%5B128K%5D/Simpsons%20-%20Bart%20vs%20the%20Space%20Mutants%20%281991%29%28Ocean%29%5B128K%5D.nxc) | Beta | Nov 2026 |
 | Simpsons - Bart vs the Space Mutants (1991)(Ocean)(128K) (level 1) | not yet | Silver | Nov 2026 |
