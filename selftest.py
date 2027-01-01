@@ -2102,6 +2102,7 @@ def tools_check(src, ci=False):
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'speedtest.py'), '--selfcheck']).returncode == 0 else ['speedtest selfcheck']    # start + speed test: made-up runs, no emulator
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'playtest.py'), '--selfcheck']).returncode == 0 else ['playtest selfcheck']
+    bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'alphacheck.py'), '--selfcheck']).returncode == 0 else ['alphacheck selfcheck']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     bad += [] if side.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
@@ -2144,6 +2145,10 @@ def tools_check(src, ci=False):
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
               'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
     bad = list(bad) + eb
+    from nexclash import simpool as _pool
+    pb = _pool.selfcheck()
+    print('%-4s tools: simpool - a long replay leaves no memory behind%s' % ('OK' if not pb else 'FAIL', '' if not pb else ' (%s)' % pb))
+    bad = list(bad) + pb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck

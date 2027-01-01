@@ -27,6 +27,9 @@ Two whole machine-played recordings (20,133 and 20,031 frames, 7 games each).
 | Boot | simulated: registers and RAM as the snapshot |
 | ROM paths | pass: every ROM byte the game runs as recorded |
 | OverSpec | the patch from its menu with a trainer and Enhanced on: loading screen, the game's menu, play |
+- Since 1.1 the patterns are made at start-up from your own copy (nexclash/startauto.py, maker in bank 3); the loading
+  stub saves and restores the game's screen, so the file carries neither (checked with nexclash.derived: pictures 0).
+- The edition built from the other dump (tranz_am_ed762ef9) is 1.1 too, built and checked the same way.
 
 ## Recordings
 - No recording of this game could be had. The two here are machine-played from the snapshot: the toolkit's
@@ -108,6 +111,9 @@ untouched; sound unchanged; the game's speed as the original's over a minute of 
   colours, figures as sprites.
 - 2026-11-20: the bitmap is kept (the figures stay drawn under their sprites); only the objects' colour paint goes.
 
+## Lesson use
+- [none: a repair of what the file carries; docs/ENGINE_CONTRACT.md "Ready-made pictures" was followed]
+
 ## Lessons
 - [kb lesson.enhanced-palette-rgb-check: this engine's build step] An Enhanced build's fixed colours were compared as symbols only, never with
   the RGB the set-up uploads (Codex review 2026-11-20): palette_wrong replays the boot's NEXTREG writes against the
@@ -118,6 +124,8 @@ untouched; sound unchanged; the game's speed as the original's over a minute of 
   it left (here the mark), or it tests a state the game never has: all 794 draws failed until it was.
 - [kb lesson.negative-control-must-reach-path: this game's hooks] A negative control that changes "the first LD A,n after the entry" changed the mark's
   constant, not R's: the hook's lines were reordered so the control changes what it names.
+- [local: this build] worked: the patterns are one plain read each of the game's rows (no dot of our own), so they
+  are made at start-up; the loading stub holds the game's screen in a spare page, not in the file.
 
 ## Friction
 - reuse: [local: this game's module] cookie's module and hooks, turned into this game's by two scripts.

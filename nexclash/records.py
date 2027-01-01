@@ -106,7 +106,7 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
 from .boardmark import board_say
-from . import speedtag
+from . import alpha, speedtag
 PKG = os.path.join(ROOT, 'nexclash')
 # Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
 # buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
@@ -131,7 +131,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
             'isrinfo', 'drawcost', 'beamlog', 'tape2snap', 'records', 'dma_check', 'dma_simcheck', 'hookprofile', 'sites', 'editions',
             'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate', 'pulses', 'disks', 'diskboot',
-            'quicklook', 'pictables', 'startkeys', 'walkers', 'borders', 'ulacheck')
+            'quicklook', 'scout', 'pictables', 'startkeys', 'walkers', 'borders', 'ulacheck')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
@@ -1205,6 +1205,8 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'person), beta (briefly machine-played and automatically tested on emulators of the Next, up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
           'shown here on that board failed, whatever its mark. Speed: the game updates of this build against the original\'s in the '
           'same time; a build that runs slower is said to, and is no failure.')
+ALPHA_LEGEND = (' Below beta: alpha: EXPERIMENTAL, likely buggy: it starts and plays and the main figures have their own colours, nobody has '
+                'checked it properly; "looking for someone": no work on it for six months, anyone may take it on.')     # beside an alpha only
 
 
 def replayed(rec, x=None):
@@ -1852,18 +1854,18 @@ MARK_NOTES = (('uncertain', 'uncertain'), ('note', 'no finish proof'))
 def mark_cell(rec):
     """The check mark a record's line shows (record field "mark", written by tools/marks.py): '-' without one. The mark
     is the highest any version earned, with that version ("an earlier build": rebuilt since under that number); a proven
-    regression shows beta and the release with it. BOARD FAIL stands beside any mark while the latest test of this build on
+    regression shows beta (an alpha stays alpha) and the release with it. An alpha untouched for six months: "looking for someone". BOARD FAIL stands beside any mark while the latest test of this build on
     a board is a fail: a reader never sees the mark alone."""
     m = rec.get('mark') or {}
     failed = board_say(rec, 'fail')
     if failed:
         rest = mark_cell(dict(rec, mark={k: v for k, v in m.items() if k != 'board'}))
         return ('' if rest == '-' else rest + ', ') + 'BOARD FAIL ' + failed
-    if m.get('mark') not in ('beta', 'bronze', 'silver', 'gold'):
+    if m.get('mark') not in ('alpha', 'beta', 'bronze', 'silver', 'gold'):
         return '-'
-    f = m.get('fault')
-    if f and m['mark'] == 'beta':
-        return 'beta (regression in v%s; %s before)' % (f.get('version'), f.get('over', 'none'))
+    f, late = m.get('fault'), alpha.LOOKING if alpha.idle(rec) else ''
+    if f and m['mark'] in ('alpha', 'beta'):
+        return '%s (regression in v%s; %s before)%s' % (m['mark'], f.get('version'), f.get('over', 'none'), late)
     extra = ['earned on v%s' % m['version']] if m.get('version') else []
     h = m.get('history') or []
     e = next((x for x in reversed(h) if x.get('version') == m.get('version') and x.get('mark') == m['mark']), {})
@@ -1875,7 +1877,7 @@ def mark_cell(rec):
         extra.append('fault open in v%s' % f.get('version'))
     extra += [w for k, w in MARK_NOTES if m.get(k) and (k != 'uncertain' or m['mark'] == 'beta')
               and (k != 'note' or m[k] == 'no finish proof')]
-    return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '')
+    return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '') + late
 
 
 def letter(r):
@@ -1900,7 +1902,7 @@ def view_index(recs, folder, wanted=lambda r: True):
         if wanted(r):
             m = (r.get('mark') or {}).get('mark') or 'no mark'
             marks[m] = marks.get(m, 0) + 1
-    say = ', '.join('%d %s' % (marks[m], m) for m in ('gold', 'silver', 'bronze', 'beta', 'no mark') if m in marks)
+    say = ', '.join('%d %s' % (marks[m], m) for m in ('gold', 'silver', 'bronze', 'beta', 'alpha', 'no mark') if m in marks)
     return '\n'.join([GEN_BEGIN, '%d records: %s.' % (sum(n.values()), say), '', '| Page | Records |', '|---|---|']
                      + ['| [%s](%s/%s.md) | %d |' % (c.upper(), folder, c, n[c]) for c in LETTERS] + [GEN_END])
 
@@ -1921,7 +1923,7 @@ def view_status(recs):
             note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
             hardware_cell(r), '-' if FIRST_ROUND.fullmatch(st.get('next', '-')) and board_say(r, 'pass') and not board_say(r, 'fail')
             else st.get('next', '-')))
-    return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + '\n' + GEN_END
+    return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + (ALPHA_LEGEND if any(alpha.shown(r) for r in recs) else '') + '\n' + GEN_END
 
 
 def view_checksums(recs):
@@ -2152,7 +2154,7 @@ def view_games(recs, table):
             label = 'NXC ' + tag.group(1)[1:-1] if tag and len(row['nxc']) > 1 else 'NXC'
             links.append('[%s](%s%s)' % (label, NXC_URL, urllib.parse.quote(path)))
         mark = (r.get('mark') or {}).get('mark')
-        status = mark.capitalize() if mark else '-'
+        status = mark.capitalize() + (alpha.LOOKING if alpha.idle(r) else '') if mark else '-'
         if board_say(r, 'fail'):                            # no mark is shown alone beside a board fail (mark_cell)
             status += ' (BOARD FAIL)'
         out.append('| %s | %s | %s | %s |' % (name, ', '.join(links) or 'not yet', status, added_month(r, row)))
@@ -2223,6 +2225,7 @@ def views(check=False):
         return []
     recs = all_records()
     stale = []
+    ageless = lambda t: t.replace(alpha.LOOKING, '') if check and t else t       # six months pass by themselves: no check fails for it
     paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
     targets = [
         (paths[0], lambda t: _replace_block(t, view_index(recs, 'docs/status', lambda r: r.get('in_status', True)), '<!-- status table -->')),
@@ -2239,7 +2242,7 @@ def views(check=False):
         if len(new.encode('utf-8')) > PAGE_LIMIT:
             raise SystemExit('records: %s would pass %d bytes, GitHub will soon not show it: split it further' % (
                 os.path.relpath(path, ROOT), PAGE_LIMIT))
-        if new != old:
+        if ageless(new) != ageless(old):
             stale.append(os.path.relpath(path, ROOT))
             if not check:
                 _write_eol(path, new, eol)

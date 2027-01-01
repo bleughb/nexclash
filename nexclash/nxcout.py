@@ -37,6 +37,8 @@ import sys
 import tempfile
 import time
 
+from nexclash import alpha
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
@@ -185,7 +187,29 @@ def _records():
     return recstore.all_records()
 
 
+def record_of(a, z80, h):
+    """The record of the game this snapshot is, whatever build was made of it: by its MD5, else its engine's -> record or None."""
+    recs = _records()
+    rec = next((r for r in recs if r['inputs']['snapshot'].get('md5') == h), None)
+    if rec is None and any(alpha.shown(r) for r in recs):       # (only an alpha is asked for by its engine)
+        try:
+            from skoolkit.snapshot import Snapshot
+            from nexclash.engines import find
+            mod = find(Snapshot.get(str(z80)), a)
+        except Exception:                   # noqa: BLE001 - no engine knows it
+            mod = None
+        short = mod.__name__.split('.')[-1] if mod else None
+        rec = next((r for r in recs if short in r.get('own_modules', [])), None)
+    return rec
+
+
 def title(a, z80, h):
+    """The title a loader shows (known_title), with an alpha's prefix (nexclash/alpha.py)."""
+    rec = record_of(a, z80, h)
+    return alpha.title(known_title(a, z80, h) or (rec['game'] if alpha.shown(rec) else None), rec)
+
+
+def known_title(a, z80, h):
     """--title, else the game nexclash knows this snapshot as: verified.json, the record of the engine that
     builds it, identify's profile. -> title or None."""
     if getattr(a, 'title', None):
@@ -249,7 +273,7 @@ def version_of(h, nex_md5):
 
 
 MARK_KEY = 'mark'             # INF1: the game's check mark (tools/marks.py); a reader that does not know the key skips it
-MARKS = ('beta', 'bronze', 'silver', 'gold')
+MARKS = (alpha.MARK, 'beta', 'bronze', 'silver', 'gold')
 
 
 def mark_of(h, nex_md5):
@@ -646,6 +670,9 @@ def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, ski
         f = g
         open(dst, 'wb').write(f)
     mark = mark_of(h, spr_md5)
+    if mark and mark not in nxc.MARKS:          # the packager of today knows no such word: a loader is told by the title and the notes
+        say('            INF1 mark left out: nxc.py does not know "%s" yet' % mark)
+        mark = None
     if mark:                                    # the check mark, after the menu keys and nxb (set last, as nxb is)
         g = set_mark(f, game, mark)
         if nxc.apply(g, game=game) != nxc.apply(f, game=game):
@@ -794,6 +821,7 @@ def package(a):
                         raise ValueError(x)
                 from . import newfeat               # the notes' "- New feature:" lines, for every packager
                 newfeat.told_in(produced, a, z80, lines.append, more)
+                alpha_told(produced, a, z80, lines.append)
                 from . import derived               # what the patch still carries of the game: a notice, never a refusal
                 derived.told_in(produced, getattr(a, 'nxcr_media', [z80]), lines.append)
                 destination = Path(out) / Path(produced).name
@@ -878,6 +906,20 @@ def package(a):
     if os.path.exists(rp):
         open(rp, 'a').write('\n'.join(lines) + '\n')
     return dst
+
+
+def alpha_told(path, a, z80, say):
+    """package's step for an alpha, after its new features: the warning in the notes and the menu's help (nexclash/alpha.py)."""
+    rec = record_of(a, z80, md5(z80))
+    if alpha.shown(rec):
+        from nexclash import newfeat
+        with open(path, 'rb') as f:
+            data = f.read()
+        data, said = alpha.mark_patch(data, newfeat.media(getattr(a, 'nxcr_media', [z80])), rec)
+        with open(path, 'wb') as f:
+            f.write(data)
+        for x in said:
+            say(x)
 
 
 # ------------------------------------------------------------------------- "Skip manual check" on every build

@@ -20,6 +20,8 @@ import os
 import re
 import sys
 
+from nexclash import alpha
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE = re.compile(r'^- New feature:[ \t]*(.*?)[ \t]*\r?$', re.M)
 MAX = 60                        # characters of one feature
@@ -69,7 +71,7 @@ def menu_help(lines):
 def missing(f, lines):
     """The features of lines the .nxc f does not tell."""
     from nexclash import nxc
-    m = TOLD.match(nxc.text_fields(f, b'INF1').get('notes', ''))
+    m = TOLD.match(alpha.split(nxc.text_fields(f, b'INF1').get('notes', ''))[1])
     told = m.group(0).strip()[len(HEAD):-1].split('; ') if m else []
     return [x for x in lines if x not in told]
 
@@ -83,8 +85,9 @@ def tell(f, game, lines):
     bad = problems(lines)
     if bad:
         raise ValueError('; '.join(bad))
-    old = TOLD.sub('', nxc.text_fields(f, b'INF1').get('notes', ''), count=1)
-    text = (sentence(lines) + ' ' + old).strip()
+    warned, old = alpha.split(nxc.text_fields(f, b'INF1').get('notes', ''))
+    old = TOLD.sub('', old, count=1)
+    text = ' '.join(x for x in (warned, sentence(lines), old) if x).strip()
     if len(text) > nxc.NOTE_MAX:
         raise ValueError('INF1 notes would be %d characters, the most is %d: shorten the patch\'s notes (%d) or the "- New '
                          'feature:" lines (%d)' % (len(text), nxc.NOTE_MAX, len(old), len(sentence(lines))))
@@ -165,7 +168,7 @@ def notes_check(root=ROOT):
     return out
 
 
-def _made_up():
+def _made_up(title='T'):
     """A made-up snapshot and a patch of its plain conversion -> (the game's bytes, the .nxc's)."""
     import tempfile
     from nexclash import build, nxc, nxcout, sdsave
@@ -174,7 +177,7 @@ def _made_up():
         z, n = os.path.join(d, 'T.z80'), os.path.join(d, 'T_sprites.nex')
         sdsave._test_snapshot(z)
         build.plain(z, n, log=lambda *x: None)
-        f = nxc.make(z, n, dict(file='T.z80', title='T'), dict(version='1.0'))[0]
+        f = nxc.make(z, n, dict(file='T.z80', title=title), dict(version='1.0'))[0]
         return open(z, 'rb').read(), f
 
 
