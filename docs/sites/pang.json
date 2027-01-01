@@ -105,7 +105,7 @@
    "name": "local.rope.store.n8",
    "addr": "0x6D2E",
    "bytes": "770bc531f85e",
-   "mask": "ffffffffffff",
+   "mask": "ffffffff0000",
    "note": "line 1 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
   },
   {
@@ -198,8 +198,8 @@
   {
    "name": "local.ball.go",
    "addr": "0x8523",
-   "bytes": "e931ee5e",
-   "mask": "ffffffff",
+   "bytes": "e931ee5ec9110200",
+   "mask": "ffff0000ffffffff",
    "note": "ball plotter: JP (HL) to the drawing code of the size, SP in the picture; the unit of the verifier"
   },
   {
@@ -231,8 +231,8 @@
   {
    "name": "local.item.draw",
    "addr": "0x6627",
-   "bytes": "c3528b606c11",
-   "mask": "ffffffffffff",
+   "bytes": "c3528b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fd212a66",
+   "mask": "ffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ffffffff",
    "note": "item plotter: the same JP. Patched: JP n_fig"
   },
   {
@@ -273,7 +273,7 @@
    "name": "local.wipe.next",
    "addr": "0x7293",
    "bytes": "c2597231f85e",
-   "mask": "ffffffffffff",
+   "mask": "ffffffff0000",
    "note": "a step of the wipe is done: JP NZ to the next. SP is in the line table. Patched: JP e_step"
   },
   {
@@ -296,6 +296,13 @@
    "bytes": "cd7971c33963",
    "mask": "ffffffffffff",
    "note": "GET READY and its blanks over the first picture: CALL the text routine. Patched: CALL e_text"
+  },
+  {
+   "name": "local.stage.over",
+   "addr": "0x63E2",
+   "bytes": "321f5e0664",
+   "mask": "ffffffffff",
+   "note": "a stage has ended: its tune, 100 beats without a flip, then the wipe. Painted build only: CALL e_over: the digits printed since the last flip"
   },
   {
    "name": "local.text.time.n1",
@@ -345,6 +352,343 @@
    "bytes": "01fd7f3e14ed",
    "mask": "ffffffffffff",
    "note": "the set-up of a stage"
+  },
+  {
+   "name": "local.stage.handler",
+   "addr": "0x5E5E",
+   "bytes": "21955e228281fb",
+   "mask": "ffffffffffffff",
+   "note": "a stage is set up: LD HL,the interrupt routine of play / LD (nn),HL / EI. Painted scenery: CALL e_paint, which loads HL itself"
+  },
+  {
+   "name": "local.stage.number",
+   "kind": "value",
+   "value": "0x6FDB",
+   "note": "the stage, 0 to 50: place n div 3; n mod 3: day, sunset, night"
+  },
+  {
+   "name": "local.bars",
+   "kind": "value",
+   "value": "0x6A2C",
+   "note": "the stage's bars, 3 bytes each: x, y in the window's cells, cells in the low 5 bits, bit 6 it breaks, bit 7 it stands; 255 ends"
+  },
+  {
+   "name": "local.ladders",
+   "kind": "value",
+   "value": "0x6A6F",
+   "note": "its ladders, 3 bytes each: x, y, pieces of 2 cells by 1; 255 ends"
+  },
+  {
+   "name": "local.stage.tune",
+   "kind": "value",
+   "value": "0x5E1F",
+   "note": "255: the tune of a stage's end is to start"
+  },
+  {
+   "name": "local.ball.records",
+   "kind": "value",
+   "value": "0x8338",
+   "note": "24 balls of 8 bytes, bit 7 of the first: in use; none in use ends the stage"
+  },
+  {
+   "name": "local.tune.place",
+   "addr": "0xC1B7",
+   "bank": 4,
+   "bytes": "32c86411a770",
+   "mask": "ffffffffffff",
+   "note": "a stage begins: LD (tune),A: from the table of the places behind it, looked up by the stage within its part of the tape"
+  },
+  {
+   "name": "local.tune.places",
+   "addr": "0xC1C2",
+   "bank": 4,
+   "bytes": "0102030405080c0d0e0f10110205090f11",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the table of the 17 places' tunes; the original looks up entries 0 to 3 alone. \"Atari ST music\" plays all of it, but at MAYA (9, the jingle of GAME OVER) tune 6: OURS in nexclash/pang_music.py"
+  },
+  {
+   "name": "local.tune.map",
+   "addr": "0xC67F",
+   "bank": 1,
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "the world map: LD (tune),A: 7"
+  },
+  {
+   "name": "local.tune.bonus",
+   "addr": "0xC7F2",
+   "bank": 1,
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "a bonus page: LD (tune),A: 11"
+  },
+  {
+   "name": "local.tune.title",
+   "addr": "0xCBBA",
+   "bank": 1,
+   "bytes": "32c864011072",
+   "mask": "ffffffffffff",
+   "note": "the title: LD (tune),A: 10"
+  },
+  {
+   "name": "local.tune.over",
+   "addr": "0x63F9",
+   "bytes": "32c864af321e",
+   "mask": "ffffffffffff",
+   "note": "GAME OVER: LD (tune),A: 9"
+  },
+  {
+   "name": "local.tune.hurry",
+   "addr": "0x6E6E",
+   "bytes": "32c86408e60f",
+   "mask": "ffffffffffff",
+   "note": "50 seconds left: LD (tune),A: 5"
+  },
+  {
+   "name": "local.tune.silent",
+   "addr": "0x68CC",
+   "bytes": "32c8640608d9",
+   "mask": "ffffffffffff",
+   "note": "both players are in play: LD (tune),A: 255: the driver falls silent"
+  },
+  {
+   "name": "local.tune.begin",
+   "addr": "0x64C7",
+   "bytes": "3e003200c0af",
+   "mask": "ff00ffffffff",
+   "note": "the sound service: LD A,the tune / LD (the driver's request),A"
+  },
+  {
+   "name": "local.tune.stop",
+   "addr": "0x64D7",
+   "bytes": "af3201c03203",
+   "mask": "ffffffffffff",
+   "note": "the sound service: the driver is silenced: XOR A"
+  },
+  {
+   "name": "local.tune.fade",
+   "addr": "0x64AB",
+   "bytes": "af321f5e3e05",
+   "mask": "ffffffffffff",
+   "note": "the sound service: the driver's tune begins to fade: XOR A"
+  },
+  {
+   "name": "local.tune.number",
+   "kind": "value",
+   "value": "0x64C8",
+   "note": "the operand of local.tune.begin: the tune to begin"
+  },
+  {
+   "name": "local.sound.call",
+   "addr": "0x64EE",
+   "bytes": "cd07c03a2768",
+   "mask": "ffffffffffff",
+   "note": "the sound service, once a frame, page 3 at 0xC000, interrupts off: CALL the driver. \"Atari ST music\" only: CALL mu_tick, which calls it"
+  },
+  {
+   "name": "local.sound.look",
+   "addr": "0x5EB7",
+   "bytes": "cd4368cd9464",
+   "mask": "ffffffffffff",
+   "note": "a pass of play: CALL the players' drawing, where the menu in play (G + H) looks at the keys. \"Atari ST music\" only: CALL mu_look: with H down the second AY is silent before the menu can come"
+  },
+  {
+   "name": "local.sound.look.go",
+   "kind": "value",
+   "value": "0x6843",
+   "note": "the players' drawing"
+  },
+  {
+   "name": "local.sound.loud",
+   "addr": "0xC2FA",
+   "bank": 3,
+   "bytes": "26c5eda3e1c9",
+   "mask": "ffffffffffff",
+   "note": "the driver writes the volume of a channel of its tune: LD H,0xC5: the table's page, L = 16 times the master volume and the channel's; OUTI. \"Atari ST music\" only: LD H,the page of the ROM copy that is all noughts. An effect's channel is written at 0xC300"
+  },
+  {
+   "name": "local.sound.stop",
+   "kind": "value",
+   "value": "0x5E20",
+   "note": "not 0: the service silences the driver: a page is over, a life is lost, a stage begins"
+  },
+  {
+   "name": "local.score.new",
+   "kind": "value",
+   "value": "0x72E5",
+   "note": "what is to be added to player 1's score, 3 bytes of two digits"
+  },
+  {
+   "name": "local.score.is",
+   "kind": "value",
+   "value": "0x72EB",
+   "note": "not 0: there is something to add to it"
+  },
+  {
+   "name": "local.ending.next",
+   "kind": "value",
+   "value": "0x5E2A",
+   "note": "the ending's next text, 0 to 4"
+  },
+  {
+   "name": "local.panel.players",
+   "kind": "value",
+   "value": "0x6FDC",
+   "note": "who plays: bit 0 player 1, bit 1 player 2, bit 2 the second one has joined (HIT FIRE is gone)"
+  },
+  {
+   "name": "local.panel.pair",
+   "kind": "value",
+   "value": "0x7335",
+   "note": "the pair of digits the game printed last: 0 to 2 player 1, 3 to 5 player 2; one player: twice the pair"
+  },
+  {
+   "name": "local.panel.scores",
+   "kind": "value",
+   "value": "0x72DF",
+   "note": "both scores, 3 bytes of two digits each, highest first; the high score is the 3 bytes before"
+  },
+  {
+   "name": "local.panel.high",
+   "kind": "value",
+   "value": "0x72DC",
+   "note": "the high score, 3 bytes of two digits"
+  },
+  {
+   "name": "local.panel.place",
+   "kind": "value",
+   "value": "0x71D7",
+   "note": "the place's name, 14 characters, 0 ends"
+  },
+  {
+   "name": "local.panel.stage",
+   "kind": "value",
+   "value": "0x71E6",
+   "note": "the stage line, 11 characters, 0 ends"
+  },
+  {
+   "name": "local.panel.hitfire",
+   "kind": "value",
+   "value": "0x71FE",
+   "note": "HIT FIRE, 0 ends"
+  },
+  {
+   "name": "local.panel.digits",
+   "kind": "value",
+   "value": "0x704F",
+   "note": "the bold digits 0 to 9 and the colon, 8 bytes each"
+  },
+  {
+   "name": "local.panel.life",
+   "kind": "value",
+   "value": "0x69AB",
+   "note": "the picture of a life, 8 bytes"
+  },
+  {
+   "name": "local.title.say",
+   "addr": "0xC9B5",
+   "bank": 1,
+   "bytes": "118c40cdc4c9",
+   "mask": "ffffffffffff",
+   "note": "the title: three lines of the bubble go onto the screen, HL = their characters: LD DE,(the first line's place). Painted build only: CALL e_say"
+  },
+  {
+   "name": "local.title.say.at",
+   "kind": "value",
+   "value": "0x408C",
+   "note": "that place"
+  },
+  {
+   "name": "local.title.says",
+   "kind": "value",
+   "value": "0xC9D0",
+   "note": "eight texts: a word each, three lines of 19 bytes, 0 ends a line"
+  },
+  {
+   "name": "local.title.mouth",
+   "addr": "0xC967",
+   "bank": 1,
+   "bytes": "11e5400608",
+   "mask": "ffffffffff",
+   "note": "the girl's mouth goes onto the screen, HL = its picture: LD DE,(its place). Painted build only: CALL e_mouth"
+  },
+  {
+   "name": "local.title.mouth.at",
+   "kind": "value",
+   "value": "0x40E5",
+   "note": "that place"
+  },
+  {
+   "name": "local.title.mouths",
+   "kind": "value",
+   "value": "0xCC2F",
+   "note": "three mouths, 48 bytes each: open, closed, small"
+  },
+  {
+   "name": "local.title.line1",
+   "kind": "value",
+   "value": "0x7210",
+   "note": "TO BEGIN YOUR JOURNEY, 0 ends"
+  },
+  {
+   "name": "local.title.line2",
+   "kind": "value",
+   "value": "0x7226",
+   "note": "PRESS FIRE, 0 ends"
+  },
+  {
+   "name": "local.bonus.print",
+   "addr": "0xC866",
+   "bank": 1,
+   "bytes": "cd79713a",
+   "mask": "ffffffff",
+   "note": "the bonus page: its second line is printed, both have their digits. Painted build only: CALL e_bonus, which goes on to the text routine"
+  },
+  {
+   "name": "local.bonus.time",
+   "kind": "value",
+   "value": "0xC92D",
+   "note": "TIME BONUS : and six digits, 0 ends"
+  },
+  {
+   "name": "local.bonus.next",
+   "kind": "value",
+   "value": "0x73B8",
+   "note": "NEXT EXTRA LIFE : and six digits, 0 ends"
+  },
+  {
+   "name": "local.ending.pass",
+   "addr": "0xF21D",
+   "bank": 1,
+   "bytes": "c31bf3d5",
+   "mask": "ffffffff",
+   "note": "the ending: a pass has moved its bands, the car is next: JP. Painted build only: JP e_ride"
+  },
+  {
+   "name": "local.ending.car",
+   "kind": "value",
+   "value": "0xF31B",
+   "note": "the car"
+  },
+  {
+   "name": "local.ending.tell",
+   "addr": "0xF308",
+   "bank": 1,
+   "bytes": "11c248cd7971",
+   "mask": "ffffffffffff",
+   "note": "the ending: two lines go onto the screen, BC = their characters: LD DE,(the first line's place). Painted build only: CALL e_tell"
+  },
+  {
+   "name": "local.ending.tell.at",
+   "kind": "value",
+   "value": "0x48C2",
+   "note": "that place"
+  },
+  {
+   "name": "local.ending.texts",
+   "kind": "value",
+   "value": "0xF38A",
+   "note": "five texts: a word each, two lines of 29 bytes, 0 ends a line"
   },
   {
    "name": "local.plane.start",
@@ -505,6 +849,30 @@
    "kind": "value",
    "value": "0x5C20",
    "note": "128 bytes nothing in the recording runs, reads or writes: the start-up tail"
+  },
+  {
+   "name": "local.tape.ask",
+   "kind": "value",
+   "value": "0xC060",
+   "note": "a stage load: prints START TAPE AND PRESS FIRE. Patched in the start: JR over it to 0xC06B, which loads A = the block's number and DE = its length from the table"
+  },
+  {
+   "name": "local.tape.call",
+   "kind": "value",
+   "value": "0xC079",
+   "note": "LD IX,0xC600 / CALL the tape routine / its error prompt / STOP TAPE AND PRESS FIRE. Patched in the start: the copy from the stage banks, then JR to 0xC0A4"
+  },
+  {
+   "name": "local.tape.asked",
+   "kind": "value",
+   "value": "0xC0A4",
+   "note": "after the prompts: the lower third of the screen is cleared, POP AF, RET"
+  },
+  {
+   "name": "local.tape.rewind",
+   "kind": "value",
+   "value": "0x5D99",
+   "note": "after a game that got past stage 12: CALL NC, REWIND TO START OF SIDE TWO AND PRESS FIRE. Patched in the start: NOPs, there is nothing to rewind"
   }
  ]
 }

@@ -28,7 +28,7 @@ import collections
 import json
 import os
 
-from . import enginekit
+from . import enginekit, startauto
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -351,6 +351,17 @@ class PssstPatch:
         snap.banks[0] = bytes(ram[32768:49152])
         pats = self.pats + bytes(16384 - len(self.pats))
         self.extra_banks = {11: pats, 12: self.page + (self.altrom_low[1] if self.altrom_low else bytes(8192))}
+        # The patterns are made at start-up from the player's own copy (startpics): the pictures above are what
+        # the recipe must give. Painted colours are our own: they go behind the unpainted pictures.
+        plain = None
+        if self.colours:
+            flat = build(m0)[0]
+            plain = lambda: {11: flat + bytes(16384 - len(flat))}      # noqa: E731
+        rects = {'s:%04X' % k[1]: [(16 * c, 16 * r, 16, 16, 11, (p + r * cols + c) * 128, 4, 8)
+                                   for r in range(rows) for c in range(cols)]
+                 for k, (p, cols, rows, _x, _y) in ent.items()}
+        # bank 3 (and 4 behind it): the maker's own (13, behind the last bank, is the loading screen's)
+        self.start_pictures = startauto.auto(rects=rects, plain=plain, bank=3, keep='pssst')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1129,14 +1140,14 @@ def _beside(z80, f):
 
 
 def loading_nex(nex, scr):
-    """A built .nex -> the same with the loading screen (as jetpac_v11's, bank 13): bank 5's screen area in the file = the screen, new bank 13 = the entry bank whose
-    stub (asm ldscr) shows it for 250 frames or a key, puts bank 5's bytes back and falls into 0xC000 of
-    bank 10. -> (bytes, problems): its proof_of_change, every byte outside these checked."""
+    """A built .nex -> the same with the loading screen (as jetpac_v11's, bank 13): new bank 13 = the entry bank whose
+    stub (asm ldscr) saves bank 5's screen area, shows the picture for 250 frames or a key, puts the game's bytes
+    back and falls into 0xC000 of bank 10. No byte of the game's screen is carried. -> (bytes, problems): its
+    proof_of_change, every byte outside these checked."""
     import struct
     hk = load_profile()['hooks']
     head, tail = bytes.fromhex(hk['ldhead']), bytes.fromhex(hk['ldtail'])
-    orig = nex[512:512 + 6912]
-    bank = head + bytes(0x200 - len(head)) + orig + bytes(0x3FD0 - 0x200 - 6912) + tail
+    bank = head + bytes(0x200 - len(head)) + scr + bytes(0x3FD0 - 0x200 - 6912) + tail
     bad = []
     if struct.unpack_from('<HH', nex, 12) != (0xDFFE, 0xC000) or nex[10] or not nex[18 + 5] or nex[139] != 10 or \
             nex[140] or nex[141] or any(nex[18 + k] for k in range(LOAD_BANK, 112)):
@@ -1145,11 +1156,11 @@ def loading_nex(nex, scr):
     h[9] += 1
     h[18 + LOAD_BANK] = 1
     h[139] = LOAD_BANK
-    n = bytes(h) + scr + nex[512 + 6912:] + bank
+    n = bytes(h) + nex[512:] + bank            # bank 5 stays the game's own: the stub puts the picture over it
     if [i for i in range(512) if nex[i] != n[i]] != [9, 18 + LOAD_BANK, 139]:
         bad.append('header bytes')
-    if n[512 + 6912:len(nex)] != nex[512 + 6912:] or n[len(nex) + 0x200:len(nex) + 0x200 + 6912] != orig:
-        bad.append("rest of the file or the stub's copy of bank 5")
+    if n[512:len(nex)] != nex[512:] or n[len(nex) + 0x200:len(nex) + 0x200 + 6912] != scr:
+        bad.append("rest of the file or the stub's copy of the picture")
     return n, bad
 
 

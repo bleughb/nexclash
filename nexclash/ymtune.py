@@ -9,7 +9,7 @@ frame of registers a play call: an envelope or a sampled drum is refused (turric
     enc = [lz_encode(x) for x in streams(ay[a:b])]    a part: three periods (steps), three volumes with their mixer bits, the noise
 
 The LZ: token t < 0x80: t + 1 literal bytes follow. t >= 0x80: bits 3-6 = the length less 2 (15: one more byte, the length less 17), bits 0-2 and
-the byte behind all this = the distance, 1 to 2,047. The player keeps a ring of 2K a stream.
+the byte behind all this = the distance, 1 to 2,047. The player keeps a ring of 2K a stream; with YP_1K 1K: lz_encode(x, 1023).
 """
 import struct
 import subprocess
@@ -153,13 +153,13 @@ def unstream(parts, n):
     return out
 
 
-def _matches(data):
+def _matches(data, window=WINDOW):
     """For each place the longest match in the window and its distance"""
     import numpy as np
     d = np.frombuffer(data, np.uint8)
     n = len(d)
     best, dist, at = np.zeros(n, np.int32), np.zeros(n, np.int32), np.arange(n, dtype=np.int32)
-    for lag in range(1, min(WINDOW, n - 1) + 1):
+    for lag in range(1, min(window, n - 1) + 1):
         same = d[lag:] == d[:-lag]
         if not same.any():
             continue
@@ -170,10 +170,10 @@ def _matches(data):
     return np.minimum(best, LZ_MAX).tolist(), dist.tolist()
 
 
-def lz_encode(data):
+def lz_encode(data, window=WINDOW):
     """The shortest tokens for the data"""
     n = len(data)
-    best, dist = _matches(data)
+    best, dist = _matches(data, window)
     cost, lit, how = [0] * (n + 1), [1] * (n + 1), [0] * n          # from a place on: a token begins there; within a run of literals; the token
     lit[n] = 0
     for i in range(n - 1, -1, -1):
