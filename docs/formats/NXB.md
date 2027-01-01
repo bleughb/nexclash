@@ -238,7 +238,7 @@ the parts: no painting at all but the opening picture.
 ### Barbarian: The Ultimate Warrior
 
 The reader's page is page 26 (bank 13's lower half), the drawing page 27, the reader's buffer pages 36 to 43, the parts 44 and 45, Layer 2 pages 64 to 69, the four
-places 70 to 93. INF1 `nxb=barbarian-the-ultimate-warrior-1987 barbarian.scenery.1 1 13:1024` (Painted scenery is choice 1, the second toggle). The start-up reads and unpacks the whole pack once, the opening
+places 70 to 93. INF1 `nxb=barbarian-the-ultimate-warrior-1987 barbarian.scenery.1 2 13:1024` (Painted scenery is choice 2). The start-up reads and unpacks the whole pack once, the opening
 picture first, which is on show meanwhile, and closes the file; nothing is read while the game runs. All pages are below 94, so a 1MB Next holds them. If one entry
 cannot be read there is no painting at all: the game's own opening screen stays and the game plays as with "Enhanced colours" alone.
 
