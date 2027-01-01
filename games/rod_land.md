@@ -113,7 +113,7 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - Event game over: 0xC4F0: scene end with the dissolve, text page 0xFBEC, name page. Forced.
 - Event second game: 0xC370 clears all records. Forced.
 - Event second player: record 0x97EF. Forced in all 35 scenes, and alone.
-- Event pause: key 2 in play, 0xBDBF, called at 0xC3BA at the head of each pass: sound off, then it waits for the key to go, come and go again. The sprites stay as they are: no hook.
+- Event pause: key 2 in play, 0xBDBF, called at 0xC3BA at the head of each pass: sound off, then it waits for the key to go, come and go again. No hook.
 - Event time-out: when the scene's time runs out (counter at 0xC41B in bank 0) a monster comes, pictures 63 to 72, by the enemies' records: it has its own name (hurry_monster) and colour.
 - Event box: none.
 - Event pick-up: the record goes, points figure 48 to 52; EXTRA complete: 0xC504, scene end, then page 0xB3C4 with its own white ball. Forced for player two; player one's is the same code at the other address.
@@ -151,14 +151,14 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - The game's text stands in dots 8 to 243 across and down to line 183: the painted backs keep that free.
 - The rods, shoes and fight pages come only when port 0xFE answers with bit 6 clear (0xF57C). A Next (emulator) answers so, the toolkit's model does not: check the pages with both.
 - Cheats: each is an instruction in the girl's own copy of the code, so it takes two bytes: lives 0xC817 and 0xE49F (DEC A), immunity 0xC886 and 0xE50E (CALL Z).
-- Menu in play (G and H): at 0xC3C0, once a pass; not at 0xBDBF, whose bytes the redefine page writes (0xFAF3, 0xFB00). Its way in: 0x8040, as the dissolve reads the ROM copy from 0x0078 to 0x2777.
+- Menu in play (G and H): at 0xC4E7, once a pass, right behind the music's look at the keys (0xC4E4), not at 0xBDBF, whose bytes the redefine page writes (0xFAF3, 0xFB00). Its way in: 0x8040, as the dissolve reads the ROM copy from 0x0078 to 0x2777.
 - With it on, lines 4 and 5 change nothing.
 - Pace in the emulator, 35 scenes, two girls, the same 80 passes: original 6,176 frames, clash fix 6,186, painted 6,191; with music 6,168, 6,169; lowest scene 0.983, with music 0.991. With other chance (0.93 to 0.96 in five) or the simulator's clock: no measure. 1 MB: pages above 95 stay untouched.
 
 ## Atari ST music (1.4)
 - Files: asm/rod_land_music.asm (ways in: ROM copy 0x3740; player: page 90 at slot 0), rod_land_music.py (tunes, sites), rod_land_music_check.py. Player, tunes: bank 45; rings: pages 20, 21.
 - The game's player (start 0xE988, writer 0xF11D) runs on; only its tune's volumes go out as 0, its effects' 2 steps softer; the tunes play 3 louder. An effect then has 0.8 to 1.0 of the tune's level.
-- Interrupts stay off: the tune's clock in play is the video line. Calls come from the pass, its HALT's interrupt, the unpacker, long loops, the dissolve, BOSS CLEAR!'s wait, a hook's looks at the line; the first behind the interrupt's line plays. The interrupt always does.
+- Interrupts stay off: the clock in play is the video line. Calls come from the pass, its HALT, the unpacker, long loops, the dissolve, BOSS CLEAR!'s wait, a hook's looks at the line; the first behind the interrupt's line plays. The interrupt always does.
 - What the calls take is made good: the game's player runs at 28 MHz in play (0x98E1, 0x9CB0), a dissolve's row 0x20 at 7 MHz.
 - A tune goes on through a block's scenes, lost lives and the loading. Pause, G and H: silent at once, then on from there.
 - Tunes: the game's own (title, stories, GAME OVER); the arcade's (scenes 11 to 21, bosses; probably 3, 5 to 10, BOSS CLEAR!, ending); our choice (1, 2, 22 on, EXTRA).
@@ -192,6 +192,7 @@ Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a
 - [local: mu_piece and mu_beat of rod_land_music.asm; counted in rod_land_music_check] failed: inserted code let a routine fall through into the next one, and every piece unpacked played a frame of the tune; each frame was the right next one. Only counting the tune's frames in one frame of the picture showed it
 - [local: the event lists of this game's recording took all memory of the machine] failed: a measurement over a whole recording kept every event. Count in arrays of fixed size, leave out the loop that waits for the interrupt, and try 1,000 frames first
 - [local: the menu's hook is chosen for each patch by hand, outside this repo] failed: a hook on an operand the game rewrites, 0xBDC0 of LD A,0xF7. It held until someone chose their own keys. Before a place is taken: search every bank for stores to each of its bytes, and go through the redefine page for real
+- [local: this game's own player on the second AY and the menu from outside this repo] failed: the music looked for G and H at the head of the pass, the menu a little later; in 2 of 80 openings at random moments the keys came between the two and a note hung. The look now stands in the instruction before the menu's; the check measures the time between them
 
 ## Friction
 - reuse: [none: nothing to reuse yet]

@@ -1158,11 +1158,11 @@
   },
   {
    "name": "local.music.at.head",
-   "addr": "0xC3BA",
+   "addr": "0xC4E4",
    "bank": 0,
-   "bytes": "cdbfbdcdddc3",
-   "mask": "ffffffffffff",
-   "note": "the head of the pass: CALL 0xBDBF, the pause key. Patched with \"Atari ST music\": CALL mu_head"
+   "bytes": "3aaa8c4f3aab8c",
+   "mask": "ffffffffffffff",
+   "note": "in the head of the pass, behind the pause key and the scene's end: LD A,(0x8CAA). Patched with \"Atari ST music\": CALL mu_head. The menu in play has its way in right behind it, at 0xC4E7"
   },
   {
    "name": "local.music.at.girls",
@@ -1329,8 +1329,8 @@
   {
    "name": "local.music.to.head",
    "kind": "value",
-   "value": "0xBDBF",
-   "note": "called at 0xC3BA; the menu in play has its way in there"
+   "value": "0xC4E7",
+   "note": "behind local.music.at.head: LD C,A / LD A,(0x8CAB), the way in of the menu in play. Nothing writes to these bytes or goes on inside them"
   },
   {
    "name": "local.music.to.moved",

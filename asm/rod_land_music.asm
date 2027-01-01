@@ -66,7 +66,8 @@ R_WRITE EQU 0x7F & (233 - 31)                   ; not-address: ... the writer's 
 R_DRIVE EQU 0x7F & -29                          ; not-address: ... mu_drive's own
 R_START EQU R_JP - 2                            ; three ways that do the game's own instructions in place of a jump
 R_TEXT  EQU R_JP - 1
-mu_rs:  DB R_JP, R_WRITE, R_START, R_JP, R_JP, R_JP, R_JP, R_TEXT, R_JP, R_TEXT, R_JP, R_JP, R_JP, R_JP, R_JP
+R_HEAD  EQU R_JP - 7                            ; the look for G and H in place of a jump
+mu_rs:  DB R_JP, R_WRITE, R_START, R_JP, R_HEAD, R_JP, R_JP, R_TEXT, R_JP, R_TEXT, R_JP, R_JP, R_JP, R_JP, R_JP
         ASSERT low mu_rs <= 0xF1
 ; the interrupt in play: at its HALTs
 mu_isr: call x_beat
@@ -75,8 +76,26 @@ mu_isr: call x_beat
 mu_look: call x_tick
         ld bc,HW_PORT_NEXT_REG_SELECT
         jp HLIB_LINE + 3
+; the menu in play looks for G and H in the very next instruction, and it knows the first AY only: a tune's note would hang while it is open. So the look here
+; is the last thing done: what is pressed between the two is missed, and that is as short as it can be (the check measures it)
 mu_head: call x_head
-        jp SITE_LOCAL_MUSIC_TO_HEAD
+        push af
+        ld a,high (G_ROW & H_ROW)
+        in a,(low G_ROW)
+        and GH_BIT
+        jr z,.key
+.on:    pop af
+        ld a,(SITE_LOCAL_DATA_PLAYER1_ON)
+        ret
+.key:   ld a,high G_ROW                         ; one of them is down, or both
+        in a,(low G_ROW)
+        and GH_BIT
+        jr nz,.on
+        ld a,high H_ROW
+        in a,(low H_ROW)
+        and GH_BIT
+        call z,x_pause
+        jr .on
 mu_moved: call x_tick
         jp SITE_LOCAL_MUSIC_TO_MOVED
 mu_show: call x_tick
@@ -492,17 +511,10 @@ mu_play: or a
         nextreg 0x51,0xFF
         jp yp_write
 
-; the pass begins. The menu in play (G + H) knows the first AY only: right before it the second falls silent
+; a pass is under way
 mu_pass: xor a
         ld (mu_place),a
-        ld a,high G_ROW
-        in a,(low G_ROW)
-        ld h,a
-        ld a,high H_ROW
-        in a,(low H_ROW)
-        or h
-        and GH_BIT
-        jp nz,mu_tick
+        jp mu_tick
 ; silence, until the next frame is due. The line of the last call is long past: behind a pause it must not pass for a new frame
 mu_hush: ld hl,0
         ld (mu_last),hl

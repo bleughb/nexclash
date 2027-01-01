@@ -102,7 +102,9 @@ class Ear(pc.Player):
         at = self.R[PC]
         if port & 1 == 0 or port & 0xFF == 0x1F:                # not-address: the keys, a joystick
             if at < 0x4000 and at not in self.keys_at:          # not-address: the build's own look at the keys: none, or G and H
-                return self.idle & 0xEF if self.menu else self.idle                             # not-address: their bit in both rows
+                self.looked = self.now()
+                down = self.menu in (True, 'G') and not port & 0x0200 or self.menu in (True, 'H') and not port & 0x4000                       # not-address: the address lines of their rows
+                return self.idle & 0xEF if down else self.idle                                  # not-address: their bit in both rows
             if self.feed and at >= 0x4000 and not WAITS[0] <= at < WAITS[1] + 4 and not self.on_page():              # not-address: the ROM
                 i = self.feed['i']
                 if i >= len(self.feed['keys']) or self.feed['at'][i] != at:
@@ -136,7 +138,9 @@ class Ear(pc.Player):
         else:
             pc.Player.write_port(self, regs, port, value, *x)
     seen7 = False
-    menu = False                                                # G and H are held
+    menu = False                                                # G and H are held; 'G', 'H': one alone
+    music = False
+    looked, gap, hushed = None, 0.0, False                      # the build's own look at G and H: when; the longest time from it to the menu's way in while a tune sounds; silent there?
     passed = None
     paged = 0                                                   # frames of tunes sent on a page
     until = None                                                # a frame: go() comes back then
@@ -169,6 +173,12 @@ class Ear(pc.Player):
                     if self.slots[7] == 13:                     # not-address: bank 6
                         self.groups += 1
                         self.asked.append(('send', m[S('local.music.driver.on')], m[S('local.music.driver.effect')], len(self.first)))
+                elif p == MENU:
+                    if self.slots[6] == 0 and self.music:
+                        self.hushed = not any(self.regs2[8:11])                                 # not-address: three volumes
+                        if not self.hushed:                     # seen too early, a key pressed since would leave a note hanging
+                            self.gap = max(self.gap, self.now() - self.looked if self.looked is not None else LOOK + 1)
+                        self.looked = None
                 elif p == STORY:
                     self.asked.append(('story', r[7]))         # not-address: L
                 elif p == START:
@@ -220,7 +230,9 @@ class Ear(pc.Player):
 STOPS = {LOOP: 'pass', LOAD: 'load', SCENE: 'scene', pc.AT('title'): 'title', pc.AT('letter'): 'letter', WAITS[0]: 'key', WAIT2: 'extra wait', PAUSED: 'paused', pc.AT('over.wait'): 'over',
          pc.AT('controls'): 'controls', pc.AT('key'): 'name', pc.AT('over.key'): 'over key', pc.AT('credits.wait'): 'credits', pc.AT('end.wait'): 'end'}
 BANKED = {a: 0 if a in (LOOP, SCENE) else 6 for a in STOPS}     # not-address: the page at slot 6 while the place counts
-WATCH = {ROLL, WRITER, STORY, START, STOP, EXTRA, CLEAR}
+MENU = S('local.music.to.head')                                                # where the menu in play has its way in
+LOOK = 150                                                      # T of the 3.5 MHz clock: so old may the look for G and H be where the menu comes
+WATCH = {ROLL, WRITER, STORY, START, STOP, EXTRA, CLEAR, MENU}
 
 
 # ---- the tunes, from the trace alone ------------------------------------------------------------------------------------------------------
@@ -407,6 +419,10 @@ class Choir:
             if n.music:
                 if n.wrong:
                     self.fail('other keys are read', n.name, n.wrong)
+                if n.gap > LOOK:
+                    self.fail('G and H are looked for too early', n.name, n.gap)
+                self.c['longest from the look for G and H to the menu, T: ' + n.name] = max(self.c['longest from the look for G and H to the menu, T: ' + n.name], round(n.gap))
+                n.gap = 0.0
                 if where == 'pass' and self.playing and not was and any(r is None for *_, r in n.second):
                     self.fail('silent in play', n.name)
                 n.voice.hear(n.second, where, not n.on_page())
@@ -529,8 +545,8 @@ class Choir:
         was, self.silent = self.silent, False
         if was:
             for n in self.ns:
-                if n.music and not (n.second and n.second[0][2] is None):
-                    self.fail('not silent before the menu', n.name, len(n.second))
+                if n.music and not n.hushed:
+                    self.fail('not silent where the menu comes', n.name, len(n.second))
         self.sound(a, was)
         if a == 'scene':
             self.playing = False
@@ -688,6 +704,7 @@ PARTS = {
               ('name', [('key', '\n')]), (T, ())],
     'end': scenes(ONE, 35) + [('end', [('key', '5')]), ('load', ()), PASS, PASS],
     'pause': [ONE] + [PASS] * 30 + [('pass', [('key', '2', 1)]), ('paused', [('stay', 60), ('key', '2', 1)])] + [PASS] * 30,
+    'one key': [ONE] + [PASS] * 30 + [('pass', [('menu', 'G')])] + [PASS] * 5 + [('pass', [('menu', 'H')])] + [PASS] * 5 + [('pass', [('menu', False)])] + [PASS] * 10,
     'menu': [ONE] + [PASS] * 30 + [('pass', [('menu', True), ('silent first',)]), ('pass', [('menu', False)])] + [PASS] * 30,
 }
 
@@ -797,7 +814,7 @@ VECTOR_AT = (VECTOR & PAGE - 1, VECTOR + 1 & PAGE - 1)
 # R is kept in the pass and on the pages. A dissolve, a scene's setting up and the wait for a key at BOSS CLEAR! leave it otherwise: each ends in a HALT, and how long
 # that one runs, R's next count, hangs on everything before
 LEAVES = {('row', 'R'), ('unpack', 'R'), ('rows1', 'R'), ('rows2', 'R'), ('rows3', 'R'), ('rows4', 'R'), ('key', 'R'), ('write', 'registers')}  # the writer's caller takes its registers from the stack
-CALLED = ('scene', 'head', 'girls', 'show', 'panel', 'pause', 'extra.end', 'story', 'ending')          # these come together inside the routine called
+CALLED = ('scene', 'girls', 'show', 'panel', 'pause', 'extra.end', 'story', 'ending')          # these come together inside the routine called
 
 
 # ---- broken builds ------------------------------------------------------------------------------------------------------------------------
@@ -825,6 +842,19 @@ def _stub(old, new, n=1):
     return lambda p, y: _bytes(p[0xFF, 1], old, new, n)
 
 
+def _hush(p, y):
+    """In place of the look: mu_pause's CALL x_pause, and NZ behind it"""
+    page, at = p[0xFF, 1], y['mu_pause'] - PAGE
+    _bytes(page, '3EBDDBFEE610', bytes(page[at:at + 3]).hex() + 'AF3C00')                       # not-address: XOR A / INC A / NOP
+
+
+def _early(p, y):
+    """The way in looks first and plays the tune's frame behind it: CALL x_head stands behind the look"""
+    page, at = p[0xFF, 1], y['mu_head'] - PAGE
+    call, look = bytes(page[at:at + 3]), bytes(page[at + 3:at + 10])                            # PUSH AF / LD A,n / IN A,(n) / AND n
+    page[at:at + 10] = look + call
+
+
 def _at(label, k, new):
     def breaks(p, y):
         p[2 * rm.BANKS[0]][y[label] + k] = new
@@ -846,8 +876,10 @@ FAULTS = {
     'the effects are silent in play': ('strike', _player('3E0B2009', '3E082009')),
     'the tune plays on in the pause': ('pause', _way(6, 'mu_tick')),
     'behind the pause the tune begins anew': ('pause', _way(6, 'mu_off')),
-    'G and H do not silence it': ('menu', _player('B4E610C2', 'B4F610C2')),
-    'silent at every pass': ('pause', _player('B4E610C2', 'B4E600C2')),
+    'G and H do not silence it': ('menu', _stub('3EBDDBFEE610', '3EBDDBFEF610')),
+    'one of the two keys is not asked for': ('one key', _stub('3EBFDBFEE610', '3EBFDBFEE600')),
+    'silent at every pass': ('pause', _hush),
+    'the look for G and H comes too early': ('pause', _early),
     'the tune begins anew in the next scene': ('block', _way(5, 'mu_off')),
     'BOSS CLEAR! with the scene\'s tune': ('clear', _at('mu_fixed', 2, 0)),
     'EXTRA with the scene\'s tune': ('extra', _at('mu_fixed', 3, 0)),
