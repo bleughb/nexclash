@@ -2018,7 +2018,32 @@ setup:  nextreg 0x07,3          ; speed: start-up
         ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a               ; shown: it is empty until the game draws a figure
-        ret
+; The figures' pictures leave the game's memory here (ink 0, mask 255), after the start-up maker has read them.
+; The patch puts the list behind this code: place (2), pairs of bytes (2); a place of 0 ends it.
+        ld hl,blanks
+.e:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        ret z
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+.f:     xor a
+        ld (de),a
+        inc de
+        dec a
+        ld (de),a
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr nz,.f
+        jr .e
+blanks:
 setup_end:
 
         SAVEBIN "insideouting_code.bin",ORGP,code_end-ORGP

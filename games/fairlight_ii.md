@@ -171,6 +171,7 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 - [local: the number of pictures of this game] failed: 65 pictures do not fit 256 places by one factor; step on to the next free place. Cost: minutes
 
 - [local: the colours of this game's figures] failed: bright yellow for a man the original draws white looked garish; an outline in the room's paper follows the game's own buffer colour, not the screen. Cost: one repair round
+- [local: a two-step rim rule over mask and ink] worked: said as recipe steps (near, beside, places) every picture is made byte for byte at start-up; beside() with none=True marks a dot when ANY `least` neighbours lack the bit, so give least = the number of neighbours.
 
 ## Friction
 - reuse: [none: a new game with no engine]
@@ -195,3 +196,4 @@ A1: lines 24-175 emptied every round, whole recording: memory equal. The game re
 - 2026-12-28 look repair: player bright white, troll and monk darker, outline in the room's paper (owner).
 - 2026-12-28 start cured (paging writes to 0x7FFD in both builds); both start and reach play in JNext.
 - 2026-12-28 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2026-12-31 1.1: the figure pictures are made at start-up from the player's own copy (about 3 s before the title).
