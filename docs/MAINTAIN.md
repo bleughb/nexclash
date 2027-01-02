@@ -6,6 +6,8 @@ For a game session at stage 3 or 5 (prompts: MAINTAINER_PROMPTS.md), merging a c
 - SkoolKit 10.2 only (requirements.txt): a stamp names it.
 - Clone bleughb/nexclash and bleughb/specnext side by side (LEARNINGS 2.6). specnext is large: sparse-checkout `reference/<game>`.
 - A Fuse RZX alone: its first snapshot is the .z80 (`nexclash.py rzx extract`).
+- The Next's ROM: a `--game` run, prepush and release_check find it (`_common/enNextZX.rom` in the reference folder; else
+  set $NEXCLASH_NEXT_ROM). Not set for `--plan`, `--affected`, `--full`: days of replays of older stamps would be due.
 
 ## Commit, PR and the reference files
 - Branch, push, PR (changes + verification). GitHub API: LEARNINGS 2.6.
@@ -19,23 +21,18 @@ For a game session at stage 3 or 5 (prompts: MAINTAINER_PROMPTS.md), merging a c
   `shared-files` lets more through. A toolkit change goes alone.
 - Finished games go in as a group of up to ten, or alone: `python tools/group_merge.py make PR ...` (docstring).
   Merge with "Create a merge commit", no squash or rebase. One game out: `... undo GAME`.
-- Before a merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
-  change reached, replays the canaries. Hours: `selftest.py --plan` first (games, why, minutes); backlog of
-  main's own changes is not the PR's (the PR: `--game` + `--dispatch-check`).
-- `selftest.py --affected` and `--full` run `--dispatch-check` (~25 s) first when the reference folder is present; a
-  problem ends them failed, nothing stamped: engine and `via` must be the stamps', no snapshot taken by two rows
-  outside DISPATCH_OVERLAPS. `--adopt-dispatch` restamps `via`.
+- A rebuild stamp that main has outrun: `selftest.py --game NAME --stamp` (no replay); group_merge does it.
+- Before a toolkit merge: `selftest.py --plan` (games reached, why, minutes), then `--affected --stamp` in a separate
+  worktree (LEARNINGS 2.6). Long replays only for a fault found in use.
+- `--affected` and `--full` run `--dispatch-check` (~25 s) first: engine and `via` must be the stamps', no snapshot
+  taken by two rows outside DISPATCH_OVERLAPS; else nothing is stamped. `--adopt-dispatch` restamps `via`.
 
 ## Checks only maintainers run
 - Canaries: records marked "canary" 1 / 2 (1 = Chuckie Egg rebuilt, MD5s, ~1 s; 2 = Midnight Resistance + a
   300-frame verify, ~2 min: TOOL CHAIN or Chuckie Egg at fault). Keep both current.
-- Rainbow Islands is EXCLUDED from every automatic check (record "excluded"): never re-verify unasked;
-  `--game rainbow_z80n` runs it.
-- `--affected` finds every game a change reaches (records keep each game's dependency hashes) and rebuilds those: same
-  MD5s keep the stamp. Replays only per records.py (other outputs / recordings / verify recipe, VERIFIER_FAULTS,
-  CANARIES); `--full` = all.
-- Without push access selftest.py (`git push --dry-run`, once) refuses --affected / --full / release runs / --game on
-  an existing game with exit 3 (NEXCLASH_MAINTAINER=1: maintainers offline): hours long.
+- Rainbow Islands is EXCLUDED from every automatic check: never re-verify unasked; `--game rainbow_z80n` runs it.
+- Without push access (`git push --dry-run`) selftest.py refuses --affected / --full / release runs / --game on an
+  existing game: exit 3 (offline: NEXCLASH_MAINTAINER=1).
 
 ## A contribution arrived
 A zip is untrusted: use a throw-away clone, read `git diff` before running ANY python from the branch, run a new
@@ -51,13 +48,15 @@ can; delete it after). A changed baseline needs a PR.
 4. `selftest.py --game <game> --verify --stamp` (no pack: not verified), then `--plan` (above).
 5. Commit, push, PR; specnext PR for its files; merge. Same game also came as a PR: `git diff <pr-branch> -- <files>`,
    merge one, close the other with a link.
-Plain diffs, re-deriving MD5s: LEARNINGS 2.6 (last two).
+A plain diff: lesson.a-contribution-sent-as-a-plain-diff; its MD5s: lesson.make-every-listed-checksum-again.
 
 ## Release
 Package binary exceptions are exact paths + SHA256 in tools/package_assets.json (documented owner artwork only);
 changing one needs provenance review. Snapshots/builds stay rejected. Bump VERSION, merge, publish a release
 with tag v<VERSION> in the GitHub UI: the release workflow checks VERSION against the tag, builds, smoke-tests and
-attaches the zip. Missing zip: run the workflow with it. Old tags fail: use a new one. Before a release `python selftest.py --stamp` must PASS.
+attaches the zip. Missing zip: run the workflow with it. Old tags fail: use a new one.
+Before it `python tools/release_check.py` must PASS: all rebuilt, no replays, `selftest.py --tools`, nothing in
+docs/fault_classes.json past its day. Stopped, it goes on. Cannot be rebuilt: its reason in docs/release_skips.json.
 docs/unsupported_dumps.json: also `nxc.py reject`.
 
 ## Lesson consolidation (old notes; new lessons are dispositioned at once, docs/LEARNING.md)
@@ -66,8 +65,7 @@ Left for maintainers:
 - Promote a candidate card to `active` only with scoped local evidence (a record `pass` result); count cross-game
   validation in DISTINCT games (`--usage` "games N"); a probe to a shared command when a second game uses it.
 - `python tools/learncheck.py --usage`: cards that never help or keep being corrected: revise or deprecate.
-- Old "## Lesson candidates": migrate when touched. A lesson seen in 2+ games goes into LEARNINGS /
-  BRIEFING, merged into the existing line on the same subject, never beside it.
+- Old "## Lesson candidates": migrate when touched. A new lesson is a file of its own (LEARNING_CAPTURE.md).
 - `python tools/knowledge.py recurring`: terms the [local] lessons of 3+ games share; sweep the real ones into
   docs/kb/lessons/ (`[kb lesson.<id>]`). Also `gate`, `promote`, `duplicates`, `stale` (its docstring).
 - Before a release: `knowledge.py review` (docs/BATCH_REVIEW.md), `knowledge.py repairs` (done: docs/kb/repairs.json).

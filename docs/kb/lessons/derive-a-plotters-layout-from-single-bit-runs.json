@@ -1,0 +1,28 @@
+{
+ "id": "lesson.derive-a-plotters-layout-from-single-bit-runs",
+ "kind": "method",
+ "claim": "A plotter need not be understood to be converted: run the original with single-bit streams on a 00 and an FF screen, note where each bit lands (mirrored? mask or ink?), then prove the table on random streams and with a broken one.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n_design.md",
+   "text": "The direct conversion uses such a table; one run of the original plotter for each piece stays, for the registers it leaves.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "plotter",
+  "layout table",
+  "single bit",
+  "mask",
+  "random stream",
+  "conversion"
+ ],
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

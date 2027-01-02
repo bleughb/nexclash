@@ -1,0 +1,30 @@
+{
+ "id": "lesson.scenery-shaded-by-one-rule-looks-poor",
+ "kind": "failed-approach",
+ "claim": "Do not colour a game's scenery by one general rule (shade by neighbouring dots, tint by cell colour): some screens come out ugly. Paint by what each thing is, and show the owner first.",
+ "limit": "Two kinds of rule on 15 screens, judged by eye. A rule for one known kind of thing in one game is not ruled out.",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "Toolkit trial, December 2026: general scenery rules on 15 screens of converted games",
+   "text": "Pictures of 15 real screens, before and after: several were worse than the original, and the owner refused the look.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "next_check": "No check yet: a person has to judge the look, so samples go to the owner before a build.",
+ "stage": [
+  "A1"
+ ],
+ "words": [
+  "scenery",
+  "painting",
+  "rule",
+  "shading",
+  "Enhanced",
+  "look"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

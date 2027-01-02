@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-walking-reader-sees-the-patched-bytes",
+ "kind": "pitfall",
+ "claim": "Play that drifts after thousands of frames while every picture passes means that a routine which walks through memory read a patched or painted byte: count the readers over the whole recording, not over a short survey.",
+ "evidence": [
+  {
+   "game": "games/metabolis.md",
+   "text": "5,110 reads for the placing of objects must return the original's byte. Leaving the painting out was rejected: it changes the random order as well.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "memory walk",
+  "patched byte",
+  "drift",
+  "random",
+  "reader census"
+ ],
+ "card": "patch.virtual-read",
+ "stage": [
+  "A1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

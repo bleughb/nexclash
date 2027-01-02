@@ -66,9 +66,9 @@ Scratch pages and slots, hook state, sprites; values in the record.
 |---|---|---|---|---|
 | A figure stuck on screen after level end (Midnight Resistance) | a loop exit (shop / next level) not hiding | list every exit of the game loop | hide all sprites on that exit | - |
 | Plot corrupts game memory | a loop exit not mapped back | list the exits | FIX table on every exit | - |
-| Commit writes wrong sprites past 51 | 8-bit SPR + N*5 overflow | full-table unit case | 16-bit arithmetic | - |
-| A register differs after a redirected draw (H', IY) | the moved address left behind | run the original on from its end, once with the patched values, in lockstep | dead when all registers and memory agree again (same PC each step) | one register's check (EXX / EX DE,HL move it) |
 | The commit misses scenes (Jack the Nipper) | hooked at one caller of the copier | every caller | hook the copier's entry | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-moved-draw-address-may-stay-in-a-register`, `sprite-number-times-five-needs-16-bits`.
 
 ## Verification
 Registers and memory at every converted plot and commit; sprite layer = the original plots' bytes;

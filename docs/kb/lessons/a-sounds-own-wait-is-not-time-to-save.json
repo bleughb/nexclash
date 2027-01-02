@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-sounds-own-wait-is-not-time-to-save",
+ "kind": "pitfall",
+ "claim": "When time saved in a busy pass is used to even out the pace, a sound's own wait must stay as long as it is: shortened or banked, it changes the noise or the tone. Compare the times of the port 0xFE writes.",
+ "evidence": [
+  {
+   "game": "games/exolon.md",
+   "text": "A rule of the steady-pace option; the explosion noise alone takes 670 lines of a pass.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "sound wait",
+  "tone",
+  "port FE",
+  "busy pass",
+  "pace"
+ ],
+ "card": "patch.steady-busy-scenes",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

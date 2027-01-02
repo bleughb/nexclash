@@ -65,10 +65,9 @@ Sprite ids and patterns (`param`): fixed slots for the common images, replaceabl
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| shadow shows in colour | sprites cover pixels the ink never reached | compare against the original's red pixels | clip to the ink rectangle | a second shadow pattern |
-| figure jumps a frame | attributes written mid-frame | flip-time capture | write them in the flip's interrupt | writing at present |
-| pace slower in JNext only | clock reads per blit | pace per update, two seeds | counted credit | more clock reads |
 | figure see-through | OR blit, no mask | random back buffer, screen after the copy | clear the outline's rows after the copy | a sprite fill colour (wrong across two papers) |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `clip-window-keeps-figure-part`, `attributes-change-in-the-interrupt-that-flips`, `count-plots-do-not-clock-each-one`.
 
 ## Verification
 The game's routine on a clear buffer: sprite pixels inside the clip window equal the pixels the original

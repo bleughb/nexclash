@@ -1335,8 +1335,8 @@ def speed_audit_check(sa=None, legacy=None):
             for f in sorted(sa) if f in legacy and len(sa[f]) > legacy[f]]
     bad += ['%s writes a fixed speed %d times, %d pinned: lower its SPEED_LEGACY count (or take it off)!'
             % (f, len(sa.get(f, ())), n) for f, n in sorted(legacy.items()) if len(sa.get(f, ())) < n]
-    return ('hooklib speed audit: NEXTREG 7 only 28 MHz in or the caller\'s speed back; %d legacy files still to fix'
-            % len(set(legacy) & set(sa)), bad)
+    return ('hooklib speed audit: NEXTREG 7 only 28 MHz in or the caller\'s speed back; %d file(s) write a fixed speed (%d on '
+            'SPEED_LEGACY, %d not: on docs/audit_open.json, or new)' % (len(sa), len(set(legacy) & set(sa)), len(set(sa) - set(legacy))), bad)
 
 
 def speed_audit(root=ROOT):

@@ -64,10 +64,10 @@ Layer 2 screen B as a work screen while it runs (R-Type banks 53-57); slots 3 an
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| crash at the first step | a page mapped into slot 6 (start-up stack) | SP at the crash | use slots 3 and 7 | - |
 | colours jump at the swap | two palettes | palette at the blockiest step | one palette, the original in unused entries | palette fade |
 | tearing during a step | drawing into the shown screen | screenshot mid-step | alternate two work screens (needs 5 more banks) | - |
-| the original looks thin when pixelated | one sample per block misses thin lines | compare with a block majority | majority / brightest pixel per block (not done) | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `slot-6-holds-the-stack-at-start-up`, `one-sample-a-block-loses-thin-lines`.
 
 ## Verification
 Screenshot every step: block sizes in order, colour on every step, final frame identical to the

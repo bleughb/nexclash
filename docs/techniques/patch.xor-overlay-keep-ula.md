@@ -69,13 +69,12 @@ during hooks, alt ROM hook ranges.
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | Cell-colour flashes beside figures (Fireman round 1) | sprite moved only at exit; half-done plot visible | `cost --at` | patch.display-atomic-switch | - |
-| Extra figures / garbage in one room (Fireman round 2) | added hook time let the ISR nest a plot | patch.isr-deferral probes | patch.isr-deferral | save/restore globals |
 | Sprite left where the figure was wiped or moved (Cauldron) | clears, scrolls, text overwrite XOR figures without an erase | byte trace of the figure's rows between plots | hook every other writer: it ends the sprite | XOR parity alone |
 
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `convert-shifted-images-from-live-ram`, `commit-site-not-level-init-call`, `xor-same-place-plot-not-hidden`, `added-hook-time-lets-the-interrupt-nest-a-plot`.
+
 ## Did not work when
-- Commit placed at a call read from a listing (Dingo 0x93CD, a per-level init): count executions first.
-- Patterns built from a snapshot whose shifted images are zero: convert lazily from live RAM.
-- Old place equal to new taken as "XOR cancels, hide": decide hiding from a layer model.
+See the lessons named under "Failure lookup".
 
 ## Verification
 Registers and memory at every hook; plot screen change = old ^ new image of the model; sprite layer

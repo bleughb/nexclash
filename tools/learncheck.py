@@ -459,13 +459,20 @@ def check_lesson_use(rel, t, required, ids):
     return bad
 
 
-def merge_base():
-    """The merge base with origin/main, or None (no git / no origin/main)."""
-    try:
-        return subprocess.run(['git', 'merge-base', 'HEAD', 'origin/main'], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+BASES = ('origin/main', 'upstream/main', 'main')     # a fork or a single-branch clone has no origin/main
+
+
+def merge_base(root=ROOT):
+    """The merge base with the first of BASES that git knows, or None (no git here / none of them). A release zip unpacked inside
+    another checkout is not that checkout."""
+    if not os.path.exists(os.path.join(root, '.git')):
         return None
+    for ref in BASES:
+        try:
+            return subprocess.run(['git', 'merge-base', 'HEAD', ref], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    return None
 
 
 def manifest_games(root=None):
@@ -798,9 +805,9 @@ def check(ctx=None):
     bad += feasibility.check(ROOT, base)
     changed = changed_games(base)
     if changed is None and os.environ.get('CI'):
-        bad.append('no merge base with origin/main (CI checkout needs fetch-depth: 0): changed game files not checked')
+        bad.append('no merge base with origin/main, upstream/main or main (CI checkout needs fetch-depth: 0): changed game files not checked')
     elif changed is None:
-        print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
+        print('learncheck: no Git merge base (%s); changed-game checks skipped' % ', '.join(BASES))
     elif not base:
         print('learncheck: no git (release zip): changed games found against MANIFEST.json: %d' % len(changed))
     rdocs, alphas = record_docs(), alpha_docs()
@@ -921,6 +928,22 @@ def selfcheck():
     bad = []
     import hashlib
     import tempfile
+    with tempfile.TemporaryDirectory() as g:              # the base of a clone without origin/main (made-up repository)
+        def git(*a):
+            return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false'] + list(a),
+                                  cwd=g, capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q')
+        git('checkout', '-q', '-b', 'work')
+        git('commit', '-q', '--allow-empty', '-m', 'one')
+        one = git('rev-parse', 'HEAD')
+        none = merge_base(g)
+        git('branch', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'two')
+        two = git('rev-parse', 'HEAD')
+        local = merge_base(g)
+        git('update-ref', 'refs/remotes/upstream/main', two)
+        if (none, local, merge_base(g)) != (None, one, two):
+            bad.append('merge base without origin/main: none %r, local main %r, upstream %r' % (none, local, merge_base(g)))
     with tempfile.TemporaryDirectory() as z:              # a release zip: the changed notes come from MANIFEST.json
         os.makedirs(os.path.join(z, 'games'))
         for n, body in (('same', b'a'), ('edited', b'b'), ('new', b'c')):

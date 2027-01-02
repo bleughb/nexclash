@@ -209,7 +209,8 @@ def repairs_done():
 FACTS_TAG = re.compile(r'\[(?:local|repair):\s*at [^;\]]+;\s*cost [^;\]]+;[^\]]{4,}\]')     # [local: at STEP; cost N runs; why]
 FACTS_AT = re.compile(r'^\s*:?\s*at [^;]+;\s*cost [^;]+;\s*')
 TROUBLE_KEYS = ('retries', 'environment', 'hand-rolled')      # "## Friction" lines that report trouble
-SHOWN_DOCS = ('PLAYBOOK', 'BRIEFING', 'CHECKS', 'MAINTAIN', 'BULK', 'ENGINE_CONTRACT', 'DESIGN_CHECK', 'stages/*')
+SHOWN_DOCS = ('PLAYBOOK', 'BRIEFING', 'CHECKS', 'MAINTAIN', 'BULK', 'ENGINE_CONTRACT', 'DESIGN_CHECK', 'stages/*',
+              'NOTES_LINES', 'LOOK', 'PACE', 'DIVERGENCE', 'MARKS')
 # a fault of a tool, not a tool doing its work: looked for in the same clause as the name
 FAULT = re.compile(r"\b(crash\w*|traceback|\w+Error\b|refus\w+|reject\w+|drop(?:s|ped)\b|stop(?:s|ped)\b|park(?:s|ed)\b|could not|cannot|can't|"
                    r"no (?:command|way|flag|option|bucket)|by hand|miss(?:es|ed)\b|pass(?:es|ed)\b|false\b|wrong\w*|misread\w*|"
@@ -1385,9 +1386,18 @@ def _cost_roundtrip():
     return bad
 
 
+def lesson_named(name, rows):
+    """The lesson called `name`, with or without `lesson.` in front."""
+    by = {x['id']: x for x in rows}
+    return by.get(name) or by.get('lesson.' + name)
+
+
 def selfcheck():
     """The lookups on made-up values (no repository data)."""
     bad = []
+    rows = [{'id': 'lesson.a-b'}]
+    if [lesson_named(n, rows) for n in ('a-b', 'lesson.a-b', 'c', '')] != [rows[0], rows[0], None, None]:
+        bad.append('selfcheck lesson_named')
     g, c = cost_summary([dict(game='a', hours=1.5, calls=10, rounds=1, units_total=100.0, retries=2, causes=['pacing']),
                          dict(game='a', hours=None, calls=5, rounds=0, units_total=None, retries=0, causes=[]),
                          dict(game='b', hours=1, calls=1, rounds=1, units_total=50.0, retries=1, causes=['pacing', 'environment'])])
@@ -1709,7 +1719,7 @@ def main(argv):
     top = int(rest[rest.index('-n') + 1]) if '-n' in rest else None
     words = [w for i, w in enumerate(rest) if w != '-n' and (i == 0 or rest[i - 1] != '-n')]
     if cmd == 'lessons' and words[:1] == ['--show']:
-        x = dict((x['id'], x) for x in shared(True)).get(words[1] if len(words) > 1 else '')
+        x = lesson_named(words[1] if len(words) > 1 else '', shared(True))
         if x is None:
             sys.exit('no shared lesson %r in %s' % (' '.join(words[1:]), LESSONS))
         if x.get('status') == 'retired':

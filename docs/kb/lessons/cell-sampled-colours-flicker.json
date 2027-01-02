@@ -5,9 +5,9 @@
  "limit": "Where the game writes a figure's own colours the sprite may follow them (`- Figure colours: game: <evidence>`). The look follows each figure over its run only: a figure those keys never bring on screen is not checked.",
  "evidence": [
   {
-   "game": "docs/BULK.md",
+   "game": "docs/LOOK.md",
    "text": "Owner, 2026-12-22, after hardware tests of Sir Fred, Hudson Hawk, Mikie and Terramex: the main character changes colours; the rule that allowed it (Default 4 as the colour the original shows, 2026-12-19) is replaced by one fixed colour per figure type.",
-   "quote": "main character changes colours, fix the rule that allowed this please",
+   "quote": "sprite should stay 1 colour only, for the main player",
    "shown_on": "hardware"
   },
   {

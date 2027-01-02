@@ -1,0 +1,26 @@
+{
+ "id": "lesson.the-painter-follows-the-games-pixels",
+ "kind": "fact",
+ "claim": "The painter (nexclash.paint) colours along the lines the game's pixels draw; it does not draw like an artist. The author's labels and touch-ups win, and block or row colouring is used only when he asks.",
+ "evidence": [
+  {
+   "game": "games/el_capitan_trueno.md",
+   "text": "Seen on its figures, where the parts follow the drawn lines.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "painter",
+  "parts",
+  "labels",
+  "touch-ups",
+  "block colouring"
+ ],
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.loader-code-stays-in-the-resident-part",
+ "kind": "pitfall",
+ "claim": "A loader crashes when it calls into the part that the game's data has overwritten after the menu, or runs code of the menu page at another address: call resident routines only and run the menu page in its own slot.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "Found with the harness trace of the loader.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "loader",
+  "resident routine",
+  "menu page",
+  "slot",
+  "overwritten"
+ ],
+ "card": "patch.loader-screen-from-game-file",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

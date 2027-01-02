@@ -2,13 +2,14 @@
 
 The rule (owner, 2026-12-26: "not every game should have a white character - Through The Trap Door - The character was
 originally BLUE - he should stay blue"): a player with a colour of its own in the original, black included, keeps it. Only a
-player the original gives no colour (it takes the colour of whatever cell it stands on) gets the fixed dark white: Spectrum
-white, not bright (owner, 2026-12-22: "sprite should stay 1 colour only, for the main player, this should be the dark
-white colour"). Either way one fixed colour, never read from the screen at run time, and the person making the build may
-pick another. The A1 notes say which:
+player the original gives no colour (it takes the colour of whatever cell it stands on) is judged for its game: white, dark
+white (Spectrum white, not bright), black with an outline, or in a monochrome or low-colour game one muted colour. Either way one
+fixed colour, never read from the screen at run time, and the person making the build may pick another. The rule for readers:
+docs/LOOK.md "The player's colour". The A1 notes say which:
 `- Player colour: game ink <0-7>, bright <0/1>: <evidence>` (the original's own: the default build has the player in it),
 `- Player colour: game by level: <evidence>` (the game sets the player's colour level by level, or state by state: the build takes
-it from the game's own data for that, never from a cell), `- Player colour: dark white: <evidence that the original gives none>`,
+it from the game's own data for that, never from a cell), `- Player colour: judged white|dark white|black|muted <colour>: <evidence that
+the original gives none, and why this one reads best>` (`dark white: <evidence>` is the same as `judged dark white`),
 `- Player colour: chosen ink <0-7>, bright <0/1>: <who>, YYYY-MM-DD, "<their words>"` or `- Player colour: none: <why no player
 figure>`. Two players: each its own. Builds from before 2026-12-26 are dark white and may offer the game's colour as the
 option MENU (toggle()); a new build does not."""
@@ -27,14 +28,39 @@ def toggle(game_colour, loading=None, colours=None):
     return {MENU: {'logic': False, 'what': WHAT, 'default': game_colour, 'loading': loading, 'colours': colours or {}}}
 
 
+class Judged(tuple):
+    """(ink, bright) like a colour of the game's own, so whoever only wants the colour needs no other branch; isinstance() tells them apart."""
+
+
+LOW_COLOUR = r'(?i)\b(?:monochrome|low[ -]colou?r|one colou?r|one ink|two colou?rs)\b'      # what a muted colour's evidence says of the game
+
+
+def judged(words):
+    """The text after `judged `: `white|dark white|black|muted <colour>: <evidence>` -> ('dark white' | Judged, evidence), or (None, why not)."""
+    import re
+    m = re.match(r'(?i)(dark\s+white|white|black|muted\s+(%s))\s*:\s*(.+)$' % '|'.join(INKS[1:7]), words)
+    if not m or len(m.group(3).split()) < 3:
+        return None, ('`judged` takes `white`, `dark white`, `black` or, in a monochrome or low-colour game, `muted <colour>` (%s), each with `: <evidence, three words '
+                      'or more>`, not: %s' % ('|'.join(INKS[1:7]), words))
+    what, why = ' '.join(m.group(1).lower().split()), m.group(3).strip()
+    if m.group(2) and not re.search(LOW_COLOUR, why):
+        return None, '`judged %s`: a colour the original does not give is for a monochrome or low-colour game only; the evidence says that it is one, and what shows it' % what
+    if what == 'dark white':
+        return what, why
+    return Judged((INKS.index((m.group(2) or what).lower()), int(what == 'white'))), why
+
+
 def setting(notes):
-    """The A1 notes' player colour line -> ('dark white' | (ink, bright): the game's own | 'by level': the game's own, set level by level | ('chosen', ink, bright)
-    | 'none': no player figure, evidence or problem); (None, '') with no line."""
+    """The A1 notes' player colour line -> ('dark white' | (ink, bright): the game's own | Judged((ink, bright)) | 'by level': the game's own, set level by level
+    | ('chosen', ink, bright) | 'none': no player figure, evidence or problem); (None, '') with no line."""
     import datetime
     import re
     for line in (notes or '').splitlines():
         if line.startswith(NOTE_KEY):
             v = line[len(NOTE_KEY):].strip()
+            m = re.match(r'(?i)judged\s+(.+)$', v)
+            if m:
+                return judged(m.group(1))
             m = re.match(r'(?i)game\s+by\s+level\s*:\s*(.+)$', v)
             if m and len(m.group(1).split()) >= 3:
                 return 'by level', m.group(1).strip()
@@ -53,7 +79,7 @@ def setting(notes):
             m = re.match(r'(?i)none\s*:\s*(.+)$', v)
             if m and len(m.group(1).split()) >= 3:
                 return 'none', m.group(1).strip()
-            return None, ('the player colour line names none of `game ink N, bright B: <evidence>`, `game by level: <evidence>`, `dark white: <evidence>`, `chosen ink N, '
+            return None, ('the player colour line names none of `game ink N, bright B: <evidence>`, `game by level: <evidence>`, `judged white|dark white|black|muted <colour>: <evidence>`, `chosen ink N, '
                           'bright B: <who>, YYYY-MM-DD, "<their words>"`, `none: <why the game has no player figure>`: %s' % v)
     return None, ''
 
@@ -143,16 +169,20 @@ def unclear(answer, offered=()):
 
 
 def wanted(got):
-    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game or the
-    original's own, else dark white. None: no player figure, or a colour that changes by level."""
+    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game, the
+    original's own or the judged one, else dark white. None: no player figure, or a colour that changes by level."""
     if isinstance(got, tuple):
         return got[1:] if got[0] == 'chosen' else got
     return None if got in ('none', 'by level') else (DARK_WHITE, 0)
 
 
 def reason_problem(notes):
-    """A new design's `dark white` says why: the original gives the player no colour of its own. -> a problem, or None."""
+    """A new design's `dark white` says why: the original gives the player no colour of its own; a judged black has an outline, or nobody
+    sees him on black. -> a problem, or None."""
+    from . import figoutline
     got, why = setting(notes)
+    if isinstance(got, Judged) and got == (0, 0) and figoutline.setting(notes or '')[0] == 'none':
+        return '`%s judged black` needs an outline, and the notes say `%s none`: give the figures one, or judge white' % (NOTE_KEY, figoutline.NOTE_KEY)
     if got == 'dark white' and len(why.split()) < 3:
         return ('`%s dark white` needs `: <evidence that the original gives the player no colour of its own>`: a player with its own colour, '
                 'black included, keeps it (`game ink N, bright B: <evidence>`)' % NOTE_KEY)
@@ -162,7 +192,7 @@ def reason_problem(notes):
 def option_problem(notes, menu_lines):
     """The original's own colour is the default build's, so no option for it: -> a problem, or None. menu_lines: the build's toggle names."""
     got = setting(notes)[0]
-    if (got == 'by level' or isinstance(got, tuple) and got[0] != 'chosen') and MENU in (menu_lines or ()):
+    if (got == 'by level' or isinstance(got, tuple) and got[0] != 'chosen' and not isinstance(got, Judged)) and MENU in (menu_lines or ()):
         return '`%s game ...`, but the build has the option `%s`: the player\'s own colour is the default build\'s, no option' % (NOTE_KEY, MENU)
     return None
 
@@ -180,6 +210,19 @@ def selfcheck():
          and setting('nothing') == (None, ''), 'a line with no evidence or no kind was read')
     want(setting('- Player colour: none: the player is a cursor, no figure')[0] == 'none' and setting('- Player colour: none')[0] is None,
          'a game with no player figure not read')
+    says = lambda x: setting('- Player colour: ' + x)                                         # noqa: E731
+    told = [says('judged ' + x) for x in ('white: every room has black paper', 'dark white: he takes each cell\'s ink', 'Black: the field is yellow all over',
+                                          'muted yellow: monochrome, one ink a room (0x5C8D)', 'muted cyan: a low-colour game, two inks in all')]
+    want([x[0] for x in told] == [(7, 1), 'dark white', (0, 0), (6, 0), (5, 0)] and [isinstance(x[0], Judged) for x in told] == [True, False, True, True, True]
+         and [wanted(x[0]) for x in told] == [(7, 1), (7, 0), (0, 0), (6, 0), (5, 0)] and not isinstance(says('game ink 7, bright 1: 0x47 at every plot')[0], Judged),
+         'a judged colour not read: %r' % told)
+    want(all(says('judged ' + x)[0] is None and says('judged ' + x)[1] for x in (
+        'green: it looks nice here', 'bright yellow: monochrome, one ink a room', 'muted green: it looks nice here', 'muted white: monochrome, one ink a room', 'white', 'white: yes', 'black:')),
+         'a judged colour with no reason, or a loud one, was read')
+    black = '- Player colour: judged black: the field is yellow all over\n- Figure outline: %s'
+    want(reason_problem(black % 'none: the game has none') and not reason_problem(black % 'shape: dark white, the field') and not reason_problem(black % 'mask: the game\'s own'),
+         'a judged black with no outline')
+    want(option_problem('- Player colour: judged white: every room has black paper', (MENU,)) is None, 'a judged colour taken for the game\'s own')
     pick = '- Player colour: chosen ink %s, bright 1: %s'
     want(setting(pick % (6, 'owner, 2026-01-02, "yellow please"')) == (('chosen', 6, 1), 'owner, 2026-01-02, "yellow please"'),
          'a chosen colour not read')

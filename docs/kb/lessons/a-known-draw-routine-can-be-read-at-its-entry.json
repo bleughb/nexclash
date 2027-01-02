@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-known-draw-routine-can-be-read-at-its-entry",
+ "kind": "fact",
+ "claim": "Once a game's drawing routine is known, its parameters can be read at its entry without following the code; this finds no routine by itself, and the address holds for that one version of the game.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A published viewer for Elite takes a line's end points from B, C, D, E, H and L at a fixed address, 0xEE9D. Its source was read, not run here.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "words": [
+  "drawing routine",
+  "entry",
+  "parameters",
+  "registers",
+  "line",
+  "viewer"
+ ],
+ "card": "detect.drawing-parameters",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

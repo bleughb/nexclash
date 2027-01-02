@@ -62,11 +62,10 @@ Colour pages + one slot during the upload (Cauldron: pages 28-35 at slot 6, KEEP
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| Stripes of colour in the next line | stream stride shorter than the canvas bytes the patterns read | unit case per image width | stride = 4 x canvas bytes read per line | stride from the image width alone |
 | Paint on the wrong image | key by address alone | two images sharing bytes | bytes shared, rings per (graphic, width, rows) | - |
-| Wrong colours on hits | byte-only key | shared bytes | key the address | - |
-| Paint from ROM | ISR's 7FFD resets MMU0/1 | inject it | map, copy, check, retry | DI |
 | Painted build slower than the original | the image cache serves only map-less builds | JNext pace, painted vs not | bake the map into the cache: paint fixed, the rest in a stored ink no paint uses (XLT) | per-image bypass |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `shared-graphics-colour-identity`, `7ffd-write-maps-rom-over-slot-1`, `the-colour-stream-covers-every-canvas-byte-read`.
 
 ## Verification
 The verify model applies the map per canvas pixel; unit cases with a synthetic map per geometry,

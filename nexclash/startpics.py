@@ -19,6 +19,8 @@ state are those of a build with the pictures inside.
 Two programs read a recipe: the Z80 one (asm/startpics.asm) and run() here. prove(nex) starts a build in the Next model with
 the real Z80 code and compares every page with run()'s. nextboot.boot uses run() in its place (the same bytes, seconds saved).
 """
+import collections
+import hashlib
 import json
 import os
 
@@ -30,12 +32,16 @@ GAME48 = {0x4000: 5, 0x8000: 2, 0xC000: 0}      # not-address: the banks a 48K g
 PRINTER = (5, 0x1B00, 0x1C00)                   # not-address: NEXLOAD writes here; the stub puts it back only after the pictures
 SPEED = 23.6e6                                  # T a second at 28 MHz with the memory's waits, the slower core's
 AIM, MOST = 1.0, 3.0                            # seconds; a key pressed and let go meanwhile is lost: as short as can be
-END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL, MORE, NEXT, TURN, SPOTS, BESIDE, BOX, RECT, SPAN, FLIP, PAIRS = range(27)
-FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4, 1, 1, 7, 3, 6, 5, 6, 6, 0, 10)   # bytes behind an op
+LONG = 14_000_000                               # not-address: instructions the check runs at most: at 5 T each MOST
+END, SIZE, READ, MAP, NEAR, FLOOD, PLACES, LIMIT, CELLS, DEST, CUT, COPY, PUT, CALL, PACK, KEEP, FILL, MORE, NEXT, TURN, SPOTS, BESIDE, BOX, RECT, SPAN, FLIP, PAIRS, RUN = range(28)
+FIXED = (0, 2, 21, 3, 3, 3, 7, 4, 12, 3, 2, 11, 2, 2, 13, 5, 4, 1, 1, 7, 3, 6, 5, 6, 6, 0, 10, 22)   # bytes behind an op
 LIST = {MAP: lambda p: 2 * p[2], CELLS: lambda p: 2 * p[10], CUT: lambda p: 2 * p[1], FILL: lambda p: 2 * p[3], PUT: lambda p: (6 if p[0] else 3) * p[1],
-        MORE: lambda p: 7 * p[0], TURN: lambda p: 2 * p[1], SPOTS: lambda p: (10 if p[0] & 1 else 6) * p[1], RECT: lambda p: 2 * p[5]}      # bytes of the list behind them
+        MORE: lambda p: 7 * p[0], TURN: lambda p: 2 * p[1], SPOTS: lambda p: (10 if p[0] & 1 else 6) * p[1], RECT: lambda p: 2 * p[5],
+        RUN: lambda p: p[20] | p[21] << 8}      # bytes of the list behind them
 SMALL = 16                                      # the last op of the small maker (asm/startpics.asm); a recipe with others gets the whole one
-WHOLE = 25                                      # the last op of the whole maker; one with PAIRS gets the third
+WHOLE = 25                                      # the last op of the whole maker; one with PAIRS gets the third, one with RUN the fourth
+WORK = 0xE0                                     # not-address: page numbers from here on are a recipe's work pages (Recipe.run()); layout() gives them real ones
+NAMED = {READ: (15, 16), CELLS: (4, 5), DEST: (0,), COPY: (0, 1, 4, 5), PACK: (5,), TURN: (2,), SPOTS: (2,), PAIRS: (2, 3), RUN: range(6)}      # bytes of an op that are pages
 AROUND = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))         # beside()'s neighbours: line, dot; bit 0 the first
 
 
@@ -45,9 +51,9 @@ def _np():
 
 
 def profile(whole=False):
-    """0 the small maker, 1 the whole one, 2 the one with PAIRS"""
+    """0 the small maker, 1 the whole one, 2 the one with PAIRS, 3 the one with RUN"""
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(here, 'docs', 'profiles', ('startpics.json', 'startpics_more.json', 'startpics_pairs.json')[int(whole)]), encoding='utf-8') as f:
+    with open(os.path.join(here, 'docs', 'profiles', ('startpics.json', 'startpics_more.json', 'startpics_pairs.json', 'startpics_run.json')[int(whole)]), encoding='utf-8') as f:
         h = json.load(f)['hooks']
     return bytes.fromhex(h['code']), {k: int(v, 16) for k, v in h['syms'].items()}
 
@@ -64,7 +70,8 @@ def spot(x, y):
 
 
 class Recipe:
-    """The steps, as bytes. Addresses: a number is the game's address (view: {slot base: bank}), a pair is (bank, offset)."""
+    """The steps, as bytes. Addresses: a number is the game's address (view: {slot base: bank}), a pair is (bank, offset), or (what run()
+    gave back, address): the memory as a routine left it."""
 
     def __init__(self, view=None, bank=None, printer=False):
         """bank: where the maker goes; none: behind the build's last bank. printer: pictures lie in the printer buffer: the loader
@@ -72,6 +79,7 @@ class Recipe:
         self.view, self.bank, self.printer = dict(view or GAME48), bank, printer
         self.out, self.pieces, self.calls, self.lines, self.w, self.h = bytearray(), {}, [], 0, 0, 0
         self.target = None
+        self.works = {}                                 # run()'s work pages: {address: WORK + n}
         self.whole, self.marks = False, []              # an op of the whole maker is used; where the recipe may go on in another page
 
     def mark(self):
@@ -81,6 +89,10 @@ class Recipe:
     # ---- places
     def place(self, a):
         """(page, the page behind it, place in the window)"""
+        if isinstance(a, tuple) and isinstance(a[0], dict):
+            view, at = a
+            first, behind = view[at & 0xE000], view.get(at + PAGE & 0xE000)     # not-address: a page's first address
+            return first, first if behind is None else behind, WINDOW + (at & PAGE - 1)
         if isinstance(a, tuple):
             bank, off = a
             p = 2 * bank + (off >> 13)
@@ -104,7 +116,7 @@ class Recipe:
     def _op(self, op, fixed=b''):
         if len(fixed) != FIXED[op]:
             raise ValueError('startpics: op %d takes %d bytes, not %d' % (op, FIXED[op], len(fixed)))
-        self.whole = max(int(self.whole), (op > SMALL) + (op > WHOLE))
+        self.whole = max(int(self.whole), (op > SMALL) + (op > WHOLE) + (op >= RUN))
         self.out += bytes([op]) + fixed
 
     # ---- the canvas
@@ -161,7 +173,7 @@ class Recipe:
         if not (0 < wide <= 14 and 8 * wide <= self.w and 0 < lines <= self.h):         # not-address: bytes a line it has room for
             raise ValueError('startpics: pairs() of %d x %d on a canvas of %d x %d' % (8 * wide, lines, self.w, self.h))
         size = 2 * wide * lines
-        if isinstance(a, tuple) and (a[1] & PAGE - 1) + size > PAGE:            # on into the next page, the next bank's too
+        if isinstance(a, tuple) and not isinstance(a[0], dict) and (a[1] & PAGE - 1) + size > PAGE:            # on into the next page, the next bank's too
             page, at = 2 * a[0] + (a[1] >> 13), WINDOW + (a[1] & PAGE - 1)
             behind = page + 1
         else:
@@ -175,16 +187,17 @@ class Recipe:
         self.out += b''.join(bytes(p) for p in pairs)
 
     def near(self, touch, forbid, bits):
-        """A dot with none of `forbid` that has a dot with one of `touch` above, below, left or right gets `bits`"""
-        if bits & touch and bits & ~forbid & touch:
-            raise ValueError('startpics: near() must not set what it looks for')
+        """A dot with none of `forbid` that has a dot with one of `touch` above, below, left or right gets `bits`. The Z80 code sets the dots as
+        it goes, so a dot just set must not be one it looks for: `bits` shares none with `touch`, whatever `forbid` says"""
+        if bits & touch:
+            raise ValueError('startpics: near() must not set what it looks for: give the new dots a bit of their own, map() makes one value of it')
         self._op(NEAR, bytes([touch, forbid, bits]))
 
     def beside(self, touch, around, least, forbid, bits, none=False):
         """A dot with none of `forbid` whose neighbours in `around` [(line, dot): one of AROUND] hold a bit of `touch`, at least `least` of them
         (none: hold none of them), gets `bits`. All eight and `least` 1: the dot itself counts too, and it takes half the time. near() is this with up, down, left, right and 1, and quicker"""
-        if bits & touch and bits & ~forbid & touch:
-            raise ValueError('startpics: beside() must not set what it looks for')
+        if bits & touch:
+            raise ValueError('startpics: beside() must not set what it looks for (see near())')
         self._op(BESIDE, bytes([touch, sum(1 << AROUND.index(tuple(a)) for a in around), least, forbid, bits, bool(none)]))
 
     def span(self, touch, forbid, far, down, bits, only=False):
@@ -334,6 +347,50 @@ class Recipe:
         self.lines = max(self.lines, y + lines + 1)
         self._op(PACK, bytes([bits]) + w16(spot(x, y)) + bytes([wide, lines, page]) + w16(at) + w16(byte) + w16(line) + bytes([bool(join)]))
 
+    # ---- a routine
+    def run(self, at, work=(), keep=(), view=None, put=None, a=0, f=0, bc=0, de=0, hl=0, ix=0, iy=0):
+        """A Z80 routine called once, for pictures that do not lie open in the game's memory: packed, as run lengths, behind tables of the game's
+        own. `at`: the game's routine at its own address, or a small one of the engine's that `put` lays down. -> the memory as it leaves it, for
+        the steps behind: read((that, address), ...), copy(), cells(), pairs(); a later run that works on the same pages changes it.
+
+        Pages: 0x4000-0xFFFF as the game has it (view: {slot base: bank} where this call wants others, a packed bank at 0xC000 for one). Below
+        0x4000 stand the maker and the recipe: no ROM, no routine of the ROM; a game's routine that calls one gets other bytes by `put`.
+        Where it may write: `work` and `keep`, addresses of whole pages (0x4000, 0x6000 ... 0xE000). There the routine sees a work page of the
+        maker's own: `work` first gets a copy of the game's page (7 ms each), `keep` stays as the last run left it (at the start empty). The game's
+        own pages are never changed: when play starts its memory is as before. put: {address: bytes}, written there before the call: variables,
+        a RET, an engine's routine; never the game's bytes (derived.py counts them). The build's own hooks stand in the game's code by now: go in
+        behind one.
+        Registers as given, the second set unknown; the stack is the maker's, 510 bytes, unless the routine sets its own in a work page; 28 MHz,
+        interrupts off. It comes back by RET.
+        Refused when the build is made, with the address: a write anywhere else, a byte read or run below 0x4000 (the stack apart), a port
+        but the border's, a NextReg, EI, HALT, LD A,R and LD A,I; and a run that is not back before all runs together take MOST seconds: on the
+        Next the same bytes take the same way, so what came back here comes back there. Its time counts toward MOST like every step's.
+        The twin has no second version of it: run() runs the same bytes in the toolkit's simulator (_call())."""
+        view, out = {**self.view, **(view or {})}, {}
+        for base in range(WINDOW, 1 << 16, PAGE):
+            bank = view.get(base & 0xC000)
+            if bank is None:
+                raise ValueError('startpics: run(): no bank at %04X' % base)
+            out[base] = 2 * bank + (base >> 13 & 1)
+        for base in [*work, *keep]:
+            if base not in out:
+                raise ValueError('startpics: run(): %04X is no page\'s first address in 0x4000-0xFFFF' % base)
+            self.works.setdefault(base, WORK + len(self.works))
+        self.mark()
+        for base in work:
+            n = self.works[base]
+            self.copy((out[base] >> 1, (out[base] & 1) * PAGE), PAGE, n >> 1, (n & 1) * PAGE)
+        out.update({base: self.works[base] for base in [*work, *keep]})
+        data = bytearray()
+        for to, more in sorted((put or {}).items()):
+            if any(out.get(q & 0xE000, 0) < WORK for q in (to, to + max(len(more), 1) - 1)):
+                raise ValueError('startpics: run() puts bytes at %04X, no work page' % to)
+            for i in range(0, len(more), 255):
+                data += w16(to + i) + bytes([len(more[i:i + 255])]) + bytes(more[i:i + 255])
+        self._op(RUN, bytes(out.values()) + w16(at) + bytes([f, a]) + b''.join(w16(v) for v in (bc, de, hl, ix, iy, len(data))))
+        self.out += data
+        return out
+
     # ---- shared pieces
     def piece(self, name, steps):
         """Steps many pictures share, stored once: steps(recipe) the first time, a call each time"""
@@ -344,8 +401,8 @@ class Recipe:
         self.calls.append((len(self.out) + 1, name))
         self._op(CALL, bytes(2))
 
-    def bytes_at(self, origin, lo=0, hi=None, end=bytes([END])):
-        """The finished recipe, for a place in slot 0; lo, hi, end: a part of it (paged())"""
+    def bytes_at(self, origin, lo=0, hi=None, end=bytes([END]), work=None):
+        """The finished recipe, for a place in slot 0; lo, hi, end: a part of it (paged()). work: the first work page's real number"""
         hi = len(self.out) if hi is None else hi
         out, at = bytearray(self.out[lo:hi]) + end, {}
         calls = [(where - lo, name) for where, name in self.calls if lo <= where < hi]
@@ -356,9 +413,9 @@ class Recipe:
                 out += data
         for where, name in calls:
             out[where:where + 2] = w16(at[name])
-        return bytes(out)
+        return bytes(out if work is None else _placed(out, lambda n: n - WORK + work if n >= WORK else n))
 
-    def paged(self, first, pages):
+    def paged(self, first, pages, work=None):
         """The recipe over several pages: [bytes for slot 0], the first from address `first` on; pages: the numbers of the pages behind it.
         Each part ends with a step to the next, and brings the shared pieces it calls"""
         out, lo, origin = [], 0, first
@@ -373,23 +430,106 @@ class Recipe:
             else:
                 hi = max(fit, default=lo)
             last = hi == len(self.out)
-            out.append(self.bytes_at(origin, lo, hi, bytes([END]) if last else bytes([NEXT, pages[len(out)] if len(out) < len(pages) else 0])))
+            out.append(self.bytes_at(origin, lo, hi, bytes([END]) if last else bytes([NEXT, pages[len(out)] if len(out) < len(pages) else 0]), work))
             if last:
                 return out
             lo, origin = hi, 0
 
 
+def _placed(data, change):
+    """A recipe's bytes with change(page) in place of every page they name"""
+    data, i = bytearray(data), 0
+    while i < len(data):
+        op, p = data[i], data[i + 1:i + 1 + FIXED[data[i]]]
+        behind = i + 1 + FIXED[op]
+        n = LIST[op](p) if op in LIST else 0
+        for k in [i + 1 + q for q in NAMED.get(op, ())] + ([behind + 7 * j + q for j in range(p[0]) for q in (2, 3)] if op == MORE else []):
+            data[k] = change(data[k])
+        i = behind + n
+    return data
+
+
 # ---- the twin: the same bytes read by Python ----------------------------------------------------------------------------------
 
-def run(recipe, origin, pages, wrote=None, canvas=None):
+_RAN = collections.OrderedDict()                        # RUN's results: a build is looked at many times, and a routine does the same every time
+
+
+def _call(p, puts, get, ours):
+    """RUN's twin: the routine's own bytes in the toolkit's Z80 simulator, every access looked at. p: the step's 22 bytes; puts: [(place, bytes)];
+    get(page); ours(page): a work page? -> T. ValueError says what the routine did that Recipe.run() does not allow"""
+    from . import sk, z80n
+    syms = profile(3)[1]
+    back, low, top, entry = syms['run_back'], syms['stack_low'], syms['stack_top'], p[6] | p[7] << 8
+    who = 'startpics: the routine at %04X ' % entry
+    free = [False, False] + [ours(n) for n in p[:6]]
+    if len({n for n, mine in zip(p[:6], free[2:]) if mine}) != sum(free):
+        raise ValueError(who + 'has one work page in two places')
+    data = bytearray(WINDOW) + b''.join(bytes(get(n)) for n in p[:6])
+    for at, more in puts:
+        if not all(free[a >> 13] for a in range(at, at + len(more))):
+            raise ValueError(who + 'gets bytes at %04X, no work page' % at)
+        data[at:at + len(more)] = more
+    key = hashlib.md5(bytes(p) + bytes(free) + data).digest()
+    if key not in _RAN:
+        _RAN[key] = _ran(data, free, [p[9], p[8], *(p[i ^ 1] for i in range(10, 20))], entry, back, low, top, who, sk, z80n)
+        while len(_RAN) > 4096:                         # not-address: as many as a game's pictures, several builds of it
+            _RAN.popitem(last=False)
+    left, t = _RAN[key]
+    for n, more in zip([n for n, mine in zip(p[:6], free[2:]) if mine], left):
+        get(n)[:] = more
+    return t
+
+
+def _ran(data, free, regs, entry, back, low, top, who, sk, z80n):
+    """One run. regs: A, F, B, C ... IYl. -> ([each work page as it is left], T)"""
+    def no(what):
+        raise ValueError(who + what + ' (at %04X)' % R[24])
+
+    class Mem(list):
+        def __getitem__(s, a):
+            if a < WINDOW and not low <= a < top:
+                no('reads or runs %04X: no ROM stands there, put() another instruction in a work page' % a)
+            return data[a]
+
+        def __setitem__(s, a, v):
+            if not free[a >> 13] and not low <= a < top:
+                no('writes to %04X, no work page: %s' % (a, 'work=(0x%04X,)' % (a & 0xE000) if a >= WINDOW else 'nothing below 0x4000 is'))
+            data[a] = v
+
+    class Ports:
+        def read_port(self, regs, port):
+            no('reads port %04X: that is not the same every time' % port)
+
+        def write_port(self, regs, port, value, *x):
+            if port & 1:
+                no('writes to port %04X: the step maps the pages (view)' % port)
+    sim = sk.rw_simulator()(Mem([0] * 65536), {'PC': entry, 'SP': top - 2})
+    sim.low_writes = True
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    z80n.install(sim, lambda reg, v: no('writes NextReg %02X' % reg))
+    for table, at, name in ((ops, 0xFB, 'EI'), (ops, 0x76, 'HALT'), (sim.after_ED, 0x57, 'LD A,I'), (sim.after_ED, 0x5F, 'LD A,R')):       # not-address: opcodes
+        table[at] = lambda name=name: no('holds ' + name)
+    sim.set_tracer(Ports())
+    R[:12] = [regs[i] for i in range(12)]                       # not-address: A, F, B ... IYl, as the simulator has them
+    data[top - 2:top] = w16(back)
+    while R[24] != back:
+        ops[mem[R[24]]]()
+        if R[25] > MOST * SPEED:
+            no('is not back after %.0f s' % MOST)
+    return [bytes(data[PAGE * i:PAGE * i + PAGE]) for i in range(2, 8) if free[i]], R[25]
+
+
+def run(recipe, origin, pages, wrote=None, canvas=None, work=()):
     """The recipe's bytes on {page: bytearray(8192)}; missing pages are made. wrote: {page: bytearray} gets a 1 a byte written.
-    (2: eight bits a dot). canvas: a list that gets the last canvas. recipe: slot 0's bytes (indexed by address)"""
+    (2: eight bits a dot). canvas: a list that gets the last canvas. recipe: slot 0's bytes (indexed by address). work: the numbers
+    of run()'s work pages: what is written there is no picture"""
     np = _np()
-    rp, back, w, h = origin, 0, 0, 0
+    rp, back, w, h, spent = origin, 0, 0, 0, 0
     cv = np.zeros((LINE + 2, LINE), np.uint8)           # row, column with the rim: what the Z80's canvas holds
     dest = [0, 0]
     get = lambda n: pages.setdefault(n, bytearray(PAGE))        # noqa: E731
     s16 = lambda v: v - 65536 if v & 0x8000 else v              # noqa: E731
+    ours = lambda n: n >= WORK or n in work                     # noqa: E731
 
     def load(p, i):
         i -= WINDOW
@@ -397,7 +537,7 @@ def run(recipe, origin, pages, wrote=None, canvas=None):
 
     def store(page, off, data, bits=4):
         get(page)[off:off + len(data)] = data
-        if wrote is not None:
+        if wrote is not None and not ours(page):
             wrote.setdefault(page, bytearray(PAGE))[off:off + len(data)] = bytes([bits // 4]) * len(data)
 
     def reading(p):
@@ -487,6 +627,15 @@ def run(recipe, origin, pages, wrote=None, canvas=None):
             solid = np.pad(shut[1:-1, 1:-1] | four(shut), 1)
             inner, solid = four(solid), solid[1:-1, 1:-1]
             cv[1:1 + p[1], 1:1 + 8 * p[0]][solid] = np.where(inner, np.where(ink, p[9], p[8]), np.where(ink, p[7], p[6]))[solid]
+        elif op == RUN:
+            puts, end = [], rp + word(20)
+            while rp < end:
+                n = recipe[rp + 2]
+                puts.append((recipe[rp] | recipe[rp + 1] << 8, bytes(recipe[rp + 3:rp + 3 + n])))
+                rp += 3 + n
+            spent += _call(bytes(p), puts, get, ours)
+            if spent > MOST * SPEED:
+                raise ValueError('startpics: the routines take over %.0f s together' % MOST)
         elif op == FLIP:
             body[...] = body[:, ::-1].copy()
         elif op == BOX:
@@ -614,7 +763,7 @@ def _between(hit, far, at=None):
 
 def layout(recipe, bank):
     """(maker's banks {bank: bytes}, its page): code and recipe, then the canvas; a second bank for a tall canvas or a long recipe. The
-    whole maker (recipe.whole, or a recipe over a page): the recipe begins behind the code and goes on behind the canvas"""
+    whole maker (recipe.whole, or a recipe over a page): the recipe begins behind the code and goes on behind the canvas, run()'s work pages between"""
     tall, page = bool(recipe.lines > 64), 2 * bank
     if not recipe.whole:
         code, syms = profile()
@@ -628,18 +777,34 @@ def layout(recipe, bank):
             return {bank: first, **({bank + 1: bytes(BANK)} if tall or long else {})}, page
     code, syms = profile(max(1, int(recipe.whole)))
     canvas = (page + 2, page + 3) if tall else (page + 1, page + 1)
-    rest = [page + 1] * tall + list(range(page + 4 if tall else page + 2, 224))        # not-address: the format's last page
-    parts = recipe.paged(len(code), rest)
-    out = {page: bytes(_headed(code, syms, len(code), page, canvas)) + parts[0], **dict(zip(rest, parts[1:]))}
-    last = max([*canvas, *out]) // 2
+    first, n = page + (4 if tall else 2), len(recipe.works)
+    rest = [page + 1] * tall + list(range(first + n, WORK))
+    parts = recipe.paged(len(code), rest, first if n else None)
+    if page + 2 + n + len(parts) > WORK:
+        raise ValueError('startpics: no room behind page %d for %d work pages and %d of steps' % (page, n, len(parts)))
+    out = {page: bytes(_headed(code, syms, len(code), page, canvas, (first, n))) + parts[0], **dict(zip(rest, parts[1:]))}
+    last = max([*canvas, first + n - 1 if n else 0, *out]) // 2
     return {b: b''.join(out.get(2 * b + i, b'').ljust(PAGE, b'\0') for i in (0, 1)) for b in range(bank, last + 1)}, page
 
 
-def _headed(code, syms, at, rpage, canvas):
+def _headed(code, syms, at, rpage, canvas, work=(0, 0)):
     head = bytearray(code)
-    for name, value in (('v_recipe', w16(at)), ('v_rpage', bytes([rpage])), ('v_canvas', bytes(canvas))):
-        head[syms[name] - CODE:syms[name] - CODE + len(value)] = value
+    for name, value in (('v_recipe', w16(at)), ('v_rpage', bytes([rpage])), ('v_canvas', bytes(canvas)), ('v_work', bytes(work) if work[1] else b'')):
+        if value:
+            head[syms[name] - CODE:syms[name] - CODE + len(value)] = value
     return head
+
+
+def _program(head):
+    """Which of the makers stands in this page: 0 to 3, by where its code ends"""
+    at = MAGIC_AT + len(MAGIC) + 5
+    return next((k for k in (1, 2, 3) if head[at] | head[at + 1] << 8 == CODE + len(profile(k)[0])), 0)
+
+
+def _works(head):
+    """The page numbers of run()'s work pages of the maker in this page"""
+    at = MAGIC_AT + len(MAGIC) + 7
+    return range(head[at], head[at] + head[at + 1]) if _program(head) == 3 else range(0)
 
 
 def find(pages):
@@ -654,7 +819,7 @@ def run_page(pages, n, wrote=None):
     """The maker at page n, by Python: what the Z80 code does to the banks"""
     head = pages[n]
     at = MAGIC_AT + len(MAGIC)
-    return run(bytes(pages[head[at + 2]]), head[at] | head[at + 1] << 8, pages, wrote)
+    return run(bytes(pages[head[at + 2]]), head[at] | head[at + 1] << 8, pages, wrote, work=_works(head))
 
 
 def closed(ink):
@@ -723,7 +888,7 @@ def checked(banks, page):
     wrote = {}
     want = run_page(_pages(banks), page, wrote)
     got, t = z80_run(banks, page)
-    bad = [n for n in wrote if got[n] != want[n]]
+    bad = [n for n in [*wrote, *_works(want[page])] if got[n] != want[n]]
     game = [n for n in _pages(banks) if n not in wrote and n // 2 not in maker_banks(banks) and got[n] != want[n]]
     if bad or game:
         raise ValueError('startpics: the Z80 code gives other bytes in pages %s' % (bad + game))
@@ -779,7 +944,7 @@ def maker_banks(banks):
     if n is None:
         return ()
     at = MAGIC_AT + len(MAGIC)
-    return tuple(sorted({n // 2} | {c // 2 for c in pages[n][at + 2:at + 5]} | {page // 2 for page, _m, _p in _parts(pages, n)}))
+    return tuple(sorted({n // 2} | {c // 2 for c in [*pages[n][at + 2:at + 5], *_works(pages[n])]} | {page // 2 for page, _m, _p in _parts(pages, n)}))
 
 
 def recipe_of(banks, bare=False):
@@ -789,11 +954,12 @@ def recipe_of(banks, bare=False):
     r = Recipe(bank=n // 2)
     at = MAGIC_AT + len(MAGIC)
     r.lines = 0 if pages[n][at + 3] == pages[n][at + 4] else LINE       # a tall canvas stays one
-    ends = pages[n][at + 5] | pages[n][at + 6] << 8             # where its code ends
-    r.whole = next((k for k in (1, 2) if ends == CODE + len(profile(k)[0])), 0)
-    r.whole = 0 if bare else r.whole                              # bare: as far as the steps need it
+    r.whole = 0 if bare else _program(pages[n])                   # bare: as far as the steps need it
     r.target = [0, 0]
-    pack = lambda steps: b''.join(bytes([op]) + p + more for op, p, more in steps if op not in (END, NEXT))        # noqa: E731
+    works = _works(pages[n])
+    r.works = {k: WORK + i for i, k in enumerate(works)}
+    named = (lambda q: bytes(_placed(q, lambda k: WORK + k - works[0] if k in works else k))) if works else bytes        # the work pages by their own numbers again
+    pack = lambda steps: b''.join(named(bytes([op]) + p + more) for op, p, more in steps if op not in (END, NEXT))        # noqa: E731
     for _page, main, pieces in _parts(pages, n):
         names = {a: pack(q) for a, q in pieces.items()}
         for op, p, more in main:
@@ -804,8 +970,9 @@ def recipe_of(banks, bare=False):
             if bare:
                 r.whole = max(r.whole, op == READ and p[-1] != 0)
             if op not in (END, NEXT) and not (bare and op in (TURN, SPOTS)):
-                r._op(op, p)
-                r.out += more
+                q = named(bytes([op]) + p + more)
+                r._op(op, q[1:1 + FIXED[op]])
+                r.out += q[1 + FIXED[op]:]
                 r.mark()
     return r
 
@@ -1111,7 +1278,7 @@ def _sample(whole=False):
     r.spots(15, [(0x1F10, (0, 2, 0, 4, 5, 6, 0, 8))], 4, anywhere=True)
     r.spots(15, [(0x2300, (100, 0, 102, 103, 104, 105, 106, 107)), (0x2380, (77,) * 8)], 8)
     r.spots(15, [(0x2308, (0, 101, 102, 103, 104, 105, 106, 0))], 8, anywhere=True)
-    if whole == 2:
+    if whole > 1:
         for n, (wide, lines) in enumerate(((1, 1), (1, 9), (3, 40), (14, 21), (6, 100))):
             r.mark()
             r.size(8 * wide, lines)
@@ -1120,6 +1287,25 @@ def _sample(whole=False):
             r.pairs(0xAF00 + 0x40 * n, wide, lines, *((2, 1, 3, 4) if n & 1 else (0, 9, 14, 7)))
             r.dest(15, 0x3000 + 0x300 * n)                      # a line of the canvas takes 48 bytes at most
             r.rect([(0, 0)], min(8 * wide + 8, 96) // 2 * 2, min(lines + 1, 16), bits=4)
+    if whole > 2:
+        # LD (IX+0),A: LD (IY+1),C: L: LD A,(HL): RRCA: XOR C: LD (DE),A: INC HL: INC DE: DJNZ L: RET
+        code = bytes.fromhex('DD7700' 'FD7101' '7E' '0F' 'A9' '12' '23' '13' '10F8' 'C9')
+        for n in range(2):                                      # the game's bytes turned, over a page's end; then once more on what that left
+            left = r.run(0xA100, work=() if n else (0x8000, 0xA000), keep=(0xA000, 0x8000, 0x4000) if n else (), view={0xC000: 5} if n else None,
+                         put={0xA100: code, 0x8000: bytes(range(7))} if not n else {0x4000: b'\x55' * 300, 0xA110 - n: b''}, a=0x5A, f=1, bc=0x8037 + n,
+                         de=0x9FC0 - 8 * n, hl=0xC100, ix=0x8010, iy=0x8020)
+            r.size(40, 60)
+            r.read(1, (left, 0x9FE0), 2, 20, x=1, y=1, again=[((left, 0x8000), 2, 30, 0xFF), ((left, 0xC120), 20, 3, 0x3C)])
+            r.cells((left, 0x9FFE), 3, 1, {v: 2 for v in range(0, 256, 3)}, x=1, y=40)
+            r.dest(15, 0x3C00 + 0x80 * n)
+            r.rect([(0, 0)], 16, 8)
+            r.dest(15, 0x3D00 + 0x80 * n)
+            r.cut([(1, 20)], bits=4)
+            r.copy((left, 0x4000 if n else 0x8000), 0x20, 15, 0x3E00 + 0x20 * n)
+            r.size(16, 20)
+            r.pairs((left, 0x9FD0), 2, 20, 2, 1, 3, 4)
+            r.dest(15, 0x3E80 + 0x80 * n)
+            r.cut([(0, 0)])
     return ram, r
 
 
@@ -1160,10 +1346,15 @@ def z80_run(banks, page, plant=None):
     sim.set_tracer(Ports())
     mem, R, ops, n = sim.memory, sim.registers, sim.opcodes, 0
     mem[0xFF00], mem[0xFF01] = 0x34, 0xEE                       # not-address: the return
+    syms = profile(3)[1] if _program(pages[page]) == 3 else {}
+    call, home, out = syms.get('run_call'), syms.get('run_back'), False         # out: in a routine run() calls
     while R[24] != 0xEE34:                                      # not-address: the same
+        out = R[24] == call or out and R[24] != home
         ops[mem[R[24]]]()
         n += 1
-        if n > 14_000_000 or not CODE <= R[24] < CODE + PAGE and R[24] != 0xEE34:
+        if n > LONG:
+            raise ValueError('startpics: the Z80 code is not done after %.1f s: fewer steps, or fewer pictures' % (R[25] / SPEED))
+        if not out and not CODE <= R[24] < CODE + PAGE and R[24] != 0xEE34:
             raise RuntimeError('startpics: the Z80 code left its page at %04X after %d steps' % (R[24], n))
     if slots != back or nr[7] != 0 or R[12] != 0xFF02:
         raise RuntimeError('startpics: the Z80 code left slots %s, speed %d, SP %04X' % (slots, nr[7], R[12]))
@@ -1172,14 +1363,14 @@ def z80_run(banks, page, plant=None):
 
 def selfcheck(slow=True):
     """Every step on made-up data: the Z80 code against the twin, and one planted fault a step that must show"""
-    return _selfcheck(slow, False) + ['whole maker: ' + b for b in _selfcheck(slow, True) + _selfcheck(slow, 2) + _check_paged() + _check_restate()]
+    return _selfcheck(slow, False) + ['whole maker: ' + b for b in _selfcheck(slow, True) + _selfcheck(slow, 2) + _selfcheck(slow, 3) + _check_run() + _check_shared() + _check_paged() + _check_restate()]
 
 
 def _selfcheck(slow, whole):
     bad = []
     ram, r = _sample(whole)
     code, syms = profile(whole)
-    steps = (SMALL + 1, WHOLE + 1, len(FIXED))[int(whole)]
+    steps = (SMALL + 1, WHOLE + 1, RUN, len(FIXED))[int(whole)]
     more, page = layout(r, r.bank)
     banks = {**{b: bytes(d) for b, d in ram.items()}, 13: bytes(BANK), 14: bytes(BANK), 15: bytes(BANK), **more}
     wrote = {}
@@ -1213,7 +1404,7 @@ def _selfcheck(slow, whole):
     except ValueError:
         pass
     if slow:
-        for op in range((1, SMALL + 1, WHOLE + 1)[int(whole)], steps):         # a fault in each step's own code
+        for op in range((1, SMALL + 1, WHOLE + 1, RUN)[int(whole)], steps):         # a fault in each step's own code
             if op == NEXT:
                 continue                        # _check_paged()
             at = syms['op_table'] - CODE + 3 * op + 1
@@ -1229,12 +1420,114 @@ def _selfcheck(slow, whole):
                 try:
                     got, _t = z80_run(banks, page, dict.fromkeys(range(a, a + {0x22: 3, 0xCD: 3, 0xED: 2, 0xFD: 2, 0x38: 2}.get(v, 1)), 0))
                     hit = bool(differs(got))
-                except (RuntimeError, IndexError, KeyError):
+                except (RuntimeError, ValueError, IndexError, KeyError):
                     hit = True
                 if hit:
                     break
             if not hit:
                 bad.append('a planted fault in step %d is not seen' % op)
+    return bad
+
+
+def _check_run():
+    """What run() must refuse, each by a small routine that does it; what it must allow; a recipe with a routine over several pages, read back"""
+    global MOST
+    bad = []
+    game = {b: bytes([b + 1]) * BANK for b in (5, 2, 0)}
+    empty = {**game, 13: bytes(BANK)}
+
+    def made(code, times=1, **k):
+        r = Recipe(bank=20)
+        for _ in range(times):
+            left = r.run(0x9000, **{'work': (0x8000,), 'put': {0x9000: bytes.fromhex(code)}, **k})
+        r.copy((left, 0x8000), 0x200, 13, 0)
+        r.copy(0x8000, 0x10, 13, 0x200)                         # the game's own page, not the one the routine wrote to
+        return r, {**empty, **layout(r, 20)[0]}
+
+    def tried(name, want, code, **k):
+        try:
+            r, banks = made(code, **k)
+            run_page(_pages(banks), 40)
+            said = ''
+        except ValueError as e:
+            said = str(e)
+        if want not in said or not want and said:
+            bad.append('run(): %s: %s' % (name, said or 'taken'))
+    for name, want, code in (
+            ('a write into the game\'s page', 'writes to C000', '3200C0C9'), ('a write below 0x4000', 'writes to 2000', '320020C9'),
+            ('a byte of the ROM', 'reads or runs 3D00', '3A003DC9'), ('a call into the ROM', 'reads or runs 0052', 'CD5200C9'),
+            ('a key', 'reads port', 'DBFEC9'), ('the 128K\'s paging', 'writes to port', '01FD7FED79C9'), ('a NextReg', 'writes NextReg 50', 'ED910000C9'.replace('0000', '5001')),
+            ('EI', 'holds EI', 'FBC9'), ('HALT', 'holds HALT', '76C9'), ('LD A,R', 'holds LD A,R', 'ED5FC9'), ('LD A,I', 'holds LD A,I', 'ED57C9'),
+            ('the border', '', 'AFD3FE320080C9'), ('its own stack in a work page', '', '310090E5E1' '210080E5' 'E1C3')):
+        if name.startswith('its own'):                          # LD SP: PUSH: POP: back by JP to the return address, taken off the stack first
+            code = 'E1' '310090' 'E5' 'E1' 'E9'                 # POP HL: LD SP,0x9000: PUSH HL: POP HL: JP (HL)
+        tried(name, want, code)
+    tried('bytes laid into the game\'s page', 'no work page', 'C9', put={0x9000: b'\xC9', 0xC000: b'\0'})
+    was, MOST = MOST, 0.01                                      # not-address: seconds: a short wait
+    try:
+        tried('no way back', 'is not back after', '18FE')
+        slow = '060010FE05C9'                                   # LD B,0: DJNZ: 3,300 T a time
+        tried('a short one', '', slow)
+        _RAN.clear()
+        tried('many together', 'routines take over', slow, times=90)
+    finally:
+        MOST = was
+        _RAN.clear()
+    r, banks = made('3E77' '320080' 'C9')                       # LD A,0x77: LD (0x8000),A: what it leaves, and the game's memory as before
+    try:
+        want = run_page(_pages(banks), 40)
+        checked(banks, 40)
+        if want[26][0] != 0x77 or want[26][0x200] != 3 or any(bytes(want[2 * b]) != game[b][:PAGE] for b in game):
+            bad.append('run(): the page it wrote to is not the copy')
+        spoilt = {**banks, 2: b'\0' + banks[2][1:]}             # another game's byte: other pictures
+        if run_page(_pages(spoilt), 40)[26] == want[26]:
+            bad.append('run(): a result of another game is used')
+        if layout(recipe_of(banks), 20)[0] != {b: banks[b] for b in maker_banks(banks)}:
+            bad.append('run(): a recipe read back is another one')
+    except ValueError as e:
+        bad.append('run(): %s' % e)
+    for i in range(450):                                        # over a page: the pages behind the work pages, a shared piece in each
+        r.mark()
+        r.size(16, 16)
+        r.read(1, 0x8000 + i, 1, 8)
+        r.piece('one', lambda q: q.map({1: 5}))
+        if i % 200 == 9:
+            left = r.run(0x9000, work=(0x8000, 0xC000), put={0x9000: bytes.fromhex('3E78' '3201C0' 'C9')})
+            r.read(2, (left, 0xC000), 1, 8)
+        r.dest(13, 0x280)
+        r.cut([(0, 0)])
+    banks = {**empty, **layout(r, 20)[0]}
+    want = run_page(_pages(banks), 40)
+    got, _t = z80_run(banks, 40)
+    parts = _parts(_pages(banks), 40)
+    if len(parts) < 3 or got[26] != want[26] or not any(want[26][0x280:]) or {p for p, _m, _q in parts} & set(_works(want[40])):
+        bad.append('run(): a recipe over %d pages: the Z80 code and the twin differ' % len(parts))
+    if run_page(_pages({**empty, **layout(recipe_of(banks), 20)[0]}), 40)[26] != want[26]:
+        bad.append('run(): a long recipe read back gives other pictures')
+    return bad
+
+
+def _check_shared():
+    """A value with a bit near() or beside() looks for: the Z80 code goes on from the dots it has just set, the twin does not. Both must refuse it,
+    though `forbid` covers it; the bytes of such a step show why"""
+    bad = []
+    for name, op, put, raw in (('near', NEAR, lambda r: r.near(1 | 2, 1 | 2, 3), (3, 3, 3)),
+                               ('beside', BESIDE, lambda r: r.beside(1 | 2, ((0, -1), (0, 1)), 1, 1 | 2, 3), (3, 1 << 3 | 1 << 4, 1, 3, 3, 0))):
+        r = Recipe(bank=20)
+        r.size(20, 20)
+        try:
+            put(r)
+            bad.append('%s() takes a value that holds a bit it looks for' % name)
+        except ValueError:
+            pass
+        r.dot([(8, 8, 1)])
+        r._op(op, bytes(raw))
+        r.dest(13)
+        r.cut([(1, 1)])
+        more, page = layout(r, 20)
+        banks = {5: bytes(BANK), 13: bytes(BANK), **more}
+        if z80_run(banks, page)[0][26] == run_page(_pages(banks), page)[26]:
+            bad.append('%s() with such a value: the Z80 code and the twin agree, so refusing it is out of date' % name)
     return bad
 
 

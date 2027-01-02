@@ -1,0 +1,24 @@
+{
+ "id": "lesson.one-sample-a-block-loses-thin-lines",
+ "kind": "pitfall",
+ "claim": "A picture made of blocks from one sample each loses its thin lines: take the colour most pixels of the block have, or its brightest one.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Seen in its start-up transition when compared with a majority of each block; the better form was not built.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "mosaic",
+  "block",
+  "sample",
+  "thin lines",
+  "majority"
+ ],
+ "card": "patch.mosaic-transition",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

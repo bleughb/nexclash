@@ -3,10 +3,11 @@
 Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
 
   python nexclash.py patch GAME.z80                     YOUR game: GAME.nxc to share (--nex: the .nex files too)
-  python nexclash.py new GAME.z80                       not supported yet: session folder to add it
+                                                        (exit 1 failed, 2 not supported yet, 3 only SD saving added, 4 no .nxc made)
+  python nexclash.py new GAME.z80                       a first look only (to add a game: tools/runner.py, AGENTS.md)
   python nexclash.py contribute NAME [--report R]       zip what a session added, for upload
   python nexclash.py contribute NAME --knowledge-only   text-only zip of what a stopped game taught
-  python nexclash.py contribute NAME --reference [--journal F]   also a second, private zip of the game files; the run journal
+  python nexclash.py contribute NAME --reference [--journal F]   also a second zip, your game files (sent only if you agree); the run journal
   python nexclash.py auto GAME.z80 [--rzx MY.rzx ...]   everything: GAME.nxc (+ .nex with --nex) + report
       a game built from its TR-DOS disk: auto GAME.trd (or .scl), or auto GAME.z80 --disk GAME.trd
       --strategy altrom|printer|slot1   patch memory (default: altrom where proven; old builds: printer/slot1)
@@ -85,7 +86,7 @@ def main():
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
     sub.choices['contribute'].epilog = ('flags the launcher reads: --knowledge-only (text-only zip of what a stopped game taught), '
-                                        '--reference (also a second, private zip of the game files), --journal FILE (add the run journal)')
+                                        '--reference (also a second zip, your game files: sent only if you agree), --journal FILE (add the run journal)')
     a, rest = ap.parse_known_args()
     if a.cmd == 'contribute' and rest:     # parsed here, not in buildcore.py (a change there makes every game due)
         cp = argparse.ArgumentParser(prog='nexclash.py contribute', add_help=False)
@@ -108,6 +109,9 @@ def main():
     if a.cmd not in ('load', 'cut') and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
         from nexclash.formats import advice
         other = advice(a.z80)
+        if other is None and a.cmd in ('auto', 'patch', 'new'):           # before a folder or a report is made for it
+            from nexclash.userflow import not_a_snapshot
+            other = not_a_snapshot(a.z80)
         if other:
             sys.exit('nexclash: ' + other)
     if a.cmd in BUILDS and isinstance(getattr(a, 'z80', None), str):     # here, not in buildcore.py (no game depends on it)

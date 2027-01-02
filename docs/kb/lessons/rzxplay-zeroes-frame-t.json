@@ -2,6 +2,7 @@
  "id": "lesson.rzxplay-zeroes-frame-t",
  "kind": "pitfall",
  "claim": "rzxplay zeroes T before next_frame, so a verifier's frame T loses every RZX frame a game frame spans and frames over 20 ms read too low; the beam must be one monotonic formula.",
+ "limit": "The cure: take the frame's T at rzxplay's last act on it (`tracer.border[:] = ...`, a list subclass; rainbow_z80n FrameEnd). The line is start + T // T-per-line from the interrupt on: rounding per event steps back a line.",
  "evidence": [
   {
    "game": "games/rainbow_z80n.md",

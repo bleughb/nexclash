@@ -1,0 +1,24 @@
+{
+ "id": "lesson.the-older-tail-restores-cannot-take-the-shared-one",
+ "kind": "fact",
+ "claim": "The older engines' own forms of the start-up tail restore cannot change to enginekit.restore_tail and keep their bytes: the shared one puts its backup right after the register block, they put it elsewhere.",
+ "evidence": [
+  {
+   "game": "games/alien_8.md",
+   "text": "Tried 2026-12-07. Left as they are: alien_8.apply_restore and gunfright (backup at 0x3E04), knight_lore and pentagram restore_tail (0x3900 / 0x3940), jack_the_nipper.restore_tail (also in its sequel: a RAM page in slot 1 at 0x3E00). The shared one puts it at the block + 20 (0x3C14, 0x2454).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "start-up tail",
+  "restore_tail",
+  "duplicates",
+  "byte-identical",
+  "register block"
+ ],
+ "card": "patch.tail-restore",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

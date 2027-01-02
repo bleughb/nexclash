@@ -147,11 +147,212 @@ runpy.run_path(entry, run_name='__main__')
                 with patch.object(u, 'verified', return_value={}), patch('nexclash.nxcout.package', return_value=None) as package, \
                      redirect_stdout(io.StringIO()) as output:
                     result = u.cmd_patch(a, build)
-                self.assertEqual(result, 1 if outcome == 'failed' else 0 if outcome in ('new', 'identical-rewrite') else 2)
+                # (package gives no .nxc here: a good build without its patch is an exit status of its own, never 0)
+                self.assertEqual(result, 1 if outcome == 'failed' else 4 if outcome in ('new', 'identical-rewrite') else 2)
                 self.assertEqual(package.called, outcome in ('new', 'identical-rewrite'))
+                self.assertEqual('PATCHED:' in output.getvalue(), outcome in ('new', 'identical-rewrite'))
+                self.assertEqual('tools/runner.py -d' in output.getvalue(), outcome == 'absent')
                 if outcome in ('failed', 'unchanged'):
                     self.assertEqual(sprite.read_bytes(), b'previous')
                     self.assertNotIn('PATCHED:', output.getvalue())
+
+    def test_patch_says_when_it_only_adds_saving(self):
+        """A game no engine knows that saves through the ROM: the SD build is no converted game."""
+        from nexclash import sdauto, sdsave, userflow as u
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d)/'Game.z80'; sdsave._test_snapshot(str(source))
+            a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False, fix_label=None)
+            build = lambda args: bool(sdauto.generic(args, str(source), 'Game', d, lambda line: None))     # noqa: E731  auto's own step
+            for made, wanted in (('Game.nxc', 3), (None, 2)):
+                with patch.object(u, 'verified', return_value={}), patch('nexclash.nxcout.package', return_value=made), \
+                     redirect_stdout(io.StringIO()) as output:
+                    result = u.cmd_patch(a, build)
+                said = output.getvalue()
+                self.assertEqual(result, wanted, said)
+                self.assertNotIn('PATCHED', said); self.assertNotIn('the one we verified', said)
+                self.assertIn('NOT converted', said); self.assertIn('tools/runner.py -d', said)
+                self.assertEqual('Game.nxc only adds saving' in said, made is not None)
+                self.assertEqual(said.strip().count('\n') - said[:said.index('tools/runner.py -d')].strip().count('\n'), 0, 'the next step is not last: ' + said)
+
+    def test_patch_of_no_snapshot_makes_nothing(self):
+        """A text named .z80, and a file that is not there: one plain line, exit 1, no folder."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d)/'Game.z80').write_text('this is no snapshot')
+            for name, said in (('Game.z80', 'is not a Spectrum snapshot'), ('None.z80', 'there is no file')):
+                got = subprocess.run([sys.executable, str(ROOT/'nexclash.py'), 'patch', name], cwd=d, capture_output=True, text=True)
+                text = (got.stdout + got.stderr).strip()
+                self.assertEqual((got.returncode, text.count('\n')), (1, 0), text)
+                self.assertIn(said, text); self.assertNotIn('bytes', text)
+                self.assertEqual(os.listdir(d), ['Game.z80'])
+
+    def test_patch_gives_the_answer_first_and_one_next_step(self):
+        """An unknown game: told at the engine line, and no other first step than the last line's. A build: the patch and its place come last."""
+        from nexclash import userflow as u
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot')
+            a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+            def unknown(args):
+                print('Engine    : unknown'); print('Sprites   : not built - unknown engine. Add it with an AI assistant: python nexclash.py new Game.z80')
+            def known(args):
+                print('Engine    : chuckie (x)'); (Path(d)/'Game_sprites.nex').write_bytes(b'built')
+            for build, code in ((unknown, 2), (known, 0)):
+                with patch.object(u, 'verified', return_value={}), patch('nexclash.nxcout.package', return_value=os.path.join(d, 'Game.nxc')), \
+                     redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(u.cmd_patch(a, build), code)
+                lines = output.getvalue().strip().split('\n')
+                if code:
+                    self.assertIn('not supported yet', lines[1]); self.assertIn('tools/runner.py -d', lines[-1])
+                    self.assertNotIn('nexclash.py new', output.getvalue()); self.assertIn(u.shown(u.ROOT), output.getvalue())
+                else:
+                    self.assertNotIn('not supported', output.getvalue())
+                    self.assertEqual(lines[-3:-1], ['', 'DONE: ' + u.shown(os.path.join(d, 'Game.nxc'))])
+
+    def test_patch_of_a_known_snapshot_without_its_side_files(self):
+        """The player has the snapshot alone: still a patch, and the missing file named. Nothing missing and another build: a stop with its reason."""
+        from nexclash import recstore, userflow as u
+        record = {'inputs': {'snapshot': {}, 'recordings': [{'name': 'x_loading.scr'}, {'name': 'x.rzx'}, {'name': 'enNextZX.rom'}]}}
+        for beside in (False, True):
+            with self.subTest(beside=beside), tempfile.TemporaryDirectory() as d:
+                source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot')
+                if beside:
+                    (Path(d)/'x_loading.scr').write_bytes(b'screen')
+                known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'nex': {'sprites': '0'}, 'variants': [
+                    {'record': 'x', 'game': 'X', 'args': [], 'nex': {'sprites': '0'}}]}}}
+                def build(args):
+                    (Path(d)/'Game_sprites.nex').write_bytes(b'built')
+                a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+                with patch.object(u, 'verified', return_value=known), patch.object(recstore, 'load', return_value=record), \
+                     patch('nexclash.nxcout.package', return_value='Game.nxc'), redirect_stdout(io.StringIO()) as output:
+                    result = u.cmd_patch(a, build)
+                said = output.getvalue()
+                self.assertEqual(result, 1 if beside else 0, said)
+                self.assertEqual('    x_loading.scr (the loading screen)' in said, not beside)
+                self.assertEqual('NXC       : not made - ' in said, beside)
+                self.assertNotIn('x.rzx', said); self.assertNotIn('enNextZX', said)
+
+    def test_a_tape_beside_the_snapshot_that_was_not_read_is_named(self):
+        """The engine reads its tape from --tape only, and the tape lies beside the snapshot: a right build with less in it, and the option named."""
+        from nexclash import recstore, userflow as u
+        record = {'inputs': {'snapshot': {}, 'tapes': [{'files': [{'name': 'x.tap'}]}]}}
+        for line, code in (('Tape      : NOT GIVEN: areas 1 and 2 only\n', 0), ('Tape      : x.tap\n', 1)):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as d:
+                source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot'); (Path(d)/'x.tap').write_bytes(b'tape')
+                known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'record': 'x', 'nex': {'sprites': '0'}, 'variants': [
+                    {'record': 'x', 'game': 'X', 'args': [], 'nex': {'sprites': '0'}}]}}}
+                def build(args):
+                    (Path(d)/'Game_sprites.nex').write_bytes(b'built'); (Path(d)/'Game_report.txt').write_text(line)
+                a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+                with patch.object(u, 'verified', return_value=known), patch.object(recstore, 'load', return_value=record), \
+                     patch('nexclash.nxcout.package', return_value='Game.nxc'), redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(u.cmd_patch(a, build), code, output.getvalue())
+                self.assertEqual('x.tap (the tape of the game: give it in the command, --tape FILE)' in output.getvalue(), code == 0)
+
+    def test_patch_of_a_known_snapshot_that_stops_names_the_file(self):
+        """An engine that needs a file the player has not put there: one line with the file and what it is, no traceback, and never 'not supported'."""
+        from nexclash import recstore, userflow as u
+        record = {'inputs': {'snapshot': {}, 'recordings': [{'name': 'c0.rzx'}, {'name': 'x_loading.scr'}, {'name': 'x_art.bin'}], 'tapes': [{'files': [{'name': 'x.tap'}]}]},
+                  'rebuild': {'rzx': ['start.rzx']}}
+        from skoolkit import SkoolKitError
+        def unread(args):
+            raise SkoolKitError('a/folder/c0.rzx: file not found')
+        def lost(args):
+            raise FileNotFoundError(2, 'No such file or directory', 'x_art.bin')
+        def refused(args):
+            raise ValueError('supply the release tape')
+        cases = ((unread, ['c0.rzx (a recording of ours)'], ['x_art.bin', 'x.tap']), (lost, ['x_art.bin'], ['x_loading.scr', 'x.tap']), (refused, ['supply the release tape', 'x.tap', 'start.rzx', 'x_art.bin'], []),
+                 (lambda args: False, ['x.tap'], []), (lambda args: None, ['x.tap'], []))
+        for n, (build, named, unnamed) in enumerate(cases):
+            with self.subTest(case=n), tempfile.TemporaryDirectory() as d:
+                source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot')
+                known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'record': 'x', 'nex': {'sprites': '0'}}}}
+                a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+                with patch.object(u, 'verified', return_value=known), patch.object(recstore, 'load', return_value=record), \
+                     redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(u.cmd_patch(a, build), 1)
+                said = output.getvalue()
+                self.assertIn('NXC       : not made - ', said); self.assertNotIn('not supported', said)
+                for name in named:
+                    self.assertIn(name, said)
+                for name in unnamed:
+                    self.assertNotIn(name, said)
+
+    def test_patch_of_a_game_whose_plain_build_is_the_game(self):
+        """An engine with no sprite file of its own (its released records say so): NAME.nex is the converted game. And a verified build that is older
+        than the toolkit does not stop the patch."""
+        from nexclash import nxcout, recstore, userflow as u
+        made = [{'engine': 'renderer', 'outputs': {'plain': {}, 'enhanced': {}}}, {'engine': 'other', 'outputs': {'plain': {}, 'sprites': {}}}]
+        with patch.object(recstore, 'all_records', return_value=made):
+            self.assertEqual([nxcout.plain_is_default('Engine    : %s' % x) for x in ('renderer (x)', 'renderer; x', 'other', 'unknown')],
+                             [True, True, False, False])
+            m = nxcout.adopt_plain({'default': None, 'loading': None, 'plain': 'G.nex', 'colours': {'Loading': {'default': 'G_loading.nex'}, 'Enhanced': {}}},
+                                   'Engine    : renderer')
+            self.assertEqual((m['default'], m['loading'], list(m['colours'])), ('G.nex', 'G_loading.nex', ['Enhanced']))
+            now = hashlib.sha256((ROOT/'nexclash'/'userflow.py').read_bytes()).hexdigest()[:16]      # stands for the engine of this game
+            for verified_md5, newer, wanted in ((md5(b'built'), '0', 0), ('0', '0', 0), ('0', now, 1), (None, now, 0)):
+                with self.subTest(verified=verified_md5, newer=newer), tempfile.TemporaryDirectory() as d:
+                    source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot')
+                    known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'nex': {'plain': verified_md5} if verified_md5 else {}}}}
+                    def build(args):
+                        (Path(d)/'Game.nex').write_bytes(b'built'); (Path(d)/'Game_report.txt').write_text('Engine    : renderer (x)\n')
+                    a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+                    with patch.object(u, 'verified', return_value=known), patch.object(u, 'record_of', return_value={
+                            'modules': ['userflow'], 'checked': {'deps': {'nexclash/userflow.py': newer, 'nexclash/nxcout.py': '0'}}}), \
+                         patch.object(nxcout, 'package', return_value='Game.nxc') as package, redirect_stdout(io.StringIO()) as output:
+                        self.assertEqual(u.cmd_patch(a, build), wanted, output.getvalue())
+                    self.assertEqual(package.called, not wanted)
+                    self.assertNotIn('not supported', output.getvalue())
+                    self.assertEqual('identical to the reference' in output.getvalue(), verified_md5 == md5(b'built'))
+
+    def test_builds_the_engine_does_not_name_are_not_called_unbuilt(self):
+        from nexclash import nxcout, userflow as u
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d)/'Other dump.z80'; source.write_bytes(b'synthetic snapshot')
+            known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'nex': {'plain': '0', 'speed': '1'}}}}
+            def build(args):
+                (Path(d)/'x.nex').write_bytes(b'1'); (Path(d)/'x_speed.nex').write_bytes(b'2')
+                (Path(d)/'Other dump_report.txt').write_text('Engine    : x\nResult    : PASSED\n')
+            a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+            with patch.object(u, 'verified', return_value=known), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(u.cmd_patch(a, build), 4)
+            self.assertIn('x.nex, x_speed.nex', output.getvalue()); self.assertNotIn('not built', output.getvalue())
+            (Path(d)/'G_outputs.json').write_text(json.dumps({'default': 'G.nex', 'colours': {}, 'toggles': {'Music': 'G_music.nex'}}))
+            self.assertEqual(nxcout.manifest(d, 'G', since=0)['toggles']['Music']['default'], 'G_music.nex')
+
+    def test_a_record_without_a_software_line_still_gives_the_patch(self):
+        from nexclash import nxcout
+        record = {'name': 'x', 'status': {}, 'verified': {'date': '2026-12-01'}}
+        with patch.object(nxcout, 'record_build', return_value=(record, None)):
+            self.assertIn('NexClash record x', nxcout._record_proof('0', '0')['replay'])
+
+    def test_patch_keeps_the_verified_build_when_its_own_recording_fails(self):
+        """The build is the released one byte for byte, and the check of this run on a recording it made by itself FAILED: the patch is made. Any other
+        sprite build with a FAILED line is refused, by `patch` and by the packager."""
+        from nexclash import nxcout, userflow as u
+        for made, default, wanted in ((b'released', None, 0), (b'other', None, 1), (b'released', 'Game_original_colours.nex', 0)):
+            with self.subTest(made=made, default=default), tempfile.TemporaryDirectory() as d:
+                source = Path(d)/'Game.z80'; source.write_bytes(b'synthetic snapshot')
+                known = {'snapshots': {md5(b'synthetic snapshot'): {'game': 'X', 'doc': 'x.md', 'nex': {'plain': '0', 'sprites': md5(b'released')}}}}
+                def build(args):
+                    (Path(d)/'Game.nex').write_bytes(b'plain'); (Path(d)/'Game_sprites.nex').write_bytes(made)
+                    if default:                 # the engine's default is another build; the record's is its colour set
+                        (Path(d)/default).write_bytes(b'the original colours')
+                        (Path(d)/'Game_outputs.json').write_text(json.dumps({'default': default, 'plain': 'Game.nex', 'colours': {'E': {'default': 'Game_sprites.nex'}}}))
+                    (Path(d)/'Game_report.txt').write_text('Engine    : x\nVerify    : Game_auto.rzx FAILED\n')
+                    return default is not None      # some engines also say so to the command
+                a = types.SimpleNamespace(z80=str(source), out=d, allow_60hz=False)
+                with patch.object(u, 'verified', return_value=known), patch.object(nxcout, 'make', side_effect=ValueError('reached')) as make, \
+                     redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(u.cmd_patch(a, build), 4 if not wanted else 1, output.getvalue())     # 4: make() is not here, it was reached
+                self.assertEqual(make.called, not wanted, output.getvalue())
+
+    def test_shown_paths_survive_a_shell(self):
+        import shlex
+        from nexclash import userflow as u
+        for path in ('/home/ann/games/x.z80', '/home/John Smith/a b/x (1983)[a].z80', "/tmp/O'Neil/x.z80", '/tmp/a$b/x.z80', '~x/y'):
+            self.assertEqual(shlex.split(u.shown(path)), [path])
+        with patch.object(u.os, 'name', 'nt'), patch.object(u.os, 'sep', chr(92)):
+            self.assertEqual(shlex.split(u.shown(r'C:\My Games\x.z80')), ['C:/My Games/x.z80'])
+            self.assertEqual(u.shown(r'C:\games\x.z80'), 'C:/games/x.z80')
 
     def test_selftest_does_not_accept_outputs_from_failed_command(self):
         entry = load('selftest.py')

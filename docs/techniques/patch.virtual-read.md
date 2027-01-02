@@ -65,10 +65,9 @@ HLIB_V_VREAD (4 bytes of hook RAM); HLIB_VREAD_TAB (1 + 6 N bytes) and the origi
 page; the hidden copy (game RAM never written, or covered by the table).
 
 ## Failure lookup
-| Symptom | Cause | Probe | Fix | Rejected |
-|---|---|---|---|---|
-| Play drifts thousands of frames in; pictures all pass | walker read a patched or painted byte | whole-recording reader census | this card | dropping the painter (random sequence changes) |
-| 'patched byte reads the build's byte!' at ROM addresses | alt-ROM bytes left out | vread_changes with rom + image | add them | - |
+Late drift while every picture passes: this card.
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-walking-reader-sees-the-patched-bytes`, `the-alternate-roms-bytes-are-changed-bytes-too`.
 
 ## Verification
 `hooklib.vread_verify(read, changes, peek, expect, ranges)`: every patched byte reads the original, the

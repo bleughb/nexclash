@@ -1,0 +1,24 @@
+{
+ "id": "lesson.a-contribution-sent-as-a-plain-diff",
+ "kind": "method",
+ "claim": "A contribution sent as a plain diff is against the release it was made from, not main: `git apply --check` first, apply what fits, put the rest in by its context lines, and never take the sender's copy of a generated block.",
+ "evidence": [
+  {
+   "game": "games/el_capitan_trueno.md",
+   "text": "It carried CRLF files: one page showed as fully replaced, the only change was one added section. Compare a whole-file rewrite without the carriage returns, and renumber lists that grew since.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "diff",
+  "contribution",
+  "git apply",
+  "CRLF",
+  "generated block",
+  "merge"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

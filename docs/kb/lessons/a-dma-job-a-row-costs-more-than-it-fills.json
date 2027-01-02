@@ -1,0 +1,25 @@
+{
+ "id": "lesson.a-dma-job-a-row-costs-more-than-it-fills",
+ "kind": "pitfall",
+ "claim": "A DMA or blitter job for each row does not pay on narrow rows: setting one up costs as much as the CPU needs to fill 55 to 130 pixels.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "About 26 us to set up one job, in CSpect.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "DMA",
+  "blitter",
+  "job a row",
+  "set-up cost",
+  "narrow rows",
+  "fill"
+ ],
+ "card": "optimise.layer2-renderer-speed",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

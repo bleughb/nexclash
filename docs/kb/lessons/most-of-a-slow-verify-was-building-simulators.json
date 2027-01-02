@@ -1,0 +1,38 @@
+{
+ "id": "lesson.most-of-a-slow-verify-was-building-simulators",
+ "kind": "pitfall",
+ "claim": "Profile a slow run before redesigning it (`python -m cProfile -s tottime nexclash.py auto ... --quick 300`): often most of it is building a simulator for every event (about 3 ms each), which simpool.machine() avoids.",
+ "evidence": [
+  {
+   "game": "games/lode_runner.md",
+   "text": "Two thirds of the verify time was building simulators (2026-10-20); from simpool it ran 3 to 4 times faster. A flat 64K buffer needs copy=True, or every call builds one.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/jetpac.md",
+   "text": "Helper runs that always give the same answer, kept: 4,008 runs became a few dozen. Reports were equal before and after but for the times.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/target_renegade.md",
+   "text": "The patched simulator module was compiled twice in every call; the class is now built once a process.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "profile",
+  "verify time",
+  "simulator",
+  "simpool",
+  "cProfile",
+  "memoise"
+ ],
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

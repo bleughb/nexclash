@@ -1,0 +1,24 @@
+{
+ "id": "lesson.a-hook-inside-a-k-window-is-scaled-too",
+ "kind": "pitfall",
+ "claim": "A hook called by the routine that a K window runs has its time multiplied by K as well: put hlib_nest_open and hlib_nest_close round it, so that its time leaves the window and goes to the debt.",
+ "evidence": [
+  {
+   "game": "games/quazatron.md",
+   "text": "Its hooks met this first. A debt window inside the open window was rejected: the time is then counted twice.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "nested hook",
+  "K window",
+  "hlib_nest",
+  "debt",
+  "scaled time"
+ ],
+ "card": "patch.pace-limiter",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

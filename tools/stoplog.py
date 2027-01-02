@@ -44,14 +44,16 @@ def command_file(root=ROOT):
 
 
 def branch_game(root=ROOT):
-    """The game of a branch add-<game> or add-<game>-<version>, else ''"""
+    """The game of a branch add-<game>, add-<game>-<version> or add-<game>-<what> (the longest name that has a record), else ''"""
     f = command_file(root)
     try:
         with open(os.path.join(os.path.dirname(os.path.dirname(f)), 'HEAD'), encoding='utf-8') as h:
             m = re.search(r'refs/heads/add-([a-z0-9_-]+?)(-\d+\.\d+)?$', h.read().strip())
     except (OSError, TypeError):
         return ''
-    return m.group(1).replace('-', '_') if m else ''
+    parts = m.group(1).split('-') if m else []
+    names = ['_'.join(parts[:n]) for n in range(len(parts), 0, -1)]
+    return next((n for n in names if os.path.exists(os.path.join(root, 'docs', 'records', n + '.json'))), (names or [''])[0])
 
 
 def clean(text, own=None):
@@ -275,7 +277,10 @@ def _commands_selfcheck():
         os.environ.pop(QUIET, None)
         want(logged('selftest', 'zz', lambda: 7, d) == 7 and command_file(d) is None and command_stops('zz', d) == [], 'without Git')
         os.makedirs(os.path.join(d, '.git'))
-        for ref, g in (('add-way-of-x-1.2', 'way_of_x'), ('add-zz', 'zz'), ('main', ''), ('toolkit-a', '')):
+        os.makedirs(os.path.join(d, 'docs', 'records'))
+        for n in ('two_words', 'two'):
+            open(os.path.join(d, 'docs', 'records', n + '.json'), 'w').close()
+        for ref, g in (('add-way-of-x-1.2', 'way_of_x'), ('add-two-words-painted', 'two_words'), ('add-two_words-1.2', 'two_words'), ('add-zz', 'zz'), ('main', ''), ('toolkit-a', '')):
             with open(os.path.join(d, '.git', 'HEAD'), 'w') as f:
                 f.write('ref: refs/heads/%s\n' % ref)
             want(branch_game(d) == g, 'the game of branch %s: %r' % (ref, branch_game(d)))

@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-buffer-is-not-laid-out-like-the-screen",
+ "kind": "pitfall",
+ "claim": "Rows that come out scrambled mean a buffer with its own layout: compare source and destination pairs of the copier and derive the row order, do not take the Spectrum screen's.",
+ "evidence": [
+  {
+   "game": "games/midnight_resistance.md",
+   "text": "Its buffer is linear and one shared helper makes the addresses.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "buffer",
+  "row order",
+  "scrambled",
+  "copier",
+  "linear layout"
+ ],
+ "card": "detect.buffer-layout-producer",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

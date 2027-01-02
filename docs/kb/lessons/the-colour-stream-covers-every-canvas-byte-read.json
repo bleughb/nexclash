@@ -1,0 +1,27 @@
+{
+ "id": "lesson.the-colour-stream-covers-every-canvas-byte-read",
+ "kind": "pitfall",
+ "claim": "Stripes of colour in the next line mean a colour stream with a line step taken from the image's width: it must be 4 x the canvas bytes the pattern code reads for a line. Test one image of each width.",
+ "evidence": [
+  {
+   "game": "games/cauldron.md",
+   "text": "Canvas and image differ in width; only the widest images were right.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "colour stream",
+  "stride",
+  "canvas",
+  "width",
+  "stripes"
+ ],
+ "card": "patch.runtime-colour-map",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

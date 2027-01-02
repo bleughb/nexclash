@@ -28,7 +28,7 @@ Build with `--nex` to get a file these can open. One of them is enough.
 
 | Software | What for | Needed? | Version | Where to get it |
 |---|---|---|---|---|
-| OverSpec | opens a build (`run_overspec.bat`, Windows); plays it by itself as a test (`tools/playtest.py`) | recommended | any | from its author; no public page is recorded here |
+| OverSpec | opens a build (`run_overspec.bat`, Windows); plays it by itself as a test (`tools/playtest.py`, the alpha check) | recommended | any | https://github.com/jattree/overspec (Windows, Linux, macOS) |
 | CSpect | opens a build (`run_cspect.bat`, Windows, which needs the Next ROMs `enNextZX.rom` and `enNxtmmc.rom` in its folder); runs the hardware test suite (`tools/hwtests/`) | recommended | any | https://mdf200.itch.io/cspect |
 | MAME | another way to run a build; recipe: docs/LEARNINGS.md 2.7 | optional | any; the recipe was tried with 0.289 | https://www.mamedev.org/release.html |
 
@@ -49,7 +49,7 @@ You also need everything under "To patch a game"; here ZX0 is a must.
 | sjasmplus | assembles the new game code | must | 1.24.0 exactly | included for Linux x86-64; Windows: `python tools/sjasmplus/sjasm.py --fetch`; macOS and ARM: `--build` (https://github.com/z00m128/sjasmplus) |
 | AI assistant | does the stages with you; it must read files and run commands on your computer | recommended | any that passes `python tools/tiercheck.py` | your choice |
 | Fuse | records your play (`.rzx`), the best proof of a build | recommended | any | https://fuse-emulator.sourceforge.net/ |
-| JNext | speed test (`tools/speedtest.py`) and frame checks (`python -m nexclash.pace`, `python -m nexclash.flicker`); needs a NextZXOS SD card image | recommended | 1.1.104 or newer; 1.5.46 is current on 2026-12-25 | https://github.com/jorgegv/jnext |
+| JNext | speed test (`tools/speedtest.py`; the only one for a 128K game) and frame checks (`python -m nexclash.pace`, `python -m nexclash.flicker`); needs a NextZXOS SD card image | recommended | 1.1.104 or newer; 1.5.46 is current on 2026-12-25 | https://github.com/jorgegv/jnext |
 | GitHub CLI (gh) | opens pull requests; you can send your work without it | optional (must for maintainers) | any | https://cli.github.com/ |
 | ruff | the code check of the repository's tests | optional (must for maintainers) | 0.16.8 exactly | `python -m pip install ruff==0.16.8` (https://github.com/astral-sh/ruff) |
 | PyPy | makes the survey and the checks faster | optional | any | https://www.pypy.org/download.html |

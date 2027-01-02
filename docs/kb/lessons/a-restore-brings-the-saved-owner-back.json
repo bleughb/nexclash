@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-restore-brings-the-saved-owner-back",
+ "kind": "pitfall",
+ "claim": "After a save-under is restored the ink can be right and the figure wrong: copy the saved owner and colour back with the pixels, and compare identities as well as colours.",
+ "evidence": [
+  {
+   "game": "games/heartbroken.md",
+   "text": "A save can hold the ink of several figures, and a restore revives pixels of a figure that had been removed.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "pixel owner",
+  "save-under",
+  "restore",
+  "identity",
+  "colour"
+ ],
+ "card": "patch.pixel-ownership",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

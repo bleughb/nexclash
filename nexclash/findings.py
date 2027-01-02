@@ -17,7 +17,10 @@ version repairs nothing). "not known yet" is allowed and stays on the overview. 
 A check that is not reliable yet is a WARNING and stops nothing; it becomes a stop once it is. Each entry of "enforced_by" is
 {"by": the program, "since": day, "state": "warning" or "strict", "proof": the real case it failed on and the repaired one it passed,
 "good": good designs or games it was run on, "false": false alarms among them, "strict_from": the day a warning is decided on again}.
-The overview counts a class whose checks are all warnings as not closed, and names each warning past its day.
+The overview counts a class whose checks are all warnings as not closed. "task": {"date": the day it is done or decided on again, "owner", "what",
+"missing": why it is not done yet}; a class may have both. What is past its day is OVERDUE: overdue() gives it, the overview tells it first, a
+release stops on it (tools/release_check.py); CI does not, or a day alone would stop other work.
+"also": other names of the same class: a finding may use them, it is counted under the one name.
 """
 import datetime
 import glob
@@ -75,6 +78,11 @@ def ready(ref):
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import knowledge
     return not ref.endswith(('.md', '.json')) and knowledge.resolves(ref)
+
+
+def main_name(name, reg):
+    """The class a name stands for: itself, or the one that has it under "also\""""
+    return name if name in reg else next((k for k, c in reg.items() if name in c.get('also', ())), name)
 
 
 def checks(cls):
@@ -144,7 +152,7 @@ def form(data):
 
 def lacking(f, gate, reg, notes=None):
     """-> what one finding still lacks at a gate: 'build', 'finish' or 'version'"""
-    out, cls = [], reg.get(f.get('class'))
+    out, cls = [], reg.get(main_name(f.get('class'), reg))
     if f.get('feature'):
         return [] if words(f.get('what')) else ['"what" the version adds']
     if f['state'] in ('open', 'counted') or not words(f.get('repair')):
@@ -279,14 +287,15 @@ def tally(all_files, reg):
         for f in data['findings']:
             if f.get('feature'):
                 continue
-            c = out.setdefault(f.get('class') or '(no class)', dict(games=set(), fatal=0, n=0, rule=0, check=0, open=0, unknown=0))
+            name = main_name(f.get('class'), reg)
+            c = out.setdefault(name or '(no class)', dict(games=set(), fatal=0, n=0, rule=0, check=0, open=0, unknown=0))
             c['games'].add(game)
             c['n'] += 1
             c['fatal'] += bool(f.get('fatal'))
             c['open'] += f['state'] in ('open', 'planned')
             c['unknown'] += (f.get('cause') or UNKNOWN) == UNKNOWN
             for k in ('rule', 'check'):
-                c[k] += despite(f, reg.get(f.get('class'))) == k
+                c[k] += despite(f, reg.get(name)) == k
     return out
 
 
@@ -298,9 +307,25 @@ def due(row, cls):
     return not (t.get('owner') and words(t.get('what'), 4) and re.fullmatch(r'20\d\d-\d\d-\d\d', t.get('date') or ''))
 
 
+def overdue(root=ROOT, day=None, rows=None):
+    """What docs/fault_classes.json promised for a day before `day` (today): tasks not done, warnings not decided on -> lines, the most fatal
+    first. The release check stops on them."""
+    day, reg = day or today(), register(root)
+    rows, out = tally(files(root), reg) if rows is None else rows, []
+    for k, c in reg.items():
+        r, t = rows.get(k, dict(fatal=0, games=())), c.get('task') or {}
+        late = ['task of %s, %s: %s%s' % (t['date'], t.get('owner'), t.get('what'), '; missing: ' + t['missing'] if t.get('missing') else '')] if (t.get('date') or '9') < day else []
+        late += ['%s, a warning to be made strict on %s, or a new day with its reason' % (q['by'], q['strict_from'])
+                 for q in checks(c) if q.get('state') == 'warning' and (q.get('strict_from') or '9') < day]
+        out += [(-r['fatal'], -len(r['games']), '%s (fatal %d, games %d): %s' % (k, r['fatal'], len(r['games']), x)) for x in late]
+    return [x for _, _, x in sorted(out)]
+
+
 def problems(root=ROOT):
     """The CI part -> what is wrong"""
     bad, reg = [], register(root)
+    names = list(reg) + [n for c in reg.values() for n in c.get('also', ())]
+    bad += ['%s: the name %s stands for two classes' % (REGISTER, n) for n in sorted({n for n in names if names.count(n) > 1})]
     for k, c in reg.items():
         if not re.fullmatch(r'[A-Z0-9]+(-[A-Z0-9]+)*', k) or not words(c.get('means'), 2):
             bad.append('%s: %s: a name in capitals and "means"' % (REGISTER, k))
@@ -375,12 +400,14 @@ def overview(root=ROOT, also=()):
     out = ['%d findings of %d games, %d fatal. Came back although a rule stood in a document: %d; although a check existed: %d.' % (
         n, len(all_files), sum(r['fatal'] for r in rows.values()), sum(r['rule'] for r in rows.values()), sum(r['check'] for r in rows.values())),
         '%-26s %5s %5s %5s %6s %6s %5s %6s  %s' % ('class', 'games', 'cases', 'fatal', 'b.rule', 'b.chk', 'open', 'cause?', 'check')]
-    dead, late_, closed = [], [], 0
+    past = overdue(root, rows=rows)
+    if past:
+        out = ['OVERDUE, %d: do it, or give it a new day and say what is missing (docs/fault_classes.json):' % len(past)] + ['  ' + x for x in past] + out
+    dead, closed = [], 0
     for k, r in sorted(rows.items(), key=lambda kv: (-kv[1]['fatal'], -len(kv[1]['games']), kv[0])):
         c = reg.get(k, {})
         refs = checks(c)
         warn = [q for q in refs if q.get('state') == 'warning']
-        late_ += ['%s (%s, %s)' % (q['by'], k, q['strict_from']) for q in warn if q.get('strict_from', '') <= today()]
         closed += bool(refs) and len(warn) < len(refs)
         dead += ['%s (%s)' % (x['by'], k) for x in refs if module_of(x['by']) not in live]
         t = c.get('task') or {}
@@ -389,8 +416,6 @@ def overview(root=ROOT, also=()):
             'none; task of %s, %s' % (t['date'], t['owner']) if t else 'none')))
     out.append('b.rule / b.chk: cases that came although a rule stood in a document / although a check existed. cause?: "%s".' % UNKNOWN)
     out.append('%d of %d classes are closed (a check that stops the work); the others: a warning, a task or nothing.' % (closed, len(rows)))
-    if late_:
-        out.append('Warnings past their day, to be made strict or given a new day with its reason: ' + ', '.join(late_))
     if dead:
         out.append('A check exists, but no stage, engine or CI step calls it: ' + ', '.join(sorted(set(dead))))
     late = [(g, f) for g, q in sorted(all_files.items()) for f in q['findings'] if f.get('version') and f['date'] >= STRICT and UNKNOWN in (
@@ -455,10 +480,13 @@ def main(argv):
             f['new_class'] = {'means': a.means, **({'next_check': a.next_check} if a.next_check else {})}
         if a.caught:
             f.setdefault('why_not_caught', {}).update(dict(x.split('=', 1) for x in a.caught))
-        said = f['id']
-        cls = register().get(f.get('class'))
+        said, reg = f['id'], register()
+        if f.get('class') and main_name(f['class'], reg) != f['class']:
+            print('%s is another name of %s: written as that' % (f['class'], main_name(f['class'], reg)))
+            f['class'] = main_name(f['class'], reg)
+        cls = reg.get(f.get('class'))
         if f.get('class') and cls is None and not f.get('new_class'):
-            ap.error('no class %s in %s: one of %s, or --means ".." for a new one' % (f['class'], REGISTER, ' '.join(sorted(register()))))
+            ap.error('no class %s in %s: one of %s, or --means ".." for a new one' % (f['class'], REGISTER, ' '.join(sorted(reg))))
         if despite(f, cls) == 'check' and f['by'] != 'check' and not f.get('why_missed'):
             print('%s has a check (%s): say why it missed this one (--missed ".."): the check needs a repair, or the design never went through it' % (f['class'], ', '.join(c['by'] for c in checks(cls))))
     bad = form(data)
@@ -535,6 +563,19 @@ def selfcheck():
             want(len(problems(t)) == n, 'a new version that saves to tape (%s, %s): %s' % (src, sd, problems(t)))
         write(os.path.join(t, DIR, 'g.json'), {'findings': [dict(f, version='1.2', why_not_caught={'A1': 'x'}, fatal=True, **{'class': 'WIPE'})]})
         want(any('WIPE was fatal' in x for x in problems(t)), 'a fatal class with neither check nor task: %s' % problems(t))
+        # a day that has passed: told first, the most fatal first, and no red for it
+        soft = dict(ok, state='warning', strict_from='2027-01-15')
+        late = {'WIPE': {'means': 'left on a wipe', 'also': ['LEFT-ON'], 'task': {'date': '2027-01-02', 'owner': 'toolkit', 'what': 'test every wipe in the replay', 'missing': 'no list of them'}},
+                'GAPS': {'means': 'a gap is filled', 'enforced_by': [soft]}, 'OTHER': {'means': 'not yet due', 'task': {'date': '2027-02-01', 'owner': 'toolkit', 'what': 'later'}}}
+        write(os.path.join(t, REGISTER), {'classes': late})
+        write(os.path.join(t, DIR, 'g.json'), {'findings': [dict(f, version='1.2', why_not_caught={'A1': 'x'}, fatal=True, **{'class': 'LEFT-ON'})]})
+        got = [overdue(t, day) for day in ('2027-01-02', '2027-01-03', '2027-01-16')]
+        want([len(x) for x in got] == [0, 1, 2] and got[1][0].startswith('WIPE (fatal 1, games 1): task of 2027-01-02') and 'missing: no list' in got[1][0] and
+             'GAPS' in got[2][1], 'what is past its day: %s' % got)
+        want(not problems(t) and tally(files(t), late)['WIPE']['fatal'] == 1, "a finding under a class's other name: %s" % problems(t))
+        late['GAPS']['also'] = ['LEFT-ON']
+        write(os.path.join(t, REGISTER), {'classes': late})
+        want(any('LEFT-ON stands for two' in x for x in problems(t)), 'one name for two classes')
         write(os.path.join(t, REGISTER), {'classes': {'X': {'means': 'a made-up one', 'enforced_by': [dict(ok, by='docs/DESIGN_CHECK.md')]}}})
         want(any('is no program' in x for x in problems(t)), 'a document taken for a check')
     want(not check_problems('X', {'enforced_by': [ok]}) and all(check_problems('X', {'enforced_by': [dict(ok, **q)]}) for q in (

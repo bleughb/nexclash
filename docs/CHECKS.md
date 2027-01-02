@@ -45,7 +45,7 @@ addresses: lockstep checked at every update, more seeds if they part early. Coun
 start key (`align`: at the first change of those bytes). No probe: the detector plays the original with JNext's
 profiler and picks the commonest once-per-update count (slower, ~1 min). Warns beyond +-`--limit` (2%: a
 build faster than the original misses the ORIGINAL target too), on a gap 5 ms over the original's, and on
-lost interrupts (BULK.md). ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
+lost interrupts (PACE.md). ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
 
 ## flicker: every video frame (plan 11)

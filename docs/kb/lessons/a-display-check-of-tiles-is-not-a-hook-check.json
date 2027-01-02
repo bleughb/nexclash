@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-display-check-of-tiles-is-not-a-hook-check",
+ "kind": "method",
+ "claim": "A model that rebuilds the play area from tile writes proves the layout only: it says nothing about hooks, and bytes of black cells stay stale. Keep such a check apart from the hook verification.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "25 ticks over levels 1 to 6: actor tile writes and 36,864 pixels of the view rebuilt with no mismatch (2026-11-05).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "tile writes",
+  "layout model",
+  "play area",
+  "stale cells",
+  "design check"
+ ],
+ "card": "detect.buffer-layout-producer",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

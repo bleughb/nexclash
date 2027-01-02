@@ -1,0 +1,26 @@
+{
+ "id": "lesson.an-ok-line-says-what-it-proved",
+ "kind": "pitfall",
+ "claim": "A line \"OK ... verification\" says what it proved and how many cases it had: none passed is no verification. Count it, and let the record say which games no run compares with the original.",
+ "evidence": [
+  {
+   "game": "games/dizzy_ultimate_cartoon_adventure.md",
+   "text": "The release test printed \"verification (0 PASSED)\" as a pass: no run verified that builder, only its plain tail.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "0 PASSED",
+  "verification",
+  "count",
+  "record",
+  "empty check"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

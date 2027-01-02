@@ -1,0 +1,36 @@
+{
+ "id": "lesson.rare-moment-needs-several-key-sets",
+ "kind": "method",
+ "claim": "Start the original and the build at a rare moment (bonus round, lost life, game over) and play several sets of keys: one set can pass through the moment without the event that shows the fault.",
+ "limit": "Compares at the original's frames: a build that draws or reads its keys in another rhythm (Hard Drivin' steps) is not comparable this way, and the tool says so. Warning only; few games tried.",
+ "evidence": [
+  {
+   "game": "games/international_karate.md",
+   "text": "Bonus round: one short run hit the scenery, not the fighter, and 1.0 looked right. Six sets of keys from the same moment: 1.0 parts from the original at the hit in 6 of 6, 1.1 agrees in 6 of 6.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/chuckie_egg.md",
+   "text": "1.1 at a lost life, two sets of keys: the game's memory equal at every step, once the figure drawer's work area was named as different by design.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "enforced_by": [
+  "nexclash.moments.check"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "rare moment",
+  "bonus round",
+  "lost life",
+  "game over",
+  "several keys",
+  "coverage"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

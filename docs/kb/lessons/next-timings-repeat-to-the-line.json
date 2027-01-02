@@ -1,0 +1,23 @@
+{
+ "id": "lesson.next-timings-repeat-to-the-line",
+ "kind": "fact",
+ "claim": "The Next repeats its timings to the raster line: one clean measurement of a technique on a given core is enough. A figure that moves between runs points at the measurement, not at the machine.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A bench ran all its 176 timings five times on a board; no value varied beyond rounding, DMA, copper, NEXTREG and port rows included.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "timing",
+  "bench",
+  "repeatable",
+  "board",
+  "raster line"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
