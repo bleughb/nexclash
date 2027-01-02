@@ -15,6 +15,14 @@ it are the work by hand: when `auto` makes none (a tape, a multiload: BRIEFING C
 - `python tools/nxc_release.py SLUG --repo NXC_REPO --out FOLDER --dumps FILE_OR_FOLDER`: builds the game, compares it with
   its record, stops on carried pictures (section 5), accepts every dump it can, tries every choice with every dump and on the
   real loader, and writes the .nxc, .nxcr and .nfo. `--help` lists the settings one game may need (words, cheats, menu in play).
+- Every patch gets the cheats' menu in play (G+H). nexclash/menuhook.py finds the place for it on the recording and the build, then opens it and
+  switches a cheat on and off in OverSpec ($NEXCLASH_OVERSPEC needed); pictures in FOLDER/work. It takes the start from the notes' `- Pace start:`.
+  No safe place or no proven cheat: it stops with the reasons. Then: a place by hand (`"play_menu"`, tested the same way), a key the game
+  uses itself freed (`"play_menu": {"free": "ADDR:WAS:NOW"}`), or `"no_play_menu"` / `"no_cheats"` with the reason, 5 words or more.
+- It does not see: a hook in the ROM copy, a game that unpacks or moves its code later (play_menu.py's --late, --live, --moved: by hand).
+- Keys: whatever the player must press that the original lacks (G+H, SD save and load, mouse, a switch) stands in INF1 `notes` as one passage
+  `Keys: ...`, and so in the .nfo. Source: the notes' `- Player keys: KIND: text` lines (NOTES_LINES.md), written for keys seen working. A game
+  that saves to SD, has a mouse or an option with a key, and has no such line, stops the release. By hand: `python -m nexclash.playerkeys add`.
 - A game the nxc repo has already becomes an update: `--version`, `--changes`; it keeps the published names, files, cheats,
   words, loading picture and menu. `--remake PATCH.nxc` proves the route: the same release again, compared byte for byte.
 - It changes nothing in the checkout and sends nothing; its last lines say what to run there.

@@ -15,6 +15,9 @@ that tool has to be told. tools/nxc_release.py calls step() for every patch; any
 
 Not seen from here: a hook in the ROM copy, code the game unpacks or moves later, a game that reads G or H (free: see play_menu.py).
 Those need the settings' "play_menu" by hand, which played() checks all the same.
+
+    python -m nexclash.menuhook             the self-check: made-up games with one fault each, all refused
+    python -m nexclash.menuhook emulator    the same for made-up builds in OverSpec
 """
 import collections
 import os
@@ -27,7 +30,8 @@ import zlib
 
 WINDOWS, LENGTH, TITLE = 5, 220, 200            # windows of play, their frames, and frames of the recording's start
 MOST = 4                                        # passes a frame at most
-GAP = 12                                        # frames between two passes at most: G+H must be seen while it is held
+GAP, LONGEST = 12, 50                           # frames between two passes: wanted, and at most: G+H must be seen while it is held
+LOST = 0.3                                      # share of the frames looked at that may lie in longer gaps (a lost life, a new level)
 TRIED, LOOKED = 6, 40                           # candidates tried on the build; looked at on the recording
 STOPS, PLACES = 300, 6                          # passes looked at on the build, in so many stretches of play
 BELOW = 30                                      # of them, where the bytes below SP are followed
@@ -48,6 +52,7 @@ class Counted:
     def __init__(self):
         self.now, self.frames = collections.Counter(), 0
         self.total, self.most, self.last, self.gap, self.inside = collections.Counter(), {}, {}, {}, set()
+        self.lost, self.banks = collections.Counter(), set()
         self.isr = None
 
     def on_sim(self, sim):
@@ -72,13 +77,20 @@ class Counted:
             self.total[pc] += k
             if k > self.most.get(pc, 0):
                 self.most[pc] = k
-            self.gap[pc] = max(self.gap.get(pc, 0), self.frames - self.last.get(pc, 0))
+            self._gap(pc)
             self.last[pc] = self.frames
         self.now.clear()
+        self.banks.add(_bank(self.sim))
+
+    def _gap(self, pc):
+        g = self.frames - self.last.get(pc, 0)
+        self.gap[pc] = max(self.gap.get(pc, 0), g)
+        if g > LONGEST:
+            self.lost[pc] += g
 
     def end(self):
         for pc in self.last:
-            self.gap[pc] = max(self.gap[pc], self.frames - self.last[pc])
+            self._gap(pc)
 
 
 class Followed(Counted):
@@ -111,6 +123,8 @@ class Followed(Counted):
         Counted.before(self, pc)
         r = self.sim.registers
         if pc in self.cands:
+            if pc >= 0xBFF8 and _bank(self.sim):
+                self.bad[pc].setdefault('bank', 'bank %d is at 0xC000 there, not bank 0' % _bank(self.sim))
             self.sp[pc].add(r[12])
             self.ints[pc].add(r[26])
             self.entered[pc] = True
@@ -178,6 +192,11 @@ def whole(mem, at, movable, runs):
     return code, starts
 
 
+def _bank(sim):
+    """The bank a 128K game has at 0xC000; 0 on a 48K, whose third bank a build has as bank 0"""
+    return getattr(getattr(sim.memory, 'm', sim.memory), 'o7ffd', 0) & 7
+
+
 def _view(sim):
     """The 64K the game sees, without waking a watch on it"""
     m = getattr(sim.memory, 'm', sim.memory)
@@ -195,11 +214,10 @@ def _play(job):
         simrun.free_run(path, frames, h, keys)
     h.end()
     keep = lambda d, ok: {k: v for k, v in d.items() if ok(k)}
-    mem = h.sim.memory
-    out = dict(frames=h.frames, mem=bytes(_view(h.sim)), is128=not isinstance(getattr(mem, 'm', mem), (list, bytearray)) and hasattr(mem, 'o7ffd'))
+    out = dict(frames=h.frames, mem=bytes(_view(h.sim)))
     if cands is None:
         ok = lambda pc: pc >= 0x5B00 and h.most.get(pc, 0) <= 40
-        out.update(total=keep(h.total, ok), most=keep(h.most, ok), gap=keep(h.gap, ok), inside={p for p in h.inside if ok(p)})
+        out.update(total=keep(h.total, ok), most=keep(h.most, ok), gap=keep(h.gap, ok), lost=keep(h.lost, ok), banks=h.banks, inside={p for p in h.inside if ok(p)})
     else:
         out.update(bad={k: dict(v) for k, v in h.bad.items()}, sp={k: sorted(v) for k, v in h.sp.items()}, ints={k: sorted(v) for k, v in h.ints.items()})
     return out
@@ -213,25 +231,26 @@ def _all(jobs, workers=2):
         return list(ex.map(_play, jobs))
 
 
-def look(files, movable, same=None, say=print, workers=2):
+def look(files, movable, same=None, say=print, workers=2, where=None):
     """files: [(file, keys or None, frames)], the first the start of the game, the others windows of play -> ([candidate], [(place, why not)]),
-    the best first. same(place, bytes): has the build those bytes there."""
+    the best first. same(place, bytes): has the build those bytes there; where(bytes, place): how much lower it has them."""
     first = _all([(p, k, n, None) for p, k, n in files], workers)
     title, play = first[0], first[1:]
     if not play:
         raise NoHook('no play to look at: the recording is too short')
-    mem, refused, cands = play[0]['mem'], {}, []
+    mem, refused, cands, shifted = play[0]['mem'], {}, [], []
     often = [pc for pc in play[0]['total'] if all(pc in w['total'] for w in play)]
     for pc in often:
         most, gap = max(w['most'][pc] for w in play), max(w['gap'][pc] for w in play)
         rate = sum(w['total'][pc] for w in play) / sum(w['frames'] for w in play)
-        if gap > GAP:
+        if sum(w['lost'].get(pc, 0) for w in play) > LOST * sum(w['frames'] for w in play):
+            refused[pc] = 'up to %d frames without a pass' % gap
             continue
         if most > MOST:
             refused[pc] = 'it runs up to %d times a frame (%d at most)' % (most, MOST)
             continue
-        if play[0]['is128'] and pc >= 0xC000 - 8:
-            refused[pc] = 'above 0xC000 a 128K game can page another bank'
+        if pc >= 0xC000 - 8 and any(w['banks'] - {0} for w in play):
+            refused[pc] = 'the game pages other banks than 0 at 0xC000'
             continue
         if any(w['mem'][pc:pc + 8] != mem[pc:pc + 8] for w in play):
             refused[pc] = 'its bytes change in play'
@@ -242,11 +261,12 @@ def look(files, movable, same=None, say=print, workers=2):
             continue
         if same and not same(pc, got[0]):
             refused[pc] = 'the build has other bytes there'
+            shifted += where(mem[pc:pc + 16], pc) if where else []
             continue
         cands.append(dict(at=pc, code=got[0], starts=got[1], rate=round(rate, 2), most=most, gap=gap, before=title['total'].get(pc, 0),
                           interrupt=any(pc in w['inside'] for w in play)))
     # outside an interrupt, never before play, near one pass a frame, never two in one frame, seen often
-    cands.sort(key=lambda c: (c['interrupt'], c['before'] > 0, c['most'] > 1, round(abs(c['rate'] - 1), 1), c['gap'], c['at']))
+    cands.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['before'] > 0, c['most'] > 1, round(abs(c['rate'] - 1), 1), c['gap'], c['at']))
     spread, beside, taken = [], [], []
     for c in cands:                                                 # one from each stretch of code: its neighbours share its faults
         if any(abs(c['at'] - t) <= 24 for t in taken):
@@ -255,6 +275,10 @@ def look(files, movable, same=None, say=print, workers=2):
             spread.append(c)
             taken.append(c['at'])
     cands = (spread + beside)[:LOOKED]
+    if not cands and shifted:
+        by, n = collections.Counter(shifted).most_common(1)[0]
+        raise NoHook('the game moves its program at the start, by 0x%X: %d places that run in play lie in the build 0x%X lower. Settings, "play_menu" by hand, '
+                     'with "moved"' % (by, n, by))
     say('menu hook: %d places run in all %d windows, %d can be moved and are looked at' % (len(often), len(play), len(cands)))
     if not cands:
         raise NoHook('no instruction runs about once a frame all through play and can be moved: ' + _reasons(refused))
@@ -275,7 +299,7 @@ def look(files, movable, same=None, say=print, workers=2):
         c['ints'] = sorted({s for w in second for s in w['ints'].get(at, ())})
         c['frames'] = sum(w['frames'] for w in second)
         good.append(c)
-    good.sort(key=lambda c: (c['interrupt'], c['before'] > 0, c['ints'] != [1]))     # interrupts off: near a drawing routine
+    good.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['before'] > 0, c['ints'] != [1]))     # interrupts off: near a drawing routine
     if not good:
         raise NoHook('every place fails on the recording: ' + _reasons(refused))
     return good, sorted(refused.items())
@@ -284,8 +308,8 @@ def look(files, movable, same=None, say=print, workers=2):
 def _reasons(refused, most=8):
     by = collections.defaultdict(list)
     for at, why in sorted(dict(refused).items()):
-        by[re.sub(r'0x[0-9A-F]{4}|\d+', '#', why)].append((at, why))
-    rows = sorted(by.values(), key=len)[:most]
+        by[re.sub(r'0x[0-9A-F]{4}|\d+|place of [0-9a-f ]+:', '#', why)].append((at, why))
+    rows = sorted(by.values(), key=len, reverse=True)[:most]
     return '; '.join('0x%04X%s: %s' % (r[0][0], ' and %d more' % (len(r) - 1) if len(r) > 1 else '', r[0][1]) for r in rows) or 'none'
 
 
@@ -452,7 +476,7 @@ class Build:
         self.m.text('break')
         self.m.text('watch', address=sp - 4, length=4, read=1, write=1, log=1)
         self.m.text('watch_log', clear=1)
-        self.m.text('continue', frames=1)
+        self.m.text('continue', frames=GAP)                         # a picture is read again at the next drawing, not at once
         log = self.m.text('watch_log', **{'from': 0, 'count': 5000})
         self.free()
         return first_read(log)
@@ -663,7 +687,7 @@ def tool_args(menu):
 
 def settings(kw):
     """play_menu.add()'s arguments as the settings write them"""
-    return {k: v.hex() if k == 'expect' else list(v) if k == 'leave' else '%X' % v if k != 'bank' else v for k, v in kw.items() if v is not None}
+    return {k: v.hex() if k == 'expect' else '%X:%s:%s' % (v[0], v[1].hex(), v[2].hex()) if k == 'free' else list(v) if k == 'leave' else '%X' % v if k != 'bank' else v for k, v in kw.items() if v is not None}
 
 
 def _cuts(rzx, folder, frames, play=None):
@@ -706,6 +730,11 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
     def same(at, code):
         b, o = play_menu.in_memory(at)
         return b in offs and base[offs[b] + o:][:len(code)] == code
+    seen = bytes(0x4000) + b''.join(base[offs[b]:offs[b] + 0x4000] if b in offs else b'\1' * 0x4000 for b in (5, 2, 0))   # as a 48K game has it
+
+    def where(code, at):
+        found = seen.find(code)
+        return [at - found] if 0 <= found < at and seen.find(code, found + 1) < 0 else []
     refused, tries, looked, early = [], [], None, 0
     was = published(play_menu, old) if old else None
     extra = tool_args(given or {})                                 # without "hook": what the finder is told besides, such as "free"
@@ -720,7 +749,7 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
         if was and was.get('hook', 0) >= 0x4000 and same(was['hook'], was['expect']):
             cands = [dict(at=was['hook'], code=was['expect'], how='the published patch')]
         if frames:
-            good, refused = look(_cuts(rzx[0], folder, frames, play), play_menu.movable, same, say)
+            good, refused = look(_cuts(rzx[0], folder, frames, play), play_menu.movable, same, say, where=where)
             early = len(refused)
             cands += [c for c in good if not cands or c['at'] != cands[0]['at']][:TRIED]
         begin = into_play(nex, data, begin, [c['at'] for c in cands], pc, say)
@@ -744,10 +773,9 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
                 kw['low'] = c['page']
             if not copies or c['page'] != 0xFF and (c['page'] >> 1, (c['page'] & 1) << 13) not in copies:
                 if ways is None:
-                    mem = bytes(0x4000) + b''.join(base[offs[b]:offs[b] + 0x4000] if b in offs else b'\1' * 0x4000 for b in (5, 2, 0))
                     is128 = nxc.snapshot_of(game, nxc.KIND_Z80).is128 if game[:4] not in (b'ZXTa',) and len(game) != 49179 else False
                     avoid = [(a['at'], a['at'] + 8) for a in good]
-                    ways = zeros(rzx, mem, avoid, is128, say=say)
+                    ways = zeros(rzx, seen, avoid, is128, say=say)
                 if not ways:
                     refused.append((c['at'], 'the build has no ROM copy at 0 there, and no 27 zeros that the game leaves alone for the way in'))
                     continue
@@ -955,7 +983,7 @@ def selfcheck():
             bad.append('a patch without a cheat or a menu is made with %s' % (own or 'nothing said'))
         except NoHook:
             pass
-    kw = dict(hook=0x7161, expect=b'\x3a\x78\x5c', bank=47, leave=(2,), way_at=0x5D98)
+    kw = dict(hook=0x7161, expect=b'\x3a\x78\x5c', bank=47, leave=(2,), way_at=0x5D98, free=(0x8FF2, b'\xc0', b'\xc9'))
     if tool_args(settings(kw)) != kw or tool_args({'way': '5D98', 'free': '7000:aa:bb'}) != dict(way_at=0x5D98, free=(0x7000, b'\xaa', b'\xbb')):
         bad.append('settings there and back: %s' % tool_args(settings(kw)))
     if windows(10000)[0][0] != 0 or len(windows(10000)) != WINDOWS + 1 or any(a + n >= 400 for a, n in windows(400)):
@@ -963,9 +991,31 @@ def selfcheck():
     return bad
 
 
+def emulator_check():
+    """The same on a made-up build in OverSpec: a hook whose page at 0 is another one in 3 of 100 passes, one in a loop with SP in a picture,
+    and a sound one -> [problems]"""
+    from nexclash import build
+    good, bad = '3a00903c320090', []
+    bodies = {
+        'sound': (good + 'c9', 0x8100, None),
+        # LD HL,0x9004 / INC (HL) / LD A,(HL) / AND 31 / CP 5 / JR NZ,+4 / NEXTREG 0x50,0x40 / the hook / NEXTREG 0x50,0xFF / RET
+        'paged': ('210490347ee61ffe052004ed915040' + good + 'ed9150ffc9', 0x810F, 'another page at 0'),
+        'stack': ('ed730290310091e1220040' + good + 'e1220040ed7b0290c9', 0x810B, 'below SP'),
+    }
+    with tempfile.TemporaryDirectory() as d:
+        for name, (body, at, want) in bodies.items():
+            z, n = _made(d, name, _game(bytes.fromhex(body))), os.path.join(d, name + '.nex')
+            build.plain(z, n, log=lambda *x: None)
+            got, refused, _ = on_build(n, os.path.join(d, 'data'), [], [dict(at=at, code=bytes.fromhex(good)[:3])], say=lambda *_: None)
+            why = '; '.join(w for _, w in refused)
+            if want is None and not got or want and (got or want not in why):
+                bad.append('%s: %s' % (name, why or 'taken'))
+    return bad
+
+
 if __name__ == '__main__':
     import sys
-    problems = selfcheck()
+    problems = emulator_check() if sys.argv[1:] == ['emulator'] else selfcheck()
     for x in problems:
         print('FAIL', x)
     print('menuhook selfcheck: %s' % ('FAIL (%d)' % len(problems) if problems else 'PASS'))
