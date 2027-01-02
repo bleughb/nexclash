@@ -54,6 +54,24 @@
    "md5": "36a63ad24db313e34ba1b65833ae609a",
    "frames": "dandare.rzx 66640-66687",
    "what": "not settled: the hero stands some dots beside where the original shows him"
+  },
+  "druid": {
+   "since": "2027-01-02",
+   "md5": "c30dbe391fad5f3e0372738839a9f0ba",
+   "frames": "druid.rzx 368-382, 102623-102640, 102689-102709",
+   "what": "true (seen on JNext at 102620-102709): an enemy that leaves the play area stands in the black column beside it, x 240-255; the sprites' clip window is wider than the cells that show anything (x 16-239)"
+  },
+  "h_e_r_o": {
+   "since": "2027-01-02",
+   "md5": "cc220287f475ee911ca9506f6eaf1851",
+   "frames": "h_e_r_o.rzx 35382-35400, 35418-35437, 35458-35474, 35491-35506, 35523-35536",
+   "what": "true (seen on JNext): a snake that comes out of a wall shows on the wall; the original sets those dots in cells whose ink is their paper"
+  },
+  "bubble_bobble": {
+   "since": "2027-01-02",
+   "md5": "a0d4e90d1e001cc2e07bca414a7c8801",
+   "frames": "bubble.rzx 32725-32788",
+   "what": "not settled: when a round has scrolled in, the original takes the dragon away for about 85 frames and shows him again; the build leaves him standing"
   }
  }
 }

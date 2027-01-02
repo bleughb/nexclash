@@ -1,0 +1,34 @@
+{
+ "id": "lesson.check-started-in-mid-level",
+ "kind": "pitfall",
+ "claim": "A check that puts the original's memory into a build in the middle of a level shows faults no player sees: sprite pictures the hooks load when a level starts are missing, and figures already on the Spectrum screen are never taken off it.",
+ "limit": "Look at the picture first: a wrong picture from the first frame of the window on, or a second figure that never moves, is the start, not the build. Judge such a game from a window that begins before the level does.",
+ "evidence": [
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "Its hooks rebuild the patterns at every cavern load. standcheck told of two hidden figures (frames 52553 to 52568) in a window that starts inside the last cavern: the exit is a solid block there from the first frame on. JNext, started the same way, shows the same wrong pictures.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/match_day_2.md",
+   "text": "The game draws by XOR and the build never draws on the Spectrum screen: the players the original had drawn at the window's start stand there for good, and one covers a goal post (hidden, frames 6063 to 6076).",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "standcheck",
+  "hookdiff",
+  "window",
+  "mid level",
+  "start state",
+  "false fault",
+  "sprite patterns"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0"
+}
