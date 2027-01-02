@@ -907,4 +907,6 @@ hardware is.
   of a NextZXOS image as -hard1. In -autoboot_script, 400 frames in: `manager.machine.images[":snapshot"]:load(path)`, then
   NextReg 0x53 = 11 (the load leaves NextZXOS's page in slot 3: "C Nonsense in BASIC" at a key).
   Keys: `ioport.ports[":LINE7"].fields`, `set_value(1)`, `clear_value()`.
+  Write 0x53 in the same call as the load, not a frame later (2027-01-02): a start-up that makes its pictures in slots 2
+  and 3 is at work by then and loses its page. Chuckie Egg 2, the released build too, ended in 48K BASIC that way.
 
