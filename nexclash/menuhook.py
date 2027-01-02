@@ -266,7 +266,7 @@ def look(files, movable, same=None, say=print, workers=2, where=None):
         cands.append(dict(at=pc, code=got[0], starts=got[1], rate=round(rate, 2), most=most, gap=gap, before=title['total'].get(pc, 0),
                           interrupt=any(pc in w['inside'] for w in play)))
     # outside an interrupt, never before play, near one pass a frame, never two in one frame, seen often
-    cands.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['before'] > 0, c['most'] > 1, round(abs(c['rate'] - 1), 1), c['gap'], c['at']))
+    cands.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['gap'] > LONGEST, c['before'] > 0, c['most'] > 1, round(abs(c['rate'] - 1), 1), c['gap'], c['at']))
     spread, beside, taken = [], [], []
     for c in cands:                                                 # one from each stretch of code: its neighbours share its faults
         if any(abs(c['at'] - t) <= 24 for t in taken):
@@ -299,7 +299,7 @@ def look(files, movable, same=None, say=print, workers=2, where=None):
         c['ints'] = sorted({s for w in second for s in w['ints'].get(at, ())})
         c['frames'] = sum(w['frames'] for w in second)
         good.append(c)
-    good.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['before'] > 0, c['ints'] != [1]))     # interrupts off: near a drawing routine
+    good.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['gap'] > LONGEST, c['before'] > 0, c['ints'] != [1]))     # interrupts off: near a drawing routine
     if not good:
         raise NoHook('every place fails on the recording: ' + _reasons(refused))
     return good, sorted(refused.items())
@@ -508,7 +508,7 @@ def into_play(nex, folder, start, places, pc=None, say=print):
 def first_read(log):
     """A watch log's addresses that were read before they were written -> [text]"""
     out, seen = [], set()
-    for who, pc, did, a in re.findall(r'(\w+) at \$([0-9A-F]{4}).*? (read|wrote) \$[0-9A-F]{2} (?:from|to) \$([0-9A-F]{4})', log):
+    for who, pc, did, a in re.findall(r'(\w+) (?:at \$([0-9A-F]{4})|taking an interrupt).*? (read|wrote) \$[0-9A-F]{2} (?:from|to) \$([0-9A-F]{4})', log):
         if a not in seen and did == 'read':
             out.append('0x%s reads 0x%s, which each pass of the menu writes' % (pc, a))
         seen.add(a)
@@ -962,6 +962,8 @@ def selfcheck():
     log = 'frame 1 T 9: CPU at $8A6A (page 4) wrote $8A to $FFF8 (page 1)\nframe 1 T 9: CPU at $8121 (page 4) read $8A from $FFF8 (page 1)\n'
     if first_read(log) or len(first_read(log.replace('$FFF8 (page 1)\n', '$FFF7 (page 1)\n', 1))) != 1:
         bad.append('first_read: %s' % first_read(log))
+    if first_read('frame 1 T 7: CPU taking an interrupt wrote $D8 to $5EF6 (page 10)\nframe 1 T 9: CPU at $0052 (page 255) read $D8 from $5EF6 (page 10)\n'):
+        bad.append('first_read: the return address an interrupt stores is not seen as written')
     if judge(rows, 100) != ([], 0xFF):
         bad.append('judge: a sound hook is refused: %s' % judge(rows, 100)[0])
     two = [one(i, page=0x40 if i in (31, 77) else 0xFF) for i in range(100)]
