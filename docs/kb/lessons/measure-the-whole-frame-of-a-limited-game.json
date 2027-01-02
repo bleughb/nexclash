@@ -1,0 +1,28 @@
+{
+ "id": "lesson.measure-the-whole-frame-of-a-limited-game",
+ "kind": "method",
+ "claim": "Where hooks are added to a frame that a limiter paces, measure the whole game frame: the original's T over all recording frames it spans, plus each hook's own T at its clock. Over 20 ms it misses an interrupt and takes one more.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n_pace.md",
+   "text": "What brought the items under it: a pattern cache by key (patterns for each slot were rebuilt whenever the list shifted), the list used again when no cell changed, item ranges for each band, counts for each row.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "limiter",
+  "game frame",
+  "20 ms",
+  "missed interrupt",
+  "hook time",
+  "items"
+ ],
+ "card": "patch.pace-limiter",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -60,12 +60,6 @@ code 18, row set-up 13, PUSH fill 12, face walking 8, waits 7, maths 7, overlays
 | In-between flips no longer wait for the raster (deferred into the next view's object loop) | 21 lines idle a flip -> 0 |
 | All four: views per update | 6.67 -> 7.46 (+12 %) |
 
-Fill, 192 x 64 block, microseconds a byte (CSpect): LDIR 0.76; CPU PUSH fill 0.20; blitter constant
-fill 0.07-0.11; blitter copy 0.18-0.21; one DMA job a row about 26 us set-up. Does not help: a
-constant fill cannot write a dither; a pattern-row copy is no faster than PUSH; a job a row costs as
-much as 55-130 pixels of CPU fill. Sideways-shifted turn
-views (3.7 ms against 40) are up to 12 pixels wrong at the edges: the user's decision.
-
 ## Resources owned
 None beyond the renderer's.
 
@@ -74,6 +68,8 @@ None beyond the renderer's.
 |---|---|---|---|---|
 | a lost frame after a DMA copy | the job covered the frame interrupt | interrupts per update | chunks + LDIR near the interrupt | one long job |
 | pointer / sight the wrong colour for a frame | colour chosen when drawn, not when shown | sequence test | set it at the flip | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `blitter-hardware-benchmark`, `a-dma-job-a-row-costs-more-than-it-fills`, `views-shifted-sideways-are-wrong-at-the-edges`.
 
 ## Verification
 Sample, sequence test, then all updates once. Negative controls: four for the flip, one each for

@@ -136,9 +136,10 @@ def addr(text):
 def held_keys(keys):
     """The one reader of held keys (the notes' `Pace keys`, --keys), for the dry run, the pace, the divergence check, the look and
     the emulator meter: 'K:LEFT, K:UP' or a list -> ['K:LEFT', 'K:UP'], spaces and case aside. None or no key at all -> None:
-    the caller then holds KEYS (default_held). A key may be tapped instead of held (TAP_FORM; tap()); BadKey for a tap
+    the caller then holds KEYS (default_held). 'P A O Q' (the commas forgotten) is read as four keys when each word is one. A key
+    may be tapped instead of held (TAP_FORM; tap()); BadKey for a tap
     that cannot be read, for a key given twice and tapped, or for one whose opposite direction is held too."""
-    ks = [k.strip().upper() for k in (keys.split(',') if isinstance(keys, str) else keys or ()) if k.strip()]
+    ks = [w for k in (keys.split(',') if isinstance(keys, str) else keys or ()) if k.strip() for w in _words(k.strip().upper())]
     if any('/' in k for k in ks):
         names = [tap(k)[0] if '/' in k else k for k in ks]
         for k in ks:
@@ -150,6 +151,16 @@ def held_keys(keys):
                 raise BadKey('tapped key %s: %s is in the held keys too; give it once, without its opposite (%s)' % (
                     k, other[0] if other else key, TAP_FORM))
     return ks or None
+
+
+def _words(token):
+    """'P A O Q' -> its four keys; anything with a word in it that is no key stays one token, which is then refused by name."""
+    words = token.split()
+    try:
+        key_ports([tap(w)[0] if '/' in w else w for w in words])
+    except ValueError:
+        return [token]
+    return words
 
 
 def tap(token):
@@ -766,6 +777,33 @@ def start_keys(text, gap=35, hold=5, first=5):
     return '; '.join(out)
 
 
+START_FORM = '`SPACE then ENTER` or `5-9:SPACE; 40-44:ENTER` (first and last frame, a `;` between the presses, nothing after the keys)'
+
+
+def read_keys(start, keys):
+    """The start and the held keys (None: KEYS) as every step reads them -> (schedule text, its presses, held keys). ValueError, which names
+    the notes line, for what the simulator or the emulator meter cannot press (A224)."""
+    from .jnext import jnext_key, tap_check
+    from .simrun import parse_keys
+    try:
+        text = start_keys(start)
+        parsed = parse_keys(text)
+        for k in sorted({k for _, _, ks in parsed for k in ks}):
+            jnext_key(k)
+    except ValueError as e:
+        raise ValueError('`Pace start`: %s. Write %s' % (e, START_FORM))
+    try:
+        held = default_held(keys) if keys is None else held_keys(keys) or []
+        names = [tap(k)[0] if '/' in k else k for k in held]
+        key_ports(names)
+        for k in names:
+            jnext_key(k)
+        tap_check(held)
+    except ValueError as e:                              # Refused too: an unknown key name
+        raise ValueError('`Pace keys`: %s. Write the keys with commas, and nothing after them: `O, P, SPACE`' % e)
+    return text, parsed, held
+
+
 def first_pass(z80, cands, sched, phase, cap=None, contended=False):
     """The frame of the original's first pass of any candidate under this schedule (A225: the pace window starts there, so an
     intro or demo longer than the window is not counted as 0 passes); 0 when one runs in the first frame, None when none runs
@@ -1086,19 +1124,10 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
     orig: a .nex that stands for the original (a tape game's plain build, the notes' `Pace original`).
     A problem says where the run sat (where_note()); shots: a folder; it then saves and names the screen the run ended on."""
-    from .simrun import parse_keys
     lines = []
     try:
-        text = start_keys(start)
-        parsed = parse_keys(text)
-        held = default_held(keys) if keys is None else held_keys(keys) or []
-        names = [tap(k)[0] if '/' in k else k for k in held]
-        key_ports(names)
-        from .jnext import jnext_key, tap_check          # A224: what the emulator meter cannot press is refused here too
-        for k in sorted({k for _, _, ks in parsed for k in ks} | set(names)):
-            jnext_key(k)
-        tap_check(held)
-    except ValueError as e:                              # Refused too: an unknown key name
+        text, parsed, held = read_keys(start, keys)
+    except ValueError as e:
         return ['the keys: %s' % e], lines
     after = max([(b if b is not None else a) + 1 for a, b, _ in parsed] or [0])
     cands = [at] if at is not None else sorted(set(cands))
@@ -1713,7 +1742,7 @@ def selfcheck():
     if [held_keys(x) for x in ('K:LEFT, K:UP', 'k:left,K:UP ,', [' K:LEFT', 'K:UP'], '', ' , ', None, [])] != [want_] * 3 + [None] * 4 \
             or default_held('') != KEYS.split(',') or schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)[-1] != (20, None, want_):
         bad.append('pacerun: held keys: %r, %r' % (held_keys('K:LEFT, K:UP'), schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)))
-    bad += _tap_check()
+    bad += _tap_check() + _words_check()
     beam = Ports(None, [], lambda: bt[0], {'sel': 0x1F})
     got = []
     for bt in ([0], [63 * LINE_T], [64 * LINE_T], [(64 + 247) * LINE_T]):
@@ -1760,6 +1789,26 @@ def _tap_check():
         bad.append('pacerun: a tapped key was held')
     except Refused:
         pass
+    return bad
+
+
+def _words_check():
+    """The notes' pace lines without a run: a forgotten comma is read; a word that is no key, and a start line whose presses are not parted,
+    are refused, each with its line's name and form."""
+    bad = []
+    got = [held_keys(x) for x in ('p a o q', 'P Q/6:90, SPACE', 'P then Q', '6 7 8 9 0')]
+    if got != [['P', 'A', 'O', 'Q'], ['P', 'Q/6:90', 'SPACE'], ['P THEN Q'], ['6', '7', '8', '9', '0']]:
+        bad.append('pacerun: held keys without commas: %r' % got)
+    if read_keys('SPACE then 0', 'O P')[0::2] != ('5-9:SPACE; 40-44:0', ['O', 'P']) or read_keys('', None)[2] != KEYS.split(','):
+        bad.append('pacerun: read_keys: %r' % (read_keys('SPACE then 0', 'O P'),))
+    for start, keys, line in (('5-9:SPACE 340-348:ENTER', 'O', 'Pace start'), ('30-60:ENTER (held 10 frames)', 'O', 'Pace start'), ('5:ENTER 94:ENTER', 'O', 'Pace start'),
+                              ('NONE', 'O', 'Pace start'), ('SPACE', 'the recording\'s keys', 'Pace keys'), ('SPACE', 'O and P', 'Pace keys'), ('SPACE', 'O,P/6:90', 'Pace keys')):
+        try:
+            read_keys(start, keys)
+            bad.append('pacerun: %r / %r were read as keys' % (start, keys))
+        except ValueError as e:
+            if not str(e).startswith('`%s`: ' % line) or 'Write' not in str(e):
+                bad.append('pacerun: %r / %r: the message names no line or form: %s' % (start, keys, e))
     return bad
 
 

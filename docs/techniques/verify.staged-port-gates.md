@@ -61,13 +61,12 @@ None.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| a junk-filled buffer differs | the renderer reads-modifies-writes | - | start from the buffer before the game's render | junk fill |
 | a bisect names a random byte | it already fails on the start state | bisect from the block's START | - | - |
 | a control passes | it saves, clobbers, then restores; or its path is rare | run it alone | a direct check on that path | counting it |
 | "sprites off" mutant passes | every state starts from clean hardware | - | plant the previous view's state | - |
 | a mutant passes with hooks modelled | the test's model, not the build's code, ran | - | run the hooks' own bytes | - |
-| interrupts stay off at random | SkoolKit's LD A,I / R quirk on its own frame | int_active | int_active 0; clear P/V at accepted interrupts | - |
-| frame counts run ahead | Fuse writes a ~20 T RZX frame after a DI-delayed interrupt | frame T | weigh frames by T | counting frames |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `sandbox-render-live-state`, `ld-a-i-quirk-harness-int-active`, `pace-timing-model`.
 
 ## Verification
 The gate's own negative controls: every mutant fails, the original against itself passes.

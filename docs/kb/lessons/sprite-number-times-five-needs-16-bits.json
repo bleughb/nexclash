@@ -1,0 +1,27 @@
+{
+ "id": "lesson.sprite-number-times-five-needs-16-bits",
+ "kind": "pitfall",
+ "claim": "Five bytes for each sprite pass 255 at sprite 51: an offset worked out in 8 bits writes the wrong sprites after it. Use 16 bits and test the commit with a full table.",
+ "evidence": [
+  {
+   "game": "games/midnight_resistance.md",
+   "text": "A unit case with the table full shows it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "sprite table",
+  "five bytes",
+  "8-bit overflow",
+  "sprite 51",
+  "commit"
+ ],
+ "card": "patch.scratch-redirect",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,28 @@
+{
+ "id": "lesson.lru-pattern-cache-without-a-scan",
+ "kind": "method",
+ "claim": "A least-recently-used cache needs no scan and no stamps: keep the slots on a doubly linked list, move a hit to the front, take the slot at the end on a miss. Never take one that a visible sprite uses.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "From a count of reused keys first: 32 slots gave 63 % hits, 64 gave 83 %. The list comes from a published conversion blog (CREDITS.md). One-off figures of a single frame can push a common image down; harmless while there are more slots than images in one frame.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "pattern cache",
+  "LRU",
+  "linked list",
+  "eviction",
+  "slots",
+  "hit rate"
+ ],
+ "card": "optimise.pattern-cache",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

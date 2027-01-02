@@ -1,5 +1,10 @@
 {
  "_note": "Machine-readable dependency list. docs/DEPENDENCIES.md table is generated from it (python tools/depcheck.py --table); python tools/depcheck.py --selfcheck fails if they differ. Versions of pip packages come from requirements.txt, sjasmplus and ZX0 from their pin.json: never written twice.",
+ "results": [
+  {"use": "convert", "one_of": ["zx0"], "what": "the .nxc patch file; without it you get only the .nex files"},
+  {"use": "build", "one_of": ["overspec", "jnext"], "what": "playing your build: the last stage of an alpha needs it, a beta has you start the finished .nex yourself without it"},
+  {"use": "build", "one_of": ["jnext"], "what": "the speed of a 128K game (stage B2), with a NextZXOS card image that $NEXCLASH_JNEXT_CARD names"}
+ ],
  "deps": [
   {
    "id": "python",
@@ -383,15 +388,15 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "trying a .nex before hardware (run_overspec.bat, tools/playtest.py; $NEXCLASH_OVERSPEC); it has an MCP tool an assistant can drive",
+   "buys": "trying a .nex before hardware (run_overspec.bat, tools/playtest.py); plays the build in the alpha check; it has an MCP tool an assistant can drive",
    "version": "any",
    "want": "any",
-   "licence": "not verified (its own terms)",
+   "licence": "not verified (its page names none)",
    "author": "Jon Attree",
-   "source": "no public page recorded",
+   "source": "https://github.com/jattree/overspec",
    "verified": false,
    "install": {
-    "all": "get it from its author yourself"
+    "all": "download a release from https://github.com/jattree/overspec (releases page: Windows, Linux, macOS) yourself; $NEXCLASH_OVERSPEC names the program"
    },
    "admin": false,
    "manual": [
@@ -399,7 +404,8 @@
     "macos",
     "linux"
    ],
-   "adminplat": []
+   "adminplat": [],
+   "env": "NEXCLASH_OVERSPEC"
   },
   {
    "id": "cspect",

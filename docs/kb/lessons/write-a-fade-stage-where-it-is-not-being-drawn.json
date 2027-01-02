@@ -1,0 +1,24 @@
+{
+ "id": "lesson.write-a-fade-stage-where-it-is-not-being-drawn",
+ "kind": "pitfall",
+ "claim": "A fade flickers when a palette stage is written while the lines that use it are drawn: write it in the border, or into the half of the palette that is not on the screen; check the video line at the write.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The demo writes 46 entries to each of two palettes in 9 lines at 28 MHz, in the lower border.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "palette fade",
+  "flicker",
+  "border",
+  "video line",
+  "two palettes"
+ ],
+ "card": "patch.palette-half-level-fade",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -59,13 +59,11 @@ MMU slot 1 for the whole driver; the alt ROM's trampolines; NR 0x07.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| crash after the first view (Next) | 7FFD reset MMU 0-1 | model with the reset | re-map | - |
 | the car stays inside an object | push-out scaled 1 / N | synthetic collision | whole push-out | - |
-| a render overwrites state | new camera positions | runs of K updates | guards | - |
-| a mutant passes | a later clamp resets its effect | the hook alone | a case where it acts last | - |
 | a held key acts N x faster | read every sub-step | held key | gate (first) | - |
-| view turns in byte steps | render ignores the fraction | - | blend its matrix, restore after | - |
 | views 2 / 3 frames apart | 4 does not divide 10 frames | view spacing | N = 5 / 10 by shares | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `7ffd-write-maps-rom-over-slot-1`, `test-a-negative-where-the-hook-acts-last`, `a-view-between-updates-needs-the-angles-fraction`, `an-extra-view-may-write-what-the-update-reads`.
 
 ## Verification
 Per recorded update the build (host model) vs the Spec from the same warm state: all RAM, registers but

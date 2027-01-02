@@ -1,0 +1,27 @@
+{
+ "id": "lesson.the-alternate-roms-bytes-are-changed-bytes-too",
+ "kind": "pitfall",
+ "claim": "The table of changed bytes for a read hook needs the bytes of the alternate ROM as well as the patched RAM, or a game that reads the ROM area gets the build's code: give vread_changes the ROM and the image.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The library's check says \"patched byte reads the build's byte!\" at ROM addresses.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "virtual read",
+  "alternate ROM",
+  "vread_changes",
+  "table",
+  "ROM area"
+ ],
+ "card": "patch.virtual-read",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

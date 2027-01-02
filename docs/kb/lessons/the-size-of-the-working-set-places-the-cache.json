@@ -1,0 +1,34 @@
+{
+ "id": "lesson.the-size-of-the-working-set-places-the-cache",
+ "kind": "method",
+ "claim": "How many different images are in use decides where a pattern cache lives: pattern RAM (16K = 128 patterns of 4 bits) for a small set; for a big one a store in Next RAM, mapped while the hook works, patterns sent to each render's slots.",
+ "evidence": [
+  {
+   "game": "games/commando.md",
+   "text": "About 110 different images in the recording; 32 slots of 4 patterns hit 64 % with no upload.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "A 256K store in pages 32-63, mapped at MMU1 while the hook works, hit 91 %. Garbage at boot needs no clearing when a hit asks for the full key and stream.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "pattern cache",
+  "working set",
+  "pattern RAM",
+  "store",
+  "OTIR",
+  "hit rate"
+ ],
+ "card": "optimise.pattern-cache",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

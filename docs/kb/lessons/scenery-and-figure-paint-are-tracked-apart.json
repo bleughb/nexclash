@@ -1,0 +1,27 @@
+{
+ "id": "lesson.scenery-and-figure-paint-are-tracked-apart",
+ "kind": "pitfall",
+ "claim": "A room shows in a figure's ink when paint of scenery and paint of figures share one record: keep the two apart and compare the scenery's attributes outside the figure's mask.",
+ "evidence": [
+  {
+   "game": "games/heartbroken.md",
+   "text": "A rule of the pixel-owner model (nexclash/pixel_ownership.py).",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "pixel owner",
+  "scenery paint",
+  "figure ink",
+  "attributes",
+  "mask"
+ ],
+ "card": "patch.pixel-ownership",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

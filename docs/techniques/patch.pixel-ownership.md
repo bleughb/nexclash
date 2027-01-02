@@ -67,14 +67,12 @@ palette and layer; compare each tile with the original before counting slots.
 ## Failure lookup
 | Symptom | Test | Correction |
 |---|---|---|
-| Ghost in a firebolt crossing | Compare the old owner's surviving mask | Apply the whole written rectangle, saved background included |
-| Right ink, wrong actor after restore | Compare identities | Copy the saved owner and colour |
-| Sprite stays after its last pixel is erased | Read back enabled slots | Hide keys not in the set |
 | Wrong colours during a correct erase | Stop before the first and after the last store | Stage patterns off screen; publish with the scanlines |
-| Room in the figure's ink | Compare scenery attributes outside the mask | Track scenery and actor paints apart |
 | Old field stays at game over or level end | Compare the picture with the original's outside the loop | Show the native screen at each exit |
 | Ghost or wrong shape, rerun planes | Planes against the buffer | Clear after uncopied pauses; copy slot-read graphics per section |
 | Figure over a frame or margin | Owned pixels against their cells' attributes | Show and expect them only where ink and paper differ |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `an-old-owner-survives-outside-the-new-mask`, `a-restore-brings-the-saved-owner-back`, `hide-the-sprite-slots-nobody-owns-any-more`, `scenery-and-figure-paint-are-tracked-apart`.
 
 ## Verification
 Compare the reconstruction with the game's stores and an independent oracle. Decode

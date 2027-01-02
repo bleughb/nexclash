@@ -65,8 +65,9 @@ has a shape; the Copper list if it scrolls.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| bottom rows flicker, light cut off | light drawn per pixel every frame, about 225 lines, loop at 25 fps | record the video line after each call | blend layer, a few rows a frame | faster pixel loop |
 | light shows over things in front of it | no mask | screenshot over scenery | 1 bit a pixel mask, cell ink only where the mask is set | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `light-drawn-pixel-by-pixel-takes-the-frame`, `blend-mode-adds-and-clamps-exactly`.
 
 ## Verification
 Screenshot with the light smallest and largest; picture memory equal before and after; video
@@ -74,6 +75,4 @@ line at the end of the frame's work. Negative control: NR 0x15 back to SLU shows
 
 ## Evidence
 - Demo `ulaband` and `copper` (observed in CSpect, 2026-12-02): light to the bottom row.
-- blendtest (owner demo, CSpect, 2026-12-29): ULA picture + Layer 2 light, all 47,360 pixels
-  equal the clamped sum; the sprite stays unlit.
 - nxsuite V14 (operator, N-Go 3.03.00 and KS3 3.03.03): blend 110 adds and clamps at 7.

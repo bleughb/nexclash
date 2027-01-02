@@ -67,10 +67,9 @@ Pages, slots 0-1 and Layer 2's, the overlay sprite grid: values in the record.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| boots in the simulator, not in JNext | setup_call wrote 0xC000-0xFFFF: the stub's bank | boot check | state in the image | poking the harness |
-| RAM corrupt on a rare input | the original overruns a buffer; the copy cannot | force the input | clip, record it as a model option | copying the bug |
-| CSpect closes / JNext shows no screen | a NEX header loading screen | - | screen in the image, setup restores the game's | header screen |
 | a view stays in the original look | a second show path (dissolve, animation) | unreached CALL sites | draw hidden, repeat the effect on Layer 2 | Layer 2 off |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `setup-call-stub-slots`, `force-unrecorded-inputs-original-bug`, `nex-header-loading-screen`.
 
 ## Verification
 verify.staged-port-gates: per redraw Layer 2 = the model per pixel; without interrupts, game RAM and

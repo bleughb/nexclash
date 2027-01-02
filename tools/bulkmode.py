@@ -17,6 +17,7 @@ A key that is absent has no standing answer: a game that needs it parks. A pace 
 Pure functions on text and pictures; the runner reads the files. capture() runs both builds in the toolkit's simulator.
 `selfcheck()` runs in `python tools/runner.py --selfcheck`.
 """
+import bisect
 import glob
 import hashlib
 import html
@@ -316,7 +317,7 @@ NEGATED = re.compile(r'(?i)\b(?:no|none|without|not|never|nor|free of|lacks?|zer
 def hint_text(text):
     """The notes text the hint words are looked for in: without the `Design asks` and `Rejected:` parts (they name asks and
     cards on purpose), dotted card ids (patch.outline-x), code spans, and negated mentions ("no outlines", "without bullets",
-    "outline-free"), a `Sprite look:` line and the `Figure outline:` line BULK.md asks for (the NXC option's setting, not an
+    "outline-free"), a `Sprite look:` line and the `Figure outline:` line docs/LOOK.md asks for (the NXC option's setting, not an
     ask): only a word that says the game HAS the thing parks it."""
     out = []
     for line in (text or '').splitlines():
@@ -400,18 +401,19 @@ def put_record(notes, answers):
 
 def put_player_colour(notes, answers, offered=()):
     """The standing answers' `Player colour:` key into the game's notes: -> (notes, a report line or None). It takes the place of
-    the default dark white, never of the game's own colour, a colour already chosen for this game, or `none` (no player figure). A key
-    that names no colour is said, and dark white stays: never a park."""
+    a judged colour, never of the game's own, a colour already chosen for this game, or `none` (no player figure). A key
+    that names no colour is said, and the notes' colour stays: never a park."""
     from nexclash import playercolour
     words = (answers.get('keys') or {}).get(PLAYER_KEY)
     if not words:
         return notes, None
     got, pick = playercolour.setting(notes)[0], playercolour.read_colour(words, offered)
-    if got in ('none', 'by level') or isinstance(got, tuple):
+    judged = isinstance(got, playercolour.Judged)
+    if got in ('none', 'by level') or isinstance(got, tuple) and not judged:
         return notes, None
     if pick is None:
-        return notes, 'the standing answers\' `%s: %s` names no one colour: dark white is used' % (PLAYER_KEY, words)
-    if pick == (playercolour.DARK_WHITE, 0):
+        return notes, 'the standing answers\' `%s: %s` names no one colour: %s is used' % (PLAYER_KEY, words, 'the judged colour' if judged else 'dark white')
+    if pick == (playercolour.wanted(got) if judged else (playercolour.DARK_WHITE, 0)):
         return notes, None
     line = '%s chosen ink %d, bright %d: owner, %s, "%s"' % ((playercolour.NOTE_KEY,) + pick + (answers['date'], re.sub(r'["\u201c\u201d]', "'", words)))
     return _put(notes, line, playercolour.NOTE_KEY), 'the player is %s, by the standing answers' % playercolour.name(pick)
@@ -573,7 +575,24 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
     player's colour picked for this game (playercolour.wanted()), as good as dark white. The not-bright shade of a hue the
     original shows bright is the game's own colour too (owner: where we choose, a calm darker colour of the game's palette,
     Chronos' green enemies on bright zones); never the other way round, nor a hue it shows in neither."""
-    std, kept = std or _std(), {_next_colour(t) for t in kept}
+    kept = {_next_colour(t) for t in kept}
+    bad = []
+    for t in never_shown(before_pic, after_pic, std, run, only, chosen):
+        if _next_colour(t) not in kept:
+            bad.append(t)
+        elif used is not None:
+            used.add(t)
+    if not bad:
+        return None
+    return (('after colours the original never shows over the run: %s' if run else
+             'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
+            + ' (choose one fixed colour per figure type from the original\'s palette, the player in its own, dark white only where it has none; never read it '
+              'from the screen at run time)')
+
+
+def never_shown(before_pic, after_pic, std=None, run=None, only=None, chosen=None):
+    """The colours of the after picture that palette_problem() means -> ['#RRGGBB']"""
+    std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     have.add(colour_class(DARK_WHITE, std))
     if chosen:
@@ -584,17 +603,63 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
     for c in sorted(got):
         k = colour_class(tuple(c), std)
         if k is None or k not in have:
-            t = '#%02X%02X%02X' % tuple(c)
-            if _next_colour(t) not in kept:
-                bad.append(t)
-            elif used is not None:
-                used.add(t)
-    if not bad:
-        return None
-    return (('after colours the original never shows over the run: %s' if run else
-             'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
-            + ' (choose one fixed colour per figure type from the original\'s palette, the player in its own, dark white only where it has none; never read it '
-              'from the screen at run time)')
+            bad.append('#%02X%02X%02X' % tuple(c))
+    return bad
+
+
+MUTED_TOP, PASTEL = 182, 0.6     # a muted colour: no channel above this, a step darker than the Spectrum's own colours; or pastel: at most this much between its channels
+LOW_HUES, HUE_SHARE = 2, 0.1     # low in colour: at most so many hues, each in this share of the cells that show something, black left out
+
+
+def muted(rgb):
+    """Calm enough for a low-colour game: not bright, or pastel. Bright white is neither."""
+    top, low = max(rgb), min(rgb)
+    return 0 < top <= MUTED_TOP or top - low <= PASTEL * top and low < 219
+
+
+def hues(scr):
+    """{hue 1-7: share of the cells that show something in which it is seen} of a 6,912-byte screen: black and BRIGHT left out"""
+    n, got = 0, {}
+    for cell in range(768):
+        bits, a = _cell_seen(scr, cell % 32, cell // 32)
+        seen = {c for c, on in ((a & 7, any(bits)), (a >> 3 & 7, any(b != 255 for b in bits))) if on and c}
+        n += bool(seen)
+        for c in seen:
+            got[c] = got.get(c, 0) + 1
+    return {c: k / n for c, k in got.items()}
+
+
+def low_colour(shots):
+    """Is the original monochrome or low in colour, by its own screens at the look's moments? -> (bool, the measure in words)"""
+    at = [[c for c, k in hues(s['before_scr']).items() if k >= HUE_SHARE] for s in shots if s.get('before_scr')]
+    most = max(map(len, at), default=9)
+    return most <= LOW_HUES, 'the original shows at most %d colour(s) beside black in %d %% of its cells or more at a moment (low in colour: %d)' % (most, HUE_SHARE * 100, LOW_HUES)
+
+
+def muted_kinds(shots, std=None):
+    """The muted colours of figures in one colour, where the original is low in colour (owner, 2026-12-31: one muted or pastel colour a kind
+    helps to tell the sprites apart there). A figure's outline and its black dots are not counted; figures that touch count as one, so a
+    colour passes beside another only when each is seen alone at some moment. A colour seen anywhere but on the sprites is none.
+    -> ({'#RRGGBB'}, the measure in words)"""
+    low, said = low_colour(shots)
+    if not low:
+        return set(), said
+    bodies, off = [], set()
+    for s in shots:
+        lay = s.get('layer') or {}
+        for part in _whole_parts(lay):
+            got = split_outline(part)
+            n = _tally({p: part[p] for p in (got[0] if got else part)})
+            bodies.append({tuple(c) for c, k in n.items() if any(c) and k >= (FIG_MIN if len(part) >= FIG_MIN else 1) * .1})
+        pic = judged_pic(s)
+        if lay and pic is not None:
+            mine = _tally(lay)
+            off |= {c for c, k in mine.items() if k < sum(bytes(pic[i:i + 3]) == bytes(c) for i in range(0, len(pic), 3))}
+    alone = {c for b in bodies if len(b) == 1 for c in b}
+    good = {c for c in alone if muted(c) and tuple(c) not in off and all(b <= alone for b in bodies if c in b)}
+    return {'#%02X%02X%02X' % c for c in good}, said
+
+
 
 
 BLINK = 12                   # frames either side of a moment: an original attribute cell that changes within them blinks
@@ -1360,7 +1425,7 @@ def see_through_match(shot, holes):
     return sum(1 for p in pts if o(shot['before_pic'], p) == o(judged_pic(shot), p)) / len(pts)
 
 
-# --- the owner's colour and outline rules (2026-12-22; docs/BULK.md "Figure colours, outlines and items") ---------------
+# --- the owner's colour and outline rules (2026-12-22; docs/LOOK.md "The rules for colours, outlines and items") ---------------
 FIGURE_COLOURS = 'Figure colours'
 ATTR_SQUARES = 'Attribute squares'
 FIG_MIN = 16                 # pixels a figure part needs before its shape is a key for its colour (bullets and dots are not)
@@ -1432,7 +1497,7 @@ SCREEN_COLOUR = re.compile(
     r"|(?:ink|paper) of each cell|the figure's cells show|on-screen (?:ink|colour)|of the screen cells"
     r"|(?:what|as) the original shows (?:on|in|under) (?:the )?(?:screen|figure's cells|cells?|that cell)"
     r"|reads? the (?:ink|paper|colour) the original shows)\b")
-RULE_0422 = ('owner rule 2026-12-22 (docs/BULK.md "Figure colours, outlines and items"): one fixed colour per figure, never read '
+RULE_0422 = ('owner rule 2026-12-22 (docs/LOOK.md "The rules for colours, outlines and items"): one fixed colour per figure, never read '
              'from the screen at run time; the main player\'s body in the original\'s own colour, dark white (Spectrum white, not bright) only where it has none; each other figure type '
              'one colour chosen once; a figure follows varying colours only where the game itself writes that figure\'s own colours '
              '(`- Figure colours: game: <figure>: <evidence>`)')
@@ -2703,11 +2768,12 @@ def _part_gaps(shot, part, others, lines, known=frozenset()):      # known: _kno
 
 class Items(dict):
     """{item letter: [faults]}; .unsure: {item letter: what of it could not be judged}, said wherever the item reads "pass";
+    .none: the letters of them of which nothing at all was judged (never called a pass);
     .kept: the owner's kept colours that item f let through (colours_kept_setting()), '' for none; .player: what is open about the
     player's colour (presence_faults()), beside item f, not part of it; '' for nothing; .na: the items that do not apply."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.unsure, self.kept, self.player, self.na = {}, '', '', ()
+        self.unsure, self.none, self.kept, self.player, self.na = {}, set(), '', '', ()
 
     def not_judged(self, na=()):
         """The items that would read "pass" with a part not judged: {letter: why} (look/bulk_look.json `not_judged`; the B2 rule
@@ -2821,7 +2887,7 @@ def presence_faults(shots, rims, notes):
         rgb = looksbs.STD[must[0] + 8 * must[1]]
         name = 'dark white' if must == (playercolour.DARK_WHITE, 0) else 'ink %d, bright %d' % must
         n = sum(any(colour_class(tuple(k)) == rgb for k in many(p)) for p in figs)
-        name += ', chosen for this game' if own and own[0] == 'chosen' else ', the game\'s own' if isinstance(own, tuple) else ', the default'
+        name += ', chosen for this game' if own and own[0] == 'chosen' else ', judged for this game' if isinstance(own, playercolour.Judged) else ', the game\'s own' if isinstance(own, tuple) else ', the default'
         player = ('%d of %d figures shown have it (%s), not confirmed as the player: look' % (n, len(figs), name) if n else
                   'no figure shown has it (%s), and which one is the player is not known: look' % name)
     return c, unsure, player
@@ -2935,6 +3001,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     masked, belied, inked = set(), {}, {}
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
+    calm, calm_why, calm_used = None, '', set()
     from nexclash import figlog, figoutline, looksbs, playercolour
     pick = playercolour.wanted(playercolour.setting(notes_text)[0])
     chosen = looksbs.STD[pick[0] + 8 * pick[1]] if pick else None
@@ -2948,6 +3015,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                          'checks there' % (s['frame'], at))
         p = palette_problem(s['before_pic'], judged_pic(s), run=s.get('run_colours'), only=compared_pixels(s) if same else None, kept=kept, used=used,
                             chosen=chosen) if same or s.get('run_colours') else None
+        if p:                                                  # one muted colour a kind in a low-colour game needs no word of the owner
+            calm, calm_why = muted_kinds(shots) if calm is None else (calm, calm_why)
+            p = palette_problem(s['before_pic'], judged_pic(s), run=s.get('run_colours'), only=compared_pixels(s) if same else None, kept=[*kept, *calm],
+                                used=calm_used, chosen=chosen) if calm else p
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
@@ -3035,7 +3106,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
                               'original shows inside the figure\'s outline, from %s; every gap: %s): solid is the figure\'s body, the gaps between '
                               'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
-                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, one such line a gap, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
+                              '`- Figure mask: NAME frame all %d,%d-%d,%d body: <evidence>` for the first, one such line a gap, or the game\'s own mask, `- Game mask:`, docs/LOOK.md)'
                               % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]], every_gap(fh), *fh.write[fh[0]][0][1]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
@@ -3071,6 +3142,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                                      % ', '.join(moved_on))
     if used:
         items.kept = '%s kept by the owner, %s' % (', '.join(sorted(used)), words)
+    if calm_used - used:
+        items.kept += '%s%s: one muted colour a kind, %s' % ('; ' if items.kept else '', ', '.join(sorted(calm_used - used)), calm_why)
     off = [b for b in bare if b[0] < SCENERY_MATCH]        # no sprite there: a build out of step shows a picture of the original's own run
     step = [b for b in off if (b[2].get('elsewhere') or (0, 0))[0] >= SCENERY_MATCH]
     if step:
@@ -3107,7 +3180,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         rims.bare = [(where, c) for e in edges.values() for c, where in e[2].items() if not e[0] & {'outline', 'own', 'unsure'}]
         if not votes:
             items.add('d', 'which figure is in front: no overlap at any moment tells it%s' % (
-                ' (two first meet at frame %d, %s: look there)' % log.met if log and log.met else ''))
+                ' (two first meet at frame %d of the build, %s: look there)' % log.met if log and log.met else ''))
+            items.none.add('d')
         holes_left = [t for k, t in holes_left.items() if k not in holes_seen]
         if holes_left:
             items.add('c', 'holes in %d figure(s) the original never shows in the same place and pose (%s)'
@@ -3201,11 +3275,24 @@ def not_reached(items):
     return hit[0] if hit and all(t in hit or t.startswith('pace not measured') for t in faults) else None
 
 
+def passed_words(items, na=()):
+    """'checklist a-h passed (a, b, ..)' when every item was judged; else which passed, which in part, which were not judged at all"""
+    unsure, more = (items.not_judged(na), tuple(items.na)) if isinstance(items, Items) else ({}, ())
+    none = [k for k in unsure if k in items.none]
+    good = [k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na and k not in more and k not in none]
+    if not unsure:
+        return 'checklist a-%s passed (%s)' % (LOOK_ITEMS[-1][0], ', '.join(good))
+    part = [k for k in good if k in unsure]
+    return 'checklist passed: %s%s%s' % (', '.join(k for k in good if k not in unsure) or 'nothing whole', '; in part: %s' % ', '.join(part) if part else '',
+                                         '; NOT JUDGED: %s' % ', '.join(none) if none else '')
+
+
 def checklist_text(items, see_through=False, na=()):
     """na: items not applicable (NO_SPRITE_NA for a no-sprite route); one that holds a fault still shows FAIL."""
     unsure, off = (items.not_judged(na), tuple(na) + tuple(items.na)) if isinstance(items, Items) else ({}, na)
     return 'LOOK CHECKLIST: ' + '; '.join('%s %s' % (k, 'FAIL' if items.get(k) else 'n/a' if k in off else
-                                                     'pass, but not judged: ' + unsure[k] if k in unsure else 'pass')
+                                                     'NOT JUDGED: ' + unsure[k] if k in unsure and k in items.none else
+                                                     'pass in part, not judged: ' + unsure[k] if k in unsure else 'pass')
                                           for k, _ in LOOK_ITEMS) + (
         ' (the game is set see-through: c checks the holes show what the original shows, h does not apply)' if see_through else '') + (
         ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '') + (
@@ -3229,8 +3316,8 @@ def agent_look_line(date, items, moments, pace_text, na=()):
     """`- Look: agent-judged DATE, ...; defer-to-owner`: below an owner look (as a machine recording is below a human one); the
     owner's own `- Look: YYYY-MM-DD, pass|fail: <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
     unsure, more = (items.not_judged(na), tuple(items.na)) if isinstance(items, Items) else ({}, ())
-    return '- Look: %s %s, checklist a-%s passed (%s)%s%s; %d moments, %s; %s (the owner may overturn it)' % (
-        AGENT, date, LOOK_ITEMS[-1][0], ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na and k not in more),
+    return '- Look: %s %s, %s%s%s; %d moments, %s; %s (the owner may overturn it)' % (
+        AGENT, date, passed_words(items, na),
         ('; %s not applicable (a route with no sprites)' % ', '.join(na) if na else '') + (
             '; %s not applicable (the game is set see-through)' % ', '.join(more) if more else ''),
         ''.join('; %s not judged: %s' % (k, t) for k, t in unsure.items()), moments, pace_text, DEFER)
@@ -3754,6 +3841,10 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
 LOOK_ROUTE = 3000           # passes of the player's route the look follows at most ...
 LET_GO = 25                 # frames without a pass after which a key of the route is let go
 LOOK_FRAMES = 4500          # ... and the frames its moments are spread over (the plain run: pacerun.FRAMES)
+ROUTE_LEAST = 200           # a run that leaves the recording: its moments lie in the part that follows, when that is this many frames long
+PICTURE_NEW = 0.006         # share of a picture's dots that differ for another picture: about one 16 x 16 figure that moved
+PICTURES = 3                # different pictures with a figure a look needs, or a notes line that says why the game has no more
+PICTURES_LINE = 'Look pictures'
 
 
 def look_route(recording, start, at):
@@ -3795,6 +3886,37 @@ class RouteKeys:
         return self.start + ([(f + 1, f + 1, keys)] if f >= opens else [])
 
 
+def before_play(start, rose):
+    """`Pace start` may go on into play (the player's first moves, by frame). rose: the frames in which the original's pass count rose, its run under
+    these keys. -> [(first, last, keys)] pressed before its first pass of regular play; all of them when that is not found, or the title runs the pass too."""
+    from nexclash import recorded
+    from nexclash.simrun import parse_keys
+    first = recorded.play_start(rose)
+    presses = sorted(((a, a if b is None else b, sorted(ks)) for a, b, ks in parse_keys(start)), key=lambda p: p[0])
+    return [p for p in presses if first is not None and p[0] < first] or presses
+
+
+def play_keys(snapshot, plain, start, at):
+    """The start keys the player's route begins after, from a short run of the original (or the plain build) under `start` (before_play())."""
+    from nexclash import pacerun, recorded
+    from nexclash.simrun import parse_keys
+    from skoolkit.snapshot import Snapshot
+    start, rose, had = pacerun.start_keys(start), [], [0]
+    presses = parse_keys(start)
+    if not at or len(presses) < 2:
+        return start
+    snap, last = Snapshot.get(str(snapshot)), max(a if b is None else b for a, b, _ in presses)
+    sim, st = booted(plain, snap.pc)[:2] if plain else (pacerun.original_sim(snapshot, allow128=True)[0], None)
+
+    def on_frame(f, counts):
+        if counts.get(at, 0) != had[0]:
+            had[0] = counts[at]
+            rose.append(f)
+        return f % 25 == 0 and recorded.play_start(rose) is not None
+    pacerun.run(sim, last + 2 * recorded.REGULAR, [at], pacerun.schedule(start, [], 0), st=st, phase=snap.tstates, on_frame=on_frame)
+    return '; '.join('%d-%d:%s' % (a, b, '+'.join(ks)) for a, b, ks in before_play(start, rose))
+
+
 def route_follows(way, scr, passes, allow=0.25):
     """Is this screen the recording's after `passes` passes of play (one either side: a frame is not a pass)?"""
     where = [int(a, 16) - 0x4000 for a in way['screen']]
@@ -3812,6 +3934,45 @@ def paired(shot):
     """Do the two pictures of this moment show the figures in the same places (same_state())? A game that takes its figures'
     places from its timing parts from the recording's own scene though the room, the score and the lives still agree."""
     return shot['after_scr'] is not None and same_state(shot['before_scr'], shot['after_scr'], shot['layer'])
+
+
+def other_picture(s, t):
+    """Do the build's pictures of two moments differ in PICTURE_NEW of their dots, or (small figures) in as many as the figures have?"""
+    from nexclash.looksbs import H, W
+    most, n = min([PICTURE_NEW * W * H] + [len(x['layer']) for x in (s, t) if x['layer']]), 0
+    for o in range(0, W * H * 3, W * 3):
+        p, q = bytes(s['after_pic'][o:o + W * 3]), bytes(t['after_pic'][o:o + W * 3])
+        if p != q:
+            n += sum(p[i:i + 3] != q[i:i + 3] for i in range(0, W * 3, 3))
+            if n >= most:
+                return True
+    return False
+
+
+def repeats(shots):
+    """-> (the indexes of the moments that show a picture an earlier one has, or once more no figure; how many different pictures show a figure).
+    A moment the build never reached is neither."""
+    again, bare, seen = [], 0, []
+    for k, s in enumerate(shots):
+        if s.get('after_pic') is None:
+            continue
+        if not s['layer']:
+            bare += 1
+            again += [k] if bare > 1 else []
+        elif all(other_picture(s, p) for p in seen):
+            seen.append(s)
+        else:
+            again.append(k)
+    return again, len(seen)
+
+
+def few_pictures(shots, notes):
+    """The look's words when it stands on fewer than PICTURES different pictures with a figure and no notes line says why, else None."""
+    n = repeats(shots)[1]
+    if n >= PICTURES or len((field(notes or '', PICTURES_LINE) or '').split()) >= 5:
+        return None
+    return ('only %d different picture%s with a figure in %d moments: give keys that go on with the game (`- Pace start:`, `- Pace keys:`), or write '
+            '`- %s: <why this game has no more to show, 5 words or more>`' % (n, '' if n == 1 else 's', len(shots), PICTURES_LINE))
 
 
 RECORDED_STEP, RECORDED_MOST = 25, 500_000      # item f: every 25th frame of the recording, 10,000 s of play at most
@@ -3893,20 +4054,25 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             s.pop('follows', None)
             s['keys'] = 'the held keys in turn, %d passes each, from the `Play state`' % TURN
         return add_recorded(got, colours_from, at)
+    if start:                                                # a build whose start-up swallows the first start key: later on both sides
+        start = later_start(snapshot, plain, sprites, start)
     if recording:
-        way, why = look_route(recording, start, at)
+        own = play_keys(snapshot, plain, start, at)
+        way, why = look_route(recording, own, at)
         if way:
             span = way['frames'][1] - way['frames'][0]
-            got = _capture(snapshot, plain, sprites, start, keys, max(frames or 0, min(span, LOOK_FRAMES)), moments, at, controls,
+            got = _capture(snapshot, plain, sprites, own, keys, max(frames or 0, min(span, LOOK_FRAMES)), moments, at, controls,
                            0, mask_lines, way)
+            if not got:
+                why = 'the run leaves the recording %d frames after play begins' % way['held']
             off = [k + 1 for k, s in enumerate(got) if not s.pop('follows')]
             apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
-            if not off and 2 * len(apart) < len(got):
+            if got and not off and 2 * len(apart) < len(got):
                 for s in got:
-                    s['keys'] = 'the player\'s, along the recording'
+                    s['keys'] = 'the player\'s, along the recording' + (', the %d frames that follow it' % way['held'] if 'held' in way else '')
                 return add_recorded(got, colours_from or recording, at)
             route_seen = got[0].get('seen') if got else None      # its rooms are paired by their pictures, not by the moment: still read
-            why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
+            why = why if not got else 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
                 'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
     if got and route_seen:
@@ -3915,6 +4081,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         s.pop('follows', None)
         s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
     return add_recorded(got, colours_from or recording, at)
+
+
+def later_start(snapshot, plain, sprites, start):
+    """The start keys, moved on both sides when the sprite build reads no key until the first is over (pacerun.start_delay())."""
+    from nexclash import pacerun
+    from skoolkit.snapshot import Snapshot
+    snap = Snapshot.get(str(snapshot))
+    return pacerun.start_delay(lambda: booted(plain, snap.pc)[:2] if plain else (pacerun.original_sim(snapshot, allow128=True)[0], None),
+                               lambda: booted(sprites, snap.pc)[:2], snap.tstates, pacerun.start_keys(start))[1]
 
 
 def within(frames, take, *args, **named):
@@ -3949,7 +4124,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     after picture ('after_scr' None). With a pass address, a side that ran it and then not for `restart` frames has left
     play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never). mask_lines: the notes'
     `- Game mask:` lines (figmask.game_mask_lines()), read from the snapshot and held against what the before side's code reads ('game_masks', game_masks())."""
-    from nexclash import bank128, jnext, looksbs, pacerun
+    from nexclash import bank128, jnext, looksbs, pacerun, recorded
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
     if isinstance(at, str):                      # a notes address ('0x8714'): as text it was never counted (0 passes)
@@ -3961,7 +4136,6 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     sched = pacerun.schedule(start, [] if way else pacerun.default_held(None) if keys is None else keys, after)
     opens = None
     if way:
-        from nexclash import recorded
         opens = recorded.gate(way['start']) if way['start'] else after
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
@@ -3978,6 +4152,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
     play_from = after                            # (`after` is the sprite build's shots below)
     screens = {}                                 # item g: the original's screens in play, each once: {frame: screen}
     gaps = []                                    # item g: at each moment of the build, the screen colours it left as the machine has them (setupcheck.py)
+    logs, passed_, held_to = [], {}, [None]      # the original's cell log, its passes at each frame, the last frame it follows the route
     seen_ = {}                                   # what is shown at every frame of the two sides (shown_checks()): {is it the original's side: shownrun.Side}
     ends = {}                                    # item e: the first screen after play ended, {'before' / 'after': (frame, screen, layer)}
 
@@ -3997,9 +4172,10 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from, None, None]  # this side's schedule (pacerun.run reads it each frame); passes,
-        played = None
+        played, extra = None, []                 # extra: the start keys pressed again
         if way:
             played = RouteKeys(way, sched)
+            played.opens = opens
             keys_now = list(played.start)
         #                                              when they last rose, the frame the last start keys end, the screens of the last two frames with a pass
 
@@ -4009,7 +4185,9 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         round_ = {}                                  # ... and of the FLICKER frames either side (flickers())
         log = CellLog()                              # item g: whose colour changed where a figure has been
         log.wrote = dyes.wrote if dyes else None
-        own = want is None and horizon is None
+        own, main = want is None and horizon is None, horizon is None and not shift and not turn
+        if own and main:
+            logs.append(log)
 
         def ended(f):                                # the build's side runs on to its own end of play when the original's ended
             return want is None or 'before' not in ends or 'after' in ends or f >= shots[-1][0] + 3 * RESTART
@@ -4019,10 +4197,17 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             seen_[own] = watch
 
         def take(f, counts):
+            if own and main:
+                passed_[f] = counts.get(at, 0)
+                if way and way['screen'] and played.base is not None and f >= play_from:
+                    if held_to[0] is None or route_follows(way, bank128.shown_screen(sim, st), passed_[f] - played.base - 1):
+                        held_to[0] = f
+                    elif f - held_to[0] > RESTART + 10:                    # parted from the recording (and time to see whether play ended)
+                        return True
             if watch and f >= play_from - 50:
                 watch.add(f, counts.get(at, 0), sim, st, None if own else tap)
             if played:
-                keys_now[:] = played.rows(f, counts.get(at, 0), opens)
+                keys_now[:] = played.rows(f, counts.get(at, 0), played.opens) + extra
             if dyes:
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
@@ -4057,7 +4242,8 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                         f - seen[1] >= STAYS * restart or not (seen[3] and _still(seen[3], bank128.shown_screen(sim, st)))):
                     #                                                             much later while the screen of play still stands
                     first = min(a for a, _, _ in again)
-                    keys_now.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
+                    extra.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
+                    keys_now.extend(extra[-len(again):])
                     seen[1], seen[2] = f, max(b for _, b, _ in again) - first + f + 1
             k = len(shots)
             if horizon is not None:
@@ -4065,12 +4251,13 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             if k >= len(marks):
                 return f >= marks[-1] + BLINK if own else ended(f)      # the before side runs on for the last moment's blink frames
             n = counts.get(at, 0) if at is not None else 0
+            m = n - (played.base or 0 if played else 0)                 # the passes since the count opened on this side
             if want is None:
                 due = f >= marks[k]                  # the before side: by frame
             elif not want[k]:
                 due = f >= marks[k] - window         # no passes yet at this moment: the frames either side of it
             else:
-                due = n >= want[k]                   # the sprite build: by game progress
+                due = m >= want[k]                   # the sprite build: by game progress
             if not due:
                 return False
             scr = bank128.shown_screen(sim, st)       # the screen on show: bank 7 while 7FFD bit 3 is set (128K)
@@ -4093,7 +4280,10 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             shots.append((f, scr, layer, after_pictures(scr, layer), n, how))
             return len(shots) >= len(marks) and not own and ended(f)
         limit = horizon + 1 if horizon is not None else frames if want is None else int(frames * SLACK)
+
         pacerun.run(sim, limit, [at] if at is not None else (), keys_now, st=st, phase=snap.tstates + shift, on_frame=take)
+        if own and main and played:
+            zero[0] = played.base or 0
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, after_pictures(scr, layer), n, 'the run ended inside the window'))
@@ -4101,13 +4291,34 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt],
                       tuple([round_[f] for f in side_ if f in round_] for side_ in (range(x[0] - FLICKER, x[0]), range(x[0] + 1, x[0] + 1 + FLICKER)))
                       ) for x in shots]
-        if played and not (horizon or shift or turn):   # are this side's moments the recording's screens?
+        if way and not (own or shift or turn):       # are the build's moments the recording's screens? (the original's: held_to)
             followed[own] = [played.base is not None and passed and route_follows(way, x[1], x[4] - played.base - 1)
                              for x, passed in zip(shots, went_on([x[4] for x in shots]))]
         return shots
+    zero = [0]                                   # the original's passes before the count opened
     followed = {}                                # {True: the before side's moments, False: the build's}
     before = side(plain, None)
-    after = side(sprites, [s[4] for s in before], ref=before)
+    when = sorted(screens)
+    scr_at = lambda f: screens[when[max(bisect.bisect_right(when, f) - 1, 0)]]       # noqa: E731
+
+    def original(f):
+        """The original's shot at any frame of its run in play, as side() makes them at the marks"""
+        last = max(passed_)
+        near_ = lambda a, b: [scr_at(g) for g in range(max(a, play_from), min(b, last) + 1)]         # noqa: E731
+        return (f, scr_at(f), blank_, after_pictures(scr_at(f), blank_), passed_[f], 'by frame',
+                blink_cells({g: scr_at(g)[6144:6912] for g in range(max(f - BLINK, play_from), min(f + BLINK, last) + 1)}, f), whole,
+                near_(f + 1, f + DEPTH_NEXT), (near_(f - FLICKER, f - 1), near_(f + 1, f + FLICKER)))
+    blank_, whole = shown_layer(SpriteTap(None, None)), logs[0]
+    if way and way['screen'] and (held_to[0] is None or held_to[0] < marks[-1]):       # it leaves the recording: the moments go where it follows
+        first = next((f for f in sorted(passed_) if f >= play_from and passed_[f] > zero[0]), None)
+        way['held'] = held_to[0] - first if first is not None and held_to[0] else 0
+        if way['held'] < ROUTE_LEAST:
+            return []
+        marks[:] = [first + way['held'] * (k + 1) // (moments + 1) for k in range(moments)]
+        before = [original(f) for f in marks]
+    after = side(sprites, [max(s[4] - zero[0], 0) for s in before], ref=before)
+    room = lambda b, a: cells_agree(b[1], a[1], figure_cells(a[2]))
+    view = lambda b, a: scenery_share(b[1], a[1], a[2])
     std = _std()
     shown = {colour_class(c, std) for c in run_colours}
     if any(colour_class(tuple(c), std) not in shown for a in after if a[3] is not None for c in colours(a[3][1] or a[3][0])):
@@ -4126,12 +4337,30 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         masks = game_masks(mask_lines, look_at, tap_.got)
     alts = [(0, before)]
     strays = lambda b, a: a[1] is not None and bool(left_behind(b[1], a[2], a[1]))   # item e would fail at this moment
-    room = lambda b, a: cells_agree(b[1], a[1], figure_cells(a[2]))
-    view = lambda b, a: scenery_share(b[1], a[1], a[2])
     if controls and any(room(b, a) < ROOM_MATCH or view(b, a) < SCENERY_MATCH or strays(b, a) for b, a in zip(before, after) if a[1] is not None):
         alts += [(p, side(plain, None, p)) for p in controls]
     rooms_differ = any(room(b, a) < ROOM_MATCH or view(b, a) < SCENERY_MATCH for b, a in zip(before, after) if a[1] is not None)
-    out, turned = [], None
+    def shot_of(b, a, holes=(), p=0, rand=False, follows=True):
+        shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3][0], 'passes': b[4] if at is not None else None,
+                'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3][0] if a else None,
+                'own_pic': a[3][1] if a else None,
+                'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
+                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
+                'before_next': b[8], 'around': b[9], 'random': rand, 'follows': follows}
+        if a and a[1] is not None and view(b, a) < SCENERY_MATCH:
+            share, f = shown_later(screens, a[1], a[2])
+            shot['elsewhere'] = share, None if f is None else -f
+        if a and a[1] is not None:
+            shot['palette_gaps'] = [(e, what, setupcheck.uses(e, a[1][6144:6912])) for e, what in holes if setupcheck.uses(e, a[1][6144:6912])]
+        if at is not None:
+            shot['play_end'] = ends
+        if mask_lines:
+            shot['game_masks'] = masks
+        shot['comparable'] = comparable(shot)
+        shot['seen'] = seen_
+        return shot
+
+    out, turned, moved = [], None, went_on([b[4] for b in before])
     for k, b in enumerate(before):
         a = after[k] if k < len(after) else None
         p = 0
@@ -4149,24 +4378,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             if match:
                 p, b = match
             rand = timing_random(before[k][1], [s[1] for _, s in others])
-        shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3][0], 'passes': b[4] if at is not None else None,
-                'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3][0] if a else None,
-                'own_pic': a[3][1] if a else None,
-                'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
-                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
-                'before_next': b[8], 'around': b[9], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
-        if a and a[1] is not None and view(b, a) < SCENERY_MATCH:
-            share, f = shown_later(screens, a[1], a[2])
-            shot['elsewhere'] = share, None if f is None else -f
-        if a and a[1] is not None and k < len(gaps):
-            shot['palette_gaps'] = [(e, what, setupcheck.uses(e, a[1][6144:6912])) for e, what in gaps[k] if setupcheck.uses(e, a[1][6144:6912])]
-        if at is not None:
-            shot['play_end'] = ends
-        if mask_lines:
-            shot['game_masks'] = masks
-        shot['comparable'] = comparable(shot)
-        shot['seen'] = seen_
-        out.append(shot)
+        out.append(shot_of(b, a, gaps[k] if k < len(gaps) else (), p, rand, not way or moved[k] and k < len(followed.get(False, ())) and followed[False][k]))
     return out
 
 
@@ -4211,17 +4423,23 @@ def shown_setting(notes):
     return kept and not why, why, len((field(notes or '', FRONT_SCENERY) or '').split()) >= 3
 
 
-def shown_checks(shots, notes, items, lines):
-    """Item b: a room change shown half done or with a figure of the old room (`- Room change: kept: <reason>` keeps it). Item d, not
+def shown_checks(shots, notes, items, lines, strict=None):
+    """Item b: a room change shown half done or with a figure of the old room (`- Room change: kept: <reason>` keeps it; strict: is it a fault, or told as
+    a warning, as docs/fault_classes.json has it). Item d, not
     judged: figures the original hides behind scenery, until `- Front scenery: <figure, place: why it is right>` says so."""
     got = shown_results(shots)
     if got is None:
         return
-    from nexclash import hiddendots
+    from nexclash import hiddendots, standcheck
     rooms, front, _ = got
+    strict, day = (strict, None) if strict is not None else standcheck.state(by='nexclash/roomshown.py')
     kept, why, settled = shown_setting(notes)
     if rooms['faults'] and not kept:
-        items['b'] += ['room change shown wrong (look/room_change.png): %s' % t for t in rooms['faults'][:3]] + ([why] if why else [])
+        said = ['room change shown wrong (look/room_change.png): %s' % t for t in rooms['faults'][:3]]
+        if strict:
+            items['b'] += said + ([why] if why else [])
+        else:
+            items.add('b', 'a warning%s: %s: look, and repair it or write `- Room change: kept: <reason>`' % (', a fault from %s' % day if day else '', '; '.join(said)))
     for word, texts in (('', rooms['told']), ('kept by the notes: ', rooms['faults'] if kept else []), ('not judged: ', rooms['unsure'])):
         lines += ['room change: %s%s' % (word, t) for t in texts[:3]]
     text = hiddendots.lines(front)
@@ -5071,6 +5289,77 @@ def held_menu(start='20-300:1', frames=400, at=0x9000):
         sk.Snapshot.get = keep[2]
 
 
+def keyed_game(late=0, follows=None, frames=900):
+    """selfcheck: capture() of a made-up game that waits for SPACE and then makes a pass a frame: a pass with P down steps a counter, and every pass paints
+    the attributes with it. The sprite build begins play `late` frames later. follows: along a person's recording (P down in every other 24 passes) whose
+    screens are this game's for that many passes, then another's. -> shots."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game(wait):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        # 8000: EI / wait: HALT / LD A,7F / IN A,(FE) / RRA / JR C,wait / LD B,wait + 1 / w: HALT / DJNZ w / loop: HALT / CALL 9000 / JR loop
+        m[0x8000:0x8014] = [0xFB, 0x76, 0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0x38, 0xF8, 0x06, wait + 1, 0x76, 0x10, 0xFD, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xFA]
+        # 9000: LD A,DF / IN A,(FE) / RRA / LD A,(9100) / JR C,paint / INC A / LD (9100),A / paint: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x901B] = [0x3E, 0xDF, 0xDB, 0xFE, 0x1F, 0x3A, 0x00, 0x91, 0x38, 0x04, 0x3C, 0x32, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58,
+                            0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    steps = [sum(j % 48 < 24 for j in range(i + 1)) & 0xFF for i in range(frames)]
+    way = dict(holds=[[i, ['P'], 24] for i in range(0, frames, 48)], screen=['0x5800'], frames=(10, 10 + frames), start='5-9:SPACE',
+               want=[[v if follows is None or i < follows else v ^ 0x80] for i, v in enumerate(steps)])
+    keep = pacerun.original_sim, globals()['booted'], globals()['look_route'], globals()['add_recorded'], sk.Snapshot.__dict__['get']
+    pacerun.original_sim = lambda z, **_: (game(0), None)
+    globals().update(booted=lambda nex, pc: (game(late), st, SpriteTap(None, st)), look_route=lambda *a: (way, None), add_recorded=lambda shots, *a: shots)
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        return capture('game.z80', None, 'game_sprites.nex', '5-9:SPACE', ['O', 'P'], frames=frames, at=0x9000, controls=(), restart=0,
+                       recording=follows and 'player.rzx')
+    finally:
+        pacerun.original_sim = keep[0]
+        globals().update(booted=keep[1], look_route=keep[2], add_recorded=keep[3])
+        sk.Snapshot.get = keep[4]
+
+
+def _content_cases(want):
+    """selfcheck: what a look stands on, and how it says what was not judged"""
+    blank = bytes(6144) + bytes([0x07]) * 768
+    from nexclash import looksbs
+
+    def shot(f, *at):
+        """Striped 16 x 16 figures at the places `at`, which the original shows alike"""
+        scr, lay = bytearray(blank), SpriteLayer(Layer())
+        for n, (x0, y0) in enumerate(at):
+            lay.box[n] = (x0, y0, 16, 16)
+            for x, y in ((x0 + i, y0 + j) for i in range(16) for j in range(16)):
+                lay[x, y] = (255, 255, 255) if (x + n) % 2 else (0, 0, 0)
+                lay.who.setdefault((x, y), []).append(n)
+                if any(lay[x, y]):
+                    scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)] |= 0x80 >> (x & 7)
+        return {'frame': f, 'after_frame': f, 'before_scr': bytes(scr), 'after_scr': blank, 'layer': lay, 'comparable': True,
+                'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), lay), 'before_pic': looksbs.ula_picture(bytes(scr))}
+    one = [(40, 40)]
+    same = [shot(300 * k, *one) for k in (1, 2, 3, 4)]
+    map_ = [shot(300, *one)] + [shot(f, ) for f in (1028, 1029, 1030)]
+    four = [shot(300 * k, (40 * k, 40)) for k in (1, 2, 3, 4)]
+    want([repeats(x) for x in (same, map_, four)] == [([1, 2, 3], 1), ([2, 3], 1), ([], 4)], 'the pictures of a look: %r' % [repeats(x) for x in (same, map_, four)])
+    line = '- %s: the whole game is one still board with one hand\n' % PICTURES_LINE
+    want(few_pictures(same, '') and 'only 1 different picture ' in few_pictures(map_, '') and not few_pictures(four, '') and not few_pictures(same, line)
+         and few_pictures(same, '- %s: none\n' % PICTURES_LINE), 'a look on one picture was not asked about: %r' % few_pictures(same, ''))
+    open_ = judge_items(four, 1.0, {})[0]
+    words = passed_words(open_), checklist_text(open_), agent_look_line('2027-01-02', open_, 4, 'pace 1.00')
+    want('NOT JUDGED: d' in words[0] and 'd NOT JUDGED: which figure' in words[1] and 'a-h passed' not in words[2] and 'd not judged: which figure' in words[2]
+         and passed_words(Items((k, []) for k, _ in LOOK_ITEMS)) == 'checklist a-h passed (a, b, c, d, e, f, g, h)', 'an item nobody judged was called a pass: %r' % (words,))
+    # the start keys that stand before play, and the part of a recording the run follows
+    want([p[:2] for p in before_play('5-9:SPACE; 40-44:ENTER; 200-205:P', list(range(60, 400)))] == [(5, 9), (40, 44)]
+         and len(before_play('5-9:SPACE; 40-44:ENTER', [])) == len(before_play('5-9:SPACE; 40-44:ENTER', list(range(1, 400)))) == 2, 'the start keys that stand before play')
+    got = [(s[0]['keys'], [x['frame'] for x in s]) for s in (keyed_game(40, 900), keyed_game(40, 400), keyed_game(40, 100))]
+    want(got[0][0] == 'the player\'s, along the recording' and got[1][0].startswith('the player\'s, along the recording, the 39') and max(got[1][1]) < 420
+         and 'leaves the recording 9' in got[2][0], 'the player\'s route, whole, in part, too short: %r' % got)
+
+
 def late_colour(late, early=50, frames=200):
     """selfcheck: capture() of a made-up game that turns the whole screen magenta at pass `late` (the original) or `early` (the
     sprite build: it reaches that screen sooner). -> shots."""
@@ -5235,12 +5524,14 @@ def _shown_cases(want):
     front = dict(places=[dict(kind='bare', room=0, x=32, y=64, moments=5, share=0.4, frame=90, original=91)], unsure=None)
     rooms = dict(faults=['frame 9: late'], told=[], unsure=[], changes=1, cases=[])
 
-    def go(notes, r=rooms, f=front):
+    def go(notes, r=rooms, f=front, strict=True):
         items, lines = Items((k, []) for k, _ in LOOK_ITEMS), []
-        shown_checks([{'seen': {True: 0, False: 0, 'got': (r, f, [])}}], notes, items, lines)
+        shown_checks([{'seen': {True: 0, False: 0, 'got': (r, f, [])}}], notes, items, lines, strict)
         return items, ' '.join(lines)
     i, _ = go('')
     want(i['b'] and 'room_change.png' in i['b'][0] and FRONT_SCENERY in i.unsure.get('d', ''), 'a wrong room change or a hidden figure passes')
+    i, _ = go('', strict=False)
+    want(not i['b'] and 'frame 9: late' in i.unsure.get('b', ''), 'a warning of the room change is counted, or not said')
     i, t = go('- Room change: kept: the original fades it so\n- Front scenery: the hippo, in the water: shown whole by design\n')
     want(not i['b'] and 'd' not in i.unsure and 'kept by the notes' in t and 'scenery in front' in t, 'the notes\' two lines do not settle it')
     want(go('- Room change: kept: so\n')[0]['b'], 'a reason of one word keeps a wrong room change')
@@ -5434,7 +5725,7 @@ def selfcheck():
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
         '- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q == [], 'an outline mention parked, a rule the owner settled: %r' % q)
-    # the `- Figure outline:` line BULK.md asks for, and the original's own outlines described, under "Outlines: no": no park
+    # the `- Figure outline:` line docs/LOOK.md asks for, and the original's own outlines described, under "Outlines: no": no park
     # (H5 fault 2026-12-21: the required line parked every bulk game that wrote it); nor with no standing answer
     no = dict(a, keys=dict(a['keys'], Outlines='no'))
     fig = notes.replace('- observed: a plotter', '- observed: a plotter; the original draws a black outline round each figure').replace(
@@ -5816,7 +6107,7 @@ def selfcheck():
         seen_.append(sorted(t_.got))
     want(seen_ == [[], [0xC100]], 'reads in the wrong bank, or of code: %r' % seen_)
     # colours the owner kept: only those on the line, and only with a date and the words
-    odd = dict(gapshot(dots, None), run_colours=[(0, 0, 0)])
+    odd = dict(gapshot(dots, None), run_colours=[(0, 0, 0)], before_scr=bytes(6144) + bytes(0x08 + 8 * (n % 4) for n in range(768)))    # four colours
     odd['layer'] = {p_: (109, 109, 109) for p_ in odd['layer']}
     odd['after_pic'] = looksbs.draw_layer(looksbs.ula_picture(dots), odd['layer'])
 
@@ -5829,6 +6120,22 @@ def selfcheck():
         '#6D6D6D: owner 2026-01-02, he said to keep it', '#6D6D6D: owner 2026-13-02, "Keep it grey"', '#6D6D6D: owner 2026-01-02, ""', 'all: owner 2026-01-02, "Keep it grey"',
         '#6E6E6E: owner 2026-01-02, "Keep it grey"', '#6B6B6B: owner 2026-01-02, "Keep it grey"')]       # the same colour of the Next, rounded up; another grey
     want(got == [[1, 0, 0], [0, 0, 1], [1, 0, 0]] + [[1, 1, 0]] * 5 + [[0, 0, 1], [1, 0, 0]], 'colours kept: %r' % got)
+    # one muted colour a figure passes by itself where the original is low in colour; a colourful game, a bright colour, two colours in a figure ask
+    few_, many_ = bytes(6144) + bytes([0x28] * 768), bytes(6144) + bytes(0x08 + 8 * (i % 4) for i in range(768))
+
+    def calm_shot(scr_, top_, low_=None):
+        lay_ = {(x_, y_): low_ if low_ and y_ > 107 else top_ for x_ in range(100, 116) for y_ in range(100, 116)}
+        pic_ = looksbs.ula_picture(scr_)
+        return {'frame': 9, 'before_scr': scr_, 'after_scr': scr_, 'layer': lay_, 'comparable': True, 'before_pic': pic_, 'run_colours': sorted(shown_colours(scr_)),
+                'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr_), lay_)}
+
+    def calmed(*shots_):
+        got_ = judge_items(list(shots_), 1.0, a)
+        return [len([t for t in got_[0]['f'] if 'never shows' in t]), int('one muted colour a kind' in got_[1][1])]
+    got = [calmed(calm_shot(few_, (109, 109, 109))), calmed(calm_shot(few_, (255, 182, 109))), calmed(calm_shot(many_, (109, 109, 109))),
+           calmed(calm_shot(few_, (255, 0, 219))), calmed(calm_shot(few_, (205, 0, 0))), calmed(calm_shot(few_, (109, 109, 109), (182, 145, 109))),
+           calmed(calm_shot(few_, (109, 109, 109)), calm_shot(few_, (182, 145, 109)))]
+    want(got == [[0, 1], [0, 1], [1, 0], [1, 0], [1, 0], [1, 0], [0, 1]], 'muted single colours: %r' % got)
     # the game's own black line, corners and all, is no outline; the same rim added by the build is one, also where black hides it
     toon = {(x, y): (0, 0, 0) if x in (100, 119) or y in (100, 119) or (x in (101, 118) and y in (101, 118)) else (205, 205, 0)
             for x in range(100, 120) for y in range(100, 120) if (x in (100, 119)) + (y in (100, 119)) < 2}
@@ -6023,7 +6330,10 @@ def selfcheck():
     want(keyed('dark white', 'bright yellow')[0] == note_ % 'chosen ink 6, bright 1: owner, 2026-01-02, "bright yellow"'
          and [keyed('dark white', w_)[0] == note_ % 'dark white' for w_ in ('', 'dark white', 'red or blue')] == [True] * 3
          and keyed('dark white', 'red or blue')[1] and keyed('none: the view is from the cockpit', 'bright yellow')[0] == note_ % 'none: the view is from the cockpit'
-         and keyed('game ink 1, bright 1: his cells hold it', 'bright yellow')[0] == note_ % 'game ink 1, bright 1: his cells hold it',
+         and keyed('game ink 1, bright 1: his cells hold it', 'bright yellow')[0] == note_ % 'game ink 1, bright 1: his cells hold it'
+         and [keyed('judged white: every room is black', w_)[0] == note_ % l_ for w_, l_ in (
+             ('bright yellow', 'chosen ink 6, bright 1: owner, 2026-01-02, "bright yellow"'), ('dark white', 'chosen ink 7, bright 0: owner, 2026-01-02, "dark white"'),
+             ('bright white', 'judged white: every room is black'), ('', 'judged white: every room is black'))] == [True] * 4,
          'the player colour key: %r' % (keyed('dark white', 'bright yellow'),))
     from nexclash import figoutline as fo_
     rims_ = figlog.FigureLog(split_outline)                     # a black outline that turns white over the run: item c
@@ -6077,7 +6387,7 @@ def selfcheck():
         [{'frame': f, 'layer': {(x, y): c for y, r_ in enumerate(l_) for x, k in enumerate(r_) if k == 'X'}}
          for f, l_, c in ((1, legs[0], red_), (2, legs[1], yel_))]), 'item f: a colour for each pose: %r' % varied[0]['f'])
     alone = judge_items([shot], 1.0, a)[0]
-    want(list(alone.not_judged()) == ['d', 'f', 'h'] and 'h pass, but not judged: no figure of the original' in checklist_text(alone),
+    want(list(alone.not_judged()) == ['d', 'f', 'h'] and 'h pass in part, not judged: no figure of the original' in checklist_text(alone),
          'item h could not look and did not say so: %r' % checklist_text(alone))
     alone.unsure.pop('d')
     alone.unsure.pop('h')
@@ -6085,7 +6395,7 @@ def selfcheck():
     both_.unsure = dict(alone.unsure)
     want(both_.not_judged() == {} and 'f FAIL' in checklist_text(both_), 'a fault listed as not judged')
     told = told_
-    want('f pass, but not judged: ' in checklist_text(alone) and not told['f'] and 'the game sets' in told.unsure['f']
+    want('f pass in part, not judged: ' in checklist_text(alone) and not told['f'] and 'the game sets' in told.unsure['f']
          and 'f not judged' in agent_look_line('2026-12-22', alone, 1, 'pace 1.00')
          and list(alone.not_judged()) == ['f'] and alone.not_judged(('f',)) == {} and steady[0].not_judged() == {}
          and judge_items([dict(shot, figures=walk((red_, yel_)))], 1.0, a, game_colours='by type')[0]['f'],
@@ -6612,8 +6922,8 @@ def selfcheck():
     want([pickup(0x32), pickup(0x38)] == [True, False], 'a pickup on its own attribute square: not said, or said of a clean one')
     # see-through: item h does not apply, and the player's colour is still open
     see_ = judge_items([shot], 1.0, a, see_through=True, notes_text='- See-through: yes: the original XORs it\n')[0]
-    want('h n/a' in checklist_text(see_, True) and 'h' not in see_.not_judged() and see_.player and 'e, f, g)' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00')
-         and 'h not applicable' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00'), 'a see-through game: %r' % checklist_text(see_, True))
+    want('h n/a' in checklist_text(see_, True) and 'h' not in see_.not_judged() and see_.player and 'passed: a, b, c, e, g; in part: f; NOT JUDGED: d; h not' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00')
+         and 'h not applicable' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00'), 'a see-through game: %r, %r' % (checklist_text(see_, True), agent_look_line('2026-01-02', see_, 1, 'pace 1.00')))
     # a hook's write that the ROM swallows, seen over the sprite build's run
     rw_ = [judge_items([dict(shot, rom_writes=w_)], 1.0, a)[0]['a'] for w_ in ({(0x2802, 0x2810): (0x5A, 0)}, {})]
     want(len(rw_[0]) == 1 and 'writes into ROM' in rw_[0][0] and rw_[1] == [], 'a hook\'s write into ROM: %r' % rw_)
@@ -6779,6 +7089,7 @@ def selfcheck():
          and 'never shows over the run' in fl(never)[0],
          'item f over the run: late %r %r, never %r' % (lc[0]['run_colours'], fl(lc), fl(never)[:1]))
     bad.extend(_recorded_check(never, mag, fl))
+    _content_cases(want)
     want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
          'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),

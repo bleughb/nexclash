@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-cache-smaller-than-the-scene-thrashes",
+ "kind": "pitfall",
+ "claim": "A pattern cache with fewer entries than the worst scene has different images thrashes: every lookup misses and the busy scene gets slower. Count the different images of that scene before choosing the size.",
+ "evidence": [
+  {
+   "game": "games/midnight_resistance.md",
+   "text": "A cache of 16 entries: the tank scene cost 340 to 410K T at 28 MHz, measured over two recordings.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "pattern cache",
+  "thrash",
+  "worst scene",
+  "entries",
+  "tank"
+ ],
+ "card": "optimise.pattern-cache",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

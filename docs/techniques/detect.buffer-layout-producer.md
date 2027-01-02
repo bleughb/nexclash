@@ -74,8 +74,8 @@ None; a candidate buffer is game data, not scratch space available to a patch.
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | All objects attributed to one blit | copier mistaken for producer | scan source writers | follow upstream | hook copier as one figure |
-| Scrambled rows | non-linear layout | compare source/destination pairs | derive row mapping | assume Spectrum screen layout |
-| Missing aircraft | figures composed into tiles | trace dynamic tile writes | include map references | screen writers alone |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-display-check-of-tiles-is-not-a-hook-check`, `a-buffer-is-not-laid-out-like-the-screen`, `figures-composed-into-tiles-have-no-screen-writer`.
 
 ## Verification
 Predict destination bytes for sampled source updates and compare with the original copy. A wrong
@@ -87,6 +87,3 @@ required checks for future applications, not results of this documentation chang
 - Local: games/nemesis_the_warlock.md (save-under overlay, 2026-11-02).
 - Local motivation: games/midnight_resistance.md describes a linear buffer and shared address
   helper; games/cyclone.md documents figures composed into dynamic tiles rather than the screen.
-- Inferno stage 1 (2026-11-05): 25 ticks across levels 1-6 reconstruct actor tile writes and
-  36,864 viewport pixels with zero mismatches. Black cells retain stale bitmap bytes.
-  Design-model check only, not hook verification.

@@ -65,9 +65,9 @@ its record.
 |---|---|---|---|---|
 | Extra or corrupt figures where the ISR plots (Fireman room 5) | interrupt inside a non-re-entrant plot; inner plot overwrote globals | inject interrupts inside main-loop plots | this card | save/restore the globals: the ISR plots the SAME object, so the outer plot XORs a stale image |
 | Main code starves, frames overrun | interrupts held off | - | defer instead | hardware IM 2 hold |
-| Deferral gone after game over | the game rewrote the vector | verifier "game wrote a patch site" | patch the setter's operand | - |
 | passes lost (Nether Earth) | DI hook over the interrupt line | interrupts taken | lesson.replay-lost-interrupt-at-hook-exit |-|
-| fewer AY writes (Prince: 688 of 700) | NR 0xC8 read long before EI; the pulse is 32 T at the current clock | pace: AY a second | read it just before EI, after the speed restore (tid_layer2) | reading earlier |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `read-the-interrupt-latch-just-before-ei`, `the-game-may-set-its-interrupt-vector-again`.
 
 ## Verification
 - Every deferral in the recording: handler entered once, at depth 0, return address = the caller.

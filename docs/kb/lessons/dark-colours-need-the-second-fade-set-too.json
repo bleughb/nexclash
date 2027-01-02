@@ -1,0 +1,24 @@
+{
+ "id": "lesson.dark-colours-need-the-second-fade-set-too",
+ "kind": "pitfall",
+ "claim": "In a palette fade colours that are one or two levels above black jump to black when they have only one entry: give them the second set of entries as well. A longer fade does not help.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Seen on the stage strip of that area in an owner demo of 128 stages (2026-12-02).",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "palette fade",
+  "dark colours",
+  "half level",
+  "second set",
+  "stage strip"
+ ],
+ "card": "patch.palette-half-level-fade",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

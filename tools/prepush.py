@@ -14,7 +14,9 @@ makes and this machine cannot is MISSING: its tool is not installed, is not the 
 a pinned release not on this disk. Nothing is downloaded: a `--fetch` command runs without its --fetch, which finds the
 copy that is here, and the rest of its step runs when there is one. A step whose commands
 all ran earlier in the run (the windows job repeats some) is SKIPPED with that
-step's result; one that repeats only some runs just the rest.
+step's result; one that repeats only some runs just the rest. A step that CI leaves out by its own `if:` (the checks of the
+tools, for a pull request of one game's own files) is SKIPPED here too: the condition is read from the workflow and answered by the
+step it names. A release zip has no git: what needs it is SKIPPED, the maintainer's merge does it.
 `python` in a step is this interpreter. On Windows the steps run under cmd, on other systems under bash -e.
 """
 import argparse
@@ -29,6 +31,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'checks.yml')
+GIT_HERE = os.path.exists(os.path.join(ROOT, '.git'))           # False: a release zip
 TAIL = 40                                   # lines of a failed step's output shown
 FAIL_LINE = re.compile(r'\bFAIL|\bERROR\b|Error\b|Traceback|CRASHED')    # picked out of a long failed log
 
@@ -160,6 +163,32 @@ def parse(text):
     return jobs
 
 
+# ---------------------------------------------------------------------------------------- what CI leaves out
+COND = re.compile(r"steps\.([\w-]+)\.outputs\.([\w-]+)\s*(==|!=)\s*'([^']*)'$")
+TO_OUTPUT = re.compile(r'\s*\|\s*tee\s+-a\s+"?\$GITHUB_OUTPUT"?\s*$')
+
+
+def ask_step(cmd):
+    """What a step writes for the conditions of later ones, asked as for a pull request -> its text"""
+    return run_cmd(cmd, GITHUB_EVENT_NAME='pull_request')[1]
+
+
+def left_out(step, job, ask, known):
+    """Why CI would leave this step out of this branch's run, or None: it runs, or has a condition not read here (then it runs). known: {(job,
+    step id): the answer}, one question a run"""
+    m = COND.match(re.sub(r'^\$\{\{\s*(.*?)\s*\}\}$', r'\1', (step.get('if') or '').strip()))
+    src = m and next((s for s in job['steps'] if s.get('id') == m.group(1) and TO_OUTPUT.search((s.get('run') or '').strip())), None)
+    if not src:
+        return None
+    at = (job['id'], m.group(1))
+    if at not in known:
+        known[at] = dict(ln.strip().split('=', 1) for ln in ask(TO_OUTPUT.sub('', src['run'].strip())).splitlines() if re.match(r'\s*[\w-]+=', ln))
+    got = known[at].get(m.group(2), '')
+    if (got == m.group(4)) == (m.group(3) == '=='):
+        return None
+    return 'CI leaves it out for this branch too (%s=%s)' % (m.group(2), got)
+
+
 # ---------------------------------------------------------------------------------------- what runs here
 def parts(cmd):
     """A step's commands: lines and `&&` parts, each stripped."""
@@ -207,7 +236,7 @@ def _here(part):
     return run_cmd(part)[0] == 0
 
 
-def skip_reason(step, jobs, have=_have, version=_version, here=_here):
+def skip_reason(step, jobs, have=_have, version=_version, here=_here, git_here=True):
     """None when the step runs here, else why not (Missing: a check of CI's this machine cannot make)."""
     if 'uses' in step and 'run' not in step:
         return 'an action (uses: %s), CI runner setup' % step['uses']
@@ -217,6 +246,8 @@ def skip_reason(step, jobs, have=_have, version=_version, here=_here):
     for pat, why in SKIP_RULES:
         if re.search(pat, cmd):
             return why
+    if not git_here and any(program(p) == 'git' for p in parts(cmd)):
+        return 'a release zip has no git: the maintainer\'s merge does this'
     for p in parts(cmd):
         prog = program(p)
         if prog and prog not in BUILTIN and not have(prog):
@@ -242,12 +273,13 @@ def ci_order(jobs):
     return sorted(jobs, key=lambda j: (0 if j['id'] == 'merge-guard' else 2 if 'windows' in j['runs-on'] else 1))
 
 
-def plan(jobs, have=_have, version=_version, here=_here):
+def plan(jobs, have=_have, version=_version, here=_here, ask=ask_step, git_here=None):
     """-> [(label, command or None, skip reason or None)] in CI order, a repeated command list marked."""
-    out, seen = [], {}
+    out, seen, known = [], {}, {}
+    git_here = GIT_HERE if git_here is None else git_here
     for j in ci_order(jobs):
         for s in j['steps']:
-            why = skip_reason(s, jobs, have, version, here)
+            why = left_out(s, j, ask, known) or skip_reason(s, jobs, have, version, here, git_here)
             cmd = s.get('run') if why is None else None
             if cmd is not None and any(FETCH.search(p) for p in parts(cmd)):
                 cmd = ' && '.join(FETCH.sub('', p) for p in parts(cmd))
@@ -272,7 +304,7 @@ import nextrom      # noqa: E402
 def env():
     """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
-    b = subprocess.run(['git', 'branch', '--show-current'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    b = subprocess.run(['git', 'branch', '--show-current'], cwd=ROOT, capture_output=True, text=True).stdout.strip() if GIT_HERE else ''
     if b:
         e.setdefault('GITHUB_HEAD_REF', b)                  # as CI sets it: a check that trips over it fails here first
     here = os.path.dirname(sys.executable)
@@ -293,13 +325,14 @@ def rom_line():
     return nextrom.settle(os.environ, (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(ROOT, '..', 'specnext', 'reference')))[1]
 
 
-def run_cmd(cmd):
-    """-> (exit status, output)"""
+def run_cmd(cmd, **more):
+    """-> (exit status, output); more: variables for this command only"""
+    e = dict(env(), **more)
     if os.name == 'nt':
-        r = subprocess.run(' && '.join(parts(cmd)), shell=True, cwd=ROOT, env=env(), capture_output=True,
+        r = subprocess.run(' && '.join(parts(cmd)), shell=True, cwd=ROOT, env=e, capture_output=True,
                            text=True, encoding='utf-8', errors='replace')
     else:
-        r = subprocess.run(['bash', '-e', '-c', cmd], cwd=ROOT, env=env(), capture_output=True, text=True,
+        r = subprocess.run(['bash', '-e', '-c', cmd], cwd=ROOT, env=e, capture_output=True, text=True,
                            encoding='utf-8', errors='replace')
     return r.returncode, (r.stdout + r.stderr).rstrip()
 
@@ -384,6 +417,8 @@ def message_problems(log):
 
 def check_messages(say=_say):
     """The commits this branch adds to origin/main -> the failed labels."""
+    if not GIT_HERE:
+        return []
     r = subprocess.run(['git', 'log', '--format=%x00%h%n%B', 'origin/main..HEAD'], cwd=ROOT, capture_output=True,
                        text=True, encoding='utf-8', errors='replace')
     if r.returncode:
@@ -399,7 +434,7 @@ def check_messages(say=_say):
 def verdict(steps, failed, skipped, missing, secs):
     """-> (exit status, last lines): PASS only when every check CI makes ran here and passed."""
     word = 'FAIL' if failed else 'INCOMPLETE' if missing else 'PASS'
-    out = ['prepush: %s, %d step(s) run, %d failed, %d MISSING, %d SKIPPED (CI set-up, or run above), %.0fs' % (
+    out = ['prepush: %s, %d step(s) run, %d failed, %d MISSING, %d SKIPPED (CI set-up, left out by CI too, or run above), %.0fs' % (
         word, sum(1 for s in steps if s[1]), len(failed), len(missing), skipped, secs)]
     if failed:
         out.append('prepush: do not push; fix: ' + '; '.join(failed))
@@ -500,10 +535,26 @@ def selfcheck():
         st = plan(jobs, have, right, no)
         code, lines = verdict(st, *execute(st, fake, say=lambda ln: None))
         want(code == 1 and ' FAIL,' in lines[0] and any('NOT CHECKED' in x for x in lines), 'a FAIL with a missing tool: %s %s' % (code, lines))
+        # a step CI leaves out by its condition is left out here, by the answer of the step it names; a condition not read here runs
+        more = ('      - name: Whose\n        id: scope\n        run: python whose.py | tee -a "$GITHUB_OUTPUT"\n'
+                '      - name: Long\n        if: steps.scope.outputs.one != \'yes\'\n        run: python long.py\n'
+                '      - name: Only then\n        if: steps.scope.outputs.one == \'yes\'\n        run: python then.py\n'
+                '      - name: Odd\n        if: always() && !cancelled()\n        run: python odd.py\n')
+        for says, ran in (('one=yes', {'Only then', 'Odd'}), ('one=no', {'Long', 'Odd'}), ('a crash', {'Long', 'Odd'})):
+            asked = []
+            st = {n.split(' / ', 1)[1]: (c, w) for n, c, w in plan(parse(PLANTED + more), have, here=no, ask=lambda c: (asked.append(c), says)[1])}
+            want({n for n in ('Long', 'Only then', 'Odd') if st[n][0]} == ran and asked == ['python whose.py'], 'if: with %r runs %s, asked %s' % (says, st, asked))
+            want(says != 'one=yes' or 'for this branch too (one=yes)' in st['Long'][1], 'the reason of a step CI leaves out: %r' % (st['Long'][1],))
+        # a release zip: what needs git is skipped with its reason, the same commands elsewhere run
+        st = {n: (c, w) for n, c, w in plan(jobs, have, here=no, git_here=False)}
+        want('no git' in (st['guard / The guard'][1] or '') and st['docs / Again'][0] == 'python -m guard', 'a release zip: %s' % st)
     # the real workflow: the guard, the dependency rule and doccheck are found and run here, in CI order
     text = open(WORKFLOW, encoding='utf-8').read()
-    allhere = (lambda p: p, lambda p: (install_hint(parse(text), p) or '==').split('==')[1], lambda p: True)
+    allhere = (lambda p: p, lambda p: (install_hint(parse(text), p) or '==').split('==')[1], lambda p: True, lambda c: 'one_game=no', True)
     real = plan(parse(text), *allhere)
+    conds = [label(j, s) for j in parse(text) for s in j['steps'] if s.get('if')]
+    gone = [n for n, c, w in plan(parse(text), *allhere[:3], ask=lambda c: 'one_game=yes', git_here=True) if w and w.startswith('CI leaves it out')]
+    want(conds and sorted(conds) == sorted(gone), 'checks.yml: steps with an if: %s, skipped for one game: %s (a condition prepush does not read?)' % (conds, gone))
     runs = '\n'.join(c for n, c, w in real if c)
     for need in ('loopcheck merge-guard', 'selftest.py --rules', 'tools/doccheck.py', 'tools/poolcheck.py',
                  'tools/rulecheck.py', 'tools/ownfiles.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):

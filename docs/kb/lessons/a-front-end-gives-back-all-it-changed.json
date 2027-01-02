@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-front-end-gives-back-all-it-changed",
+ "kind": "pitfall",
+ "claim": "A front end that runs before the game puts back the stub's bytes and every Next register it set (MMU, speed, layers, NR 0x8E), or the game crashes or starts wrong: compare the whole machine at the game's first instruction.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Checked as a byte compare of every game bank with the build without the front end, at the jump into the game.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "front end",
+  "stub bytes",
+  "registers",
+  "first instruction",
+  "restore"
+ ],
+ "card": "patch.optional-front-end-in-free-banks",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

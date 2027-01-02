@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-moved-draw-address-may-stay-in-a-register",
+ "kind": "method",
+ "claim": "When a drawn address is moved, a register may differ after the draw (H', IY): run the original on from there twice, once with the changed values, in lockstep. They are dead if all registers and memory agree again.",
+ "evidence": [
+  {
+   "game": "games/jack_the_nipper_2.md",
+   "text": "The same PC at each step is asked for. Checking one register alone is not enough: EXX and EX DE,HL move the value (engine: dead_after / dead_regs).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "dead register",
+  "moved address",
+  "lockstep",
+  "EXX",
+  "scratch"
+ ],
+ "card": "patch.scratch-redirect",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
