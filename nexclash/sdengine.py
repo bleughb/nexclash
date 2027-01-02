@@ -139,6 +139,24 @@ def _fit(patch, p7ffd, whole):
     patch.extra_banks = {**banks, **sd.ours}
 
 
+def _sites(patch, port7ffd):
+    """The engine's sites in every form engines keep them: (address, new), (address, old or None, new, ...), (bank, address, old, new),
+    (address, 'jp' or 'call', target); one in a bank out of sight stands nowhere. -> [(address, old or None, new)]"""
+    out, where = [], {5: 0x4000, 2: 0x8000, port7ffd & 7: 0xC000}
+    for s in getattr(patch, 'sites', None) or ():
+        a, rest = s[0], list(s[1:])
+        if rest and isinstance(rest[0], int):
+            bank, a = a, rest.pop(0)
+            if where.get(bank) != a & 0xC000:
+                continue
+        if rest and rest[0] in ('jp', 'call'):
+            rest = [(b'\xC3' if rest[0] == 'jp' else b'\xCD') + zt.w16(rest[1])]
+        if not rest or not all(isinstance(b, (bytes, bytearray)) for b in (rest[:1] if len(rest) == 1 else rest[1:2])):
+            raise ValueError('SD save: a site of the engine\'s in a form not known here: %r' % (s,))
+        out.append((a, None, rest[0]) if len(rest) == 1 else (a, rest[0], rest[1]))
+    return out
+
+
 @functools.lru_cache(None)
 def _with_sd(cls):
     """The engine's Patch class with the module's banks and entries put in after its own apply(). A class, not a function on the object: a copy
@@ -156,7 +174,7 @@ def _with_sd(cls):
         if snap.is128 and self.sd.rom:
             self.altrom0 = (0x2000, 0x2000)
         if self.sd.copies:
-            sites = [(a, a + len(new)) for a, _old, new, *_ in getattr(self, 'sites', None) or ()]
+            sites = [(a, a + len(new)) for a, _old, new in _sites(self, p7ffd)]
             unsure = dict(sdsave.copies_unsure(sdsave._ram(snap)))     # noqa: SLF001
             for at, kind in sdsave.patch_copies(snap):
                 if any(a < at + 8 and at < b for a, b in sites):      # not-address: the longest jump over a copy, about
@@ -328,7 +346,7 @@ def _ours_in(m, patch, snap):
     for _flag, places in m.blocks:
         n, at = data[i] | data[i + 1] << 8, {p: k for k, p in enumerate(places)}
         body, i = data[i + 3:i + 1 + n], i + 2 + n
-        for a, old, new in (s for s in getattr(patch, 'sites', None) or () if len(s) == 3):
+        for a, old, new in _sites(patch, getattr(snap, 'port7ffd', 0) if snap.is128 else 0):
             ks = [(at.get((m.game[0][(a + j) >> 13], (a + j) & 0x1FFF)), v) for j, v in enumerate(new)]
             if bytes(game[a:a + len(new)] if old is None else old) != bytes(new) and all(k is not None and body[k] == v for k, v in ks):
                 out.append(('the block holds the build\'s code at 0x%04X: put the game\'s bytes back for the save (docs/SDSAVE.md)' % a,))
@@ -424,9 +442,17 @@ class _Engine:
             self.altrom, self.altrom_low, self.extra_banks = (0x2000, 0x4000), (25, b'\xF3' + rom[1:0x1000] + b'\x77' + rom[0x1001:0x2000]), {}
         if kind == 'ram':
             self.ram_slot1_after_alt = True
-        if kind in ('site', 'site, old bytes not given'):                                       # a hook in the middle of what the game saves
+        if kind == 'site out of the way':                          # (address, new), as some engines keep them: between two routines of the game
+            self.sites = [(0x8280, b'\xC9')]                         # not-address: nothing stands there
+        if kind == 'site on a copy':
+            self.sites = [(0x8362, b'\xC9')]                         # not-address: in the made-up copy of LD-BYTES
+        if kind in ('site', 'site, old bytes not given', 'site of two', 'site with its bank'):                                       # a hook in the middle of what the game saves
             at = 0x1010                                              # not-address: DATA + 16 in bank 2
-            self.sites = [(DATA + 16, bytes(snap.banks[2][at:at + 3]) if kind == 'site' else None, b'\xC3\x00\x3C')]
+            self.sites = [(DATA + 16, bytes(snap.banks[2][at:at + 3]) if kind in ('site', 'site with its bank') else None, b'\xC3\x00\x3C')]
+            if kind == 'site of two':
+                self.sites = [(DATA + 16, b'\xC3\x00\x3C')]
+            if kind == 'site with its bank':
+                self.sites = [(2, *self.sites[0]), (7, *self.sites[0])]                     # bank 7 is out of sight
             snap.banks[2] = bytes(snap.banks[2][:at]) + b'\xC3\x00\x3C' + bytes(snap.banks[2][at + 3:])
 
     def apply(self, snap):
@@ -468,7 +494,7 @@ def selfcheck():
             return nex, path, p
         for kind, p7ffd, k in (('high', None, {}), ('own', None, {}), ('own', 0x13, {}), ('none', None, {}), ('none', 0x11, {}), ('ram', None, {}),
                                ('high', None, dict(page=66, low_page=68)), ('own', 0x10, dict(page=88, tape=False)), ('high', None, dict(copies=True)),
-                               ('high', None, dict(copies='no verify'))):
+                               ('high', None, dict(copies='no verify')), ('site out of the way', None, dict(copies=True))):
             nex, path, p = made(kind, p7ffd, **k)
             why, files, blocks = proof(nex, path, p, SAVE, LOAD, sp=0xBE00)
             ck(not why, kind, p7ffd, k, why[:3])
@@ -513,7 +539,7 @@ def selfcheck():
             p.stub_extra = p.stub_extra.replace(b'\xED\xB0', b'\0\0')
         nex, path, p = made('high', spoil=no_copy)
         ck(any('start-up copy' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: no start-up copy')
-        for kind in ('site', 'site, old bytes not given'):
+        for kind in ('site', 'site, old bytes not given', 'site of two', 'site with its bank'):
             nex, path, p = made(kind)
             ck(any('build\'s code at 0x9010' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: a hook in a saved block', kind)
         nex, path, p = made('high', asks=True)
@@ -521,6 +547,9 @@ def selfcheck():
         ck(not why, 'a load behind a typed key:', why[:3])
         ck(proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0], 'planted and not caught: a load whose key nobody types')
         refused('a copy of LD-BYTES nobody can read', 'the LD-BYTES copy at 0x8360', lambda: made('high', copies='unknown'))
+        refused('a copy under a site of two', 'lies under a site', lambda: made('site on a copy', copies=True))
+        ck(_sites(types.SimpleNamespace(sites=[(DATA, 'jp', LOAD)]), 0) == [(DATA, None, b'\xC3' + zt.w16(LOAD))], 'a site as a jump\'s target')
+        refused('a site of another form', 'form not known', lambda: _sites(types.SimpleNamespace(sites=[(DATA, 'x', 'y')]), 0))
         nex, path, p = made('high', twice=True)
         why = proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]
         ck(any('newest' in str(x) for x in why) and any('after the load' in str(x) for x in why), 'planted and not caught: two blocks alike', why[:2])
