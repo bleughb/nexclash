@@ -1032,6 +1032,8 @@ never gets here. Nothing shared knows a game or an address.
 - **Proof, for the engine's unit tests**: `sdengine.proof(nex, z80, patch, save, load)`: the game's own two routines in the finished build, IM 1
   and 2, every card call against the hardware layout; each saved byte changed, loaded, the whole memory as before; a load of nothing. It
   fails when a saved block holds the build's own code: such a game needs the engine to put its bytes back for the save (as Tir Na Nog's tape hook).
+  `poke={address: value}` types the key a routine asks for: before the save, and again before the load of nothing, which runs on a fresh machine
+  (a load that stops at its question never reaches the tape and looks like a fault). A site without its old bytes is held against the start state's.
 - **The check**: `selftest.py --game` fails an engine whose start state holds a save routine (a ROM call, a copy, a saver's shape) and that neither
   installs this nor has `- SD save: not added: <why>` in its notes. Engines from before: docs/audit_open.json "sd", shrink-only;
   a new version of one (`tools/marks.py version`, CI) is refused until it does either.
