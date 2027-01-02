@@ -785,6 +785,24 @@
     }
    ]
   },
+  "SPRITE-ON-HIDDEN-INK": {
+   "means": "a sprite shows figure dots the original hides in cells whose ink is their paper",
+   "also": [
+    "PROOF-BUFFER-NOT-SCREEN",
+    "PROOF-INK-IS-PAPER"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_paper.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "counts 1427 figure dots on ink = paper cells in the first 12000 frames of Hostages, where the design answers them",
+     "good": 5,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
+  },
   "SPRITES-ONLY-IN-THE-MAIN-LOOP": {
    "means": "the sprites are refreshed in the main loop only and stand still in the game's other loops",
    "task": {

@@ -20,10 +20,11 @@ import sys
 import tempfile
 import time
 import traceback
+import types
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_fields, designstep_holds, designstep_plants, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
+from . import designfile, designsim as sim, designstep_fields, designstep_holds, designstep_paper, designstep_plants, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
 
 QUICK = ('fields', 'names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -39,7 +40,7 @@ PLAYED = 25                                              # frames between the sc
 def own_files():
     """Steps in files of their own: nexclash/designstep_NAME.py -> [NAME]"""
     return sorted(os.path.basename(f)[11:-3] for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'designstep_*.py'))
-                  if not f.endswith(('_plants.py', '_holds.py')))   # parts of proof, free
+                  if not f.endswith(('_plants.py', '_holds.py', '_paper.py')))   # parts of proof, free
 
 
 def told(text):
@@ -416,6 +417,13 @@ def design_of(at):
             'drawers': [{'name': 'drawer', 'entry': draw, 'key': ['c'], 'r': FETCHES, 'must': [[0]]}]}
 
 
+def _told(data):
+    """A stand-in for a Run of a design in data form, that keeps what is said"""
+    d = types.SimpleNamespace(conf=types.SimpleNamespace(data=data), got=[], detail=lambda *a: None)
+    d.say = lambda ok, step, text: d.got.append((ok, step, text))
+    return d
+
+
 def selfcheck():
     """-> failures. Every step on the made-up program: right as it is, its planted fault caught, and a wrong design found out."""
     bad = designsteps.written_first_check()
@@ -443,6 +451,7 @@ def selfcheck():
             want('%s, right design' % s, ask(s), 'OK')
         bad += designstep_plants.selfcheck(folder, quiet['design'], rec, check)
         bad += designstep_holds.selfcheck(folder, quiet['design'], _play, check)
+        bad += designstep_paper.selfcheck(designstep_paper.run, _told)
         for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour', 'hooks'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
