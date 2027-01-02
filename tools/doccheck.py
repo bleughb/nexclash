@@ -16,13 +16,13 @@ FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - technique cards, predicates.json, records' recipes and the generated index (tools/techindex.py);
 - the learning loop (tools/learncheck.py, docs/LEARNING.md): lesson dispositions, technique use,
   kept probes, schema-4 cards;
-- a NEW game's record (not on origin/main / in the release MANIFEST) whose own files - engine modules, data, the
-  record's recipe fields - changed after its `checked` stamp: the rebuild check is due again (stale_stamps);
+- a record whose stamp this branch left behind: a new game's that no longer fits the tree, a released game's that the branch itself made
+  stale or whose outputs it changes (stale_stamps, with the command that renews it);
 - a file over its size budget (BUDGET below). Why budgets: every session reads these files, and
   without a limit they only grow (LEARNINGS tripled in two weeks). Over budget -> consolidate
   (docs/MAINTAIN.md "Lesson consolidation"), do not raise the number.
-WARN only: a new record with no `verified` stamp yet, an existing record this branch touched whose stamp is stale
-(the maintainers' --affected run decides those), paths that do not exist (other projects' files and planned files are named on purpose)
+WARN only: a new record with no `verified` stamp yet, a record this branch touched whose stamp was stale on main already
+(tools/release_check.py rebuilds every game), paths that do not exist (other projects' files and planned files are named on purpose)
 and anything in games/*.md (game notes are history; a stale command there misleads one game only).
 """
 import ast
@@ -33,6 +33,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,7 +41,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # bytes, hand-written ones (lf_size); set 2026-10-26 a little above that day's size: hold the line, lower them as files are condensed
 # 2026-12-02: CLAUDE.md +200 and PLAYBOOK +750 for the build test's instructions (done = the verified stamp, quick runs as
 # the working loop, stale stamps, the survey's suitability warning), after condensing what could go
-BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
+BUDGET = {'docs/NOTES_LINES.md': 12500, 'docs/LOOK.md': 24500, 'docs/PACE.md': 16000, 'docs/DIVERGENCE.md': 10500, 'docs/MARKS.md': 6500,
+          'docs/BULK.md': 6900, 'AGENTS.md': 4700,
+          'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
           'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'docs/BATCH_REVIEW.md': 2500, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
@@ -311,6 +314,12 @@ def newness(base=None, manifest=None):
     return (lambda rel: rel not in there), base
 
 
+def is_new_known():
+    """newness()'s is_new, or "nothing is new" where there is nothing to compare with (no release manifest, no merge base): the
+    rules that spare older work then only warn, and main() says so once."""
+    return newness()[0] or (lambda rel: False)
+
+
 def board_tested(recs, rule, is_new=None):
     """May these records (one game's) lack a rule of 2026-12-22? Only when a board pass tested the current build of every one
     (marks.tested_now) and its stamp does not claim the rule. A game already on main (is_new: newness()) stays accepted when a
@@ -323,7 +332,7 @@ def board_tested(recs, rule, is_new=None):
     for r in recs:
         ok, why = marks.tested_now(r)
         if not ok and marks.tested_now(r, failed_ok=True)[0]:
-            new = is_new or newness()[0]
+            new = is_new or is_new_known()
             if new and not new('docs/records/%s.json' % r['name']):
                 ok, why = marks.tested_now(r, failed_ok=True)
         if not ok:
@@ -570,53 +579,129 @@ GENERATED = re.compile(rb'<!-- generated from docs/records .*?<!-- end generated
 
 
 def stale_stamps(records=None, base=None, manifest=None):
-    """Stamps this session left behind the files they prove -> (fail lines, warn lines).
+    """Stamps this branch left behind the files they prove -> (fail lines, warn lines).
     A record's `checked` stamp holds the hashes of every file its build reads and a digest of its recipe fields
     (nexclash/records.py). Editing any of them afterwards - the record itself included - leaves the build unproven
     until the rebuild check runs again: `python selftest.py --game NAME --stamp` (seconds; the same MD5s keep the
     verified stamp, other MD5s fail). Only a changed recording, verify recipe or expected output (records.py
-    VERIFY_FIELDS) needs the full replay again. Until 2026-12 only `selftest.py --plan` said so, and two blind
+    VERIFY_FIELDS) needs the replay again. Until 2026-12 only `selftest.py --plan` said so, and two blind
     add-a-game runs delivered that way. Installed package versions are not compared (the tree, not the machine).
-    NEW records (not at the merge base with origin/main, or not in
-    the release MANIFEST.json) FAIL; existing records the branch touched only WARN: many are due on main already and
-    the maintainers' --affected run decides them. A record marked "blocked" (its reference files are missing, so it cannot
-    be rebuilt to restamp) only WARNs, new or not. No base to compare with (no git, no manifest) -> nothing."""
+    Judged: NEW records (not at the merge base with origin/main, or not in the release MANIFEST.json) and the released ones whose record or
+    own files this branch changes (stamp_lines says which fail). The others say nothing: a toolkit change leaves hundreds of stamps behind,
+    and never makes a blanket rebuild due; tools/release_check.py rebuilds every game. No base (no git, no manifest) -> nothing."""
+    import hashlib
     from nexclash import records as R
     recs = records if records is not None else R.all_records()
-    touched = set()
     is_new, base = newness(base, manifest)
     if is_new is None:
         return [], []
-    if base:
-        d = subprocess.run(['git', 'diff', '--name-only', '-z', base, '--', 'docs/records'], cwd=ROOT, capture_output=True, text=True)
-        touched = set(filter(None, d.stdout.split('\0')))
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=ROOT, capture_output=True).stdout
+    diff = set(filter(None, git('diff', '--name-only', '--no-renames', '-z', base).decode('utf-8', 'replace').split('\0'))) if base else set()
+    there = lambda p: hashlib.sha256(git('show', '%s:%s' % (base, p))).hexdigest()[:16]      # noqa: E731 - as records.hashes
     fail, warn = [], []
     for r in recs:
         rel = 'docs/records/%s.json' % r['name']
         new = is_new(rel)
-        if not new and rel not in touched:
+        if not new and rel not in diff and not R.own(r) & diff:
             continue
-        if not r.get('verify') or r.get('excluded'):
-            continue
-        again = '`python selftest.py --game %s --verify --stamp`' % r['name']
-        if not r.get('verified'):
-            if new:
-                warn.append('%s: no verified stamp yet - the game is not done until %s prints "stamped: %s (verified)"'
-                            % (rel, again, r['name']))
-            continue
-        now = R.state(r)
-        ch = [x for x in R.changed((r.get('checked') or {}).get('deps'), now, build=True)
-              if x not in R.VERSIONS and x != 'proof']
-        if R.proof_changed(r, now):
-            msg = '%s: its recordings, verify recipe or expected outputs changed after its verified stamp (%s) - the ' \
-                  'stamp proves another build; run %s again' % (rel, r['verified'].get('date'), again)
-            (fail if new and not r.get('blocked') else warn).append(msg)
-        elif ch:
-            what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in ch[:6])
-            msg = '%s: changed after its checked stamp (%s): %s - run the rebuild check `python selftest.py --game %s ' \
-                  '--stamp` (seconds; it fails if the outputs changed)' % (rel, (r.get('checked') or {}).get('date'), what, r['name'])
-            (fail if new and not r.get('blocked') else warn).append(msg)
+        was = None if new or not base else json.loads(git('show', '%s:%s' % (base, rel)) or b'{}')
+        f, w = stamp_lines(r, was, R.state(r), diff, there)
+        fail += f
+        warn += w
     return fail, warn
+
+
+def stamp_lines(r, was, now, diff=(), there=None):
+    """One record's stamps -> (fail lines, warn lines). was: the record at the merge base (None: a new game); now: records.state(r); diff: the files
+    this branch changes; there(path): the file's hash at the merge base.
+    A new game's stamps fit. A released game's: what this branch itself made stale through the game's own files or recipe fails (the stamp fitted at
+    the base, or the branch wrote it), and a change of its outputs needs a `checked` stamp of this very tree. What was stale on main, and a toolkit
+    change that only notes something in the record (one of 2026-12-25 did so in 65), stays a flag. A record marked "blocked" (its reference files
+    are missing, so it cannot be rebuilt) or "excluded" (never rebuilt unasked) only warns."""
+    from nexclash import records as R
+    name, new = r['name'], was is None
+    rel, held = 'docs/records/%s.json' % name, r.get('blocked') or r.get('excluded')
+    renew, again = ('`python selftest.py --game %s %s`' % (name, x) for x in ('--stamp', '--verify --stamp'))
+    fail, warn = [], []
+    before = {'recipe': R.recipe_digest(was), 'proof': R.proof_digest(was)} if was else {}
+    stamped = lambda x: (x.get('checked') or {}).get('deps') or {}      # noqa: E731
+    made = lambda x: R._digest(dict(x, rework=[y.get('outputs') for y in x.get('rework') or []]), ('outputs', 'repro', 'rework'))      # noqa: E731
+
+    def by_branch(x):
+        """This branch changed x, and the stamp fitted it before, or is the branch's own"""
+        at_base = before.get(x) if x == 'recipe' else there(x) if x in diff else now.get(x)
+        old = stamped(was).get(x)
+        return now.get(x) != at_base and (old in (None, at_base) or stamped(r).get(x) != old)
+    if r.get('verify') and not r.get('verified') and new and not held:
+        warn.append('%s: no verified stamp yet - the game is not done until %s prints "stamped: %s (verified)"' % (rel, again, name))
+    if r.get('verified') and R.proof_changed(r, now):
+        mine = new or now['proof'] != before['proof'] and (r['verified'] != was.get('verified') or not R.proof_changed(was, before))
+        (fail if mine and not held else warn).append(
+            '%s: its recordings, verify recipe or expected outputs changed after its verified stamp (%s)%s - the stamp proves another build; run %s again' % (
+                rel, r['verified'].get('date'), '' if mine else ', on main already', again))
+        if mine:
+            return fail, warn                   # that run stamps the rebuild too
+    outputs = not new and made(r) != made(was)
+    behind = [x for x in R.changed(stamped(r), now, build=True) if x not in R.VERSIONS and x != 'proof'] if r.get('checked') else []
+    mine = [x for x in behind if new or x in R.own(r) and by_branch(x)]
+    if outputs and not r.get('checked'):
+        (warn if held else fail).append('%s: this branch changes its outputs and no stamp proves them: run the rebuild check %s (no replay)' % (rel, renew))
+    elif behind:
+        what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in (mine or behind)[:6])
+        moved = not [x for x in behind if x == 'recipe' or x in diff] and bool(diff)       # nothing of this branch: main moved under it
+        (fail if (mine or outputs) and not held else warn).append(
+            '%s: %s changed under its checked stamp (%s), not the game: %s renews it (the rebuild only, no replay)' % (
+                rel, what, (r.get('checked') or {}).get('date'), renew) if moved else
+            '%s: changed after its checked stamp (%s): %s - run the rebuild check %s (no replay; it fails if the outputs changed)' % (
+                rel, (r.get('checked') or {}).get('date'), what, renew))
+    return fail, warn
+
+
+def stale_selfcheck():
+    """stamp_lines on made-up records: who made a stamp stale decides. -> problems"""
+    import copy
+    from nexclash import records as R
+    hooks, shared = 'docs/sites/zz.json', 'docs/zz_shared.json'
+    old = {'name': 'zz', 'modules': [], 'data': [hooks], 'inputs': {'snapshot': {'md5': 'a'}}, 'verify': {'args': ['-x']}, 'outputs': {'sprites': {'md5': '1'}}}
+    base = {hooks: 'h1', shared: 's1'}
+
+    def state(r, files):
+        return dict(files, recipe=R.recipe_digest(r), proof=R.proof_digest(r), rom=R.SINCLAIR)
+
+    def stamp(r, files, kinds=('checked', 'verified')):
+        return dict(r, **{k: {'deps': state(r, files), 'date': 'd'} for k in kinds})
+    was, bad = stamp(old, base), []
+    out = lambda r: dict(r, outputs={'sprites': {'md5': '2'}})      # noqa: E731
+    args = lambda r: dict(r, verify={'args': ['-x', '--allow-60hz']})      # noqa: E731
+    behind = stamp(old, dict(base, **{shared: 's0'}))                  # stale on main through the toolkit already
+    lost = dict(out(was), verified=was['verified'])                    # other outputs on main already, the replay never made again
+    lost['checked'] = {'deps': state(lost, base), 'date': 'd'}
+    for what, b, r, files, diff, want in (
+            ('nothing of it changed', was, was, base, (), ''),
+            ('another verify argument', was, args(was), base, ('docs/records/zz.json',), 'F verify'),
+            ('the same on a game stale on main through the toolkit', behind, args(behind), base, ('docs/records/zz.json',), 'F verify'),
+            ('other outputs, nothing stamped', was, out(was), base, ('docs/records/zz.json',), 'F verify'),
+            ('other outputs of a game without a verified stamp', stamp(old, base, ['checked']), out(stamp(old, base, ['checked'])), base, ('docs/records/zz.json',), 'F stamp'),
+            ('other outputs of a game without any stamp', old, out(old), base, ('docs/records/zz.json',), 'F stamp'),
+            ('other outputs, both stamped', was, stamp(out(old), base), base, ('docs/records/zz.json',), ''),
+            ('other outputs, both stamped, then the toolkit moved', was, stamp(out(old), base), dict(base, **{shared: 's2'}), ('docs/records/zz.json',), 'F stamp moved'),
+            ('its hooks changed, no stamp renewed', was, was, dict(base, **{hooks: 'h2'}), (hooks,), 'F stamp'),
+            ('the toolkit changed, and its speed noted in the record', was, dict(was, speed={'pace': 1}), dict(base, **{shared: 's2'}), (shared, 'docs/records/zz.json'), 'W stamp'),
+            ('the same, and its outputs changed', was, dict(out(was), verified=stamp(out(old), base)['verified']), dict(base, **{shared: 's2'}), (shared, 'docs/records/zz.json'), 'F stamp'),
+            ('its hooks changed after the branch\'s own stamp', behind, dict(was, checked={'deps': state(old, dict(base, **{hooks: 'h3'})), 'date': 'd'}),
+             dict(base, **{hooks: 'h2'}), (hooks, 'docs/records/zz.json'), 'F stamp'),
+            ('its mark changed, stale on main through the toolkit', behind, dict(behind, mark='x'), base, ('docs/records/zz.json',), 'W stamp moved'),
+            ('its mark changed, the replay owed on main already', lost, dict(lost, mark='x'), base, ('docs/records/zz.json',), 'W verify'),
+            ('blocked, another verify argument', was, dict(args(was), blocked={'reason': 'x'}), base, ('docs/records/zz.json',), 'W verify'),
+            ('a new game, the toolkit moved under it', None, was, dict(base, **{shared: 's2'}), ('docs/records/zz.json',), 'F stamp moved'),
+            ('a new game, stamped', None, was, base, ('docs/records/zz.json',), '')):
+        f, w = stamp_lines(copy.deepcopy(r), copy.deepcopy(b), state(r, files), set(diff), lambda p: base.get(p))
+        got = ' + '.join('%s %s%s' % (k, 'verify' if '--verify --stamp' in x else 'stamp', ' moved' if 'not the game' in x else '') for k, xs in (('F', f), ('W', w)) for x in xs)
+        if got != want:
+            bad.append('tools/doccheck.py stamp_lines, %s: %r, want %r' % (what, got, want))
+    return bad
 
 
 # Notes written before the owner's colour rule of 2026-12-22 whose `- Default 4:` still reads the colour from the screen at
@@ -671,7 +756,7 @@ def own_contract(engines=None, records=None, is_new=None, source=None, begun=Non
     sys.path.insert(0, ROOT)
     from nexclash import lookcheck, records as R
     records = R.all_records() if records is None else records
-    is_new = is_new or newness()[0]
+    is_new = is_new or is_new_known()
 
     def read(mod):
         with open(os.path.join(ROOT, 'nexclash', mod + '.py'), encoding='utf-8', errors='replace') as f:
@@ -713,7 +798,7 @@ def asm_contract(engines=None, records=None, is_new=None, source=None, strict=Fa
     sys.path.insert(0, ROOT)
     from nexclash import hooklib, records as R
     records = R.all_records() if records is None else records
-    is_new = is_new or newness()[0]
+    is_new = is_new or is_new_known()
 
     def read(mod, recs):
         paths = {p for r in recs for k in ('data', 'shared_data') for p in r.get(k, []) if p.endswith(('.asm', '.inc'))}
@@ -758,7 +843,7 @@ def alpha_contract(records=None, is_new=None, stale=None, form=None):
     import marks
     alpha, fail, warn = _alpha(), [], []
     recs = [r for r in (R.all_records() if records is None else records) if alpha.shown(r)]
-    is_new = (is_new or newness()[0]) if recs else None
+    is_new = (is_new or is_new_known()) if recs else None
     for r in recs:
         fail.extend('mark: ' + x for x in (form or marks.problems)(r))
         why = (stale or marks.alpha_stale)(r)
@@ -849,16 +934,176 @@ def for_game_selfcheck():
     return [] if ok else ['tools/doccheck.py for_game: %r %r' % (own, line)]
 
 
+def doc_files(root):
+    """Every file the documents are taken from: git's tracked and new ones; without git (a release zip) those MANIFEST.json
+    names and every other one found by a walk, run folders (their own .gitignore of "*") left out."""
+    if os.path.exists(os.path.join(root, '.git')):      # untracked new notes too, NUL-delimited (Codex T6)
+        out = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=root, capture_output=True,
+                             text=True, encoding='utf-8').stdout.split('\0')
+        if any(out):
+            return sorted(f for f in out if f)
+    found = set()
+    man = os.path.join(root, 'MANIFEST.json')
+    if os.path.exists(man):
+        with open(man, encoding='utf-8') as f:
+            found.update(json.load(f).get('files', {}))
+    for at, dirs, names in os.walk(root):
+        ignore = os.path.join(at, '.gitignore')
+        if at != root and '.gitignore' in names and open(ignore, encoding='utf-8', errors='replace').read().split()[:1] == ['*']:
+            dirs[:] = []
+            continue
+        dirs[:] = [d for d in dirs if d not in ('.git', '__pycache__', 'dist', 'node_modules')]
+        found.update(os.path.relpath(os.path.join(at, n), root).replace(os.sep, '/') for n in names)
+    return sorted(found)
+
+
+PATH_RE = re.compile(r'(?<![\w/.])((?:nexclash|docs|asm|games|tools|\.claude|\.github)/[\w./-]+\.(?:py|md|asm|json|yml|txt|bat)(?:\.gz)?)')
+PLACEHOLDER_RE = re.compile(r'\.\.\.|(?<![A-Z])(?:GAME|NAME|SLUG)(?![A-Z])')     # games/GAME.md, asm/..._hooks.asm
+
+
+def named_paths(line):
+    """The repository files a line of a document names."""
+    out = []
+    for m in PATH_RE.finditer(line):
+        p = m.group(1).rstrip('.')
+        if p.startswith('docs/profiles/') and p.endswith('_colours.json'):
+            continue                                    # a game's optional painted-colour file: absent until painted
+        if '<' not in p and '*' not in p and p not in SIBLING and not PLACEHOLDER_RE.search(p):
+            out.append(p)
+    return out
+
+
+def missing_path_problems(found, pins, base):
+    """found: {"document path": where} of the named files that are not there; pins: docs/audit_open.json "paths", shrink-only;
+    base: that list at the merge base, None when there is none. -> (failures, warnings: a pin no longer missing only warns, since
+    a game's pull request that brings the file may not touch the shared list)"""
+    bad = ['%s  %s: no such file: correct the name' % (found[k], k.split(' ', 1)[1]) for k in sorted(found) if k not in pins]
+    bad += ['docs/audit_open.json paths: "%s" was added (the list only shrinks: correct the document)' % k
+            for k in pins if base is not None and k not in base]
+    return bad, ['docs/audit_open.json paths: "%s" is no longer missing: take it out' % k for k in pins if k not in found]
+
+
+def missing_path_pins():
+    """-> (the list now, the list at the merge base or None)"""
+    def pins(text):
+        return json.loads(text).get('paths')
+    with open(os.path.join(ROOT, 'docs', 'audit_open.json'), encoding='utf-8') as f:
+        now = pins(f.read()) or []
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import learncheck
+    base = learncheck.merge_base()
+    r = base and subprocess.run(['git', 'show', base + ':docs/audit_open.json'], cwd=ROOT, capture_output=True, text=True,
+                                encoding='utf-8')
+    return now, pins(r.stdout) if r and not r.returncode else None
+
+
+def record_problems(records):
+    """What a record may not say, asked of all of them here too: a game's pull request changes its record and does not run
+    selftest's tool checks. -> {title: failures}"""
+    sys.path.insert(0, ROOT)
+    from nexclash import diskset, records as R
+    out = {'evidence category / level / scope (records.evidence_problems)': [b for r in records for b in R.evidence_problems(r)],
+           'tape and disk sets (diskset.check_record)': ['%s: %s' % (r['name'], b) for r in records for b in diskset.check_record(r)]}
+    return {k: v for k, v in out.items() if v}
+
+
+NOT_NOTES = ('Approved for the alpha', 'In your own Python', 'KEY', 'Zed')     # "- Word:" in the tools that is no notes line ...
+MADE_UP_RE = re.compile(r'^Routine (ADDR|0x[0-9A-Fa-f]+)$')                  # ... and the routines of their self-checks
+FORMS_MISSING = ()                                                           # read and on no page yet: shrink-only
+FORM_RE = re.compile(r"(?<![\w-])- ([A-Z][A-Za-z0-9'/ -]{1,40}?(?: %d)?):|_note_line\(\w+, '([^'%]+)'")
+NUMBER_RE = re.compile(r'\b(?:\d+|N|K)\b|%d')
+
+
+def missing_forms(sources, pages):
+    """The `- Key:` lines tools/runner.py and tools/bulkmode.py name that neither docs/NOTES_LINES.md nor docs/BULK.md
+    (the standing answers file) has. sources: their texts; pages: the two pages' text. -> the keys"""
+    keys = {a or b for s in sources for a, b in FORM_RE.findall(s)}
+    have = NUMBER_RE.sub('#', pages)
+    return sorted(k for k in keys if k not in NOT_NOTES and not MADE_UP_RE.match(k)
+                  and not re.search(r'(?<![\w-])%s(?![\w-])' % re.escape(NUMBER_RE.sub('#', k)), have))
+
+
+def unknown_lessons(text, have):
+    """The lessons a page names that do not exist: every `lesson.NAME`, and the backticked names of an "In files of their
+    own (... lessons --show lesson.NAME)" list. have: the names there are. -> names"""
+    named = set(re.findall(r'\blesson\.([a-z0-9]+(?:-[a-z0-9]+)+)', text))
+    for part in re.findall(r'lessons --show lesson\.NAME`\)(.*?)(?=\n[-#\n]|\Z)', text, re.S):
+        named.update(re.findall(r'`([a-z0-9]+(?:-[a-z0-9]+){2,})`', part))
+    return sorted(named - set(have))
+
+
+def page_problems():
+    """-> ({title: failures}, the forms still on no page)"""
+    def read(p):
+        with open(os.path.join(ROOT, p), encoding='utf-8') as f:
+            return f.read()
+    out, owed = {}, []
+    if os.path.exists(os.path.join(ROOT, 'docs', 'NOTES_LINES.md')):
+        got = missing_forms([read('tools/runner.py'), read('tools/bulkmode.py')], read('docs/NOTES_LINES.md') + read('docs/BULK.md'))
+        owed = [k for k in got if k in FORMS_MISSING]
+        out['notes line a tool names, not in docs/NOTES_LINES.md (write its form there)'] = [
+            '- %s:' % k for k in got if k not in FORMS_MISSING]
+    have = {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(ROOT, 'docs', 'kb', 'lessons', '*.json'))}
+    pages = glob.glob('docs/*.md') + glob.glob('docs/stages/*.md') + glob.glob('docs/techniques/*.md') + ['CLAUDE.md', 'AGENTS.md']
+    out['a page names a lesson that does not exist (docs/kb/lessons)'] = [
+        '%s  %s' % (p.replace(os.sep, '/'), n) for p in pages if os.path.exists(p) for n in unknown_lessons(read(p), have)]
+    return {k: v for k, v in out.items() if v}, owed
+
+
+def repair_selfcheck():
+    """-> failures: planted faults for the record checks, the missing-path list, the file list without git and the rules that
+    spare older work when nothing tells which is older."""
+    global newness
+    bad = []
+    planted = {'name': 'planted', 'status': {'evidence': {'planted_category': {'level': 'x'}}},
+               'inputs': {'tapes': [{'set': 'a', 'files': [{'name': 'a.tap'}]}]}}
+    if len(record_problems([planted])) != 2 or record_problems([{'name': 'clean'}]):
+        bad.append('record_problems: %r' % record_problems([planted]))
+    if named_paths('`docs/NOPE_PLANTED.md`, games/GAME.md, asm/..._hooks.asm, docs/profiles/x.json.gz') != [
+            'docs/NOPE_PLANTED.md', 'docs/profiles/x.json.gz']:
+        bad.append('named_paths')
+    got = [tuple(map(len, missing_path_problems(f, p, b))) for f, p, b in (({'a b': 'a:1'}, [], None), ({'a b': 'a:1'}, ['a b'], ['a b']),
+                                                               ({}, ['a b'], ['a b']), ({'a b': 'a:1'}, ['a b'], []))]
+    if got != [(1, 0), (0, 0), (0, 1), (1, 0)]:      # new missing fails; pinned; back again warns; added to the list fails
+        bad.append('missing_path_problems: %r' % got)
+    with tempfile.TemporaryDirectory() as z:
+        for rel, body in (('MANIFEST.json', '{"files": {"games/x.md": ""}}'), ('games/x.md', ''), ('docs/stages/new.md', ''),
+                          ('run/.gitignore', '*\n'), ('run/notes.md', '')):
+            os.makedirs(os.path.dirname(os.path.join(z, rel)) or z, exist_ok=True)
+            with open(os.path.join(z, rel), 'w') as f:
+                f.write(body)
+        got = [f for f in doc_files(z) if f.endswith('.md')]
+        if got != ['docs/stages/new.md', 'games/x.md']:
+            bad.append('file list without git: %r' % got)
+    got = missing_forms(["_note_line(text, 'Pace pass')", 'a `- Look moment %d:` line, `- Planted form: x`, - Routine 0x9000: y'],
+                        'only - Look moment K: is here, and `- Pace pass: 0xADDR`')
+    if got != ['Planted form']:
+        bad.append('missing_forms: %r' % got)
+    text = ('card lesson.there-it-is, lesson.not-there-at-all\n- In files of their own (`x lessons --show lesson.NAME`): `one-two-three`,\n'
+            '  `not-in-files`.\n- other `free-of-this-check`\n')
+    got = unknown_lessons(text, ['there-it-is', 'one-two-three'])
+    if got != ['not-in-files', 'not-there-at-all']:
+        bad.append('unknown_lessons: %r' % got)
+    keep, newness = newness, lambda *a: (None, None)
+    try:
+        recs = [{'name': 'old', 'engine': 'old'}]
+        f = asm_contract(['old'], recs, source=lambda m, r: {'asm/old_hooks.asm': ' nextreg 0x07,0\n'})
+        g = own_contract(['old'], recs, begun=[], source=lambda m: "RECOLOUR = {'roles': {}}")
+        if f != ([], ['old']) or g != ([], ['old']):
+            bad.append('no merge base: older engines fail as new ones: %r %r' % (f, g))
+    finally:
+        newness = keep
+    return bad
+
+
 def main():
     os.chdir(ROOT)
-    files = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], capture_output=True,
-                           text=True).stdout.split('\0')                # untracked new notes too, NUL-delimited (Codex T6)
-    files = [f for f in files if f]
-    files = sorted(set(files) | {f.replace(os.sep, '/') for f in glob.glob('docs/*.md')} | {'CLAUDE.md'})   # glob: '\' on Windows listed every doc twice
+    files = sorted(set(doc_files(ROOT)) | {f.replace(os.sep, '/') for f in glob.glob('docs/*.md')} | {'CLAUDE.md'})   # glob: '\' on Windows listed every doc twice
     docs = [f for f in files if f.endswith('.md') and os.path.exists(f)]
     fl, st, mods = cli_flags(), selftest_flags(), module_names()
     heads, c2 = headings()
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    gone = {}                                           # "document path" -> where, of named files that are not there
     for d in docs:
         sink = warn if d.startswith('games/') else fail
         for i, line in enumerate(open(d, encoding='utf-8'), 1):
@@ -892,12 +1137,25 @@ def main():
             for m in re.finditer(r'C2 #(\d+)', line):
                 if int(m.group(1)) not in c2:
                     sink['BRIEFING C2 item not found'].append('%s  #%s' % (loc, m.group(1)))
-            for m in re.finditer(r'(?<![\w/.])((?:nexclash|docs|asm|games|tools|\.claude|\.github)/[\w./-]+\.(?:py|md|asm|json|yml|txt|bat))', line):
-                p = m.group(1).rstrip('.')
-                if p.startswith('docs/profiles/') and p.endswith('_colours.json'):
-                    continue                    # a game's optional painted-colour file: absent until painted
-                if '<' not in p and '*' not in p and p not in SIBLING and not os.path.exists(p):
-                    warn['path does not exist'].append('%s  %s' % (loc, p))
+            for p in named_paths(line):
+                if not os.path.exists(p):
+                    gone.setdefault('%s %s' % (d, p), loc)
+    mp, back = missing_path_problems(gone, *missing_path_pins())
+    if mp:
+        fail['path does not exist'].extend(mp)
+    if back:
+        warn['path pinned as missing is there again'].extend(back)
+    pp, owed = page_problems()
+    for k, v in pp.items():
+        fail[k].extend(v)
+    if owed:
+        warn['notes line a tool reads, on no page yet (doccheck.FORMS_MISSING)'].extend('- %s:' % k for k in owed)
+    rp = repair_selfcheck()
+    if rp:
+        fail['doccheck self-check'].extend(rp)
+    if not newness()[0]:
+        warn['no release manifest and no merge base with origin/main, upstream/main or main: new and old engines cannot be told '
+             'apart, so the rules that spare older ones only warn'].append('git fetch origin main')
     for k, v in engine_contract().items():
         fail[k].extend(v)
     if unwritten():
@@ -918,6 +1176,8 @@ def main():
         fail[k].extend(v)
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from nexclash import records as _records   # assembly a record's sources INCLUDE must be in its data / shared_data
+    for k, v in record_problems(_records.all_records()).items():
+        fail[k].extend(v)
     nf, nw = negatives_contract()
     for k, v in nf.items():
         fail[k].extend(v)
@@ -967,9 +1227,11 @@ def main():
     bp = [b for r in _records.all_records() for b in _records.blocked_problems(r)]
     if bp:
         fail['blocked flag malformed (records.blocked_problems)'].extend(bp)
+    if stale_selfcheck():
+        fail['doccheck self-check'].extend(stale_selfcheck())
     sf, sw = stale_stamps()
     if sf:
-        fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)
+        fail['STALE STAMP: a stamp this branch left behind (stale_stamps)'].extend(sf)
     if sw:
         warn['stamp missing or stale (stale_stamps)'].extend(sw)
     views = _records.views(check=True)    # CI runs this as its own step; a local run must say so too (#500 merged red)

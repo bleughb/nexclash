@@ -1,0 +1,34 @@
+{
+ "id": "lesson.profile-hooks-and-count-keys-before-a-cache",
+ "kind": "method",
+ "claim": "Before making hooks faster, profile them per routine (T per PC, mapped to the .asm labels), and count how many different keys there are before building a cache.",
+ "limit": "Where images rarely repeat (a figure whose colours cycle is the same case) a bigger cache does not help: make the misses faster.",
+ "evidence": [
+  {
+   "game": "games/cyclone.md",
+   "text": "The render hook went from 1.9M to 310K T: empty sprites skipped by a row table, only cells the figures changed, a fast path for empty pattern rows, ADD HL,A and MUL D,E, CPIR / CPDR to the pixels a fill must visit, a 1-pixel ring round the byte planes.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/cyclone.md",
+   "text": "A cache of computed masks did not pay: 157 different helicopter images in 682 renders, 27 % misses even with 26 entries.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "profile",
+  "hook cost",
+  "cache",
+  "key distribution",
+  "render hook",
+  "Z80N"
+ ],
+ "card": "optimise.pattern-cache",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

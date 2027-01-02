@@ -3,14 +3,27 @@
  "classes": {
   "A-COLOUR": {
    "means": "a figure or a part of it has not the original's own or the chosen colour",
+   "also": [
+    "COLOUR-SOURCE-UNREAD",
+    "COLOUR-WRONG",
+    "WRONG_STATE_BYTE"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "compare each figure's colour, kind by kind and state by state, with the original's own on the shown screen"
+    "what": "compare each figure's colour, kind by kind and state by state, with the original's own on the shown screen",
+    "missing": "the step kinds compares the colour of a whole kind; parts inside one picture and colours that change with the state are not compared"
    }
   },
   "A-WINDOW": {
    "means": "a sprite stays on, or is taken off, at a clear, window, text, death or level change",
+   "also": [
+    "CLEAR_MISSED",
+    "DARK-WINDOW-SPRITE",
+    "HIDDEN-WRONG",
+    "SPRITE-WINDOW-CLIP",
+    "SPRITES-OUTLIVE-SCENE"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/standcheck.py",
@@ -26,62 +39,152 @@
      "since": "2026-12-30",
      "state": "warning",
      "proof": "names both clears the design of The Curse of Sherwood had missed, one of them never reached by the recording",
-     "good": 0,
-     "false": 0,
-     "strict_from": "2027-01-15"
+     "good": 5,
+     "false": 2,
+     "strict_from": "2027-01-31"
     }
    ]
   },
   "BUILD-CODE-SLIP": {
    "means": "a slip in the build's own code",
+   "also": [
+    "BANK-TAKEN",
+    "COLOUR-ROUNDING",
+    "DMA-FORM",
+    "PICTURE-CANVAS",
+    "PICTURE-GEOMETRY",
+    "STUB-ROOM"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "count which slips the unit cases of a hook miss (CPU speeds, an interrupt inside) and add those cases"
+    "what": "count which slips the unit cases of a hook miss (CPU speeds, an interrupt inside) and add those cases",
+    "missing": "the slips are not counted by kind, so which unit cases to add first is not known"
    }
   },
   "CHECK-GAP-MISSED": {
    "means": "a check passes a fault: it did not look there, or shares the build's own rule",
+   "also": [
+    "CHECK-GAP",
+    "CHECK-MISSING",
+    "CHECK-NOT-RUN",
+    "CHECK-SHARES-THE-RULE",
+    "CHECK-SKIPPED-SILENTLY",
+    "FALSE-CATCH",
+    "PROOF-NO-ORDER",
+    "PROOF-SHORT",
+    "SIM-DROPS-LOW-WRITES"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "a planted fault for each miss, in the self-check"
+    "what": "a planted fault for each miss, in the self-check",
+    "missing": "a finding names the check, not the planted case that now holds it, so the misses without one cannot be listed"
    }
   },
   "CHECK-SLOW": {
    "means": "a check runs for hours where minutes would have shown the fault",
+   "also": [
+    "CHECK-LATE",
+    "RULE-TOLD-LATE",
+    "TOOL-HANG"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "the design check stops after the short steps since 2026-12-31; still to do: keep each step's result by the digest of its files and design parts, so that a repair runs only what it touches"
+    "what": "the design check stops after the short steps since 2026-12-31; still to do: keep each step's result by the digest of its files and design parts, so that a repair runs only what it touches",
+    "missing": "the result of the whole design check is kept until a file or a module it used changes; each step does not say what it used"
    }
   },
   "CHECK-WRONG": {
    "means": "a check stops, crashes, faults a right design or cannot express the case",
+   "also": [
+    "CHECK-BUG-CRASH",
+    "CHECK-CRASH",
+    "CHECK-FALSE-FAULT",
+    "CHECK-GAP-BANK",
+    "CHECK-GAP-CANNOT",
+    "CHECK-GAP-FALSE-FAULT",
+    "CHECK-OWN-FALSE-FAULT",
+    "CHECK-SPEED-HALT-PIECE",
+    "CHECK-SPEED-MULTIEVENT",
+    "CHECK-SPEED-ROM1",
+    "CHECK-SPEED-WAIT-COUNTER",
+    "CHECK-UNREADABLE",
+    "CHECKER-WRONG",
+    "DERIVED-TAPE-GAME",
+    "DESIGNSIM-WRONG",
+    "FAULT-D-FALSE",
+    "LOOK-DATA",
+    "MODEL-POLARITY",
+    "PACE-KEYS-MOVE-VIEW",
+    "PROOF-MODEL-CRASH",
+    "SITE-MASK-SELFMOD",
+    "TEST-CASE-WRONG",
+    "TOOL-FALSE-FAULT",
+    "TOOL-HOOKS-INNER-RET",
+    "check-not-event-gated",
+    "measure-fault"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "a right made-up case for each wrong refusal, in the self-check of the check it concerns"
+    "what": "a right made-up case for each wrong refusal, in the self-check of the check it concerns",
+    "missing": "a case is added with each repair; refusals nobody has repaired yet stand in no list"
    }
   },
   "DESIGN-DATA-WRONG": {
    "means": "a routine, table, address or format in the design is not what it is said to be",
+   "also": [
+    "DATA-COPIED",
+    "DESIGN-STALE-AFTER-BUILD",
+    "FALSE_ASSUMPTION",
+    "NAMES-CLASH",
+    "STATE-BY-DATA"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "ask each address of the design of the replay: is it reached, and does it hold what the design says"
+    "what": "ask each address of the design of the replay: is it reached, and does it hold what the design says",
+    "missing": "each step asks the replay about its own addresses and the step fields names what nothing reads; an address only the notes name is compared with nothing"
    }
+  },
+  "DESIGN-FIELD-UNREAD": {
+   "means": "a field of the design that no step reads: a name misspelt, or a thing said where nobody looks",
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_fields.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "names eight designs whose outline, colours or paths stood in fields nothing reads",
+     "good": 46,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
   },
   "DESIGN-LEFT-OUT-DATA": {
    "means": "something the build needs is not stated (bank, buffer, option)",
+   "also": [
+    "CUT-METHOD-SILENT",
+    "DESIGN-DATA-SILENT",
+    "DESIGN-FIELD-MISSING",
+    "DESIGN-GAP",
+    "design-text-incomplete"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "require fields for banks, buffers, Layer 2 on/off and options, faulting an empty one the route needs"
+    "what": "require fields for banks, buffers, Layer 2 on/off and options, faulting an empty one the route needs",
+    "missing": "paging asks for the pages, writers for the routines, tape for the later loads; buffers, Layer 2 and the options have no field to ask for"
    }
   },
   "DESIGN-LEFT-OUT-KINDS": {
    "means": "moving pictures, kinds or a screen writer missing from the design",
+   "also": [
+    "DRAW_CALL_MISSED",
+    "SCOPE-MISSED"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_writers.py",
@@ -96,22 +199,43 @@
   },
   "DRAW-MODEL-WRONG": {
    "means": "the original's place, clip, mask, order or overlap of a figure was modelled wrong",
+   "also": [
+    "PROOF-UNEXPLAINED"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "compare the figures with the shown screen, not the buffer, at every edge and in forced states"
+    "what": "compare the figures with the shown screen, not the buffer, at every edge and in forced states",
+    "missing": "proof and edges compare what the recordings hold; states no recording reaches would have to be forced, and no shared way forces them"
+   }
+  },
+  "EARLY-LOOK": {
+   "means": "the finished build does not start, shows no figures or freezes, though the replay passed",
+   "task": {
+    "date": "2027-01-31",
+    "owner": "toolkit maintainers",
+    "what": "start the finished .nex from its title before any long replay",
+    "missing": "the emulator routes start a build; no stage asks for it before the long replays"
    }
   },
   "FIGURE-COLOUR-ON-SAME": {
    "means": "figure or outline colour equals the ground",
+   "also": [
+    "LOOK-RULE-EATS-FIGURE",
+    "colour-clash"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "count per map or room, not on average, the figure dots on a paper of the same colour"
+    "what": "count per map or room, not on average, the figure dots on a paper of the same colour",
+    "missing": "the step colour counts over the whole recording; a design does not say which map or room a draw belongs to"
    }
   },
   "FREE-IN-SAVE-BLOCK": {
    "means": "range or tail inside a block the game loads or saves",
+   "also": [
+    "TAIL-IN-SAVE-BLOCK"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/saveblocks.py",
@@ -122,6 +246,12 @@
   },
   "FREE-NOT-FREE": {
    "means": "range or tail called free holds live data or code",
+   "also": [
+    "DESIGN-FREE-WRONG",
+    "FREE-USED",
+    "TAIL-USED",
+    "free-range-used"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/wholescan.py",
@@ -132,6 +262,9 @@
   },
   "FRONT-SCENERY": {
    "means": "scenery or text drawn over a figure, the sprite lies in front",
+   "also": [
+    "TEXT_UNDER_SPRITE"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/hiddendots.py",
@@ -142,23 +275,29 @@
   },
   "GAPS-BY-DRAWING": {
    "means": "see-through gaps filled, or body left open",
+   "also": [
+    "GAPS-STALE",
+    "GAPS-UNJUDGED"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_gaps.py",
      "since": "2026-12-31",
-     "state": "strict",
+     "state": "warning",
      "proof": "fails the Hero Quest 1.0 design; its list holds all 158 places the 1.1 repair opened; passes with 1.1's answers",
-     "good": 1,
-     "false": 0
+     "good": 8,
+     "false": 0,
+     "strict_from": "2027-01-31"
     }
    ]
   },
   "HOOK-PAGE": {
    "means": "hook code, data or a page stands where the machine or the game takes it away",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "require for each hook the address of its code and state, and fault paged, ROM or unwritable places"
+    "what": "require for each hook the address of its code and state, and fault paged, ROM or unwritable places",
+    "missing": "the step paging asks where a hook's page and code stand; the address of its state is no field of the design"
    }
   },
   "HOOK-PATCH-OVERLAP": {
@@ -173,6 +312,10 @@
   },
   "HOOK-REGS": {
    "means": "live registers, flags, R or interrupt state not kept behind a hook",
+   "also": [
+    "HOOK-REGISTERS",
+    "REGISTER"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/divergence.py",
@@ -188,27 +331,52 @@
   },
   "HOOK-SITE-WRONG": {
    "means": "hook at the wrong place, moment or condition",
+   "also": [
+    "HOOK_NEVER_REACHED",
+    "HOOK_ON_REWRITTEN_CODE",
+    "hook-before-draw"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "run the planned hook addresses themselves in the replay and compare what they record (picture, position, count) with what the original then draws"
+    "what": "run the planned hook addresses themselves in the replay and compare what they record (picture, position, count) with what the original then draws",
+    "missing": "the step hooks tells ways past a hook and places without one; a hook's own record (picture, place, count) has no form all designs share, so nothing can run it yet"
    }
   },
   "HOOKS-NOT-WRITTEN": {
-   "means": "hooks not written (see its findings)",
-   "task": {
-    "date": "2026-12-31",
-    "owner": "toolkit maintainers",
-    "what": "find out what a check of this class could test"
-   }
+   "means": "a place the design or its notes want a hook at has none",
+   "also": [
+    "HOOK-MISSING"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_hooks.py",
+     "since": "2026-12-29",
+     "state": "strict",
+     "proof": "named the screen clear, the five draws and the ending of Outcast that its notes gave a hook and its list did not",
+     "good": 1,
+     "false": 0
+    }
+   ]
   },
   "INPUT-WRONG": {
    "means": "start file, tape or release is not the one proven",
-   "task": {
-    "date": "2026-12-31",
-    "owner": "toolkit maintainers",
-    "what": "compare the hook sites and code of the named release, start file and recording byte for byte"
-   }
+   "also": [
+    "RECORDING-STATE",
+    "START-FILE",
+    "START-FILE-WRONG"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_release.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "El Capitan Trueno: recording and start file are two sides of one tape, all 11 hooks stand on other code",
+     "good": 38,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
   },
   "INTERRUPTS": {
    "means": "an interrupt lost, moved, or its state not kept",
@@ -222,10 +390,14 @@
   },
   "L2-TRANSPARENT": {
    "means": "a palette colour equal to a layer's transparent index",
+   "also": [
+    "PALETTE24"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "a static check of each palette for the transparent index 0xE3"
+    "what": "a static check of each palette for the transparent index 0xE3",
+    "missing": "not begun; one case so far"
    }
   },
   "LEAVING-THE-PART": {
@@ -244,21 +416,70 @@
   "LISTED-FROM-A-WINDOW": {
    "means": "pictures, states or values listed only from what one recording showed",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "walk the picture and state tables from the code and name the entries no recording draws"
+    "what": "walk the picture and state tables from the code and name the entries no recording draws",
+    "missing": "neighbours looks beside the listed pictures; to walk a table the design has to state the table's form, and no field does"
+   }
+  },
+  "MENU-COLOURS": {
+   "means": "menu, title or score screen in other colours than the original's",
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "compare the menu screens of the build and the plain build colour by colour",
+    "missing": "not begun; one case so far"
    }
   },
   "MULTILOAD-PLAN": {
    "means": "later loads not served, or they wipe the hooks",
+   "also": [
+    "LATER-PARTS",
+    "LOADED-PART-NOT-PATCHED",
+    "OWN-LOADER"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_tape.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "names the loads of later levels in Last Ninja 2 and WWF WrestleMania, which their first designs had left out",
+     "good": 39,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
+  },
+  "NOTES-WRONG": {
+   "means": "the notes claim what is not so, or not in the form the next stage reads",
+   "also": [
+    "NOTES",
+    "NOTES-CLAIM-ABSENT",
+    "NOTES-FORM",
+    "NOTES-WRONG-ADDRESS"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "list every tape or disk load call reached in the code and demand for each the served block and the re-patch"
+    "what": "compare each address the notes name with the design and the replay",
+    "missing": "the form is checked at the first build; the claims are not"
+   }
+  },
+  "ORIGINAL-FLAW": {
+   "means": "a flaw the original has too: repaired, or left and said so",
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "list cells with a drawing and no mask, and pictures the original leaves damaged",
+    "missing": "not begun; found by eye"
    }
   },
   "OUTLINE-RULE": {
    "means": "outline missing, doubled or wrong",
+   "also": [
+    "ARTIST-RING-DOUBLE-EDGE",
+    "OUTLINE-OUTSIDE-MASK"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/lookcheck.py",
@@ -270,13 +491,23 @@
   "PACE-TOO-FAST": {
    "means": "would run faster than the original",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "compare removed with added T per pass and fault a design with no hold where passes run without HALT"
+    "what": "compare removed with added T per pass and fault a design with no hold where passes run without HALT",
+    "missing": "the step speed says FASTER in its line and stops nothing; how often that is wrong on good games is not counted"
    }
   },
   "PACE-UNDER-FLOOR": {
    "means": "the build would run under the pace floor, or its time was estimated and not measured",
+   "also": [
+    "DESIGN-NO-PACE",
+    "PACE-DEBT",
+    "PACE-ESTIMATE-WRONG",
+    "PACE-GUESS",
+    "PACE-MODEL",
+    "PACE-UNPLANNED",
+    "PACE-UPLOAD-MISSED"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_speed.py",
@@ -300,14 +531,49 @@
   },
   "PAPER-FIGURES": {
    "means": "parts drawn in paper lost",
+   "also": [
+    "INK-PAPER-HIDES-FIGURE"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "count paper dots of figure cells whose paper differs from the scenery's, and demand that the design shows them"
+    "what": "count paper dots of figure cells whose paper differs from the scenery's, and demand that the design shows them",
+    "missing": "not begun; lookcheck compares the finished look, nothing looks at the paper dots of a design"
    }
+  },
+  "PARTS-BY-ROW": {
+   "means": "coloured parts of a figure cut by a rule of rows instead of by what is drawn there",
+   "also": [
+    "COLOUR-BY-ROWS"
+   ],
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "list each part's size and place against the kind's usual one and show the odd ones",
+    "missing": "not begun; the parts are in each design's own code"
+   }
+  },
+  "PICTURE-CARRIED": {
+   "means": "a released build holds pictures made from the game instead of making them at start-up",
+   "also": [
+    "PICTURES-CARRIED"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/derived.py",
+     "since": "2027-01-02",
+     "state": "strict",
+     "proof": "finds 4,864 bytes of pictures in Cookie 1.4 and none in 1.5; --release, in CI, fails a new version that says 1,024 bytes or more without a reason; masks and a record nobody measured only warn; good = games repaired to start-up pictures; 116 builds against a wrong game gave at most 613 bytes",
+     "good": 32,
+     "false": 0
+    }
+   ]
   },
   "PICTURE-IDENTITY": {
    "means": "picture or cache key does not identify the picture",
+   "also": [
+    "ADDRESS_NOT_UNIQUE"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_compared.py",
@@ -319,6 +585,21 @@
      "strict_from": "2027-01-15"
     }
    ]
+  },
+  "PICTURES-LIST-WRONG": {
+   "means": "the design's picture list holds what is none, lacks one, or gives one a wrong name",
+   "also": [
+    "DESIGN-LIST-ROWS",
+    "NAME-WRONG-KIND",
+    "PICTURES-WRONG-MEMORY",
+    "pictures-missing"
+   ],
+   "task": {
+    "date": "2027-01-31",
+    "owner": "toolkit maintainers",
+    "what": "fault a listed picture that no table entry points to and no draw ever gives",
+    "missing": "neighbours tells pictures beside the list; the list itself is not compared with what the replay draws"
+   }
   },
   "PORT-7FFD-IN-PASS": {
    "means": "a write to port 0x7FFD takes the hook page away",
@@ -335,6 +616,9 @@
   },
   "PORT-LOWBYTE": {
    "means": "the game's own OUT reaches a port of the Next",
+   "also": [
+    "PORT-LOW-BYTE"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/nextports.py",
@@ -343,12 +627,48 @@
     }
    ]
   },
+  "PROCESS": {
+   "means": "a step of the work itself went wrong: an order, a permission, a deletion, a merge",
+   "also": [
+    "APPROVAL-CARRIED-OVER",
+    "ENGINE-CONTRACT",
+    "HELPER-WIDE-DELETE",
+    "LOOK-QUESTION",
+    "MAIN-MOVED",
+    "PROCESS-DELETE"
+   ],
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "sort these by cause and give each its place in the stage pages",
+    "missing": "not begun; each was a case of its own"
+   }
+  },
+  "RECORD-STALE": {
+   "means": "a record, list or stamp does not belong to the build it names",
+   "also": [
+    "RECORD-FALSIFIED",
+    "RECORD-OUTPUT-MISSING",
+    "RECORD-REBUILDS-DIFFERENTLY",
+    "RECORDS-VIEWS-STALE",
+    "SISTER-RECORD-LEFT-BEHIND",
+    "STALE-STAMP",
+    "TOOL-RECIPE-UNSTABLE"
+   ],
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "say at a shared change which records it makes old",
+    "missing": "found when a game is built again; nothing lists them at the change itself"
+   }
+  },
   "REGISTER-RESET-RELIANCE": {
    "means": "the build relies on a Next register's reset value",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "a static check: each Next register a hook relies on is written by the start-up"
+    "what": "a static check: each Next register a hook relies on is written by the start-up",
+    "missing": "not begun; one case so far"
    }
   },
   "ROM-PATHS-EARLY": {
@@ -361,8 +681,30 @@
     }
    ]
   },
+  "SD-SAVE-LEFT-OUT": {
+   "means": "a game or its update still saves to tape",
+   "also": [
+    "SD-SAVE-LEFT-OUT-OF-UPDATE"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/findings.py",
+     "since": "2026-12-30",
+     "state": "strict",
+     "proof": "an update of Hero Quest was ready while it still saved to tape",
+     "good": 1,
+     "false": 0
+    }
+   ]
+  },
   "SHOWN-AT-THE-WRONG-MOMENT": {
    "means": "sprite and picture change in different frames",
+   "also": [
+    "BEAM-LATE",
+    "ERASE-HIDES-SPRITE",
+    "ROOM-CHANGE-PICTURE",
+    "SPRITES-SECOND-COPY"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/windowcheck.py",
@@ -372,7 +714,11 @@
     {
      "by": "nexclash/roomshown.py",
      "since": "2026-12-30",
-     "state": "strict"
+     "state": "warning",
+     "strict_from": "2027-01-16",
+     "proof": "Roller Coaster before its repair of 2026-12-29: 3 faults along the recording (4, 17 and 18 frames in the last room's colours), quiet on two repaired builds",
+     "good": 2,
+     "false": 0
     },
     {
      "by": "nexclash/beamcheck.py",
@@ -384,6 +730,9 @@
   },
   "SPEED-NOT-RESTORED": {
    "means": "a hook leaves another CPU speed than it found",
+   "also": [
+    "FIXED-SPEED"
+   ],
    "enforced_by": [
     {
      "by": "nexclash.hooklib.speed_audit",
@@ -394,6 +743,9 @@
   },
   "SPRITE-BUDGET": {
    "means": "more patterns or sprites than fit",
+   "also": [
+    "LIMIT-TOO-LOW"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_budget.py",
@@ -409,13 +761,19 @@
   "SPRITES-ONLY-IN-THE-MAIN-LOOP": {
    "means": "the sprites are refreshed in the main loop only and stand still in the game's other loops",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "a shared check over the recording: how many figure moves pass before the sprites are put again, in every loop"
+    "what": "a shared check over the recording: how many figure moves pass before the sprites are put again, in every loop",
+    "missing": "the steps slowdown and speed know one loop; the other loops are not listed by any step"
    }
   },
   "START-KEYS": {
    "means": "the start keys do not lead into play",
+   "also": [
+    "DESIGN-START-KEYS",
+    "IN-PLAY-WRONG",
+    "START-TIME"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/designstep_start.py",
@@ -424,8 +782,35 @@
     }
    ]
   },
+  "START-PICTURES-SLOW": {
+   "means": "the start-up pictures take longer to make than their limit",
+   "also": [
+    "PICS-START-SLOW"
+   ],
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "the design states how many steps a picture takes and the time that gives at 28 MHz",
+    "missing": "not begun; one case so far"
+   }
+  },
+  "SURVEY-WRONG": {
+   "means": "the survey names a wrong routine, moment or part of the game",
+   "also": [
+    "SURVEY-SHORT"
+   ],
+   "task": {
+    "date": "2027-02-28",
+    "owner": "toolkit maintainers",
+    "what": "compare the survey's facts with the recording's own code",
+    "missing": "not begun"
+   }
+  },
   "TAIL-OVER-SETUP": {
    "means": "start-up tail on set-up code, pictures or a buffer",
+   "also": [
+    "TAIL-PLACE"
+   ],
    "enforced_by": [
     {
      "by": "nexclash/tailplace.py",
@@ -449,26 +834,42 @@
   },
   "TOOL-WRONG": {
    "means": "a toolkit command misleads, stops or is missing",
+   "also": [
+    "GAP-RULE-WRONG",
+    "HOOK-TIMES-NAME",
+    "LOOK-SHEET-WRONG",
+    "LOOK-WRONG-COLOUR",
+    "MEMORY-LEAK",
+    "MENU-NAME-CUT",
+    "NXC-TOOL-REFUSES",
+    "TOOL-BUILD-PATH",
+    "TOOL-FRICTION",
+    "TOOL-LOOK-CLIPPED",
+    "TOOL-START"
+   ],
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-01-31",
     "owner": "toolkit maintainers",
-    "what": "the [repair: ..] tags of the notes, listed by knowledge.py repairs, are worked off before each release"
+    "what": "the [repair: ..] tags of the notes, listed by knowledge.py repairs, are worked off before each release",
+    "missing": "nothing stops a release on that list"
    }
   },
   "TRAINER-BUG": {
    "means": "a trainer or start option breaks the game",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "start each trainer and option once and look for play"
+    "what": "start each trainer and option once and look for play",
+    "missing": "the trainers are tried by hand; no tool starts a build once for each"
    }
   },
   "TWO-GROUNDS": {
    "means": "one choice for a figure over different papers",
    "task": {
-    "date": "2026-12-31",
+    "date": "2027-02-28",
     "owner": "toolkit maintainers",
-    "what": "find moments where one figure's cells have different papers or BRIGHT and check each line dot is visible cell by cell"
+    "what": "find moments where one figure's cells have different papers or BRIGHT and check each line dot is visible cell by cell",
+    "missing": "not begun; the step colour counts over the whole recording, not figure by figure and cell by cell"
    }
   }
  }

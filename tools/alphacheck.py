@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The alpha check: one command, one line an item, a few minutes. All its items passed, the game is an alpha: "It starts, it plays,
-and the main figures have their own colours. Nobody has checked it properly." (docs/BULK.md "Check marks", nexclash/alpha.py)
+and the main figures have their own colours. Nobody has checked it properly." (docs/MARKS.md "Alpha", nexclash/alpha.py)
 
     python tools/alphacheck.py -d FOLDER [--fast] [--emulator jnext|overspec]
     python tools/alphacheck.py --selfcheck                planted cases, no game data
@@ -401,8 +401,9 @@ def emulator(want=None):
         return 'JNext', jnext_run
     if want != 'jnext' and overspec.program():
         return 'OverSpec', overspec_run
-    return None, ('no emulator is set up. Either is enough: OverSpec, $NEXCLASH_OVERSPEC naming the program (no card image needed), or JNext, '
-                  '$NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (docs/CHECKS.md). CSpect and MAME are not driven by this check')
+    return None, ('no emulator is set up. Either is enough: OverSpec (https://github.com/jattree/overspec, releases for Windows, Linux and macOS; '
+                  '$NEXCLASH_OVERSPEC names the program, no card image needed), or JNext, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (docs/CHECKS.md). '
+                  'CSpect and MAME are not driven by this check')
 
 
 def judge_play(keyed, idle, own, plain):
@@ -539,9 +540,9 @@ def context(folder, want=None):
     import runner
     run_ = runner.load(folder)
     if not run_:
-        return None, 'no RUN.json in %s: python tools/runner.py -d FOLDER init --grade alpha --snapshot GAME.z80 --rzx PLAY.rzx' % folder
+        return None, 'no RUN.json in %s: is the path right? (a new game: %s)' % (folder, runner.command(folder, 'init --grade alpha --snapshot GAME.z80 --rzx PLAY.rzx'))
     if run_.get('grade') != alpha.MARK:
-        return None, 'this run is for a beta: python tools/runner.py -d FOLDER check'
+        return None, 'this run is for a beta: ' + runner.command(folder, 'check --timeout 540')
     if not run_.get('snapshot') or not os.path.isfile(run_['snapshot']):
         return None, 'the run\'s snapshot is not there: runner.py check --snapshot FILE'
     if not run_.get('rzx') and os.path.isfile(runner._machine_rzx({'rundir': folder})):
@@ -694,7 +695,8 @@ def selfcheck():
         want('grade' not in plain[2] and {k: v for k, v in plain[2].items() if k != 'started'} == {k: v for k, v in same[2].items() if k != 'started'}, 'a beta run changed')
         want(al[2].get('grade') == 'alpha' and list(al[2]['attempts']) == ['A0', 'A1', 'AL'], 'an alpha run: %s' % al[2])
         want(len(cli('a', 'next')[1]) < len(cli('b0', 'next')[1]) and cli('a', 'mode', 'bulk', '--answers', p)[0] == 2, 'an alpha\'s `next`, and no bulk mode')
-        want(cli('b0', 'grade', 'alpha')[0] == 2, 'a beta run taken down to alpha')
+        runner.save(os.path.join(tmp, 'b0'), dict(plain[2], once={'A0': [1]}))
+        want(cli('b0', 'grade', 'alpha')[0] == 2, 'a beta run that has begun taken down to alpha')
         up = cli('a', 'grade', 'beta')
         want(up[0] == 0 and 'grade' not in up[2] and up[2]['stage'] == 'A0' and not up[2]['passed'] and list(up[2]['attempts']) == list(runner.STAGES), 'grade beta: %s' % up[1])
     notes = runner.beta_notes(open(os.path.join(ROOT, *runner.ALPHA_NOTES), encoding='utf-8').read(),

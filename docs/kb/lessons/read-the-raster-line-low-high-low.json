@@ -1,0 +1,25 @@
+{
+ "id": "lesson.read-the-raster-line-low-high-low",
+ "kind": "method",
+ "claim": "To time something by the raster line, read its low byte, high byte, low byte: the first low byte is the instant, and the high byte belongs to it unless the second low byte is below the first; only then read again.",
+ "limit": "Reading until two reads agree is right for asking where the beam is. One pair of reads is about 150 T at 3.5 MHz, so as a clock that loop returns a line 0 to 3 lines late.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A bench that read both bytes until two reads agreed gave 417 or 421 lines for one row's runs, by phase; with low, high, low the same rows repeat to the line, and a copper WAIT for line 120 reads 120 and not 122 at 3.5 MHz (2026-10-22).",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "raster line",
+  "$1E $1F",
+  "timing",
+  "beam",
+  "two-register value",
+  "bench"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

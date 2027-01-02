@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Start + speed test: does a released build start, reach play and show its figures, and how fast does it run against the plain
-conversion of the same snapshot? Run before every release (docs/BULK.md "Start + speed test"); needs the emulator (docs/CHECKS.md).
+conversion of the same snapshot? Run before every release (docs/PACE.md "Start + speed test"); needs the emulator (docs/CHECKS.md).
 
     python tools/speedtest.py GAME [GAME ...] | --all [--reference DIR] [--builds DIR] [--out DIR] [-j N] [--frames 1000] [--write]
     python tools/speedtest.py --pair PLAIN.nex SPRITES.nex --notes games/GAME.md [--out DIR] [--frames 1000]

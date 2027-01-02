@@ -230,8 +230,12 @@ class Side:
 # ------------------------------------------------------------------------------------- what selftest runs side by side
 # The slowest first: this is the start order only, the report order is selftest's. A check not named here runs inside
 # selftest as before; the time table at the end of the run shows when one has grown slow enough to be named.
+LONGEST_FIRST = ('nexclash.designcheck.selfcheck()', 'sidecheck.sdsave_check()', 'runner.py --selfcheck --part core',
+                 'runner.py --selfcheck --part divergence', 'nexclash.hooklib.selfcheck()', 'nexclash.figkit.selfcheck()',
+                 'nexclash.survey.selfcheck()', 'nexclash.discover.selfcheck()', 'nexclash.records.selfcheck()')
+# (CI run of 2027-01-02, seconds: 514 502 496 394 165 124 115 94 88. The run ends sooner when none of the long ones starts late.)
 CALLS_FIRST = (('nexclash.survey', 'selfcheck'),)
-CALLS_NEXT = (('sidecheck', 'sdsave_check'), ('nexclash.hooklib', 'selfcheck'), ('nexclash.screentext', 'selfcheck'),
+CALLS_NEXT = (('sidecheck', 'sdsave_check'), ('sidecheck', 'sdhw_check'), ('nexclash.hooklib', 'selfcheck'), ('nexclash.screentext', 'selfcheck'),
               ('nexclash.figkit', 'selfcheck'), ('nexclash.discover', 'selfcheck'),
               ('nexclash.designcheck', 'selfcheck'), ('nexclash.records', 'selfcheck'), ('nexclash.liveness', 'selfcheck'),
               ('nexclash.standcheck', 'selfcheck'))
@@ -263,7 +267,7 @@ def toolkit(src=''):
     for m, f in CALLS_NEXT:
         s.add_call(m, f)
     s.add(tool('workflow_check'))
-    for name in ('group_merge', 'ownfiles', 'stage_close', 'stoplog'):
+    for name in ('group_merge', 'nxc_release', 'ownfiles', 'release_check', 'stage_close', 'stoplog'):
         s.add(tool(name, '--selfcheck'))
     for m, f in CALLS_LATER:
         s.add_call(m, f)
@@ -278,16 +282,30 @@ def toolkit(src=''):
     s.add(tool('marks', 'list', '--counts'))
     s.add(tool('stagecheck', '--selfcheck'))
     s.add(tool('stagecheck'))
+    names = [p.name for p in s.queue]
+    assert all(n in names for n in LONGEST_FIRST), 'sidecheck: LONGEST_FIRST names no piece: %s' % (set(LONGEST_FIRST) - set(names))
+    s.queue = longest_first(s.queue)
     global CURRENT
     CURRENT = s
     return s.start()
 
 
+def longest_first(queue, names=LONGEST_FIRST):
+    """The start order: the named pieces first, in that order, the others as they were added."""
+    return sorted(queue, key=lambda p: names.index(p.name) if p.name in names else len(names))
+
+
 def sdsave_check():
-    """selftest's SD save check: the module on the Next model, then the hardware test program."""
+    """selftest's SD save check, first of two independent parts: the module on the Next model."""
+    from nexclash import sdsave
+    return sdsave.selfcheck(quiet=True)
+
+
+def sdhw_check():
+    """The second: the hardware test program."""
     from nexclash import sdsave
     with tempfile.TemporaryDirectory() as d:
-        return sdsave.selfcheck(quiet=True) + sdsave.hwtest(d, quiet=True)
+        return sdsave.hwtest(d, quiet=True)
 
 
 def _show(text):
@@ -366,6 +384,8 @@ def _planted_raise():
 def selfcheck():
     bad = []
     want = lambda ok, why: None if ok else bad.append(why)
+    made = [Piece(n, n, [], None) for n in ('a', 'b', 'c', 'd')]
+    want([p.name for p in longest_first(made, ('c', 'b'))] == ['c', 'b', 'a', 'd'], 'the start order is not the longest first')
     py = lambda code: [sys.executable, '-c', code]
     ok_ = py('print("fine")')
     fail = py('import sys; print("planted"); print("to stderr", file=sys.stderr, flush=True); sys.exit(3)')

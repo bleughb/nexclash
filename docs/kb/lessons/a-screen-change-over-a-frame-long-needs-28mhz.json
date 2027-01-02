@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-screen-change-over-a-frame-long-needs-28mhz",
+ "kind": "pitfall",
+ "claim": "When the game's change of the ULA picture takes longer than a frame, sprites and picture run out of step: do the change at 28 MHz, and where lines are still short, wait for the interrupt.",
+ "evidence": [
+  {
+   "game": "games/cyclone.md",
+   "text": "Found with the flicker check (python -m nexclash.flicker).",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "out of step",
+  "ULA change",
+  "28 MHz",
+  "interrupt",
+  "flicker"
+ ],
+ "card": "patch.display-atomic-switch",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

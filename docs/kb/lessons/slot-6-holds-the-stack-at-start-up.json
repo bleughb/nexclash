@@ -1,0 +1,27 @@
+{
+ "id": "lesson.slot-6-holds-the-stack-at-start-up",
+ "kind": "pitfall",
+ "claim": "At start-up the stack of the NEX stub is in MMU slot 6: a page mapped there crashes the first routine that returns. Look at PC and SP at the crash, and use slots 3 and 7 or a page that is mapped already.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Met twice: at the first step of a picture transition and after the Copper list of its start-up picture.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "slot 6",
+  "start-up stack",
+  "NEX stub",
+  "MMU",
+  "crash"
+ ],
+ "card": "patch.mosaic-transition",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

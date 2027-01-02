@@ -10,6 +10,15 @@ z80tonex.convert calls worked(): each picture's drawn dots are looked for in the
 makes the other dots of them is tried out (startrule.py), and the steps are written down. A dot no rule gives is written as one dot of
 our own and counted; over the bound (allowed()) the picture is not solved: it is named, and stays in the file as before. install()
 compares every byte with the engine's own pictures as for a recipe written by hand.
+
+Pictures the game keeps packed, as run lengths or behind tables of its own: `runs` are functions that add a routine to the recipe
+(startpics.Recipe.run) and give back what it returns. The drawn dots are then looked for in what each routine leaves behind, too:
+
+    def unpack(r):
+        return r.run(0x8000, work=(0x4000, 0xA000), view={0xC000: 1}, hl=0xC000)
+    self.start_pictures = startauto.auto(self.art.at, RECOLOUR['roles'], runs=[unpack])
+
+The pictures of the game's own memory come first, then those of each routine behind it, so the next one may use the same work pages.
 """
 import base64
 import collections
@@ -30,6 +39,7 @@ SHARE = 24                      # one of so many drawn dots: a dot costs three b
 READS = 40                      # reads a picture may take
 REACH = 1600                    # bytes from a drawing to its mask, either way
 WAYS = ('set', 'clear', 'beyond')       # what a mask's bit says: the bits that are set, that are not, that are set where nothing is drawn
+NEAR = 128                      # bytes round a stretch a routine has written that belong to it, though they are the game's
 ALONE = 24                      # pictures no common rule fits that are tried one by one
 SETS = 8                        # pictures of a kind the choice of the drawn colours looks at
 
@@ -97,12 +107,13 @@ def from_rects(rects):
     return [Picture(n, [Piece(*r[:6], *(r[6:] or (8, r[2]))) for r in rs]) for n, rs in rects.items()]
 
 
-def auto(figures=None, roles=None, rects=None, plain=None, view=None, bank=None, hide=(), keep=None):
+def auto(figures=None, roles=None, rects=None, plain=None, view=None, bank=None, hide=(), keep=None, runs=()):
     """What an engine gives as `start_pictures`. figures, roles: paint_figures()'s figures and RECOLOUR['roles'] (banks, at); rects: see
     from_rects(). plain: () -> {bank: bytes} of the pictures without a painted map. hide: [(bank, first, last + 1)] not to be read.
-    keep: the game's module name: its recipe is kept in docs/profiles/NAME_pictures.json (see kept())"""
+    keep: the game's module name: its recipe is kept in docs/profiles/NAME_pictures.json (see kept()). runs: [function(recipe) -> what its
+    run() gave back]: see above"""
     pics = (from_figures(figures, roles['banks'], roles.get('at', 0)) if figures else []) + (from_rects(rects) if rects else [])
-    return Auto(pics, plain, view, bank, hide, keep)
+    return Auto(pics, plain, view, bank, hide, keep, runs)
 
 
 KEEP = 'NEXCLASH_KEEP_PICTURES'                         # set: a recipe that had to be worked out is written beside the profile
@@ -127,6 +138,7 @@ def kept(name, key):
     r = startpics.Recipe()
     data = lambda t: zlib.decompress(base64.b85decode(t))       # noqa: E731
     r.out, r.marks, r.whole, r.lines, r.bank = bytearray(data(d['steps'])), d['marks'], d['whole'], d['lines'], d['bank']
+    r.works = {base: startpics.WORK + n for n, base in enumerate(d.get('works', ()))}
     pieces = [bytes.fromhex(q) for q in d['pieces']]
     r.pieces = {q: q for q in pieces}
     r.calls = [(at, pieces[n]) for at, n in d['calls']]
@@ -140,9 +152,11 @@ def put_by(name, key, r, unsolved, own):
         with open(_file(name), encoding='utf-8') as f:
             old = json.load(f)['recipes']
     pieces = list(r.pieces)
-    d = {'own': own, 'unsolved': unsolved, 'whole': bool(r.whole), 'lines': int(r.lines), 'bank': r.bank, 'marks': [int(q) for q in r.marks],
+    d = {'own': own, 'unsolved': unsolved, 'whole': int(r.whole) if r.whole > 1 else bool(r.whole), 'lines': int(r.lines), 'bank': r.bank, 'marks': [int(q) for q in r.marks],
          'pieces': [bytes(r.pieces[q]).hex() for q in pieces], 'calls': [(int(at), pieces.index(q)) for at, q in r.calls],
          'steps': base64.b85encode(zlib.compress(bytes(r.out), 9)).decode('ascii')}
+    if r.works:
+        d['works'] = [int(q) for q in r.works]
     out = {k: v for k, v in old.items() if k in _USED.get(name, ())}
     out[key] = d
     _USED.setdefault(name, []).append(key)
@@ -157,8 +171,8 @@ _DONE = collections.OrderedDict()                       # a build works its reci
 
 
 class Auto:
-    def __init__(self, pictures, plain=None, view=None, bank=None, hide=(), keep=None):
-        self.keep = keep
+    def __init__(self, pictures, plain=None, view=None, bank=None, hide=(), keep=None, runs=()):
+        self.keep, self.runs = keep, tuple(runs)
         self.pictures, self.plain, self.view, self.bank, self.hide = pictures, plain, dict(view or startpics.GAME48), bank, tuple(hide)
         self.unsolved, self.own, self.recipe, self.seconds = [], 0, None, 0.0
 
@@ -172,6 +186,11 @@ class Auto:
         for d in (game, base):
             for b in sorted(d):
                 key.update(bytes([b]) + bytes(d[b]))
+        if self.runs:
+            r = startpics.Recipe(self.view, self.bank)
+            for one in self.runs:
+                one(r)
+            key.update(bytes(r.out))
         key = key.hexdigest()
         if key not in _DONE:
             _DONE[key] = kept(self.keep, key)
@@ -228,10 +247,41 @@ class _Maker:
     def __init__(self, job, game, made):
         self.job, self.game, self.made = job, game, made
         hide = [startpics.PRINTER, *job.hide]
-        self.mem = startfind.Memory(game, job.view, hide)
+        self.mem = startfind.Memory(game, job.view, hide, self.left())
         self.finder = startfind.Finder(self.mem)
         self.rules = []                                 # [(drawn colours, [mask offsets], steps, table)] that solved a kind
         self.unsolved, self.own, self.told, self.inside = [], 0, [], ()
+
+    def left(self):
+        """What each of the job's routines leaves behind: [[(what run() gave back, address, bytes)]]: the stretches that differ from the game's
+        memory, with a little of what stands round them"""
+        np = _np()
+        r, pages, out = startpics.Recipe(self.job.view, self.job.bank), startpics._pages(self.game), []
+        for one in self.job.runs:
+            lo = len(r.out)
+            view = one(r)
+            startpics.run(r.bytes_at(0, lo), 0, pages)
+            at = [q for q in view if view[q] >= startpics.WORK]
+            own = {q: 2 * self.job.view[q & 0xC000] + (q >> 13 & 1) for q in at if q & 0xC000 in self.job.view}        # not-address: a page's number
+            data, same = bytearray(1 << 16), np.ones(1 << 16, bool)
+            for q in at:
+                data[q:q + startpics.PAGE] = pages[view[q]]
+                a, b = (np.frombuffer(bytes(d), np.uint8) for d in (pages[view[q]], pages.get(own.get(q), bytes(startpics.PAGE))))
+                same[q:q + startpics.PAGE] = a == b
+            new, those = np.flatnonzero(~same), []
+            for q in np.split(new, np.flatnonzero(np.diff(new) > 2 * NEAR) + 1) if len(new) else []:
+                first, last = int(q[0]), int(q[-1])
+                while first & startpics.PAGE - 1 and first > q[0] - NEAR:
+                    first -= 1
+                while last + 1 & startpics.PAGE - 1 and last < q[-1] + NEAR:
+                    last += 1
+                those.append((view, first, bytes(data[first:last + 1])))
+            out.append(those)
+        return out
+
+    def routines(self, p):
+        """The routines whose bytes a picture reads (from 1; its steps stand behind that one)"""
+        return {self.mem.routine(q.a) for q in p.reads + [r for c in p.companions for r in p.masks[c][0]]} - {0}
 
     # ---- the drawn dots
     def score(self, vals, pics):
@@ -624,6 +674,8 @@ class _Maker:
             return '%d of its %d dots by no read or rule' % (n, p.drawn)
         if len(p.reads) > READS:
             return '%d reads' % len(p.reads)
+        if len(self.routines(p)) > 1:
+            return 'its parts lie in what two routines leave'
         return None
 
     # ---- the steps
@@ -675,9 +727,17 @@ class _Maker:
         self.r = startpics.Recipe(job.view, job.bank)
         self.done, self.at = {}, None
         self.pages = startpics._pages(self.game)
-        for p in sorted(ready, key=lambda p: (p.pieces[0].bank, p.pieces[0].off)):
+        for p in ready:
+            p.behind = max(self.routines(p), default=0) if p.same is None and not p.why_not else 0
+        runs = [None, *job.runs]
+        for p in sorted(ready, key=lambda p: (p.behind, p.pieces[0].bank, p.pieces[0].off)):
             if p.same is not None:
                 continue
+            while len(runs) > len(job.runs) + 1 - p.behind:             # the routines up to its own, each once
+                del runs[0]
+                lo = len(self.r.out)
+                runs[0](self.r)
+                startpics.run(self.r.bytes_at(0, lo), 0, self.pages)
             for q in [p] + (p.twins if p.why_not else []):
                 if p.why_not:
                     self.unsolved.append((q.name, p.why_not))
@@ -957,6 +1017,7 @@ def selfcheck():
         bad.append('startauto: another game\'s bytes give the same pictures')
     except ValueError:
         pass
+    bad += _check_runs(rng)
     # kept and read again
     import tempfile
     global _file
@@ -972,6 +1033,61 @@ def selfcheck():
                 bad.append('startauto: a kept recipe is used for other pictures')
         finally:
             _file = was
+    return bad
+
+
+def _check_runs(rng):
+    """A made-up game that keeps its drawings turned bit by bit, each half another way: two routines open them, one behind the other, into the same
+    page; the finder must find them there, and none without the routines"""
+    np, bad = _np(), []
+    game, made, args = _made_up(rng, 'lines', 'outline', n=4)
+    at, size = 0x2000, 4 * (72 + 5)                     # not-address: where _made_up() puts the drawings in bank 2
+    d = bytearray(game[2])
+    half = size // 2
+    d[at:at + size] = bytes(v ^ (0x5A if i < half else 0xC3) for i, v in enumerate(d[at:at + size]))       # not-address: any two
+    game = {**game, 2: bytes(d)}
+
+    def opened(first, key):
+        """LD A,(DE): XOR key: LD (HL),A: INC HL: INC DE: DEC BC: LD A,B: OR C: JR NZ: RET"""
+        return lambda r: r.run(0x8000, work=(0x8000,), put={0x8000: bytes([0x1A, 0xEE, key, 0x77, 0x23, 0x13, 0x0B, 0x78, 0xB1, 0x20, 0xF5, 0xC9])},
+                               de=0xA000 + first, hl=0x8400, bc=half)
+    runs = [opened(0, 0x5A), opened(half, 0xC3)]
+
+    def solved(what, want, made=made, **k):
+        a = auto(**args, **k)
+        try:
+            r = a.worked(game, made)
+            left, page = startpics.install(r, {**game, **made})
+            startpics.checked(left, page)
+            got = len(a.unsolved)
+        except ValueError as e:
+            got = 'nothing: %s' % str(e)[:160]
+            r = None
+        if got != want and not (want is None and r is None):
+            bad.append('startauto: packed drawings, %s: %s not solved, not %s' % (what, got, want))
+        return r
+    solved('no routine', None)
+    solved('one of two routines', 2, runs=runs[:1])
+    r = solved('two routines', 0, runs=runs)
+    if r is not None:
+        import tempfile
+        global _file
+        was = _file
+        with tempfile.TemporaryDirectory() as tmp:
+            _file = lambda name: os.path.join(tmp, name)        # noqa: E731
+            try:
+                put_by('made', 'k', r, [], 0)
+                if startpics.layout(kept('made', 'k')[0], 41) != startpics.layout(r, 41):       # not-address: a bank
+                    bad.append('startauto: a kept recipe with a routine comes back otherwise')
+            finally:
+                _file = was
+    # one picture half out of each: both halves of the canvas must not be read from one page that holds only one of them
+    a = auto(**args, runs=runs)
+    m = _Maker(a, game, made)
+    low = [next(lo for lo, n in m.mem.behind if n == k) for k in (1, 2)]
+    p = types.SimpleNamespace(reads=[types.SimpleNamespace(a=low[0]), types.SimpleNamespace(a=low[1])], companions=[], lost=np.zeros(1), own=[], plug=[], drawn=100)
+    if 'two routines' not in (m.why(p) or ''):
+        bad.append('startauto: a picture out of two routines\' bytes is taken')
     return bad
 
 

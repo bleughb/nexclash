@@ -1,0 +1,27 @@
+{
+ "id": "lesson.compare-a-scenery-build-with-its-own-screen",
+ "kind": "pitfall",
+ "claim": "A check of painted scenery that starts from the original's screen and buffer reports faults beside every item: carry the build's own screen and buffer through the run. Ignoring those faults hides real ones.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Met in the room form of the clean-scenery option.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "scenery check",
+  "own screen",
+  "buffer",
+  "items",
+  "false fault"
+ ],
+ "card": "patch.clean-scenery",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

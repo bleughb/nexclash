@@ -1,0 +1,27 @@
+{
+ "id": "lesson.nops-over-a-store-change-r",
+ "kind": "pitfall",
+ "claim": "A store replaced by NOPs fetches more opcodes than the store did, so R differs by one for each run of it: where A is not needed afterwards, turn the store into a load of the same length (FD 77 to FD 7E).",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Found by counting the opcode fetches (M1) of the old and the new bytes.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "R register",
+  "NOP",
+  "removed store",
+  "opcode fetches",
+  "FD 7E"
+ ],
+ "card": "patch.preserve-r",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

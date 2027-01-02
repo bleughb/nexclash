@@ -62,10 +62,9 @@ HLIB_V_STEADY, 9 bytes; about 270 bytes of code.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| a pass a frame too long | a frame without a hook | hook times | a debt hook in the gap | - |
 | quiet passes a few % slow | what the hooks leave unmeasured | quiet third | the loop-end call's HL | a lower target |
-| noise or tone changed | a sound's wait banked | port FE times | keep that wait | - |
-| keys a pass early | the probe before the wait | lockstep | probe after the key read | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `pace-window-needs-tick`, `pace-input-timing`, `a-sounds-own-wait-is-not-time-to-save`.
 
 ## Verification
 `nexclash/steady.py selfcheck`: passes of known work, four planted faults; a twin equal to the default build refused.

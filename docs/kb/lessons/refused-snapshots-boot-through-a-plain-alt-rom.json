@@ -1,0 +1,24 @@
+{
+ "id": "lesson.refused-snapshots-boot-through-a-plain-alt-rom",
+ "kind": "fact",
+ "claim": "Snapshots the converter refuses for want of a place for its tail (stack at the top or at 0, interrupts on or off, PC in the ROM) start through tailplace.PlainAltrom.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Five refused reference snapshots with SP from 0xFFCC to 0x0000 started clean in the boot check (2026-12-07).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "refused snapshot",
+  "start-up tail",
+  "PlainAltrom",
+  "stack",
+  "ROM"
+ ],
+ "card": "patch.tail-restore",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

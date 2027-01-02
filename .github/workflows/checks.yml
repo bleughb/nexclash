@@ -33,6 +33,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}      # reads the pull request's labels
         run: python tools/ownfiles.py --base origin/main --head HEAD
+      - name: A new game or version carries no pictures made from the game, or its record says why (docs/NXC_PATCHES.md section 5)
+        run: python -m nexclash.derived --release --base origin/main
   windows:
     # Six past fixes were Windows-only (fork spawn, cp1252, paths): the doc checks and one hook rebuild on Windows too.
     runs-on: windows-latest
@@ -74,6 +76,8 @@ jobs:
       - name: Is this one game's own files only? (then its group's pull request runs the checks of the tools, not this one)
         id: scope
         run: python tools/ownfiles.py --one-game | tee -a "$GITHUB_OUTPUT"
+      - name: Every hook profile is its .asm's bytes (bundled sjasmplus; the builds ship the profile, one game's pull request too)
+        run: python tools/asm2profile.py --check --all
       - name: learncheck self-check (parser, tags, distinct-game counts)
         run: python tools/learncheck.py --selfcheck
       - name: stage_close self-check (the Stage log line)

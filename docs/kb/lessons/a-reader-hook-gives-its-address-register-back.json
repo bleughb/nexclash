@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-reader-hook-gives-its-address-register-back",
+ "kind": "pitfall",
+ "claim": "A hook that reads the shadow attribute leaves the shadow's address in a register, and the game goes on with it: restore the register and compare all registers at the hook's exit.",
+ "evidence": [
+  {
+   "game": "games/cauldron.md",
+   "text": "The PEEK routine of its run-time system: H differed after the hook.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "attribute shadow",
+  "reader hook",
+  "register",
+  "address",
+  "differential"
+ ],
+ "card": "patch.attribute-shadow",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

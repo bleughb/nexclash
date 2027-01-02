@@ -1,5 +1,5 @@
 """The alpha grade (owner, 2026-12-31): "It starts, it plays, and the main figures have their own colours. Nobody has checked it
-properly." docs/BULK.md "Check marks".
+properly." docs/MARKS.md.
 
 One place for the words a player reads and for the one question every check asks of an alpha: what is this record let off, and why?
 Only tools/alphacheck.py gives the mark; a B2 pass raises it to beta, and nothing here applies any longer. Imports nothing of the

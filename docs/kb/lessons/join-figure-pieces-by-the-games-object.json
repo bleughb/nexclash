@@ -1,0 +1,27 @@
+{
+ "id": "lesson.join-figure-pieces-by-the-games-object",
+ "kind": "method",
+ "claim": "On a colour sheet join a figure's pieces by the game's own object: a hook in the routine that builds its draw list tags every piece. Boxes that touch merge two figures that stand side by side.",
+ "evidence": [
+  {
+   "game": "games/midnight_resistance.md",
+   "text": "Joined by touching boxes, a figure next to a thrown weapon, or two figures side by side, became one figure on the sheet.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "colour sheet",
+  "pieces",
+  "join",
+  "draw list",
+  "object",
+  "touching boxes"
+ ],
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.github-from-a-cloud-session",
+ "kind": "fact",
+ "claim": "In a cloud session git pushes only to repositories attached to the session (else 403), and GraphQL is blocked: open a pull request with `gh api repos/OWNER/REPO/pulls -f title=.. -f head=.. -f base=.. -f body=..`.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "The 403 says \"not in this session's authorized repository set\". `gh pr create` failed there; the gh token could be invalid too (`env -u GH_TOKEN gh api ...`).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "GitHub",
+  "cloud session",
+  "push",
+  "403",
+  "GraphQL",
+  "pull request"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

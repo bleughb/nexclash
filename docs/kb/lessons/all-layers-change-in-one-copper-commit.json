@@ -1,0 +1,28 @@
+{
+ "id": "lesson.all-layers-change-in-one-copper-commit",
+ "kind": "pitfall",
+ "claim": "Layers that change separately in the middle of a frame look like ghosts or a bad sync: change sprites, tilemap and layer enables together in one Copper commit below the picture.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "One commit at video line 224.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "ghosting",
+  "layers",
+  "Copper",
+  "one commit",
+  "line 224"
+ ],
+ "card": "patch.hybrid-display-replacement",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

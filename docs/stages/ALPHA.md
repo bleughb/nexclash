@@ -6,12 +6,18 @@
 The survey runs by itself: `python tools/runner.py -d FOLDER check --timeout 540` (again while it says RUNNING). Then fill "## Facts" in
 `games/<slug>.md` from FOLDER/survey/scout.md: the start state, the keys, who the player and the main enemies are. Reading code:
 `python tools/runner.py -d FOLDER dis 0xADDR`.
+- `- Pace start: SPACE then ENTER`: the keys from the snapshot into play (`1 then wait 200 then 0`: a wait in frames).
+- `- Pace keys: Q, A, O, P, SPACE`: the keys held in play, commas between (joystick: `K:LEFT, K:RIGHT, K:FIRE`).
+- No start found, or the machine moved nothing: ask the user for both, never guess. The check tries them in the simulator.
+- GATE in survey.md: were all drawing calls seen running? For an alpha a report, never a stop.
+
+AL plays the build in an emulator: `init` said whether this machine has one; get it now, not then.
 
 ## A1
 1. Name the routine that draws the figures: the `- Routine` line in "## Facts", with the instruction that writes the picture.
 2. Ask the user ONE question: the player and the main enemies become sprites in these fixed colours (name them); anything else? Write
    their answer after `- Approved:`. Never answer for them.
-3. `git switch -c add-<slug>`.
+3. Clone only (a release zip has no git): `git switch -c add-<slug>`.
 
 ## AL
 Write only these files, after the nearest engine of the same kind (`docs/ENGINE_TEMPLATES.md`) and `tools/templates/named_sites/`:

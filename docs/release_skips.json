@@ -1,0 +1,9 @@
+{
+ "note": "Games tools/release_check.py cannot rebuild, each with the reason and the day it was listed (docs/MAINTAIN.md \"Release\"). A game it cannot rebuild that is not here stops the release; one that can be rebuilt again is taken off.",
+ "skips": {
+  "space_harrier": {
+   "why": "its record holds no rebuild recipe: it is built by its own commands (games/space_harrier.md)",
+   "since": "2027-01-02"
+  }
+ }
+}

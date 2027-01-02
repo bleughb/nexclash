@@ -49,9 +49,8 @@ NEX banks no game state uses (R-Type: code bank 8, PICTURE_PAGES); the stub byte
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | trainers do nothing with the intro | game banks loaded from the file by the front end | where the trainer's bank comes from | front end in free banks of the same build | trainers patched into the front end's loader |
-| .nxc toggle refused | option builds differ in length | compare bank lists | same banks in both builds | - |
-| crash or wrong start after the front end | stub bytes or registers not restored | compare the machine at the game's first instruction | restore everything the stub sets | - |
-| corruption in a later level | a "free" bank is used late | page-use scan over all levels | other banks | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-toggles-builds-need-the-same-banks`, `a-front-end-gives-back-all-it-changed`, `a-free-bank-may-be-used-in-a-later-level`.
 
 ## Verification
 Game pages at the jump into the game = option-off build; both builds reach the title; nxc.py checks every toggle and trainer combination (LEARNINGS 2.4).

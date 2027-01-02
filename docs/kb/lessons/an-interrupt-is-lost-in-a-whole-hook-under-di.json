@@ -1,0 +1,27 @@
+{
+ "id": "lesson.an-interrupt-is-lost-in-a-whole-hook-under-di",
+ "kind": "pitfall",
+ "claim": "Interrupts can be lost without any LD A,I: a poll loop or a whole hook with interrupts off covers the interrupt line. Keep interrupts off for each poll only, or defer the handler; a longer EI pause alone does not cure it.",
+ "evidence": [
+  {
+   "game": "games/renegade.md",
+   "text": "The sign is fewer interrupts a second than the original and music that drags; JNext's count of samples with interrupts off at the interrupt line shows it (jnext.counters di_lines).",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "lost interrupt",
+  "DI",
+  "poll loop",
+  "music",
+  "di_lines"
+ ],
+ "card": "patch.iff-safe-read",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

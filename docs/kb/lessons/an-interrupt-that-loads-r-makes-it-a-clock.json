@@ -1,0 +1,28 @@
+{
+ "id": "lesson.an-interrupt-that-loads-r-makes-it-a-clock",
+ "kind": "pitfall",
+ "claim": "Where the interrupt routine loads R (ED 4F), R counts the opcode fetches since the interrupt: no constant in a hook gives the original's value once hooks change the time. Feed the recorded values in the replay instead.",
+ "evidence": [
+  {
+   "game": "games/cabal.md",
+   "text": "The routine at $9A15 loads R.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "R register",
+  "LD R,A",
+  "interrupt routine",
+  "M1 count",
+  "replay values"
+ ],
+ "card": "patch.preserve-r",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

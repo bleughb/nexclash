@@ -73,6 +73,8 @@ None; observation must not alter the game state being measured.
 | Objects merge | shared pointer mistaken for identity | compare simultaneous objects | include validated owner/context | pointer alone |
 | Coordinates disagree | units or callback timing wrong | compare actual writes | establish transform and capture boundary | guess from one event |
 
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `eightbit-x-wrap-clipping`, `a-known-draw-routine-can-be-read-at-its-entry`, `check-a-parameter-model-on-ticks-it-was-not-built-from`.
+
 ## Verification
 Predict writes for a held-out draw and compare positions, dimensions and source bytes. A deliberately
 wrong coordinate transform or stale height must disagree on a discriminating case. Inferno's
@@ -80,12 +82,6 @@ broader original-image quick runs detect the missing eight-bit wrap; this valida
 transform, not the safety or completeness of replacement hooks.
 
 ## Evidence
-- Inferno: games/inferno.md (the tile and visibility model checks lived in nexclash/inferno.py until the early
-  experiments were removed, December 2026; they are in the git history before that commit).
-  Original map and visible ULA checks on held-out quick ticks caught missing modulo-256 x;
-  the incorrect-coordinate control is checked against the same original events and tile data.
-- External source (metadata), source-reviewed only: Elite's `OnDrawLine` captures B/C/D/E/H/L at
-  hard-coded 0xEE9D; the viewer transforms endpoints. It assumes the routine is already known.
 - Motivation only, not an application: games/atic_atac.md records the static-height
   mistake and live one-row effect; games/chuckie_egg.md documents caller-dependent parameters.
 Active: records/batman.json#batman.plots

@@ -39,15 +39,18 @@ is not seen as a window. A game that composes its picture in a buffer and copies
 
   - Drawn over figures: 0xA-0xB[, ...]: <what it is, and how the build shows it, 5 words or more>
 
-The gate (`--gate`, a stage's step): a new build fails on a FAULT, on an unnamed writer, on a missing plotters line. A build that is
-the released one (`--released`: the caller compares the MD5) gets the same text as a warning. NOT REACHED passes the gate and says so.
+The gate (`--gate`, a stage's step) judges round the windows standcheck finds in the recording (`--stop N`: its first N frames instead), each from the
+machine's own state there. A new build fails on a FAULT, on an unnamed writer, on a missing plotters line. Where it judged nothing (NOT REACHED, `none`,
+no recording, not run) it never says passed: NOT JUDGED, exit 3, until standcheck has judged the same build (`--stand` its --json file) or the notes have
+a `- Windows seen:` line (standcheck's head). A build that is
+the released one (`--released`: the caller compares the MD5) gets the same text as a warning.
 
 Every run plants two faults of its own in the build's pictures, from the same marks: the sprites frozen as they were when a window came
 (must be `left over`), and all sprites hidden from then on (must be `hidden` or `bare`). With no figure overwritten in the run
 the check proves nothing: NOT REACHED, never a pass.
 
 Not modelled (as hookdiff): Layer 2, the tilemap, DMA time; frames where one is shown, or the lockstep was lost, are not judged, and
-counted. Exit 0 PASS, 1 FAULT, 2 not run or NOT REACHED.
+counted. Exit 0 PASS, 1 FAULT, 2 not run or NOT REACHED; the gate: 0 passed, answered or released, 1 failed, 3 not judged.
 """
 import argparse
 import collections
@@ -55,6 +58,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import zlib
 
 from . import hookdiff as hd
@@ -63,6 +67,9 @@ HOLD = 10                  # displayed frames in a row a wrong pixel must show b
 BRIEF = 3                  # fewer than this is the lockstep's own grain: a frame ends between the game's store and the hook
 KEY = '- Figure plotters:'
 LOST_MAX = 0.1             # share of frames not judged (lockstep lost, a layer not modelled) above which the run proves nothing
+ENOUGH = 0.5               # ... of the frames round the recording's windows this share is enough; the windows not judged are named
+JUDGED = ('frames judged', 'frames not judged')
+FIRST = 3000               # a recording in which no window is found: its first frames
 UNSEEN = 0.02              # share of frames inside hooked routines (no game point: not seen) that asks for the second run
 MIN_BACK = 4               # bytes a window took before "put back" is believed of them all
 KEEP = 12                  # faults listed, pictures kept
@@ -240,7 +247,7 @@ class Original:
     def __init__(self, run_of, ranges, segment):
         self.run_of, self.ranges, self.segment = run_of, ranges, segment      # segment(state, log) when one is complete
         self.log, self.run, self.sim, self.start, self.R = [], None, None, None, None
-        self.frame, self.desync = 0, None
+        self.frame, self.base, self.desync = 0, 0, None
         self.read_filter = (0, range(0x4000, 0x5800))
         self.code = frozenset(a for lo, hi in ranges for a in range(lo, hi + 1))
         self.plots = 0
@@ -301,7 +308,7 @@ class Original:
         self.last = -1
 
     def on_frame(self, n):
-        self.frame = n
+        self.frame = self.base + n
         self.due = True
 
     def on_desync(self, f, message):
@@ -639,7 +646,7 @@ def _check(b, own, rzx, ranges, stop, progress, snapshots, short):
     judges = Judge('build'), Plant('frozen'), Plant('none')
     boot = b.save()
     info = {}
-    res = {'plots': 0, 'frames': 0, 'segments': 0, 'desync': [], 'unsure': 0, 'layers': collections.Counter()}
+    res = {'plots': 0, 'frames': 0, 'segments': 0, 'desync': [], 'unsure': 0, 'layers': collections.Counter(), 'windows': []}
 
     shorter = {}
 
@@ -692,10 +699,15 @@ def _check(b, own, rzx, ranges, stop, progress, snapshots, short):
             Original.finish(self)
 
     for path in rzx:
+        path, first = path if isinstance(path, tuple) else (path, None)      # windowed(): a part, and where it begins
         h = Hooks(lambda o: Run(o, b, own, short), ranges, segment)
-        res['frames'] += simrun.play_rzx(path, h, stop=stop, keep_snapshots=snapshots)
+        h.base, was = first or 0, [judges[0].c[k] for k in JUDGED]
+        n = simrun.play_rzx(path, h, stop=stop, keep_snapshots=snapshots)
         h.finish()
+        res['frames'] += n
         res['plots'] += h.plots
+        if first is not None:
+            res['windows'].append((first, n) + tuple(judges[0].c[k] - w for k, w in zip(JUDGED, was)))
         if h.desync:
             res['desync'].append((os.path.basename(path),) + tuple(h.desync))
     for j in judges:
@@ -718,10 +730,24 @@ def spans(pcs, gap=32):
     return [tuple(x) for x in out]
 
 
-def gate(z80, nex, rzx, notes, released=False, **kw):
+def not_judged(why, notes, stand=None, released=False):
+    """The gate's words where it judged nothing -> (0 answered, or released; 3 open, the line). stand: standcheck's result of the same build."""
+    from . import standcheck
+    ask, text = standcheck.asks(stand, notes), standcheck.seen(notes)[0]
+    if released or not ask:
+        return 0, 'Window gate: not judged here (%s): %s' % (why, 'the notes say: %s' % text[:200] if text else 'standcheck judged this build: %s' % standcheck.lines(
+            stand)[-1].partition(': ')[2] if stand and not ask else 'released as it is: look at its windows in the next version')
+    return 3, 'Window gate: NOT JUDGED (%s): %s' % (why, ask)
+
+
+def gate(z80, nex, rzx, notes, released=False, stand=None, **kw):
     """The stage's step (see the head) -> (exit code, lines, result or None): 0 passed, or a warning only (released), 1 failed,
-    2 not run. notes: the text of games/<game>.md."""
+    3 not judged. notes: the text of games/<game>.md; stand: standcheck's result of this build."""
     out, bad, res = [], [], None
+
+    def nothing(why):
+        code, said = not_judged(why, notes, stand, released)
+        return code, out + [said], res
     none = [m for m in map(NONE.match, notes.splitlines()) if m]
     try:
         ranges, named = declared(notes), named_over(notes)
@@ -729,15 +755,15 @@ def gate(z80, nex, rzx, notes, released=False, **kw):
         ranges, named, bad = None, [], [str(e)]
     if not ranges and not bad:
         if none:
-            return 0, ['Window gate: NOT JUDGED: no figure plotters: %s' % none[0].group(1)], None
+            return nothing('no figure plotters: %s' % none[0].group(1))
         bad.append('the notes name no code that draws the figures: a line "%s 0xA-0xB: <what they are>"' % KEY)
     if not bad and not rzx:
-        return 0, ['Window gate: NOT JUDGED: no recording; look at each window over a figure yourself'], None
+        return nothing('no recording')
     if not bad:
         try:
             res = run_files(z80, nex, rzx, ranges, **kw)
         except Exception as e:                   # noqa: BLE001 - a build the model cannot run is said, never a pass
-            return 2, ['Window gate: not run: %s: %s' % (type(e).__name__, e)], None
+            return nothing('not run: %s: %s' % (type(e).__name__, e))
         out = lines(res)
         if res['verdict'] == 'FAULT':
             bad.append('the sprites do not do at a window what the original does')
@@ -746,9 +772,18 @@ def gate(z80, nex, rzx, notes, released=False, **kw):
         for lo, hi in spans(pc for pc in res['over'] if not any(a <= pc <= b for a, b in named)):
             bad.append('0x%04X-0x%04X draws over figures and lies under the sprites: name it (a figure\'s own plotter: in "%s"; else a line '
                        '"%s 0x%04X-0x%04X: <what it is, how the build shows it>")' % (lo, hi, KEY, OVER, lo, hi))
-    said = 'passed%s' % (' (%s: %s)' % (res['verdict'], res['why']) if res and res['verdict'] == 'NOT REACHED' else '') if not bad else \
+    if not bad and res['verdict'] != 'PASS':
+        return nothing('%s: %s' % (res['verdict'], res['why']))
+    said = 'passed%s' % _which(res) if not bad else \
         ('WARNING, released as it is, cure it in the next version: ' if released else 'FAILED: ') + '; '.join(bad)
     return int(bool(bad) and not released), out + ['Window gate: ' + said], res
+
+
+def _which(res):
+    """' (6 of 8 windows judged; not: frame 1200 (40 of 160 frames), ..)': what a pass stands on"""
+    ws = res.get('windows')
+    lost = ['frame %d (%d of %d frames)' % (a, n, n + x) for a, _, n, x in ws or () if n < (1 - LOST_MAX) * (n + x)]
+    return ' (%d of %d windows judged%s)' % (len(ws) - len(lost), len(ws), '; not: ' + ', '.join(lost) if lost else '') if ws else ''
 
 
 def verdict(res):
@@ -758,7 +793,7 @@ def verdict(res):
         return 'FAULT', ''
     if not res['plots']:
         return 'NOT REACHED', 'the figure plotters named never wrote to the screen'
-    if not n or c['frames not judged'] > LOST_MAX * n:
+    if not n or c['frames not judged'] > (1 - ENOUGH if res.get('windows') else LOST_MAX) * n:
         return 'NOT REACHED', '%d of %d frames not judged' % (c['frames not judged'], n)
     if not c['of them shown by a sprite']:
         return 'NOT REACHED', 'no figure a sprite shows was overwritten in this run: open a window over one'
@@ -840,9 +875,24 @@ def pictures(res, out):
     return done
 
 
-def run_files(z80, nex, rzx, ranges, stop=None, progress=None, snapshots='auto'):
+def windowed(rzx, folder):
+    """The places where the picture changes most in each recording (standcheck.sample: a window, a wipe, a death, a new level), as recordings of
+    their own: each starts from the machine's state there, so a lockstep lost in one is taken up again in the next. -> [(file, first frame)]"""
+    from . import rzx as RZ, standcheck
+    out = []
+    for path in rzx:
+        for first, n, _ in standcheck.sample(path):
+            out.append((os.path.join(folder, 'window_%02d.rzx' % len(out)), first))
+            RZ.cut(path, first, n, out[-1][0])
+    return out
+
+
+def run_files(z80, nex, rzx, ranges, stop=None, progress=None, snapshots='auto', windows=False):
+    """windows: round the recording's own windows (windowed; its FIRST frames when there is none) in place of the whole recording or its first `stop` frames"""
     o, b, note = hd.start_sides(z80, nex)
-    res = check(b, hd.own_bytes(o, b), rzx, ranges, stop=stop, progress=progress, snapshots=snapshots)
+    with tempfile.TemporaryDirectory(prefix='windowcheck_') as t:
+        parts = windowed(rzx, t) if windows else []
+        res = check(b, hd.own_bytes(o, b), parts or rzx, ranges, stop=FIRST if windows and not parts else stop, progress=progress, snapshots=snapshots)
     res['start'] = note
     return res
 
@@ -933,7 +983,9 @@ def selfcheck():
                 return ran[key]
             with mock.patch.object(sys.modules[__name__], 'run_files', once):
                 return gate('', '', k.pop('rzx', [sparky if sparks else rec]), notes, **k)[:2]
-        line = KEY + ' 0x8800-0x880F: the plotter'
+        line, none = KEY + ' 0x8800-0x880F: the plotter', KEY + ' none: the picture is made in a buffer'
+        told = '\n- Windows seen: the shop, frame 1200 (look/stand): its sprites go'
+        stood = lambda v: dict(verdict=v, judged=9, frames=9, brief=0, windows=[], why={}, faults=[dict(frame=20, last=50, kind='left over')] * (v == 'FAULT'))      # noqa: E731
         spark = '\n' + OVER + ' 0x9100-0x9108: sparks, hidden by the solid sprite on purpose'
         for name, want, said, r in (
                 ('a good build', 0, 'gate: passed', gated(line)), ('a fault', 1, 'gate: FAILED', gated(line, 'leave')),
@@ -942,11 +994,26 @@ def selfcheck():
                 ('sparks nobody named, released', 0, '0x9106-0x9106 draws over', gated(line, sparks=True, released=True)),
                 ('sparks named', 0, 'gate: passed', gated(line + spark, sparks=True)),
                 ('sparks named without a reason', 1, '5 words', gated(line + '\n' + OVER + ' 0x9100-0x9108: sparks')),
-                ('no plotters line', 1, 'name no code', gated('x')), ('no plotters, with a reason', 0, 'NOT JUDGED', gated(KEY + ' none: the picture is made in a buffer')),
+                ('no plotters line', 1, 'name no code', gated('x')), ('no plotters, with a reason', 3, 'NOT JUDGED (no figure plotters', gated(none)),
                 ('plotters that never draw', 1, 'never wrote', gated(KEY + ' 0x8900-0x890F: not the plotter')),
-                ('no window reached', 0, 'NOT REACHED', gated(line, stop=15)), ('no recording', 0, 'NOT JUDGED', gated(line, rzx=[]))):
-            if r[0] != want or said not in r[1][-1]:
+                ('no window reached', 3, 'NOT JUDGED (NOT REACHED', gated(line, stop=15)), ('no recording', 3, 'NOT JUDGED (no recording', gated(line, rzx=[])),
+                ('no window reached, released', 0, 'released as it is', gated(line, stop=15, released=True)),
+                ('no window reached, a notes line', 0, 'the notes say: the shop', gated(line + told, stop=15)),
+                ('no window reached, an empty notes line', 3, 'Windows seen', gated(line + told[:-30], stop=15)),
+                ('no plotters, standcheck judged', 0, 'standcheck judged this build: PASS', gated(none, stand=stood('PASS'))),
+                ('no plotters, standcheck could not', 3, 'Windows seen', gated(none, stand=stood('NOT JUDGED'))),
+                ('no plotters, standcheck found a fault', 3, 'cure the fault', gated(none, stand=stood('FAULT'))),
+                ('a build the model cannot run', 3, 'NOT JUDGED (not run', gated(line, 'no such build'))):
+            if r[0] != want or said not in r[1][-1] or ('passed' in r[1][-1]) != (name in ('a good build', 'sparks named')):
                 bad.append('gate, %s: %d %s' % (name, r[0], r[1][-1]))
+        o, b = hd.flat_original(mem), hd.flat_build(made_up_build(mem, 'leave'))
+        r = check(b, hd.own_bytes(o, b), [(rec, 500), (rec, 900)], [(0x8800, 0x880F)])        # two windows: each from its own start, in the recording's frames
+        if [w[0] for w in r['windows']] != [500, 900] or sorted({f['frame'] // 100 for f in r['faults']}) != [5, 9] or _which(r) != ' (2 of 2 windows judged)':
+            bad.append('two windows of a recording: %s, faults at %s' % (r['windows'], [f['frame'] for f in r['faults']]))
+        half = {'windows': [(500, 70, 60, 9), (900, 70, 69, 0)], 'counts': collections.Counter({'frames judged': 99, 'frames not judged': 30, 'of them shown by a sprite': 9}),
+                'faults': [], 'plots': 1, 'frozen': 1}
+        if verdict(half)[0] != 'PASS' or 'not: frame 500 (60 of 69 frames)' not in _which(half) or verdict(dict(half, windows=[]))[0] != 'NOT REACHED':
+            bad.append('windows partly judged: %s%s' % (verdict(half), _which(half)))
     lost = ['- Figure plotters: 0x8800-0x880F: text, 0x9A05-0x9CD8: text', '- Drawn over figures: 0x8800-0x880F: the box drawn over, 0x9000-0x900F: the end text',
             '- Replaced loop: 0xA277-0xA2EC: the hook runs every round; 0xB000-0xB010: this one too',
             '  - Pace loop: 0x924E: 0.99 emulator, 0x9300: 0.90 emulator']
@@ -1029,6 +1096,7 @@ def main(argv=None):
     ap.add_argument('--stop', type=int, help='frames of each recording (default: all)')
     ap.add_argument('--segments', action='store_true', help='play every snapshot of the recording as its own start')
     ap.add_argument('--gate', action='store_true', help='a stage\'s step: also fail on code that draws over figures and is not named in --notes')
+    ap.add_argument('--stand', help='with --gate: standcheck\'s --json file; its result of the same build answers for what is not judged here')
     ap.add_argument('--released', action='store_true', help='with --gate: the build is the released one, faults only warn')
     ap.add_argument('--out', help='pictures of the faults')
     ap.add_argument('--json')
@@ -1036,8 +1104,9 @@ def main(argv=None):
     if a.gate:
         with open(a.notes, encoding='utf-8') as fh:
             notes = fh.read()
-        code, said, res = gate(a.z80, a.nex, a.rzx, notes, a.released, stop=a.stop, snapshots=True if a.segments else 'auto',
-                               progress=lambda n: print('progress  : frame %d' % n, file=sys.stderr, flush=True))
+        from . import standcheck
+        code, said, res = gate(a.z80, a.nex, a.rzx, notes, a.released, a.stand and standcheck.same_build(a.stand, a.nex), stop=a.stop,
+                               snapshots=True if a.segments else 'auto', windows=not (a.stop or a.segments), progress=lambda n: print('progress  : frame %d' % n, file=sys.stderr, flush=True))
         print('\n'.join(said))
         if res:
             _write(a, res)

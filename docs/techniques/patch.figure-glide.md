@@ -51,9 +51,8 @@ Two figure tables and a move list (R-Type: bank 13 page 27, entry points at 0100
 |---|---|---|---|---|
 | garbled pattern | ISR selected 303B during an upload | upload with ISR stepping | busy only around uploads, count misses | busy for the whole plot (drops steps) |
 | move, hold, jump (4, 0, 0, 8) | ISR skipped while main code was in glide | per-frame x | count misses, make them up after the call | - |
-| letter swaps partner | matched by order only | per-object order | add the graphic to the key | - |
-| power-up doubled | flash frames paired with an effect | no-glide build comparison | no glide for colour overrides | - |
-| stop-go on the title | uneven update lengths | frames per update | fixed title pace | higher resolution (sprites are whole pixels) |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `pair-gliding-figures-by-order-and-graphic`, `no-glide-for-a-figure-that-changes-its-colour-set`, `a-glide-needs-updates-of-one-length`.
 
 ## Verification
 Per-frame position traces; a no-glide build (L2_NOGLIDE) for comparison; owner sweep test. Negative control: L2_GLIDE_NOIRQ shows 8 px steps.

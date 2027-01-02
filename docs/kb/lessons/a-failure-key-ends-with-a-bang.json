@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-failure-key-ends-with-a-bang",
+ "kind": "pitfall",
+ "claim": "In an engine's result a key is a failure only when it ENDS with `!`: write `<detail> FAIL!`, never `FAIL! <detail>`, and read the list of failures, not only PASSED.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "Four unit checks were written the wrong way round and could never fail; found on 2026-10-19 when a new one failed without a word.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "failure key",
+  "exclamation mark",
+  "selftest",
+  "auto",
+  "silent failure"
+ ],
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -15,8 +15,23 @@ Unsure an assistant is up to a stage? `python tools/tiercheck.py task TIER` sets
 Offer the optional items separately, each with what it buys. Never send, upload, fork or push for the user: you prepare, the user sends.
 
 ## Converting a game
-Do not walk docs/PLAYBOOK.md by hand: the stage runner starts at the true beginning and prints the next step (stages A0 survey,
-A1 design, B1 hooks, B2 verifier, B3 prove and hand in). Keep FOLDER outside the checkout; RESUME.md goes in FOLDER, never the checkout.
+**Already begun?** Its runner folder holds RUN.json and RESUME.md: read RESUME.md, then `python tools/runner.py -d FOLDER next`. Never `init` again.
+
+**A new game: ask the user one thing first, how far it shall go.** Any game will do, with or without attribute clash.
+
+| | Beta (the default) | Alpha |
+|---|---|---|
+| What it is | every check before the release, tested on more than one emulator | it starts, it plays, the main figures have their own colours; nobody has checked it properly |
+| Price | many hours of an assistant's work, and its tokens | far less work and tokens, paid with less testing and more bugs |
+| The player sees | the game's title | `[ALPHA]` before the title, "EXPERIMENTAL - LIKELY BUGGY" in the description |
+| Command | `init ...` | `init --grade alpha ...`: only at the start |
+| Later | B3 proves it over a whole recording | `runner.py -d FOLDER grade beta` goes on, what is done is kept; or somebody else does |
+
+No answer, or "you decide": beta. Someone with little to spend is well served with an alpha: say so, do not talk them out of it.
+
+The stage runner is the one process; docs/PLAYBOOK.md is a reference, never walked by hand. The runner starts at the true beginning and prints the next step (stages A0 survey,
+A1 design, B1 hooks, B2 verifier, B3 prove and hand in; an alpha has A0, A1, AL). Keep FOLDER outside the checkout; RESUME.md goes in FOLDER, never the checkout.
+A tape works too (`--snapshot GAME.tap` or `.tzx`: the runner makes the snapshot).
 `python tools/runner.py -d FOLDER init --snapshot GAME.z80 --rzx R.rzx` (names come from the file name; `--name` or `name` renames the player's files) (`--path maintainer` only for a maintainer, who may
 add `--start B1` when the analysis, notes and branch already exist). A recording is welcome, stronger evidence, not required:
 without `--rzx` stage A0 lets the machine play the snapshot (a recording labelled played_by machine).

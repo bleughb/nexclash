@@ -2,7 +2,7 @@
 
 One page a letter (docs/status/), one row per game, generated from the game's evidence record (docs/records/<game>.json, field
 "status"): edit the record, then `python -m nexclash.records views`. Details, decisions and
-checklists: games/<game>.md (named like the game's folder in the private repo; shared TID engine
+checklists: games/<game>.md (named like the game's folder in the reference repository; shared TID engine
 facts: games/tid_engine.md). MD5s: the records; docs/checksums/ lists them (generated).
 
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->

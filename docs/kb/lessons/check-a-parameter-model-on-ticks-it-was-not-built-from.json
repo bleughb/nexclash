@@ -1,0 +1,27 @@
+{
+ "id": "lesson.check-a-parameter-model-on-ticks-it-was-not-built-from",
+ "kind": "method",
+ "claim": "A model of a game's drawing parameters (place, size, clipping) is checked on recorded ticks it was not built from, against the original's map and visible screen, with wrong coordinates as the control.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Such a check caught the missing modulo-256 of x. Its code is in the git history only: the early experiments were removed from nexclash/inferno.py in December 2026.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "parameter model",
+  "held-out ticks",
+  "control",
+  "coordinates",
+  "map"
+ ],
+ "card": "detect.drawing-parameters",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

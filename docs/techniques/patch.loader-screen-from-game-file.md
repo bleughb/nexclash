@@ -64,9 +64,9 @@ None in the game.
 |---|---|---|---|---|
 | "no change" on hardware | the card's dot/NEXCLASH was never replaced | the file's MD5 on the card | copy the new loader | rebuilding the patch |
 | the screen appears late | it was shown after the unlock step | - | read it first, at ENTER | a screen inside the patch |
-| a crash from loader code | a call into the part overwritten after the menu, or menu-page code run at the wrong address | harness trace | resident routines only; menu page at its own slot | - |
 | "Game file is damaged" on a short file | a checked read | - | a plain read that tolerates a short count | - |
-| the patch's MD5 changes each make | a new nonce per make | - | compare the made .nex, not the .nxc | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `loader-code-stays-in-the-resident-part`, `compare-the-nex-a-patch-makes-not-the-patch`.
 
 ## Verification
 Loader harness (`py -3.13`, the `z80` package; 3.15 has no wheel): with the key the screen bytes at

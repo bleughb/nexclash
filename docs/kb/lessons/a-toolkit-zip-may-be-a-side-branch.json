@@ -1,0 +1,23 @@
+{
+ "id": "lesson.a-toolkit-zip-may-be-a-side-branch",
+ "kind": "pitfall",
+ "claim": "A toolkit zip a person sends can be a side branch and not just an old copy: compare its files with the master copy, and ask before mixing the two.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A zip of 2026-09-28 held a 128K variant of the recorder and the analysis modules that never reached the master copy.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "zip",
+  "side branch",
+  "old copy",
+  "merge",
+  "master copy"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

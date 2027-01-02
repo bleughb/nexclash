@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-draw-lists-flags-are-known-for-one-game-only",
+ "kind": "fact",
+ "claim": "A published game source can show what the entries of its draw list mean (signed offsets, heights, OR, XOR and mask flags); the meaning holds for that game and is no detector for others.",
+ "evidence": [
+  {
+   "game": "games/quazatron.md",
+   "text": "Its pinned source, DrawDrawListToView and FormatDrawlist, was read, not run; no build here was checked with it.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "words": [
+  "draw list",
+  "flags",
+  "offsets",
+  "published source",
+  "format"
+ ],
+ "card": "detect.tracked-unit",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

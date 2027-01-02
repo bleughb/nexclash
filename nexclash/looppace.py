@@ -2,7 +2,7 @@
 the pace of every loop of a game that waits at a HALT of its own, worked out over a recording: no emulator, no start keys.
 
 A game often has more waiting loops than its main one (a talking scene, a room fade, a pause). B2 asks for the pace of each that draws
-through a hook (`- Pace loop: 0xHALT: ...`, docs/BULK.md). The engine's own verify() replays the recording and runs every hook beside the
+through a hook (`- Pace loop: 0xHALT: ...`, docs/PACE.md). The engine's own verify() replays the recording and runs every hook beside the
 original's code, so it knows what each hook costs. This command listens to it:
 
 - at each HALT, the spare time the original had left in that frame;
