@@ -80,6 +80,15 @@ never changed.
   RET NZ / CALL`) with `INC D / EX AF,AF' / DEC D` within 48 bytes before it. The `IN` becomes `JP 0562`. A load
   the card cannot answer goes on to the ROM's tape loader at the ROM's speed, not the copy's, so a retimed copy
   cannot read its own tapes after that.
+- **Carry (2027-01-02).** At the ROM's entry carry clear means VERIFY: the memory stays as it was and the load still
+  says OK. Many copies have no verify in their byte loop (after `EX AF,AF' / JR NZ` the ROM's `JR NC` is missing, or
+  goes to the next instruction), so they always load and their callers leave carry clear (Nosferatu the Vampyre).
+  `sdsave.loader_carry` reads the loop. No verify: the jump is `EX AF,AF' / SCF / EX AF,AF' / JP 0562` (6 bytes). The
+  ROM's verify is there: `JP 0562`, and carry is the caller's. Any other loop is not known to load: every SD build
+  prints a warning with the address, `scan` says `NOT KNOWN TO LOAD`, and `sdengine.install(copies=True)` refuses it.
+  Level 9's 128K loaders are such a loop: they store the block's flag byte as the first byte of the data (IX is one
+  less and DE one more than at the save), which the card's load does not do. Their saves go to the card; a RESTORE
+  from it cannot find the block, by the code (not run).
 - **Only programs that save** have their copies taken over (a SA-BYTES copy, or a call to the ROM's SA-BYTES). A
   program that only loads with its own copy is left as it is.
 - **128K:** only when the snapshot has ROM 1 paged. A jump to 04C6 with ROM 0 paged would land in the 128K editor
@@ -1023,6 +1032,8 @@ never gets here. Nothing shared knows a game or an address.
 - **Proof, for the engine's unit tests**: `sdengine.proof(nex, z80, patch, save, load)`: the game's own two routines in the finished build, IM 1
   and 2, every card call against the hardware layout; each saved byte changed, loaded, the whole memory as before; a load of nothing. It
   fails when a saved block holds the build's own code: such a game needs the engine to put its bytes back for the save (as Tir Na Nog's tape hook).
+  `poke={address: value}` types the key a routine asks for: before the save, and again before the load of nothing, which runs on a fresh machine
+  (a load that stops at its question never reaches the tape and looks like a fault). A site without its old bytes is held against the start state's; `sdengine._sites` reads every form engines keep their sites in.
 - **The check**: `selftest.py --game` fails an engine whose start state holds a save routine (a ROM call, a copy, a saver's shape) and that neither
   installs this nor has `- SD save: not added: <why>` in its notes. Engines from before: docs/audit_open.json "sd", shrink-only;
   a new version of one (`tools/marks.py version`, CI) is refused until it does either.

@@ -93,7 +93,7 @@ def problems(patch, name, entries, page, low_page):
 
 def install(patch, name, entries=(), tape=True, page=sdsave.MP, low_page=sdsave.ALT_LO_PAGE, copies=False):
     """Into a z80tonex.convert patch, in place. copies: the game's own copies of the ROM's routines in the start state jump to the ROM's entries
-    (sdsave.patch_copies; not where the engine has a site). tape=False: a load the card cannot answer comes back with carry clear (no tape can hold it:
+    (sdsave.patch_copies; not where the engine has a site; refused when nobody can say that a load through it loads: sdsave.loader_carry). tape=False: a load the card cannot answer comes back with carry clear (no tape can hold it:
     a disk game, a tape format of the game's own). -> patch"""
     bad = problems(patch, name, entries, page, low_page)
     if bad:
@@ -139,6 +139,24 @@ def _fit(patch, p7ffd, whole):
     patch.extra_banks = {**banks, **sd.ours}
 
 
+def _sites(patch, port7ffd):
+    """The engine's sites in every form engines keep them: (address, new), (address, old or None, new, ...), (bank, address, old, new),
+    (address, 'jp' or 'call', target); one in a bank out of sight stands nowhere. -> [(address, old or None, new)]"""
+    out, where = [], {5: 0x4000, 2: 0x8000, port7ffd & 7: 0xC000}
+    for s in getattr(patch, 'sites', None) or ():
+        a, rest = s[0], list(s[1:])
+        if rest and isinstance(rest[0], int):
+            bank, a = a, rest.pop(0)
+            if where.get(bank) != a & 0xC000:
+                continue
+        if rest and rest[0] in ('jp', 'call'):
+            rest = [(b'\xC3' if rest[0] == 'jp' else b'\xCD') + zt.w16(rest[1])]
+        if not rest or not all(isinstance(b, (bytes, bytearray)) for b in (rest[:1] if len(rest) == 1 else rest[1:2])):
+            raise ValueError('SD save: a site of the engine\'s in a form not known here: %r' % (s,))
+        out.append((a, None, rest[0]) if len(rest) == 1 else (a, rest[0], rest[1]))
+    return out
+
+
 @functools.lru_cache(None)
 def _with_sd(cls):
     """The engine's Patch class with the module's banks and entries put in after its own apply(). A class, not a function on the object: a copy
@@ -156,10 +174,13 @@ def _with_sd(cls):
         if snap.is128 and self.sd.rom:
             self.altrom0 = (0x2000, 0x2000)
         if self.sd.copies:
-            sites = [(a, a + len(new)) for a, _old, new, *_ in getattr(self, 'sites', None) or ()]
-            for at, _kind in sdsave.patch_copies(snap):
+            sites = [(a, a + len(new)) for a, _old, new in _sites(self, p7ffd)]
+            unsure = dict(sdsave.copies_unsure(sdsave._ram(snap)))     # noqa: SLF001
+            for at, kind in sdsave.patch_copies(snap):
                 if any(a < at + 8 and at < b for a, b in sites):      # not-address: the longest jump over a copy, about
                     raise ValueError('SD save: the copy of a tape routine at 0x%04X lies under a site of the engine\'s' % at)
+                if kind == 'LD' and at in unsure:
+                    raise ValueError('SD save: %s: read the routine and enter the ROM from a site of the engine\'s right before it' % sdsave.unsure_text(at, unsure[at]))
         if self.sd.entries:
             _own_bytes(snap, self.sd.entries)
             sdsave.write_entries(snap, self.sd.entries)
@@ -318,15 +339,16 @@ def _kept(nextboot, nex, snap, patch):
     return [] if have == bytes(nextboot.NEXLOAD_PRINTER) else [('the start-up copy of the system\'s 0x5B00 is not the system\'s', have[:8].hex())]
 
 
-def _ours_in(m, patch):
-    """The build's own bytes in what was saved: such a save is good for this build only, and brings its old code into the next one"""
-    data, i, out = m.files.get(patch.sd.name, b''), 0, []
+def _ours_in(m, patch, snap):
+    """The build's own bytes in what was saved: such a save is good for this build only, and brings its old code into the next one.
+    A site without its old bytes (None): the start state's"""
+    data, i, out, game = m.files.get(patch.sd.name, b''), 0, [], sdsave._ram(snap)     # noqa: SLF001
     for _flag, places in m.blocks:
         n, at = data[i] | data[i + 1] << 8, {p: k for k, p in enumerate(places)}
         body, i = data[i + 3:i + 1 + n], i + 2 + n
-        for a, old, new in (s for s in getattr(patch, 'sites', None) or () if len(s) == 3):
+        for a, old, new in _sites(patch, getattr(snap, 'port7ffd', 0) if snap.is128 else 0):
             ks = [(at.get((m.game[0][(a + j) >> 13], (a + j) & 0x1FFF)), v) for j, v in enumerate(new)]
-            if bytes(old) != bytes(new) and all(k is not None and body[k] == v for k, v in ks):
+            if bytes(game[a:a + len(new)] if old is None else old) != bytes(new) and all(k is not None and body[k] == v for k, v in ks):
                 out.append(('the block holds the build\'s code at 0x%04X: put the game\'s bytes back for the save (docs/SDSAVE.md)' % a,))
     return out
 
@@ -335,7 +357,7 @@ def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None
     """The game's own save and load routines (addresses; they end in RET to their caller) in the finished build: the start-up kept the system's
     memory for the card; saved, every saved byte changed, loaded: the whole memory as it was, but for the stack below `sp` (none: the start
     state's; under 0xC000 if a routine pages) and the game's own tape code under the entries. Then a load with no save on the card: as docs/SDSAVE.md says. poke: {address: value} before
-    the save (a key typed at the prompt). -> ([failures], {file: bytes}, [(flag, length)])"""
+    the save, and before that last load on its fresh machine (a key typed at the prompt). -> ([failures], {file: bytes}, [(flag, length)])"""
     from . import nextboot
     snap = zt.load_snapshot(z80)
     sp, p7ffd = snap.sp if sp is None else sp, snap.port7ffd if snap.is128 else None
@@ -353,7 +375,7 @@ def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None
         for _flag, places in m.blocks:
             for p, o in places:
                 m.page(p)[o] ^= 0x5A
-        bad += [('save', im) + x for x in _ours_in(m, patch)]
+        bad += [('save', im) + x for x in _ours_in(m, patch, snap)]
         out, blocks, first = dict(m.files), [(f, len(x)) for f, x in m.blocks], dict(m.files)
         twice = sorted(x for x in set(blocks) if blocks.count(x) > 1)
         how, R, b = m.call(load, dict(regs or {}), sp=sp)
@@ -367,6 +389,8 @@ def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None
             bad.append(('after the load', im, '%d bytes are not as they were saved' % len(lost), lost[:4]) + (
                 ('blocks of one flag and length in one save, without a header: a load gets the newest for each', twice) if twice else ()))
         m = Card(nex, patch, {}, p7ffd, im=im, game_area=False)
+        for a, v in (poke or {}).items():
+            m.poke(a, v)
         how, R, b = m.call(load, dict(regs or {}), sp=sp)
         want = 'tape' if patch.sd.tape else 'ret'
         if how != want or b or m.files:
@@ -375,11 +399,11 @@ def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None
 
 
 # ---- the check -------------------------------------------------------------------------------------------------------------------
-SAVE, LOAD, DATA = 0x8100, 0x8180, 0x9000                           # not-address: the made-up game's routines and its memory
+SAVE, LOAD, DATA, KEY = 0x8100, 0x8180, 0x9000, 0x8230                           # not-address: the made-up game's routines and its memory
 
 
-def _game(path, p7ffd=None, twice=False, copies=False):
-    """A start state made here: a save and a load of a named header and two blocks through the ROM, the second one in the paged bank when 128K"""
+def _game(path, p7ffd=None, twice=False, copies=False, asks=False):
+    """A start state made here (asks: its load wants a key at 0x8230 first): a save and a load of a named header and two blocks through the ROM, the second one in the paged bank when 128K"""
     (sdsave._test_snapshot(path) if p7ffd is None else sdsave._test_snapshot128(path, p7ffd))                            # noqa: SLF001
     blocks = [(0, 0x8200, 17), (255, DATA, 700), (255, 0xD000 if p7ffd is not None else 0x9800, 700 if twice else 300)]   # not-address: lengths
     blocks = blocks[twice:]
@@ -387,8 +411,11 @@ def _game(path, p7ffd=None, twice=False, copies=False):
                                    b'\xCD' + zt.w16(to) for f, a, n in blocks) + b'\xC9'
     put = {SAVE: say(0x04C2, False), LOAD: say(0x0556, True), 0x8200: b'\x03MY GAME   ' + bytes(6)}
     if copies:                                                        # its own copies of both routines, as far as sdsave knows one by
-        put = {SAVE: say(0x8300, False), LOAD: say(0x8340, True), 0x8200: put[0x8200], 0x8360: bytes.fromhex('DBFE1FE620F6024FBFC0CD0084C9'),
+        put = {SAVE: say(0x8300, False), LOAD: say(0x8340, copies is True), 0x8200: put[0x8200],
+               0x8360: bytes.fromhex('DBFE1FE620F6024FBFC0CD0084C9' + {True: sdsave.LD_BYTE, 'no verify': sdsave.LD_BYTE_NC}.get(copies, '')),
                0x8300: bytes.fromhex('21801FCB7F280321980C0813DD2BF3C9'), 0x8340: bytes.fromhex('140815F33E0FD3FECD6083C9')}
+    if asks:                                                          # LD A,(KEY) / CP 'L' / RET NZ: with no key it loads nothing
+        put[0x8130], put[LOAD] = put[LOAD], b'\x3A' + zt.w16(KEY) + b'\xFE\x4C\xC0\xC3\x30\x81'     # not-address: the made-up game's
     snap = zt.load_snapshot(path)
     for a, d in put.items():
         b = bytearray(snap.banks[2])
@@ -415,9 +442,17 @@ class _Engine:
             self.altrom, self.altrom_low, self.extra_banks = (0x2000, 0x4000), (25, b'\xF3' + rom[1:0x1000] + b'\x77' + rom[0x1001:0x2000]), {}
         if kind == 'ram':
             self.ram_slot1_after_alt = True
-        if kind == 'site':                                          # a hook in the middle of what the game saves
+        if kind == 'site out of the way':                          # (address, new), as some engines keep them: between two routines of the game
+            self.sites = [(0x8280, b'\xC9')]                         # not-address: nothing stands there
+        if kind == 'site on a copy':
+            self.sites = [(0x8362, b'\xC9')]                         # not-address: in the made-up copy of LD-BYTES
+        if kind in ('site', 'site, old bytes not given', 'site of two', 'site with its bank'):                                       # a hook in the middle of what the game saves
             at = 0x1010                                              # not-address: DATA + 16 in bank 2
-            self.sites = [(DATA + 16, bytes(snap.banks[2][at:at + 3]), b'\xC3\x00\x3C')]
+            self.sites = [(DATA + 16, bytes(snap.banks[2][at:at + 3]) if kind in ('site', 'site with its bank') else None, b'\xC3\x00\x3C')]
+            if kind == 'site of two':
+                self.sites = [(DATA + 16, b'\xC3\x00\x3C')]
+            if kind == 'site with its bank':
+                self.sites = [(2, *self.sites[0]), (7, *self.sites[0])]                     # bank 7 is out of sight
             snap.banks[2] = bytes(snap.banks[2][:at]) + b'\xC3\x00\x3C' + bytes(snap.banks[2][at + 3:])
 
     def apply(self, snap):
@@ -450,15 +485,16 @@ def selfcheck():
     with tempfile.TemporaryDirectory() as tmp:
         z = lambda n: os.path.join(tmp, n)                             # noqa: E731
 
-        def made(kind, p7ffd=None, twice=False, spoil=None, **k):      # noqa: E306
+        def made(kind, p7ffd=None, twice=False, spoil=None, asks=False, **k):      # noqa: E306
             path, nex = z('g%s.z80' % p7ffd), z('g.nex')
-            p = install(_Engine(_game(path, p7ffd, twice, k.get('copies')), kind), 'MYSAVES.TAP', **k)
+            p = install(_Engine(_game(path, p7ffd, twice, k.get('copies'), asks), kind), 'MYSAVES.TAP', **{**k, 'copies': bool(k.get('copies'))})
             if spoil:
                 spoil(p)
             zt.convert(path, nex, 0x7000, quiet=True, patch=p)        # not-address: where the made-up game has room for the tail
             return nex, path, p
         for kind, p7ffd, k in (('high', None, {}), ('own', None, {}), ('own', 0x13, {}), ('none', None, {}), ('none', 0x11, {}), ('ram', None, {}),
-                               ('high', None, dict(page=66, low_page=68)), ('own', 0x10, dict(page=88, tape=False)), ('high', None, dict(copies=True))):
+                               ('high', None, dict(page=66, low_page=68)), ('own', 0x10, dict(page=88, tape=False)), ('high', None, dict(copies=True)),
+                               ('high', None, dict(copies='no verify')), ('site out of the way', None, dict(copies=True))):
             nex, path, p = made(kind, p7ffd, **k)
             why, files, blocks = proof(nex, path, p, SAVE, LOAD, sp=0xBE00)
             ck(not why, kind, p7ffd, k, why[:3])
@@ -503,8 +539,17 @@ def selfcheck():
             p.stub_extra = p.stub_extra.replace(b'\xED\xB0', b'\0\0')
         nex, path, p = made('high', spoil=no_copy)
         ck(any('start-up copy' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: no start-up copy')
-        nex, path, p = made('site')
-        ck(any('build\'s code at 0x9010' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: a hook in a saved block')
+        for kind in ('site', 'site, old bytes not given', 'site of two', 'site with its bank'):
+            nex, path, p = made(kind)
+            ck(any('build\'s code at 0x9010' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: a hook in a saved block', kind)
+        nex, path, p = made('high', asks=True)
+        why = proof(nex, path, p, SAVE, LOAD, sp=0xBE00, poke={KEY: 0x4C})[0]
+        ck(not why, 'a load behind a typed key:', why[:3])
+        ck(proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0], 'planted and not caught: a load whose key nobody types')
+        refused('a copy of LD-BYTES nobody can read', 'the LD-BYTES copy at 0x8360', lambda: made('high', copies='unknown'))
+        refused('a copy under a site of two', 'lies under a site', lambda: made('site on a copy', copies=True))
+        ck(_sites(types.SimpleNamespace(sites=[(DATA, 'jp', LOAD)]), 0) == [(DATA, None, b'\xC3' + zt.w16(LOAD))], 'a site as a jump\'s target')
+        refused('a site of another form', 'form not known', lambda: _sites(types.SimpleNamespace(sites=[(DATA, 'x', 'y')]), 0))
         nex, path, p = made('high', twice=True)
         why = proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]
         ck(any('newest' in str(x) for x in why) and any('after the load' in str(x) for x in why), 'planted and not caught: two blocks alike', why[:2])

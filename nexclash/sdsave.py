@@ -155,7 +155,11 @@ class SdPatch:
                 raise ValueError('SD save: a +3 all-RAM snapshot (1FFD bit 0) is not handled')
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
             self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
+        unsure = copies_unsure(_ram(snap))                   # (before the jumps go in)
         self.copies = patch_copies(snap)
+        for at, why in unsure:
+            if (at, 'LD') in self.copies:
+                print('WARNING: SD save: ' + unsure_text(at, why), file=sys.stderr)
         rom1 = not snap.is128 or snap.port7ffd & 0x10
         self.gdos = gdos_sites(_ram(snap)) if rom1 else []
         self.p3 = patch_p3paw(snap) if rom1 else []
@@ -475,6 +479,43 @@ def body_sites(ram):
 
 
 ROM_LOAD_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\x56\x05', b'\x62\x05')]
+# LD-BYTES' byte loop in a copy: LD B,n / JR to the first bit / EX AF,AF' / JR NZ to the flag test (/ JR NC to the
+# verify) / LD (IX+0),L. The JR NC is what makes carry mean LOAD or VERIFY; many copies leave it out.
+LD_LOOP = re.compile(rb'\x06.\x18.\x08\x20(?P<flag>.)(?:\x30(?P<verify>.))?\xDD\x75\x00', re.S)
+JP_LOAD = b'\x08\x37\x08\xC3\x62\x05'               # EX AF,AF' / SCF / EX AF,AF' (Z stays: the flag comes first) / JP 0562
+
+
+def loader_carry(ram, at):
+    """What carry means to the LD-BYTES copy whose first edge test is at `at` -> ('caller', None): LOAD or VERIFY, as in
+    the ROM (its loop has the ROM's JR NC to a verify); ('load', None): nothing, it always loads (no JR NC, or one to
+    the next instruction), so its callers need not set carry and the jump must; ('unknown', why): the loop is not one
+    of these. A copy an engine entered itself just before `at` (JP 0562 there) is the engine's: 'caller'."""
+    if ram[at - 3:at] == b'\xC3\x62\x05':
+        return 'caller', None
+    m = LD_LOOP.search(ram, at, at + 0x60)
+    if not m:
+        return 'unknown', 'its byte loop is not the ROM\'s: it may keep the flag byte or decode what it loads'
+    to = lambda k: m.end(k) + (m.group(k)[0] ^ 0x80) - 0x80             # noqa: E731
+    if ram[to('flag'):to('flag') + 3] != b'\xCB\x11\xAD':
+        return 'unknown', 'its flag test is not the ROM\'s'
+    if m.group('verify') not in (None, b'\x00'):
+        if ram[to('verify'):to('verify') + 5] == b'\xDD\x7E\x00\xAD\xC0':
+            return 'caller', None
+        return 'unknown', 'its JR NC does not go to the ROM\'s verify'
+    if _outside(ram, range(at + 1, at + len(JP_LOAD)), at, at + 0xA0):
+        return 'unknown', 'it always loads, but a jump into its first bytes leaves no room to set carry'
+    return 'load', None
+
+
+def copies_unsure(ram):
+    """The LD-BYTES copies taken over of which it is not known that a load through the ROM's entry does what the copy
+    did -> [(address, why)]. With carry clear the ROM's entry verifies, and the memory stays as it was."""
+    return [(a, why) for a, (k, _) in sorted(copy_patches(ram).items()) if k == 'LD'
+            and not any(x.match(ram, a) for x in (LD_RX, LD_RX2)) for how, why in [loader_carry(ram, a)] if how == 'unknown']
+
+
+def unsure_text(at, why):
+    return 'the LD-BYTES copy at 0x%04X: a load from the card may check the memory instead of filling it (%s)' % (at, why)
 
 
 def copy_patches(ram, left=None):
@@ -483,7 +524,8 @@ def copy_patches(ram, left=None):
     program can read the card back: an LD-BYTES copy taken over or a call to the ROM's LD-BYTES (a save to the card
     that its own tape loader would look for on the tape is worse than the tape). left: gets (at, why) for the rest."""
     out = {m.start(): ('SA', b'\xC3\xC6\x04') for m in SA_COPY.finditer(ram, 0x4000)}
-    out.update({m.start(): ('LD', b'\xC3\x62\x05') for m in LD_COPY.finditer(ram, 0x4000)
+    out.update({m.start(): ('LD', JP_LOAD if loader_carry(ram, m.start())[0] == 'load' else b'\xC3\x62\x05')
+                for m in LD_COPY.finditer(ram, 0x4000)
                 if ram.find(b'\x14\x08\x15', m.start() - 48, m.start()) >= 0})
     bsa, bld, why = body_sites(ram)
     sa0 = [a for a, (k, _) in out.items() if k == 'SA']
@@ -1020,8 +1062,10 @@ def scan(z80):
         how = 'JP 04C6' if len(jp) == 3 else 'CALL 04C6, its own ending at %04X' % (jp[-2] | jp[-1] << 8)
         add('tape routine copy', at, 'SA-BYTES copy (%s here: to the card)' % how if rom1 else
             'SA-BYTES copy: not taken over (ROM 0 paged in the snapshot)', rom1, True)
+    unsure = dict(copies_unsure(ram))
     for at in ld:
-        add('tape routine copy', at, 'LD-BYTES copy (JP 0562 here: from the card, else the ROM tape loader)'
+        add('tape routine copy', at, 'LD-BYTES copy (JP 0562 here: from the card, else the ROM tape loader%s)' %
+            ('; NOT KNOWN TO LOAD: ' + unsure[at] if at in unsure else '')
             if saves and rom1 else 'LD-BYTES copy: left as it is (%s)' % ('the program does not save' if rom1 else
                                                                          'ROM 0 paged in the snapshot'),
             saves and rom1, saves)
@@ -2504,7 +2548,9 @@ def case_load(nex, files, wanted, rom=True, patch=None):
 FOLD = bytes.fromhex('fe61d8fe7bd0d620c9')                 # the module's a-z -> A-Z
 
 
-COPY_SA_PUSH, COPY_SA, COPY_LD = 0x9000, 0x9040, 0x9200
+COPY_SA_PUSH, COPY_SA, COPY_LD, COPY_LD_NC = 0x9000, 0x9040, 0x9200, 0x9260
+LD_BYTE = '06b0 181f 08 2007 300f dd7500 180f cb11 ad c0 79 1f 4f 13 1807 dd7e00 ad c0 dd23 1b'     # the ROM's byte loop
+LD_BYTE_NC = '06b0 1818 08 2005 dd7500 180a cb11 ad c0 79 1f 4f 13 1802 dd23 1b'               # one without a verify
 BODY_SA, BODY_LD, BODY_LD_AT = 0x9600, 0x9300, 0x9A00
 
 
@@ -2512,7 +2558,8 @@ def _copies_snapshot(path):
     """The 48K test snapshot with tape-routine copies of the kinds programs carry (made here, no game data):
     0x9000 a SA-BYTES copy that pushes its own return (0x9100: marks 0xA000 = 0x99, then RET), 0x9040 one that does
     not, 0x9200 a loader in Level 9's form (its own prefix, CALL to the LD-BYTES copy at 0x9220, then marks
-    0xA001 = 0x55). The copies' bodies end in RET at once, so unpatched they return having saved / loaded nothing.
+    0xA001 = 0x55), 0x9260 a loader with no verify in its loop (Nosferatu's form: its callers leave carry clear; marks
+    0xA004 = 0x44). The copies' bodies end in RET at once, so unpatched they return having saved / loaded nothing.
     Copies found by their body only (body_sites), made from the ROM's own bytes: 0x9600 an SA-BYTES copy with an
     opening of its own and code of its own after the block (marks 0xA002 = 0x77, then RET); 0x9300 a loader with the
     ROM's prefix that reaches the LD-BYTES body at 0x9A00 through a jump table at 0x9340 (then marks 0xA003 = 0x66).
@@ -2529,7 +2576,9 @@ def _copies_snapshot(path):
     put(0x9100, 'f5 3e99 3200a0 f1 c9')
     put(COPY_SA, sa)
     put(COPY_LD, '14 08 15 f3 3e0f d3fe cd2092 f5 3e55 3201a0 f1 c9')
-    put(0x9220, 'dbfe 1f e620 f602 4f bf c0 cd0094 c9')
+    put(0x9220, 'dbfe 1f e620 f602 4f bf c0 cd0094 c9' + LD_BYTE)
+    put(COPY_LD_NC, '14 08 15 f3 3e0f d3fe cd8092 f5 3e44 3204a0 f1 c9')
+    put(0x9280, 'dbfe 1f e620 f602 4f bf c0 cd0094 c9' + LD_BYTE_NC)
     put(0x9400, 'c9')
     rom = bytes(zt.rom48())
     for rx, lo, at in ((SA_RX, 0x04D5, BODY_SA + 8), (LD_RX, 0x0562, BODY_LD_AT)):
@@ -2739,7 +2788,8 @@ def copies_check(neg=False):
         else:
             build(z80, nex, 'SDTEST.TAP')
             got = sorted((f['at'], f['handled']) for f in scan(z80)[1] if f['kind'] == 'tape routine copy')
-            if got != [(COPY_SA_PUSH + 4, True), (COPY_SA, True), (COPY_LD + 0x20, True), (BODY_SA + 3, True),
+            if got != [(COPY_SA_PUSH + 4, True), (COPY_SA, True), (COPY_LD + 0x20, True),
+                       (COPY_LD_NC + 0x20, True), (BODY_SA + 3, True),
                        (BODY_LD_AT, True)]:
                 probs.append(('scan of the copies', got))
         m = Machine(nex)
@@ -2762,6 +2812,12 @@ def copies_check(neg=False):
             probs.append(('load through the copy', how, bool(R[1] & 1)))
         if m.peek(0xA001) != 0x55:
             probs.append(('the loader\'s own ending did not run',))
+        for a in range(0x100):
+            m.poke(0x8000 + a, 0)
+        how, R, bad = m.call(COPY_LD_NC, dict(A=0xFF, F=0x00, IX=0x8000, DE=0x100))    # no SCF: this copy always loads
+        probs += [('LD copy without a verify',) + tuple(b) for b in bad]
+        if how != 'ret' or bytes(m.peek(0x8000 + a) for a in range(0x100)) != data or not R[1] & 1 or m.peek(0xA004) != 0x44:
+            probs.append(('load through the copy without a verify, carry clear', how, bool(R[1] & 1), m.peek(0xA004)))
         m.files.pop('SDTEST.TAP', None)
         data = bytes(m.peek(0x8000 + a) for a in range(0x80))
         how, R, bad = m.call(BODY_SA, dict(A=0xFF, IX=0x8000, DE=0x80))
@@ -2777,6 +2833,33 @@ def copies_check(neg=False):
         probs += [('LD body copy',) + tuple(b) for b in bad]
         if how != 'ret' or bytes(m.peek(0x8000 + a) for a in range(0x80)) != data or m.peek(0xA003) != 0x66:
             probs.append(('load through the body copy (jump table)', how, m.peek(0xA003)))
+    return probs
+
+
+def loader_carry_check():
+    """loader_carry on byte loops made here -> [problems]: the ROM's, one without the verify, one whose JR NC goes to the next
+    instruction, what it must not claim to know (a verify of its own, the flag byte kept, another flag test, a jump into the
+    bytes), and an engine's own JP 0562 before the copy."""
+    probs = []
+    loop, nc, own = LD_BYTE.replace(' ', ''), LD_BYTE_NC.replace(' ', ''), b'\xC3\x62\x05'
+    for what, text, extra, want, jp in (
+            ('the ROM\'s', loop, None, 'caller', own), ('no verify', nc, None, 'load', JP_LOAD),
+            ('JR NC,+0', '06b0181a0820073000dd7500180acb11adc0791f4f131802dd231b', None, 'load', JP_LOAD),
+            ('a verify of its own', loop.replace('dd7e00ad', 'dd7e00ae'), None, 'unknown', own),
+            ('the flag byte kept', '06b01810083e003e00dd75001800dd231b', None, 'unknown', own),
+            ('another flag test', nc.replace('cb11ad', 'cb11ae'), None, 'unknown', own),
+            ('a jump into the bytes', nc, (0x9000, b'\xC3\x04\x80'), 'unknown', own),
+            ('an engine\'s own entry', nc, (0x7FFD, own), 'caller', own)):
+        ram = bytearray(0x10000)
+        ram[0x7FE8:0x7FEB] = b'\x14\x08\x15'
+        b = bytes.fromhex('dbfe1fe620f6024fbfc0cd0094' + text)
+        ram[0x8000:0x8000 + len(b)] = b
+        if extra:
+            ram[extra[0]:extra[0] + len(extra[1])] = extra[1]
+        ram = bytes(ram)
+        got = loader_carry(ram, 0x8000)[0], copy_patches(ram).get(0x8000), [a for a, _ in copies_unsure(ram)]
+        if got != (want, ('LD', jp), [0x8000] if want == 'unknown' else []):
+            probs.append(('carry of a loader copy', what, got))
     return probs
 
 
@@ -3624,6 +3707,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(render_check(neg=neg, quiet=quiet) or [])  # None: no Ghostscript / GhostPCL here, skipped
         probs.extend(copies_check())
         probs.extend(body_rule_check())
+        probs.extend(loader_carry_check())
         probs.extend(tail_rom_check())
         check128(tmp, probs)
         after = m.ram()
