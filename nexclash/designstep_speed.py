@@ -31,6 +31,8 @@ NOT seen: interrupts inside a hook, a wait for a line of the picture, music slow
 """
 import os
 import re
+import sys
+import time
 
 from . import bankednext, designsim as sim, dma, hooklib, sk, z80n
 from .designfile import expression, num, spans
@@ -41,6 +43,11 @@ STRETCHES, LONG = (60, 20), 1000                          # looked at (whole, ro
 OWN = 0x28000                                            # the Next's pages from 16 on, behind the game's banks and ROMs (designsim)
 LIMIT = 3000000                                          # instructions of one hook
 MHZ = {3.5: 0, 7: 1, 14: 2, 28: 3}
+TELL = 30                                                # seconds: a long replay says where it is, on stderr
+
+
+class Halted(ValueError):
+    """A piece starts on a HALT: it would be run at every tick of the wait, hundreds of times a frame"""
 
 
 class Memory:
@@ -210,8 +217,13 @@ class Replay:
         self.cur, self.live, self.arrived, self.shift, self.next, self.irq, self.lost = None, None, None, 0.0, None, None, 0
         self.late = {}                                   # a wait's address: T from the interrupt (or the work's end) until play goes on
         self.on, self.m, final = None, None, max(frames) if frames else None
+        told, last = [time.time()], final or len(sim.recframes(rec))
 
         def each(n, m):
+            if time.time() - told[0] >= TELL:
+                told[0] = time.time()
+                print('speed: %s, frame %d of %d, %d passes' % ('counting the passes' if pick is None else 'running the hooks', n, last, len(self.passes)),
+                      file=sys.stderr, flush=True)
             want = frames is None or n + 1 in frames
             if want != self.on or m is not self.m:           # a later snapshot of the recording is another machine
                 self.on, self.m, self.cur, self.live, self.arrived = want, m, None, None, None
@@ -284,6 +296,9 @@ class Replay:
         self.shift = new - t
 
     def piece(self, p, m, t):
+        if m.peek(p.at) == 0x76:
+            raise Halted('the "speed" piece "at" 0x%04X is a HALT, reached at every tick of the wait: name the instruction before the HALT, or its '
+                         'callers (the CALLs to this routine)' % p.at)
         c = self.cur
         c.calls += 1
         if self.pick is None:
@@ -420,6 +435,13 @@ def judge(got, frame):
 
 
 def run(d, plant, rough=False):
+    try:
+        return _run(d, plant, rough)
+    except Halted as e:
+        return d.say(False, 'rough' if rough else 'speed', str(e))
+
+
+def _run(d, plant, rough):
     name = 'rough' if rough else 'speed'
     if not d.conf.HOOKS and 'speed' not in d.conf.data:
         return d.say(True, name, 'the design has no hooks')
@@ -501,7 +523,8 @@ def selfcheck(ask):
             ('two slow hooks', slow, False, 'FAULT', 'under the floor'), ('no field', lambda q: q.pop('speed'), False, 'NOT READY', 'NOT READY'),
             ('a hook not timed', lambda q: q['speed']['pieces'][0]['at'].pop(), False, 'NOT READY', 'in no piece'),
             ('no word on the wait', lambda q: q['speed'].pop('wait'), False, 'NOT READY', 'where the game waits'),
-            ('a hook that never comes back', lambda q: q['speed']['code'][0].update(hex='18FE'), False, 'CANNOT SAY', 'never came')):
+            ('a hook that never comes back', lambda q: q['speed']['code'][0].update(hex='18FE'), False, 'CANNOT SAY', 'never came'),
+            ('a piece on a HALT', lambda q: q['speed']['pieces'].append({'at': q['speed']['wait']['at'], 'entry': '0xB000'}), False, 'FAULT', 'is a HALT')):
         for step in ('speed', 'rough') if change is None else ('speed',):
             got = ask(step, change, plant)
             if got[0] != word or text not in got[1][-1][2]:
