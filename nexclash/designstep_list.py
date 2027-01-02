@@ -15,9 +15,10 @@ screen must have been drawn in that pass, else CANNOT SAY. The optional design.j
 What it asks, over the window (designfigures.window): at every read, each figure the original drew that now stands on its screen dot
 for dot (STILL of its body) has an entry among those of the read before (with "kept": among the figures kept). A figure that is partly
 covered, or that "draws" or "figures" do not describe, is not asked about; nor is one whose lit dots (STILL of them) are lit dots of figures drawn
-after it that have an entry (an old strip under a wider new one). A kind without an entry in no more than 1 of RARE figures is named, not failed. "in_play" as elsewhere.
+after it, or in the shown pass, that have an entry (an old strip under a wider new one; old shots inside what the pass drew). A kind without an entry in no more than 1 of RARE figures is named, not failed. "in_play" as elsewhere.
 """
 import collections
+import types
 
 import numpy as np
 
@@ -100,6 +101,18 @@ class Entries:
         return any(abs(x - f.x) <= n and abs(y - f.y) <= n for x, y in self.have)
 
 
+def left_over(f, born, stand, drawn):
+    """A figure without an entry whose lit dots are lit dots of figures that have one: those standing that were drawn after it, and,
+    for an old one, those the shown pass drew (`drawn`)"""
+    lit = np.zeros((192, 256), bool)
+    for g, later, has in stand:
+        if has and later > born:
+            lit[g.at] |= g.lit
+    for g in drawn:
+        lit[g.at] |= g.lit
+    return lit[f.at][f.lit].mean() >= STILL
+
+
 def run(d, plant):
     q = d.conf.data.get('list')
     shown = d.conf.window.shown if d.conf.window else {num(d.conf.data['loop'])} if 'loop' in d.conf.data else set()
@@ -145,15 +158,11 @@ def run(d, plant):
                         continue
                     v[1] = reads
                     stand.append((f, v[2], real.covers(f)))
+                now = [g for g, _, born in live.values() if born == reads and real.covers(g)]     # drawn in the shown pass, and held
                 for f, born, known in stand:
-                    if not known:
-                        lit = np.zeros((192, 256), bool)
-                        for g, later, has in stand:
-                            if has and later > born:
-                                lit[g.at] |= g.lit
-                        if lit[f.at][f.lit].mean() >= STILL:
-                            under += 1
-                            continue
+                    if not known and left_over(f, born, stand, now if born < reads else ()):      # drawn: matching dot for dot or not
+                        under += 1
+                        continue
                     total += 1
                     of[f.kind] += 1
                     if broken and broken.have is not None and not broken.covers(f):
@@ -193,3 +202,15 @@ def run(d, plant):
         return d.say(rare, 'list', '%d of %d figures standing on the original\'s screen have no entry %s (%d reads, %s)%s: %s -> list.png' % (
             missed, total, how, reads, words, ', no more than 1 in %d of a kind: look at them' % RARE if rare else '', '; '.join('%s %d times, first %s' % (k, v[0], v[1]) for k, v in list(seen.items())[:4])))
     return d.say(True, 'list', '%d figures standing on the original\'s screen, each with an entry %s (%d reads, %s)' % (total, how, reads, words))
+
+
+# --- the part of designcheck's self-check ------------------------------------------------------------------------------------------------
+def selfcheck():
+    """-> failures. An old shot inside what the shown pass drew is no figure without an entry; one with a dot outside is."""
+    def one(x, w):
+        return types.SimpleNamespace(at=(slice(10, 12), slice(x, x + w)), lit=np.ones((2, w), bool))
+    old, drawn, bad = one(20, 4), [one(16, 6), one(22, 6)], []
+    for what, f, by, want in (('inside two figures the pass drew', old, drawn, True), ('inside one alone', old, drawn[:1], False), ('nothing drawn', old, [], False)):
+        if bool(left_over(f, 3, [], by)) is not want:
+            bad.append('designcheck: list, %s: left over %s' % (what, not want))
+    return bad

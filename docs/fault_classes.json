@@ -197,6 +197,24 @@
     }
    ]
   },
+  "DESIGN-MODEL-BLIND": {
+   "means": "a design's model file does not read the pictures design.json lists, so its proof is clean whatever the design holds",
+   "also": [
+    "PLANT-BLIND",
+    "MODEL_IGNORES_DESIGN"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_plants.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "calls the first model of A Day in the Life blind: pictures a row on and half of them left out change nothing in its proof",
+     "good": 7,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
+  },
   "DRAW-MODEL-WRONG": {
    "means": "the original's place, clip, mask, order or overlap of a figure was modelled wrong",
    "also": [
@@ -257,6 +275,15 @@
      "by": "nexclash/wholescan.py",
      "since": "2026-12-24",
      "state": "strict"
+    },
+    {
+     "by": "nexclash/designstep_holds.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "names the never-run table builder at 0x621B that writes over the claimed 0x5D20-0x5DAF of the first Viaje design",
+     "good": 2,
+     "false": 0,
+     "strict_from": "2027-01-31"
     }
    ]
   },
@@ -755,6 +782,24 @@
      "good": 0,
      "false": 0,
      "strict_from": "2027-01-15"
+    }
+   ]
+  },
+  "SPRITE-ON-HIDDEN-INK": {
+   "means": "a sprite shows figure dots the original hides in cells whose ink is their paper",
+   "also": [
+    "PROOF-BUFFER-NOT-SCREEN",
+    "PROOF-INK-IS-PAPER"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_paper.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "counts 1427 figure dots on ink = paper cells in the first 12000 frames of Hostages, where the design answers them",
+     "good": 5,
+     "false": 0,
+     "strict_from": "2027-01-31"
     }
    ]
   },

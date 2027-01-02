@@ -33,8 +33,8 @@ def schedule(text):
     return rows
 
 
-def tried(d, text, after=AFTER):
-    """The original from the first recording's snapshot with these keys -> (in play or not, what was seen, end state)"""
+def tried(d, text, after=AFTER, state=None):
+    """The original from `state` (default: the first recording's snapshot) with these keys -> (in play or not, what was seen, end state)"""
     rows = schedule(text)
     end = max([b for _, b, _ in rows] or [0]) + 1
     total = end + after
@@ -42,7 +42,7 @@ def tried(d, text, after=AFTER):
     loop = {num(d.conf.data['loop'])} if 'loop' in d.conf.data else set()
     draws, in_play = set(d.conf.draw_at), getattr(d.conf, 'in_play', None)
     passes, drawn, play = [tail], [0], []
-    m = sim.openstart(d.recs[0]).copy()
+    m = state or sim.openstart(d.recs[0]).copy()
 
     def hit(f, q):
         if f < tail:
@@ -201,9 +201,9 @@ def run(d, plant):
         rows = schedule(text)
         if not rows:
             return d.say(None, 'start', 'no start key: nothing to plant with')
-        ok, seen, _ = tried(d, '', max(b for _, b, _ in rows) + 1 + after)
+        ok, seen, _ = tried(d, '', max(b for _, b, _ in rows) + 1 + after, start_state(d))
         return d.say(not ok, 'start', 'planted fault %s: the same run without the start keys: %s' % ('MISSED' if ok else 'CAUGHT', seen))
-    ok, seen, m = tried(d, text, after)
+    ok, seen, m = tried(d, text, after, start_state(d))
     d.sheet([d.img(m.scr())], 1, 'start.png', ['after the start keys'])
     bad, said = before(d, schedule(text))
     return d.say(ok and not bad, 'start', ''.join(x + ' | ' for x in bad + said) + '"%s": %s -> start.png' % (text, seen))
