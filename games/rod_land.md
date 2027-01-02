@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`, `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
-Stage: 1.3 (Painted scenery) and 1.4 (Atari ST music) built, not yet played by a person on a Next. Next: a board test.
+Stage: 1.4 (Painted scenery, Atari ST music) published 2027-01-01, played on a real Next (KS3): good. Next: nothing.
 
 ## Snapshot and start (0b)
 128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex, tail at 0x5B00 (printer buffer, never used by the game).
