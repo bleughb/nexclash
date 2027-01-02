@@ -1508,6 +1508,8 @@ def _loop_steps_check(folder, design, rec):
                              ('free memory in slot 1', {'free': ['0x3000-0x30FF']}, 'FAULT')):
         got = ask(lambda q: q.update({'hooks': ['0x8001', '0x8005'], 'rom_free': [], 'free': ['0xB000-0xB0FF'], **more}), 'paging', rec128)
         _wanted(bad, 'paging, ' + what, got, {'OK': True, 'FAULT': False}[word])
+    got = ask(lambda q: q.update(pages=[{'mapped': 'hook'}]), 'paging', rec128)
+    _wanted(bad, 'paging, an entry with no slot', got, False, 'has no "slot"')
     got = ask(lambda q: None, 'paging')
     _wanted(bad, 'paging, a 48K program', got, True)
     got = ask(lambda q: None, 'gaps', plant=True)
