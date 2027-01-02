@@ -1,0 +1,14 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2027-01-02",
+   "state": "no fault",
+   "by": "builder",
+   "version": "1.2",
+   "what": "Repairs nothing: 1.2 adds the menu option 'Mouse', off at the start; with it off the game plays as 1.0. 1.1 is kept for the planned change that accepts more dumps.",
+   "feature": true
+  }
+ ]
+}

@@ -4,6 +4,8 @@ Techniques: patch.display-atomic-switch
 
 ## Next session
 Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and OverSpec.
+The option "Mouse" (off by default, the 1.0 builds unchanged) is made and waits for a release: "Mouse option" below. The number 1.1 is kept for
+the planned change that accepts more dumps.
 
 ## Snapshot and start (0b)
 - 128K, port 0x7FFD with ROM 1, IM 2 (I = 0x80, handler 0x7F7F, which calls 0xCA90 in bank 0). The start file is made where the game's tape finishes loading: the card of level 1, keyboard chosen (the game's default). All 60 levels are in memory; nothing loads in play.
@@ -46,6 +48,9 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 - New feature: Lemmings in colour: green hair, blue clothes, umbrellas
 - New feature: Thin outline round figures (option to switch off)
 - New feature: The cursor and the bombers' numbers in light grey
+- Player keys: mouse: left gives the job and leaves cards, right follows, middle lets go, wheel towards you next job, away the one before
+- Player keys: switch: tick Mouse on the patch's menu, and Q, A, O, P and M then do nothing
+- Player keys: start: SPACE leaves the first card and pauses, 3 to 0 pick a job, X next, Z previous, 1 slower, 2 faster release
 - Default 1: not covered: only by the sites table's count: 0x8387 is entered by the JP at 0x810A alone. Two places call that: the draw loop (0xA23D), which is the patched site, and the blast of a bomber (0xA303), left to the game; every lemming, number and cursor is a sprite
 - Default 2: met: ground, doors, water, panel and text stay on the game's screen
 - Default 3: met: a later record in front, numbers before lemmings, the cursor before all
@@ -55,7 +60,8 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 - R: not kept: the game holds no LD A,R (searched in the banks its code runs from; the verify stops if one appears).
 - Register left changed at 0xA240 (A, F, BC, DE, HL, AF'): the original's drawer leaves its own work values; BC is popped at 0xA240, DE loaded at 0xA241, A at 0xA21D, HL at 0xA22A. At 0xA98F: A is loaded at 0x9929. tools/deadcheck.py: PASS.
 - Joystick: none
-- Controls: Q up, A down, O left, P right, M gives the job, X and Z next and previous job, 1 to 0 pick a job, SPACE pause. On the options page ENTER changes between keyboard and mouse; the game reads a Kempston mouse, and the Next's own mouse answers as one.
+- Controls: Q up, A down, O left, P right, M gives the job, X and Z next and previous job, 3 to 0 pick a job, 1 and 2 slow and quicken the release (seen in OverSpec, 2027-01-02), SPACE pause. The game also reads a Kempston mouse, chosen before the game starts, in the tape's own loader: the start file is past that choice and has the keyboard, and no code of the game changes it later. The option "Mouse" chooses it.
+- Mouse: switch 88B9:00>01,7C92:FE>3E,7C93:00>01,7C94:30>32,7C95:02>8C,7C96:2E>F5; wheel up AF66 call AFEE; wheel down AF66 call AFC5; org 8708; ram 88A0: the game's own Kempston mouse reader; 0x88B9 is the loader's choice, and the other five bytes set the second flag the buttons need; the wheel calls its previous and next job ("Mouse option" below)
 - Pace: a draw takes 680 + 97.5 T a byte in the original (2,630 T for 20 bytes, 3,784 T for 32); each picture's table entry holds the wait that is left after the hook. A pass takes about 1,600 T more elsewhere (flip 480, the look at each door's and flame's draw 180); each lemming gives 300 T of it back, so the build is a little slower than the original with one to four lemmings (under 1 percent of a pass) and up to 3 percent faster with twenty, before the HALT rounds it to frames.
 - Pace start: 600-606:SPACE
 - Pace keys: O,P
@@ -66,6 +72,38 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 - Speed revisit: 2026-12-30, pace 0.9973 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 - Look: agent-judged 2026-12-30, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 749, (170, 48): look there); h not judged: the gaps of 7 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1507 (build frame 1501) at (166, 54)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-30, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+
+## Mouse option
+Off by default. The option is the game's own mouse play, as its tape loader's choice gives it; one hook adds the wheel.
+- 0x88B9 (bank 2) is read by the cursor (0x7C6D), the scroll at the edges (0x7D0E) and the right button (0x7D3B). The left button, the keys and the
+  cards test a second flag, 0xF58C in bank 0 (0xC7A7, 0xC7CF, 0xC82B, 0xC891, 0xC8EF, 0xC98C, 0x8FD1, 0x92B7). Only 0x8F17 copies the first to the
+  second, once, right after the tape: the start file is past it. With 0x88B9 alone the cursor moves and the left button does nothing.
+- The start file has another bank at 0xC000, so the option cannot set 0xF58C itself. Instead the reader does, at each read: 0x7C92 CP 0 / JR NC,+2 /
+  LD L,0 (a carry that never comes, so the JR is always taken) becomes LD A,1 / LD (0xF58C),A / NOP. A and the flags are dead there: 0x7C98 is LD A,L. Nothing jumps
+  into 0x7C93-0x7C97 (searched in all banks). 24 T for 19 T, once a frame, in the interrupt, mouse only.
+- So the first card, drawn before the first read, still waits for SPACE, as it says; every later card says PRESS FIRE and waits for the left button.
+- Left: the job, at the lemming under the cursor. Right: the cursor stays with that lemming; middle: lets him go. 3 to 0, X and Z pick a job (the
+  cursor does not reach the icons), 1 and 2 change the release rate, SPACE pauses. Q, A, O, P and M do nothing while the option is on.
+- At the first level the cursor may start in another place: the game takes its first count against 0xFF.
+- Results, 2027-01-02. The three 1.0 builds keep their MD5s; the option adds lemmings_mouse_sprites.nex ffd6bf2ad601e8fcadee49381ee1a34b, 159 bytes from
+  the main build (the Mouse line). With `No figure outlines` too: da14f1b33210794858459a352f033dab, both options' bytes, none shared.
+- Simulator (`python -m nexclash.mouse trial`, start 50-56:SPACE, split 300, x=7D02, y=7D03): still, four ways, ports read: all pass. Level 1 let run
+  out: the result page and the next two cards wait for the left button and not for SPACE. 0x88B9 alone: a lemming under the cursor gets no job.
+- OverSpec and MAME 0.289, both mouse builds: one notch is one job, ten each way through both ends of the panel; several notches at once are all taken; a notch in the pause
+  waits for its end; the cursor goes the mouse's distance (past 0 and 232 the view scrolls); right follows a lemming, middle lets go, left gives the job the
+  wheel chose. In OverSpec also level 1 let run out, P and O choose level 7, and the wheel works there; and a start from NextZXOS.
+- The middle button is read once a pass: in MAME a press of 5 frames was missed once, 12 frames was not. That is the game's own reader, the same without the wheel.
+- MAME 0.289 stopped in some of these runs, in its own sound code (audio_resampler_lofi); the same build and input ran through at other times.
+- Pace, mouse not touched, game passes counted in JNext 1.3.0 against the released build: level 1, 4,800 frames, 1,539 for 1,544 (0.997; five or six lost in the first
+  seconds, then the same 133 in every 400 frames); level 9, 302 for 303; level 20, 1,080 for 1,085 (0.995). So not frame for frame: in OverSpec the lemmings are 3 to 5 dots behind from there on, and no more.
+- The wheel: the keys are branched on where they are read, once a pass (0xAF11, called from 0x9647, bank 0 at 0xC000), and leave no input byte, so a notch calls
+  the routine that X or Z reaches over 0x7D56 and 0x7D51: 0xAFC5 next, 0xAFEE previous. The site is 0xAF66 LD BC,0xFEFE, after the pause key. Both routines were called
+  with each of the eight jobs and random IX, IY and second registers: one job on, the last to the first, those registers kept, neither runs 0xAF66, both end with
+  bank 0 in. Towards the player = next = one icon to the right, as the panel runs.
+- Free RAM for it, 0x8708-0x88B7: filled with a pattern it stays whole, and the rest of the RAM is equal to a run without the pattern, in each of the 60 levels (1,500 frames: card,
+  every key, scrolls, pause, buttons) and in 30,000 frames each of levels 1, 4, 9, 19, 29, 44, 58 and 60 with their result pages and cards. 0x8415-0x84D8 and 0x85AC-0x86FF look free and are written.
+- No button for the pause: the game itself uses all three. The pause key is bit 0 of A after the reads at 0xAF5F, 0xB0DD, 0xB0EE and 0xB0F7.
+- Not tested: a real mouse, a board.
 
 ## Load and save blocks
 - None: nothing is loaded or saved in play.
@@ -84,7 +122,7 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 1. Lemmings walk in colour in step with the view when it moves; none doubled or left behind.
 2. A bomber's number stands over his head and goes with the blast.
 3. The end of a level fades with no sprite left on the result page.
-4. The Next's mouse moves the cursor after ENTER on the options page.
+4. With the option "Mouse": the list under "Mouse option".
 
 - Look moment 1: the first level under the trap door: three lemmings at the same places on both sides, magenta in the original, blue coat, green hair and light skin in the build; rock, lamp, cursor, clock and icon bar alike.
 - Look moment 2: scrolled to the empty right side: rock and black on both sides, no lemming stands in the empty part and none is left over from the view before; the cursor is white in the build.
@@ -96,6 +134,9 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 - [local: at the first verify; cost 1 run; the flip's worker in slot 7] failed: the page hid the game's own variables at 0xF5xx, so no sprite showed; found by the first verify, cured by slot 6. Before a page is chosen, list the game variables the hook reads.
 - [local: at the first build; cost 1 run; the picture recipe's canvas was too wide] failed: the start-up maker ran past its step limit; the canvas is now each picture's own size.
 - [local: at the picture sheets; cost 2 rounds of sheets; the design's colours by rows] failed: they coloured arms, picks and fists as hair and filled gaps; each picture was looked at enlarged and 15 were corrected by hand.
+- [local: the Mouse option, 2027-01-02; cost 1 round] failed: one flag was taken for the whole mouse: the trial that only moved the cursor passed, and the left button did nothing. A second flag, copied once before the start file, drives the buttons. Every button's effect in play is watched now, not only the position.
+- [local: the Mouse option, the wheel; cost 1 look] failed: a free RAM test read the notes line while the line was being changed, and "found" the new hooks as writes. A test that runs on gets its own copy of its input.
+- [local: the Mouse option; the flag's bank is not at 0xC000 in the start file] worked: the bytes of a test that can never be true, in the game's own reader, hold the code that sets it.
 - [local: at the hook design; cost not measured; patterns sent inside each draw's own time] worked: no upload is left for the flip.
 
 ## Friction
@@ -113,4 +154,5 @@ Stage: B2 passed, beta 1.0. Next: a test on a board. Looked at in JNext and Over
 
 ## Stage log
 - 2026-12-30 B1: hooks, start-up pictures, verify, driven runs, unit cases, planted faults, painting, outline option.
+- 2027-01-02 the option "Mouse": the game's own reader and its second flag; simulator and OverSpec; no recording in the reference files, so no replay.
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
