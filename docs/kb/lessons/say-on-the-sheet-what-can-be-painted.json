@@ -1,0 +1,24 @@
+{
+ "id": "lesson.say-on-the-sheet-what-can-be-painted",
+ "kind": "pitfall",
+ "claim": "Painters think in boxes, the engine in bits: say on the sheet which pixels can be painted, and report paint the read-back ignores loudly.",
+ "evidence": [
+  {
+   "game": "games/dizzy_ultimate_cartoon_adventure.md",
+   "text": "A black 1-pixel border was painted round every figure inside its box, and the read-back ignored all 2,471 pixels: the map had a colour for ink and inside bits only, and the sheet gave no hint. Every bit of the graphic can now be painted (coloursheet paint_clear).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "colour sheet",
+  "painting",
+  "ignored paint",
+  "outline",
+  "paper",
+  "read-back"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

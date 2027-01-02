@@ -66,7 +66,8 @@ coverage actually tested (which recording, which frames, which unit cases).
 | `games/<game>.md` | application: addresses, decisions, evidence, and the reasoning for each card choice. A `Techniques:` line names the card IDs and points to the record; it never repeats `owns` values |
 | `docs/records/<game>.json` | build and verification authority, and the **one authoritative recipe**: `"techniques": [{"application", "id", "revision", "target", "phases", "params", "owns"}]`, plus `results` (§2). doccheck fails if the games/ line lists IDs the record does not |
 | `specnext/reference/<game>/` | raw traces, recordings, images, logs (private) |
-| TECHNIQUES.md, LEARNINGS.md | stay; cards link to their lines. Material moves only when a card replaces it |
+| `docs/kb/lessons/<name>.json` | every new lesson, one file each; `"card": "<id>"` makes it a card's (`python tools/knowledge.py lessons <id>` lists them). The card itself changes only where it is wrong, so a full card never stops a lesson |
+| TECHNIQUES.md, LEARNINGS.md | stay; cards link to their lines. They take no new lesson |
 
 A technique can apply several times in one game, so each recipe entry is an **application**:
 - `application`: a short unique name (`atic_atac.figures.xor-shadow`)
@@ -255,8 +256,8 @@ with, per workload: payload (what is cached or moved), hit / miss rate, worst sc
 CPU speed and core, and when it does not help (Cyclone: 157 distinct images in 682 renders). No
 bare "faster".
 
-**Lifecycle.** `candidate` -> `active` -> `deprecated` (with `superseded_by`). A new lesson extends
-or supersedes an existing card; it never forks a third overlapping one. A deprecated card keeps its
+**Lifecycle.** `candidate` -> `active` -> `deprecated` (with `superseded_by`). A new lesson is a
+file that names the card (section 3's table); it never forks a third overlapping card. A deprecated card keeps its
 evidence and points to its successor.
 
 **Failure lookup.** Rows of symptom -> cause -> probe -> fix -> rejected fixes (with reasons).

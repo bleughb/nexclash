@@ -6,9 +6,10 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
 1. Record an RZX (docs/RECORDING_CHECKLIST.md), then start the stage runner (the same lines as AGENTS.md; FOLDER outside the checkout):
    `python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx`, then `next` and `check` for each stage
    (a maintainer with analysis done adds `--path maintainer --start B1`). Little time or few tokens? Add `--grade alpha`: three short
-   stages, shown to players as EXPERIMENTAL, and anyone can take it on to a beta later (docs/BULK.md "Check marks"). Do not walk docs/PLAYBOOK.md by hand.
+   stages, shown to players as EXPERIMENTAL, and anyone can take it on to a beta later (docs/MARKS.md). Do not walk docs/PLAYBOOK.md by hand.
    Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
    Many games at once: bulk mode (`runner.py -d FOLDER mode bulk --answers FILE`, standing answers instead of per-game stops; docs/BULK.md).
+   Coming back to a game already begun: the same FOLDER, from the same toolkit folder (`next` says where that is; `move` takes the run to another).
    `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.
    Another file type (a tape: `.tap` `.tzx` `.pzx` `.csw`; `.sp`, `.slt`, a `.zip`, a disk or cartridge image, a recording only, or a snapshot made on a +2A / +3 / Pentagon)? `init` takes it, and
    `python nexclash.py load FILE -o MyGame.z80` does the same step alone: it writes the start state and `MyGame.load.json` (exit 0 use it,
@@ -23,9 +24,9 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:
    class single-load, level-overlay, independent-parts or unknown, with the reasons (data against RAM, CODE loads reusing one address
    range, BASIC programs). A lead for whether one snapshot can stand for the whole tape; never proof.
-2. When the sprite build works (`patch` / `auto` wrote `MyGame.nxc`; `--nex` for the .nex files to
-   test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
-   (the report `new`/`auto` wrote; same path as docs/GUIDE.md).
+2. The last stage makes what you hand in: B3 (an alpha: AL) writes `MyGame.nxc` to `FOLDER/nxc/` and runs `contribute`, which puts the zips in
+   FOLDER. Before B3 there is nothing to send. Without the runner, after `patch`:
+   `python nexclash.py contribute MyGame --report MyGame_nexclash/MyGame_report.txt` (the report `patch` wrote, beside the snapshot).
    The zip holds only files the session added or changed in the toolkit (code, .asm, profile,
    docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The .nxc is always part of a finished hand-back, and making it needs a C compiler or a zx0 binary
    (`python tools/depcheck.py --for build`). The playable patch
@@ -45,22 +46,22 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    **Knowledge:** every zip starts with `KNOWLEDGE.md`, one page made from your own files (what was converted and
    not covered, each lesson tagged failed / worked / process, retries and cost). `contribute` refuses a game whose
    `games/<game>.md` has no "## Lessons" bullet (nothing new: `- [none: why] failed: -`); it does not judge the text.
-   A game you stopped, got blocked on, or found has no clash is still worth sending: add the Lessons and one line
+   Any game is welcome, one without colour clash too: it can gain colours, outlines or smoother movement. A game you stopped or got
+   blocked on is still worth sending: add the Lessons and one line
    `Stopped: <why>` to the notes and run `python nexclash.py contribute MyGame --knowledge-only` (text files only, no
    engine needed; game data is refused).
 3. Send `nexclash_contribution_MyGame.zip` (zip 1). Sending is YOUR action: an AI assistant prepares the zips and never uploads them.
    - **No GitHub account:** https://www.dropbox.com/request/7zanmicpbn5oafod24qs - anyone can
-     upload there, no sign-in (uploads are visible only to the maintainers). Put credit in `--note`, not in the file name.
+     upload there, no sign-in. Put credit in `--note`, not in the file name.
    - **GitHub users:** open a pull request with the toolkit files `contribute` listed (not the zip, the .nxc/.nxcr or any game file).
 
 ## What you send / what happens next
 - **Zip 1** (`contribute MyGame`): your toolkit files, `KNOWLEDGE.md` and, when you have one, the run journal
   (`--journal FILE`, or the `journal.jsonl` beside your runner's `RUN.json`; scrubbed again, counted on the page). No game data.
 - **Zip 2** (`contribute MyGame --reference`): the game files your record names (snapshot, recordings, tapes, assets) with a
-  manifest of their MD5s, written beside zip 1 as `..._reference.zip`. It holds game files: **never attach it to a public
-  pull request or issue**. Send it through the upload link above (upload only: nobody but the maintainers sees what arrives).
-  An AI assistant asks for your consent before it is uploaded; with your yes the maintainers keep it with their reference
-  files. Zip 2 is yours to send, or not.
+  manifest of their MD5s, written beside zip 1 as `..._reference.zip`. It holds your game files: **never attach it to a
+  pull request or issue**; the upload link above takes it. An AI assistant asks for your consent before it is uploaded.
+  Zip 2 is yours to send, or not.
 - **A stopped game**: the knowledge-only zip above. No zip 2.
 - **Then**: with your agreement the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
   files before it is listed as verified. A game with no reference files cannot be listed.

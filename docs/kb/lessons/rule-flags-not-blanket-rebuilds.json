@@ -5,7 +5,7 @@
  "limit": "A stamp names the defaults the B2 run showed met, and why for the others; a notes line (player colour, no effect) counts as its author's word. Older hardware notes carry no MD5 (HW UNTIED) until a board result.",
  "evidence": [
   {
-   "game": "docs/BULK.md",
+   "game": "docs/MARKS.md",
    "text": "Owner 2026-12-22, asked whether hardware-passed builds are rebuilt when a default changes later.",
    "quote": "this needs to scale for 100's of games, so, flags are needed",
    "shown_on": "documentation"

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.a-game-may-read-the-free-block-of-the-rom",
+ "kind": "pitfall",
+ "claim": "A game can read the unused block of the 48K ROM (around 0x3900) itself: when rom_paths reports a mismatch there, keep the tail's backup out of the alternate ROM and use another way.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The sign is \"ROM paths MISMATCH 0x38xx\".",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "free ROM block",
+  "rom_paths",
+  "mismatch",
+  "backup",
+  "alternate ROM"
+ ],
+ "card": "patch.tail-restore",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

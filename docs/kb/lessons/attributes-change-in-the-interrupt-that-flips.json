@@ -1,0 +1,27 @@
+{
+ "id": "lesson.attributes-change-in-the-interrupt-that-flips",
+ "kind": "pitfall",
+ "claim": "A figure that jumps for a frame has its sprite attributes written in the middle of a frame: write them, and the clip window, in the interrupt that flips the screen and not when the game presents the picture.",
+ "evidence": [
+  {
+   "game": "games/cisco_heat.md",
+   "text": "Seen by capturing the sprite state at the moment of each flip.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "figure jumps",
+  "flip",
+  "interrupt",
+  "attributes",
+  "clip window"
+ ],
+ "card": "patch.ink-rectangle-sprites",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.lines-a-frame-are-given-not-learned-from-a-poll",
+ "kind": "pitfall",
+ "claim": "Take the lines of a frame from the machine's timing mode (HLIB_PACE_NL), never from polling the line: a poll at 3.5 MHz can miss a frame's last line, and every wait after a wrap is then too long.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The old rule learned 310 or 311 lines of 312 and waited up to 705.4 lines for 700 (hooklib test _t_wrap).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "lines a frame",
+  "poll",
+  "wrap",
+  "HLIB_PACE_NL",
+  "wait too long"
+ ],
+ "card": "patch.pace-limiter",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

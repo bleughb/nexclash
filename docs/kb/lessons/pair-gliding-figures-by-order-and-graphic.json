@@ -1,0 +1,28 @@
+{
+ "id": "lesson.pair-gliding-figures-by-order-and-graphic",
+ "kind": "pitfall",
+ "claim": "When two updates are paired to glide the figures between them, the order in the list is not enough: a letter takes its neighbour's place. Put the graphic into the key as well.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "The letters of its title; found by printing the order for each object.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "glide",
+  "pair",
+  "order",
+  "graphic",
+  "key",
+  "letters"
+ ],
+ "card": "patch.figure-glide",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

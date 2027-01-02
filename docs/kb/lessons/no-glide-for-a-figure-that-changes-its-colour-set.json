@@ -1,0 +1,28 @@
+{
+ "id": "lesson.no-glide-for-a-figure-that-changes-its-colour-set",
+ "kind": "pitfall",
+ "claim": "A figure that flashes can be paired with an effect at the same place, and shows twice while it glides: do not glide figures with an overridden colour, and compare with a build that does not glide.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "A power-up was doubled this way.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "glide",
+  "flash",
+  "doubled figure",
+  "colour override",
+  "pair"
+ ],
+ "card": "patch.figure-glide",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

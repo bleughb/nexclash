@@ -61,7 +61,8 @@ None beyond the caller's stack word.
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | fewer interrupts a second than the original; music drags | single LD A,I trusted after an interrupt | iff_audit | read twice (HLIB_IFF_DI) | read twice unconditionally |
-| same, with no LD A,I | a DI window across the interrupt (a poll loop, a whole hook under DI) | JNext DI samples at the interrupt line (jnext.counters di_lines) | short DI per poll; defer the handler (patch.isr-deferral) | a longer EI pause only |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `an-interrupt-is-lost-in-a-whole-hook-under-di`.
 
 ## Verification
 `hooklib._t_iff`: entered with interrupts on / off, with and without an interrupt at the first read: the

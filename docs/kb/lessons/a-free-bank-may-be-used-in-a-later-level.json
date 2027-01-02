@@ -1,0 +1,31 @@
+{
+ "id": "lesson.a-free-bank-may-be-used-in-a-later-level",
+ "kind": "pitfall",
+ "claim": "A bank that looks free in the first levels can be used late in the game: scan the use of every page over all levels before putting code or pictures there.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "The sign was corruption in a later level; the cure was other banks.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "free bank",
+  "page use",
+  "later level",
+  "corruption",
+  "scan"
+ ],
+ "card": "patch.optional-front-end-in-free-banks",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

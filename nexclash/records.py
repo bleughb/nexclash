@@ -1202,7 +1202,7 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
           'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
           'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
-          'person), beta (briefly machine-played and automatically tested on emulators of the Next, up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
+          'person), beta (briefly machine-played and automatically tested on emulators of the Next, up to B2, not B3); docs/MARKS.md. BOARD FAIL: the latest test of the build '
           'shown here on that board failed, whatever its mark. Speed: the game updates of this build against the original\'s in the '
           'same time; a build that runs slower is said to, and is no failure.')
 ALPHA_LEGEND = (' Below beta: alpha: EXPERIMENTAL, likely buggy: it starts and plays and the main figures have their own colours, nobody has '
@@ -2218,7 +2218,7 @@ def view_rest(path, text):
 
 def views(check=False):
     """Regenerate STATUS.md's and GAMES.md's tables, VERIFICATION.md's checksum list and verified.json. check=True:
-    write nothing, return the list of files that are out of date. On a game's branch that leaves them alone, as it should:
+    write nothing, return the list of files that are out of date. On a game's branch (in a release zip: with one game's work in it) that leaves them alone, as it should:
     nothing is written and nothing is out of date (the group merge writes them)."""
     if not check and _left_to_the_merge():
         print(LEFT)
@@ -2268,7 +2268,8 @@ LEFT = ('records: the generated views stay as main has them on a game\'s branch:
 
 
 def _left_to_the_merge():
-    """Is this checkout a game's branch that leaves the views alone (docs/MAINTAIN.md "Merge rule")? One rule: tools/ownfiles.py."""
+    """Is this checkout a game's branch (or a release zip with one game's work in it) that leaves the views alone (docs/MAINTAIN.md "Merge
+    rule")? One rule: tools/ownfiles.py."""
     return _ownfiles('leaves_views')
 
 
@@ -2279,8 +2280,8 @@ def _old_on_main():
 
 def _ownfiles(rule):
     tools = os.path.join(ROOT, 'tools')
-    if not os.path.isfile(os.path.join(tools, 'ownfiles.py')) or not os.path.exists(os.path.join(ROOT, '.git')):
-        return False                                       # a release package: no branch
+    if not os.path.isfile(os.path.join(tools, 'ownfiles.py')) or not any(os.path.exists(os.path.join(ROOT, x)) for x in ('.git', 'MANIFEST.json')):
+        return False                                       # neither a clone nor a release zip: nothing to compare with
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import ownfiles

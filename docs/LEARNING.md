@@ -32,8 +32,8 @@ New games: trouble lines give step, cost (CAPTURE 2b).
 ## 3. Dispositions (one or more per lesson, each must resolve)
 | Tag | Meaning | learncheck checks |
 |---|---|---|
-| `[card <id> §<section>]` | for a technique card: a new lesson file with `"card": "<id>"` (toolkit PR: the card itself) | card id, section heading |
-| `[doc BRIEFING A1]` / `[doc docs/<X>.md §Heading]` | a fact for a shared doc (toolkit PR); a stage page: a new lesson file with `"stage": ["B1"]` | section resolves |
+| `[card <id> §<section>]` | for a technique card: a new lesson file with `"card": "<id>"` (toolkit PR too) | card id, section heading |
+| `[doc BRIEFING A1]` / `[doc docs/<X>.md §Heading]` | a wrong line of a shared doc (toolkit PR); a stage page: a new lesson file with `"stage": ["B1"]` | section resolves |
 | `[tool <ref>]` | implemented in shared code now | `nexclash.py <cmd>`, `nexclash.<module>`, `<module>.<function>` or a path resolves |
 | `[backlog C2 #N]` | a shared capability requested, not built | BRIEFING C2 item exists |
 | `[repair: <what to fix>]` | the toolkit misled, stopped late or lacked it (`knowledge.py repairs`) | 4 words |

@@ -2,7 +2,7 @@
  "id": "lesson.pace-minimum-095-and-flags",
  "kind": "owner-rule",
  "claim": "Pace passes at 0.96 of the original, unrounded; still below after two builds of faster hooks parks the game; below 1.00 is flagged `- Speed revisit:`; above 1.02 breaks the overall-timing rule and is flagged `- Runs fast:`, not failed.",
- "limit": "The ratio is the whole run's, the worse of simulator and emulator; a third of the emulator run below 0.96 needs a `- Pace third:` line, drift or slow (docs/BULK.md).",
+ "limit": "The ratio is the whole run's, the worse of simulator and emulator; a third of the emulator run below 0.96 needs a `- Pace third:` line, drift or slow (docs/PACE.md).",
  "evidence": [
   {
    "game": "notes",

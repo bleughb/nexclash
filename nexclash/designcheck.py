@@ -9,6 +9,7 @@ How to fill in the design and what each step proves: docs/DESIGN_CHECK.md. The s
 the replay: nexclash/designsim.py. Self-check: a made-up program, no game.
 """
 import argparse
+import ast
 import glob
 import hashlib
 import importlib
@@ -22,15 +23,16 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
+from . import designfile, designsim as sim, designstep_fields, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
 
-QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
+QUICK = ('fields', 'names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
 STAGE = QUICK + ('proof', 'faults', 'edges', 'kinds')      # what stage A1 runs, with every step in a file of its own
-FIRST = ('names', 'ready', 'compared', 'budget', 'gaps', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'hooks', 'start', 'paging')      # minutes in all: a FAULT here ends the run before the hours of the others
+FIRST = ('fields', 'names', 'ready', 'compared', 'budget', 'gaps', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'release', 'tape', 'hooks', 'start', 'paging')      # minutes in all: a FAULT here ends the run before the hours of the others
 MORE = ('find', 'rough')                                # not in a set: only when named
 WORDS = {True: 'OK', False: 'FAULT', None: 'CANNOT SAY'}
 NOTE = 'Design check'                                    # `- Design check STEP: ...` in the notes answers a CANNOT SAY
+ADDRESS_FROM = '2027-01-03'                              # a run begun from this day on answers with an address and what was seen there
 PLAYED = 25                                              # frames between the screens kept while "in_play" is true
 
 
@@ -151,10 +153,8 @@ def names_of(text):
     own = own_files()
     if text == 'quick':
         return list(QUICK)
-    if text == 'stage':
-        return list(STAGE) + own
-    if text == 'all':
-        return list(QUICK + SLOW) + own
+    if text in ('stage', 'all'):
+        return list(dict.fromkeys((STAGE if text == 'stage' else QUICK + SLOW) + tuple(own)))
     out = [s.strip() for s in text.split(',') if s.strip()]
     if {'quick', 'stage', 'all'} & set(out):               # a set and more steps: each once, in this order
         return list(dict.fromkeys(n for s in out for n in names_of(s)))
@@ -227,6 +227,58 @@ def answered(notes, step):
     return m.group(1).strip() if m and not re.match(r'<.*>$', m.group(1).strip()) else ''
 
 
+def unproved(notes, step, begun=None):
+    """Why the notes do not answer a step that cannot say, or None: an answer names an address and what was seen there (ADDRESS_FROM)"""
+    said = answered(notes, step)
+    if not said:
+        return 'no line'
+    if (begun or '9')[:10] < ADDRESS_FROM:
+        return None
+    seen = re.findall(r'[A-Za-z]{2,}', re.sub(r'\b0x[0-9A-Fa-f]+', '', said))
+    return None if re.search(r'\b0x[0-9A-Fa-f]{4}\b', said) and len(seen) >= 3 else 'only "%s"' % said[:60]
+
+
+def _names(path):
+    """The names a file imports from the toolkit, at its head or inside a function: modules, and what it takes out of one"""
+    out = set()
+    with open(path, encoding='utf-8') as f:
+        for q in ast.walk(ast.parse(f.read())):
+            if isinstance(q, ast.ImportFrom) and (q.level or (q.module or '').startswith('nexclash')):
+                out |= {(q.module or '').split('.')[-1]} | {x.name for x in q.names}
+            elif isinstance(q, ast.Import):
+                out |= {x.name.split('.')[1] for x in q.names if x.name.startswith('nexclash.')}
+    return out
+
+
+def loaded(model=''):
+    """{file: digest} of the toolkit's modules the steps and the design's model file import, directly or through another, that are in memory: a
+    kept result is good only as long as none of them changed. Steps that were not imported, and modules only the caller uses, do not count."""
+    here, out = os.path.dirname(os.path.abspath(__file__)), {}
+    todo = ['designcheck'] + ['designstep_' + n for n in own_files()] + sorted(_names(model) if os.path.isfile(model) else ())
+    while todo:
+        name = todo.pop()
+        path = os.path.join(here, name + '.py')
+        if name + '.py' in out or 'nexclash.' + name not in sys.modules and name != 'designcheck' or not os.path.isfile(path):
+            continue
+        with open(path, 'rb') as f:
+            out[name + '.py'] = hashlib.sha256(f.read()).hexdigest()
+        todo += _names(path)
+    return out
+
+
+def unchanged(files):
+    """Are the modules of a kept result as they were?"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name, was in files.items():
+        try:
+            with open(os.path.join(here, name), 'rb') as f:
+                if hashlib.sha256(f.read()).hexdigest() != was:
+                    return False
+        except OSError:
+            return False
+    return bool(files)
+
+
 def _tail_builds(path):
     """The builds that prove a "tail_restored": another build, another answer"""
     try:
@@ -237,10 +289,9 @@ def _tail_builds(path):
 
 
 def stage(folder, notes, recordings, tell, snapshot=None, begun=None):
-    """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops. The result is kept: the same
-same
-    design, recordings and code are not run twice. begun: the day the run began: a step that came later, or one that is a warning in
-    docs/fault_classes.json, says its fault and stops nothing."""
+    """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops.
+    The result is kept: the same design, recordings, steps and toolkit modules (every one the run loaded) are not run twice. begun: the day the run
+    began: a step that came later, or one that is a warning in docs/fault_classes.json, says its fault and stops nothing."""
     path = os.path.join(folder, 'design', 'design.json')
     if not os.path.isfile(path):
         return 'no design/design.json in the runner folder: the design as data, docs/DESIGN_CHECK.md says how to fill it in'
@@ -255,10 +306,12 @@ same
         why = designstep_ready.problem(design.data)
         if why:
             return 'the design check: ' + why
-        return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
-    key = hashlib.sha256()
-    here = os.path.dirname(os.path.abspath(__file__))
-    for f in [path] + sorted(f for k in ('py', 'asm', 'bin') for f in glob.glob(os.path.join(folder, 'design', '*.' + k))) + list(recordings) + ([snapshot] if snapshot else []) + _tail_builds(path) + sorted(glob.glob(os.path.join(here, 'design*.py'))) + [os.path.join(here, 'liveness.py')]:
+        for row in designstep_fields.unknown(design.data, design.folder):
+            tell('WARNING (stops nothing) fields: ' + designstep_fields.words([row]))
+        why = unproved(notes, 'recording', begun)
+        return why and 'no recording, so nothing was checked (%s): write `- %s recording: <how you proved it, with the addresses 0x....>` in the notes' % (why, NOTE)
+    key = hashlib.sha256(repr([(s, findings.step_state(s, begun)) for s in names_of('stage')]).encode())      # a strict fault ends the run early
+    for f in [path] + sorted(f for k in ('py', 'asm', 'bin') for f in glob.glob(os.path.join(folder, 'design', '*.' + k))) + list(recordings) + ([snapshot] if snapshot else []) + _tail_builds(path):
         with open(f, 'rb') as g:
             key.update(hashlib.sha256(g.read()).digest())
     kept = os.path.join(folder, 'design', 'check.json')
@@ -267,12 +320,14 @@ same
             was = json.load(f)
     except (OSError, ValueError):
         was = {}
-    if was.get('key') != key.hexdigest():
+    if was.get('key') != key.hexdigest() or not unchanged(was.get('modules') or {}):
         try:
             verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None, snapshot=snapshot, begun=begun)
         except designfile.Bad as e:
             return 'the design cannot be read: %s' % e
-        was = {'key': key.hexdigest(), 'verdict': verdict, 'rows': rows, 'missing': missing}
+        with open(path, encoding='utf-8') as f:
+            model = os.path.join(folder, 'design', str(json.load(f).get('model') or '-'))
+        was = {'key': key.hexdigest(), 'modules': loaded(model), 'verdict': verdict, 'rows': rows, 'missing': missing}
         with open(kept, 'w', encoding='utf-8') as f:
             json.dump(was, f, indent=1)
     soft = {s for s, ok, _ in was['rows'] if ok is not True and findings.step_state(s, begun) == 'warning'}
@@ -287,10 +342,10 @@ same
     bad = [s for s, ok, _ in was['rows'] if ok is False and s not in soft]
     if bad:
         return 'FAULT in %s (design/check/STEP.txt): change the design, not the check' % ', '.join(bad)
-    silent = [s for s, ok, _ in was['rows'] if ok is None and s not in soft and not answered(notes, s) and not informs(s, path)]
+    silent = {s: why for s, ok, _ in was['rows'] if ok is None and s not in soft and not informs(s, path) for why in [unproved(notes, s, begun)] if why}
     if silent:
-        return 'the check cannot say %s: look yourself and write `- %s %s: <what you found and where>` in the notes, a line for each' % (
-            ', '.join(silent), NOTE, silent[0])
+        return 'the check cannot say %s: look yourself and write `- %s %s: <an address 0x.... and what you saw there>` in the notes, a line for each (now: %s)' % (
+            ', '.join(silent), NOTE, next(iter(silent)), '; '.join('%s %s' % q for q in silent.items()))
     return None
 
 
@@ -451,6 +506,8 @@ def selfcheck():
         bad += _menu_check(folder, quiet['design'])
         bad += _order_check(folder, quiet['design'], rec)
         bad += _loop_steps_check(folder, quiet['design'], rec)
+        bad += _gaps_check()
+        bad += _release_check(folder, quiet['design'], rec)
         bad += designstep_speed.selfcheck(ask)
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
@@ -478,10 +535,10 @@ def _reads_r_check(folder, design):
 def _stage_check(folder, design, rec):
     """Stage A1 on the made-up design: passes, stops on a FAULT and on a missing file, and wants an answer to CANNOT SAY."""
     bad, base = [], os.path.join(folder, 'run')
-    edges = '- Design check edges: no figure goes there\n'
-    edges += '- Design check list: no list in the made-up program\n- Design check hidden: its figures never reach the screen\n'
-    edges += '- Design check start: the snapshot stands in play\n- Design check leaving: the made-up program never ends\n'
-    loop = edges + '- Design check slowdown: a made-up loop\n'
+    edges = '- Design check edges: no figure of 0x8200 goes there\n'
+    edges += '- Design check list: no list in the program at 0x8000\n- Design check hidden: 0x8200 draws to a buffer never shown\n'
+    edges += '- Design check start: the snapshot stands in play at 0x8001\n- Design check leaving: the loop at 0x8001 never ends\n'
+    loop = edges + '- Design check slowdown: a made-up loop at 0x8001\n'
     os.makedirs(os.path.join(base, 'design'))
     said = stage(base, '', [rec], lambda s: None) or ''
     if 'design.json' not in said:
@@ -491,19 +548,50 @@ def _stage_check(folder, design, rec):
                                       ('silent', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]}, loop, 'cannot say sheet'),
                                       ('answered', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]},
                                        loop + '- Design check sheet: 0xB200 is filled in play\n', ''),
+                                      ('said without an address', {}, loop.replace(' at 0x8001 never ends', ' never ends'), 'cannot say leaving'),
+                                      ('said with two words', {}, loop.replace('the loop at 0x8001 never ends', 'ok 0x8001'), 'leaving only "ok 0x8001"'),
                                       ('missing', {'tail': ''}, '', 'not ready')):
         with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
             json.dump(dict(design, **change), f)
-        # the noise at 0xB200 has gaps nobody answered: a fault for a run begun since that step, a warning for an older one
-        said = stage(base, notes, [rec], lambda s: None, begun='2026-12-30' if what in ('silent', 'answered') else None) or ''
-        if what == 'silent' and 'FAULT in gaps' not in (stage(base, notes, [rec], lambda s: None, begun='2026-12-31') or ''):
-            bad.append('designcheck.stage: a step does not stop a run begun since it came')
+        said = stage(base, notes, [rec], lambda s: None) or ''
         if not (word in said if word else not said):
             bad.append('designcheck.stage, %s: %r' % (what, said))
     with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
         json.dump(design, f)
-    if 'no recording' not in (stage(base, '', [], None) or '') or stage(base, '- Design check recording: by hand\n', [], None):
+    # a run begun before a step came, or before an answer needed an address, is not stopped by it
+    for begun, notes, word in (('2026-12-30', loop.replace('leaving', 'x'), ''), ('2026-12-31', loop.replace('leaving', 'x'), 'cannot say leaving'),
+                               ('2026-12-31', re.sub(r' at 0x\w+', '', loop), ''), (ADDRESS_FROM, re.sub(r' at 0x\w+', '', loop), 'cannot say')):
+        said = stage(base, notes, [rec], lambda s: None, begun=begun) or ''
+        if not (word in said if word else not said):
+            bad.append('designcheck.stage, a run begun %s: %r, wanted %r' % (begun, said, word))
+    # the kept result: used while every module the run loaded is as it was
+    kept = os.path.join(base, 'design', 'check.json')
+    stage(base, loop, [rec], lambda s: None)
+    with open(kept, encoding='utf-8') as f:
+        was = json.load(f)
+    lacks = {'designcheck.py', 'designstep_gaps.py', 'rom48.py', 'saveblocks.py', 'hooklib.py', 'simrun.py'} - set(was['modules'])
+    if lacks:
+        bad.append('designcheck.stage: the kept result does not know it used ' + ', '.join(sorted(lacks)))
+    from . import gate                                   # only a model's own import brings this one in
+    model = os.path.join(base, 'model.py')
+    with open(model, 'w', encoding='utf-8') as f:
+        f.write('from nexclash import %s\n' % gate.__name__.split('.')[-1])
+    if 'gate.py' in was['modules'] or 'gate.py' not in loaded(model):
+        bad.append('designcheck.stage: the modules a model file imports')
+    for what, files, word in (('the same modules', was['modules'], 'FAULT in planted'), ('another rom48.py', dict(was['modules'], **{'rom48.py': '0'}), ''),
+                              ('a module that is gone', dict(was['modules'], **{'gone.py': '0'}), ''), ('a result that names none', {}, '')):
+        with open(kept, 'w', encoding='utf-8') as f:
+            json.dump(dict(was, modules=files, rows=[['planted', False, 'an old result']]), f)
+        said = stage(base, loop, [rec], lambda s: None) or ''
+        if not (word in said if word else not said):
+            bad.append('designcheck.stage, a kept result of %s: %r' % (what, said))
+    told = []
+    with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
+        json.dump(dict(design, hiden={}), f)
+    if 'no recording' not in (stage(base, '', [], told.append) or '') or stage(base, '- Design check recording: the drawer 0x8200 traced by hand\n', [], told.append):
         bad.append('designcheck.stage: a design without a recording')
+    if not any('"hiden"' in t and '"hidden"' in t for t in told):
+        bad.append('designcheck.stage: an unknown field is not told without a recording: %s' % told)
     if answered('- Design check edges: none seen, 0x9000\n', 'edges') != 'none seen, 0x9000' or answered('- Design check edges: <what>\n', 'edges'):
         bad.append('designcheck.answered: a line is misread')
     return bad
@@ -1302,10 +1390,90 @@ def _order_check(folder, design, rec):
     return bad
 
 
+def _gaps_check():
+    """The step gaps: its places, one question for a shape that comes again, the answers it takes and those it does not"""
+    from . import designstep_gaps as gaps
+    bad = []
+    ring = np.zeros((9, 9), np.uint8)
+    ring[1, 1:8] = ring[7, 1:8] = ring[1:8, 1] = ring[1:8, 7] = 1
+    slot = ring.copy()
+    slot[7, 4] = 0                                       # open by one dot: a pocket
+    wide = ring.copy()
+    wide[7, 2:7] = 0                                     # open by five: outside, not a place
+    kinds = [[k for k, _ in gaps.places(p, p)] for p in (ring, slot, wide)] + [[k for k, _ in gaps.places(wide * 0 + (np.indices((9, 9)).sum(0) == 0), np.ones((9, 9)))]]
+    if kinds != [['enclosed'], ['pocket'], [], ['spill']]:
+        bad.append('designcheck: gaps: the places of four made-up pictures: %s' % kinds)
+
+    def asks(what, pictures, given, want):
+        """pictures: [(address, figure, dots)]; want: (small places open, [addresses of each open question])"""
+        rows = [(a, kind, gaps.places(p, p)) for a, kind, p in pictures]
+        tiny, left = gaps.unanswered(rows, given, [p.shape[1] for *_, p in pictures])
+        got = len(tiny), [' '.join(rows[i][0] for i, _ in g) for g in left]
+        if got != want:
+            bad.append('designcheck: gaps, %s: open %s, wanted %s' % (what, got, want))
+    two = [('9400', 'man', ring), ('9440', 'man', slot)]
+    for given, left in (({}, ['9400', '9440']), ({'9400': {'2,2': 'air'}, '9440': {'5,5': 'body: the belt'}}, []), ({'9400': {'2,2': '? enclosed, 25 dots'}, '9440': 'all 1: body: belt'}, ['9400', '9440']),
+                        ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, ['9400', '9440']), ({'man': 'all 2: air: a hoop'}, ['9400', '9440']), ({'small': 'all 2: air: hoops, gaps_1.png'}, ['9400', '9440'])):
+        asks('25 dots take an answer of their own: %s' % given, two, given, (0, left))
+
+    def legs(x):
+        p = np.zeros((10, 16), np.uint8)
+        p[:, 3:13] = 1
+        p[5:, x:x + 2] = 0
+        return p
+    walk = [('A000', 'man', legs(5)), ('A100', 'man', legs(6)), ('A200', 'man', legs(5)[:, ::-1]), ('A300', 'man', legs(6))]
+    asks('the same legs in four pictures, a dot off and turned', walk, {}, (0, ['A000 A100 A200 A300']))
+    asks('another figure', walk + [('B000', 'dog', legs(5))], {}, (0, ['A000 A100 A200 A300', 'B000']))
+    asks('a picture two kinds of figure use', walk[:1] + [('A000', 'dog', legs(5))], {}, (0, ['A000 A000']))
+    asks('one answer for the four', walk, {'A200': {'9,5': 'air'}}, (0, []))
+    asks('two answers that differ', walk, {'A000': {'5,5': 'air'}, 'A200': {'9,5': 'body: the cloak closes'}}, (0, ['A100', 'A300']))
+    far = np.zeros((10, 24), np.uint8)
+    far[:, 1:23] = 1
+    step = far.copy()
+    far[5:, 3:5], step[5:, 8:10] = 0, 0
+    asks('the same shape at another place', [('A000', 'man', far), ('A100', 'man', step)], {}, (0, ['A000', 'A100']))
+    asks('a shape seen more than three pictures ago', [('A000', 'man', far)] + [('A%d00' % k, 'man', ring) for k in range(1, 5)] + [('A500', 'man', far)],
+         {'A100': {'2,2': 'body'}}, (0, ['A000', 'A500']))
+    eyes = ring * 0 + 1
+    eyes[3, 3] = eyes[3, 5] = eyes[5, 4] = eyes[5, 5] = 0      # one dot, one dot, two dots: small and closed in
+    notch = ring * 0 + 1
+    notch[7:9, 4] = 0                                    # two dots open to the outside: a gap, however small
+    face = [('9480', 'man', eyes), ('94C0', 'man', notch)]
+    for given, want in (({}, (3, ['94C0'])), ({'9480': 'all 3: body: eyes, mouth', '94C0': 'all 1: body: hem'}, (0, ['94C0'])), ({'9480': {'dots': 'all 3: body: eyes, mouth'}, '94C0': {'4,7': 'air: between the feet'}}, (0, [])),
+                        ({'small': 'all 3: body: eyes, mouth, looked at gaps_1.png'}, (0, ['94C0'])), ({'small': 'all 3: body: eyes, mouth'}, (3, ['94C0'])), ({'small': 'all 4: body: eyes, gaps_1.png'}, (3, ['94C0']))):
+        asks('small places: %s' % given, face, given, want)
+    if gaps.names([('9400 man', ring), ('man 1', ring), ('man 2', slot), ('9400 red', ring)]) != ['9400', 'man 1', 'man 2', '9400']:
+        bad.append('designcheck: gaps: two drawings under one name')
+    return bad
+
+
+def _release_check(folder, design, rec):
+    """The steps fields, release and tape"""
+    bad = designstep_fields.selfcheck()
+    from . import designstep_tape
+    bad += designstep_tape.selfcheck()
+    _wanted(bad, 'fields, the made-up design', _ask(folder, design, rec, 'fields'), True)
+    _wanted(bad, 'fields, a name misspelt', _ask(folder, dict(design, hiden={}), rec, 'fields'), False, '"hiden"', '"hidden"')
+    _wanted(bad, 'release, no start file', _ask(folder, design, rec, 'release'), None)
+    _wanted(bad, 'release, the same file', _ask(folder, dict(design, snapshot=rec), rec, 'release'), True)
+    _wanted(bad, 'release, planted', _ask(folder, dict(design, snapshot=rec), rec, 'release', True), True, 'CAUGHT')
+    # a program with a load nobody took: LD A,(0x9000) / OR A / JR Z / .. CALL 0x0556
+    loads = {0x8000: ['EI', 'HALT', 'LD A,(36864)', 'OR A', 'JR Z,32769', 'LD IX,40960', 'LD DE,4096', 'SCF', 'CALL 1366', 'JR 32769']}
+    level = _made(folder, 'level', loads, 6)
+    base = {k: v for k, v in design.items() if k not in ('changes', 'timing', 'drawers')}
+    _wanted(bad, 'tape, a load the code leads to', _ask(folder, base, level, 'tape'), False, 'a load of 4096 bytes to 0xA000', 'the game can load here')
+    _wanted(bad, 'tape, the load answered', _ask(folder, dict(base, tape={'0x8010': 'level two: its block from the .nex'}), level, 'tape'), True)
+    _wanted(bad, 'tape, planted', _ask(folder, base, level, 'tape', True), True, 'CAUGHT')
+    _wanted(bad, 'tape, no load', _ask(folder, design, rec, 'tape'), True, 'no tape loader')
+    # the start file of another release: the code at the hook is another
+    _wanted(bad, 'release, another program', _ask(folder, dict(base, snapshot=level), rec, 'release'), False, 'other code in the start file')
+    return bad
+
+
 def _loop_steps_check(folder, design, rec):
     """The steps that came out of the findings (2026-12-31): paging, gaps, writers, leaving, budget, compared"""
     from skoolkit.z80 import Assembler
-    from . import designstep_budget as budget, designstep_compared as compared, designstep_gaps as gaps, designstep_leaving as leaving, designstep_writers as writers
+    from . import designstep_budget as budget, designstep_compared as compared, designstep_leaving as leaving, designstep_writers as writers
     bad = []
 
     def ask(change, step, r=rec, plant=False):
@@ -1340,31 +1508,6 @@ def _loop_steps_check(folder, design, rec):
         _wanted(bad, 'paging, ' + what, got, {'OK': True, 'FAULT': False}[word])
     got = ask(lambda q: None, 'paging')
     _wanted(bad, 'paging, a 48K program', got, True)
-    # gaps
-    ring = np.zeros((9, 9), np.uint8)
-    ring[1, 1:8] = ring[7, 1:8] = ring[1:8, 1] = ring[1:8, 7] = 1
-    slot = ring.copy()
-    slot[7, 4] = 0                                       # open by one dot: a pocket
-    wide = ring.copy()
-    wide[7, 2:7] = 0                                     # open by five: outside, not a place
-    kinds = [[k for k, _ in gaps.places(p, p)] for p in (ring, slot, wide)] + [[k for k, _ in gaps.places(wide * 0 + (np.indices((9, 9)).sum(0) == 0), np.ones((9, 9)))]]
-    if kinds != [['enclosed'], ['pocket'], [], ['spill']]:
-        bad.append('designcheck: gaps: the places of four made-up pictures: %s' % kinds)
-    rows = [('9400', 'man', gaps.places(ring, ring)), ('9440', 'man', gaps.places(slot, slot))]
-    for given, left in (({}, 2), ({'9400': {'2,2': 'air'}, '9440': {'5,5': 'body: the belt'}}, 0), ({'9400': {'2,2': '? enclosed, 25 dots'}, '9440': 'all 1: body: belt'}, 2),
-                        ({'9400': {'0,0': 'air'}, '9440': 'all 2: body: belt'}, 2), ({'man': 'all 2: air: a hoop'}, 2), ({'man': 'all 3: air: a hoop'}, 2), ({'man': 'body'}, 2)):
-        if len(gaps.unanswered(rows, given)) != left:                      # 25 dots: no answer for all covers them
-            bad.append('designcheck: gaps: %s leaves %s' % (given, gaps.unanswered(rows, given)))
-    eyes = ring * 0 + 1
-    eyes[3, 3] = eyes[3, 5] = eyes[5, 4] = eyes[5, 5] = 0      # one dot, one dot, two dots: small and closed in
-    notch = ring * 0 + 1
-    notch[7:9, 4] = 0                                    # two dots open to the outside: a gap, however small
-    small = [('9480', 'man', gaps.places(eyes, eyes)), ('94C0', 'man', gaps.places(notch, notch))]
-    got = [i for i, _ in gaps.unanswered(small, {'9480': 'all 3: body: eyes, mouth', '94C0': 'all 1: body: hem'})]
-    if got != [1] or gaps.unanswered(small, {'9480': {'dots': 'all 3: body: eyes, mouth'}, '94C0': {'4,7': 'air: between the feet'}}):
-        bad.append('designcheck: gaps: an answer for all covers %s of the small places' % got)
-    if gaps.names([('9400 man', ring), ('man 1', ring), ('man 2', slot), ('9400 red', ring)]) != ['9400', 'man 1', 'man 2', '9400']:
-        bad.append('designcheck: gaps: two drawings under one name')
     got = ask(lambda q: None, 'gaps', plant=True)
     _wanted(bad, 'gaps, no place to plant with', got, None)
     # leaving: the ways out of a run of frames

@@ -2,6 +2,7 @@
  "id": "lesson.nex-header-loading-screen",
  "kind": "pitfall",
  "claim": "A NEX header loading screen is a hazard for tools: the boot model read a header-screen NEX as banks from offset 512 and missed the tail until it skipped the screen as NEXLOAD does.",
+ "limit": "The cure used: the screen goes into the image and the setup restores the game's own screen, no header screen (CSpect closed, JNext showed none).",
  "evidence": [
   {
    "game": "games/beyond_the_ice_palace.md",

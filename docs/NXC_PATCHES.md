@@ -1,9 +1,27 @@
-# An NXC patch for the nxc repo, by hand
+# An NXC patch for the nxc repo
 
-When `auto` makes no .nxc (a tape, a multiload: BRIEFING C2 #46), or the owner wants build options on
-the loader's menu. Worked once, end to end: Cisco Heat 1.0, 2026-11-22 (jattree/nxc 7d9800a; the
-scripts nxcb.py and mkpatch.py in the owner's local work folder). The format is the nxc
-repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
+`auto` writes a .nxc beside each build. Section 0 takes a game's record to the finished files of a release. The sections after
+it are the work by hand: when `auto` makes none (a tape, a multiload: BRIEFING C2 #46), or for options on the loader's menu.
+
+## Before you start
+- A checkout of the nxc repo: `git clone https://github.com/jattree/nxc NXC_REPO`. In this file `nxc.py`, make_nfo.py,
+  play_menu.py and catalogue_add.py are the ones in its `tools/`. This repository's nexclash/nxc.py is an older copy for `auto`
+  (`nxcout.NXC_PIN` names the commit): never edit it, never give its output to the nxc repo's tools without trying it there.
+- `nxc.py` packs with zx0: after one `auto`, `NXC_ZX0_DIR` is the folder `python -c "from nexclash import nxcout; print(nxcout.zx0_dir())"` prints.
+- The real loader's test needs sjasmplus on PATH and Python's `z80` package.
+- The format: NXC_REPO/spec/NXC-FORMAT.md; the commands: NXC_REPO/README.md, `python NXC_REPO/tools/nxc.py -h`.
+
+## 0. A release in one command
+- `python tools/nxc_release.py SLUG --repo NXC_REPO --out FOLDER --dumps FILE_OR_FOLDER`: builds the game, compares it with
+  its record, stops on carried pictures (section 5), accepts every dump it can, tries every choice with every dump and on the
+  real loader, and writes the .nxc, .nxcr and .nfo. `--help` lists the settings one game may need (words, cheats, menu in play).
+- A game the nxc repo has already becomes an update: `--version`, `--changes`; it keeps the published names, files, cheats,
+  words, loading picture and menu. `--remake PATCH.nxc` proves the route: the same release again, compared byte for byte.
+- It changes nothing in the checkout and sends nothing; its last lines say what to run there.
+- One patch, several dumps: `python -m nexclash.nxcdumps PATCH.nxc KNOWN DUMP... -o OUT.nxc --tool NXC_REPO/tools/nxc.py`.
+  Snapshots of one game differ in variables, the stack and the screen: where they do, the patch carries the build's bytes
+  (`SIT1`), at most 8,192 for all together (the format's limit, never raised). Over it a dump is refused, with its count. A .sna
+  is refused too: the loader on the Next does not read one.
 
 ## 1. Build options as menu toggles
 - Give each option ONE byte of its own (hook RAM or the hook page), read at run time. Each variant is
@@ -18,19 +36,15 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - Display-only options are kind 3 (`--toggle "Name=VAR.nex"`); one that changes game logic is kind 4
   (`--toggle-logic`, plus a `toggle_N` proof line). Without rules a menu lets two be on at once;
   `--no-cap` lifts that when any combination plays.
-- Verify each variant's own state on at least one recording (Cisco Heat: V2 with the car's sprites off,
-  stage 1; with the 25 cadence, stage 3). Name toggles by what the player sees (at most 25 characters).
+- Verify each variant's own state on at least one recording. Name toggles by what the player sees (at most 25 characters).
 - Options belong in the patch, not as extra builds: one patch, one menu.
 - A fix to a published tape-target patch: keep every earlier hook address (new code after the last table,
   same-length call swaps). A moved hook changes the game's site bytes, which come from the player's tape,
   and `automap_fix.rewrite` refuses that bank; otherwise the hook page is rewritten in place (Cisco Heat 1.2).
 - A whole other build of the same length and bank layout can be a toggle too: `auto` packages what the
-  engine declares in NAME_outputs.json "toggles" (Hard Drivin': the smooth route, 3 sites, over the steps
-  default, 20; the .nxc 28,861 bytes).
-- A new default and a new toggle on a verified release (Turrican II 1.1): build the old default as a check
-  (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
-  (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
-  written with its site changes only when chosen: the base stays the release byte for byte.
+  engine declares in NAME_outputs.json "toggles" (Hard Drivin').
+- A new default and a new toggle on a verified release (Turrican II 1.1): the old default still builds (its MD5 the
+  release's), the new one is it plus its own bytes, counted by place; the toggle's code goes in space the old build leaves free.
 - A toggle with a lot of data over a published release (Green Beret 1.4 test, Painted scenery: 48,606 bytes): it may
   not add banks, so its code and packed data go in pages the release lists and leaves zero in every colour build,
   and buffers in banks used only at run time (a 1MB Next has 0-47); no byte Enhanced writes, so both combine. Alt
@@ -48,8 +62,7 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the
   snapshot the build was made from (an RZX's embedded snapshot is fine); `--tape-bank` names the extra
   banks that hold a multiload's blocks, so the tape supplies them too. The tool prints what comes from
-  the tape and what is carried (sites, at most 8,192 bytes). Cisco Heat: 61,044 bytes from the tape,
-  3,096 carried; the rest the patch carries is the engine (stub, hook page, alt ROM) and SCR1.
+  the tape and what is carried (sites, at most 8,192 bytes; Cisco Heat 61,044 and 3,096).
 - A packed tape (its loader unpacks the game, so the unpacked game is on no tape): a start at the end of the tape
   carries everything the unpackers made. Start at the loader's own entry instead (`tap2sna.py --start ENTRY`), keep
   the loader's blocks as extra banks from the tape, replace its block-load routine by a feeder that copies the next
@@ -57,10 +70,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   moves its code (Seymour: the installer at the jump writes a second jump into the entry code, after its copy into
   place). Check it in the simulator: the fed run must reach that point with every RAM byte equal to the end-of-tape
   start's own run (Seymour Goes to Hollywood, 2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md).
-- A packed tape whose unpacker is simple, added to a build that keeps its start (Kosmos 1.1): model the unpacker
-  and copy every literal byte from where it reads it (a copy may be one byte); take runs of one byte in code from a
-  run of that byte on the tape; carry only the rest. Kosmos: the 16-byte search left 8,307 bytes, the model 4,352,
-  no code among them (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
+- A packed tape whose unpacker is simple, added to a build that keeps its start (Kosmos 1.1): model the unpacker, copy every
+  literal byte from where it reads it, carry only the rest: 4,352 bytes where the 16-byte search left 8,307
+  (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
 - A conversion whose unpacker makes what the tape holds raw (R-Type: Rtype.z80 unpacks levels the tapes store
   plain): a start with the raw blocks in the unpacker's banks and the rest as extra banks, a copy at the unpack
   call; first check the build's own art from both is equal (R-Type 2026-12-01: 587 bytes carried, not 79,829).
@@ -75,15 +87,15 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   alone against the build's own load (Impossamole 1.1: games/impossamole.md). TAP1 fills a `--tape-bank` bank with
   the tape's bytes only (the rest of it is SIT1): a stage header or length the build keeps there goes in the loader's
   own table (Cisco Heat 1.3: games/cisco_heat.md).
-- A plain-block TAP of an original release can differ from the original tape: Rick Dangerous 2's (the
-  Super Collection's) has another level loader call and 72 other bytes in two level blocks. Compare it
-  with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
+- A plain-block TAP can differ from the original tape (Rick Dangerous 2: another loader call, 72 bytes in two levels): compare
+  it with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 - Another dump of the same release: a tape can be a further target of a snapshot-built patch (its table carries what the
-  start has and the tape does not, up to the residual limit), a .z80 or .sna cannot: a snapshot target carries no
-  residual, so one that differs from the start outside the build's own sites is refused (Where Time Stood Still:
-  the TOSEC .z80 dumps differ by 54 to 2,416 bytes; its Ocean and Erbe tapes carry 2,037 and 3,240).
+  start has and the tape does not, up to the residual limit). `nxc.py add-dump` refuses a .z80 that differs from the start
+  outside the build's own sites; nexclash.nxcdumps takes it (section 0).
+- A game on two tapes: `nxc.py make SPRITES.nex SIDE_A --also SIDE_B --start START.z80 -o OUT.nxc`, with `--tape-bank` for the
+  banks the later parts bring; another set of the same tapes joins with `nxc.py add-dump ... --also SIDE_B`.
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as
   downloaded: by name and MD5 in the newest TOSEC DAT pack (tosecdev.org; the Spectrum [Z80], [TAP], [TZX] DATs),
   named as that set names it, or in the game's Spectrum Computing (ZXDB) download. A snapshot extracted from a
@@ -94,7 +106,7 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - `nxc.py set PATCH GAME build_screen OFFSET`: the SCREEN$ data's offset in the .tap. A .tap block is
   2 length bytes, a flag byte, data, a checksum, so the data of the 6,914-byte block starts 3 bytes in.
   It shows before the game is checked, read from the player's own file (`nex` instead shows SCR1, after
-  the key is made). Needs the loader with build_screen (nxc PR 9 until merged); older ones keep the menu.
+  the key is made).
 - The owner's rule (2026-11-22): no hold of the screen after loading in the NXC build (Cisco Heat:
   boot_frames 0; the bare .nex keeps 4 s or a key).
 - A snapshot target (what `auto` packages) or a tape without a SCREEN$ block has no screen in the
@@ -108,10 +120,8 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - `python -m nexclash.pokecheck SNAPSHOT --rzx PLAY.rzx --pok FILE.pok` first: it reports each POKE that patches no code that
   ran and no value the play code writes, or lands in a table or a pointer, or stores NOP / RET / JR on an operand
   byte rather than an instruction's first byte (suspicious, never passed silently).
-- Read each POKE's code, then run it: the simulator from captured states against the plain build (for
-  Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
-  updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:
-  No Time Bonus only skips the stage-end bonus). A skip-level POKE that jumps out of a called routine leaves its
+- Read each POKE's code, then run it: the simulator from captured states against the plain build. Leave out a
+  POKE that does not help the player and say why in `trainers_played`. A skip-level POKE that jumps out of a called routine leaves its
   pushes on the stack: use it several times, then reach game over, watching SP (Bubble Bobble's PAUSE: 4 bytes a
   pause, a crash at game over after three; kept as POP AF / the tune back / POP HL / JP).
 - A packed start (section 2): a trainer pokes the start state, where the game is still packed. Give each cheat a
@@ -157,11 +167,15 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   make_nfo.py; `... check PATCH.nxc --game SLUG` fails on a line the patch lacks. They are INF1 `notes` ("New features: A; B."
   first: NXC Games' detail card, key I, "What it changes"; the .nfo's Note) and the main line's help on the patch's menu.
   `changes` stays the history of versions. Busy scenes without the slowdown: card patch.steady-busy-scenes. Not a new feature: colours, outlines, our own faults repaired, trainers.
-- Script the whole chain: each step writes a new file, and a later change means remaking from `make`.
-
-- What the patch carries of the game: the packager measures it (`python -m nexclash.derived PATCH.nxc --game GAME`), writes the number and
-  the list in its report and one sentence in the notes: `Pictures: made from your own copy of the game when it starts.` (a build with a
-  recipe, nexclash/startpics.py) and / or `Carries N bytes made from the game.` Never a refusal; do not take the sentence out.
+- A patch carries no finished pictures of the game and no other game data: pictures are made at start-up from the player's own
+  copy (nexclash/startpics.py). `python -m nexclash.derived BUILD.nex --game START.z80 --record SLUG` measures a build or a patch and
+  writes the numbers into the record: copies, pictures in any bank (the game's own too), masks and outlines made from them. What
+  nothing explains is listed bank by bank: look there. Title-screen bytes are part of patching; a table the build makes from
+  numbers alone is known, or named with `--own BANK:FROM-TO="where it comes from"`.
+- `python -m nexclash.derived --release` (CI runs it) looks at the records a branch changes. A new game or version with 1,024 bytes of
+  pictures or more and no `--why "..."` in its record fails; fewer, masks, 32 KB that nothing explains, or nobody measured it: a warning.
+  `auto` puts one sentence in the patch's notes (`Pictures: made from your own copy of the game when it starts.` / `Carries N bytes
+  made from the game.`): do not take it out.
 
 ## 6. Checks before committing
 - A rebuild's .nxc (`auto --no-record`) carries the record's verified proof only if the report has no line starting
@@ -171,12 +185,11 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   in the nxc repo only: check the Original graphics set with nxc.apply there (Where Time Stood Still).
 - `nxc.py PATCH GAME --bare [--toggle T]...` must equal each variant's MD5; try toggles together, a
   trainer, the menu .nex and `--original`.
-- The game's own set-up menus, every choice (controls, define keys, one and two players), to play on the builds,
-  the fix on and off, and the fix off started from NextZXOS (JNext): Bubble Bobble 1.0's define-keys path hid player
-  2's heading (the owner took it for a hang), and its plain .nex counted no key (above). Gate it in the engine.
+- The game's own set-up menus, every choice (controls, define keys, one and two players), to play on the builds, the fix on
+  and off, and the fix off started from NextZXOS (JNext). Gate it in the engine (Bubble Bobble 1.0 did not).
 - The real loader on the nxc repo's Z80 harness (tests/nexclash_harness.py, as
   tests/test_nexclash_build_screen.py does): the menu's lines, the screen before the game check, each
-  toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH. OverSpec
+  toggle, all together, a trainer, fix off. OverSpec
   runs an .nxc as the .nex that carries its menu, where the main line is fixed [ ON] by the format: a scripted
   fix-off there does nothing (RoboCop 1.0); test fix off on the harness or with `nxc.py --original`.
 - The repo: patches/<folder>/<name>.nxc + .nfo and one patches/manifest.tsv line (patch, title, game

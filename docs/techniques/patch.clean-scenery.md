@@ -67,13 +67,13 @@ Layer 2 (4 to 6 pages, run-time only), one page of code and tables, two for the 
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| colours on black pixels after a tile change | tile graphics animated in play | compare the tile table at every pass | leave those tiles out | - |
-| items reported as faults | check started from the original's screen and buffer | failures beside items | carry the build's own screen and buffer | ignoring them |
 | old squares for some frames in a new room | shown before it was filled | consecutive frames | fill first, show with the room | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `compare-a-scenery-build-with-its-own-screen`, `tiles-the-game-animates-stay-off-the-painted-layer`.
 
 ## Verification
 Whole recording: `expected`, `problems` after every pass, room, step, tile change; all rooms as unit cases; pairs with every other option.
 Negatives: writer, room or scroll not followed; one cell off; wrong colour; black pixel coloured; last room left.
 
 ## Evidence
-Observed in simulation and emulators: a room game (72 rooms) and a column scroller (11 maps, 4,320 steps), no mismatch.
+Simulation and emulators: a room game (72 rooms) and a column scroller (11 maps, 4,320 steps), no mismatch.

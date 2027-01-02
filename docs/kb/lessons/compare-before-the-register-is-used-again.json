@@ -1,0 +1,27 @@
+{
+ "id": "lesson.compare-before-the-register-is-used-again",
+ "kind": "pitfall",
+ "claim": "A lookup that reports every graphic as \"not listed\" compared the register after it had been used for something else: step the lookup once with a graphic that is on the list.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Its run-time lookup of the figures to keep behind (behind_chk).",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "lookup",
+  "register",
+  "not listed",
+  "step",
+  "compare"
+ ],
+ "card": "detect.behind-scenery",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

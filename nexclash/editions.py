@@ -59,11 +59,20 @@ def version(rec):
     return max(([int(p) if p.isdigit() else -1 for p in str(h.get('version')).split('.')] for h in rows), default=[])
 
 
+def unlisted(rec):
+    """Is the record's main build in no row of its own history (a new build that got no version of its own)?"""
+    rows = [h['build'] for h in (rec.get('mark') or {}).get('history') or () if h.get('build')]
+    out = {k: v for k, v in (rec.get('outputs') or {}).items() if isinstance(v, dict) and v.get('md5')}
+    now = out.get('sprites') or out.get('enhanced') or next(iter(out.values()), None)
+    return bool(rows and now) and now['md5'] not in rows
+
+
 def behind(rec, primary):
     """The engine files (the primary's asm, profiles and modules) that an edition was last built with in another form than its primary, by the two
-    records' own stamps, when the primary has a newer version: a repair of the engine that never reached the edition. No build is made. The
-    version alone says nothing (each record counts its own), nor do other files of the toolkit. -> [path]"""
-    if version(primary) <= version(rec):
+    records' own stamps, when the primary has a newer version, or a newer build its history does not name (Bomb Jack 1.7, 2026-12-31: nine
+    editions left with the older engine): a repair of the engine that never reached the edition. No build is made. The version alone says
+    nothing (each record counts its own), nor do other files of the toolkit. -> [path]"""
+    if version(primary) <= version(rec) and not unlisted(primary):
         return []
     mine, its = ((r.get('checked') or {}).get('deps') or {} for r in (rec, primary))
     files = {*primary.get('data', ()), *('nexclash/%s.py' % m for m in {*primary.get('modules', ()), *primary.get('own_modules', ())})}
@@ -80,7 +89,7 @@ def behind_problems(recs, known, base=None):
             late.add(r['name'])
             if r['name'] not in known:
                 its, own = ('.'.join(map(str, version(x))) or 'none' for x in (by[r['edition']], r))
-                bad.append('%s: %s has version %s, and this edition (%s) was last built with an older %s: a repair of the engine may not have '
+                bad.append('%s: %s has version %s or a newer build, and this edition (%s) was last built with an older %s: a repair of the engine may not have '
                            'reached it. Build it again, look at it, new version, `selftest.py --game %s --stamp`' % (
                                r['name'], r['edition'], its, own, ', '.join(files), r['name']))
     bad += ['%s: %s needs its place no more: take it out!' % (BEHIND, n) for n in known if n not in late]
@@ -409,6 +418,11 @@ def selfcheck():
             ('built again with the same files', at(a, ('1.2',), **new), at(e1, ('1.1',), **new), {}, None, None),
             ('a toolkit file of no engine', at(a, ('1.2',), **{'nexclash/common.py': 'c2'}), at(e1, ('1.1',)), {}, None, None),
             ('no newer version', at(a, ('1.1',), **new), at(e1, ('1.1',)), {}, None, None),
+            ('no newer version, the build in no row of the history', dict(at(a, ('1.1',), **new), outputs={'plain': {'md5': '1' * 32}, 'sprites': {'md5': '2' * 32}},
+                                                                       mark={'history': [{'version': '1.1', 'build': '1' * 32}]}),
+             at(e1, ('1.1',)), {}, None, asm),
+            ('the build in its history', dict(at(a, ('1.1',), **new), outputs={'sprites': {'md5': '2' * 32}}, mark={'history': [{'version': '1.1', 'build': '2' * 32}]}),
+             at(e1, ('1.1',)), {}, None, None),
             ('known open', at(a, ('1.2',), **new), at(e1, ('1.1',)), {'aa_ed1': 'waits'}, {'aa_ed1': 'waits'}, None),
             ('on the list and cured', at(a, ('1.2',), **new), at(e1, ('1.2',), **new), {'aa_ed1': 'waits'}, None, 'no more'),
             ('put on the list', at(a, ('1.2',), **new), at(e1, ('1.1',)), {'aa_ed1': 'waits'}, {}, 'shrink-only')):

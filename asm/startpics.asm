@@ -6,15 +6,18 @@
 ; One 8K page in slot 1 holds this code; the recipe is read through slot 0 (this page's own rest, or a page of its own).
 ; Slots 2-3: the bank read or written. Slots 4-5: the canvas, a byte a dot, 128 to a line; row 0 and column 0 are a rim.
 ; An op is one byte and its fixed bytes (tables: `op_table`); lists follow some. Each has its twin in startpics.py.
-; Three programs come from this source: the small one (ops 0-16), with MORE defined (asm/startpics_more.asm) the one that also has
-; ops 17-25, a mask for the bytes read and recipes of several pages, and with PAIRS as well (asm/startpics_pairs.asm) op 26. A recipe
-; goes with the smallest that has its ops, so a new op changes no other game's build.
+; Four programs come from this source: the small one (ops 0-16), with MORE defined (asm/startpics_more.asm) the one that also has
+; ops 17-25, a mask for the bytes read and recipes of several pages, with PAIRS as well (asm/startpics_pairs.asm) op 26, and with RUN too
+; (asm/startpics_run.asm) op 27. A recipe goes with the smallest that has its ops, so a new op changes no other game's build.
 
         DEVICE ZXSPECTRUMNEXT
 CODE_ORG EQU 0x2000                             ; not-address: slot 1
 CANVAS  EQU 0x8000                              ; not-address: slots 4-5
 WINDOW  EQU 0x4000                              ; not-address: slots 2-3
 LINE    EQU 128                                 ; not-address: dots of a canvas line
+        IFDEF RUN
+OPS     EQU 27
+        ELSE
         IFDEF PAIRS
 OPS     EQU 26
         ELSE
@@ -22,6 +25,7 @@ OPS     EQU 26
 OPS     EQU 25
         ELSE
 OPS     EQU 16
+        ENDIF
         ENDIF
         ENDIF
 
@@ -36,6 +40,9 @@ v_recipe: dw 0                                  ; the recipe's place in slot 0
 v_rpage: db 0                                   ; its page
 v_canvas: db 0,0                                ; the canvas's pages (the second may be the first again: a small canvas)
 v_end:  dw code_end                             ; where the recipe may start
+        IFDEF RUN
+v_work: db 0,0                                  ; op 27's work pages: the first, how many (for the tools)
+        ENDIF
 
 go:     ld (oldsp),sp
         ld sp,stack_top
@@ -120,6 +127,9 @@ op_table:
         ENDIF
         IFDEF PAIRS
         db 10 : dw o_pairs                      ; 26 bytes a line, lines, pages (2), place, four values
+        ENDIF
+        IFDEF RUN
+        db 22 : dw o_run                        ; 27 see below; list
         ENDIF
 op_table_end:
         ASSERT op_table_end - op_table == 3 * (OPS + 1)
@@ -1780,6 +1790,88 @@ o_pairs:
 .first: db 0
         ENDIF
 
+        IFDEF RUN
+; ---- 27: a Z80 routine, the game's own or a small one of the engine's, called once. par: the pages of slots 2-7 (6), the place to
+; call (2), AF, BC, DE, HL, IX, IY (12), bytes of the list (2); list: place (2), count, bytes: written there before the call.
+; What it may do is proven at the build (startpics.py, _call()): it writes to work pages alone, touches no port and no NextReg, leaves
+; the interrupts off and comes back. Its stack is the maker's, unless it sets its own in a work page
+r_call  EQU 6
+r_regs  EQU 8
+r_list  EQU 20
+o_run:  ld hl,0x5657                            ; not-address: NextRegs: slots 6 and 7 are the loader stub's
+        ld bc,0x243B                            ; not-address: the NextReg ports
+        out (c),h
+        inc b
+        in a,(c)
+        ld (run_six+3),a
+        dec b
+        out (c),l
+        inc b
+        in a,(c)
+        ld (run_seven+3),a
+        ld hl,par
+        ld a,(hl)
+        inc hl
+        nextreg 0x52,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x53,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x54,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x55,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x56,a
+        ld a,(hl)
+        nextreg 0x57,a
+        ld hl,(rp)
+        ld bc,(par+r_list)
+        push hl
+        add hl,bc
+        ld (rp),hl                              ; the next op
+        pop hl
+.put:   ld de,(rp)
+        or a
+        sbc hl,de
+        add hl,de
+        jr z,.go
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,0
+        ldir
+        jr .put
+.go:    ld hl,(par+r_call)
+        ld (run_call+1),hl
+        ld sp,par+r_regs
+        pop af
+        pop bc
+        pop de
+        pop hl
+        pop ix
+        pop iy
+        ld sp,stack_top
+run_call:
+        call 0
+run_back:
+        ld sp,stack_top
+run_six:
+        nextreg 0x56,0
+run_seven:
+        nextreg 0x57,0
+        ld a,(v_canvas)
+        nextreg 0x54,a
+        ld a,(v_canvas+1)
+        nextreg 0x55,a
+        NEXTOP
+        ENDIF
+
 ; ---- the maker's own memory
 saved:  ds 7
 oldsp:  dw 0
@@ -1794,6 +1886,7 @@ dpage:  db 0
 what:   db 0                                    ; bits for the place just counted
 doff:   dw 0
 par:    ds 24
+stack_low:
         ds 510                                  ; open runs of a fill: bounded by the picture's shape, proven at the build
 stack_top: dw 0
         ALIGN 256

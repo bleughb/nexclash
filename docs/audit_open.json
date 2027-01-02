@@ -1,5 +1,5 @@
 {
- "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted (none left since 2026-12-29). Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry.",
+ "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted (none left since 2026-12-29). Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). A file at exactly its count is known open in selftest.py --rules, --tools and --tools-ci; a new file or a higher count fails them.",
  "iff": {},
  "speed": {
   "batman_hooks.asm": 12,
@@ -39,5 +39,15 @@
  "editions_behind_note": "Editions (another dump of a game) last built with an older engine than their main record, which has a newer version (nexclash/editions.py behind(), 2026-12-30). Cured by building the edition again, a look, a new version and its stamp. Shrink-only.",
  "editions_behind": {
   "quazatron_ed268b47": "its stamp alone is old (2026-12-25): built again on 2026-12-30 with today's engine it gives the MD5s of its record, the 1.6 repair is in; the next stamp takes it off"
- }
+ },
+ "paths_note": "Files a document names that are not here (tools/doccheck.py, 2027-01-02): another repository's, made later, or in git history only. Shrink-only: a new one fails; correct the name in the document.",
+ "paths": [
+  "docs/MAINTAIN.md docs/kb/repairs.json",
+  "docs/MAINTAINER_PROMPTS.md nexclash/AGENTS.md",
+  "docs/NXC_PATCHES.md tools/catalogue_add.py",
+  "docs/TECHNIQUES.md docs/design.md",
+  "docs/VERIFICATION.md games/rainbow_islands.md",
+  "games/new_zealand_story.md tools/nxcr_codecs.py",
+  "games/rainbow_z80n_facts.md games/rainbow_islands.md"
+ ]
 }

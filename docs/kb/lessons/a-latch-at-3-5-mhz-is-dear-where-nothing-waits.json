@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-latch-at-3-5-mhz-is-dear-where-nothing-waits",
+ "kind": "pitfall",
+ "claim": "In a game with no frame wait a speed latch that runs at 3.5 MHz in every call (97 T) makes the game 1 to 2 % slower: read NR 7 first without the stack (51 T), do the rest at 28 MHz, and hook whole small routines.",
+ "evidence": [
+  {
+   "game": "games/dizzy_ultimate_cartoon_adventure.md",
+   "text": "The 97 T latch was too slow for it; found by pace and by counting the calls of an update.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "speed latch",
+  "no frame wait",
+  "97 T",
+  "calls an update",
+  "28 MHz"
+ ],
+ "card": "patch.restore-speed",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

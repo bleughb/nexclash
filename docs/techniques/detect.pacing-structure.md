@@ -67,10 +67,10 @@ None.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| Hooks faster, game still slow | added work lands before the wait | slack census | move work after the wait or replace displaced work | more optimisation |
 | Sound shorter or garbled | hooks ate the filler's slack or sped a sound loop | OUT census | replay OUTs at original T (patch.timed-side-effect-replay) | turbo alone |
 | Game runs too fast | replaced work finished early | pace meter | pad to original time (patch.pace-limiter) | - |
-| A small hook shifts the pace by % | it moved DI windows against the interrupts | frames vs interrupts per update | no time added between the wait and the last DI window | a compensating delay |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `time-added-before-the-wait-is-not-won-by-speed`, `a-small-hook-can-move-the-interrupt-windows`.
 
 ## Verification
 Negative control: add a fixed delay before the wait in a replay; the census must report the slip rate

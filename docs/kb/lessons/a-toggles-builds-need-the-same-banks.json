@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-toggles-builds-need-the-same-banks",
+ "kind": "pitfall",
+ "claim": "A .nxc toggle is refused when the two builds differ in length: give the build with the option and the build without it the same list of banks.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Found by comparing the bank lists of the two builds of the \"Advanced intro screen\" toggle.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "toggle",
+  "refused",
+  "bank list",
+  "length",
+  "option build"
+ ],
+ "card": "patch.optional-front-end-in-free-banks",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

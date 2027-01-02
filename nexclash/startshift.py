@@ -85,6 +85,21 @@ def check(m, start, passed=None):
     return out
 
 
+def dead_keys(m, start, keys, settles=(250, 900), hold=200, every=25):
+    """m: the state the start keys are pressed from; start: the `Pace start` text; keys: the play keys -> those that change nothing on the
+    screen: after the start keys each is held alone and compared with the same run without it, at two moments (one may be a title or a pause)."""
+    schedule, dead = simrun.parse_keys(start), list(keys)
+    last = max([a if b is None else b for a, b, _ in schedule] or [0])
+    for settle in settles:
+        begin = last + settle
+        stops = range(begin, begin + hold + 1, every)
+        idle, _ = _run(m, schedule, stops)
+        dead = [k for k in dead if _run(m, schedule + [(begin, begin + hold, frozenset(k.split('/')[0].split('+')))], stops)[0] == idle]
+        if not dead:
+            break
+    return dead
+
+
 def selfcheck():
     """Planted: a game that fills the screen with a byte of its own wait counter (the frame of the press decides), and one that always
     fills it the same. -> list of failures"""
@@ -98,6 +113,13 @@ def selfcheck():
         got = check(m, '20-30:SPACE')
         if bool(got) != want:
             bad.append('startshift, %s: %s' % (what, got))
+    m = sim.M(bytearray(sim.SIZE), [0] * 29, 0, False)           # waits for SPACE, then draws what the row of SPACE reads: M moves it, O (another row) never
+    m.poke(0x8000, *(bytes((0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xED, 0x78, 0xE6, 0x1F, 0x32, 0, 0x40, 0x18, 0xF7))))
+    m.R[sim.PC] = 0x8000
+    for start, want in (('20-30:SPACE', ['O']), ('', ['O', 'M'])):
+        got = dead_keys(m, start, ['O', 'M'], settles=(40,), hold=50)
+        if got != want:
+            bad.append('startshift, keys that change nothing after %r: %s' % (start, got))
     return bad
 
 

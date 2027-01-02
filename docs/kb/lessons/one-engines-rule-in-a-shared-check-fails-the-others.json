@@ -1,0 +1,23 @@
+{
+ "id": "lesson.one-engines-rule-in-a-shared-check-fails-the-others",
+ "kind": "pitfall",
+ "claim": "A rule of one engine put into shared verification code fails every other engine that uses it. Keep an engine's own rule in that engine, and run every game after a shared check changed.",
+ "evidence": [
+  {
+   "game": "games/everyones_a_wally_updated.md",
+   "text": "Rainbow's \"the set-up clears pattern RAM\" went into the boot check this game also calls. It uploads whole patterns, so its unchanged build, proven on hardware, was reported FAILED for 13 days, unseen because nobody ran it again.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "shared check",
+  "boot check",
+  "engine rule",
+  "false failure",
+  "regression"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

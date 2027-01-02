@@ -1,0 +1,24 @@
+{
+ "id": "lesson.no-palette-entry-may-round-to-the-transparent-colour",
+ "kind": "pitfall",
+ "claim": "A colour vanishes during a fade when one of its entries rounds to the transparent colour (0xE3): let the generator refuse it, or move the entry by one level.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Met in the owner demo of a 128-stage fade (2026-12-02).",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "transparent colour",
+  "0xE3",
+  "palette fade",
+  "rounding",
+  "generator"
+ ],
+ "card": "patch.palette-half-level-fade",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

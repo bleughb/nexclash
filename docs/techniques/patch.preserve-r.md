@@ -33,8 +33,7 @@ version bump. No R reader: still cheap; the divergence check compares R (Dustin)
 2026-11-10): keep this card where it is cheap (the library); where exact R needs costly machinery (timed
 windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal).
 Record consumer evidence and limits for that exception; also validate natural gameplay.
-An interrupt routine that loads R (`ED 4F`; Cabal $9A15) makes R a count of M1s since the interrupt: no
-hook constant restores that once hooks change time. Take the exception.
+An interrupt routine that loads R (`ED 4F`; Cabal $9A15): take the exception.
 
 **Assumptions.** R counts one per M1 cycle in bits 6:0 (prefixed opcodes two); bit 7 changes only by LD R,A;
 the original's M1 count from the site to the return point is a constant or a simple function of its
@@ -70,8 +69,8 @@ HLIB_V_R, 3 bytes of hook RAM (one hook level).
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | 'R differs!' by a constant | E or N miscounted | r_check | add it to the delta | excluding R from CMP |
-| differs by a multiple of the loop count | O depends on an input | disassemble the loop | hlib_r_add at run time | - |
-| differs once per removed store | NOPs fetch more opcodes | M1s old / new | A dead: a load (FD 77 to FD 7E) | NOPs |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `r-count-varies-take-it-at-run-time`, `nops-over-a-store-change-r`, `an-interrupt-that-loads-r-makes-it-a-clock`.
 
 ## Verification
 Exact mode: differential replay with CMP_R at every site; unit cases with random R (bit 7 both ways). Negative control:

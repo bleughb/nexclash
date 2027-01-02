@@ -1,0 +1,28 @@
+{
+ "id": "lesson.cheap-invariants-over-the-whole-recording",
+ "kind": "method",
+ "claim": "A few invariants checked over the whole recording catch design faults early: never a plot while a render waits for its copy, every copy after a render, interrupts accepted at the hook sites. They do not replace the check per call.",
+ "evidence": [
+  {
+   "game": "games/el_capitan_trueno_build.md",
+   "text": "Small checks of this kind: the order of plot, render and copy; all RAM but the screen compared over one render cycle for a patch that must be neutral; mirrored shapes against the game's own mirrored plot; who reads screen and buffer bytes, by PC.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "invariant",
+  "whole recording",
+  "order",
+  "render cycle",
+  "mirror",
+  "screen reads"
+ ],
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

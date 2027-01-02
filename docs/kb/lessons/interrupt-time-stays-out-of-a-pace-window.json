@@ -1,0 +1,24 @@
+{
+ "id": "lesson.interrupt-time-stays-out-of-a-pace-window",
+ "kind": "pitfall",
+ "claim": "The time the interrupt handler takes inside a pace or debt window must not count as the window's work: call hlib_pace_hold at the start and hlib_pace_resume at the end of the engine's interrupt wrapper.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Holding interrupts off round the wait was rejected. The library's test puts a 30-line handler into both kinds of window (hooklib test _t_hold).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "interrupt time",
+  "pace window",
+  "hold",
+  "resume",
+  "wrapper"
+ ],
+ "card": "patch.pace-limiter",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

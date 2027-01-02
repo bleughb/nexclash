@@ -10,7 +10,8 @@ One line a step. OK: proved over the whole recording. FAULT: the design is wrong
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 The short steps run first and tell all their faults; a FAULT there ends the run before the long ones (`--anyway` runs them too). Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
 Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds and every step in a file of its own (`nexclash/designstep_*.py`): NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
-`- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
+`- Design check STEP: <an address 0x.... and what you saw there>`; without an address and three words it is no answer. A run begun before this step, and a route that converts no figure, are not asked.
+The result is kept (`check.json`) until the design, a recording or a toolkit module it used changes.
 
 ## How to fill it in
 Go through the required fields in this order; run the check after each group. An address is `"0x9000"` or a number. A range is `"0x9000-0x90FF"`,
@@ -61,7 +62,8 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 | `pace` `{"0x9275": {"3x16": 4690}}` (T-states the hook leaves out; the step measures and prints it) or `"why no wait is needed"`: for hooked draws, unless `timing` or `drawers` | hooks |
 | `snapshot` (the file a player starts from, beside the design; also `--snapshot`, the runner's own), `rom_start` `"how the build starts"`: it stands in the ROM | start |
 | `pages` `[{"slot": 1, "mapped": "hook", "interrupts": "off"}]`: the MMU slots the build's code and data stand in, `mapped` `always` or `hook` (inside a hook only), or `"alt_rom": 1` (the alternate ROM image); `[]`: none. `writes_7ffd` `{"0x9000": "how the page comes back"}` | paging |
-| `gaps` `{"9400": {"7,12": "air", "3,4": "body"}, "9440": "all 3: body: belt and eyes"}` or a file beside the design: each place where the scenery may show through, by the picture's address and a dot of it | gaps |
+| `gaps` `{"small": "all 218: body: eyes and hatching, looked at gaps_1.png", "9400": {"7,12": "air", "3,4": "body"}}` or a file beside the design: where the scenery may show through. One line for all small places; a larger one by the picture's address and a dot of it, which answers for the same shape in the next pictures too | gaps |
+| `tape` `{"0x8100": "level 2: its block from the .nex, hooks put back at 0x8130"}` (or a range): every place the game itself loads from tape: what, when, how the build serves it, what puts the hooks back | tape |
 | `writers` `{"0x9000-0x9040": "the figure drawer", "0x9A10": "the countdown: stays the game's"}`: what draws things that move | writers |
 | `patterns` `{"bits4": 90, "bits8": 0}` (kept on the Next), or `{"cache": {"bits": 4, "two_passes": 57, "upload_t": 9000}}`; a list with `part` for parts of their own | budget |
 | `speed` `{"wait": {"at": "0x8000", "to": "0x8010"}, "code": [{"file": "hooks.asm", "at": "0x2800"}], "pieces": [{"at": "0x9000", "to": "0x9040", "entry": "draw"}]}`: the hooks' own Z80 (source, bytes, tables), what each leaves out of the original (`at` to `to`) and at what `mhz` it starts, and where the game waits for its frame (or `"none: why"`). Every field: the head of nexclash/designstep_speed.py. Without it the design is NOT READY | speed, rough |
@@ -71,7 +73,7 @@ game turns the picture left to right in its own memory (`constant` then wants ev
 A game that builds its pictures in a way no field covers brings a `model` file: functions there replace those of `Design` in nexclash/designfile.py
 with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`, and `shape(m, picture)` -> (kind, ink, body, dots right, dots down) or None, the figure a draw puts up), and `proof` says `{"model": true}`. A function must not take the name of something the design holds, such as `window`.
 A model's `check` object reports to paint what each picture asks for: its `self.sprites = Sprites()` (of designfile), given for each picture by `add` the frame and a dot mask of each figure.
-The required fields stay required.
+The required fields stay required. A remark goes into `notes` or a field whose name ends in `_why` or `_notes`, at any place; any other name nothing reads is told (step fields).
 
 ## Ask of every design
 No step proves these. Answer each in the notes before building (yes with the address, or no):
@@ -88,6 +90,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 ## The steps
 | Step | Proves | Quick |
 |---|---|---|
+| fields | every field of the design is one a step reads; an unknown one is named with the nearest known. A warning for now | yes |
 | names | no site name begins another one | yes |
 | sheet | every picture decodes to something: identity.png. Every picture a draw gives is listed: a listed address never drawn inside a drawn one is a wrong address. With a `model` (`check` or `shape`): an unlisted value beside listed ones of the same draw is CANNOT SAY; a draw that gives no picture address at all is the model's | yes |
 | paint | a 1-dot paint margin fits the 128 sprites: `most_figures` x the largest picture's tiles; over that, the most one picture of the replay asked for (needs proof in the same run, else CANNOT SAY) | yes |
@@ -103,14 +106,16 @@ No step proves these. Answer each in the notes before building (yes with the add
 | keys | every key and half row from states in play | |
 | list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. Without `list` the draws are the list: each figure standing at `proof.shown` (or `loop`) was drawn in that pass, else CANNOT SAY. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
 | hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
-| wipes | every place where something else goes over the figures' picture (clear, wipe, box, text, level) is in `hidden` with `off`, `cut` or `stays`, and that is what the original does there (measured: at once, piece by piece, a part stays, others stand on). Named: `seen`; `ran` with no figure there; `not seen`, a clear in code the recording never reached (LDIR, LDDR, PUSHes, the ROM's CLS from constants). wipes.txt also tells other never-run writers: look. **A warning, no stop, for now**: it named known faults in 3 old designs; no good design was run yet, so its false alarms are not counted. Strict when 6 finished designs give none | |
+| wipes | every place where something else goes over the figures' picture (clear, wipe, box, text, level) is in `hidden` with `off`, `cut` or `stays`, and that is what the original does there (measured: at once, piece by piece, a part stays, others stand on). Named: `seen`; `ran` with no figure there; `not seen`, a clear in code the recording never reached (LDIR, LDDR, PUSHes, the ROM's CLS from constants). wipes.txt also tells other never-run writers: look. **A warning, no stop, for now**: it named known faults in 3 old designs; of 5 finished ones two gave a false alarm (a copy of colours alone, an answer with two of the words). Half an hour a game. Strict when 6 finished designs give none | |
 | hooks | no code enters a hooked routine past its hook unanswered (the flow of what ran; a RET passed with no hook before it: CANNOT SAY); every place of `hidden` (and `{"work":}` of `changes`, `readers`) has a hook in it, before it in its routine, on the CALL of it or named in its text, or a `no_hook`; hooked draws have their times. Code never run is not seen | |
 | loops | every loop that waits by HALT and draws is known, so that its time is thought of before the build; a wait without HALT is not seen | |
 | readers | every hit test, way test, saved background or spark that reads figure dots is answered: with the dots gone the game would play differently. A value counts unless it only goes back into the screen or buffer, or is written over, on every way the code can take (nexclash/designflow.py; in doubt it counts). Figures that are in no `draws` and what the recording never reaches are not covered. readers.txt lists them | |
 | ready | the figures' pictures are ready-made, or the reason is written down; names the room they take. That the list is complete is for proof and neighbours, and for the build's count of figures without their picture | |
 | start | the start keys lead into play in a free run of the original. Without the field it tries the recording's own and prints them. FAULT: `in_play` true with no key pressed or on a menu screen of the recording; a snapshot in the ROM without `rom_start` | |
 | paging | no write to port 0x7FFD, in the pass or the interrupt, takes a page of the build away (such a write resets MMU slots 0, 1, 6 and 7). What a hook runs of the game's own code while its page is mapped is not seen | |
-| gaps | each enclosed place, each pocket with a narrow mouth and each spill of body colour outside the drawing is judged air or body; one without an answer is a FAULT. LOOK at gaps_1.png .. (enlarged, numbered); check/gaps.json is the list to fill in. Neither the answers nor the build's paint are proved | |
+| gaps | each enclosed place, each pocket with a narrow mouth and each spill of body colour outside the drawing is judged air or body, each distinct shape once; one without an answer is a FAULT, a warning for now. LOOK at gaps_1.png .. (enlarged, numbered); check/gaps.json is the list to fill in. Neither the answers nor the build's paint are proved | |
+| release | the file a player starts from (`snapshot`) holds the recording's bytes at every hook and draw and in more than half the pictures; no such file: CANNOT SAY. A warning for now | |
+| tape | every tape loader in the recordings' memory that the code they ran can reach is answered in `tape`; one that nothing seen leads to: CANNOT SAY. Disk loads are not seen. A warning for now | |
 | writers | every routine that draws something that moves in play is named, and every CALL of such a drawer that no recording ran: a kind left out | |
 | leaving | a recording leaves the part (`in_play` true, then false for 10 frames); none does: CANNOT SAY, the sprites' end there was not seen. LOOK at leaving.png | |
 | budget | the patterns kept fit the Next's 16,384 bytes (128 of 4 bits, 64 of 8), or a cache is named with its numbers | |
@@ -137,7 +142,7 @@ a board, a player) writes it there, not in free text; `python -m nexclash.loopch
   and `why_not_caught` for each stage that could have seen it. "not known yet" may stand and stays on the overview. The notes' section `## 1.1 ..` may say what was wrong (leave `what` out);
   what the toolkit has to repair stays the notes' `[repair: ..]` tag. A version that repairs nothing: `--feature`.
 - A class (docs/fault_classes.json; a new one: `--means`) that was fatal once or hit two games has a check or a dated task with an owner. A rule in a document is no check. When a
-  finding's class has a check, the tool asks why the check missed it.
+  finding's class has a check, the tool asks why the check missed it. A task or a warning past its day is OVERDUE: the overview tells it first and a release waits for it; no other work does.
 - A check that is not reliable yet is a warning and stops nothing; its entry holds the real case it was proved on, the false alarms on good games and the day it is decided on again.
   A step newer than the run only warns too.
 

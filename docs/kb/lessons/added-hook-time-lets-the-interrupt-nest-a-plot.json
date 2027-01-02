@@ -1,0 +1,28 @@
+{
+ "id": "lesson.added-hook-time-lets-the-interrupt-nest-a-plot",
+ "kind": "pitfall",
+ "claim": "Time a hook adds to a plot of the main loop can let the interrupt handler start the same plot inside it: extra or broken figures in one room. Defer the handler (patch.isr-deferral); saving the routine's variables does not help.",
+ "evidence": [
+  {
+   "game": "games/incredible_shrinking_fireman-add-OPUS.md",
+   "text": "Hardware round 2, room 5: the inner plot overwrote the outer plot's variables, and both draw the same object.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "interrupt",
+  "nested plot",
+  "hook time",
+  "garbage",
+  "deferral"
+ ],
+ "card": "patch.xor-overlay-keep-ula",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

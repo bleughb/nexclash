@@ -1,0 +1,28 @@
+{
+ "id": "lesson.an-offset-at-every-interrupt-needs-a-tick-in-the-hooks-too",
+ "kind": "pitfall",
+ "claim": "A screen offset set at every interrupt comes a frame late when the interrupt falls into a hook that has its own page mapped: call the same tick from that page's own interrupt handler, not after the hook.",
+ "evidence": [
+  {
+   "game": "games/dun_darach.md",
+   "text": "Found by logging the offsets at every interrupt.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "interrupt in a hook",
+  "offset",
+  "tick",
+  "own page",
+  "one frame late"
+ ],
+ "card": "patch.ula-half-pixel-scroll",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

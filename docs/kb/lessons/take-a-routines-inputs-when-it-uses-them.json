@@ -1,0 +1,27 @@
+{
+ "id": "lesson.take-a-routines-inputs-when-it-uses-them",
+ "kind": "pitfall",
+ "claim": "A verifier takes what a routine uses at the moment it uses it (at the inner call, the draw loop's entry), not from memory after the event: later code of the same event may have changed it.",
+ "evidence": [
+  {
+   "game": "games/match_day.md",
+   "text": "0x8D63 clears the top rows of the image buffer it has just drawn from; the check read the buffer after the call and called 5 right sprites wrong (2026-10-20).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "verifier",
+  "model",
+  "inputs",
+  "image buffer",
+  "inner call",
+  "false alarm"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

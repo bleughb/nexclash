@@ -51,10 +51,11 @@ Alt ROM image 1 after the register block (backup + routine); the tail's bytes in
 |---|---|---|---|---|
 | "not in the 48K ROM's free span" | register block too high | `place()` message | fewer hook bytes | code at 0x3D00 |
 | RAM differs at the tail | backup short or broken | `restored_boot_check` | restore after every site poke | tail in "dead" memory |
-| ROM paths MISMATCH 0x38xx | game reads the free block | `rom_paths` | other strategy | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `the-older-tail-restores-cannot-take-the-shared-one`, `refused-snapshots-boot-through-a-plain-alt-rom`, `a-game-may-read-the-free-block-of-the-rom`.
 
 ## Verification
 `restored_boot_check` boots through the restore; negative control: one backup byte flipped is caught (`selftest --tools`, tailplace).
 
 ## Evidence
-`enginekit.restore_tail` (from Alien 8): green_beret (0x8342), cyberun/turmoil (0x5B00), batman_layer2 (0x7BFF), all booted with `restored_boot_check` or ROM paths. Known duplicates, left: `alien_8.apply_restore`, `gunfright` (inline), `knight_lore.restore_tail`, `pentagram.restore_tail` (0x3900/0x3940); `jack_the_nipper.restore_tail` (also jack_the_nipper_2) uses a RAM slot-1 page at 0x3E00. None can switch byte-identically (2026-12-07): the shared backup goes to register block + 20 (0x3C14, 0x2454; alien_8, gunfright: 0x3E04, refused), not 0x3900. Five refused reference snapshots (SP 0xFFCC-0x0000, IFF on/off, PC in ROM) booted clean through `PlainAltrom` (2026-12-07).
+`enginekit.restore_tail` (from Alien 8): green_beret (0x8342), cyberun/turmoil (0x5B00), batman_layer2 (0x7BFF), all booted with `restored_boot_check` or ROM paths.

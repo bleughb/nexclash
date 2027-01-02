@@ -1,0 +1,31 @@
+{
+ "id": "lesson.lockstep-puts-the-missing-figure-back",
+ "kind": "pitfall",
+ "claim": "A lockstep that makes the build's memory the original's at each step also puts a figure the build left out back into the picture buffer, so a game routine that reads that buffer looks right when it is wrong.",
+ "limit": "Measured on one game. It matters where the game reads a buffer or screen that the build leaves its figures out of; a pass of such a check says nothing about those readers.",
+ "evidence": [
+  {
+   "game": "games/international_karate.md",
+   "text": "1.0 under hookdiff's plain lockstep found the hit on the fighter and agreed with the original. With the picture buffer 0x8000-0x8FFF left as the build's, it parted from it in 6 of 6 runs.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "enforced_by": [
+  "nexclash.moments.compare"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "lockstep",
+  "sync",
+  "picture buffer",
+  "hit test",
+  "hidden fault",
+  "hookdiff"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

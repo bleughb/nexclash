@@ -1,0 +1,27 @@
+{
+ "id": "lesson.gate-pace-only-where-both-took-the-same-path",
+ "kind": "method",
+ "claim": "A game that reads real time can take another path in a right build, so a pace gate fails without a fault: count the game's own main-line instructions and gate only the updates in which both runs took the same path.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "Widening the limit was tried and rejected: it hides real slowness.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "pace gate",
+  "same path",
+  "instruction count",
+  "real time",
+  "false failure"
+ ],
+ "card": "patch.inbetween-views",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

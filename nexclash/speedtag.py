@@ -4,7 +4,7 @@ A tag, never a gate: a build under 1.00 is a working game that is slower than th
 `speed` holds one measurement of one build: {build (its .nex MD5), pace (original time / build time over the same game updates;
 below 1 the build is slower), worst (the slowest third, where measured), how, frames, updates, date, reason (when known)}. It is written by
 `tools/marks.py speed`, `tools/speedtest.py --write` and a B2 pass, never by hand, and is no recipe field: it rebuilds and
-replays nothing. A record whose default build has another MD5 than the measured one is "not measured". docs/BULK.md "Speed tag"."""
+replays nothing. A record whose default build has another MD5 than the measured one is "not measured". docs/PACE.md "Speed tag"."""
 import math
 import re
 

@@ -44,7 +44,7 @@ attributes or the shadow's slot.
 (48K): full stamp, no hardware.
 
 ## Did not work when
-Operand-patching the cell-address routine (Sir Lancelot): callers read A and flags; use a hook keeping A and F.
+Lesson `rebase-operand-changes-flags`.
 
 ## Recognise
 - Clash halos round figures; `scan --writers` on 0x5800-0x5AFF lists the plotter among the writers
@@ -72,8 +72,8 @@ The shadow page and its slot (Cauldron: page 27 at slot 4, 0x8000 + attr offset)
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | Clash comes back after a band restore | buffer restored to the ULA holds painted values | restore event diff | ULA from the save's ULA pairs | painting the ULA at restore |
-| Register differs after a reader hook | shadow address left in a register | differential at the hook | restore the register (Cauldron PEEK H) | - |
-| Gameplay drifts | an unhooked reader saw a ULA value | verify: read of a differing cell outside hooks | hook it | whitelisting dead reads |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-reader-hook-gives-its-address-register-back`, `every-attribute-reader-is-hooked-or-play-drifts`.
 
 ## Verification
 Shadow = the original's attributes after every event; the ULA attribute file = an independent

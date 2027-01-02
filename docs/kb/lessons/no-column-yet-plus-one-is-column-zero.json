@@ -1,0 +1,27 @@
+{
+ "id": "lesson.no-column-yet-plus-one-is-column-zero",
+ "kind": "pitfall",
+ "claim": "A last column of 0xFF for \"none yet\" plus one is 0, so a first window at column 0 is taken for a scroll step and not drawn: test for 0xFF before comparing columns.",
+ "evidence": [
+  {
+   "game": "games/skool_daze.md",
+   "text": "A unit case at each edge of the map found it; the recording never starts at column 0.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "scroll step",
+  "first window",
+  "0xFF",
+  "column 0",
+  "map edge"
+ ],
+ "card": "patch.layer2-scenery-ring",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

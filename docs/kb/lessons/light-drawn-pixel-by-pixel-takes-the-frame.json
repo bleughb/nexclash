@@ -1,0 +1,25 @@
+{
+ "id": "lesson.light-drawn-pixel-by-pixel-takes-the-frame",
+ "kind": "failed-approach",
+ "claim": "Light drawn into the picture pixel by pixel takes most of a frame: the bottom rows flicker and the light is cut off. Blend a free layer over the picture and redraw a few of its rows a frame; a faster pixel loop does not save it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "An owner demo: about 225 video lines for each redraw, 25 frames a second; found by noting the video line after each call.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "light",
+  "blend",
+  "pixel loop",
+  "bottom rows",
+  "flicker",
+  "layer"
+ ],
+ "card": "patch.blend-light-layer",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
