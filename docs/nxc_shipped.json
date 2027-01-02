@@ -1408,6 +1408,15 @@
    "patch_md5": "eb583f380566d94acc6628dde36b096e",
    "trainers": "4f62ffc27db1",
    "packaging": "392da4634a22"
+  },
+  {
+   "patch": "Rod-Land (1991)(Storm)/Rod-Land.nxc",
+   "version": "1.4",
+   "nex_md5": "e4374fc9f5a6f4c873754ae5d9e0e7d4",
+   "patch_md5": "0754071fc7d5e75ce047f41bcc2b0d2d",
+   "trainers": "3c41864bdcac",
+   "packaging": "8e4aa35d0066",
+   "known": "1.4's base is this toolkit's sprites build (f9c41f35), compared byte for byte 2027-01-01: the packing adds the painted and the music pages (banks 43 to 45) with their way in (18 bytes in bank 10), the loading screen, and the G+H menu (bank 47) with its way in (3 bytes in bank 0, 27 in bank 2)"
   }
  ]
 }
