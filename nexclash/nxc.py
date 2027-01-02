@@ -2784,10 +2784,10 @@ def check_pack_key(f, game, value):
     if set_or_poke_touches(f, check_key(f, game)[0], bank, off, off + PACK_AREA): raise Wrong('a trainer, set or toggle changes nxb\'s bytes at %d:%d' % (bank, off))
 
 MARKS = ('beta', 'bronze', 'silver', 'gold')   # INF1 mark: how well the patch was checked, lowest first
-NOTE_MAX = 1024     # INF1's notes, enhanced_N, changes and tested: one line each, for the .nfo
+NOTE_MAX = 1024     # INF1's notes, enhanced_N, changes, fixes and tested: one line each, for the .nfo
 INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4', 'mark', 'build', 'nex_md5', 'nexclash', 'credit',
-             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested', 'colours_default', PACK_KEY)   # and enhanced_N
-NOTE_KEYS = ('notes', 'changes', 'tested')
+             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'fixes', 'tested', 'colours_default', PACK_KEY)   # and enhanced_N
+NOTE_KEYS = ('notes', 'changes', 'fixes', 'tested')
 PACE_TARGETS = {'ORIGINAL': 'original', 'SLOWDOWN REMOVED': 'slowdown removed', 'TURBO': 'turbo'}
 CHANGE_SEP = ' | '; PACE_SEP = '; '
 
@@ -2799,6 +2799,11 @@ def change_entries(v):
         if not sep or not what.strip(): return []
         out.append((version, what))
     return out
+
+def fix_entries(v):
+    """INF1's fixes as [what was wrong in the game as it was sold, and is mended], in the order written; [] for none or an empty entry."""
+    out = [item.strip() for item in v.split(CHANGE_SEP)] if v else []
+    return out if all(out) else []
 
 def pace_entries(v):
     """PRF1's pace_measured as [(scene, penalty)], penalty a signed percentage such as +0.15%; [] for none or a value
@@ -2847,6 +2852,7 @@ def check_field(key, value):
             entries = change_entries(value)
             if not entries: raise Wrong('changes is entries of VERSION: what changed, separated by %r' % CHANGE_SEP)
             for version, _ in entries: check_version(version)
+        if key == 'fixes' and not fix_entries(value): raise Wrong('fixes is one entry for each fault mended, separated by %r' % CHANGE_SEP)
     elif key == 'pace' and value not in PACE_TARGETS: raise Wrong('pace is one of %s' % ', '.join(PACE_TARGETS))
     elif key == 'pace_measured' and not pace_entries(value):
         raise Wrong('pace_measured is entries of SCENE: PENALTY, such as "the first room: +0.15%%", separated by %r' % PACE_SEP)
