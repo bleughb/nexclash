@@ -97,6 +97,16 @@
    "evidence": "games/batty.md Friction L95",
    "cause": "no 2-ROM build support",
    "despite": "none"
+  },
+  {
+   "id": "F10",
+   "date": "2027-01-02",
+   "state": "no fault",
+   "stage": "released",
+   "version": "1.2",
+   "what": "Repairs nothing: the patch after 1.1 adds the menu option 'Mouse', off at the start; with it off the game plays as before (games/batty.md, Mouse option).",
+   "feature": true,
+   "by": "builder"
   }
  ]
 }
