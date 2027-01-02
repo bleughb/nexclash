@@ -16,6 +16,15 @@
    "why_not_caught": {
     "released": "1.0 released before this was found by the ROM path check; never seen in play"
    }
+  },
+  {
+   "id": "F2",
+   "date": "2027-01-02",
+   "state": "no fault",
+   "by": "builder",
+   "version": "1.5",
+   "what": "Repairs nothing: the patch after 1.4 adds the menu option 'Mouse', off at the start; with it off the game plays as before. The mouse works in every round, round 33 included (games/arkanoid.md, Mouse option).",
+   "feature": true
   }
  ]
 }

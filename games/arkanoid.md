@@ -4,6 +4,7 @@
 Version 1.1, 2026-12-25: the hooks no longer lie in ROM space the game reads ("1.1" below). 1.0 played on a KS3 (owner, 2026-11-26).
 Inputs: pilot run folder: arkanoid.z80 md5 1f0faef5 (archive), recordings work/ark_*.rzx (work/bot.py, work/rec.py).
 Open: a play of 1.1 on a board; the owner's decision under "How much clash".
+The option "Mouse" (off by default, the 1.1 builds unchanged) is made: "Mouse option" below.
 Read: this file. Open: "Defaults taken", "How much clash", floating bus on the Next.
 
 Techniques: `detect.gameplay-screen-readers` (recipe and results: docs/records/arkanoid.json)
@@ -14,6 +15,10 @@ snapshot" (PC in ROM PAUSE): a false alarm, the game is in RAM and runs its titl
 Controls (0x8449): left row FE (SHIFT..V), right row 7F (SPACE..B), fire A..G / ENTER..H, Kempston. Port 0x1F reads 0 in the
 recorder, so Kempston is enabled at 0x8000 as on a machine with an idle Kempston. Any key: title -> score table; any key there -> story
 -> game; no key for about 4100 frames -> attract demo (0x8155 rewrites CALL 0x8403), 100 frames, back.
+- Mouse: patch x 8E2D a limit 14; x 9858 (94B8) 8..9F move 94BA limit 14; left+right+middle 848A (9595)|10; org EC00; ram EF00: A = the bat's step at 0x8E2D; 0x9858 is round 33's own bat routine, 0x94BA the move a held ball gets; 0x9595 bit 4 = fire; "Mouse option" below
+- Player keys: mouse: moves the bat, any of its three buttons launches and fires
+- Player keys: switch: tick Mouse on the patch's menu
+- Player keys: start: any key past the title, the scores and the story, Z left, M right, ENTER launches and fires
 No Fuse and no human: recordings by work/bot.py, closed loop on nexclash's Machine, keys only (the ball's X, capsules, the exit door):
 - ark_play: no cheat, rounds 1-11, all 7 capsule kinds, 30001 frames.
 - ark_r9, ark_r17, ark_r25: 6001 frames each; the game's continue flag and round counter poked at the title, before the RZX snapshot.
@@ -125,7 +130,30 @@ An alien below the screen gets the attribute address 0x38xx and pixel addresses 
 any overlap is a hit. The original reads $FF there; 1.0 had hook code there, so it could see a hit that is none (found by the ROM path
 check, never seen in play). The hooks are at 0x20A0 now and 0x386E-0x3CFF is $FF as in the original; the ROM path check needs no exception.
 
+## Mouse option
+Off by default: three hooks at 0xEC00, 6 bytes of RAM at 0xEF00, and the three sites. Sites, read again in the 1.1 sprite build and in the three other dumps (same bytes):
+- 0x8E2D LD H,A / LD A,(0x94B8): every way through the bat's move (0x8DF1) comes here with its step in A (at most 4 either way): eight JR and the fall-through, none to the bytes after it. Then the walls: a place from 0xF0 to 0x07 becomes 8, so a step to the left may be 24
+  at most from place 8: 4 of the game and 0x14 of the mouse. 0x8EE6 keeps the move made, which a held ball gets too.
+- 0x848A LD A,D / LD (0x9595),A: the end of the input routine (0x8449), one JR Z to its first byte. Bit 4 is fire: lets a ball go (0x8F58), shoots (0x8CEC).
+- 0xEC00-0xEF05 is free: zero in all four dumps, and with a pattern in it all six recordings (55,438 frames) run the same, every 100 frames compared,
+  and leave it as it was. The sprite hooks are in the alt ROM and use no RAM.
+- Keys still work, and the title, the score table and the story want a key.
+- 0x9858 LD A,(0x9595): round 33 (Doh) has a loop (0x982A) and a bat routine (0x9854) of its own, without 0x8E2D. Nothing jumps to 0x9858. The hook moves the place inside
+  8..0x9F, the routine's own walls, and gives the step to 0x94BA (cleared just before, at 0x9855), which a held ball follows.
+- Results, 2027-01-02. The 1.1 builds of all four dumps keep their MD5s; the option adds a build each: c5a61c3253613a3e00b2964328085c19 (main), 2aa4d1357f27d95d0eb25c61cbb112bf ([a3]),
+  e62ca90a76ae0d5959213e68ec1d405c ([a4]), f584684f43e2267e6ad82061a6995090 ([h]). `python -m nexclash.mouse trial`, start "20-26:1;100-106:0;200-206:0;300-306:0;400-406:0", split 1300,
+  x=94B8, left, right and middle=9595:10: all pass (main, [a3]); [a4] and [h] come in later: [a4] 500-506:1;700-706:0;900-906:0;1100-1106:0, split 1450, and [h] 300-306:1, then 0 at 400, 600, 800 and 1000, split 2400: all pass. On two round 33 states (frames 320 and 420 of ark_doh): bat and button pass; "still" differs in one frame where a life is lost, with or without the 0x9858 part.
+- Two emulators, this exact main build, rounds 1 and 33. Round 33 by a poke of the running game, not by play: 0x8286 = 3E 20 00 00 00 00 00 and 0x94CA = CE 5E before the first key.
+  - OverSpec (has a Next mouse): the bat goes the mouse's distance, stops at 8 and 159, a held ball goes with it; left, right and middle each launch; Z, M and ENTER work too; also started from
+    NextZXOS. When the ball hits Doh the game stands still for about 35 frames, the released build too; the mouse's move comes after it.
+  - JNext 1.3.0: has no mouse in its scripts, so the script answered the two ports: the same, and the ball kept in play by the mouse. Mouse not touched, keys only, round 1: picture and state equal to the released build's.
+  - MAME 0.289 cannot run this game: no floating bus, so the released build stands still at the first round too.
+- Mouse not touched, OverSpec: round 1, 1,500 frames, and round 33, 500 frames: the same samples as the released build's, so the pace is the same there. With keys in round 33 one pass can fall a frame later.
+- On the published patch 1.4 the option fits with the Enhanced colours and the cheat, alone and together: 295 bytes each time, no place shared; with Enhanced colours played in round 33 in OverSpec.
+- Not tested: a real mouse, a board, the laser with the button, a long play, round 33 reached by play.
+
 ## Lessons
+- [local: the Mouse option; no cost: found before a release] failed: the mouse was proved in rounds 1 to 11 only. The bat has a second routine in round 33. Each place that writes the position byte (0x94B8: 0x8DD2, 0x8E75, 0x8EE2, 0x988A, 0x99B3) names a loop to try.
 - [kb lesson.alt-rom-spare-area-read: hooks out of the $FF space the game reads] worked (1.1): code at 0x20A0-0x24EB, over BASIC's INPUT and
   graphics commands. The first try, 0x2400, broke the start of two dumps: they come in through BASIC, which runs from 0x24FB on (the boot check).
 - [local: guard every displaced byte] apply() checked 3 bytes at sites that displace 4-6 (LD (nn),SP at 0x93E7, the
