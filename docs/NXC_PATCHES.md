@@ -43,6 +43,7 @@ it are the work by hand: when `auto` makes none (a tape, a multiload: BRIEFING C
   and `automap_fix.rewrite` refuses that bank; otherwise the hook page is rewritten in place (Cisco Heat 1.2).
 - A whole other build of the same length and bank layout can be a toggle too: `auto` packages what the
   engine declares in NAME_outputs.json "toggles" (Hard Drivin').
+  Two options that share no byte but must not be on together: "excludes": [[A, B]] there; a name no option has is an error.
 - A new default and a new toggle on a verified release (Turrican II 1.1): the old default still builds (its MD5 the
   release's), the new one is it plus its own bytes, counted by place; the toggle's code goes in space the old build leaves free.
 - A toggle with a lot of data over a published release (Green Beret 1.4 test, Painted scenery: 48,606 bytes): it may

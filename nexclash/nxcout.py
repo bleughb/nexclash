@@ -392,10 +392,10 @@ def manifest(out, name, since=None):
     NAME_outputs.json (the same keys, file names) when it does not follow these; only it can declare a toggle (an
     option a player switches on: "toggles", by its menu name: "logic" true when it changes the game logic, "what" it
     does, its build as "default" / "loading" and with each colour set as "colours"), and "needs": [A, B] pairs, menu
-    names, where option A works only with B on (nxc.py --needs, OPR1). Only .nex files written since
+    names, where option A works only with B on (nxc.py --needs, OPR1); "excludes": [A, B] pairs never on together. Only .nex files written since
     `since` (this run's start) count: an older one is stale, never packaged as this build."""
     since = _START - 1 if since is None else since
-    m = {'default': None, 'loading': None, 'colours': {}, 'plain': None, 'toggles': {}, 'needs': [], 'other': [], 'stale': []}
+    m = {'default': None, 'loading': None, 'colours': {}, 'plain': None, 'toggles': {}, 'needs': [], 'excludes': [], 'other': [], 'stale': []}
     if not os.path.isdir(out):
         return m
     fresh = []
@@ -417,6 +417,7 @@ def manifest(out, name, since=None):
                                         for c, x in (v.get('colours') or {}).items()}}
                         for k, v in (d.get('toggles') or {}).items()}
         m['needs'] = [[str(x), str(y)] for x, y in d.get('needs', [])]
+        m['excludes'] = [[str(x), str(y)] for x, y in d.get('excludes', [])]
     else:
         for f in fresh:
             stem = f[:-4]
@@ -622,10 +623,27 @@ def clashes(spr, colours, toggles, needs=()):
             if 'toggle' in (x[0], y[0]) and frozenset((x[1], y[1])) not in tied and nxc.first_overlap(x[2], y[2])]
 
 
-def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
+def declared_apart(excludes, spr, colours, toggles, needs=()):
+    """The pairs an engine or the mouse option declares, as clashes() names them. ValueError: a name no option has, a pair that `needs` ties, or
+    two options that are both on by default (each gives the main build itself): the patch's own default would be the forbidden pair."""
+    opts = {**{n: ('colours:' + n, f) for n, f in colours.items()}, **{n: ('toggle:' + n, f) for n, f in toggles.items()}}
+    main, out = open(spr, 'rb').read(), []
+    for x, y in excludes:
+        for n in (x, y):
+            if n not in opts:
+                raise ValueError('"excludes" names %s, no option of this patch (%s)' % (n, ', '.join(opts) or 'it has none'))
+        if x == y or {x, y} in [set(p) for p in needs]:
+            raise ValueError('"excludes" cannot keep %s and %s apart: one option, or one needs the other' % (x, y))
+        if all(open(opts[n][1], 'rb').read() == main for n in (x, y)):
+            raise ValueError('"excludes": %s and %s are both on in the default build' % (x, y))
+        out.append(tuple(sorted((opts[x][0], opts[y][0]))))              # colours: before toggle:, as clashes() has them
+    return out
+
+
+def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=(), excludes=()):
     """GAME.nxc from the sprite build, its colour sets {SET: .nex path}, its toggles {NAME: (.nex path, logic, what,
     {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1);
-    needs = [(A, B)]: option A works only with B on (nxc.py --needs).
+    needs = [(A, B)]: option A works only with B on (nxc.py --needs); excludes = [(A, B)]: never on together.
     Every build it holds, each toggle alone and with each colour set, is checked on read-back. -> its path."""
     from nexclash import nxc
     nxc.ZX0_DIR = zx0_dir()
@@ -655,14 +673,14 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
             colours = {k: fit(f) for k, f in colours.items()}
         toggles = {k: (fit(x[0], None if banks else k),) + tuple(x[1:3]) + ({c: fit(f) for c, f in x[3].items()} if banks else x[3],)
                    for k, x in toggles.items()}
-        return _make(a, z80, out, name, main, rep, say, colours, toggles, checks, needs, skip_sites, md5(spr), banks)
+        return _make(a, z80, out, name, main, rep, say, colours, toggles, checks, needs, skip_sites, md5(spr), banks, excludes)
 
 
 def _empty(banks):
     return 'empty bank%s %s' % ('s' if len(banks) > 1 else '', ', '.join(map(str, banks)))
 
 
-def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites, spr_md5, banks):
+def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites, spr_md5, banks, excludes=()):
     """make() with every option's build in the main build's layout. spr_md5: the sprite build's own MD5, before any empty banks: its
     record, version, proof and mark are found by it."""
     from nexclash import nxc
@@ -692,7 +710,10 @@ def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, ski
         argv += ['--toggle-logic' if logic else '--toggle', '%s=%s' % (k, f)]
     for x, y in needs:
         argv += ['--needs', '%s=%s' % (x, y)]
-    apart = clashes(spr, colours, {k: x[0] for k, x in toggles.items()}, needs)
+    builds = {k: x[0] for k, x in toggles.items()}
+    apart = clashes(spr, colours, builds, needs)
+    told = [p for p in declared_apart(excludes, spr, colours, builds, needs) if p not in apart and p[::-1] not in apart]
+    apart += told
     for x, y in apart:
         argv += ['--excludes', '%s=%s' % (x, y)]
     if getattr(a, 'nxc_no_cap', False):        # the builder's options may all be on together (OPR1 with no rule)
@@ -773,8 +794,8 @@ def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, ski
                 raise ValueError('with toggle %s%s it does not give %s' % (k, ' and colour set %s' % c if c else '',
                                                                            os.path.basename(g)))
     for x, y in apart:
-        say('NXC       : "%s" and "%s" change the same bytes: turning one on turns the other off' % tuple(
-            o.split(':', 1)[1] for o in (x, y)))
+        say('NXC       : "%s" and "%s" %s: turning one on turns the other off' % (
+            *(o.split(':', 1)[1] for o in (x, y)), 'do not go together' if (x, y) in told else 'change the same bytes'))
     acc = [l for l in _run(nxc, [dst]) if l.startswith('accepts')]
     say('NXC       : %s  %d bytes; applied to %s it gives %s exactly%s (MD5 %s)' % (
         os.path.basename(dst), len(f), os.path.basename(z80), os.path.basename(spr), ', with ' + _empty(banks) if banks else '', md5(spr)))
@@ -881,7 +902,8 @@ def package(a):
                 produced = maker(a, z80, staging, name, os.path.join(out, main), rep, lines.append,
                                  {k: os.path.join(out, f) for k, f in sets.items()},
                                  {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
-                                  for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+                                  for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()),
+                                 m.get('excludes', ()))
                 if maker is make:
                     for x in check_main_off(produced, z80) + check_skip_toggle(
                             produced, z80, os.path.join(out, main), {k: os.path.join(out, f) for k, f in sets.items()},
@@ -1425,6 +1447,18 @@ def clash_selfcheck():
             bad.append(('option clashes', got))
         if clashes(f('main'), {}, {'Off': f('off'), 'Old': f('old')}, [('Off', 'Old')]):
             bad.append('option clashes: a pair where one needs the other')
+        two = {'Off': f('off'), 'Far': f('far')}                            # two options declared apart, though no byte is shared
+        if declared_apart([('Off', 'Far'), ('Far', 'Paint')], f('main'), {'Paint': f('old')}, two) != [('toggle:Far', 'toggle:Off'), ('colours:Paint', 'toggle:Far')] \
+                or declared_apart([], f('main'), {}, two):
+            bad.append('options declared apart: the pairs')
+        for why, pair, tg, need in (('a name no option has', ('Off', 'Gone'), two, ()), ('one that needs the other', ('Off', 'Far'), two, [('Far', 'Off')]),
+                                    ('an option and itself', ('Off', 'Off'), two, ()),
+                                    ('two that are both on by default', ('Off', 'Far'), {'Off': f('main'), 'Far': f('main')}, ())):
+            try:
+                declared_apart([pair], f('main'), {}, tg, need)
+                bad.append('options declared apart: %s was taken' % why)
+            except ValueError:
+                pass
         less = nex((0x2000, 9))
         more = bytearray(builds['main'] + b'\5' * 16384)
         more[9], more[18 + 13] = 2, 1
@@ -1453,6 +1487,17 @@ def clash_selfcheck():
                 bad.append('option clashes: two that change one byte were both on')
             except ValueError:
                 pass
+            pairs = declared_apart([('Far', 'Off')], f('main'), {}, two)      # the whole way: a patch with the declared pair
+            _run(nxc, args[:args.index('--excludes')] + ['--excludes', '='.join(got[2]), '--excludes', '='.join(pairs[0])])
+            p = open(f('g.nxc'), 'rb').read()
+            if nxc.apply(p, game=game, toggles=['Far']) != builds['far']:
+                bad.append('options declared apart: one alone is not its build')
+            try:
+                nxc.apply(p, game=game, toggles=['Off', 'Far'])
+                bad.append('options declared apart: both were on')
+            except ValueError as e:
+                if 'excludes' not in str(e):
+                    bad.append(('options declared apart: refused for another reason', str(e)))
         except (ValueError, OSError, RuntimeError, SystemExit) as e:
             bad.append(('option clashes: the patch was refused', str(e)))
         finally:
