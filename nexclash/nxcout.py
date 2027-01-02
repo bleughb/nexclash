@@ -42,8 +42,8 @@ from nexclash import alpha
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': '39b1ad7b027cf953fc1b2d7726cb7e325f32d21d',
-           'sha256': 'dbff55ebb8aa58b9fbed3a2a2a33a945582017ebcb52dab3fe26204b9ec2c378'}
+           'commit': 'f5dc3cf5e18e797f2224671a282aaae832c78c11',
+           'sha256': 'ab84764077e7e3db9fddba0138ea3c9c6f7cdcf581bfd35ec81ffd0e7747f57a'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
