@@ -1453,10 +1453,11 @@ def chuckie_check(z80, work, nexclash_py, python):
             left == [name + '.nex', name + '.nxc', name + '.nxcr'], left)]
     ls = subprocess.run([python, os.path.join(ROOT, 'nexclash', 'nxc.py'), pa], capture_output=True, text=True).stdout
     from nexclash import recstore
-    rec_md5 = recstore.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
+    rec = recstore.load('chuckie_egg')                                      # the record's MD5 and words, not a copy of them here
+    rec_md5 = rec['outputs']['sprites']['md5']
     want = ['accepts %s, z80, 19515 bytes' % os.path.basename(z80), 'version=1.0', 'patch_by=selftest',
             'credit=Built with NexClash by Dean Woodyatt (Bleugh.biz, bleughb/nexclash, GPL-3.0-or-later)',
-            'replay=RZX IDENTICAL, unit PASS (NexClash record chuckie_egg', 'nex_md5=' + rec_md5]
+            'replay=%s (NexClash record chuckie_egg' % _ascii(rec['status']['software']), 'nex_md5=' + rec_md5]
     res.append(('nxc: nxc.py lists it (target, version 1.0, patch_by, credit, PRF1 from the record)',
                 all(w in ls for w in want), [w for w in want if w not in ls] or ls[-300:]))
     got = None
