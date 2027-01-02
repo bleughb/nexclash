@@ -127,6 +127,23 @@
    "evidence": "games/operation_wolf.md Friction L173",
    "cause": "not known yet",
    "despite": "none"
+  },
+  {
+   "id": "F13",
+   "date": "2027-01-03",
+   "state": "repaired",
+   "by": "check",
+   "stage": "released",
+   "version": "1.6",
+   "class": "PICTURE-CARRIED",
+   "what": "every build carried the figures' pictures ready coloured, made from the game",
+   "evidence": "python -m nexclash.derived on the sprite builds: 9,684 bytes of pictures before, 0 after",
+   "repair": "the pictures are made at start-up from the player's copy (nexclash/startpics.py, the asm's pics); the same bytes in memory",
+   "cause": "built before the start-up picture maker and the carried-bytes measurement (2026-12-29)",
+   "why_not_caught": {
+    "B1": "nothing measured what a build carries when it was made",
+    "B2": "the emulator look shows the same pictures either way"
+   }
   }
  ]
 }

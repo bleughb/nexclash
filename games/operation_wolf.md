@@ -75,6 +75,12 @@ Moving figures: yes (preview: soldiers, vehicles and the sight move over the scr
 - Paint names from the start: RECOLOUR (sight, enemy, vehicle, friend, item, weapon, blast, bubble; each with body, inside and outline of its own), COLOURS, colour_identity, scenery_map (16 x 16 tiles of the landscape in the paged bank). The figures take 24 palette entries, the engine 3; 229 are free for a painter.
 - Cells that hide a figure: none: ink on black everywhere in the view
 - Controls: 1 keyboard, 2 Sinclair, 3 Kempston, 4 cursor, 5 define keys; keyboard Q, A, O, P, SPACE fires, M throws a grenade. Read from the menu, the code and the recording; no person confirmed them.
+- Player keys: start: 1 keys (Q A O P, SPACE fires, M grenade), 2 Sinclair, 4 cursor, Q W E R T together pause, SPACE goes on and at CONTINUE
+- Player keys: mouse: with the option Mouse it moves the gun sight, left fires, right or middle throws a grenade, the keys work too
+- Keys seen (emulator, finished build): each line above. Choice 3 (Kempston) does nothing with the stick at rest: 0x7A9D goes back to the menu when port 0x1F reads 0, as the Next's does; a stick held while 3 is pressed is not tried. Choice 5 not tried.
+- Sight: 0x9E60 column (06 to 1B), 0x9E61 row (04 to 16), in cells of 8 dots; 0x9E5C moves it one cell a pass (three frames) in each direction held, no acceleration, and tests each wall for equality, so a value past a wall would run on. The shot (0xA10A) and the grenade (0xA195) use the same two bytes later in the pass.
+- Fire and grenade: no input byte is kept. 0x9EF3 calls the reader 0xA544 and 0x9EF6 (JR NZ) leaves the shot out; the grenade's reader 0xA54C has its own once-a-press flag (0xA55A) behind the JR Z at 0xA553. The operands of all six readers (0xA524-0xA553) are written by the menu: no hook can lie in them.
+- Mouse: patch x 9DE8 (9E60) 06..1B limit 3C /4; y 9DEB (9E61) 04..16 limit 3C /4; left 9E91 (9EF7)=00/30; right+middle 9E91 (A553)=18/28; org 3400; ram 3F00; page 18: moved at the start of composing (interrupts off), before the keys; 4 counts a cell; the buttons change the two jumps above. The hooks lie behind the engine's own (end 0x3390); 0x4000-0xBFFF has 21 free bytes. Never with Original look, which has no page 24
 - Hide 0x9CB8: the original keeps its figures +0 frames (recording): they go black with the view, 6 of 6 scene ends.
 - Hide 0xA83D: the original keeps its figures +0 frames (random keys): the view is cleared here, 42 deaths and 6 scene ends.
 - Rooms: six scenes, all played to their ends.
@@ -135,24 +141,31 @@ Moving figures: yes (preview: soldiers, vehicles and the sight move over the scr
 - demonstrated (simulator), this build: the whole recording, 35,396 frames, all six scenes: 8,576 passes, 8,570 copies, 37,964 figures of 117 picture forms, 8,576 sights, 12,311,342 figure dots, 40 steps of fading, 55 clearings, 6 changes of the memory bank: registers, R, memory, screen and Layer 2 IDENTICAL after every one.
 - Unit cases through the game's own code (every picture of all six scenes, every width at every column, the aeroplane, fading, dissolving, the bank, the gun flash, a soldier falling low, callers at 3.5 to 28 MHz, the options) pass; 16 broken builds caught.
 - Looked at, original beside build: all six scenes, 13 moments: soldiers, two behind each other and one behind a car, a helicopter cut by the view's edge, a large soldier with an item, a blast, speech bubbles: same places and poses, solid, landscape whole.
-- Not proven: any board; DEFINE KEYS and the joystick choices (no figures there).
-- The look's item c once called 16 black dots in the inner corners of the gun sight a second outline pixel; each touches a lit dot of the sight, and the corrected rule passes them.
+- Mouse option (emulators, no real mouse): the sight stops at columns 6 and 27, rows 4 and 22; of five shots on a figure four hit, one unclear, five beside none; right or middle held throws one grenade (also in MAME). Simulator: 40 passes, same keys and R, mouse still: registers, RAM as the original's.
+- Page 24 (OverSpec, the real build in play, register 0x51 at each stop): sites 9DE8, 9DEB, 9E91 and hooks 3400, 3482, 3504: 290 times each, lowest and highest 18; interrupt 5D5D: 291 times, 18, never inside a hook (interrupts off there). One level, 870 frames.
+- Not proven: a real mouse; any board; DEFINE KEYS and the joystick choices (no figures there).
 
 ## Engine (as built)
-- Pictures: 562 pictures of six scenes and the sight stand ready coloured, one byte a dot, with a black line of one dot up, down, left and right, in 13 pages of 8K. Each kind has its own palette entries for body, inside and line, so options and a paint file's "figures" change the palette only.
+- Pictures: 562 pictures of six scenes and the sight stand ready coloured, one byte a dot, in 13 pages of 8K. Each kind has its own palette entries for body, inside and line, so options and a paint file's "figures" change the palette only.
 - No figure outlines: the line's entries become see-through; the same code runs at the same speed.
 - Stray dots: the original draws figures into columns beside the view's right edge that its copy partly shows; the build cuts them off, an option shows them.
 - The aeroplane that waits in scene 5 belongs to the landscape: it is plotted into the buffer; its shape is cut out of Layer 2 only when something was drawn before it in the pass.
-- Time: a hook's time is counted by its rows and dots, at 28 MHz as 6.4 times 3.5 MHz for the memory waits; what a pass wins against the original is waited out at its end, what it loses the next pass makes good.
+- Time: counted by rows and dots, 28 MHz as 6.4 times 3.5 MHz (memory waits); what a pass wins against the original is waited out at its end, what it loses the next pass makes good.
 - Registers and R leave every hook as the original's code leaves them. No interrupt comes while a hook runs.
 - The original's plotter writes past the end of its buffer, into the object table, for wide pictures at the bottom right and for 8-byte-wide pictures on odd lines; the build does not.
 
+## Start-up pictures
+- From 1.6 the 13 pages are made before the game starts from the player's own copy (`Patch.recipe`, nexclash/startpics.py; the asm's `pics`): 0.98 s at 28 MHz; maker in banks 32 to 34. `nexclash.derived`: 9,684 bytes of pictures before, 0 now; 386 bytes of copies stay.
+- Against the builds that carried them (ac145e3f, options caa7d097, f22f1f97, 6861e9f3): every page but the loader's the same, in the model and in OverSpec, palettes too; painted builds too. Planted faults stop the build.
+
 ## Pacing measurement
 - measured (emulated Next with memory waits, sprite build against plain, the same 13 states of the recording, 99 passes with equal object tables, T from the interrupt to the HALT): 1.0014 of the original's time together; single passes 0.985 to 1.019 (-2,526 to +3,186 T of about 160,000). A view without figures is 1,550 T longer (1.0 percent), a crowded one 2,300 T shorter.
-- measured (emulated Next, 600 updates, same keys): 1.0 percent longer and 3.9 percent shorter in two runs. They are not the same play: the wait in the HALT feeds R, the game's random numbers, so any build drifts apart from the original after some seconds.
+- measured (emulated Next, 600 updates, same keys): 1.0 percent longer and 3.9 percent shorter in two runs, not the same play: the HALT's wait feeds R, the game's random numbers.
 - measured (simulator, 28 MHz counted as 6.4 times 3.5 MHz), whole recording: the replaced parts take 1.021 of the original's time, 674 T a pass of three frames (210,000 T); 99 percent of the passes at most 4,121 T more, the worst 8,232 T. Against the free time of each pass 3 of 8,576 come one frame later.
 - Free time at the HALT in the original (simulator): 210 T at least, 1 percent of the passes under 3,306 T, half of them over 43,220 T.
 - measured (the check's own meter, emulated Next, recorded keys at the same passes): 1.0097.
+
+- measured (emulated Next, option Mouse, keys / mouse): 3.005 and 3.000 frames a pass, off 3.015 (another play). The hooks take 1,356 T a pass (about 1,541 moving) of 210,000 (simulator).
 
 ## Dependency investigation
 The whole recording was played with what the figures write taken out of the buffer at once: every frame replays, the screen equals the clean landscape at all 2,579 moments compared, memory is equal but for the buffer. So the game never reads its picture back. The verifier compares registers and all memory again at every hooked place.
@@ -167,6 +180,9 @@ The whole recording was played with what the figures write taken out of the buff
 - [local: this game has its object table right behind the view buffer] worked: the comparison of all memory after each picture named two overruns of the original that nobody had seen
 
 - [local: the crosshair has lit lines with one dot between them] failed: the look counts 16 black dots in its inner corners as a second outline pixel, although each touches a lit dot. Warning: a thin open figure needs its own look at item c. Cost: two rounds
+
+- [local: this game's menu writes the operands of its key readers] worked: a game that stores no input byte is fired by changing the jump behind its key test, held and put back each pass; the operands of the key readers were no place, the menu writes them. Cost: one read of the code.
+- [local: this game's high-score text is such a place] failed: a trial's hooks at 0x7C00 crashed the game before play, text from 0x7DA7 is read at the start. Warning: scan the trial's own run first. Cost: one round
 
 ## Friction
 - reuse: [local: the replay core of the bobby_bearing design]
@@ -188,3 +204,4 @@ The whole recording was played with what the figures write taken out of the buff
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 (engine, unit cases, planted faults, free pre-check; no counted check yet).
 - 2026-12-27 stage B1 and B2 passed at the first counted check; whole recording verified; JNext and OverSpec looked at.
+- 2027-01-03 1.6: Mouse; start-up pictures.
