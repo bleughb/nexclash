@@ -1,0 +1,30 @@
+{
+ "id": "lesson.menu-reads-what-lies-there-now",
+ "kind": "pitfall",
+ "claim": "A menu in play that reads a cheat from memory shows and writes whatever lies at that place now: a game that swaps code between banks for its title or tables has other bytes there. Put the way in where the code is in place.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-30: 81AA swaps B000-BFFF to bank 3 while the title is up. The menu, reached through the key routine, showed Infinite turbos ON there though it was off, and an earlier build switched two cheats in bank 3, where other bytes lie in the race.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "machine": "128K",
+ "next_check": "Open the menu on every page a player can reach and compare each line with what was chosen; use the way in through the key routine as the planted fault.",
+ "words": [
+  "cheat",
+  "menu in play",
+  "bank",
+  "swap",
+  "title",
+  "poke"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

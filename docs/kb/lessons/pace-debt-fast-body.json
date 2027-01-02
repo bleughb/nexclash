@@ -9,6 +9,12 @@
    "text": "Counting each hook's estimated time as a debt and running the game's own plotter body at 28 MHz while it is above 0 took the simulator pace from 0.849 to 1.002 with no pattern cache.",
    "quote": "took the simulator pace from 0.849 to 1.002 with no pattern cache",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/head_over_heels.md",
+   "text": "The shift and the composing run at 28 MHz and wait at their end until their original time less the debt is over: 24 rooms went from up to +58.6 % to -0.6..+1.9 % of the original.",
+   "quote": "24 rooms went from up to +58.6 % to -0.6..+1.9 %",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

@@ -1,0 +1,251 @@
+{
+ "game": "Frankie Goes to Hollywood (Ocean, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xEC00",
+   "bytes": "f33100db3edfed47",
+   "note": "DI / LD SP,DB00 / LD A,DF / LD I,A: the first instruction after the tape"
+  },
+  {
+   "name": "local.start.tune",
+   "addr": "0xED24",
+   "bytes": "cd5ee1d978c30c",
+   "note": "the start menu's loop: CALL the title tune, every look at the keys; patched: CALL f_pad. The buffer takes this memory in play"
+  },
+  {
+   "name": "local.start.go",
+   "addr": "0xED55",
+   "bytes": "3afffe872814",
+   "note": "0 pressed: the controls chosen by the byte at local.start.choice"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x81FE",
+   "bytes": "2a0a80225d46cd4f",
+   "note": "the top of the loop: one pass, with no wait in it"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0x821C",
+   "bytes": "cd2fc9cd79b8",
+   "note": "in the loop: CALL the copier, then the bars"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x8311",
+   "bytes": "f5c5d5e53a5d47",
+   "note": "the interrupt in play: PUSH AF / BC / DE / HL; patched: JP i_wrap"
+  },
+  {
+   "name": "local.isr.rest",
+   "addr": "0x8314",
+   "bytes": "e53a5d47b728113c",
+   "note": "behind the three pushes"
+  },
+  {
+   "name": "local.figure.setup",
+   "addr": "0xC35D",
+   "bytes": "f57ee6f80f0f0f4f",
+   "note": "every figure: HL = its record, A = its colour's place, bit 7 the window's map"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xC3EC",
+   "bytes": "e1712c7008c3",
+   "note": "POP HL / LD (HL),C / INC L / LD (HL),B / EX AF,AF' / JP the plotter (the operand is written each time); patched: JP f_fig"
+  },
+  {
+   "name": "local.plot.rest",
+   "addr": "0xC3EF",
+   "bytes": "7008c300006f",
+   "mask": "ffffff0000ff",
+   "note": "behind the patched bytes; the game writes the JP's address"
+  },
+  {
+   "name": "local.plot.end",
+   "addr": "0xC7F6",
+   "bytes": "d9cb7cc202c83eff",
+   "note": "the plotters' common end: notes the last row"
+  },
+  {
+   "name": "local.copy.entry",
+   "addr": "0xC92F",
+   "bytes": "ed5b5d467b92d83c",
+   "note": "LD DE,(the rows to show) ...: the copier; patched: JP f_copy"
+  },
+  {
+   "name": "local.copy.rest",
+   "addr": "0xC933",
+   "bytes": "7b92d83c4f7ad6ee",
+   "note": "behind its first instruction"
+  },
+  {
+   "name": "local.window.frame",
+   "addr": "0xB5ED",
+   "bytes": "cd9c89214b80",
+   "note": "CALL the window's frame: figures drawn after it lie over it"
+  },
+  {
+   "name": "local.pictures.hero",
+   "addr": "0xBD03",
+   "kind": "data",
+   "bytes": "19bd21bd29bd31bd39bd41bd49bd51bd",
+   "note": "the hero's picture table"
+  },
+  {
+   "name": "local.pictures.cat",
+   "addr": "0xD669",
+   "kind": "data",
+   "bytes": "6bd645c6",
+   "note": "the cat's"
+  },
+  {
+   "name": "local.bars",
+   "addr": "0xB879",
+   "bytes": "21f0e8af46772c80",
+   "note": "the four bars"
+  },
+  {
+   "name": "local.pictures.bomber",
+   "kind": "value",
+   "value": "0xD8DF",
+   "note": "the bombers of the air raid: its picture table"
+  },
+  {
+   "name": "local.pictures.missile",
+   "kind": "value",
+   "value": "0xD917",
+   "note": "their bombs and the blasts: its picture table"
+  },
+  {
+   "name": "local.pictures.gun",
+   "kind": "value",
+   "value": "0xD93B",
+   "note": "the gun the player moves: its picture table"
+  },
+  {
+   "name": "local.pictures.shots",
+   "kind": "value",
+   "value": "0xD97F",
+   "note": "the shots and their blasts: its picture table"
+  },
+  {
+   "name": "local.pictures.burst",
+   "kind": "value",
+   "value": "0xD897",
+   "note": "the burst in the corridors: its picture table"
+  },
+  {
+   "name": "local.pictures.bird",
+   "kind": "value",
+   "value": "0xD999",
+   "note": "the bird: its picture table"
+  },
+  {
+   "name": "local.pictures.symbols",
+   "kind": "value",
+   "value": "0xD98B",
+   "note": "the pleasure symbols: its picture table"
+  },
+  {
+   "name": "local.pictures.cross",
+   "kind": "value",
+   "value": "0xD9E6",
+   "note": "the small cross: its picture table"
+  },
+  {
+   "name": "local.pictures.heads",
+   "kind": "value",
+   "value": "0x5E9D",
+   "note": "the rising heads of the shooting gallery: its picture table"
+  },
+  {
+   "name": "local.pictures.sight",
+   "kind": "value",
+   "value": "0x5E8D",
+   "note": "its cross-hair: its picture table"
+  },
+  {
+   "name": "local.pictures.talker",
+   "kind": "value",
+   "value": "0xD781",
+   "note": "the first of the two talking heads: its picture table"
+  },
+  {
+   "name": "local.pictures.second_talker",
+   "kind": "value",
+   "value": "0xD783",
+   "note": "the second: its picture table"
+  },
+  {
+   "name": "local.hero.upper",
+   "kind": "value",
+   "value": "0x8057",
+   "note": "the hero's record: the whole figure, or its upper part when it is made of two"
+  },
+  {
+   "name": "local.hero.lower",
+   "kind": "value",
+   "value": "0xDEF8",
+   "note": "the hero's lower part when the figure is made of two"
+  },
+  {
+   "name": "local.dirty.last",
+   "kind": "value",
+   "value": "0x465D",
+   "note": "the last changed row of the buffer, then the first"
+  },
+  {
+   "name": "local.window.open",
+   "kind": "value",
+   "value": "0x8031",
+   "note": "not 0: a window lies over the room"
+  },
+  {
+   "name": "local.window.rect",
+   "kind": "value",
+   "value": "0x8041",
+   "note": "its first and last column, its first and last row, in cells, inside the frame"
+  },
+  {
+   "name": "local.map.which",
+   "kind": "value",
+   "value": "0x405F",
+   "note": "the map toggle"
+  },
+  {
+   "name": "local.room",
+   "kind": "value",
+   "value": "0x801A",
+   "note": "the room or part of the game"
+  },
+  {
+   "name": "local.colours",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "eight colours; the first is the hero's"
+  },
+  {
+   "name": "local.bar.table",
+   "kind": "value",
+   "value": "0xE8F0",
+   "note": "four bars of four bytes: change, level, screen place"
+  },
+  {
+   "name": "local.start.choice",
+   "kind": "value",
+   "value": "0xFEFF",
+   "note": "the start menu's line, 0 to 3; 2 is Kempston"
+  },
+  {
+   "name": "local.title.tune",
+   "kind": "value",
+   "value": "0xE15E",
+   "note": "the title tune's step"
+  }
+ ]
+}

@@ -71,6 +71,7 @@ was read for ideas only and no code was copied.
 - https://github.com/ped7g/ZXSpectrumNextMisc (Ped7g) - Z80N opcode table, snippet tests, NEX loader reference.
 - https://github.com/MrKWatkins/ZXSpectrumNextTests (MrKWatkins) - Next test suite; cross-checks for the hardware tests.
 - Mike Dailly, Next blog posts (ray caster; C64-to-Next conversion; sprites between ULA and tilemap) - Layer 2 write-only mapping and sprite-slot caching.
+- https://github.com/jasongodwin/manic-miner-smooth (Jason Godwin, MIT) - the idea and first version of Manic Miner's "Enhanced movement", for the 48K Spectrum; permission given 2026-12-29. No code used.
 
 ## Hardware documents and references
 

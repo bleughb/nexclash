@@ -14,6 +14,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - IK+ (48K) (ik_plus): `ik_plus.nex` 820b5b877be7c9fabe3ca688a9e46567, `ik_plus_sprites.nex` 272598c098cbc10f44aebf8a3c0fc561, `ik_plus_outline.nex` e99da287f689e305cb734fbb01f8fc7d, `ik_plus_suits.nex` d7d4f3b80e3b78b9219e28a299f09504, `ik_plus_blink.nex` cd2ed02c9c2040e4d06b4f14571c63f6; verified 2026-12-30
 - Impossaball (Hewson Consultants, 1987, 48K) (impossaball): `impossaball.nex` dde8176295d1e7b48f084b90d6959cff, `impossaball_sprites.nex` 911ff247e636ada4764ac9b31b7f14ec; verified never
 - Impossible Mission (48K) (impossible_mission): `impossible_mission.nex` 902e7a48ecca50c19650c93424c38e95, `impossible_mission_sprites.nex` 2ba5118fe02f32eab65f6abc9293bd88, `impossible_mission_nooutline.nex` 214ff60f2c617464123950d6e0cc2d99; verified 2026-12-29
-- Inside Outing (48K) (inside_outing): `inside_outing.nex` a3ddf84be8d12e6ae7419ef0cc4d6b0d, `inside_outing_sprites.nex` 75adb3130b269abcdd540144d1f10211; verified 2026-12-29
+- Inside Outing (48K) (inside_outing): `inside_outing.nex` a3ddf84be8d12e6ae7419ef0cc4d6b0d, `inside_outing_sprites.nex` a0ec9f7f89d0bd433ee458b3cd452838; verified 2026-12-31
 - International Match Day (128K) (international_match_day): `international_match_day.nex` a20abec05faeb93841e9d848db2bd222, `international_match_day_sprites.nex` c89e9fca422f800b77d51430768dfae9; verified 2026-12-28
 <!-- end generated -->

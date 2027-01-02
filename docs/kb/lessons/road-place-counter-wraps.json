@@ -1,0 +1,30 @@
+{
+ "id": "lesson.road-place-counter-wraps",
+ "kind": "pitfall",
+ "claim": "Places on a road counted in 8-bit segments compare only by their difference, modulo 65536: a carry test after the subtraction drops everything ahead while the view spans the segment where the count begins again at 0.",
+ "evidence": [
+  {
+   "game": "games/chase_hq.md",
+   "text": "2026-12-30: cars and barriers ahead vanished for up to 20 of every 256 segments (296 of 9,440 updates of the recording). A check at chosen updates had missed it; a sheet of overlapping things, original above painted, showed it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "At every wrap of the segment counter, each car of the game's list in view must be in the hook's own list.",
+ "words": [
+  "road",
+  "segment",
+  "wrap",
+  "8-bit",
+  "cars",
+  "vanish",
+  "modulo"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

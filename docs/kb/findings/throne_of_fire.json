@@ -1,0 +1,47 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "PICTURE-CARRIED",
+   "what": "the build carried 12,544 bytes of sprite patterns made from the game (38,870 counted with the data beside them)",
+   "evidence": "python -m nexclash.derived on the 1.0 sprite build counts pictures; 0 after",
+   "new_class": {
+    "means": "the build holds pictures derived from the game instead of making them at start-up from the player's copy"
+   },
+   "repair": "the patterns are made at start-up from the player's own copy; the build's byte compare holds them to the engine's",
+   "cause": "engine made on 2026-12-29 to 31 with its patterns made on the PC and written into the picture banks; the start-up maker (2026-12-29) was not used in its design",
+   "why_not_caught": {
+    "A1": "the engine contract's ready-made pictures rule was not applied: the engine put its patterns into the file",
+    "B1": "verify compares what is on screen, not where the bytes come from",
+    "B2": "the emulator look shows the same pictures either way"
+   }
+  },
+  {
+   "id": "F2",
+   "date": "2026-12-31",
+   "state": "repaired",
+   "by": "owner",
+   "stage": "released",
+   "version": "1.1",
+   "class": "DESIGN-LEFT-OUT-KINDS",
+   "what": "rooms with a large object in front (the pictures 0xC0A8 and 0xC0B0) filled with fragments of scenery and dotted beams: numbers 132 and 133 lie past the 128-entry picture table, so records were read as addresses and up to 128 sprites of rubbish drawn",
+   "evidence": "OverSpec, the same play as the plain build: the sprite list holds rubbish from sprite 13 on while view 1 lists A8 and B0; picture_table entry PTAB+108 lies in the records",
+   "new_class": {
+    "means": "the game can draw kinds the build was not designed for: a list taken from what a recording or a short range showed, not from the game's own table"
+   },
+   "repair": "front pictures listed from the game's own table (12); A8 and B0 take two free places below the table's end; a check draws every picture of that table and has a planted fault",
+   "cause": "the engine took the front pictures to be the 14 from 0xC008 to 0xC070; the game's table of far offsets (0x7224, read at 0x7A35) also reaches 0xC0A8 and 0xC0B0; the hooks put no limit on the number",
+   "why_not_caught": {
+    "A1": "the list of pictures was taken as a run of data, not from the table the drawing code reads",
+    "B1": "verify replays windows of one recording; no room in them has a kind-15 object, and no check went through the table",
+    "B2": "the emulator looks did not enter such a room; a later 1.0 sheet showed one and it was not compared with the plain build"
+   }
+  }
+ ]
+}

@@ -1,0 +1,439 @@
+{
+ "game": "Shadow Warriors (Ocean, 1990)",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xF3E6",
+   "bank": 0,
+   "bytes": "f3dd7e03e60fc25cf5",
+   "mask": "ffffffffffffffffff",
+   "note": "figure plotter behind its clipping: IX+6/7 place in cells, IX+3 colours (bits 4-6) and mirror (bits 0-3), IY graphic, HL stream, B first row, C rows; patched: JP to the hook"
+  },
+  {
+   "name": "local.copy.row",
+   "addr": "0xF7E5",
+   "bank": 0,
+   "bytes": "dd5e00dd5601dd23dd23",
+   "mask": "ffffffffffffffffffff",
+   "note": "the copier's step to the next row of cells (SP in the pointer table, interrupts off); patched: CALL"
+  },
+  {
+   "name": "local.round.load",
+   "addr": "0xFEB5",
+   "bank": 0,
+   "bytes": "2130901100bc01c800",
+   "mask": "ffffffffffffffffff",
+   "note": "unpacks a round's graphics; patched: CALL"
+  },
+  {
+   "name": "local.round.unpack",
+   "addr": "0xFECA",
+   "bank": 0,
+   "bytes": "cdd75b3ed2",
+   "mask": "ffffffffff",
+   "note": "the round load's CALL of the unpacker, interrupts off, A = the round (+ 0x80 its second part); patched: CALL"
+  },
+  {
+   "name": "local.unpacker",
+   "addr": "0x5BD7",
+   "bank": 5,
+   "bytes": "4fe67f57875f",
+   "mask": "ffffffffffff",
+   "note": "the unpacker itself; called by the hook"
+  },
+  {
+   "name": "local.view.fade",
+   "addr": "0xF2DC",
+   "bank": 0,
+   "bytes": "581dc501c0017e",
+   "mask": "ffffffffffffff",
+   "note": "one of 8 steps of the view's fade: LD E,B / DEC E / PUSH BC; patched: CALL"
+  },
+  {
+   "name": "keys.read",
+   "addr": "0xD1AE",
+   "bank": 0,
+   "bytes": "79c1d1e1c9",
+   "mask": "ffffffffff",
+   "note": "end of the key reading, C = left right up down fire; patched: JP"
+  },
+  {
+   "name": "local.pause.call",
+   "addr": "0xFE74",
+   "bank": 0,
+   "bytes": "d479fe18ac",
+   "mask": "ffffffffff",
+   "note": "H is down: CALL NC,the pause; patched: CALL NC"
+  },
+  {
+   "name": "local.pause.key",
+   "addr": "0xD158",
+   "bank": 0,
+   "bytes": "3e01c54fe6",
+   "mask": "ffffffffff",
+   "note": "is H down (NC); called once an update and all through a pause: the place of the cheats menu's hook"
+  },
+  {
+   "name": "local.pause.wait",
+   "addr": "0xFE7E",
+   "bank": 0,
+   "bytes": "cd58d13002",
+   "mask": "ffffffffff",
+   "note": "the pause behind its first letting go of H"
+  },
+  {
+   "name": "local.ink.table",
+   "addr": "0xF318",
+   "bank": 0,
+   "bytes": "0001020304050607",
+   "mask": "ffffffffffffffff",
+   "note": "eight sets of eight inks; read by the hooks"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xF73B",
+   "bank": 0,
+   "bytes": "fb76f301e204",
+   "mask": "ffffffffffff",
+   "note": "waits for the frame, then draws the table; read by the verify"
+  },
+  {
+   "name": "map.cells",
+   "addr": "0xF906",
+   "bank": 0,
+   "bytes": "d92ac9c81126c206bb",
+   "mask": "ffffffffffffffffff",
+   "note": "map to the table of cell pointers, once a pass; read by the verify",
+   "kind": "data"
+  },
+  {
+   "name": "local.char.entry",
+   "addr": "0xF948",
+   "bank": 0,
+   "bytes": "e5c5d5d620f5",
+   "mask": "ffffffffffff",
+   "note": "prints the character A at the column and row of local.char.column, local.char.row; every text and every digit; patched in the painted build: JP"
+  },
+  {
+   "name": "local.boxes.call",
+   "addr": "0xDB90",
+   "bank": 0,
+   "bytes": "cdfedbc9",
+   "mask": "ffffffff",
+   "note": "the last of the panel's three routines (score, lives, energy), called when any of them may have changed; patched in the painted build: JP"
+  },
+  {
+   "name": "local.boxes.routine",
+   "kind": "value",
+   "value": "0xDBFE",
+   "note": "the routine that this CALL names"
+  },
+  {
+   "name": "local.boxes.energy",
+   "kind": "value",
+   "value": "0x58A2",
+   "note": "the attributes of its four boxes"
+  },
+  {
+   "name": "local.boxes.life",
+   "kind": "value",
+   "value": "0x58E2",
+   "note": "and of the four lives"
+  },
+  {
+   "name": "local.char.column",
+   "kind": "value",
+   "value": "0xC8D2",
+   "note": "the next character's column; the row is in the byte behind it"
+  },
+  {
+   "name": "local.char.colour",
+   "kind": "value",
+   "value": "0xC8CD",
+   "note": "its attribute"
+  },
+  {
+   "name": "local.title.texts",
+   "kind": "value",
+   "value": "0xCA62",
+   "note": "the title's texts and the ending's: up to 0xCAD9"
+  },
+  {
+   "name": "local.round.source",
+   "kind": "value",
+   "value": "0x9030",
+   "note": "where a round's packed graphics are put: the site's own LD HL"
+  },
+  {
+   "name": "local.round.caller",
+   "kind": "value",
+   "value": "0xFDE7",
+   "note": "where the start of a game goes on behind its round load (0xFDE4 CALL)"
+  },
+  {
+   "name": "local.cell.pictures",
+   "kind": "value",
+   "value": "0x5CE0",
+   "note": "the figures' cells, 8 bytes each"
+  },
+  {
+   "name": "local.cell.attrs",
+   "kind": "value",
+   "value": "0x7D62",
+   "note": "one byte a cell: 40 edge, else bright (bit 6) and ink number"
+  },
+  {
+   "name": "local.tile.pool",
+   "kind": "value",
+   "value": "0xBC00",
+   "note": "the plotter's cells made in this pass"
+  },
+  {
+   "name": "local.view.attrs",
+   "kind": "value",
+   "value": "0xC226",
+   "note": "the view's colours, 42 bytes a row"
+  },
+  {
+   "name": "local.view.cells",
+   "kind": "value",
+   "value": "0xC484",
+   "note": "the view's cell pointers, 74 bytes a row"
+  },
+  {
+   "name": "local.mirror.table",
+   "kind": "value",
+   "value": "0xC900",
+   "note": "a byte's dots in the other order; entry 0x90 is wrong in the game"
+  },
+  {
+   "name": "local.view.column",
+   "kind": "value",
+   "value": "0xC8C5",
+   "note": "the map's column at the view's left edge (a word); read by the painted build"
+  },
+  {
+   "name": "local.view.line",
+   "kind": "value",
+   "value": "0xC8C7",
+   "note": "the map's row at the view's upper edge; read by the painted build"
+  },
+  {
+   "name": "local.sound.irq",
+   "addr": "0x5B23",
+   "bank": 5,
+   "bytes": "cd3e5b3a6bd5",
+   "mask": "ffffffffffff",
+   "note": "the interrupt's CALL of the sound service; with \"Atari ST music\" the first load patches it: CALL"
+  },
+  {
+   "name": "local.sound.begin",
+   "addr": "0x5B56",
+   "bank": 5,
+   "bytes": "cd1af2cda2f2",
+   "mask": "ffffffffffff",
+   "note": "the service is to start the sound A, its driver's bank paged in; with \"Atari ST music\" the first load patches it: CALL"
+  },
+  {
+   "name": "local.figure.call",
+   "addr": "0xF1CA",
+   "bank": 0,
+   "bytes": "c4eaf1fd7e07",
+   "mask": "ffffffffffff",
+   "note": "one figure of a pass, interrupts on: CALL NZ; patched with \"Atari ST music\" only: CALL NZ"
+  },
+  {
+   "name": "local.page.fade",
+   "addr": "0xCADB",
+   "bank": 0,
+   "bytes": "cdd6f2e1",
+   "mask": "ffffffff",
+   "note": "a page of texts begins with the view's fade, HL = its texts; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.over.flag",
+   "addr": "0xF23B",
+   "bank": 0,
+   "bytes": "32defe3e47",
+   "mask": "ffffffffff",
+   "note": "the game is over: no last enemy any more; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.ready.leave",
+   "addr": "0xE118",
+   "bank": 0,
+   "bytes": "c3d6f2f5af",
+   "mask": "ffffffffff",
+   "note": "the end of GET READY: JP to the view's fade; patched with \"Atari ST music\" only: JP"
+  },
+  {
+   "name": "local.pause.look",
+   "addr": "0xFE71",
+   "bank": 0,
+   "bytes": "cd58d1d479fe",
+   "mask": "ffffffffffff",
+   "note": "once an update: is H down; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.round.behind",
+   "addr": "0xFEB8",
+   "bank": 0,
+   "bytes": "1100bc01c800",
+   "mask": "ffffffffffff",
+   "note": "the round load behind its first instruction; patched with \"Atari ST music\" only: CALL"
+  },
+  {
+   "name": "local.sound.service",
+   "kind": "value",
+   "value": "0x5B3E",
+   "note": "the interrupt's sound service"
+  },
+  {
+   "name": "local.sound.start",
+   "kind": "value",
+   "value": "0xF21A",
+   "note": "the sound driver's start of the sound A, in the bank the service pages in"
+  },
+  {
+   "name": "local.sound.plays",
+   "kind": "value",
+   "value": "0xF192",
+   "note": "in the driver's bank, 7: not 0 while it plays"
+  },
+  {
+   "name": "local.figure.draw",
+   "kind": "value",
+   "value": "0xF1EA",
+   "note": "a figure: clipping, then the plotter"
+  },
+  {
+   "name": "local.view.dark",
+   "kind": "value",
+   "value": "0xF2D6",
+   "note": "the view's fade, all its steps"
+  },
+  {
+   "name": "local.last.flag",
+   "kind": "value",
+   "value": "0xFEDE",
+   "note": "bit 7: at the last enemy of the round in bits 0-2; 0 in the street"
+  },
+  {
+   "name": "local.round.digit",
+   "kind": "value",
+   "value": "0x5CB7",
+   "note": "the round's number, a character"
+  },
+  {
+   "name": "local.round.place",
+   "kind": "value",
+   "value": "0xBC00",
+   "note": "where the round load keeps what its source lies over: the site's own LD DE"
+  },
+  {
+   "name": "local.text.continue",
+   "kind": "value",
+   "value": "0xCA93",
+   "note": "the texts of the page that offers to go on"
+  },
+  {
+   "name": "local.text.finished",
+   "kind": "value",
+   "value": "0xCAB1",
+   "note": "and of the last page"
+  },
+  {
+   "name": "local.graphics.boss",
+   "kind": "value",
+   "value": "0x8172",
+   "note": "table of a round's graphics: bosses"
+  },
+  {
+   "name": "local.graphics.fighter",
+   "kind": "value",
+   "value": "0x829E",
+   "note": "table of graphics: fighters"
+  },
+  {
+   "name": "local.graphics.street",
+   "kind": "value",
+   "value": "0x84C8",
+   "note": "table of graphics: things of the street, not figures"
+  },
+  {
+   "name": "local.graphics.heavy",
+   "kind": "value",
+   "value": "0x85CA",
+   "note": "table of graphics: the heavy fighters"
+  },
+  {
+   "name": "local.graphics.ninja",
+   "kind": "value",
+   "value": "0x88D2",
+   "note": "table of graphics: the hero's"
+  },
+  {
+   "name": "local.graphics.ninja.second",
+   "kind": "value",
+   "value": "0x8AE4",
+   "note": "table of graphics: the hero's, second part"
+  },
+  {
+   "name": "local.graphics.scene",
+   "kind": "value",
+   "value": "0x8CC8",
+   "note": "table of graphics: things of the scene, not figures"
+  },
+  {
+   "name": "local.graphics.ninja.third",
+   "kind": "value",
+   "value": "0x8EB6",
+   "note": "table of graphics: the hero's, third part"
+  },
+  {
+   "name": "local.graphics.end",
+   "kind": "value",
+   "value": "0x90F8",
+   "note": "the end of the last table of graphics"
+  },
+  {
+   "name": "local.graphic.fire",
+   "kind": "value",
+   "value": "0x8182",
+   "note": "round 6, the last enemy breathes fire: a graphic"
+  },
+  {
+   "name": "local.graphic.fire.second",
+   "kind": "value",
+   "value": "0x8186",
+   "note": "the same enemy, second graphic"
+  },
+  {
+   "name": "local.graphic.platform",
+   "kind": "value",
+   "value": "0x8192",
+   "note": "round 6, a platform on two chains"
+  },
+  {
+   "name": "local.pool.next",
+   "kind": "value",
+   "value": "0xC8AC",
+   "note": "where the next tile of the pool goes: a word"
+  },
+  {
+   "name": "local.play.stack",
+   "kind": "value",
+   "value": "0xC4BA",
+   "note": "the stack in play, behind the list of 74 entries of 5 bytes"
+  },
+  {
+   "name": "local.pool.end",
+   "kind": "value",
+   "value": "0xC8EC",
+   "note": "a word: DE as the copier leaves it, IX pointing at it; read by the verify"
+  }
+ ]
+}
