@@ -72,6 +72,15 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 - 2026-12-30: main merged (disk input), blasts a smoke grey, notes in the runner's forms.
 - 2026-12-29: the start-up's tail moved to the alt ROM (the ROM path check passes on all three builds), the figures compared with the original's masks (lookcheck.own).
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
+- 2027-01-03 version 1.1: carries the repaired SD save module; no fault of 1.0 repaired; two emulators.
+
+## 1.1 (2027-01-03): SPACE down while the card answers
+- Player keys: SD save: the base menu, the last line, the last line of its window, then fire (UFO.TAP)
+- Player keys: SD load: Y at the question of the start
+
+The shared SD module waits until SPACE is up when the card has answered (docs/SDSAVE.md, "SPACE still down"). 1.0 had no fault by it: its two entries do not come back through the ROM's SA/LD-RET, and the game's questions do not use SPACE. Its bytes change all the same, the plain build's too.
+- Builds: sprites 983d9668, outline 10b758e0, plain dfc82e69; hooks and pictures are 1.0's. Recordings run again 2027-01-03: pass.
+- OverSpec under NextZXOS and MAME 0.289 (emulators), all three builds: a weapon bought, the save with fire and SPACE down, a new start, Y and SPACE down: the money (298,500) is back. 1.0 on OverSpec: the same. A battle and the map after it: OverSpec and JNext, sprites and outline build, the keys of 1.0's run. The same keys on MAME run out of step on the map and never reach the battle, so it was not seen there; the plain build's battle was not run. Not yet on a board.
 
 ## Lessons
 - [local: at the first emulator run; cost 2 runs; a hook in slot 0 that calls a routine which pages] failed: right in the flat model, a crash on the emulator: every unlocked write to 0x7FFD puts the ROM back in slots 0 and 1. Now in nexclash/bankednext.py.
@@ -83,6 +92,7 @@ Every register, R, the slots and the speed are compared at every hook. The hooks
 
 - [local: at the emulator looks; cost 3 runs; a game driven by a pointer] worked: the pointer set by a memory write (map and battle keep their own) and fire by its key reach a battle from the menus on two emulators, at the same frames.
 - [local: at the save test; cost 3 runs] failed: the game's "remember game" only keeps a slot in memory; worked: "exit/save" writes the file to the card.
+- [local: at the SD save after the release; cost not measured; a game calling 0x04C6 and 0x0562 with its own return] worked: no BREAK can come from the ROM's SA/LD-RET there, so SPACE down did no harm before the shared repair either (docs/kb/lessons/sd-card-quicker-than-a-finger.json).
 
 ## Friction
 - reuse: [local: the frame of the gauntlet_iii_the_final_quest engine]

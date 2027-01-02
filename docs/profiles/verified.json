@@ -6885,8 +6885,8 @@
    "doc": "hero_quest.md",
    "nex": {
     "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-    "sprites": "6aead35ec25f853d19a352c0094102b4",
-    "nooutline": "3b71428a188a3729968f86e988348758"
+    "sprites": "723f12530781fd50b78160a369b7ac75",
+    "nooutline": "9cb85400f11f49e31e38043f16b3ff80"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6903,8 +6903,8 @@
      "proof": "differential",
      "nex": {
       "plain": "0a46a4b48d96c238280c89a6ee61a0d2",
-      "sprites": "6aead35ec25f853d19a352c0094102b4",
-      "nooutline": "3b71428a188a3729968f86e988348758"
+      "sprites": "723f12530781fd50b78160a369b7ac75",
+      "nooutline": "9cb85400f11f49e31e38043f16b3ff80"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -12874,8 +12874,8 @@
    "doc": "spellbound_magic_knight.md",
    "nex": {
     "plain": "a3a71c4bc642afb58842e368ebf64682",
-    "sprites": "daeec63fa71f63e8b140fcfa887834e9",
-    "enhanced": "0cfa25612492cfc7091131d6b286d04e"
+    "sprites": "bc5bb58f8cdb32294bb128ad882562ca",
+    "enhanced": "474814fe670a04f780b8bf38c9f62bb6"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
@@ -12892,8 +12892,8 @@
      "proof": "differential",
      "nex": {
       "plain": "a3a71c4bc642afb58842e368ebf64682",
-      "sprites": "daeec63fa71f63e8b140fcfa887834e9",
-      "enhanced": "0cfa25612492cfc7091131d6b286d04e"
+      "sprites": "bc5bb58f8cdb32294bb128ad882562ca",
+      "enhanced": "474814fe670a04f780b8bf38c9f62bb6"
      },
      "grade": "player unconfirmed",
      "mark": "bronze",
@@ -14486,17 +14486,15 @@
    "game": "UFO: Enemy Unknown (128K)",
    "doc": "ufo_enemy_unknown.md",
    "nex": {
-    "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
-    "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
-    "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+    "plain": "dfc82e695ad39c8fdd171aa5771cc7ef",
+    "sprites": "983d96683ddf69e3c20e1f0a3e9d6b85",
+    "outline": "10b758e0aa70d21abf53b7bfdf49796c"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9972 of the original's speed",
-    "pace": 0.9972,
-    "date": "2026-12-30"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -14506,16 +14504,14 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "ffcdecd917bf96b0799c754a5aae6b8f",
-      "sprites": "7c4ba277ac3e694d7dabf56ddcc0c750",
-      "outline": "23f9437c2f5ef58c8fff0ca1bd200595"
+      "plain": "dfc82e695ad39c8fdd171aa5771cc7ef",
+      "sprites": "983d96683ddf69e3c20e1f0a3e9d6b85",
+      "outline": "10b758e0aa70d21abf53b7bfdf49796c"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9972 of the original's speed",
-      "pace": 0.9972,
-      "date": "2026-12-30"
+      "text": "speed not measured"
      }
     }
    ]

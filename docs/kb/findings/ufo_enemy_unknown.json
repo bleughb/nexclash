@@ -1,0 +1,14 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2027-01-03",
+   "state": "no fault",
+   "by": "builder",
+   "version": "1.1",
+   "what": "Repairs nothing: 1.1 carries the repaired SD module, which waits until SPACE is up; 1.0 saved and loaded with SPACE down",
+   "feature": true
+  }
+ ]
+}

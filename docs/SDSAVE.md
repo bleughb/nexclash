@@ -1025,6 +1025,14 @@ on to the tape when the card cannot answer. Prompts ("start the tape") stay the 
 never gets here. Nothing shared knows a game or an address.
 - **ROM calls** need no entry: the jumps go over the ROM's own tape code in the low half of the engine's alternate ROM image, its own low half
   included (`tailplace.bring_rom128`); the rest of the image stays the engine's. An engine without an alternate ROM gets Sinclair's as one.
+- **SPACE still down** (the plain SD builds too, 2027-01-02). A card is quicker than a finger: the key that answers "press any key" is still down
+  when the save is done, and the ROM's SA/LD-RET (0x053F) takes a SPACE still down for BREAK: an error report after a good save, in a game a reset or
+  only the header saved. A tape's leader was long enough to let go. So the way back (`sp_sa`, `sp_ld` in `asm/sdsave.asm`, behind the module) waits
+  until SPACE is up, 2 seconds at most, interrupts off as during a tape; then a return address 0x053F becomes 0x0051 (`EI / RET` in the ROM) and the
+  border is set there: no look at SPACE, so a SPACE held longer, or a joystick set to SPACE, loses nothing. A load the card cannot answer goes on to
+  the tape with SA/LD-RET as it was. Limit: a game's own copy with its own look at SPACE behind it still sees one held over 2 seconds.
+  The G+DOS, TR-DOS and disk routes (`asm/diskcard.asm`) do not come back through SA/LD-RET and had no such fault; the +3 PAW and DISK-menu routes did.
+  `sdsave.space_check`, and `sdengine.proof`, which runs a game's own routines with SPACE down (`space=10` frames; `float('inf')`: never let go).
 - **Sprites** are off during the card call and as they were after it. **BC** comes back as the tape routines leave it (0x000E, 0xB001):
   Dragonia pages with an OUT (C),A right after a save, which a tape has always sent to another port. The CPU speed stays the caller's.
 - **Banks**: the module in page 90, the ROM's low half in page 26 if the engine has none: `page`, `low_page` choose others. A bank the engine

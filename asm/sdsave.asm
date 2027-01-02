@@ -2377,6 +2377,107 @@ mod_end:
         ASSERT mod_end <= V_SP
         SAVEBIN "sdsave_module.bin", mod_start, mod_end - mod_start
 
+; The way back from a tape call when the key that answered the game's prompt is still down (2027-01-02): a card is quicker than a
+; finger, and the ROM's SA/LD-RET (0x053F) takes a SPACE still down for BREAK, an error report or a reset after a good save. Behind
+; the module, for the builds whose ROM tape calls come here (nexclash/sdsave.py module_page(space=True): its two jumps back to the
+; ROM lead here; a page without those calls, asm/diskcard.asm, has other code at this place).
+; - SPACE is waited for, SP_MAX frames (2 s) at most, so the game's next question does not get the same press. Interrupts stay
+;   off, as during a tape; the border is the module's.
+; - Then a return address 0x053F becomes 0x0051 (EI, RET in the ROM's interrupt routine; checked by the build) and the border is
+;   set from BORDCR here: SA/LD-RET's work without its look at SPACE. The carry is the card's answer. Not on the way to the tape.
+; - BC comes back as the ROM's tape routines leave it.
+SP_MAX  EQU 100
+SP_EIRET EQU 0x0051
+sp_start:
+sp_sa:  ld sp,MSTACK            ; in place of sa_back: HL = the result and the game's slot 7 page, the game's SP in V_SP
+        push de
+        push hl
+        call sp_up
+        ld hl,(V_SP)
+        call sp_ret
+        ld bc,0x000E
+        pop hl
+        pop de
+        ld sp,(V_SP)
+        jp sa_back
+sp_ld:  ld sp,MSTACK            ; in place of ld_back
+        push de
+        push hl
+        call sp_up
+        bit 1,h                 ; not on the card: the ROM's tape loader, and its own way back
+        jr nz,.tape
+        ld hl,(V_SP)
+        inc hl                  ; over ld_stub's AF
+        inc hl
+        call sp_ret
+.tape:  ld bc,0xB001
+        pop hl
+        pop de
+        ld sp,(V_SP)
+        jp ld_back
+
+sp_up:                          ; until SPACE is up, SP_MAX frames at most (NextReg 0x1F: the raster line)
+        ld bc,0x243B
+        ld a,0x1F
+        out (c),a
+        inc b
+        ld e,SP_MAX
+.dn:    ld a,0x7F
+        in a,(0xFE)
+        rra
+        ret c
+        in a,(c)
+        cp 192
+        jr nz,.dn
+.ln:    in a,(c)
+        cp 192
+        jr z,.ln
+        dec e
+        jr nz,.dn
+        ret
+
+sp_ret:                         ; HL = where the game's return address lies
+        push hl
+        call sp_at
+        ld a,(hl)
+        pop hl
+        cp 0x3F
+        jr nz,sp_off
+        inc hl
+        push hl
+        call sp_at
+        ld a,(hl)
+        cp 0x05
+        ld (hl),high SP_EIRET
+        jr z,.ours
+        ld (hl),a
+.ours:  pop hl
+        jr nz,sp_off
+        dec hl
+        call sp_at
+        ld (hl),low SP_EIRET
+        ld a,(0x5C48)           ; BORDCR: the game's own again
+        and 0x38
+        rrca
+        rrca
+        rrca
+        out (0xFE),a
+sp_off: ld a,(V_M6)
+        nextreg 0x56,a
+        ret
+sp_at:                          ; HL = an address of the game's -> where it can be read now: its slot 7 page shown at slot 6
+        call sp_off
+        ld a,h
+        cp 0xE0
+        ret c
+        ld a,(V_HL)
+        nextreg 0x56,a
+        res 5,h
+        ret
+sp_end:
+        ASSERT sp_end <= V_SP
+        SAVEBIN "sdsave_space.bin", sp_start, sp_end - sp_start
+
 ; ------------------------------------------------------------------------------------------- the print page (PP, slot 6)
 ; Every printing routine (LPRINT / LLIST text, COPY in every format, PRINTER.CFG, the network printer). Reached only
 ; through far from the entries sd_pr / sd_cp in page MP (PP mapped at 0xC000 for the call); they call the module's

@@ -4,19 +4,22 @@
  "hooks": {
   "source": "asm/sdengine.asm",
   "syms": {
+   "SP_EIRET": "0x0051",
    "V_SP": "0xF200",
    "ld_back": "0x04FF",
    "sa_back": "0x04DD",
    "sd_ld": "0xE088",
    "sd_sa": "0xE07E",
-   "se_end": "0xEF75",
-   "se_ld": "0xEF3A",
-   "se_ldb": "0xEF69",
-   "se_sa": "0xEF31",
-   "se_sab": "0xEF5D",
-   "se_start": "0xEF2E"
+   "se_end": "0xF00A",
+   "se_ld": "0xEFD5",
+   "se_ldb": "0xF001",
+   "se_sa": "0xEFCC",
+   "se_sab": "0xEFF8",
+   "se_start": "0xEFC9",
+   "sp_ld": "0xEF48",
+   "sp_sa": "0xEF2E"
   },
-  "code": "000000ED432FEF017EE01807ED432FEF0188E0ED435BEF013B243E15ED7904ED78322EEFE6FEED79ED4B2FEFC300003A2EEFED9215010E00C3DD043A2EEFED92150101B0C3FF04",
+  "code": "000000ED43CAEF017EE01807ED43CAEF0188E0ED43F6EF013B243E15ED7904ED7832C9EFE6FEED79ED4BCAEFC300003AC9EFED9215C32EEF3AC9EFED9215C348EF",
   "assembled_with": "sjasmplus 1.24.0"
  }
 }

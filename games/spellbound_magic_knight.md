@@ -96,6 +96,14 @@ Hardware, CSpect. Speed on a board. Puzzles, spells that succeed, the ending, ch
   held off 14.9 %: as the original. Flicker 1000-1299: 0 out of step, 0 vanished. A miss still costs one frame
   (11-13 ms; none needs under 6.8 ms). Skipping the game's frame HALT after a miss: the owner's call, not done.
 
+## 1.7 (2027-01-03): SPACE down while the card answers
+- Player keys: SD save: in the window REDEFINE THE GAME, SAVE THE GAME, then SPACE at the prompt (SPELLBND.TAP)
+- Player keys: SD load: in the window REDEFINE THE GAME, LOAD AN OLD GAME, then SPACE at the prompt
+
+Not in a published patch: 1.6 is a number of the patch, whose build is of before 1.5 and saves to the tape. 1.5 had a fault: with SPACE down when the card had answered, the ROM's SA/LD-RET took it for BREAK; the game's error route (0x690C) went on without `e_ld2`, so our sites stayed out, the figures were plotted on the ULA again and a head of the Knight stayed as a sprite. The shared SD module now waits for the key and comes back without that look (docs/SDSAVE.md).
+- Builds: default bc5bb58f, Enhanced 474814fe; hooks, pictures and pace are 1.5's. Recordings run again 2027-01-03: pass.
+- OverSpec under NextZXOS and MAME 0.289 (emulators), 1.5 beside 1.7: SAVE THE GAME and LOAD AN OLD GAME with SPACE down again while the card answered. 1.5: 0xA63B holds the game's own bytes after the load, the dead head stays. 1.7, default and Enhanced: our site is back, the Knight stands where he was saved and walks on. The window opened from the advert (one byte changed in memory, 0x7F85), as in the proof of 1.5. Not yet on a board.
+
 ## Lessons
 - [local: a game whose saved block holds its own load routine] sdengine.proof scrambles the routine it then calls: write the case on sdengine.Card and leave that routine's bytes alone
 - [kb lesson.whole-screen-pictures-need-a-site] failed (demonstrated): the two adverts of object 43 kept our figures from 1.0 on; found by reading every copy to the screen, not by a recording
@@ -123,6 +131,7 @@ Hardware, CSpect. Speed on a board. Puzzles, spells that succeed, the ending, ch
 - [kb lesson.xor-overlay-needs-no-state: an XOR plot needs no state] Follow every call with the sprite: an erase names the place it is already.
 - [local: read the sister engine's options again] Knight Tyme's option is off by default, Spellbound's on; the same flag.
 - [local: negatives by colour] "Characters paint" went undetected where the character's colour equals the room's; a recording with another colour detects it.
+- [local: at the SD save after the release; cost not measured; a game whose load takes the sites out and puts them back after the tape call] failed: a BREAK from SPACE still down skips the code that puts the sites back; only a test with the key down while the card answers shows it (docs/kb/lessons/sd-card-quicker-than-a-finger.json).
 
 ## Lesson use
 - [none: 1.5 is a repair of two adverts and the shared SD save module; docs/SDSAVE.md was followed]
@@ -211,6 +220,7 @@ bank 12 (the image's page bytes). Emulator only.
 
 - 2026-11-07 shared engine refactor: hooks restore the caller's speed (goal 2); interrupts on in hooks (goal 1); 0 user rounds.
 - 2026-11-07 shared engine refactor session 3: Knight conversion about 3x faster, kwait (goal 1); 0 user rounds.
+- 2027-01-03 version 1.7: a save or load with SPACE down keeps the figures; two emulators.
 ## Friction
 - reuse: [local: rebuild and boot model are today's shared code; the raster line model is the engine's copy of the boot]
 - retries: [local: the first verify failed the recolour guard (map form); fixed in the engine before the stamped run]

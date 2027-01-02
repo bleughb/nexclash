@@ -121,6 +121,14 @@ The figures are written into the view buffer alone and the next pass builds it a
 - A rear figure's lines stood inside the front figure's mask ring and showed as black dots: the front figures' masks now clear the rear sprites, as the game's mask does in the buffer.
 - The pointer was a sprite everywhere: over the frame's icons it was black with a ring of floor colour. It is a sprite only over a figure.
 
+## 1.4 (2027-01-03): SPACE down while the card answers
+- Player keys: SD save: CREATE CHARACTER, a hero, X to SAVE, SPACE, then SPACE at the prompt (SIGMAR-1.TAP and so on)
+- Player keys: SD load: CREATE CHARACTER, a hero, X to LOAD, then SPACE
+
+The shared SD module waits until SPACE is up when the card has answered (docs/SDSAVE.md, "SPACE still down"). 1.2 (1.3 is a number of the published patch) did not: SPACE pressed again during a load opened NAME PLAYER after it. No save was lost: the game calls the ROM behind SA/LD-RET (0x04C6, 0x0562), so no BREAK, and its prompt waits until the key is let go.
+- Builds: sprites 723f1253, no outlines 9cb85400; hooks, pictures and pace are those of 1.2. Recordings run again 2027-01-03: pass.
+- OverSpec under NextZXOS and MAME 0.289 (emulators), both builds: SIGMAR saved and loaded after a new start with SPACE down again while the card answered: 47 bytes, the 13 bytes back; then PLAY GAME, The Maze, Sigmar as a sprite. Not yet on a board.
+
 ## Lessons
 - [kb lesson.copper-sprite-list-without-interrupts] worked: sprites changed by a Copper list below the picture cured half figures at a blink.
 - [kb lesson.pace-averages-hide-scene-types] failed: a mean of 1.002 over all passes hid two loops at 0.937 and 0.899; measure every waiting loop.
@@ -132,6 +140,7 @@ The figures are written into the view buffer alone and the next pass builds it a
 - [local: at the pictures; cost not measured; the game's mask and a size rule decided what is see-through] failed: narrow slots beside weapons and between legs stayed filled and bent thighs opened; judge every closed place of every picture enlarged and keep the answers as a table.
 - [local: at the SD save; cost not measured; more than one saved hero of the same block length] failed: a load takes the newest block of its flag and length, so with one file for all a second hero would be handed out for the first; a file per hero, named from the name in memory, keeps them apart.
 - [local: at the SD save; cost not measured; an engine that sets stub_extra itself] failed: set after `sdengine.install` it throws away the card's own start-up copy; set it before, or change only its own first bytes afterwards.
+- [local: at the SD save after the release; cost not measured; a game whose fire key SPACE also answers the card prompt] failed: a card answers so soon that SPACE pressed again is read by the game's next menu; only a test with the key down while the card answers shows it (docs/kb/lessons/sd-card-quicker-than-a-finger.json).
 
 ## Friction
 - reuse: [none: the shared loader, recipe and hook library served]
@@ -161,3 +170,4 @@ The player's saves go to the SD card ("SD save" above). Art, hooks and pace are 
 - 2026-12-30 stage B1 and B2 passed; whole recording verified; JNext and OverSpec looked at.
 - 2026-12-30 version 1.1: figures drawn again from the table; whole recording verified; JNext and OverSpec looked at.
 - 2026-12-30 version 1.2: saves go to the SD card.
+- 2027-01-03 version 1.4: SPACE down while the card answers opens nothing; saves as in 1.3; two emulators.
