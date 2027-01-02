@@ -49,6 +49,8 @@ All numbers are hex. The parts, `;` between them:
 - `left SITE (ADDR)|MASK` or `(ADDR)&MASK`: while the button is held, the bits are set (or cleared) after the code at SITE ran. SITE is
   where the game stores its input byte.
 - `right ...`, `middle ...`: the same for the other two buttons. The Next gives three buttons and a wheel, no fourth or fifth.
+- `left SITE (ADDR)=HELD/UP`: for a game that keeps no input byte. Each pass the byte at ADDR becomes HELD while the button is held and UP if not; UP is what
+  the game has there. Good for the jump behind the game's key test. One part a byte; not for the wheel.
 - `wheel up SITE (ADDR)|MASK hold N`, `wheel down ...`: one notch is one press: the bits are set for N passes (2 without `hold`), then left alone for N, then
   the next notch. Good for "next weapon" and "previous". Up is away from you; read from the core's source, not tried with a real wheel.
 - `wheel up SITE call ADDR`: the game's own routine at ADDR is called once for each notch ("next job"). AF, BC, DE and HL are kept round it; say in the
@@ -58,6 +60,9 @@ All numbers are hex. The parts, `;` between them:
   (or `y`) parts are fine when the game moves its figure in more than one place: Arkanoid's last round has a loop of its own.
 - Buttons and wheel parts may name the same SITE: where a game stores one input byte, all of them go there.
 - `org ADDR; ram ADDR`: free RAM for the hooks (60 to 120 bytes a part) and 6 bytes for their values, 3 more for each wheel part. Both must be zero in the build.
+- `page NN`: `org` and `ram` lie at 2000-3FFF in the engine's own Next page NN (hex), for a game with no free RAM. Say in the evidence that the build keeps
+  this page there whenever the game runs. The bytes must be zero. The option is then never on together with one that gives the plain conversion, which
+  has no such page (NAME_outputs.json "excludes", docs/NXC_PATCHES.md). Not with `never pages`; `trial` cannot run it, so try it there with free RAM.
 - `never pages`: a 128K game whose 7FFD never changes in play may have its sites and hooks at C000-FFFF too. Say in the evidence how you know.
 
 A game with a reader of its own can have the extra buttons as well: `- Mouse: switch ADDR:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
