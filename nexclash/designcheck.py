@@ -453,6 +453,10 @@ def selfcheck():
         bad += designstep_holds.selfcheck(folder, quiet['design'], _play, check)
         bad += designstep_paper.selfcheck(designstep_paper.run, _told)
         bad += designstep_list.selfcheck()
+        ram = bytearray(49152)
+        ram[0x4000:0x4002] = b'\x18\xfe'                                 # a player's file that stands in a dead loop
+        _play(folder, 'dead', ram, 1, ['pc=32768', 'sp=65000'])
+        want('start, from the design\'s own snapshot', ask('start', lambda q: q.update(snapshot='dead.z80', start='')), 'FAULT')
         for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour', 'hooks'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
