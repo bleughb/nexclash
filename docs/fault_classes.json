@@ -29,9 +29,9 @@
      "by": "nexclash/standcheck.py",
      "since": "2026-12-30",
      "state": "warning",
-     "proof": "finds five figures left over the text window in Finders Keepers 1.1, quiet on 1.2; the bat over the black panel in Arkanoid Revenge of Doh before its repair",
-     "good": 47,
-     "false": 2,
+     "proof": "finds five figures left over the text window in Finders Keepers 1.1, quiet on 1.2; the bat over the black panel in Arkanoid Revenge of Doh before its repair; 51 builds on 2 January 2027: 24 quiet, 2 true (Druid, H.E.R.O.), 5 false, 2 not settled, 14 not judged, 4 not run",
+     "good": 29,
+     "false": 5,
      "strict_from": "2027-01-15"
     },
     {
