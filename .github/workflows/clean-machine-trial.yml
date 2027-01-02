@@ -134,7 +134,32 @@ jobs:
           printf '# Smoke\n\n## Lessons\n- [none: smoke] failed: -\n- [none: smoke] worked: -\n' > games/smoke.md
           step hard 0 "nexclash.py contribute from the unpacked zip" "$VPY" nexclash.py contribute smoke -o "$RUNNER_TEMP/smoke.zip" --note trial
           test -s "$RUNNER_TEMP/smoke.zip" || { echo "| $RUNNER_OS | hard | contribute wrote no zip | FAIL |" | tee -a "$RES" >> "$GITHUB_STEP_SUMMARY"; HARD=$((HARD+1)); }
-          rm games/smoke.md
+          # What a newcomer meets first, each of it broken once. The snapshot is made here (no game); its folder has a space.
+          says() {   # says EXIT[|EXIT] TEXT COMMAND...: the command ends with that exit, prints TEXT and no traceback
+            codes="$1"; text="$2"; shift 2; "$@" > "$RUNNER_TEMP/says.txt" 2>&1; got=$?
+            cat "$RUNNER_TEMP/says.txt"; echo "exit $got, wanted $codes, with: $text"
+            case "|$codes|" in *"|$got|"*) ;; *) return 1;; esac
+            grep -qF -- "$text" "$RUNNER_TEMP/says.txt" && ! grep -q '^Traceback' "$RUNNER_TEMP/says.txt"
+          }
+          export PATH="$(cd "$(dirname "$VPY")" && pwd):$PATH"          # a printed command begins with `python`
+          G="$RUNNER_TEMP/my games"; mkdir "$G"
+          "$VPY" -c "import sys; sys.path.insert(0, '.'); from nexclash import sdsave; sdsave._test_snapshot(sys.argv[1])" "$G/Made Up.z80"
+          step hard 0 "patch: a game nobody converted (2; 3 with a patch that only saves)" says '2|3' 'is NOT converted' "$VPY" nexclash.py patch "$G/Made Up.z80"
+          NEXT="$(grep -m1 -o 'python tools/runner.py -d .*' "$RUNNER_TEMP/says.txt")"; echo "$NEXT"
+          step hard 0 "the command it prints, pasted into bash: names the emulator an alpha needs" says 0 'EMULATOR' bash -c "$NEXT --grade alpha"
+          if [ "$RUNNER_OS" = Windows ]; then
+            rm -r "$G/Made Up_run"
+            step hard 0 "the command it prints, pasted into PowerShell" powershell -NoProfile -Command "$NEXT; exit \$LASTEXITCODE"
+          fi
+          cp -r "$TOP" "$RUNNER_TEMP/second copy"
+          step hard 0 "a run goes on from its own toolkit folder only" says 2 ' move' "$VPY" "$RUNNER_TEMP/second copy/tools/runner.py" -d "$G/Made Up_run" next
+          rm -r "$RUNNER_TEMP/second copy"
+          step hard 0 "derived: wrong use is one line" says 2 '--game' "$VPY" -m nexclash.derived README.md
+          step hard 0 "prepush --list without git" "$VPY" tools/prepush.py --list
+          "$VPY" -c "import json; r = json.load(open('docs/records/cookie.json', encoding='utf-8')); r['name'] = 'smoke'; r['inputs']['snapshot']['md5'] = '0' * 32; json.dump(r, open('docs/records/smoke.json', 'w', encoding='utf-8'), indent=1)"
+          step hard 0 "ownfiles without git, a new game in the folder" "$VPY" tools/ownfiles.py
+          step hard 0 "records views --check, a new game in the folder" "$VPY" -m nexclash.records views --check
+          rm games/smoke.md docs/records/smoke.json
           step info 0 "doccheck (needs no git)" "$VPY" tools/doccheck.py
           step info 0 "learncheck (compares with origin/main)" "$VPY" tools/learncheck.py
           step info 0 "knowledge check" "$VPY" tools/knowledge.py check

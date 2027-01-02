@@ -47,7 +47,7 @@ The game saves to tape: `sdengine.install(self, 'GAME.TAP')`, last in `__init__`
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
    The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
    Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
-   `selftest.py --rules` fails a new file, a higher count or a stale pin; `--tools` still fails on all of them).
+   `selftest.py --rules` and `--tools` fail a new file, a higher count or a stale pin).
 2. auto(): runs `unit_tests` and the negative controls itself, fails a run with no coverage, and a replay that loses
    sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines). It counts the
    negatives with `runchecks.negatives(runchecks.RUN, {control: caught True / missed False / None never reached})`:
@@ -124,6 +124,10 @@ a finished game's recipe is KEPT in docs/profiles/NAME_pictures.json (steps and 
 NEXCLASH_KEEP_PICTURES=1 after any change to the pictures; other pictures or another game never use it (its key), they are worked out anew.
 Paint files, colour maps and the "No figure outlines" twin need nothing: `recolour.splice` puts what differs behind the recipe, as colours
 (`startpics.restate`), never as pictures; an engine with a recipe by hand calls `startpics.no_outline`. A long recipe takes a second bank.
+Pictures the game keeps packed, as run lengths or behind tables of its own: `startauto.auto(..., runs=[fn])`, fn(recipe) -> `recipe.run(address, work=,
+keep=, view=, put=, hl=...)`: the maker runs a Z80 routine there, the game's own or a small one the engine brings, on copies of the game's pages, and the
+drawings are looked for in what it leaves (pages, stack, time, what is refused: the docstring of `Recipe.run`). Steps go dot by dot: many or large
+pictures over the 3 s want a routine on planes of bits (8 dots a byte, neighbours by shifts, tables for the patterns) and `copy()`: 2.5 to 4 times as fast.
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole; `rom128 = True`: over the 128K's ROM 1, for a 128K game that reads ROM bytes as numbers; `rom_bytes = {address: bytes}`: a second part's code in it, where the game reads and runs no ROM); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;

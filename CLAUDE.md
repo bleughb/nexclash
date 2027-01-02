@@ -2,37 +2,27 @@
 
 `.z80` -> `.nex` with game figures as Next hardware sprites; gameplay proven extremely close (not 1:1;
 owner 2026-11-10) by differential tests against real recordings (PLAYBOOK 6 "Equivalence").
-Sessions: **add a game** (a contributor's SESSION.md or a maintainer's prompt), **maintain** (toolkit, releases, contributions: docs/MAINTAIN.md).
+Sessions: **convert a game**: this page is not the way; AGENTS.md "Converting a game" is, for everybody. **Maintain** (toolkit, releases, contributions): this page and docs/MAINTAIN.md.
 Never put game data (.z80/.rzx/.nex/.tap/...) in this repo or a contribution: the user's files stay
 on their machine; maintainers' reference files live in bleughb/specnext (currently public).
 
-## A game, stage by stage (docs/PLAYBOOK.md; meaningful session boundaries)
-0. Intake: `python -m nexclash.survey GAME.z80 --rzx R` -> survey.md (Findings: model, pacing, known
-   code). Unreached callers or a desync (WARNING with the frame) -> ask for a recording first.
-   No moving figures (its WARNING; look) -> the smoothness route (A0.md).
-   Notes: start from tools/templates/game_notes.md; `stage_close.py --dry-run GAME` checks the format.
-1. Design: ONE question - the design defaults + this game's exceptions, preview, plain .nex (3c); unknown engine: feasibility first (3d).
-2. Build: engine files only, quick runs ONLY, never the full replay (docs/stages/README.md: B1, B2).
-3. Prove + deliver: the ONE full verification, `selftest.py --game <record> --verify --stamp`
-   (6a); sprite build + colour sheets (docs/COLOURS.md) + hardware checklist to the user.
-Done = the beta after B2 (docs/BULK.md "Check marks"); silver only when stage 3 prints `stamped: <game> (verified)`.
-Never stop before the beta by choice. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
-4. Hardware + colour rounds: recolour (skill) for paintings; fixes as stage 2-3.
-5. Close: "End of every stage" below.
-Each stage keeps the "Next session" block in games/<game>.md; give a new-chat prompt when handing off
-(PLAYBOOK "Sessions"); a continuing session starts from that block, never from chat history, then
-in a Git checkout follows the source-freeze and refresh rules (docs/LEARNING.md 1: fetch, read the incoming
-changes, merge). The game may already have notes and files (games/<game>.md, STATUS.md): read them
-first. Names: folder and games/<game>.md after the game, lower case, underscores.
+## A game: one process, and where it stands
+- What to do, in which order, when it is finished: the stage runner and its stage pages (`tools/runner.py -d FOLDER init ...`, `next`, `check`; docs/stages/).
+  docs/PLAYBOOK.md is the reference they point into. Where a text and the runner differ, the runner is right and the text is a fault: repair it.
+- Any game is welcome, with or without attribute clash, with or without a recording.
+- Done = the beta after B2 (docs/MARKS.md); silver only when B3's full run prints `stamped: <game> (verified)`. Never stop before the beta by
+  choice; an alpha (docs/stages/ALPHA.md) was chosen at `init`. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
+- A game that exists already has notes and files (games/<game>.md, STATUS.md): read them first, and start from them and the runner folder's
+  RESUME.md, never from chat history. In a Git checkout: the source-freeze and refresh rules of docs/LEARNING.md 1.
+- Names: folder and games/<game>.md after the game, lower case, underscores.
 
 ## Setup
 First run: `tools/depcheck.py --for build|maintain`, then AGENTS.md "First run" (ask before installing).
-Start a game: the runner is the path (A0-A1, B1-B3): `tools/runner.py -d FOLDER init SLUG --snapshot S --rzx R`, `next`, `check` (AGENTS.md).
 sjasmplus (.asm edits only) is bundled and pinned: `python tools/asm2profile.py <engine>` assembles and updates the profile (never build or download another
 version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 
 ## Tokens: read, write, print as little as needed
-- Read: this file, PLAYBOOK intro + your stage, games/<game>.md, survey.md. Look things up in
+- Read: on a game only what `runner.py next` prints and docs/stages/RULES.md names; else this file and the docs of the part you change. Look things up in
   BRIEFING (platform + toolkit facts, C2 = backlog), LEARNINGS (lessons; all: `python tools/knowledge.py lessons WORD` | `--facts GAME`), TECHNIQUES (Next techniques, other projects):
   `grep -n '^#' FILE` is the map, then grep the subject and Read +-30 lines, never end to end.
   MAME: `grep -n '\[MAME\]' docs/*.md`.
@@ -67,7 +57,7 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
   slot)` (~3 ms each, more than the code it runs). Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.
 - Ask the user before decisions that change what they see (figures, colours, what stays on the
-  ULA): the stage-1 question; a later one (a figure the first recording missed) gets its own. In
+  ULA): the A1 question; a later one (a figure the first recording missed) gets its own. In
   bulk mode standing answers decide.
 - Existing builds stay byte-identical (docs/REFACTOR.md): a verified stamp follows the output MD5s,
   so a shared change costs rebuilds, not replays (records.py) - put helpers in shared modules, never
@@ -87,9 +77,9 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 
 ## End of every stage
 - games/<game>.md: facts, decisions, status, results (counters, MD5s), hardware checklist,
-  Next session block. `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
+  Next session block (PLAYBOOK "Sessions"). `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
   skipped games too). docs/VERIFICATION.md is not appended to: results live in games/<game>.md and the record.
-- At stage 2-3: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
+- From B2 on: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
   nexclash.records views` (writes GAMES.md, STATUS.md, docs/status/, docs/checksums/, verified.json:
   never by hand, never committed on a game's branch).
 - Learning loop (docs/LEARNING.md, LEARNING_CAPTURE.md; a stage is not complete without it): every finding a line in
@@ -114,5 +104,5 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 | docs/profiles/ | per-game profiles (hook hex read by the engines), signatures.json, verified.json (generated) |
 | docs/records/ | one evidence record per game: inputs, dependencies, recipes, outputs, status, stamps (nexclash/records.py) |
 | games/ | one file per game, named like its folder in specnext/reference/ (facts, decisions, results, checklist, lessons, Next session); tid_engine.md = shared TID facts |
-| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, DEPENDENCIES, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
+| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK (reference), NOTES_LINES (the forms of the notes lines), LOOK, PACE, DIVERGENCE, MARKS, BULK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, DEPENDENCIES, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
 | tools/ | doccheck.py (+ learncheck.py), probes/, asm2profile.py, sjasmplus/, hwtests/, make_package.py, merge_contribution.py, prototypes |

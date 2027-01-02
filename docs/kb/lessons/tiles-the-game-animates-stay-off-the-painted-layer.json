@@ -1,0 +1,28 @@
+{
+ "id": "lesson.tiles-the-game-animates-stay-off-the-painted-layer",
+ "kind": "pitfall",
+ "claim": "Colours on black pixels after a tile change mean that the game rewrites tile graphics in play: compare the tile table at every pass of the recording and leave those tiles out of the painted scenery.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Met in the clean-scenery option.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "animated tiles",
+  "tile table",
+  "clean scenery",
+  "black pixels",
+  "recording"
+ ],
+ "card": "patch.clean-scenery",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

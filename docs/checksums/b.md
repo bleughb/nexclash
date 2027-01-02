@@ -4,15 +4,15 @@
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
 - Bomb Jack (bomb_jack): `bomb_jack.nex` 55a84a1452b6624d726f682917027d34, `bomb_jack_sprites.nex` 554ab4aaabc5d930eb974692353d8f32; verified 2026-12-30 (machine-played)
-- Bomb Jack (bomb_jack_ed85c3f2): `bomb_jack_ed85c3f2.nex` 696880d78bdb9e33302f02ce5f15d014, `bomb_jack_ed85c3f2_sprites.nex` 4aa6ec59649c8941782bc742925cb288; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_edaefb79): `bomb_jack_edaefb79.nex` c57c25ae2cc47b33ffc05d2a5188c0bf, `bomb_jack_edaefb79_sprites.nex` 71d845a355b542a7615c82464d6ef390; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_ed2f4b35): `bomb_jack_ed2f4b35.nex` 4123fc71d0078e5e1653d35f68891a79, `bomb_jack_ed2f4b35_sprites.nex` 2bc53dc9899e52d6fba65c0f5e98db66; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_ed237abc): `bomb_jack_ed237abc.nex` 9b37eb90043939c487264fb5e2e031e3, `bomb_jack_ed237abc_sprites.nex` a499833cdf6948090cc846d3d5f41fb5; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_eda65208): `bomb_jack_eda65208.nex` 16d81f34a6ed1246a0798a9b0e98223c, `bomb_jack_eda65208_sprites.nex` 5748a04a5274164732e4687c0acf1c6e; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_ed16f1f5): `bomb_jack_ed16f1f5.nex` db48cd100eb107731dd6fcf806ab628e, `bomb_jack_ed16f1f5_sprites.nex` cf06f1ad991ed8417a3799fc5e4c9334; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_edf69499): `bomb_jack_edf69499.nex` 363d72e70c4680e25b5cfdd586333727, `bomb_jack_edf69499_sprites.nex` b11f965fb95cf4c4d90a52034c513902; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_ed02f8a6): `bomb_jack_ed02f8a6.nex` acb7a9b29484d2905f7d75e11cec5a66, `bomb_jack_ed02f8a6_sprites.nex` 2d73a7c46224ea1358e340b47070155c; verified never [edition of bomb_jack]
-- Bomb Jack (bomb_jack_eddfeabe): `bomb_jack_eddfeabe.nex` 298ecadc9d060330fcedc514515467f5, `bomb_jack_eddfeabe_sprites.nex` 9f6d893a8aa56008cf10ab06be8cd7a6; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_ed85c3f2): `bomb_jack_ed85c3f2.nex` 696880d78bdb9e33302f02ce5f15d014, `bomb_jack_ed85c3f2_sprites.nex` f267cbb4ac97cc4e929377006d9043df; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_edaefb79): `bomb_jack_edaefb79.nex` c57c25ae2cc47b33ffc05d2a5188c0bf, `bomb_jack_edaefb79_sprites.nex` 7b1d699332f8fdf464fc128b7011218e; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_ed2f4b35): `bomb_jack_ed2f4b35.nex` 4123fc71d0078e5e1653d35f68891a79, `bomb_jack_ed2f4b35_sprites.nex` 686dd38a9bad8c804cbde5dfb03e1478; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_ed237abc): `bomb_jack_ed237abc.nex` 9b37eb90043939c487264fb5e2e031e3, `bomb_jack_ed237abc_sprites.nex` a935ea39d34fcae6ddf2f032206364a3; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_eda65208): `bomb_jack_eda65208.nex` 16d81f34a6ed1246a0798a9b0e98223c, `bomb_jack_eda65208_sprites.nex` bc0a5ed64067e858e916aa89c6256a83; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_ed16f1f5): `bomb_jack_ed16f1f5.nex` db48cd100eb107731dd6fcf806ab628e, `bomb_jack_ed16f1f5_sprites.nex` a126fe8e22c4513c3b5f81f5d913a9ce; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_edf69499): `bomb_jack_edf69499.nex` 363d72e70c4680e25b5cfdd586333727, `bomb_jack_edf69499_sprites.nex` bf7793560b1dcc7be9c299af4ed242eb; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_ed02f8a6): `bomb_jack_ed02f8a6.nex` acb7a9b29484d2905f7d75e11cec5a66, `bomb_jack_ed02f8a6_sprites.nex` 04600e7c419f08ff4bdc0f0cbee9d42e; verified never [edition of bomb_jack]
+- Bomb Jack (bomb_jack_eddfeabe): `bomb_jack_eddfeabe.nex` 298ecadc9d060330fcedc514515467f5, `bomb_jack_eddfeabe_sprites.nex` 2a387f771b9647a1cadb28c060a40bc0; verified never [edition of bomb_jack]
 - Beyond the Ice Palace (128K) (beyond_the_ice_palace): `beyond_the_ice_palace_sprites.nex` 54f755bd59ee680e5ed4c7f6060ba177, `beyond_the_ice_palace_sprites_loading.nex` 5b05d5236cac7e451d9a6f59bbc2f609; verified 2026-12-01 (machine-played)
 - Bubbler (bubbler): `bubbler.nex` bbd7dda43b96377795776c8e6cdf52fd, `bubbler_sprites.nex` 1a4bcd4eaeabd335559e2db20d060452, `bubbler_enhanced.nex` 31be2226ce2867037c792680dbe7a889; verified 2026-12-02
 - Booty (booty): `booty.nex` 91f8b0c6a627bb3f93aa3a06b6f6848a, `booty_loading.nex` 5fa9ab15cd91d6041cc67521cd5cf6c5, `booty_enhanced.nex` 0ffd319cd2693cc607303f71ae376420, `booty_enhanced_loading.nex` 2982ad3b1e4ba850fcb1eeb03975ca29; verified 2026-12-01 (player unconfirmed)

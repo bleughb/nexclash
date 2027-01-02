@@ -1,0 +1,27 @@
+{
+ "id": "lesson.hide-the-sprite-slots-nobody-owns-any-more",
+ "kind": "pitfall",
+ "claim": "A sprite stays on the screen after the last of its pixels is erased, since nothing writes its slot any more: after each update hide every slot whose key is not in the set that is shown.",
+ "evidence": [
+  {
+   "game": "games/heartbroken.md",
+   "text": "Found by reading the enabled slots back.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "sprite slot",
+  "erased",
+  "stale sprite",
+  "hide",
+  "keys"
+ ],
+ "card": "patch.pixel-ownership",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

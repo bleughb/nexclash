@@ -64,10 +64,9 @@ Three Layer 2 banks, the clock state: values in the record.
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| +N frames an update | the game waits on its handler inside the window | block probe | count those waits as real time | a smaller K |
-| -6 frames, rarely | an interrupt during a main-line clock reading | pace per update | commit under DI, read again | - |
-| pace gate fails on a right build | the game read real time: another path | instruction counts | gate same-path updates only | widening the limit |
 | tearing | a flip inside the view's lines | flip line check | flip outside the window's lines | waiting before every flip |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `pace-clock-race`, `handler-waits-inside-a-pace-window-are-real-time`, `gate-pace-only-where-both-took-the-same-path`.
 
 ## Verification
 All 5,233 updates: final view = the model; pace median +0.7 frame, -0.1 to +2.4.

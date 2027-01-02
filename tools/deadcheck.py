@@ -1,6 +1,6 @@
 """Which registers does a build give the game back changed, and does the game read them? (48K and 128K)
 
-    python tools/deadcheck.py SNAPSHOT BUILD.nex [--rzx REC] [--start S] [--keys K] [--frames N] [--samples N] [--game NAME]
+    python tools/deadcheck.py SNAPSHOT BUILD.nex [--rzx REC] [--start S] [--keys K] [--frames N] [--samples N] [--game NAME] [--plain PLAIN.nex]
     python tools/deadcheck.py --selfcheck        a planted loss of IX (FAULT) and a changed register nothing reads (PASS)
 
 A verify compares only what its engine names. This one names nothing and needs no engine: the original replays (the recording,
@@ -12,6 +12,9 @@ alternates, I, IFF, IM (R and the flags' bits 3 and 5 apart). For each that diff
 exit: read before it is written = FAULT (a register saved to memory counts as read; PUSH and POP are followed). I, IFF and IM
 differing are faults as they are. A hook that hands the game another value on purpose (a buffer's address) is declared in the
 notes, one line a site: `- Register changed on purpose: 0x87A2 HL: <why>` (read with --game). Every few hundred arrivals a site is sampled, spread over the run.
+
+A snapshot that waits for its tape does not hold the game yet (the notes' `- Pace original: plain`): --plain names the build without
+sprites, which does, and the patched sites are the bytes that differ between those two.
 
 A build that uses the zxnDMA runs where the simulator has it (the CPU's registers are the same either way).
 Not covered: interrupts inside a measured hook (none are taken), hooks in the ROM's addresses alone, a routine that does not come
@@ -942,6 +945,14 @@ def free_replay(z80, start, keys, frames, pcs, on_pc):
     return frames, None
 
 
+def plain_ram(plain, snap, is128):
+    """The game's RAM as the build without sprites holds it at its own start -> {bank: 16K}."""
+    from nexclash import nextboot, pacerun
+    st = pacerun.converted_sim(plain, nextboot.tail_of(plain)[0] or snap.pc)[1]
+    page = lambda p: bytes(st['pages'].get(p) or bytes(8192))
+    return {b: page(2 * b) + page(2 * b + 1) for b in (range(8) if is128 else (5, 2, 0))}
+
+
 def boot_build(z80, nex, snap, ram, is128):
     """-> (simulator, state, the RAM the booted build is compared with, note). A build that hands over at another PC than the
     snapshot's is booted to its own, and compared with its start snapshot beside it, else (48K) with the original run to it."""
@@ -966,7 +977,7 @@ def boot_build(z80, nex, snap, ram, is128):
         return pacerun.converted_sim(nex, hand) + (ram, 'the build hands over at 0x%04X, the snapshot is at 0x%04X' % (hand, snap.pc))
 
 
-def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, seconds=SECONDS):
+def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, seconds=SECONDS, plain=None):
     """-> report dict (lines()). Raises pacerun.Refused / RuntimeError when the build cannot be booted."""
     from nexclash import pacerun, rzx as RZ
     snap = pacerun.snapshot_of(z80)
@@ -976,7 +987,12 @@ def run(z80, nex, rzx=None, start='', keys=None, frames=None, samples=SAMPLES, s
         ram = {b: bytes(all_ram[b * 0x4000:(b + 1) * 0x4000]) for b in range(8)}
     else:
         ram = {b: bytes(all_ram[a - 0x4000:a]) for b, a in ((5, 0x4000), (2, 0x8000), (0, 0xC000))}
-    sim, st, ram, met = boot_build(z80, nex, snap, ram, is128)
+    if plain:
+        from nexclash import nextboot
+        ram, hand = plain_ram(plain, snap, is128), nextboot.tail_of(nex)[0] or snap.pc
+        sim, st, met = pacerun.converted_sim(nex, hand) + ('the sites are where it differs from %s (the snapshot waits for its tape)' % os.path.basename(plain),)
+    else:
+        sim, st, ram, met = boot_build(z80, nex, snap, ram, is128)
     build = Build(sim, st, ram, is128, pacerun.default_hook_code())
     runs, watch = candidates(build, is128)
     frames = frames or (FRAMES if rzx else FREE_FRAMES)
@@ -1169,6 +1185,7 @@ def main(argv=None):
     ap.add_argument('--samples', type=int, default=SAMPLES)
     ap.add_argument('--seconds', type=int, default=SECONDS)
     ap.add_argument('--game')
+    ap.add_argument('--plain', help='the build without sprites, where the snapshot waits for its tape')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
@@ -1179,7 +1196,7 @@ def main(argv=None):
     if not a.nex:
         ap.error('SNAPSHOT and BUILD.nex')
     try:
-        res = run(a.snapshot, a.nex, a.rzx, a.start, a.keys.split(',') if a.keys else None, a.frames, a.samples, a.seconds)
+        res = run(a.snapshot, a.nex, a.rzx, a.start, a.keys.split(',') if a.keys else None, a.frames, a.samples, a.seconds, a.plain)
     except Exception as e:          # noqa: BLE001
         print('deadcheck: NOT RUN: %s: %s' % (type(e).__name__, e))
         return 2

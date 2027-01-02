@@ -1,0 +1,24 @@
+{
+ "id": "lesson.compare-the-nex-a-patch-makes-not-the-patch",
+ "kind": "pitfall",
+ "claim": "The MD5 of a .nxc changes each time it is made, since each one gets a new nonce: compare the .nex it makes instead.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "Seen while the loader was worked on.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "nxc",
+  "MD5",
+  "nonce",
+  "compare",
+  "made nex"
+ ],
+ "card": "patch.loader-screen-from-game-file",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

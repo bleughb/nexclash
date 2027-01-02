@@ -5,7 +5,8 @@
     python tools/depcheck.py --table        the markdown table of docs/DEPENDENCIES.md (generated from docs/dependencies.json)
     python tools/depcheck.py --selfcheck    no game data: planted failures + the tables, docs/SOFTWARE.md and the pins agree with their sources
 
-Exit 0 when every REQUIRED item for the use is present, 1 otherwise. It only looks (stdlib only, no network): it never
+Exit 0 when every REQUIRED item for the use is present, 1 otherwise. What cannot be made or checked yet for want of an optional item
+is named at the end ("NOT YET", the `results` of docs/dependencies.json), and old temporary folders are counted. It only looks (stdlib only, no network): it never
 downloads, builds or installs anything. Versions come from requirements.txt and the pin.json files, never written twice.
 """
 import importlib.metadata as md
@@ -23,6 +24,30 @@ BEGIN, END = '<!-- deps:begin -->', '<!-- deps:end -->'
 
 def load(root=ROOT):
     return json.load(open(os.path.join(root, 'docs', 'dependencies.json'), encoding='utf-8'))['deps']
+
+
+def not_yet(use, env, deps=None, results=None):
+    """-> [(what, its items)]: results of this use that no item present here can give."""
+    if results is None:
+        with open(os.path.join(ROOT, 'docs', 'dependencies.json'), encoding='utf-8') as f:
+            results = json.load(f)['results']
+    by, pins = {d['id']: d for d in deps or load()}, _pins(env.root)
+    return [(r['what'], [by[i] for i in r['one_of']]) for r in results
+            if r['use'] == use and not any(evaluate(by[i], env, pins)[0] == 'present' for i in r['one_of'])]
+
+
+def leftover_line(where=None):
+    """The old temporary folders of stopped runs, counted (nexclash/leftovers.py, by its path: the package itself wants SkoolKit); None without any."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('depcheck_leftovers', os.path.join(ROOT, 'nexclash', 'leftovers.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    try:
+        found = m.old(where)
+    except OSError:
+        return None
+    return ('old temporary folders of stopped runs: %d, %.0f MB; `python -m nexclash.leftovers` lists them, `--delete` removes them' % (
+        len(found), sum(x[2] for x in found) / 1e6)) if found else None
 
 
 def _num(v):
@@ -374,6 +399,20 @@ def selfcheck():
         bad.append('sjasmplus must be required for build')
     if any(r['need'] == '-' for r in report('convert', env=env)) or {r['name'] for r in report('convert', env=env)} & {'git'}:
         bad.append('convert lists a use it does not need')
+    nothing = Env(which=lambda n: None, environ={'XDG_CACHE_HOME': '/nonexistent'}, root=ROOT, platform='linux')
+    for use, env_, want in (('convert', nothing, ['zx0']), ('build', nothing, ['overspec', 'jnext', 'jnext']), ('convert', zenv(platform='linux'), []),
+                            ('build', Env(which=lambda n: '/x/' + n if n == 'OverSpec' else None, environ={}, root=ROOT), ['jnext'])):
+        got = [d['id'] for _, items in not_yet(use, env_ if env_.root == ROOT else Env(which=env_.which, environ=env_.environ, root=ROOT, platform='linux'))
+               for d in items]
+        if got != want:
+            bad.append('what %s cannot do yet: %s, wanted %s' % (use, got, want))
+    with tempfile.TemporaryDirectory() as td13:                     # an old folder of a stopped run is counted, today's is not
+        os.mkdir(os.path.join(td13, 'nexclash_survey_ab12cd34'))
+        if leftover_line(td13) is not None:
+            bad.append('a temporary folder of today counted as old')
+        os.utime(os.path.join(td13, 'nexclash_survey_ab12cd34'), (1, 1))
+        if 'stopped runs: 1,' not in (leftover_line(td13) or '') or 'nexclash.leftovers' not in leftover_line(td13):
+            bad.append('an old temporary folder is not named: %s' % leftover_line(td13))
     return bad
 
 
@@ -399,9 +438,10 @@ def main(argv):
         print('--for takes one of: ' + ', '.join(USES))
         return 2
     rows = report(use)
-    code = exit_code(rows)
+    code, open_ = exit_code(rows), not_yet(use, Env())
     if '--json' in argv:
-        print(json.dumps({'for': use, 'ok': code == 0, 'platform': platform_key(), 'items': rows}, indent=1))
+        print(json.dumps({'for': use, 'ok': code == 0, 'platform': platform_key(), 'items': rows,
+                          'not_yet': [{'what': what, 'one_of': [d['name'] for d in items]} for what, items in open_]}, indent=1))
         return code
     for grp in ('required', 'optional'):
         if grp == 'optional' and '--all' not in argv:
@@ -417,7 +457,14 @@ def main(argv):
                 print('           install: %s' % r['install'])
                 if grp == 'optional':
                     print('           buys: %s' % r['buys'])
-    print('depcheck: %s' % ('PASS' if code == 0 else 'FAIL (a required item is missing or the wrong version)'))
+    for what, items in open_:
+        print('NOT YET: %s. It needs %s:' % (what, ' or '.join(d['name'] for d in items)))
+        for d in items:
+            print('  %s: %s' % (d['name'], install_line(d)))
+    old = leftover_line()
+    if old:
+        print(old)
+    print('depcheck: %s%s' % ('PASS' if code == 0 else 'FAIL (a required item is missing or the wrong version)', ' (but see NOT YET)' if open_ and not code else ''))
     return code
 
 

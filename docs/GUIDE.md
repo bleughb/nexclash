@@ -27,7 +27,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
    `python tools/depcheck.py` lists what is missing and where it comes from.
 3. For the `.nxc`: a C compiler (`cc`, `gcc` or `clang`) builds the bundled ZX0 compressor once; on Windows
    without one, download upstream's zx0.exe into tools/zx0/ (tools/zx0/README.md). Without either the build
-   keeps its `.nex` files and the report says why.
+   keeps its `.nex` files, the report says why and `patch` ends with exit 4.
 
 ## Patch your game
 ```
@@ -48,12 +48,15 @@ Open the `.nxcr` with the patch and your original in NXC Workbench: options, ver
 assets ([docs/formats/NXCR-EXPORT.md](formats/NXCR-EXPORT.md)).
 The `.nxc` carries the proof the report gives (`PRF1`), and says "not verified" when there is none.
 The last lines tell you how far it is proven:
-- **Recognised snapshot** - check whether the output matches the reference; see the game notes for its verification and hardware coverage.
+- **Recognised snapshot** - and whether the output is the verified build; see the game notes for its verification and hardware coverage.
+  Some builds also take a file from beside the snapshot (the tape for its loading screen, painted pictures): the line names what is missing.
+  The patch is made without it, or, when the game cannot be built without it, not at all (exit 1).
 - **PATCHED** - a different dump of a supported game: every patch site held the original bytes,
   so the same patch applied; it is not yet replayed against a recording of YOUR snapshot. To
   prove it: record an RZX in Fuse (docs/RECORDING_CHECKLIST.md), then
   `python nexclash.py verify MyGame.z80 --rzx MyGame.rzx`.
-- **not supported yet** - see the next section.
+- **NOT converted** - the game is not supported yet: see the next section (exit 2). Exit 3: a `.nxc` was made, but all it adds to the game is
+  saving on the SD card; its figures and colours are as they were.
 
 Snapshot tips: taken at the title screen, controls set to keyboard. The .nex forces 50 Hz video (as
 the verified builds); `--allow-60hz` keeps the Next's own setting (then the report cannot match the
@@ -70,11 +73,7 @@ Few tokens? `init --grade alpha ...`: three short stages and one check of a few 
 the main figures have their own colours, players see it as EXPERIMENTAL. `runner.py -d FOLDER grade beta` goes on, now or by someone else.
 An assistant that cannot run code: `python -m nexclash.survey MyGame.z80 --rzx MyGame.rzx --report` writes the facts on one page to paste into a chat.
 
-When it works:
-```
-python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
-```
-builds `nexclash_contribution_MyGame.zip` (path printed, outside the checkout) - only the new code, profile, notes, results and the
+The last stage makes what you hand in: the `.nxc` in `FOLDER/nxc/` and `FOLDER/nexclash_contribution_MyGame.zip` - only the new code, profile, notes, results and the
 `MyGame.nxc` and `MyGame.nxcr` beside the report (game files and `.nex` files are refused). You send it, as CONTRIBUTING.md says (no GitHub account needed); after review it
 ships in the next release, for everyone.
 
@@ -100,7 +99,6 @@ python nexclash.py rzx merge a.rzx b.rzx -o both.rzx
 python nexclash.py rzx strip fuse_autosave.rzx -o clean.rzx      (Fuse recording made with autosave on)
 python nexclash.py auto GAME.z80 --no-record --rzx both.rzx
 python nexclash.py auto GAME.z80 --quick 2000          (analyse/verify first 2000 frames only)
-python nexclash.py identify GAME.z80                     (engine + derived addresses)
 python nexclash.py convert GAME.z80 --rzx MY.rzx         (plain .nex only; 48K recordings - for 128K leave out --rzx)
 ```
 Script format (`--script`, one step per line; `--start` uses the same steps, comma-separated):

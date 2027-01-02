@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-glide-needs-updates-of-one-length",
+ "kind": "pitfall",
+ "claim": "Sprites that glide still stop and go when the updates take different times: count the frames of each update and give that scene a fixed pace. Sprites move by whole pixels, so a finer picture mode does not help.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "Its title; a fixed pace there cured it.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "glide",
+  "stop and go",
+  "uneven updates",
+  "fixed pace",
+  "title"
+ ],
+ "card": "patch.figure-glide",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

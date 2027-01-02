@@ -12,13 +12,16 @@ docs/MAINTAIN.md "Merge rule").
         --body FILE        write the pull request's text there; --body-check CMD  a check of it ({body}: the file) before anything is pushed
         --open             push the branch and open (or renew) the pull request
         --work DIR         where the group is checked out (default: a new temporary folder)
+        --no-stamps        leave the rebuild stamps as they are (doccheck then names the games that need one)
         PR=REF             take this commit for the pull request (no network with a REF for each and --main REF)
     python tools/group_merge.py undo GAME          take one merged game back out, on a new branch undo-GAME from main
     python tools/group_merge.py --selfcheck        made-up repositories with planted faults (no network, no game data)
 
 What every game shares is settled by its structure, never by hand: the generated views and the card index are main's until all games
 are in, then written once; a lesson's evidence of all games is kept, item by item; rows that games only added are all kept (the target
-list, the probe list; cards too, for branches from before 2026-12-23). Anything else that both sides changed, and any file that is not
+list, the probe list; cards too, for branches from before 2026-12-23). A game whose `checked` stamp no longer fits, because main moved while
+it waited, is rebuilt in the group (no replay) when the reference files are there ($NEXCLASH_REFERENCE) and its new stamp goes in with the
+views; other bytes leave it out. Anything else that both sides changed, and any file that is not
 the game's own (tools/ownfiles.py), leaves the game out, with the reason. A check that fails on the group is traced to its game, that
 one is left out, and the group is made and checked again without it. A game left out keeps its pull request untouched: nothing here pushes
 to it, closes it, or holds its commits.
@@ -194,16 +197,79 @@ def write_views(work):
             raise MainFails('%s: %s' % (' '.join(cmd), (r.stdout + r.stderr)[-600:]))
 
 
+def changed_here(work):
+    return [x[3:].strip('"') for x in git(work, 'status', '--porcelain', '--no-renames').decode('utf-8', 'replace').splitlines()]
+
+
 def tell(line):
     print(line, flush=True)                                 # a run takes long: each line at once, into a log too
 
 
-class Group:
-    """games: the candidates in order. views(work) writes the generated files; check(work) -> None or the failure's text."""
+def due_stamps(work, main):
+    """The games whose rebuild stamp does not fit the checked out group, as its own tools/doccheck.py stale_stamps says. -> [slug]"""
+    code = 'import json, sys; sys.path[:0] = [".", "tools"]; import doccheck; print("@@" + json.dumps(doccheck.stale_stamps(base=sys.argv[1])[0]))'
+    r = subprocess.run([sys.executable, '-W', 'ignore', '-c', code, main], cwd=work, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    said = [x for x in r.stdout.splitlines() if x.startswith('@@')]
+    if not said:
+        raise MainFails('the stamps of the group cannot be read: %s' % r.stderr[-600:])
+    return [m.group(1) for m in (re.search(r'selftest\.py --game (\S+) --stamp`', x) for x in json.loads(said[0][2:])) if m]
 
-    def __init__(self, root, main, games, work, views=write_views, check=None, say=tell):
+
+NOT_RUN = 'not rebuilt: '
+
+
+def rebuild_stamp(work, slug):
+    """Rebuild one game in the checkout and stamp it -> None, or why it was not stamped"""
+    from nexclash import common
+    env = dict(os.environ, PYTHONIOENCODING='utf-8', NEXCLASH_REFERENCE=common.reference_dir())
+    r = subprocess.run([sys.executable, '-W', 'ignore', 'selftest.py', '--game', slug, '--stamp'], cwd=work, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
+    lines = [x for x in (r.stdout + '\n' + r.stderr).splitlines() if x.strip()]
+    why = ' | '.join([x for x in lines if x.startswith(('FAIL', 'SKIPPED'))][:4] or lines[-3:])[:500]
+    return None if r.returncode == 0 else why if r.returncode == 1 else NOT_RUN + why       # 2: files missing, 3: no push access
+
+
+class Stamps:
+    """renew(work, main, slugs of the group) -> {slug: why its rebuild fails}: brings the `checked` stamps of a group up to date. A record stamped
+    once is kept for the next time the group is made."""
+
+    def __init__(self, due=due_stamps, rebuild=rebuild_stamp, say=tell):
+        self.due, self.rebuild, self.say, self.kept = due, rebuild, say, {}
+
+    def __call__(self, work, main, slugs):
+        path = lambda n: os.path.join(work, 'docs', 'records', n + '.json')      # noqa: E731
+
+        def owner(n):                                       # another dump of a game goes with its game
+            with open(path(n), encoding='utf-8') as f:
+                return json.load(f).get('edition') or n
+        due = {n: owner(n) for n in self.due(work, main)}
+        again = [n for n in due if n in self.kept and due[n] in slugs]
+        for n in again:
+            with open(path(n), 'w', encoding='utf-8', newline='') as f:
+                f.write(self.kept[n])
+        if again:                                           # does the stamp of the last time fit this group too?
+            due = {n: owner(n) for n in self.due(work, main)}
+        bad = {}
+        for n, slug in due.items():
+            if slug not in slugs or slug in bad:
+                continue
+            t, why = time.time(), self.rebuild(work, n)
+            self.say('group: %s rebuilt on the group in %.0f s: %s' % (n, time.time() - t, 'the same bytes, stamped' if why is None else why))
+            if why is None:
+                with open(path(n), encoding='utf-8', newline='') as f:
+                    self.kept[n] = f.read()
+            elif why.startswith(NOT_RUN):
+                self.say('group: its stamp stays old. Missing files: set NEXCLASH_REFERENCE to the folder that holds them and run this again')
+            else:
+                bad[slug] = 'its rebuild on today\'s main fails: %s' % why
+        return bad
+
+
+class Group:
+    """games: the candidates in order. views(work) writes the generated files; check(work) -> None or the failure's text; stamps: Stamps."""
+
+    def __init__(self, root, main, games, work, views=write_views, check=None, say=tell, stamps=None):
         self.root, self.main, self.games, self.work = root, text(root, 'rev-parse', main), list(games), work
-        self.views, self.check, self.say = views, check or (lambda work: None), say
+        self.views, self.check, self.say, self.stamps = views, check or (lambda work: None), say, stamps or (lambda work, main, slugs: {})
         self.failed, self.verdicts, self.merged = {}, {}, {}        # pr -> why a check left it out; tree -> check result; made commits
         if not os.path.isdir(os.path.join(work, '.git')) and not os.path.isfile(os.path.join(work, '.git')):
             git(root, 'worktree', 'add', '-q', '--detach', work, self.main)
@@ -230,6 +296,17 @@ class Group:
                 out[g.pr] = 'a lesson file is not valid JSON: %s' % e
         git(self.work, 'checkout', '-q', '--force', '--detach', line)
         git(self.work, 'clean', '-q', '-f', '-d')
+        bad = self.stamps(self.work, self.main, [g.slug for g, _ in held]) if held else {}
+        if bad:
+            self.failed.update({g.pr: bad[g.slug] for g, _ in held if g.slug in bad})
+            return self.make([g for g in games if g.pr not in self.failed])
+        records = [p for p in changed_here(self.work) if p not in GENERATED]
+        other = [p for p in records if not ownfiles.stamp_only(self.work, line, None, p)]
+        if other:
+            raise MainFails('the rebuild for the stamps changed other files: %s' % ', '.join(other[:5]))
+        if records:
+            git(self.work, 'add', '--', *records)
+            git(self.work, 'commit', '-q', '-m', 'Rebuild stamps: %s' % ', '.join(p[13:-5] for p in records))
         self.views(self.work)
         dirty = text(self.work, 'status', '--porcelain', '--no-renames').splitlines()
         other = [x for x in dirty if x.split(None, 1)[-1] not in GENERATED]
@@ -370,7 +447,7 @@ def undo(root, slug, main, work, views=write_views, commit=None, say=tell):
         if p in GENERATED:
             continue
         was, then, now = (blob(root, r, p) for r in (c + '^1', c, main))
-        if now == then or now == was:                       # nobody changed it since: git puts the old file back, byte for byte
+        if now == then or now == was or ownfiles.same_but_stamps(then, now, p):       # nobody changed it since: git puts the old file back, byte for byte
             git(work, *(['rm', '-q', '-f', '--ignore-unmatch', '--', p] if was is None else ['checkout', '-q', c + '^1', '--', p]))
             continue
         if now is None:
@@ -529,7 +606,7 @@ def make_group(a, work):
     if len(a.items) > MOST:
         raise SystemExit('group: %d pull requests, at most %d in a group' % (len(a.items), MOST))
     games, early = candidates(ROOT, a.items, main, set(','.join(a.allow or []).split(',')))
-    group = Group(ROOT, main, games, work, check=None if a.no_checks else checks(a.check or [], a.game_check or [], main))
+    group = Group(ROOT, main, games, work, check=None if a.no_checks else checks(a.check or [], a.game_check or [], main), stamps=None if a.no_stamps else Stamps())
     for g in games:
         for c in a.each or []:
             git(work, 'checkout', '-q', '--force', '--detach', g.ref)
@@ -670,10 +747,10 @@ def selfcheck():
         git(r, 'update-ref', 'refs/remotes/origin/main', main)
         n = [0]
 
-        def group(names, allow=(), **k):
+        def group(names, allow=(), stamps=None, check=check):
             n[0] += 1
             G = [Game(x, heads[x], x + ' done', x in allow, x) for x in names]
-            grp = Group(r, main, G, os.path.join(tmp.name, 'w%d' % n[0]), views, check, say=lambda s: None)
+            grp = Group(r, main, G, os.path.join(tmp.name, 'w%d' % n[0]), views, check, say=lambda s: None, stamps=stamps)
             return grp, grp.run()
         # a clean group: everything of both, evidence united, removed evidence kept, one merge commit a game, heads inside, views last
         _, (head, held, out, notes) = group(['one', 'two', 'gap'], allow=('gap',))
@@ -698,6 +775,32 @@ def selfcheck():
                         ('stacked', 'commits of #faulty'), ('data', 'nexclash/data.nex')):
             want(say in out.get(pr, ''), '%s: %r' % (pr, out.get(pr)))
             want(not is_ancestor(r, heads[pr], head) and text(r, 'rev-parse', 'add-' + pr) == heads[pr], '%s: its commits are in the group, or its branch moved' % pr)
+        # main moved while they waited: each stale game is rebuilt once on the group, its stamp goes in as a commit of its own; other bytes leave
+        # the game out; without the reference files nothing is stamped and the check of the group names the game
+        rec = lambda work, x: os.path.join(work, 'docs', 'records', x + '.json')      # noqa: E731
+        read = lambda work, x: json.load(open(rec(work, x), encoding='utf-8'))      # noqa: E731
+        built = []
+
+        def rebuild(work, x):
+            built.append(x)
+            if x in ('two', 'mute'):
+                return 'FAIL %s rebuild x.nex (got 1)' % x if x == 'two' else NOT_RUN + 'SKIPPED: mute (missing mute/mute.z80)'
+            with open(rec(work, x), 'w', encoding='utf-8', newline='\n') as f:
+                f.write(json.dumps({'game': x, 'checked': {'date': 'today'}}) + '\n')
+
+        def due(work, main):
+            return [x for x in ('one', 'two', 'gap', 'mute') if os.path.exists(rec(work, x)) and 'checked' not in read(work, x)]
+        renew = lambda: Stamps(due, rebuild, say=lambda s: None)      # noqa: E731
+        names = lambda work: 'FAIL stale: %s' % due(work, '')[0] if due(work, '') else None      # noqa: E731
+        _, (head, held, out, _) = group(['one', 'two', 'gap', 'mute'], allow=('gap',), stamps=renew(), check=names)
+        want(held and [g.pr for g, _ in held] == ['one', 'gap'] and 'got 1' in out['two'] and 'FAIL stale: mute' in out['mute'], 'stamps: %s %s' % (held, out))
+        want(json.loads(blob(r, head, 'docs/records/one.json')).get('checked') and sorted(set(built)) == ['gap', 'mute', 'one', 'two'] and built.count('one') == 1, 'stamps: the rebuilds were %s' % built)
+        want(ownfiles.judge(r, main, head)[0::2] == ('group', []), 'the own-files check of a group with renewed stamps: %s' % (ownfiles.judge(r, main, head),))
+        git(r, 'switch', '-q', '-C', 'stamped', head)
+        want('docs/records/one.json' in str(ownfiles.judge(r, main, put({'docs/records/one.json': '{"game": "other", "checked": {"date": "today"}}\n'}))[2]), 'a record changed inside a group passes as a stamp')
+        u = os.path.join(tmp.name, 'u0')
+        git(r, 'worktree', 'add', '-q', '--detach', u, head)
+        want(blob(r, undo(r, 'one', head, u, views, say=lambda s: None)[0], 'docs/records/one.json') is None, 'undo of a game stamped since')
         # two games on one card: left out, unless allowed; then both rows stay
         want(sorted(group(['card1', 'card2'])[1][2]) == ['card1', 'card2'], 'a card row passes without permission')
         head = group(['card1', 'card2'], allow=('card1', 'card2'))[1][0]
@@ -766,7 +869,7 @@ def main(argv=None):
         ap.add_argument(x, action='append')
     for x in ('--work', '--body', '--body-check', '--commit'):
         ap.add_argument(x)
-    for x in ('--open', '--no-checks', '--selfcheck'):
+    for x in ('--open', '--no-checks', '--no-stamps', '--selfcheck'):
         ap.add_argument(x, action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:

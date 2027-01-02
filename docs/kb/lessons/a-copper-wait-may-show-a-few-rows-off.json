@@ -1,0 +1,24 @@
+{
+ "id": "lesson.a-copper-wait-may-show-a-few-rows-off",
+ "kind": "pitfall",
+ "claim": "One wrong line in every palette band means that the WAIT line and the picture's row differ by a fixed number: measure it on full-width rows and adjust by it (or set NR 0x64); do not guess the direction.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "In CSpect WAIT line n, h 40, shows from row n + 32 of the 320 x 256 Layer 2.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "Copper WAIT",
+  "row offset",
+  "palette bands",
+  "NR 0x64",
+  "320x256"
+ ],
+ "card": "patch.copper-palette-bands",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

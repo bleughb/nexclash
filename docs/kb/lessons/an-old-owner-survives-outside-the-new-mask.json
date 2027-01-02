@@ -1,0 +1,27 @@
+{
+ "id": "lesson.an-old-owner-survives-outside-the-new-mask",
+ "kind": "pitfall",
+ "claim": "Where two figures cross, a ghost stays when only the new figure's set pixels change owner: apply the whole rectangle that was written, the saved background in it included.",
+ "evidence": [
+  {
+   "game": "games/heartbroken.md",
+   "text": "Seen when a firebolt crossed a figure; found by comparing the old owner's surviving mask.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "pixel owner",
+  "ghost",
+  "crossing",
+  "mask",
+  "rectangle"
+ ],
+ "card": "patch.pixel-ownership",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

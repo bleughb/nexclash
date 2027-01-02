@@ -1,0 +1,28 @@
+{
+ "id": "lesson.handler-waits-inside-a-pace-window-are-real-time",
+ "kind": "pitfall",
+ "claim": "A game that waits on its own interrupt handler inside a pace window spends real time there, not work to scale: count those waits as real time. Each one left out adds a frame to every update.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "14 handler waits inside one block made the update 28 frames too long until a probe of the block found them. A smaller K was tried and is the wrong cure.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "handler wait",
+  "pace window",
+  "real time",
+  "K",
+  "frames an update"
+ ],
+ "card": "patch.inbetween-views",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

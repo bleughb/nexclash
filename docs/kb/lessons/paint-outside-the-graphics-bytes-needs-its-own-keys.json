@@ -1,0 +1,27 @@
+{
+ "id": "lesson.paint-outside-the-graphics-bytes-needs-its-own-keys",
+ "kind": "pitfall",
+ "claim": "The colour map is per pixel of the graphics bytes a plot draws, not per 8x8 cell: paint outside them is reported and ignored. Graphics with no spare paper column need wider staging, or keys of their own for those pixels.",
+ "evidence": [
+  {
+   "game": "games/cauldron.md",
+   "text": "An outline ring for each image has its own keys, graphic:WxR:line,col.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "colour map",
+  "outline ring",
+  "spare column",
+  "staging",
+  "keys",
+  "ignored paint"
+ ],
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,21 @@
+{
+ "looked": [],
+ "findings": [
+  {
+   "id": "F1",
+   "date": "2027-01-02",
+   "state": "repaired",
+   "by": "check",
+   "stage": "released",
+   "version": "1.1",
+   "class": "RECORD-STALE",
+   "what": "nine editions (bomb_jack_ed*) still named the builds of the older engine after Bomb Jack 1.7 changed the set-up that sends the sprites' palette",
+   "evidence": "tools/release_check.py: bomb_jack_ed237abc_sprites.nex rebuilt as a935ea39, its record said a499833c; the builds differ in 74 bytes of the set-up (bank 10), the colours are the same",
+   "repair": "the nine built again with today's engine (all have the same hooks and set-up), five of them played and looked at in JNext, one beside its older build; new outputs and version 1.1; editions.behind() names an edition left behind also when the primary's newer build got no version",
+   "cause": "the engine's shared set-up changed with a new option of the main game; its own version was not written into the main record, so the check that compares versions saw nothing newer",
+   "why_not_caught": {
+    "B3": "the merge checks rebuild the game of the branch, not its editions; no check had the files of the other dumps"
+   }
+  }
+ ]
+}

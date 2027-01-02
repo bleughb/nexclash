@@ -4,6 +4,11 @@ learncheck checks form; this page says what to capture, where and when.
 Cut-off: records with `order` >= 429 (`LEARN_RULES_FROM` in tools/learncheck.py); older games are not checked
 by the rules marked (cut-off). Editions of a base game (`_ed<hash>` records) are exempt.
 
+## Where a new lesson goes
+A new lesson is one new file, `docs/kb/lessons/<name>.json` (copy tools/templates/lesson.json; `"card"` and `"stage"` name the
+card or stage page it is for), and no line of LEARNINGS, COLOURS, a card, a stage page or an index changes with it.
+First `python tools/knowledge.py near WORDS`: one that exists gets your evidence instead.
+
 ## 1. Failures and successes, both, every stage (cut-off)
 Each "## Lessons" bullet is `- [tag] failed|worked|process: text`.
 - `failed:` an approach, design, probe or estimate that did not work: what was tried, how it failed,
@@ -55,19 +60,16 @@ those ids, or `[none: why]`. The reviewer checks it by hand.
 
 ## 7. Gate and whole-recording rules (before analysis and hook code; batch 2026-12-13)
 - Cheap gate first: identity by own bytes, real clash from real attribute values (survey preview tints are per
-  plotter, not game colours), colour/pixel read-back, pacing. Figures that never write attributes have no clash
-  to remove: stop (11 of 19 gated games had none).
+  plotter, not game colours), colour/pixel read-back, pacing. No clash (figures that never write attributes)
+  drops no game: they become sprites all the same, or it takes the smoothness route.
 - Measure over the WHOLE recording before any hook is written: clear/erase points, colour read-back, free memory
-  for the tail, sprite peak and distinct 16x16 pattern count (total and per-frame peak). A clear point fired once
-  in 183,013 frames; three analyses rested on a 5,001-frame survey of much longer recordings.
-- A builder re-proves every address and claim in an analyst's notes by bytes before relying on it (wrong plotter
-  addresses, stack claim and attribute-map address in three analyses).
+  for the tail, sprite peak and distinct 16x16 pattern count (`lesson.whole-recording-checks-before-hooks`).
+- A builder re-proves every address and claim in an analyst's notes by bytes before relying on it.
 - Prior art at the point of use: at the start of design and again before writing hooks, list docs/techniques and
   grep docs/kb/lessons and nexclash/hooklib.py for the mechanism about to be built; record what was found in
-  "## Technique use" / "## Lesson use". Two builders planned a new pattern cache: card optimise.pattern-cache,
-  helper asm/lib/hlib_pcache.asm, lesson docs/kb/lessons/sprite-vs-pattern-limit.json.
+  "## Technique use" / "## Lesson use".
 - Same game, another edition: prove by bytes (instruction-stream match of the plotters), then port differences
   only as a separate engine and record.
 - A verify that compares only sprite pixels does not prove clash removal; the notes state how the visible colour
-  cells were checked (a game passed while figure colours still reached them; a code check is a separate follow-up).
+  cells were checked (`lesson.sprite-pixel-verify-misses-clash`).
 - Never name a scratch script after a standard-library module (dis.py broke the disassembler import for five agents).

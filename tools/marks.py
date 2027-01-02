@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check marks: how well a game has been checked, kept per version (owner, 2026-12-21). docs/BULK.md "Check marks".
+"""Check marks: how well a game has been checked, kept per version (owner, 2026-12-21). docs/MARKS.md.
 
     python tools/marks.py list [--counts]                    every record's shown mark (none: '-')
     python tools/marks.py history GAME                       the game's versions and the mark each earned
@@ -1175,8 +1175,8 @@ def cmd_speed(a, recs=None, out=print, root=ROOT):
 # ------------------------------------------------------------------------------------------- beta release
 
 def release_steps(slug):
-    return ['1 stage close for B2 and the lessons into the shared files: python tools/stage_close.py %s --stage B2 --note "..." '
-            '(its doccheck and learncheck pass)' % slug,
+    return ['1 stage close for B2, its lessons as new files in docs/kb/lessons (never a shared page): python tools/stage_close.py %s --stage B2 '
+            '--note "..." (its doccheck and learncheck pass)' % slug,
             '2 the game PR on nexclash (record, notes, engine; the version and its mark in docs/records/%s.json; main merged in and '
             'python tools/prepush.py passing before the push) and the game\'s reference files on specnext' % slug,
             '3 the label (the shown mark: the highest any version earned): python tools/marks.py release %s --beta --pr N --apply' % slug,

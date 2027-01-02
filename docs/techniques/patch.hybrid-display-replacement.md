@@ -70,9 +70,9 @@ Pages for the tilemap and pattern store, sprite IDs, pattern slots: values in th
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| Menu shows only the top rows | layers left on over the ULA menu | exit paths | hide at the common exit | per-menu hooks |
-| Ghosting, "bad v-sync" | layers switch mid-frame, separately | commit timing | one Copper commit at line 224 | - |
 | Game too fast | write-out removed, no pad | pace | pad to original time | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `disable-layers-on-nonplay-screens`, `all-layers-change-in-one-copper-commit`.
 
 ## Verification
 Replay with supplied R: game RAM equal at each loop point; unit test of the replacement hook against

@@ -66,16 +66,14 @@ None. (The optional flag table at run time: R-Type bank 13, page 26.)
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| every graphic reported "not listed" at run time | the lookup compared A after it was overwritten | step behind_chk on a listed graphic | compare before reusing A | - |
 | scenery counted as hidden figures | the plotter draws scenery through the same test | plot destination at the hit | skip hits while the plotter draws scenery | - |
 | explosions and shots flagged | they pass walls for a few updates | updates count | threshold, or unflag by type (owner: "unflag explosions, shots") | flagging by cells hidden |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-list-of-figures-to-keep-behind-may-end-unused`, `compare-before-the-register-is-used-again`.
 
 ## Verification
 Negative control: a level with no scenery depth (or the recording cut before any scenery) lists no
 family. Check two flagged families on screen in the original (contact sheet of the hit frames).
 
 ## Evidence
-- behind.py scan over Rtype.rzx (observed): 71 families above 50 updates, written to
-  behind_flags.asm; the owner first asked to keep them behind (2026-11-16), then chose all figures
-  in front with scenery masks (2026-11-17); the switch stays in code.
 - games/r_type.md "Lessons" (this card's application).

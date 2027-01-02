@@ -1724,7 +1724,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "acb7a9b29484d2905f7d75e11cec5a66",
-    "sprites": "2d73a7c46224ea1358e340b47070155c"
+    "sprites": "04600e7c419f08ff4bdc0f0cbee9d42e"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1741,7 +1741,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "acb7a9b29484d2905f7d75e11cec5a66",
-      "sprites": "2d73a7c46224ea1358e340b47070155c"
+      "sprites": "04600e7c419f08ff4bdc0f0cbee9d42e"
      },
      "grade": "none",
      "mark": "beta",
@@ -1757,7 +1757,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "db48cd100eb107731dd6fcf806ab628e",
-    "sprites": "cf06f1ad991ed8417a3799fc5e4c9334"
+    "sprites": "a126fe8e22c4513c3b5f81f5d913a9ce"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1774,7 +1774,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "db48cd100eb107731dd6fcf806ab628e",
-      "sprites": "cf06f1ad991ed8417a3799fc5e4c9334"
+      "sprites": "a126fe8e22c4513c3b5f81f5d913a9ce"
      },
      "grade": "none",
      "mark": "beta",
@@ -1790,7 +1790,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "9b37eb90043939c487264fb5e2e031e3",
-    "sprites": "a499833cdf6948090cc846d3d5f41fb5"
+    "sprites": "a935ea39d34fcae6ddf2f032206364a3"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1807,7 +1807,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "9b37eb90043939c487264fb5e2e031e3",
-      "sprites": "a499833cdf6948090cc846d3d5f41fb5"
+      "sprites": "a935ea39d34fcae6ddf2f032206364a3"
      },
      "grade": "none",
      "mark": "beta",
@@ -1823,7 +1823,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "4123fc71d0078e5e1653d35f68891a79",
-    "sprites": "2bc53dc9899e52d6fba65c0f5e98db66"
+    "sprites": "686dd38a9bad8c804cbde5dfb03e1478"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1840,7 +1840,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "4123fc71d0078e5e1653d35f68891a79",
-      "sprites": "2bc53dc9899e52d6fba65c0f5e98db66"
+      "sprites": "686dd38a9bad8c804cbde5dfb03e1478"
      },
      "grade": "none",
      "mark": "beta",
@@ -1856,7 +1856,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "696880d78bdb9e33302f02ce5f15d014",
-    "sprites": "4aa6ec59649c8941782bc742925cb288"
+    "sprites": "f267cbb4ac97cc4e929377006d9043df"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1873,7 +1873,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "696880d78bdb9e33302f02ce5f15d014",
-      "sprites": "4aa6ec59649c8941782bc742925cb288"
+      "sprites": "f267cbb4ac97cc4e929377006d9043df"
      },
      "grade": "none",
      "mark": "beta",
@@ -1889,7 +1889,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "16d81f34a6ed1246a0798a9b0e98223c",
-    "sprites": "5748a04a5274164732e4687c0acf1c6e"
+    "sprites": "bc0a5ed64067e858e916aa89c6256a83"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1906,7 +1906,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "16d81f34a6ed1246a0798a9b0e98223c",
-      "sprites": "5748a04a5274164732e4687c0acf1c6e"
+      "sprites": "bc0a5ed64067e858e916aa89c6256a83"
      },
      "grade": "none",
      "mark": "beta",
@@ -1922,7 +1922,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "c57c25ae2cc47b33ffc05d2a5188c0bf",
-    "sprites": "71d845a355b542a7615c82464d6ef390"
+    "sprites": "7b1d699332f8fdf464fc128b7011218e"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1939,7 +1939,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "c57c25ae2cc47b33ffc05d2a5188c0bf",
-      "sprites": "71d845a355b542a7615c82464d6ef390"
+      "sprites": "7b1d699332f8fdf464fc128b7011218e"
      },
      "grade": "none",
      "mark": "beta",
@@ -1955,7 +1955,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "298ecadc9d060330fcedc514515467f5",
-    "sprites": "9f6d893a8aa56008cf10ab06be8cd7a6"
+    "sprites": "2a387f771b9647a1cadb28c060a40bc0"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1972,7 +1972,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "298ecadc9d060330fcedc514515467f5",
-      "sprites": "9f6d893a8aa56008cf10ab06be8cd7a6"
+      "sprites": "2a387f771b9647a1cadb28c060a40bc0"
      },
      "grade": "none",
      "mark": "beta",
@@ -1988,7 +1988,7 @@
    "doc": "bomb_jack.md",
    "nex": {
     "plain": "363d72e70c4680e25b5cfdd586333727",
-    "sprites": "b11f965fb95cf4c4d90a52034c513902"
+    "sprites": "bf7793560b1dcc7be9c299af4ed242eb"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2005,7 +2005,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "363d72e70c4680e25b5cfdd586333727",
-      "sprites": "b11f965fb95cf4c4d90a52034c513902"
+      "sprites": "bf7793560b1dcc7be9c299af4ed242eb"
      },
      "grade": "none",
      "mark": "beta",

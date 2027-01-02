@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-figure-of-several-objects-is-joined-by-graphics-or-owner",
+ "kind": "pitfall",
+ "claim": "A boss or a vehicle that appears in pieces is several objects of the game: trace the object records and join them by the area of their graphics or by their owner.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A rule of the card from figures the game keeps as several objects (LEARNINGS 2.1a).",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "boss",
+  "vehicle",
+  "several objects",
+  "join",
+  "owner"
+ ],
+ "card": "detect.tracked-unit",
+ "stage": [
+  "A1",
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

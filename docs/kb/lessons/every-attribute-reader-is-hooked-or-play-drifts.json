@@ -1,0 +1,28 @@
+{
+ "id": "lesson.every-attribute-reader-is-hooked-or-play-drifts",
+ "kind": "pitfall",
+ "claim": "With attributes in a shadow copy one reader that still sees the ULA's value makes the game drift later: let the verifier report every read of a cell that differs outside the hooks, and hook it; do not list such reads as harmless.",
+ "evidence": [
+  {
+   "game": "games/cauldron.md",
+   "text": "The check reports each read of a differing cell outside a hook.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "attribute shadow",
+  "unhooked reader",
+  "drift",
+  "verifier",
+  "census"
+ ],
+ "card": "patch.attribute-shadow",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

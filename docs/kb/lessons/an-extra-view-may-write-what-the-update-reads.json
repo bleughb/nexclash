@@ -1,0 +1,28 @@
+{
+ "id": "lesson.an-extra-view-may-write-what-the-update-reads",
+ "kind": "pitfall",
+ "claim": "An extra view at a new camera position can make the renderer write state that the next update reads: guard those writes, and prove it with runs of several updates in a row.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "Single updates compared equal; runs of K updates showed it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "extra view",
+  "render writes state",
+  "camera",
+  "runs of updates",
+  "guard"
+ ],
+ "card": "patch.substep-updates",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

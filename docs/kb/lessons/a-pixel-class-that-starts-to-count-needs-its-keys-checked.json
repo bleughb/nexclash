@@ -1,0 +1,24 @@
+{
+ "id": "lesson.a-pixel-class-that-starts-to-count-needs-its-keys-checked",
+ "kind": "pitfall",
+ "claim": "When a class of pixels starts to matter (paper gets a colour), check every map from pixels to keys again for that class: bounds, wraps, mirrors. A fault there was harmless only while nobody drew it.",
+ "evidence": [
+  {
+   "game": "games/dizzy_ultimate_cartoon_adventure.md",
+   "text": "Giving paper a colour showed an old key fault: frames shifted by 4 pixels wrapped their right edge onto the next row's byte (2026-10-14).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "colour map",
+  "paper",
+  "key",
+  "wrap",
+  "shifted frame",
+  "latent fault"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}
