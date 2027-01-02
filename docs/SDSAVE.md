@@ -80,6 +80,15 @@ never changed.
   RET NZ / CALL`) with `INC D / EX AF,AF' / DEC D` within 48 bytes before it. The `IN` becomes `JP 0562`. A load
   the card cannot answer goes on to the ROM's tape loader at the ROM's speed, not the copy's, so a retimed copy
   cannot read its own tapes after that.
+- **Carry (2027-01-02).** At the ROM's entry carry clear means VERIFY: the memory stays as it was and the load still
+  says OK. Many copies have no verify in their byte loop (after `EX AF,AF' / JR NZ` the ROM's `JR NC` is missing, or
+  goes to the next instruction), so they always load and their callers leave carry clear (Nosferatu the Vampyre).
+  `sdsave.loader_carry` reads the loop. No verify: the jump is `EX AF,AF' / SCF / EX AF,AF' / JP 0562` (6 bytes). The
+  ROM's verify is there: `JP 0562`, and carry is the caller's. Any other loop is not known to load: every SD build
+  prints a warning with the address, `scan` says `NOT KNOWN TO LOAD`, and `sdengine.install(copies=True)` refuses it.
+  Level 9's 128K loaders are such a loop: they store the block's flag byte as the first byte of the data (IX is one
+  less and DE one more than at the save), which the card's load does not do. Their saves go to the card; a RESTORE
+  from it cannot find the block, by the code (not run).
 - **Only programs that save** have their copies taken over (a SA-BYTES copy, or a call to the ROM's SA-BYTES). A
   program that only loads with its own copy is left as it is.
 - **128K:** only when the snapshot has ROM 1 paged. A jump to 04C6 with ROM 0 paged would land in the 128K editor

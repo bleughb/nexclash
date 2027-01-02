@@ -1,0 +1,28 @@
+{
+ "id": "lesson.ld-bytes-copy-without-verify",
+ "kind": "fact",
+ "claim": "A game's copy of LD-BYTES may have no verify in its byte loop: it always loads and its callers leave carry clear. A plain jump to the ROM's 0562 then only verifies: read the loop, and set carry before the jump when its JR NC is missing.",
+ "limit": "Seen on copies that keep the ROM's first edge test. A loop of another shape (Level 9's keeps the flag byte as data) is warned about by name; its loads from the card are not proven.",
+ "evidence": [
+  {
+   "game": "docs/SDSAVE.md",
+   "text": "Nosferatu the Vampyre calls its copy with carry clear; the first SD build verified the saved game and left the memory as it was. loader_carry_check and copies_check hold the cases on the model.",
+   "quote": "so they always load and their callers leave carry clear (Nosferatu the Vampyre)",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "LD-BYTES",
+  "loader copy",
+  "verify",
+  "carry",
+  "SCF",
+  "SD save",
+  "load does nothing",
+  "0562"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0"
+}
