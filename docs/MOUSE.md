@@ -48,7 +48,14 @@ All numbers are hex. The parts, `;` between them:
 - `/2`, `/4`, `*2`: the scale. `flip`: the other way round.
 - `left SITE (ADDR)|MASK` or `(ADDR)&MASK`: while the button is held, the bits are set (or cleared) after the code at SITE ran. SITE is
   where the game stores its input byte.
-- `org ADDR; ram ADDR`: free RAM for the hooks (60 to 120 bytes a part) and 6 bytes for their values. Both must be zero in the build.
+- `right ...`, `middle ...`: the same for the other two buttons. The Next gives three buttons and a wheel, no fourth or fifth.
+- `wheel up SITE (ADDR)|MASK hold N`, `wheel down ...`: one notch is one press: the bits are set for N passes (2 without `hold`), then left alone for N, then
+  the next notch. Good for "next weapon" and "previous". Up is away from you; read from the core's source, not tried with a real wheel.
+- Buttons and wheel parts may name the same SITE: where a game stores one input byte, all of them go there.
+- `org ADDR; ram ADDR`: free RAM for the hooks (60 to 120 bytes a part) and 6 bytes for their values, 3 more for each wheel part. Both must be zero in the build.
+- `never pages`: a 128K game whose 7FFD never changes in play may have its sites and hooks at C000-FFFF too. Say in the evidence how you know.
+
+A game with a reader of its own can have the extra buttons as well: `- Mouse: switch 88B9:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
 
 A SITE is whole instructions, 3 bytes or more, that move into the hook. None may jump, use the stack or read a port, and nothing may jump
 into them past the first byte (read the code: the module cannot see that). Hooks keep every register, the flags and R.
