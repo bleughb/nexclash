@@ -339,7 +339,8 @@ def _read(n, s, gun, port, moved):
     """One read's hook. port: the read's own bytes; moved: the whole instructions after it that made room. Every register comes back as the read
     leaves it, but A (and F, which the moved ones or the game's next test set)."""
     if s.kind == 'fine':
-        return 'LD A,(on) | OR A | LD A,R | JR Z,rest_%d | LD A,(aim_x) | RRCA | RRCA | RRCA | AND $1F\nrest_%d: db %s\nRET' % (n, n, moved.hex())
+        return ('PUSH AF | LD A,(on) | OR A | JR Z,own_{0} | POP AF | LD A,(aim_x) | RRCA | RRCA | RRCA | AND $1F | JR rest_{0}\n'
+                'own_{0}: POP AF | LD A,R\nrest_{0}: db ').replace('{0}', str(n)) + moved.hex() + '\nRET'      # LD A,R sets Z: asked for last
     if s.kind in ('px', 'py'):
         text = ('PUSH HL | CALL paced | POP HL | ' if s.kind == 'px' else '') + 'PUSH AF | LD A,(on) | OR A | JR NZ,gun_{0} | POP AF\ndb %s\nJR rest_{0}\ngun_{0}: POP AF | PUSH DE | LD A,(aim_%s) | LD E,A | LD A,($%04X) | ADD A,E | RRA | ADD A,%d' % (
             port.hex(), s.kind[1], s.reg, s.n)
@@ -555,7 +556,6 @@ SHARE = 'LD A,(aim_x) | nextreg $16,A | LD A,(aim_y) | nextreg $17,A | LD A,(fir
 
 def _far(text):
     """A hook's text with the sight asked from the Next's registers."""
-    text = re.sub(r'LD A,\(on\) \| OR A \| LD A,R \| JR Z,(rest_\d+) \|', r'CALL isn | JR NZ,aimed_\1 | LD A,R | JR \1\naimed_\1:', text)     # LD A,R sets Z too
     for a, b in (('LD A,(on) | OR A', 'CALL isn'), ('LD A,(fire)', 'CALL getf'),
                  ('LD A,(aim_x)', 'CALL getx'), ('LD A,(aim_y)', 'CALL gety'), ('LD DE,(aim_x)', 'CALL gety | LD D,A | CALL getx | LD E,A'),
                  ('LD BC,(aim_x)', 'CALL gety | LD B,A | CALL getx | LD C,A'), ('AND (HL) |', 'LD D,A | CALL peek | AND D |'),
@@ -1265,6 +1265,11 @@ def selfcheck48(off=True):
     m = list(mem)
     m[a['on']], m[a['aim_x']] = 1, 200
     want(_go(m, 0x8050, 0x8055, {}, regs)[0][0] == 25 and _go(m, 0x8050, 0x8055, {}, regs)[0][7] == 0x40, 'fine: the sight\'s column')
+    for f in (0, 1, 0x40, 0x41):                                     # aims off: the refresh counter itself, and its flags with the carry left alone
+        m = list(mem)
+        m[a['aim_x']] = 200
+        one, two = (_go(m, 0x8050, 0x8055, {}, dict(regs, F=f, R=n))[0] for n in (0x10, 0x30))
+        want(two[0] - one[0] == 0x20 and one[1] & 0xC1 == f & 1, 'fine: with both aims off it is not the program\'s own random value, F %02X' % f)
     r, _ = _go(list(mem), 0x8070, 0x7FFE, {}, dict(regs, SP=0xBEFC, A=0x55))
     want(r[0] == 0x55 and r[12] == 0xBEFE, 'the interrupt\'s own routine still runs')
     # 4. the button as a key, and a snapshot that stopped inside the read
@@ -1478,6 +1483,14 @@ def selfcheck128(folder):
         z80 = os.path.join(folder, 'made.z80')
         _write128(z80, banks, port=rom)
         want(prove(z80, LINE128) == (7, 168), 'prove')
+    fine = _banks128([(2, 0x60, bytes.fromhex('ED5F214000C9'))])    # LD A,R | LD HL,0040 | RET
+    for on in ((False, False), (True, False)):
+        g = _Next128(folder, 'gun aux; trigger 8000; lit 3:C100; fine 8060', on=on, banks=fine)
+        for rom in (0, 0x10):
+            g.page(rom)
+            g.sight(x=200)
+            one, two = (g.call(0x8060, F=1, R=n)[0] for n in (0x10, 0x30))
+            want(one[0] == two[0] == 25 if on[0] else two[0] - one[0] == 0x20 and one[1] & 0xC1 == 1, 'fine, aims %s, ROM %d' % (on, rom > 0))
     g = _Next128(folder, 'gun aux; trigger 8000; lit 3:C100; key enter', im=1, i=0x3F)
     g.sight(fire=8)
     g.ports = {0xBFFE: 0xFF, 0xFADF: 0xFF, 0xFBDF: 0, 0xFFDF: 0}
