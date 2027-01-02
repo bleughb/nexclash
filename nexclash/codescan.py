@@ -108,7 +108,7 @@ def features(mem, entry):
     ops = [b for _, b in ins]
     f = dict(n=len(ins), copy_block=0, fill_block=0, ldi_run=0, push_run=0, pops=0, sp_set=0, sp_stream=0, sp_masked=0,
              rmw=0, xor=0, shifts=0, font_index=0, rows8=0, ascii_cp=0, const_store=0, unrolled_copy=0, row_step=0,
-             cell_loop=0, inline_text=0, terminator=0, sp_ptr=0, alu=0)
+             cell_loop=0, inline_text=0, terminator=0, sp_ptr=0, alu=0, stores=0, in_place=0)
     run = prun = urun = 0
     for i, b in enumerate(ops):
         op, o2 = b[0], (b[1] if len(b) > 1 else None)
@@ -154,6 +154,10 @@ def features(mem, entry):
                                                        # address arithmetic), RRA / RLA
         if op == 0xCB and o2 in (0x16, 0x1E, 0x26, 0x3E):
             f['shifts'] += 1                           # the same on (HL): a shift done in place
+        moved = op == 0xCB and o2 in (0x16, 0x1E, 0x26, 0x3E) or op == 0xED and o2 in (0x67, 0x6F)       # on (HL); RRD, RLD
+        back = {0x77: 0x7E, 0x12: 0x1A, 0x02: 0x0A}.get(op)
+        f['stores'] += bool(moved or back or op in ST_HL or op == 0x36)
+        f['in_place'] += bool(moved or back and i > 1 and ops[i - 1][0] in (0x17, 0x1F) and ops[i - 2][0] == back)   # LD A,(rr); RLA; LD (rr),A
         if sum(1 for n in ops[i:i + 5] if n[0] in (0x29, 0x87) or (n[0] == 0xCB and 0x20 <= n[1] <= 0x27)) >= 3 and \
                 op in (0x29, 0x87):
             f['font_index'] += 1                       # three doublings close together (ADD HL,HL / ADD A,A / SLA): a code
@@ -222,6 +226,8 @@ def role(f, nums):
         return 'character printer', '%d compares with letter / digit codes, plain stores' % f['ascii_cp']
     if f['font_index'] and f['rows8'] and per <= 24:
         return 'character printer', 'a character code times 8, an 8-row loop and %d bytes a call (a shifted or OR-ed font)' % per
+    if f['in_place'] and f['in_place'] == f['stores'] and not f['alu'] and not f['push_run'] and not blk:
+        return 'scroller', 'every byte it writes is the one it read there, turned by a dot or four: it moves the picture, no graphic is read'
     if f['rmw'] and per <= 2:
         return 'pixel plotter', '%.1f bytes a call, each read and changed: single pixels (lines, particles)' % per
     if f['rmw'] or f['shifts'] >= 2:
@@ -536,6 +542,11 @@ def selfcheck():
     want(role(features(m(unr), 0x8000), {'pixel_bytes': 320, 'calls': 10})[0] == 'screen copier', 'codescan: unrolled copy')
     want(role(features(m(bytes.fromhex('3e05 c9')), 0x8000), {'pixel_bytes': 50, 'calls': 5})[0] == 'unknown', 'codescan: no signature is not unknown')
     want(role(features(m(bytes.fromhex('c9')), 0x8000), {'attr_bytes': 9, 'calls': 9})[0] == 'attribute writer', 'codescan: attribute writer')
+    # a picture moved by a dot where it stands (ATV Simulator 0x6DC1) is no figure; one shifted in a buffer and put on the screen is
+    for hexs, want_role in (('cb16 1a 17 12 23 13 c9', 'scroller'), ('ed67 2c c9', 'scroller'), ('cb1e 7e ae 12 23 13 c9', 'figure plotter'),
+                            ('1a cb3f cb19 77 23 13 71 c9', 'figure plotter')):
+        got_role = role(features(m(bytes.fromhex(hexs.replace(' ', ''))), 0x8000), {'pixel_bytes': 42240, 'calls': 10560})
+        want(got_role[0] == want_role, 'codescan: moved in place, %s: %r' % (hexs, got_role))
     # an XOR slot plotter on a POP row table draws 576 bytes a call: a figure plotter, never a screen copier
     slot = bytes.fromhex('ed730080 310060 0610' + ('e1' + '1aae772c13' * 3) * 2 + '10dd ed7b0080 c9')
     r = role(features(m(slot), 0x8000), {'pixel_bytes': 5760, 'calls': 10})

@@ -1,0 +1,27 @@
+{
+ "id": "lesson.figures-composed-into-tiles-have-no-screen-writer",
+ "kind": "pitfall",
+ "claim": "A figure that no screen writer explains can be composed into tile graphics that the scenery then shows: trace the writes to the tile graphics and count their places in the map.",
+ "evidence": [
+  {
+   "game": "games/cyclone.md",
+   "text": "Its aircraft are written into dynamic tiles and never to the screen.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "dynamic tiles",
+  "missing figure",
+  "tile graphics",
+  "map",
+  "writers"
+ ],
+ "card": "detect.buffer-layout-producer",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

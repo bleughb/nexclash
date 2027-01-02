@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-small-hook-can-move-the-interrupt-windows",
+ "kind": "pitfall",
+ "claim": "A hook of little time can change the pace by some percent: it moves the game's spans with interrupts off against the interrupt. Add no time between the wait and the last such span; a delay to make up for it does not help.",
+ "evidence": [
+  {
+   "game": "games/pyjamarama.md",
+   "text": "Found by comparing frames and interrupts for each update.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "interrupts off",
+  "span",
+  "pace",
+  "small hook",
+  "interrupt line"
+ ],
+ "card": "detect.pacing-structure",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

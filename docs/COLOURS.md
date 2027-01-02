@@ -1,10 +1,10 @@
 # Colour sheets and recolour (PLAYBOOK stage 3-4; read when you build or read back a sheet)
 
-Sheets, read-back, `recolour` and painter (PLAYBOOK 3b). Send sheets with the first
-sprite build (stage 3); the user can repaint without a rebuild.
+Send sheets with the first
+sprite build (stage 3); the user can repaint without a rebuild. What went wrong with sheets before:
+`python tools/knowledge.py lessons colour` (a new lesson: one file there, not here).
 
-- PALETTE STANDARD (Jon 2026-11-07; .nxc COLOUR-STANDARD.md). Nothing breaks for painters: sheet rules
-  unchanged; new sheets pick colours from the master palette, the Next's standard 256 (RRRGGGBB;
+- PALETTE STANDARD (Jon 2026-11-07; .nxc COLOUR-STANDARD.md). New sheets pick colours from the master palette, the Next's standard 256 (RRRGGGBB;
   `nexclash/master_palette.py`, with the nearest master). Shades cost no
   speed or memory, colours per figure do (15 per 4-bit sheet, the norm; 8-bit or Layer 2 when needed). Default mode: the Spectrum's colours, all in the master. A shade outside it where it
   matters: say so in the patch notes. Older games keep theirs until their next update;
@@ -22,9 +22,7 @@ sprite build (stage 3); the user can repaint without a rebuild.
     - Many figures -> split: one sheet per level, one for the collectables, one for the player
       (`<game>_<PART>_PAINTING_SPRITES.png` / `_REFERENCE_ALL_SPRITES.png`, PART = PLAYER, ISLAND1..,
       LEVEL1.., COLLECTABLES).
-    - Join a figure's pieces by the GAME's own object (a hook in the routine that builds its draw
-      list tags every piece), not by boxes that touch: two figures side by
-      side, or a figure next to a thrown weapon, were merged.
+    - Join a figure's pieces by the GAME's own object, not by boxes that touch.
     - "Every level": the recordings must reach every level, boss and collectable; cut a whole-game
       playthrough into one RZX per level (`rzx.scan` / `rzx.cut`, replay with `rzx.trace`: LEARNINGS).
       Report coverage per level (graphics bytes drawn vs the level's data): a gap visible.
@@ -34,13 +32,8 @@ sprite build (stage 3); the user can repaint without a rebuild.
     the pixels the read-back uses are grey (or coloured); a part's gap, paper the engine cannot draw
     and a pixel already shown on an earlier figure keep the background colour (read back as no paint).
   - Read-back: the user paints, keeps the size, sends it back -> the colour map
-    `docs/profiles/<record>_colours.json`. <record> = the evidence record's name (dizzy1_colours.json),
-    NOT the reference folder's name: the engine's COLOURS constant loads exactly that path (any
-    other name is never read); no file = the defaults. The rule is per PIXEL, not per 8x8
-    cell: only bits of the graphics bytes a plot draws exist in the map, so paint outside them
-    is reported and ignored - graphics with no spare paper column
-    need wider staging, or keys of their own for the pixels outside the bytes (Cauldron: an outline
-    ring per image, key graphic:WxR:line,col). Patterns built at run time: the map goes into per-image override tables the upload applies
+    `docs/profiles/<record>_colours.json` (<record> = the evidence record's name; another name is never
+    read). Per PIXEL: paint outside the graphics bytes a plot draws is reported and ignored. Patterns built at run time: the map goes into per-image override tables the upload applies
     (docs/techniques/patch.runtime-colour-map.md). The painting layout keeps the map it was drawn with: a repaint changes only
     the pixels whose colour changed; painting a pixel back to its default removes its entry.
     Re-send both sheets after each read-back (recolour redraws them: below). Later levels the RZX does not reach: a second sheet
@@ -50,15 +43,12 @@ sprite build (stage 3); the user can repaint without a rebuild.
     reads the sheet's grey on an opaque pixel as transparent (Dean 2026-10-14). OUTLINES: give every bit of a plot's graphics bytes, paper bits as code 0, and write the sheets
     with `coloursheet.write(..., paint_clear=True)`; a paper bit with a colour nibble is then opaque
     in that colour (Dizzy 1: fill_mask).
-  - Maps: indexes 0-15 use eight hex nibbles; wider entries use eight integers, never
-    variable-width hex. Both load. Wide palettes only: unchanged equal-RGB pixels keep
-    their index. Default/transparent is not opaque black.
   - Code: shared nexclash/coloursheet.py does the sheet side (joining plots into figures, the
     fewest figures showing every part, PNG, layout, read-back, merge, redraw); its docstring defines
     the part format the engine supplies. Templates:
     midres.sheet_part / capture; OUTLINES dizzy1 (part_from_writes: paper bits as code 0; fill_mask)
     and cauldron (ring keys); CLI `python -m nexclash.<engine> sheet RZX`. A capture strips Fuse
-    autosave snapshots first (rzxplay desyncs on them; midres.capture).
+    autosave snapshots first (midres.capture).
   - Where: the PNG and its `_layout.json` hold game graphics: specnext/reference/<game>/ only.
 - FIGURE PARTS (owner 2026-12-26: "it's essentially just painting"; nexclash/figpaint.py). Beside "entries" the colours json may
   hold "figures": {"*": {"outline": 0}, "agent": {"outline": 9, "inside": 4, "body": 12}}: '*', a kind or kind:picture; entries
@@ -98,5 +88,4 @@ sprite build (stage 3); the user can repaint without a rebuild.
   `python -m nexclash.paint regions SHEET_layout.json -o D` (regions, guesses, D/parts.json: label one
   key frame per family), `paint SHEET_layout.json --parts D/parts.json -o D` (painted sheet for
   `recolour`, compare.png, look sheet: CUT 0), `export` / `import` (repaint anywhere; recolour puts it
-  back). Parts follow the drawn lines; no white outline; block or row colouring only if the author
-  asks. It follows the game's pixels, not hand drawing (Trueno); the author's labels and touch-ups win.
+  back). No white outline; the author's labels and touch-ups win.

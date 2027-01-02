@@ -20,12 +20,19 @@ frames where the two sides show other pictures altogether. Not seen: what the re
 its window; colours; a figure kept on the ULA as well whose sprite goes (the player still sees it). Two figures drawn with one solid shape
 that change only inside look unchanged when the build's sprite has the same dots: under SHARE of a figure is not said.
 
-STATE: a WARNING. It becomes a stop for new games (STRICT_FROM, a date) when the counted false alarms on good released games are near
-zero (the numbers: docs/CHECKS.md). Released games at risk are in docs/stand_open.json: said, never a failure."""
+STATE: a warning or a stop, as docs/fault_classes.json says (class A-WINDOW, with the day it is decided on again): a stop when the false
+alarms on good released games are gone (the numbers: docs/CHECKS.md). Until then a new build with a fault, or not judged, asks for a notes line:
+
+  - Windows seen: <frame or picture of each window looked at and what it shows, or why the game has none, 5 words or more>
+
+For a fault the line names a frame of it (`frames 5280-5310: ...`); a line answers the window gate (windowcheck) too. Released games at risk are in
+docs/stand_open.json: said, never a failure."""
 import argparse
 import collections
+import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import zlib
@@ -35,7 +42,7 @@ import numpy as np
 from . import hookdiff as hd
 from . import windowcheck as wc
 
-STRICT_FROM = ''                # 'YYYY-MM-DD': a new game checked from that day on fails on a fault; '' = a warning for all
+SEEN = '- Windows seen:'
 OPEN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'stand_open.json')
 
 ROWS = np.array([(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192)])
@@ -104,6 +111,13 @@ def look(scr):
     return np.packbits(g, axis=1).copy().view(np.uint64)[:, 0], s[6144:].copy()
 
 
+def shown(mem):
+    """The 6,912 bytes on show: a 128K game's second screen while its paging says so"""
+    if hasattr(mem, 'banks'):
+        return bytes(mem.banks[7 if mem.o7ffd & 8 else 5][:6912])
+    return bytes(mem.memory[1][:6912]) if hasattr(mem, 'memory') else bytes(mem[0x4000:0x5B00])
+
+
 def sample(path, windows=WINDOWS):
     """The recording's biggest changes of the picture, unlike each other -> [(first frame, frames, why)]"""
     from . import rzx as RZ
@@ -113,18 +127,17 @@ def sample(path, windows=WINDOWS):
         n[0] += 1
         if f % SPREAD:
             return
-        m = mem.memory[1] if hasattr(mem, 'memory') else mem
-        scr = bytes(m[:6912]) if hasattr(mem, 'memory') else bytes(m[0x4000:0x5B00])
+        scr = shown(mem)
         if past and scr != past[0]:
             a, b = look(past[0]), look(scr)
             k = int(((a[0] != b[0]) | (a[1] != b[1])).sum())
             if k >= 72:
-                if seen and f - seen[-1][2] <= 2 * BUILD:
+                if seen and f - seen[-1][2] <= 2 * BUILD and f - seen[-1][4] <= 2 * (BEFORE + AFTER):      # a picture that always moves: many changes, not one
                     if k > seen[-1][0]:
                         seen[-1][:2] = [k, f]
-                    seen[-1][2:] = [f, b]
+                    seen[-1][2:4] = [f, b]
                 else:
-                    seen.append([k, f, f, b])
+                    seen.append([k, f, f, b, f])
         past.append(scr)
     RZ.scan(path, on_frame)
     picks = []
@@ -141,7 +154,7 @@ def sample(path, windows=WINDOWS):
                 if abs(e[1] - f0) < BEFORE:
                     far[j] = 0
     out = []
-    for k, f, last, _ in sorted(picks, key=lambda e: e[1]):
+    for k, f in sorted((e[:2] for e in picks), key=lambda e: e[1]):
         a = max(1, f - BEFORE)
         out.append((a, min(f + AFTER, n[0]) - a, 'frame %d: %d cells change' % (f, k)))
     return out
@@ -402,7 +415,7 @@ def lines(res):
             f['kind'], f['frame'], f['last'], ' (the end of the window)' if f['end'] else '', f['px'], f['box'][0], f['box'][2], f['box'][1], f['box'][3], f['rzx']))
     why = ', '.join('%s %d' % x for x in sorted(res['why'].items()))
     return out + ['Sprites left on or off: %s: %d fault(s), %d brief, %d of %d frames judged in %d window(s)%s' % (
-        res['verdict'], len(res['faults']), res['brief'], res['judged'], res['frames'], len(res['windows']), ' (not judged: %s)' % why if why else '')
+        res['verdict'], len(res['faults']), res['brief'], res['judged'], res['frames'], len(res['windows']), ' (not judged: %s)' % (why or res.get('reason')) if why or res.get('reason') else '')
             + ('; %d more not seen again from an earlier start' % res['unsure'] if res.get('unsure') else '')]
 
 
@@ -415,22 +428,66 @@ def known_open(slug, path=OPEN):
         return None
 
 
-def step(res, slug, released, today, strict=None, path=OPEN):
-    """The precheck's row -> ('PASS' / 'WARN' / 'FAIL', text)"""
-    said = lines(res)[-1]
-    if res['verdict'] == 'NOT JUDGED':
-        return 'WARN', said + ': look at each window, wipe, death and level change yourself'
+def state(reg=None, by='nexclash/standcheck.py'):
+    """(is a fault of the check `by` a stop?, the day that is decided on again) as docs/fault_classes.json says, the one place for it"""
+    from . import findings
+    for cls in (findings.register() if reg is None else reg).values():
+        for c in findings.checks(cls):
+            if c['by'] == by:
+                return c['state'] == 'strict', c.get('strict_from')
+    return False, None
+
+
+def seen(notes):
+    """The notes' `- Windows seen:` lines -> (their text, '' when no line has 5 words; the frames named [(first, last)])"""
+    said = [x.strip()[len(SEEN):].strip() for x in notes.splitlines() if x.strip().startswith(SEEN)]
+    said = [x for x in said if len(x.split()) >= 5]
+    return ' / '.join(said), [(int(a or c), int(b or c)) for x in said for a, b, c in re.findall(r'\b(\d+) ?(?:-|to) ?(\d+)\b|\b(\d+)\b', x)]
+
+
+def asks(res, notes):
+    """What a new build's result still asks of the notes -> the line to write, or None. res None: no result."""
+    text, frames = seen(notes)
+    if res and res['verdict'] == 'FAULT':
+        left = [f for f in res['faults'] if not any(a <= f['last'] + HOLD and b >= f['frame'] - HOLD for a, b in frames)]
+        return left and ('look at the pictures in look/stand: cure the fault, or write `%s frames %s: <what stands there and why it is right>` (a frame of each: %s)' % (
+            SEEN, '%d-%d' % (left[0]['frame'], left[0]['last']), ', '.join(str(f['frame']) for f in left[:12]))) or None
+    return None if text or res and res['verdict'] == 'PASS' else (
+        'look at each window, wipe, death and level change yourself and write `%s <frame or picture of each and what it shows, or why the game has none>`' % SEEN)
+
+
+def same_build(path, nex):
+    """A kept result (--json) -> its dict when it is of this build, else None"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            res = json.load(f)
+        return res if res.get('build') == md5(nex) else None
+    except (OSError, ValueError):
+        return None
+
+
+def md5(path):
+    with open(path, 'rb') as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def step(res, slug, released, notes='', strict=None, path=OPEN):
+    """The precheck's row -> ('PASS' / 'WARN' / 'TO WRITE' / 'FAIL', text). strict: state()"""
+    said, ask = lines(res)[-1], asks(res, notes)
     if res['verdict'] == 'PASS':
         return 'PASS', said
-    f = res['faults'][0]
-    said += '; first: %s at frame %d, x %d-%d, y %d-%d (look/stand)' % (f['kind'], f['frame'], f['box'][0], f['box'][2], f['box'][1], f['box'][3])
-    known = known_open(slug, path)
-    if released:
-        return 'WARN', said + ('; known open since %s' % known['since'] if known else '; a released game: cure it in the next version')
-    strict = STRICT_FROM if strict is None else strict
-    if strict and today >= strict:
-        return 'FAIL', said
-    return 'WARN', said + '; look at the pictures: a fault to cure, or a false alarm to name in the notes'
+    if res['verdict'] == 'FAULT':
+        f = res['faults'][0]
+        said += '; first: %s at frame %d, x %d-%d, y %d-%d (look/stand)' % (f['kind'], f['frame'], f['box'][0], f['box'][2], f['box'][1], f['box'][3])
+        known = known_open(slug, path)
+        if released:
+            return 'WARN', said + ('; known open since %s' % known['since'] if known else '; a released game: cure it in the next version')
+    if not ask or released:
+        return 'WARN', said + ('; the notes say: %s' % seen(notes)[0][:200] if seen(notes)[0] else '; a released game: look at its windows in the next version')
+    stop, day = state() if strict is None else strict
+    if res['verdict'] == 'FAULT' and stop:
+        return 'FAIL', '%s; %s' % (said, ask)
+    return 'TO WRITE', '%s; %s%s' % (said, ask, ' (no stop before %s)' % day if res['verdict'] == 'FAULT' and day else '')
 
 
 # ------------------------------------------------------------------ the self-check
@@ -466,13 +523,25 @@ def selfcheck():
         res.update(json.loads(json.dumps(dict(windows=[(1, 70, 'made up', 'run')], frames=res['judged']))))       # as the runner reads it
     none = dict(got['clip'], judged=0, verdict='NOT JUDGED')
     lost = os.path.join(os.path.dirname(OPEN), 'no such list')
+    at, soft, hard = got['leave']['faults'][0]['frame'], (False, '2027-01-15'), (True, None)
+    line = SEEN + ' frames %d-%d: '
+    told, other = line % (at, at + 5) + 'the box is drawn over him in the original as well', line % (at + 500, at + 505) + 'the box is drawn over him in the original as well'
     for what, args, want in (
-            ('good', (got['clip'], 'x', False, '2027-01-01', '2026-01-01'), 'PASS'), ('new, a warning', (got['leave'], 'x', False, '2027-01-01', ''), 'WARN'),
-            ('new, strict', (got['leave'], 'x', False, '2027-01-01', '2027-01-01'), 'FAIL'), ('new, before the day', (got['leave'], 'x', False, '2026-12-31', '2027-01-01'), 'WARN'),
-            ('released, strict', (got['leave'], 'x', True, '2027-01-01', '2026-01-01'), 'WARN'), ('nothing judged', (none, 'x', False, '2027-01-01', '2026-01-01'), 'WARN')):
+            ('good', (got['clip'], 'x', False, '', hard), 'PASS'), ('new, a warning', (got['leave'], 'x', False, '', soft), 'TO WRITE'),
+            ('new, strict', (got['leave'], 'x', False, '', hard), 'FAIL'), ('new, its frame named', (got['leave'], 'x', False, told, hard), 'WARN'),
+            ('new, another frame named', (got['leave'], 'x', False, other, soft), 'TO WRITE'), ('new, no reason', (got['leave'], 'x', False, line % (at, at) + 'fine', soft), 'TO WRITE'),
+            ('released, strict', (got['leave'], 'x', True, '', hard), 'WARN'), ('nothing judged', (none, 'x', False, '', hard), 'TO WRITE'),
+            ('nothing judged, a line', (none, 'x', False, other, hard), 'WARN'), ('nothing judged, released', (none, 'x', True, '', hard), 'WARN')):
         row = step(*args, path=lost)
         if row[0] != want:
             bad.append('the row, %s: %s' % (what, row))
+    if state({'A': {'enforced_by': [{'by': 'nexclash/standcheck.py', 'state': 'strict'}]}}) != hard or state({}) != (False, None) or state()[1] is None and not state()[0]:
+        bad.append('docs/fault_classes.json does not say what this check is: %s' % (state(),))
+
+    class Shadow:                                            # a 128K game that shows its second screen
+        o7ffd, banks = 8, {5: bytes(16384), 7: b'\x01' * 16384}
+    if shown(Shadow) != b'\x01' * 6912 or shown(bytes(65536)) != bytes(6912):
+        bad.append('the sample does not read the screen on show')
     try:
         with open(OPEN, encoding='utf-8') as f:
             for g, e in json.load(f)['games'].items():
@@ -506,7 +575,7 @@ def main(argv=None):
         pictures(res, a.out)
     if a.json:
         with open(a.json, 'w', encoding='utf-8') as f:
-            json.dump(dict(res, faults=[{k: v for k, v in x.items() if k != 'pic'} for x in res['faults']]), f, indent=1)
+            json.dump(dict(res, build=md5(a.nex), faults=[{k: v for k, v in x.items() if k != 'pic'} for x in res['faults']]), f, indent=1)
     return {'PASS': 0, 'FAULT': 1}.get(res['verdict'], 2)
 
 

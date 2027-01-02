@@ -82,7 +82,8 @@ def generic(a, z80, name, out, say, sprites=False):
         return []
     say('SD        : %s  %s; tail at 0x%04X; boot %s' % (os.path.basename(sd), what, conv[1],
                                                          'OK' if not bad else 'MISMATCH %s' % bad[:3]))
-    decl = {'default': os.path.basename(sd), 'plain': name + '.nex'}
+    decl = {'default': os.path.basename(sd), 'plain': name + '.nex',        # adds: no sprite build, only this; `patch` tells the player so
+            'adds': ['saving and loading on the SD card'] if takes else []}
     if manual:
         skip = os.path.join(out, name + SKIP_SUFFIX + '.nex')
         try:
@@ -93,11 +94,13 @@ def generic(a, z80, name, out, say, sprites=False):
         if bad2:
             say('            %s: MISMATCH %s' % (manualskip.MENU, bad2[:3]))
         else:
+            decl['adds'].append('the option "%s"' % manualskip.MENU)
             decl['toggles'] = {manualskip.MENU: {'logic': True, 'what': manualskip.WHAT,
                                                  'default': os.path.basename(skip)}}
             say('            %s: %s (%s at %s), the NXC option, off by default' % (
                 manualskip.MENU, os.path.basename(skip), ', '.join(sorted({m[0] for m in manual})),
                 ', '.join('bank %d 0x%04X' % (m[1], m[2]) for m in manual)))
+    decl['adds'] = decl['adds'] or ['the SD card module']
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(decl, f, indent=1)
     if not getattr(a, 'fix_label', None):

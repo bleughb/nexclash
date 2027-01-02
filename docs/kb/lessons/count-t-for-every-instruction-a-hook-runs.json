@@ -1,0 +1,27 @@
+{
+ "id": "lesson.count-t-for-every-instruction-a-hook-runs",
+ "kind": "pitfall",
+ "claim": "A verifier that gives an instruction of the hooks 0 T hides beam races: its raster line runs early and never meets the crossing the machine meets. Time every instruction (z80n.install) before trusting a beam test.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "The first NEXTREG handlers cost 0 T, so the simulated line never crossed 255 to 256 between the two reads of the raster line; with 20 / 17 T it did in the first 2,000 frames, and \"frames over 20 ms\" rose from none to 2 (2026-10-21).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "T states",
+  "NEXTREG",
+  "verifier",
+  "beam race",
+  "raster line",
+  "z80n.install"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

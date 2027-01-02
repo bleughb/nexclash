@@ -1,0 +1,29 @@
+{
+ "id": "lesson.read-the-interrupt-latch-just-before-ei",
+ "kind": "pitfall",
+ "claim": "A hook that looks for a missed interrupt reads NR 0xC8 just before its EI and after it has put the speed back: the ULA's interrupt pulse is 32 T of the current clock, so an earlier reading misses it.",
+ "evidence": [
+  {
+   "game": "games/prince_of_the_yolkfolk.md",
+   "text": "The first colour hooks read it before restoring registers and speed: 688 AY writes a second where the original makes 700; 700 after the change.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "NR 0xC8",
+  "interrupt latch",
+  "EI",
+  "pulse",
+  "speed",
+  "AY writes"
+ ],
+ "card": "patch.isr-deferral",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.blend-mode-adds-and-clamps-exactly",
+ "kind": "fact",
+ "claim": "Layer priority %110 in NR 0x15 adds Layer 2 and the ULA channel by channel and stops at 7; a sprite over the pair stays as it is.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A ULA picture with a light on Layer 2: all 47,360 pixels equal the clamped sum and the sprite stays unlit (owner demo, 2026-12-29).",
+   "shown_on": "cspect"
+  },
+  {
+   "game": "notes",
+   "text": "nxsuite V14 on two boards (N-Go 3.03.00 and KS3 3.03.03): one pair of colours added and clamped at 7.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "blend",
+  "NR 0x15",
+  "add",
+  "clamp",
+  "Layer 2",
+  "ULA"
+ ],
+ "card": "patch.blend-light-layer",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

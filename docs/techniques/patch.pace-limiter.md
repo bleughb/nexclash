@@ -69,10 +69,8 @@ HLIB_V_PACE, 26 bytes (14: HLIB_PACE_V1).
 |---|---|---|---|---|
 | faster than the original | no wait / target too small | pace | the limiter | slowing the game's code |
 | slower by outside hooks | no debt | pace busy third | debt open / close | - |
-| long build measured short | no tick in a frame | debt / window lines | hlib_debt_tick / _pace_tick | - |
-| interrupt time in a window | no hold / resume | _t_hold | hold / resume in the ISR wrapper | DI round the wait |
-| waits long after a wrap | frame length learned from a poll | _t_wrap | +6 / HLIB_PACE_NL | learning it |
-| K window slow, routine calls a hook | nested time x K | _t_nest | hlib_nest_* | debt window |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `pace-window-needs-tick`, `lines-a-frame-are-given-not-learned-from-a-poll`, `interrupt-time-stays-out-of-a-pace-window`, `a-hook-inside-a-k-window-is-scaled-too`.
 
 ## Verification
 `hooklib.pace_check` on the simulator (NextModel times both clocks); the pace meter on the build. Negative

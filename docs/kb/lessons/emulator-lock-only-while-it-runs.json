@@ -5,7 +5,7 @@
  "limit": "One host: a holder on another host is never broken, only waited for.",
  "evidence": [
   {
-   "game": "docs/BULK.md",
+   "game": "docs/PACE.md",
    "text": "Bulk run 2026-12-21: helpers held a shared JNext lock around whole checks, including 15-20 minute verifies with no emulator; waits of 9 to 150 minutes per game, and stale locks.",
    "quote": "so a verify that never starts the emulator never waits",
    "shown_on": "jnext"

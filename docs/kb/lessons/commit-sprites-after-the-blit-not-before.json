@@ -1,0 +1,28 @@
+{
+ "id": "lesson.commit-sprites-after-the-blit-not-before",
+ "kind": "pitfall",
+ "claim": "Sprites switched before the game's blit are a frame ahead of the picture, seen as a blink: write the attributes right after the blit they go with.",
+ "evidence": [
+  {
+   "game": "games/nightshade.md",
+   "text": "The owner saw it as \"super blinky between frames\". The flicker check found the switch before the blit; the commit after it (hlib_commit) ended it.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "blink",
+  "blit",
+  "commit",
+  "attributes",
+  "a frame off",
+  "flicker"
+ ],
+ "card": "patch.display-atomic-switch",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

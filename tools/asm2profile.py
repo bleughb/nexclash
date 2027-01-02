@@ -292,6 +292,12 @@ def selfcheck():
         if got != [['x_paint.bin'], ['x_hooks.bin']]:       # x_inc.bin of c.inc is in nobody's list: the warning stays
             print('asm2profile selfcheck: FAIL files collected elsewhere %r' % got)
             return 1
+    flows = os.path.join(ROOT, '.github', 'workflows', 'checks.yml')
+    if os.path.exists(flows):               # a stale profile passed every CI check: the build ships the profile's bytes, not the .asm's
+        with open(flows, encoding='utf-8') as f:
+            if 'python tools/asm2profile.py --check --all' not in f.read():
+                print('asm2profile selfcheck: FAIL checks.yml does not check every hook profile (asm2profile.py --check --all)')
+                return 1
     try:
         exe = sjasm.find()
     except sjasm.Missing:

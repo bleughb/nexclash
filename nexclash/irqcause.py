@@ -1,4 +1,4 @@
-"""Why does a build miss frame interrupts: its hooks, or the game's own stretches with interrupts off? (nexclash.pace; docs/BULK.md "Lost interrupts")
+"""Why does a build miss frame interrupts: its hooks, or the game's own stretches with interrupts off? (nexclash.pace; docs/PACE.md "Lost interrupts")
 
 A game that switches interrupts off itself loses them by phase: one original, delayed by 57 microseconds at one place, went from 3 % lost to
 24 % with the same play. So more losses in the build than in one run of the original accuse nobody. The meter then plays both runs again

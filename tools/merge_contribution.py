@@ -16,7 +16,7 @@ appended registry lines, the generated views and shared lessons (docs/kb/lessons
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
 anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
-B2 with no `- Look:` line of the owner yet: docs/BULK.md), a new [card]/[tool]/[kb]/[doc] lesson whose target the zip
+B2 with no `- Look:` line of the owner yet: docs/MARKS.md), a new [card]/[tool]/[kb]/[doc] lesson whose target the zip
 leaves unchanged (docs/LEARNING.md 3), except a [tool] lesson whose tool the maintainer names with --land-tool-lesson PATH:
 the maintainer changes that tool on the branch before the commit (the branch's learncheck fails until then). Review the branch diff before running
 any python from it; a new engine is arbitrary code by design: first run it in a sandbox (docs/MAINTAIN.md says what counts).

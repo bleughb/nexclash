@@ -2,6 +2,7 @@
  "id": "lesson.cache-correctness",
  "kind": "method",
  "claim": "A pattern cache keyed by hash or checksum must still compare the full bytes on every hit.",
+ "limit": "The key holds all the patterns depend on (row phase, carry, colour); a key of the content cannot go stale when graphics are rewritten in place. Keep running the plotter once on a hit: the registers it leaves are what the game needs.",
  "evidence": [
   {
    "game": "games/knight_lore.md",

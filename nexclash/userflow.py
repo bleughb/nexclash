@@ -11,7 +11,12 @@ each patch site and refuses if they differ. A snapshot identical to one we verif
 as VERIFIED (the output .nex MD5s are compared too); any other snapshot of a supported game is
 PATCHED (sites checked, not differentially tested against a recording of YOUR snapshot - run
 `nexclash.py verify GAME.z80 --rzx YOUR.rzx` for that).
+
+Exit status of `patch`: 0 GAME.nxc is made (with --no-nxc: the .nex files); 1 refused, failed its checks, or not the build we
+verified; 2 no sprite build: the game is not supported yet; 3 not supported either, and GAME.nxc only adds saving to the SD card
+(or the manual-check skip) to the game as it is; 4 the sprite build is good but no .nxc could be made of it (the line `NXC` says why).
 """
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -50,6 +55,64 @@ def md5(p):
     return hashlib.md5(open(p, 'rb').read()).hexdigest()
 
 
+def shown(path):
+    """A path as a printed command holds it, to be pasted into bash, PowerShell or cmd: forward slashes, and quotes when it has a
+    space or another sign a shell reads (single ones when it has a $ or a backtick, which double ones do not stop)."""
+    p = str(path)
+    p = p.replace(os.sep, '/') if os.name == 'nt' else p
+    if re.fullmatch(r'[A-Za-z0-9_./:+=~-]+', p) and not p.startswith('~'):
+        return p
+    return "'%s'" % p if re.search(r'[$`]', p) and "'" not in p else '"%s"' % p
+
+
+def run_folder(z80):
+    """Where the runner's folder for this snapshot goes: beside it."""
+    z80 = os.path.abspath(z80)
+    top = os.path.dirname(z80)
+    if os.path.realpath(top).startswith(os.path.realpath(ROOT)):        # the runner takes no folder inside the toolkit
+        top = os.path.dirname(ROOT)
+    return os.path.join(top, os.path.splitext(os.path.basename(z80))[0] + '_run')
+
+
+def start_runner(z80):
+    """The command that starts the conversion of a game that is not supported yet."""
+    return 'python tools/runner.py -d %s init --snapshot %s' % (shown(run_folder(z80)), shown(os.path.abspath(z80)))
+
+
+def how_to_add(z80):
+    return ('To add the game, give the folder of this toolkit, %s, to an AI assistant that can run programs (it follows AGENTS.md\nthere). Its first step is\n'
+            '    %s' % (shown(ROOT), start_runner(z80)))
+
+
+def not_a_snapshot(path):
+    """-> one line when nothing can be built from the file: it is not there, or no reader takes it for a snapshot; else None."""
+    from skoolkit.snapshot import Snapshot
+    if not os.path.isfile(path):
+        return 'there is no file %s' % shown(path)
+    try:
+        Snapshot.get(path)
+    except Exception:                           # noqa: BLE001 - whatever the reader trips over, the answer is the same
+        return '%s is not a Spectrum snapshot, or it is damaged. Save one from an emulator when the title screen shows, as .z80, and give that file' % shown(path)
+    return None
+
+
+class OneNextStep:
+    """stdout while the build runs. For a game no engine knows the answer comes first, and the builder's own line (a change there makes every
+    game due) names no other first step than the last lines do."""
+    ANSWER = ('\n            This game is not supported yet: no figure will become a sprite. What follows makes a plain .nex and takes a first look; '
+              'the\n            next step stands in the last lines.')
+
+    def __init__(self, to):
+        self.to = to
+
+    def write(self, text):
+        text = re.sub(r'^(Engine +: unknown)$', lambda m: m.group(1) + self.ANSWER, text)
+        return self.to.write(re.sub(r'(not built - unknown engine)\. Add it with .*', r'\1', text))
+
+    def __getattr__(self, name):
+        return getattr(self.to, name)
+
+
 def verified():
     return json.load(open(VERIFIED)) if os.path.exists(VERIFIED) else {}
 
@@ -65,16 +128,103 @@ def artifact_state(path):
         return None
 
 
-def output_paths(out, name, since=None):
-    """(plain, sprite build) of a build in `out`: NAME.nex and NAME_sprites.nex, or the names its engine declared in
-    NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"; Atic Atac v1.4). since: a declaration written before it is
-    an earlier build's, not this one's (nxcout.manifest's rule), and is ignored."""
-    plain, spr = name + '.nex', name + '_sprites.nex'
+def declared(out, name, since=None):
+    """NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"), {} without one. since: a declaration written before it is an earlier
+    build's, not this one's (nxcout.manifest's rule), and is ignored."""
     decl = os.path.join(out, name + '_outputs.json')
     if os.path.exists(decl) and (since is None or os.path.getmtime(decl) >= since):
-        d = json.load(open(decl))
-        plain, spr = d.get('plain') or plain, d.get('default') or spr
-    return os.path.join(out, plain), os.path.join(out, spr)
+        return json.load(open(decl))
+    return {}
+
+
+def output_paths(out, name, since=None):
+    """(plain, sprite build) of a build in `out`: NAME.nex and NAME_sprites.nex, or the names its engine declared (declared();
+    Atic Atac v1.4)."""
+    d = declared(out, name, since)
+    return os.path.join(out, d.get('plain') or name + '.nex'), os.path.join(out, d.get('default') or name + '_sprites.nex')
+
+
+SIDE_WHAT = {'.scr': 'the loading screen', '.tap': 'the tape: its loading screen or later parts', '.tzx': 'the tape: its loading screen or later parts',
+             '.z80': 'another state of the game'}
+NO_SIDE = ('.rzx', '.rom', '.pok', '.zip', '.txt', '.pictures')        # recordings, cheats, what only a check reads: no build holds them
+
+
+def record_of(known):
+    """The evidence record (docs/records/) behind an entry of verified.json, {} when it cannot be read."""
+    from nexclash import recstore
+    name = known.get('record') or next((v['record'] for v in known.get('variants') or [] if v.get('record')), None)
+    try:
+        return recstore.load(name)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def changed_since(known):
+    """The game's own files (engine, hooks, data) that are not as they were when its verified build was made, by the record's stamp."""
+    rec = record_of(known)
+    stamp = (rec.get('checked') or {}).get('deps') or {}
+
+    def same(p):
+        with open(os.path.join(ROOT, *p.split('/')), 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()[:16] == stamp[p]
+    own = ['nexclash/%s.py' % m for m in rec.get('modules') or []] + list(rec.get('data') or [])
+    return [p for p in own if p in stamp and not (os.path.exists(os.path.join(ROOT, *p.split('/'))) and same(p))]
+
+
+def side_files(known, z80, a=None):
+    """The files besides the snapshot that the verified build of this game was made with and that are not beside z80, where the engines look,
+    nor given in the command a (--rzx, --tape): [(name, what it gives)]. Some games cannot be built without theirs; most builds are right
+    but not the verified one (no loading screen, no painted option)."""
+    rec = record_of(known)
+    ins = rec.get('inputs') or {}
+    here = os.path.dirname(os.path.abspath(z80))
+
+    def there(n):
+        return os.path.exists(os.path.join(here, n))
+    rows = {x['name']: x['name'] for x in ins.get('recordings', []) + ins.get('files', []) if not x['name'].lower().endswith(NO_SIDE)}
+    rows.update({x['name']: os.path.join('assets', x['name']) for x in ins.get('assets', []) if not x['name'].lower().endswith(NO_SIDE)})
+    out = [(n, SIDE_WHAT.get(os.path.splitext(n)[1].lower(), 'pictures, colours or sound drawn for this game')) for n, at in rows.items() if not there(at)]
+    if not getattr(a, 'rzx', None):
+        out += [(n, 'the recording whose start is built: --rzx FILE') for n in (rec.get('rebuild') or {}).get('rzx') or []]
+    sets = [[f['name'] for f in t.get('files', [])] for t in ins.get('tapes', [])]      # any one of them will do
+    if sets and not getattr(a, 'tape', None) and not any(all(map(there, s)) for s in sets):
+        out += [(n, 'the tape or disk of the game: beside the snapshot, or --tape FILE') for n in sets[0] if n not in rows]
+    return out
+
+
+def unread_tape(known, a, rep):
+    """The tape of the verified build when it is beside the snapshot and the engine says it was not given: it reads a tape only from --tape. A build
+    without it is a right one with less in it, not one that differs for no reason. -> [(name, what to do)]"""
+    sets = (record_of(known).get('inputs') or {}).get('tapes') or []
+    if not sets or getattr(a, 'tape', None) or not re.search(r'^Tape +: NOT GIVEN', rep, re.M):
+        return []
+    return [(f['name'], 'the tape of the game: give it in the command, --tape FILE') for f in sets[0].get('files', [])]
+
+
+def not_built(known, absent, why, rep):
+    """The last lines for a snapshot we know that gave no build: what stopped it, and the files of the verified build that are not here (those
+    the message or the report names, when it names any: a recording too, which most builds do not ask for)."""
+    print('Recognised snapshot: %s (games/%s), but it was not built%s.' % (known['game'], known.get('doc', '?'), ': ' + why if why else
+                                                                         ': the lines above say why'))
+    said = '%s %s' % (why, rep)
+    named = [x for x in absent if x[0] in said]
+    named += [(x['name'], 'a recording of ours') for x in (record_of(known).get('inputs') or {}).get('recordings', [])
+              if x['name'].endswith('.rzx') and re.search(r'(?<![\w-])' + re.escape(x['name']), said) and x['name'] not in [n for n, _ in named]]
+    named = named or absent
+    if named:
+        print('NXC       : not made - our build of this game was made with files that are not beside your snapshot:')
+        list_files(named)
+        print('Put what you have there and run `patch` again. What they are: games/%s.' % known.get('doc', '?'))
+    else:
+        print('NXC       : not made')
+    return 1
+
+
+def list_files(absent, most=6):
+    for n, what in absent[:most]:
+        print('    %s (%s)' % (n, what))
+    if len(absent) > most:
+        print('    ... %d more' % (len(absent) - most))
 
 
 def match_release(known, got):
@@ -97,6 +247,18 @@ def speed_line(release):
     return 'Speed not measured.' if words == speedtag.NONE else 'Speed: %s.' % words
 
 
+def sprite_builds(out, name, started):
+    """This run's build the patch starts from, and the one a record calls `sprites`: an engine may make another its default (the original's colours)."""
+    return [f for f in dict.fromkeys((output_paths(out, name, started)[1], os.path.join(out, name + '_sprites.nex')))
+            if os.path.exists(f) and os.path.getmtime(f) >= started]
+
+
+def is_released(known, builds):
+    """True when one of these sprite builds is byte for byte a verified one of its snapshot."""
+    got = [md5(f) for f in builds]
+    return bool(known) and any((v.get('nex') or {}).get('sprites') in got for v in known.get('variants') or [known])
+
+
 def cmd_patch(a, cmd_auto):
     """Build for the user's own snapshot; then say how much of it is proven."""
     z80 = a.z80
@@ -107,61 +269,126 @@ def cmd_patch(a, cmd_auto):
     started = time.time() - 1                   # mtime granularity: a file this run writes is newer
     before = {f: artifact_state(os.path.join(out, f)) for f in (os.listdir(out) if os.path.isdir(out) else ())
               if f.endswith('.nex')}            # every output's state: the one this run selects is compared with its own
+    absent = side_files(known, z80, a) if known else []
+
+    def report():
+        p = os.path.join(out, name + '_report.txt')
+        return open(p).read() if os.path.exists(p) and os.path.getmtime(p) >= started else ''
+    from skoolkit import SkoolKitError          # its "file not found"
     try:
-        if cmd_auto(a) is False:
-            print('Sprite build FAILED its checks; previous output files are not a new build.')
+        with contextlib.redirect_stdout(OneNextStep(sys.stdout)):
+            failed = cmd_auto(a) is False
+        a.released = is_released(known, sprite_builds(out, name, started))
+        if failed and known and not a.released:
+            print()
+            return not_built(known, absent, '', report())
+        if failed and not known:
+            print('Nothing was built: the line `Refused` above says what this game needs.' if '\nRefused ' in report() else
+                  'Sprite build FAILED its checks; previous output files are not a new build.')
             return 1
-    except ValueError as e:                     # an engine's site check refused this snapshot
+    except (ValueError, OSError, SkoolKitError) as e:          # an engine's site check refused this snapshot, or a file it needs is not there
+        why = 'the file %s is not there' % shown(e.filename) if isinstance(e, FileNotFoundError) and e.filename else str(e)
         print()
-        print('Not patched: %s' % e)
-        print('This version of the game differs where the patch goes. Start a session to add it:')
-        print('    python nexclash.py new %s' % z80)
+        if known:
+            return not_built(known, absent, why, report())
+        print('Not patched: %s' % why)
+        if '--tape' in why:
+            print('It is built from the game\'s tape: run `patch` again with the tape it names, --tape FILE.')
+        elif isinstance(e, ValueError):
+            print('This version of the game differs where the patch goes. ' + how_to_add(z80))
         return 1
-    rep = open(os.path.join(out, name + '_report.txt')).read() if os.path.exists(
-        os.path.join(out, name + '_report.txt')) else ''
+    rep = report()
     print()
+    from nexclash import nxcout                 # GAME.nxc (nexclash/nxcout.py); the .nex files only with --nex
     plain, spr = output_paths(out, name, started)   # an engine declares its own names (NAME_outputs.json), this run
+    if not os.path.exists(spr) and nxcout.plain_is_default(rep):
+        spr = plain
+    adds = declared(out, name, started).get('adds')     # nexclash/sdauto.py: the game as it is, no figure a sprite
     current, previous = artifact_state(spr), before.get(os.path.basename(spr))
     if current is not None and current == previous:
         print('No sprite build from this run: %s is an earlier output, kept unchanged. Do not use it as this run\'s result.' % spr)
         return 2
-    if current is None:
-        print('No sprite build: this game is not supported yet (plain .nex only: %s).' % (
-            'built' if os.path.exists(plain) else 'not built'))
-        print('Add it with an AI assistant session: `python nexclash.py new %s` writes its SESSION.md (the prompt to start with).' % z80)
-        return 2
-    if 'FAILED' in rep or 'MISMATCH' in rep:
-        print('Sprite build FAILED its checks - do not use it. Start a session: python nexclash.py new %s' % z80)
+    if current is None and known:
+        made = [f for f in sorted(os.listdir(out)) if f.endswith('.nex') and os.path.getmtime(os.path.join(out, f)) >= started] if os.path.isdir(out) else []
+        if made and 'FAILED' not in rep and 'MISMATCH' not in rep:     # builds under names of the engine's own, and no list of them (NAME_outputs.json)
+            print('Recognised snapshot: %s (games/%s). Built in %s: %s.' % (known['game'], known.get('doc', '?'), shown(out), ', '.join(made)))
+            print('NXC       : not made - `patch` cannot tell which of these is the patch and which its options: the engine does not say. Copy the .nex '
+                  'to the card;\na published .nxc of this game would be at %s' % nxcout.SHARE)
+            return 4
+        return not_built(known, absent, '', rep)
+    if current is None or adds:
+        nxc = nxcout.package(a) if current is not None else None
+        print('\n%s is NOT converted: this game is not supported yet. No figure became a sprite, the colour clash is as it was%s.' % (
+            name, '' if adds else ' (plain .nex only: %s)' % ('built' if os.path.exists(plain) else 'not built')))
+        if nxc:
+            print('%s only adds %s to the game as it is.' % (shown(nxc), ' and '.join(adds)))
+        print(how_to_add(z80))
+        return 3 if current is not None and (nxc or getattr(a, 'no_nxc', False)) else 2
+    if a.released and (failed or 'FAILED' in rep):
+        print('The sprite build is the one we verified, byte for byte. What FAILED above is this run\'s own extra check, on %s:\n'
+              'report it. The patch names it beside the proof of the verified build.' % (
+                  'your recording' if getattr(a, 'rzx', None) else 'a recording the toolkit made by itself'))
+    elif known and ('FAILED' in rep or 'MISMATCH' in rep):
+        return not_built(known, absent, '', rep)
+    elif 'FAILED' in rep or 'MISMATCH' in rep:
+        print('Sprite build FAILED its checks - do not use it (the lines above say which). ' + how_to_add(z80))
         return 1
     if known and getattr(a, 'allow_60hz', False):
         print('Recognised snapshot: %s (games/%s); --allow-60hz output has not been compared to the reference.' % (known['game'], known.get('doc', '?')))
         print(speed_line({}))
     elif known:
         got = {'plain': md5(plain) if os.path.exists(plain) else None, 'sprites': md5(spr)}
-        hit = match_release(known, got)
-        same = hit is not None
-        if same:
+        absent = absent or unread_tape(known, a, rep)
+        hit = next(filter(None, (match_release(known, dict(got, sprites=md5(f))) for f in [spr] + sprite_builds(out, name, started))), None)
+        say = 'Recognised snapshot: %s (games/%s). ' % (known['game'], known.get('doc', '?'))
+        if hit:
             known = hit
-        print('Recognised snapshot: %s (games/%s). Output %s the reference build%s.' % (
-            known['game'], known.get('doc', '?'), 'is identical to' if same else 'DIFFERS from',
-            (' (%s)' % ' '.join(hit['args'] + ['%s=%s' % kv for kv in sorted(hit.get('env', {}).items())])
-             if hit.get('args') or hit.get('env') else '') if same else ' (report this: %s)' % got))
-        if same:
+            print(say + 'Output is identical to the reference build%s.' % (
+                (' (%s)' % ' '.join(hit['args'] + ['%s=%s' % kv for kv in sorted(hit.get('env', {}).items())])
+                 if hit.get('args') or hit.get('env') else '')))
             print(speed_line(hit))
+        elif absent:
+            print(say + ('The sprite build is the one\nwe verified. Our patch has more in it, ' if a.released else
+                         'The build is good: every patch site held the original bytes. It is not the one\nwe verified, which has more in it, ') +
+                  'from files that were not there for this build:')
+            list_files(absent)
+            print('Have them? Put them beside your snapshot, or in the command where the line says so, and run `patch` again. Without them the\n'
+                  'patch has no such screen, part or option.')
+            print(speed_line({}))
+        elif a.released:
+            print(say + 'The sprite build is the one we verified; the plain .nex beside it, which the patch does not\nhold, is not.')
+            print(speed_line(known))
+        else:
+            newer = changed_since(known)
+            compared = any(v.get('nex') for v in known.get('variants') or [known])
+            if compared and not newer:
+                print(say + 'Output DIFFERS from the reference build (report this: %s).' % got)
+                print('NXC       : not made - this build is not the one we verified for your snapshot, and nothing tells why (the .nex files are kept)')
+                return 1
+            print(say + 'The build is good: every patch site held the original bytes. Nobody has verified this\nbuild: %s.' % (
+                'the game\'s conversion was changed after we verified one (%s%s)' % (', '.join(newer[:2]), ' and %d more' % (len(newer) - 2) if len(newer) > 2 else '')
+                if compared else 'our record of the game holds none to compare it with'))
+            print(speed_line({}))
     else:
         print('PATCHED: your snapshot is not byte-identical to the one we verified, but every patch site')
         print('held the original bytes, so the same patch applied. To prove it for YOUR snapshot, record')
         print('an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and run:')
-        print('    python nexclash.py verify %s --rzx YOUR.rzx' % z80)
+        print('    python nexclash.py verify %s --rzx YOUR.rzx' % shown(z80))
         print(speed_line({}))
-    if known and not getattr(a, 'allow_60hz', False) and not same:
-        return 1
-    from nexclash import nxcout                 # GAME.nxc (nexclash/nxcout.py); the .nex files only with --nex
     nxc = nxcout.package(a)
-    print('Share %s; to play it, the loader and card setup: %s. Hardware checklist: games/ (your game\'s file).' % (
-        os.path.basename(nxc), nxcout.SHARE) if nxc else 'Copy %s to the Next\'s SD card. Hardware checklist: games/ '
-        '(your game\'s file).' % os.path.basename(spr))
-    return 0
+    if nxc:
+        print('\nDONE: %s' % shown(os.path.abspath(nxc)))
+        print('Share %s; to play it, the loader and card setup: %s. Hardware checklist: games/ (your game\'s file).' % (
+            os.path.basename(nxc), nxcout.SHARE))
+        return 0
+    if not getattr(a, 'no_nxc', False):
+        print('No .nxc was made: the line `NXC` above says why.')
+        if absent:
+            print('Files of our own build that are not beside your snapshot:')
+            list_files(absent)
+    print('\nDONE: %s%s' % (shown(os.path.abspath(spr)), '' if getattr(a, 'no_nxc', False) else ' (no .nxc)'))
+    print('Copy %s to the Next\'s SD card. Hardware checklist: games/ (your game\'s file).' % os.path.basename(spr))
+    return 0 if getattr(a, 'no_nxc', False) else 4
 
 
 # -------------------------------------------------------------------------------------------- new
@@ -172,27 +399,25 @@ Made by `nexclash.py new` on {date}. Your snapshot: {z80} (md5 {md5}).
 nexclash could not patch it: {why}
 
 ## What you need
-- This folder, and the nexclash package it came from (or `git clone` of the public repo).
+- This folder, and the nexclash package it came from (or a `git clone` of its repository).
 - A recording: open {z80} in Fuse, Options -> RZX: autosave OFF, "Record from snapshot", then play
   3-5 minutes covering what docs/RECORDING_CHECKLIST.md lists. Save it as {game}.rzx in this folder.
 - An AI assistant session that can run code and read files (any assistant; the instructions are AGENTS.md).
 
 ## The path (the same lines as AGENTS.md)
-Do not walk docs/PLAYBOOK.md by hand. Keep FOLDER outside the checkout, then, attaching {z80} and {game}.rzx:
-`python tools/runner.py -d FOLDER init {game} --snapshot {z80} --rzx {game}.rzx`
-`python tools/runner.py -d FOLDER next` prints the stage's page and exit test; `... check` runs that exit test.
+Do not walk docs/PLAYBOOK.md by hand. In the folder of the nexclash package, with the recording where it is named here (none yet? leave --rzx out):
+`{start} --rzx {rzx}`
+`python tools/runner.py -d {run} next` prints the stage's page and exit test; `... check` runs that exit test.
 Stages: A0 survey, A1 design (the user answers the design question: "defaults" or the numbers to change), B1 hooks,
 B2 verifier, B3 prove and hand in. Details: docs/stages/README.md.
 Start the assistant with: "Add the game {game} to nexclash (GPL, Spectrum Next colour-clash remover): the package is
 attached / at <path or repo URL>; follow its AGENTS.md. Snapshot and RZX attached. Ask me before anything that changes
-what I see." A new chat per stage; each stage's RESUME.md is in FOLDER.
+what I see." A new chat per stage; each stage's RESUME.md is in that runner folder.
 
 ## When the session is done
-1. `python nexclash.py patch "{z80path}"` builds {game}.nxc and {game}.nxcr (add `--nex` for the .nex files to test on
-   the Next with the session's checklist; the .nxc loader: github.com/jattree/nxc).
-2. `python nexclash.py contribute "{game}" --report "{report}"`
-   makes nexclash_contribution_{game}.zip: code, profile, notes, results and the NXC/NXCR pair - no game data.
-3. Upload that zip (sending is your own action, not the assistant's): {upload}
+1. Stage B3 has made the .nxc (the loader: github.com/jattree/nxc) and the zips to hand in; their places are on the screen.
+   `python nexclash.py patch {z80path} --nex` makes the .nex files to test on the Next with the session's checklist.
+2. Upload zip 1: code, profile, notes, results and the .nxc, no game data (sending is your own action, not the assistant's): {upload}
 '''
 
 
@@ -217,8 +442,8 @@ def cmd_new(a, cmd_auto):
     c = json.load(open(CONTRIB)) if os.path.exists(CONTRIB) else {}
     upload = c.get('upload_url') or 'see CONTRIBUTING.md in the package'
     open(os.path.join(folder, 'SESSION.md'), 'w').write(SESSION.format(
-        game=game, z80=os.path.basename(z80), z80path=os.path.abspath(z80),
-        report=os.path.join(a.out, game + '_report.txt'),
+        game=game, z80=os.path.basename(z80), z80path=shown(os.path.abspath(z80)), start=start_runner(z80),
+        run=shown(run_folder(z80)), rzx=shown(os.path.join(os.path.abspath(folder), game + '.rzx')),
         md5=md5(z80), why=why, upload=upload,
         date=time.strftime('%Y-%m-%d')))
     rc = os.path.join(ROOT, 'docs', 'RECORDING_CHECKLIST.md')

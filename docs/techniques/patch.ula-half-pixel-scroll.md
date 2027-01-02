@@ -50,11 +50,10 @@ Copper list, ULA scroll and clip, a tick at the frame interrupt, one byte a spri
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| tearing | copy and offset split by the beam | halves of the window measured apart | copy at 28 MHz, wait while the beam is in the window | - |
-| one frame late now and then | the interrupt fell into a hook | offsets at every interrupt | tick from the page's own handler too | after the hook |
 | walkers shake | glided with the scenery | place per frame | glide by their own step | - |
 | text moves | WAIT in the left border | lines above and below | WAIT at H 40 (right border) of the line before | - |
-| figures gone after a cut | the next copy shows the same buffer, nothing redrawn | frames after a room change | keep the sprites for that copy | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `ula-scroll-glides-coarse-steps`, `copy-without-redraw-hides-the-sprites`, `an-offset-at-every-interrupt-needs-a-tick-in-the-hooks-too`.
 
 ## Verification
 Check the Copper bytes and sprite places at every copy and interrupt against the original's own places. Planted faults: wrong side, half pixel left out, no tick, shift not counted, figures glided with the scenery. In pictures: steps 1, 0.5, 1, 0.5, 1 and both window halves equal.

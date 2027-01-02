@@ -1,0 +1,24 @@
+{
+ "id": "lesson.views-shifted-sideways-are-wrong-at-the-edges",
+ "kind": "fact",
+ "claim": "A turn of the camera shown by shifting the last picture sideways is about ten times as fast as drawing it, but wrong by some pixels at the edges: that is the owner's choice, not a free gain.",
+ "evidence": [
+  {
+   "game": "games/castle_master.md",
+   "text": "3.7 ms against 40 ms for a view; up to 12 pixels wrong at the edges.",
+   "shown_on": "cspect"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "turn view",
+  "shifted picture",
+  "edges",
+  "speed",
+  "owner"
+ ],
+ "card": "optimise.layer2-renderer-speed",
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

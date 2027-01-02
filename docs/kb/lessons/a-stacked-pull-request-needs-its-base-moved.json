@@ -1,0 +1,23 @@
+{
+ "id": "lesson.a-stacked-pull-request-needs-its-base-moved",
+ "kind": "pitfall",
+ "claim": "When the pull request below a stacked one is merged first, set the stacked one's base to main (`gh api -X PATCH repos/O/R/pulls/N -f base=main`): merged into the old branch it never reaches main.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A shared check merged into such a branch had to come in again with a later pull request.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "stacked pull request",
+  "base branch",
+  "merge",
+  "main",
+  "lost change"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

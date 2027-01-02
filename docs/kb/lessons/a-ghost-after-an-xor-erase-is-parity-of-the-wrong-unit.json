@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-ghost-after-an-xor-erase-is-parity-of-the-wrong-unit",
+ "kind": "pitfall",
+ "claim": "A ghost sprite left after an XOR erase means that the on / off state was kept for each image or plot call instead of for the unit the game tracks; find that unit first (detect.tracked-unit).",
+ "evidence": [
+  {
+   "game": "games/atic_atac.md",
+   "text": "Its appear effect draws 18 slices and then the figure: parity by image, x and y left the sprite on the screen where the original was blank.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "ghost",
+  "XOR erase",
+  "parity",
+  "tracked unit",
+  "slices"
+ ],
+ "card": "patch.display-atomic-switch",
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

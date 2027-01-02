@@ -138,8 +138,8 @@ def im2_problem(regs, placed, original, reports=()):
 # 1 and 3 since 2026-12-21: solid inside the figure's mask (see-through only where the original shows it, a per-game
 # `- See-through: yes: <evidence>`), later-drawn figures in front; the bulk look measures both (bulkmode items c, d)
 DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
-            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player dark white, items '
-               'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/BULK.md, 2026-12-22)',
+            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player in his own or a judged colour, items '
+               'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/LOOK.md, 2026-12-22)',
             5: 'a figure shows exactly as long as the original shows it (menus, pause, message windows)'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
@@ -264,7 +264,7 @@ def default5_evidence(names, source=''):
 
 
 def figure_lines_problem(notes, toggles=None, kept=False):
-    """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
+    """The figure lines of the Patch plan (docs/LOOK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
     `- Figure mask:`. At A1 (toggles None) the first three and `- Clean scenery:` must be there and give an answer. Later (toggles: the build's option
     names; or kept=True, before there is a build) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
     has must be an NXC option. A route with no sprites has none of them. -> every problem in one text, or None."""
@@ -292,7 +292,7 @@ def figure_lines_problem(notes, toggles=None, kept=False):
     why = playercolour.option_problem(notes, toggles) if toggles is not None else playercolour.reason_problem(notes)
     if why:
         out.append(why)
-    for mod, form in ((playercolour, '`game ink N, bright B: <evidence>`, `game by level: <evidence>`, `dark white: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
+    for mod, form in ((playercolour, '`game ink N, bright B: <evidence>`, `game by level: <evidence>`, `judged white|dark white|black|muted <colour>: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
                        'words>"` or `none: <why no player figure>`'),
                       (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
         got, why = mod.setting(notes)

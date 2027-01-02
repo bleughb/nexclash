@@ -22,8 +22,9 @@ def _np():
 class Memory:
     """The game's banks in stretches that lie one behind the other. view: {slot base: bank}, the banks the game sees at the start"""
 
-    def __init__(self, banks, view, hide=()):
-        """hide: [(bank, first, last + 1)]: bytes that are not the game's when the pictures are made"""
+    def __init__(self, banks, view, hide=(), left=()):
+        """hide: [(bank, first, last + 1)]: bytes that are not the game's when the pictures are made. left: [(what startpics.Recipe.run() gave
+        back, address, bytes)] for each routine that is run, in their order: a list of stretches each"""
         np = _np()
         parts, self.spans, at = [np.zeros(GAP, np.uint8)], [], GAP
         banks = {b: bytearray(d) for b, d in banks.items()}
@@ -46,6 +47,13 @@ class Memory:
             self.spans.append((at, at + len(data), base, bs[0]))
             parts += [data, np.zeros(GAP, np.uint8)]
             at += len(data) + GAP
+        self.behind = []                        # (first index, which routine left it: from 1)
+        for n, those in enumerate(left):
+            for view, base, data in those:
+                self.behind.append((at, n + 1))
+                self.spans.append((at, at + len(data), (view, base), None))
+                parts += [np.frombuffer(bytes(data), np.uint8), np.zeros(GAP, np.uint8)]
+                at += len(data) + GAP
         self.m = np.concatenate(parts)
         self._index = {}
 
@@ -53,8 +61,12 @@ class Memory:
         """An index -> a place as Recipe.read() takes it; None: no memory"""
         for lo, hi, base, bank in self.spans:
             if lo <= i < hi:
-                return base + i - lo if base is not None else (bank, i - lo)
+                return (bank, i - lo) if base is None else (base[0], base[1] + i - lo) if isinstance(base, tuple) else base + i - lo
         return None
+
+    def routine(self, i):
+        """Which routine left the byte at this index, from 1; 0: it lies in the game's own memory"""
+        return next((n for at, n in reversed(self.behind) if i >= at), 0)
 
     def inside(self, lo, hi):
         return any(a <= lo and hi <= b for a, b, _base, _bank in self.spans)

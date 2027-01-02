@@ -1,0 +1,28 @@
+{
+ "id": "lesson.time-added-before-the-wait-is-not-won-by-speed",
+ "kind": "pitfall",
+ "claim": "Faster hooks do not make a game faster when their work lies before its frame wait or limiter: take a census of the slack, then move the work behind the wait or put it in place of work the game no longer does.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Found with the census of the slack at its wait; more optimising had not helped.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "slack",
+  "frame wait",
+  "limiter",
+  "added work",
+  "census"
+ ],
+ "card": "detect.pacing-structure",
+ "stage": [
+  "A1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

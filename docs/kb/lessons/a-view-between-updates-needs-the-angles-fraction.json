@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-view-between-updates-needs-the-angles-fraction",
+ "kind": "pitfall",
+ "claim": "Views between two updates turn in visible steps when the renderer takes the angle's whole byte only: blend its matrix by the fraction for the view and restore it afterwards.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "Route 2; seen as a view turning in byte steps.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "sub-step",
+  "view",
+  "fraction",
+  "rotation",
+  "matrix"
+ ],
+ "card": "patch.substep-updates",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

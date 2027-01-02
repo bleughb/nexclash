@@ -60,8 +60,9 @@ None.
 |---|---|---|---|---|
 | Ghost figure kept on screen while the original's was blank (Atic Atac: 18 slices + figure) | parity kept per draw call, not per tracked unit | this card | image groups with a 24-bit row mask | per-image parity (DE, x, y) |
 | Hook cost too high | hooked per row | `cost --at` | hook per figure | - |
-| Boss or vehicle shown in pieces | composite object not joined | trace object records | join by graphics area or owner | - |
 | Only an object's last figure shown (Jetpac) | one sprite set per object | calls per object per frame | sprites per figure; whole-routine check | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-figure-of-several-objects-is-joined-by-graphics-or-owner`, `a-draw-lists-flags-are-known-for-one-game-only`.
 
 ## Verification
 For the design it feeds: the Display check compares by tracked unit; unit cases cover each partial
@@ -72,7 +73,3 @@ path (every slice index, both directions); a negative control with per-call pari
 - LEARNINGS 2.1a (figure = the game's object; bosses as several objects).
 - `grep -n 'def kept_rows\|def build_image\|def rows_of' nexclash/atic_atac.py`; asm labels
   `group`, `tog`, `mbit`: asm/atic_atac_hooks.asm.
-- External, source-reviewed only: the pinned Quazatron source in metadata,
-  `DrawDrawListToView` / `FormatDrawlist`, decodes signed offsets, heights and OR/XOR/mask
-  flags. This is a known game format, not an automatic detector or evidence that its flag
-  meanings transfer. No external script was run and no local application was re-verified.

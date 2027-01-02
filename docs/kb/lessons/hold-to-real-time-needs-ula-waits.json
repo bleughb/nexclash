@@ -10,7 +10,7 @@
    "shown_on": "jnext"
   },
   {
-   "game": "docs/BULK.md",
+   "game": "docs/PACE.md",
    "text": "The check runs once without the waits for its verdict, once with them for its pace: moving the clock of the only run moved where the keys land, and the verdicts of 4 of 54 builds with it, for no fault of theirs.",
    "quote": "a hook held to the real time of a",
    "shown_on": "simulator"

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.never-retype-a-file-between-sessions",
+ "kind": "pitfall",
+ "claim": "Never retype or paste a toolkit file from one session into the next: clone, edit, commit. Retyped copies are slow, and an old upload of the same name brings stale facts back.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Before the repository existed (2026-10-11) project files were retyped into each sandbox. The move was checked by comparing each file's MD5 with the handover (40 of 48 equal, the others known later edits) and by assembling every .asm against its profile.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "retype",
+  "upload",
+  "stale copy",
+  "clone",
+  "handover",
+  "repository"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

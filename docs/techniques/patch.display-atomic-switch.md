@@ -73,9 +73,8 @@ Spare pattern slots or a back half per frame, in the record's `owns`; HLIB_V_DB 
 |---|---|---|---|---|
 | Sprites flicker (Commando) | hidden at entry, shown at exit | read the hooks | this card | - |
 | A figure flashes the cell colour (Fireman round 1) | half-done ULA plot uncovered | `cost --at PLOTTER` | new image at entry | moving at exit only |
-| Ghost left after an XOR erase | parity per image, not per tracked unit | detect.tracked-unit | the right unit | - |
-| Blink, sprites a frame off (Nightshade) | switch before the blit | flicker | hlib_commit after it | - |
-| Out of step (Cyclone) | ULA change over a frame | flicker | 28 MHz; short of lines: wait for the interrupt | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `commit-sprites-after-the-blit-not-before`, `a-screen-change-over-a-frame-long-needs-28mhz`, `a-ghost-after-an-xor-erase-is-parity-of-the-wrong-unit`.
 
 ## Verification
 - Entry-to-exit coverage where the engine has it (Fireman); else boundary checks.

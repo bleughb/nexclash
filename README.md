@@ -14,7 +14,10 @@ Next hardware sprites, so they keep their own colours: far less colour clash, th
 2. Install Python 3.10 or newer. Download and unzip the [latest release](https://github.com/bleughb/nexclash/releases/latest).
 3. In that folder run `python -m pip install -r requirements.txt`, then `python tools/depcheck.py`: it says what is still missing.
    Making the `.nxc` also needs one small tool, ZX0: see the [software list](docs/SOFTWARE.md#to-patch-a-game).
+   On Windows put [zx0.exe](https://github.com/einar-saukas/ZX0/raw/ecde3a2ae05061fe06469ed46df81a33b7de7d86/win/zx0.exe) in the
+   `tools/zx0` folder; with neither it nor a C compiler you get no `.nxc`.
 4. Run `python nexclash.py patch MyGame.z80` on your own snapshot, saved at the title screen.
+   A tape (`.tap`, `.tzx`) works too: `python nexclash.py load MyGame.tap` makes the snapshot `MyGame.z80` from it first.
 5. Put the `.nxc` from the `MyGame_nexclash` folder beside your game on the Next's SD card, and play it with the
    [NXC loader](https://github.com/jattree/nxc).
 

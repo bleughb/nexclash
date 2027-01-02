@@ -15,7 +15,8 @@ ROUTINES = 8
 
 
 def _hex(a):
-    return '0x%04X' % a
+    """An address; the survey's word for code no routine holds ("top") as words"""
+    return '0x%04X' % int(a) if str(a).isdigit() else 'the top level'
 
 
 def drawers(js):
@@ -27,15 +28,16 @@ def drawers(js):
         if a not in seen:
             seen.add(a)
             out.append((a, text))
-    calls = lambda r: ', '.join(_hex(int(x)) if str(x).isdigit() else 'the top level' for x in list(r)[:4]) or 'nothing seen'
+    calls = lambda r: ', '.join(_hex(x) for x in list(r)[:4]) or 'nothing seen'
     find = js.get('findings') or {}
     for w in find.get('back_buffer_writers') or []:
         add(w['routine'], 'writes %d bytes into the off-screen picture %s-%s that %s copies to the screen; called from %s' % (
             w['bytes'], _hex(w['span'][0]), _hex(w['span'][1]), _hex(w['copier']), calls(w.get('called_from') or [])))
-    rows = sorted(js.get('routines') or [], key=lambda r: ('copier' in r.get('role', ''), r.get('role', 'unknown') == 'unknown'))
+    role = lambda r: r.get('role', 'unknown')
+    rows = sorted(js.get('routines') or [], key=lambda r: ('copier' in role(r) or role(r) == 'scroller', role(r) == 'unknown'))
     for r in rows:
         add(r['routine'], '%s; %d pixel and %d colour bytes written in %d calls; called from %s' % (
-            r.get('role', 'unknown'), r.get('pixel_bytes', 0), r.get('attr_bytes', 0), r.get('calls', 0), calls(r.get('called_from_routines') or [])))
+            'scroller: it moves the picture where it stands, no figure' if role(r) == 'scroller' else role(r), r.get('pixel_bytes', 0), r.get('attr_bytes', 0), r.get('calls', 0), calls(r.get('called_from_routines') or [])))
     return out
 
 
@@ -98,8 +100,10 @@ def report(js, name, instruction=None):
         head.append('- The toolkit already has an engine for this game (`%s`).' % js['engine'])
     rows = []
     for a, text in drawers(js)[:ROUTINES]:
-        one = ' It begins `%s`.' % instruction(a) if instruction else ''
-        rows.append('- %s (%d): %s.%s' % (_hex(a), a, text, one))
+        if str(a).isdigit():
+            rows.append('- %s (%d): %s.%s' % (_hex(a), int(a), text, ' It begins `%s`.' % instruction(int(a)) if instruction else ''))
+        else:                                       # code no routine holds: the survey has no address for it
+            rows.append('- The main program itself, outside any routine: %s.' % text)
     pics = ['- Probably a table of %d pictures at %s-%s.' % (len(t.get('pictures') or []), _hex(t['lo']), _hex(t['hi'])) for t in (js.get('picture_tables') or [])[:4]]
     tail = ['', '## Not known'] + ['- ' + x for x in unknowns(js) or ['Nothing the survey can name.']] + \
         ['', '## To answer before building'] + ['%d. %s' % x for x in enumerate(QUESTIONS, 1)] + \
@@ -134,13 +138,16 @@ def selfcheck():
     row = lambda i, role: {'routine': 0x8000 + i, 'role': role, 'pixel_bytes': 9, 'calls': 3, 'called_from_routines': {'top': 1, **{str(0x9000 + k): 1 for k in range(9)}}}
     js = {'machine': '48K', 'mode': 'full', 'frames': 50, 'play': {'kinds': ['machine']}, 'measured': {'pace': {'halt': 40, 'poll': 1}},
           'findings': {'model': 'm' * 3000, 'back_buffer_writers': [{'routine': 0xA000, 'bytes': 5, 'span': [0x6000, 0x6FFF], 'copier': 0x8000}]},
-          'routines': [row(0, 'screen copier')] + [row(i, 'figure plotter' if i == 7 else 'unknown') for i in range(1, 40)],
+          'routines': [row(0, 'screen copier')] + [row(i, 'figure plotter' if i == 7 else 'unknown') for i in range(1, 40)] +
+          [dict(row(0, 'screen writer'), routine='top'), row(50, 'scroller')],
           'picture_tables': [{'lo': 1, 'hi': 2, 'pictures': [1] * 9}] * 4}
-    got, bare = report(js, 'Zed', lambda a: 'LD A,B ' + 'x' * 200), report({}, 'Zed')
+    got, bare = report(js, 'Zed', lambda a: 'LD A,%d ' % (a + 1) + 'x' * 200), report({}, 'Zed')      # a + 1: an address is a number
     bad = []
     if len(got) > LIMIT or QUESTIONS[-1] not in got or 'only the machine\'s' not in got or 'waits for the frame in 40 of 50' not in got:
         bad.append('scout: a long report: %d characters' % len(got))
-    if [a for a, _ in drawers(js)][:2] != [0xA000, 0x8007] or drawers(js)[-1][0] != 0x8000:
+    if 'The main program itself' not in got:
+        bad.append('scout: code outside any routine')
+    if [a for a, _ in drawers(js)][:3] != [0xA000, 0x8007, 'top'] or [a for a, _ in drawers(js)][-2:] != [0x8000, 0x8032]:
         bad.append('scout: order %s' % [_hex(a) for a, _ in drawers(js)][:4])
     if QUESTIONS[0] not in bare or 'None was seen drawing' not in bare:
         bad.append('scout: an empty survey')

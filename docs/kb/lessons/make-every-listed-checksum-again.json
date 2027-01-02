@@ -1,0 +1,23 @@
+{
+ "id": "lesson.make-every-listed-checksum-again",
+ "kind": "method",
+ "claim": "Make every MD5 a contribution lists again from the command it states, and start that build, before it goes into an index.",
+ "evidence": [
+  {
+   "game": "games/el_capitan_trueno.md",
+   "text": "A plain .nex was listed under a build with `--tail 0xA6C9`, but it was the build with the default tail, which does not boot.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "MD5",
+  "contribution",
+  "rebuild",
+  "index",
+  "boot check"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

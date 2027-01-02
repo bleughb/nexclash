@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-list-of-figures-to-keep-behind-may-end-unused",
+ "kind": "fact",
+ "claim": "Figures found behind scenery can stay there (the ULA under Layer 2) or go in front with masks for the scenery: show both before building the list, since the choice is the owner's and can change.",
+ "evidence": [
+  {
+   "game": "games/r_type.md",
+   "text": "A scan of the recording found 71 families with more than 50 updates. Keeping them behind was asked for first (2026-11-16); then all figures in front with scenery masks (2026-11-17). The switch stays in the code.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "behind scenery",
+  "scan",
+  "families",
+  "masks",
+  "owner",
+  "switch"
+ ],
+ "card": "detect.behind-scenery",
+ "stage": [
+  "A1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

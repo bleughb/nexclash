@@ -10,10 +10,10 @@
    "shown_on": "simulator"
   },
   {
-   "game": "docs/BULK.md",
+   "game": "docs/LOOK.md",
    "text": "Owner, 2026-12-22, after hardware tests: sampled colours made the main character change colour as it moved; one fixed colour per figure type, the player dark white.",
    "shown_on": "hardware",
-   "quote": "one fixed colour per figure, chosen once, never sampled from the screen at run time"
+   "quote": "One fixed colour for each kind of figure, chosen once"
   }
  ],
  "level": "observed",

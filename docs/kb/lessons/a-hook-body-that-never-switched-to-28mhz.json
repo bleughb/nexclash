@@ -1,0 +1,32 @@
+{
+ "id": "lesson.a-hook-body-that-never-switched-to-28mhz",
+ "kind": "pitfall",
+ "claim": "Look whether a slow hook switches to 28 MHz at all, and count its calls for each update: switch it, and leave at once where there is nothing to do.",
+ "evidence": [
+  {
+   "game": "games/lunar_jetman.md",
+   "text": "Calls with nothing to do are skipped.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/soldier_of_fortune_1988_firebird.md",
+   "text": "Most calls were idle: a JP (HL) vector for them, and the speed switch first in the busy ones.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "hook body",
+  "3.5 MHz",
+  "idle calls",
+  "speed switch",
+  "vector"
+ ],
+ "card": "patch.restore-speed",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

@@ -382,7 +382,7 @@ def choices(scr, box, own=None, now=None):
     white = (playercolour.DARK_WHITE, 0)
     out = [(white, 'the default' + (', as in the original here' if now == white else ''))]
     if own and own != white:                                        # the original's own colour is the default (owner, 2026-12-26)
-        out = [(own, "the default, the game's own colour"), (white, 'as a player with no colour of its own')]
+        out = [(own, 'the default, judged for this game' if isinstance(own, playercolour.Judged) else "the default, the game's own colour"), (white, 'as a player with no colour of its own')]
     elif now and now != out[0][0]:
         out.append((now, 'as in the original here'))
     left, most = [(i, b) for b in (1, 0) for i in range(1, 8)], len(out) + OTHERS
@@ -530,7 +530,7 @@ def make(notes, z80, source, folder, take=screens):
     own = own if isinstance(own, tuple) and own[0] != 'chosen' else None
     png, js = os.path.join(folder, PNG), os.path.join(folder, JSON)
     edge = outline_colour(notes)
-    key = [frame, list(box), list(own or ()), 'sheet 2', list(edge or ()), str(z80), str(rzx if isinstance(rzx, str) else [(a, b, sorted(k)) for a, b, k in rzx])]
+    key = [frame, list(box), list(own or ()) + ['judged'] * isinstance(own, playercolour.Judged), 'sheet 2', list(edge or ()), str(z80), str(rzx if isinstance(rzx, str) else [(a, b, sorted(k)) for a, b, k in rzx])]
     try:
         if json.load(open(js, encoding='utf-8')).get('key') == key and os.path.exists(png):
             return png, None
@@ -600,6 +600,7 @@ def selfcheck():
     want('as in the original' in choices(room((80, 98), 7), box, None, (7, 0))[0]['why'] and 'hard to see' in choices(room((80, 98), 0x38), box)[0]['why']
          and 'hard' not in choices(room((80, 98), 7), box)[0]['why'], 'dark white on black or on white labelled wrong')
     want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ["the default, the game's own colour", 'as a player with no colour of its own'], 'the game\'s own colour is not first')
+    want(choices(scr, box, playercolour.Judged((6, 1)))[0]['why'] == 'the default, judged for this game', 'a judged colour is called the game\'s own')
     pic = picture(scr, body, light, (6, 1))
     at = lambda x, y: tuple(pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3])                     # noqa: E731
     want(at(85, 100) == (255, 255, 0) and at(79, 100) == (0, 0, 0) and at(86, 116) != (255, 255, 0) and at(5, 5) == (0, 205, 205),

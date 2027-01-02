@@ -1,0 +1,27 @@
+{
+ "id": "lesson.the-game-may-set-its-interrupt-vector-again",
+ "kind": "pitfall",
+ "claim": "A game can write its interrupt vector again at a restart, and the deferral is gone after the first game over: patch the operand of the routine that sets it as well as the vector.",
+ "evidence": [
+  {
+   "game": "games/incredible_shrinking_fireman-add-OPUS.md",
+   "text": "0xC234, operand 0xC240; the verifier reported \"game wrote a patch site\".",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "interrupt vector",
+  "restart",
+  "game over",
+  "operand",
+  "patch site"
+ ],
+ "card": "patch.isr-deferral",
+ "stage": [
+  "B1"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

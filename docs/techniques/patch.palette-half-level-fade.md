@@ -65,9 +65,8 @@ slot while a stage is read.
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
 | horizontal stripes move through the fade | a different threshold for every entry | stage strip | two sets only, in a checker | per-index thresholds |
-| dark areas jump to black | colours 1-2 levels up with one entry | stage strip of that area | second set for those colours too | a longer fade |
-| the picture flickers during the fade | stage written while its lines are drawn | video line at the write | write in the border, or the half not being drawn | - |
-| a colour vanishes | an entry rounded to the transparent colour (0xE3) | assert in the generator | nudge it one level | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `dark-colours-need-the-second-fade-set-too`, `write-a-fade-stage-where-it-is-not-being-drawn`, `no-palette-entry-may-round-to-the-transparent-colour`.
 
 ## Verification
 Screenshot at the first, middle and last stage; the offline strip has no stage where an area

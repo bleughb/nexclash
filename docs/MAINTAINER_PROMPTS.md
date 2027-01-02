@@ -12,8 +12,8 @@ lists tools with licence and source; install only what you agree to).
 Preserve a handoff at each stage. When context is large or the environment changes, start a new chat with:
 ```
 Continue GAME NAME in nexclash. Clone bleughb/nexclash and bleughb/specnext side by side,
-check out the working branch and commit from the previous handoff, then follow nexclash/CLAUDE.md
-and start from the "Next session" block in games/<game>.md.
+check out the working branch and commit from the previous handoff, then follow nexclash/AGENTS.md
+"Converting a game" and run `python tools/runner.py -d FOLDER next` (FOLDER: the game's runner folder).
 ```
 The design question (stage 1) lists the defaults: reply "defaults", or the numbers to change.
 

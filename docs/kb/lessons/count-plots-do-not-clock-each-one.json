@@ -1,0 +1,27 @@
+{
+ "id": "lesson.count-plots-do-not-clock-each-one",
+ "kind": "pitfall",
+ "claim": "Reading the clock at every blit is slower on JNext than the simulator says: inside a paced update count the blits and credit a measured cost for each, and read the clock once.",
+ "evidence": [
+  {
+   "game": "games/cisco_heat.md",
+   "text": "Pace for each update with two seeds showed the slowdown in JNext only; more clock readings made it worse.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "clock reads",
+  "blit",
+  "counted credit",
+  "pace",
+  "JNext"
+ ],
+ "card": "patch.ink-rectangle-sprites",
+ "stage": [
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

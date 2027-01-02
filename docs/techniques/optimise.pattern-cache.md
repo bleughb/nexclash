@@ -61,10 +61,10 @@ Pattern slots (or a store in Next pages); HLIB_PCACHE (128 bytes, 256-aligned).
 ## Failure lookup
 | Symptom | Cause | Probe | Fix | Rejected |
 |---|---|---|---|---|
-| Busy scenes slow (Midnight tank) | 16 entries thrash | distinct images there | larger cache | - |
-| Bigger cache no help (Cyclone; Spellbound colour cycling) | images rarely repeat | distinct / renders | faster misses | larger cache |
 | Wrong image flashes | took the last update's slot (still shown) | shown-slot check | skip it too | - |
 | Old image after a partial one | key kept on a mutable upload | 'stale pattern!' | key 0 | - |
+
+More (`python tools/knowledge.py lessons --show lesson.NAME`): `a-cache-smaller-than-the-scene-thrashes`, `profile-hooks-and-count-keys-before-a-cache`.
 
 ## Verification
 Sprite layer identical with the cache off; unit cases: full cache, eviction, a masked image never
@@ -75,8 +75,6 @@ reused. Negative control: the invalidation removed (`hooklib.NEGATIVES`
 | Game | Workload | Payload | Hits / misses | Worst scene | CPU, core |
 |---|---|---|---|---|---|
 | Commando | RZX | 4-bit patterns, 32 slots of 4 | 2,764 reused / 4,332 plots | - | 28 MHz |
-| Midnight Resistance | 2 RZX | 16 entries | - | tank: 340-410K T (thrash) | 28 MHz |
-| Cyclone | RZX + bookmarks | mask cache, 3 entries | 157 distinct in 682 renders | - | 28 MHz |
 | Atic Atac v1.1 | 1,300 frames | 4-bit pairs | draw 2.98M -> 0.25M T | setup 20 ms | JNext |
 | Ghosts 'n Goblins | c8 | 32 groups | 3,073 / 747 | hooks -42% T | 28 MHz |
 | Terra Cresta | RZX | Next RAM, 32 groups | commit 77.6K -> 3.3K T | 29K T | 28 MHz |

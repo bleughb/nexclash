@@ -335,7 +335,7 @@ def _record_proof(h, spr_md5):
     if r is None or not r.get('verified'):
         return None
     if x is None:
-        what = '%s (NexClash record %s' % (r['status']['software'], r['name'])
+        what = '%s (NexClash record %s' % (r['status'].get('software') or 'checked', r['name'])
     elif x.get('proof'):
         what = '%s (NexClash record %s rework %s, version %s' % (x['proof'], r['name'], x['name'], x.get('version', '?'))
     else:
@@ -348,19 +348,23 @@ def proof(rep, h, spr_md5, quick=None, checks=None):
     """PRF1 fields: this run's verification, else a byte-identical verified build's record, else 'not verified'.
     checks = this run's structured status (runchecks.read). Whichever proof is used, this run's open checks
     (check_status) stay in the coverage line; a record's proof then reads 'historical:' - an earlier verification of
-    the same bytes, never a new one, and it never hides this run's INCOMPLETE."""
+    the same bytes, never a new one, and it never hides this run's INCOMPLETE, nor a check of this run that FAILED on a verified build (package()
+    makes that patch only for a build that is the verified one, byte for byte)."""
     today = time.strftime('%Y-%m-%d')
     got = [_ascii(l) for l in rep.splitlines() if l.startswith(('Verify', 'Unit', 'Result', 'Checks'))]
     ran = any(l.startswith('Verify') for l in got)
     open_ = check_status(rep, checks, ran)
     cover = []
-    if ran:
+    failed = ran and any('FAILED' in l for l in got) and _record_proof(h, spr_md5) is not None
+    if failed:
+        cover.append('a check of this run FAILED (its report)')
+    if ran and not failed:
         p = {'replay': '; '.join(got), 'replay_when': today}
         if quick:
             cover.append('the first %d frames of each recording only (--quick)' % quick)
     else:
         p = _record_proof(h, spr_md5) or {'replay': 'not verified'}
-        if open_ and p['replay'] != 'not verified':
+        if (open_ or failed) and p['replay'] != 'not verified':
             p['replay'] = 'historical: ' + p['replay']
     if open_:
         cover.append('this run\'s checks %s' % open_)
@@ -406,6 +410,7 @@ def manifest(out, name, since=None):
                              % os.path.basename(decl))
         m.update({k: d.get(k) for k in ('default', 'loading', 'plain')})
         m['colours'] = {k: {'default': v.get('default'), 'loading': v.get('loading')} for k, v in d.get('colours', {}).items()}
+        d['toggles'] = {k: v if isinstance(v, dict) else {'default': v} for k, v in (d.get('toggles') or {}).items()}      # a bare file name
         m['toggles'] = {k: {'logic': bool(v.get('logic')), 'what': v.get('what') or '', 'default': v.get('default'),
                             'loading': v.get('loading'),
                             'colours': {c: {'default': x.get('default'), 'loading': x.get('loading')}
@@ -438,6 +443,22 @@ def toggle_files(m):
     """Every file the manifest's toggles name."""
     return [f for t in m.get('toggles', {}).values()
             for f in [t['default'], t['loading']] + [x for c in t['colours'].values() for x in c.values()] if f]
+
+
+def plain_is_default(rep):
+    """True when the engine that made this build (its report) is one whose verified records hold no sprite file: its NAME.nex is the converted
+    game (a renderer of its own, or the original look with the colours as an option), not the plain copy of a game nobody converted."""
+    engine = re.search(r'^Engine\s*: (\w+)', rep, re.M)
+    from . import recstore
+    made = [r.get('outputs') or {} for r in recstore.all_records() if r.get('engine') == engine.group(1)] if engine else []
+    return bool(made) and all('plain' in o and 'sprites' not in o for o in made)
+
+
+def adopt_plain(m, rep):
+    """manifest() of a build whose game is its NAME.nex (plain_is_default): that file is the default, NAME_loading.nex the same with the screen."""
+    if m['default'] is None and m['loading'] is None and m['plain'] and plain_is_default(rep):
+        m['default'], m['loading'] = m['plain'], (m['colours'].pop('Loading', None) or {}).get('default')
+    return m
 
 
 def selection(m):
@@ -550,6 +571,34 @@ def same_banks(spr, other):
     return spr[:512] + nxc.nex_screen(spr) + b''.join(b.get(k, v) for k, v in a.items())
 
 
+def banks_to_pad(spr, colours, toggles):
+    """The banks the main build must hold, empty, so that nxc.py takes the options (bytes of each .nex): an option of its own memory
+    may only be a colour set, its banks 8 and up, and the same banks with the same bytes in every set of the line. -> [bank]"""
+    from nexclash import nxc
+    have = set(nxc.nex_banks(spr))
+    more = lambda d: {b: v for b, v in nxc.nex_banks(d).items() if b not in have}     # noqa: E731
+    sets = [more(d) for d in colours]
+    need = {b for x in sets for b in x if b < 8} | {b for d in toggles for b in more(d)}
+    rest = [{b: v for b, v in x.items() if b not in need} for x in sets]
+    if any(x != rest[0] for x in rest):
+        need |= {b for x in rest for b in x}
+    return sorted(need)
+
+
+def with_banks(d, banks):
+    """The .nex d with these 16K banks beside its own, empty: nothing else differs. Bytes."""
+    from nexclash import nxc
+    own, h = nxc.nex_banks(d), bytearray(d[:512])
+    for b in banks:
+        h[18 + b] = 1
+    h[9] = sum(h[18:130])
+    if any(b > nxc.NEXT_1MB for b in banks):
+        h[8] = 1
+    full = bytes(h) + nxc.nex_screen(d) + b''.join(own.get(b, bytes(nxc.BANK)) for b in nxc.ORDER if h[18 + b])
+    nxc.check_nex(full)
+    return full
+
+
 def clashes(spr, colours, toggles, needs=()):
     """Options a player could turn on together although both change one byte of the build (the outline away and the original's own
     drawing: both change the patterns): [(A, B)], nxc.py's names. make() lets one turn the other off (nxc.py --excludes); without
@@ -582,29 +631,48 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     nxc.ZX0_DIR = zx0_dir()
     colours, toggles = colours or {}, toggles or {}
     toggles, skip_sites = _skip_in_make(a, z80, out, spr, colours, toggles, say)
-    padded = []
-    for k, x in list(toggles.items()):
-        full = same_banks(open(spr, 'rb').read(), open(x[0], 'rb').read())
-        if full:
-            padded.append(os.path.join(out, '%s_option%d.tmp' % (name, len(padded) + 1)))
-            open(padded[-1], 'wb').write(full)
-            toggles = dict(toggles, **{k: (padded[-1],) + tuple(x[1:])})
-            say('NXC       : "%s" is %s with the main build\'s further banks beside it, unused' % (k, os.path.basename(x[0])))
-    try:
-        return _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites)
-    finally:
-        for f in padded:
-            os.remove(f)
+
+    def rd(f):
+        with open(f, 'rb') as g:
+            return g.read()
+
+    def put(data, like):                            # under the build's own name, in a folder of its own: the report names it
+        f = os.path.join(tempfile.mkdtemp(dir=temp), os.path.basename(like))
+        with open(f, 'wb') as g:
+            g.write(data)
+        return f
+
+    def fit(f, what=None):                          # an option's build in the main build's layout -> a path
+        full = same_banks(rd(main), rd(f))
+        if full and what:
+            say('NXC       : "%s" is %s with the main build\'s further banks beside it, unused' % (what, os.path.basename(f)))
+        return put(full, f) if full else f
+    with tempfile.TemporaryDirectory() as temp:
+        main, banks = spr, banks_to_pad(rd(spr), [rd(f) for f in colours.values()], [rd(x[0]) for x in toggles.values()])
+        if banks:
+            main = put(with_banks(rd(spr), banks), spr)
+            say('NXC       : the patch gives %s with %s beside its own: an option has data there' % (os.path.basename(spr), _empty(banks)))
+            colours = {k: fit(f) for k, f in colours.items()}
+        toggles = {k: (fit(x[0], None if banks else k),) + tuple(x[1:3]) + ({c: fit(f) for c, f in x[3].items()} if banks else x[3],)
+                   for k, x in toggles.items()}
+        return _make(a, z80, out, name, main, rep, say, colours, toggles, checks, needs, skip_sites, md5(spr), banks)
 
 
-def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites):
-    """make() with every option's build in the main build's layout."""
+def _empty(banks):
+    return 'empty bank%s %s' % ('s' if len(banks) > 1 else '', ', '.join(map(str, banks)))
+
+
+def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, skip_sites, spr_md5, banks):
+    """make() with every option's build in the main build's layout. spr_md5: the sprite build's own MD5, before any empty banks: its
+    record, version, proof and mark are found by it."""
     from nexclash import nxc
-    h, spr_md5 = md5(z80), md5(spr)
+    h = md5(z80)
     t = title(a, z80, h)
     who, where = patch_by(a)
     tfile, tnote = target(a, z80)
     prf = proof(rep, h, spr_md5, getattr(a, 'quick', None), checks)
+    if banks:
+        prf['replay'] = prf['replay'].replace('this build is byte-identical to it', 'this build is it with %s beside its own' % _empty(banks))
     if getattr(a, 'display_model', None):
         prf['display_model'] = a.display_model
     for i, n in enumerate([k for k, x in toggles.items() if x[1]], 1):     # nxc.py: a logic toggle's toggle_N line
@@ -708,8 +776,8 @@ def _make(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs, ski
         say('NXC       : "%s" and "%s" change the same bytes: turning one on turns the other off' % tuple(
             o.split(':', 1)[1] for o in (x, y)))
     acc = [l for l in _run(nxc, [dst]) if l.startswith('accepts')]
-    say('NXC       : %s  %d bytes; applied to %s it gives %s exactly (MD5 %s)' % (
-        os.path.basename(dst), len(f), os.path.basename(z80), os.path.basename(spr), spr_md5))
+    say('NXC       : %s  %d bytes; applied to %s it gives %s exactly%s (MD5 %s)' % (
+        os.path.basename(dst), len(f), os.path.basename(z80), os.path.basename(spr), ', with ' + _empty(banks) if banks else '', md5(spr)))
     for k, cf in colours.items():
         say('            colour set %s gives %s exactly (MD5 %s)' % (k, os.path.basename(cf), md5(cf)))
     for k, (tf, logic, _what, cs) in toggles.items():
@@ -770,7 +838,7 @@ def package(a):
     rp = os.path.join(out, name + '_report.txt')
     rep = open(rp).read() if os.path.exists(rp) else ''
     lines = []
-    m = manifest(out, name)
+    m = adopt_plain(manifest(out, name), rep)
     main, sets, skip = selection(m)
     tgl, tskip = toggle_selection(m, sets)
     skip += tskip
@@ -783,7 +851,8 @@ def package(a):
         old = [f for f in m['stale'] if 'sprites' in f]
         lines.append('NXC       : not made - no sprite build%s' % (
             ' this run (%s is from an earlier run)' % ', '.join(old) if old else ''))
-    elif 'FAILED' in rep or 'MISMATCH' in rep or any(c['status'] == 'fail' for c in (ck or {}).get('checks', [])):
+    elif not getattr(a, 'released', False) and ('FAILED' in rep or 'MISMATCH' in rep or any(     # released: the verified build itself, byte for byte
+            c['status'] == 'fail' for c in (ck or {}).get('checks', []))):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
         sites = None
@@ -1051,15 +1120,15 @@ def check_skip_toggle(f, z80, main, colours, toggles, sites, say):
     tf, tcs = toggles[manualskip.MENU]
     probs = []
     for c, base_f, skip_f in [(None, main, tf)] + [(c, colours[c], g) for c, g in sorted(tcs.items())]:
-        base = open(base_f, 'rb').read()
         off = nxc.apply(data, game=game, colours=c)
         on = nxc.apply(data, game=game, colours=c, toggles=[manualskip.MENU])
-        want, pos = skip_nex(base, sites)
+        base, twin = (same_banks(full, x) or x for full, x in ((off, open(base_f, 'rb').read()), (on, open(skip_f, 'rb').read())))
+        want, pos = skip_nex(base, sites)               # (make() may have put empty banks beside a build's own)
         diff = [i for i in range(min(len(off), len(on))) if off[i] != on[i]]
         what = ' with colour set %s' % c if c else ''
         if off != base:
             probs.append('%s off%s: not %s' % (manualskip.MENU, what, os.path.basename(base_f)))
-        if on != want or on != open(skip_f, 'rb').read():
+        if on != want or on != twin:
             probs.append('%s on%s: not %s written at the sites' % (manualskip.MENU, what, os.path.basename(base_f)))
         if len(off) != len(on) or diff != pos:
             probs.append('%s%s: off and on differ at %d bytes, the sites at %d' % (manualskip.MENU, what, len(diff), len(pos)))
@@ -1277,6 +1346,7 @@ def selfcheck():
                 bad.append(('outputs.json toggles', toggles, got))
     bad += proof_selfcheck()
     bad += clash_selfcheck()
+    bad += layout_selfcheck()
     bad += version_selfcheck()
     inf = b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=beta\nnotes=n\n'
     if mark_inf1(inf, 'silver') != b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=silver\nnotes=n\n' or \
@@ -1390,6 +1460,46 @@ def clash_selfcheck():
     return bad
 
 
+def layout_selfcheck():
+    """Options with banks the main build has not: a colour set with data in a bank below 8, a switch with a bank of its own, a switch with
+    fewer. make() must give a patch, each choice its own build with the other banks empty, and never write to the builds themselves."""
+    from nexclash import nxc
+    bad, head = [], bytearray(512)
+    head[:8], head[12:16] = b'NextV1.2', b'\x00\x60\x00\x80'
+
+    def nex(**banks):                               # b5=7: bank 5 full of 7
+        h, have = bytearray(head), {int(k[1:]): v for k, v in banks.items()}
+        for b in have:
+            h[18 + b] = 1
+        h[9] = len(have)
+        return bytes(h) + b''.join(bytes([have[b]]) * nxc.BANK for b in nxc.ORDER if b in have)
+    with tempfile.TemporaryDirectory() as d:
+        f = lambda n: os.path.join(d, n)     # noqa: E731
+        builds = {'T_sprites.nex': nex(b5=1, b12=2), 'T_enhanced.nex': nex(b5=1, b12=3, b4=9), 'T_far.nex': nex(b5=1, b12=2, b13=6),
+                  'T_stock.nex': nex(b5=4)}
+        for n, b in builds.items():
+            open(f(n), 'wb').write(b)
+        open(f('T.sna'), 'wb').write(bytes(nxc.BANK * 3 + 27))
+        game, lines, a = bytes(nxc.BANK * 3 + 27), [], type('A', (), {'patch_by': None, 'target_file': None, 'pok': None, 'title': 'T'})()
+        try:
+            got = open(make(a, f('T.sna'), d, 'T', f('T_sprites.nex'), '', lines.append, {'Enhanced': f('T_enhanced.nex')},
+                            {'Far': (f('T_far.nex'), False, '', {}), 'Stock': (f('T_stock.nex'), False, '', {})}), 'rb').read()
+            for what, kw, want in (('main', {}, nex(b5=1, b12=2, b4=0, b13=0)), ('Enhanced', {'colours': 'Enhanced'}, nex(b5=1, b12=3, b4=9, b13=0)),
+                                   ('Far', {'toggles': ['Far']}, nex(b5=1, b12=2, b4=0, b13=6)), ('Stock', {'toggles': ['Stock']}, nex(b5=4, b12=2, b4=0, b13=0))):
+                if nxc.apply(got, game=game, **kw) != want:
+                    bad.append('option banks: %s is not its build with the other banks empty' % what)
+            if not any('T_sprites.nex exactly, with empty banks 4, 13' in x for x in lines):
+                bad.append(('option banks: the report does not name the empty banks', lines[:2]))
+        except (ValueError, OSError, RuntimeError, SystemExit) as e:
+            bad.append(('option banks: no patch of a build with an option\'s bank below 8', str(e)))
+        if any(open(f(n), 'rb').read() != b for n, b in builds.items()) or sorted(os.listdir(d)) != sorted([*builds, 'T.nxc', 'T.sna']):
+            bad.append('option banks: a build was changed or something was left behind')
+    main, far, near = nex(b5=1, b12=2), nex(b5=1, b12=3, b20=5), nex(b5=1, b12=3)
+    if (banks_to_pad(main, [far], []), banks_to_pad(main, [far, near], []), banks_to_pad(main, [], [near])) != ([], [20], []):
+        bad.append('option banks: a colour set with memory of its own (banks 8 and up) is padded, or two unlike ones are not')
+    return bad
+
+
 def _status(st, required=True):
     return {'schema': 1, 'checks': [dict(check='rom_paths', status=st, why='synthetic', required=required, coverage={})]}
 
@@ -1418,6 +1528,8 @@ def proof_selfcheck():
          lambda p: p['replay'] == 'not verified' and qualified(p) and 'INCOMPLETE' in p[QUALIFY]),
         ('incomplete, Verify line', proof(run, h0, s0, checks=inc),
          lambda p: p['replay'].startswith('Verify : x.rzx') and qualified(p) and 'INCOMPLETE' in p[QUALIFY]),
+        ('failed Verify line, record', proof('Verify    : a.rzx FAILED\n', h0, s0, checks=done),
+         lambda p: p['replay'] == 'historical: ' + hist['replay'] and 'FAILED' in p.get(QUALIFY, '')),
         ('failed, no Verify line, record', proof(rebuild, h0, s0, checks=_status('fail')),
          lambda p: p['replay'].startswith('historical: ') and 'FAILED' in p.get(QUALIFY, '')),
         ('complete rebuild, record (unchanged)', proof(rebuild, h0, s0, checks=done), lambda p: p == hist),
@@ -1453,10 +1565,11 @@ def chuckie_check(z80, work, nexclash_py, python):
             left == [name + '.nex', name + '.nxc', name + '.nxcr'], left)]
     ls = subprocess.run([python, os.path.join(ROOT, 'nexclash', 'nxc.py'), pa], capture_output=True, text=True).stdout
     from nexclash import recstore
-    rec_md5 = recstore.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
+    rec = recstore.load('chuckie_egg')                                      # the record's MD5 and words, not a copy of them here
+    rec_md5 = rec['outputs']['sprites']['md5']
     want = ['accepts %s, z80, 19515 bytes' % os.path.basename(z80), 'version=1.0', 'patch_by=selftest',
             'credit=Built with NexClash by Dean Woodyatt (Bleugh.biz, bleughb/nexclash, GPL-3.0-or-later)',
-            'replay=RZX IDENTICAL, unit PASS (NexClash record chuckie_egg', 'nex_md5=' + rec_md5]
+            'replay=%s (NexClash record chuckie_egg' % _ascii(rec['status']['software']), 'nex_md5=' + rec_md5]
     res.append(('nxc: nxc.py lists it (target, version 1.0, patch_by, credit, PRF1 from the record)',
                 all(w in ls for w in want), [w for w in want if w not in ls] or ls[-300:]))
     got = None

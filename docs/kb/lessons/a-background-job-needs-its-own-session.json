@@ -1,0 +1,29 @@
+{
+ "id": "lesson.a-background-job-needs-its-own-session",
+ "kind": "pitfall",
+ "claim": "On Linux a job in the background outlives the shell only in a session of its own: `setsid nohup sh -c 'cd DIR && a; b' > log 2>&1 < /dev/null &`, started on a line of its own.",
+ "evidence": [
+  {
+   "game": "games/midnight_resistance.md",
+   "text": "Plain `nohup cmd &` and `( a; b ) &` died without a word twice during its verification. `a && b && setsid nohup job &` sends the whole chain to the background: a failed `a` skips the job unseen.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/jetpac.md",
+   "text": "`setsid` forks, so `$!` can be the wrapper: waiting on it ended early. Take the PID from `ps -eo pid,sid,args` (SID = PID), or wait for the log's last line. A `python -` fed by a heredoc cannot also take `< /dev/null`.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "background job",
+  "setsid",
+  "nohup",
+  "session",
+  "PID",
+  "log"
+ ],
+ "review": "extracted",
+ "as_of": "1.6.0"
+}

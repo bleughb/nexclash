@@ -4,9 +4,9 @@ Two parts: PART 1 = MACHINE / HARDWARE (Z80, Spectrum 48K/128K, Spectrum Next).
 PART 2 = GAMES / SOFTWARE (game engines, our toolkit, host tools, method).
 General lessons only: facts about one game live in games/<game>.md, hardware results in STATUS.md.
 Each line is settled unless marked otherwise.
-Filled by the "Capture" step in CLAUDE.md (End of every task): every fact a session had to bring
-in from outside the docs, every unexplained rule, every hardware-only failure ends up here or in
-BRIEFING - with its reason.
+A NEW lesson does not go here: it is one file of its own (docs/LEARNING_CAPTURE.md "Where a new
+lesson goes"). Change a line here only to correct it. What this page does not hold, the files do:
+`python tools/knowledge.py lessons WORD ...`.
 
 # PART 1 - MACHINE / HARDWARE
 
@@ -627,23 +627,11 @@ Grouped by question; add a new lesson to its group.
   its fade reads NextZXOS's ROM3 on the Next (6,423 bytes differ; ROM paths, 2026-11-04).
 
 ## 2.3 Our toolkit (nexclash) and host tools
-- A verifier that under-counts T hides beam races: Rainbow's first NEXTREG handlers cost 0 T, so its
-  simulated raster line ran early and never hit the 255 -> 256 crossing between rsafe's $1E and $1F
-  reads (Open 1b); rainbow_z80n with z80n.install (20 / 17 T) hit it in the first 2000 frames
-  (2026-10-21) and its "frames over 20 ms" rose from none to 2 in rainbownew. Time every instruction
-  the hooks run (z80n.install), and read a two-register value (raster line) until two reads agree.
-  That loop is right for a beam test (where is the beam now, roughly) but WRONG for timing: one
-  $1E + $1F read is ~150 T at 3.5 MHz, so consecutive reads straddle a 224-T line most of the time,
-  the loop retries and returns a line 0-3 lines LATE, by phase (nextbench v2's 3.5 MHz figures: one
-  row's runs 417 / 421 lines in the simulator; found 2026-10-22 when v3 repeated the runs). To time:
-  read LSB, MSB, LSB; the first LSB is the instant; the MSB belongs to it unless the second LSB is
-  below the first (the MSB only changes where the LSB wraps), and only then read again (nextbench v3
-  `line`). z80ntest still uses the old loop (its 2048-run averages divide the error away). Board
-  proof: nextbench's copper WAIT 120 row read 122 at 3.5 MHz with the old loop, 120 with the new.
-- The Next is repeatable to the raster line: nextbench v3 ran all 176 timings 5 times on a board and
-  no value varied beyond rounding (DMA, copper, NEXTREG and port rows included). One clean
-  measurement of a technique on a given core is enough; a figure that moves between runs points at
-  the measurement, not the machine.
+- In files of their own (`python tools/knowledge.py lessons --show lesson.NAME`): reading the raster line
+  `read-the-raster-line-low-high-low`; T of every hook instruction
+  `count-t-for-every-instruction-a-hook-runs`; repeatable timings `next-timings-repeat-to-the-line`; profiling
+  hooks `profile-hooks-and-count-keys-before-a-cache`; old copies `never-retype-a-file-between-sessions`,
+  `a-toolkit-zip-may-be-a-side-branch`; painted outlines `say-on-the-sheet-what-can-be-painted`.
 - Z80N instructions in hooks: always allowed in .nex builds (maintainers, 2026-10-21). SkoolKit's
   simulator does not know them (an unknown ED opcode runs as a silent 2-byte NOP), so a verifier
   calls `z80n.install(sim, nextreg)` after simpool.machine(): all 29, NEXTREG through the engine's
@@ -654,13 +642,6 @@ Grouped by question; add a new lesson to its group.
   rainbow SWAPNIB, the NEXTREG copies) keep their own handlers until moved - moving them changes a
   shared dependency of every game (full selftest --affected), and ADD rr,A's CF and most engines'
   0-T NEXTREG differ from the old copies.
-- Profile hooks per routine before optimising (cyclone.PROF: T per PC from the patched run, mapped to
-  the .asm labels via the sjasmplus symbol / listing file). Cyclone's render hook went 1.9M -> 310K T
-  (28 MHz T) by: skipping empty sprites (row-occupancy table instead of scanning), only strip cells the
-  figures changed, a fast path for empty pattern rows, Z80N ADD HL,A / MUL D,E, CPIR / CPDR to jump to
-  the pixels a dilation / flood fill must visit, and a 1-pixel "outside" ring around byte planes (no
-  edge checks, no seeding pass). A cache of computed masks did NOT pay: 157 distinct helicopter images
-  in 682 renders, 27 % misses even with 26 entries - measure the key distribution before caching.
 - nextboot.check is a 48K check (expects 7FFD = 0x30 locked, bank 0): a 128K plain build needs its
   engine's boot check (bootcheck / renegade.boot_check: the snapshot's 7FFD and MMU 6/7).
 - Long replays: `rzx.trace(path, pcs, on_pc)` runs SkoolKit's C simulator with a Python hook at
@@ -701,28 +682,10 @@ Grouped by question; add a new lesson to its group.
   sjasmplus: use the bundled, pinned one via `tools/asm2profile.py` (never build or download
   another version; tools/sjasmplus/README.md). `pair` is a reserved word (label error). Local labels inside MACROs are macro-local:
   inline the text instead when the macro jumps to the enclosing routine's label.
-- The toolkit's master copy is github.com/bleughb/nexclash; the private github.com/bleughb/specnext
-  holds the reference game files (it held everything until the public repo was split off). Before
-  the repos (2026-10-11), Project
-  files had to be retyped into each sandbox (no /mnt/project): slow, and old same-name uploads
-  resurfaced stale facts. The move was checked by extracting every Project read verbatim from the
-  session transcript (40/48 files = the handover MD5s; the 8 others = known later edits) and by
-  reassembling every .asm against its profile hex. Never retype a file: clone, edit, commit.
-- A toolkit zip from Dean can be a side branch, not an old copy: the 2026-09-28 zip held a 128K
-  variant of machine.py / analyse.py / recorder.py (+ selftest128.py) that never reached the
-  master copy. Ask before mixing.
 - SkoolKit get_state(sim) needs a tracer with border / outfe / outfffd / ay (a bare
   Simulator from from_snapshot() has none: AttributeError 'border'); set a dummy one.
 - `selftest.py` parses its own flags: before 2026-10-13 an unknown one (even --help) started a
   RELEASE run (every game rebuilt); it now prints the usage and exits.
-- Colour sheets, outlines (Dizzy 1, 2026-10-14): the user painted a 1-pixel black border round
-  every figure inside the figure's box and the read-back IGNORED all 2,471 pixels: the map had a
-  colour only for ink / interior bits, the PNG gave no hint. Users think in boxes, the engine in
-  bits: say on the sheet's rules what is paintable, and report ignored paint loudly. Fix kept general
-  (coloursheet paint_clear: every bit of the graphics bytes, paper as code 0). Also: giving paper a
-  colour exposed a latent key bug (Dizzy's 4-px-shifted frames wrapped their right edge onto the
-  next row's byte) that was harmless while paper was never drawn - when a pixel class starts to
-  matter, re-check every map from pixels to keys for that class (bounds, wraps, mirrors).
 
 ## 2.4 Recordings (Fuse / RZX)
 - No recording at all (Jetpac, Dean 2026-10-19: "no rzx this time"): the differential test ran on a
@@ -769,6 +732,13 @@ Grouped by question; add a new lesson to its group.
   "Record from snapshot" case: nothing unverified between them).
 
 ## 2.5 Verification method
+- In files of their own (`python tools/knowledge.py lessons --show lesson.NAME`): frame T in replays
+  `rzxplay-zeroes-frame-t`; inputs at the moment of use `take-a-routines-inputs-when-it-uses-them`; invariants
+  `cheap-invariants-over-the-whole-recording`; pattern caches `cache-correctness`,
+  `lru-pattern-cache-without-a-scan`, `the-size-of-the-working-set-places-the-cache`; shared checks
+  `one-engines-rule-in-a-shared-check-fails-the-others`; what paces the frame `find-where-frame-is-paced`,
+  `measure-the-whole-frame-of-a-limited-game`; negative controls `negative-control-must-reach-path`; plotter
+  tables `derive-a-plotters-layout-from-single-bit-runs`.
 - Per-event verifiers never run ROM code a game runs outside hooks (IM 1, prints), whatever ROM they
   model (Starquake passed): `auto` checks it against the booted .nex (nextboot.rom_paths).
 - "Never jump into a patched instruction" needs the ORIGINAL instruction boundaries under each JP:
@@ -777,29 +747,12 @@ Grouped by question; add a new lesson to its group.
   every site whose first instruction is longer than one byte (wally2 STARTS / INTERIORS, 2026-10-14).
 - Lockstep RZX replay cannot prove equivalence once cycle counts change (input
   sampling shifts). Use per-routine differential tests from real states.
-- Timing across RZX frames: skoolkit's rzxplay sets T (registers[25]) to 0 BEFORE it calls
-  next_frame, so `T += registers[25]` in a next_frame override adds 0 and every span that crosses an
-  RZX frame (a game frame run with interrupts off) loses whole frames of T. Take the frame's T at
-  rzxplay's last act on it (`tracer.border[:] = ...`, a list subclass; rainbow_z80n FrameEnd).
-  Rainbow's frame statistics were too low for a month (2026-10-31). A beam model must also be one
-  formula of the T since the interrupt (line = start + T // T-per-line): per-event rounding stepped
-  back a line, which a wrap-counting hook reads as a wrap.
 - Per event: original and patched from the same state on private overlays; compare all registers
   except R/T/MEMPTR and all memory.
-- Model what a routine USES at the moment it uses it (capture the inputs at the inner call, e.g.
-  the draw loop's entry), not from memory after the event returns: code later in the same event may
-  change them. Match Day 0x8D63 clears the top rows of the image buffer it has just drawn from; the
-  verifier read the buffer after the call and reported 5 correct sprites as wrong (2026-10-20).
 - Cover check (any game whose figures still reach the ULA or a buffer): at every screen copy,
   every pixel the figures changed (buffer before the copy vs scenery after the restore) must lie
   under an opaque sprite pixel of the hooks' model, pattern memory and flushes included. It found
   two real bugs in Trueno that whole-recording play missed (check_cover.py: 10,508 renders).
-- Invariant checks over the whole RZX are cheap and catch design errors early: never a plot while
-  a render waits for its copy, every copy follows a render, interrupts accepted at the hook sites
-  (Trueno check_order.py); a memory-neutral patch compared over one whole render cycle (all RAM
-  but the screen: check_nodraw.py, check_prerestore.py); mirrored shapes vs the game's own mirrored
-  plot (check_mirror.py); who reads screen / buffer bytes, by PC (check_screen_reads.py,
-  check_buffer_reads.py). These do not replace the per-call differential test.
 - Registers differing at a routine's return (e.g. A, AF' read from the screen) are fine only if
   they are overwritten before any use: step both copies until they converge (fail if read).
 - Verify sprite pixels against the screen BEFORE the plot (transparent = unchanged), not the
@@ -820,32 +773,8 @@ Grouped by question; add a new lesson to its group.
   sprite table), never tables or code: Smash TV's state area restored the good colour table (5 of
   6 missed), Super Tank Simulator's the hook code (3 of 8). With cache keys copied, carry the
   pattern RAM too, or every cache hit shows an empty sprite.
-- Pattern cache key = everything the patterns depend on, compared in FULL (Rainbow: IX, start row,
-  AF' carry, the whole graphics stream): a content key cannot go stale when graphics are rewritten
-  at the same address. Keep running the plotter once on a hit: the register state it leaves is
-  what the game logic needs. Size the cache from a key-reuse analysis first (Rainbow: 32 LRU ->
-  63%, 64 -> 83%).
-  LRU in O(1) (a published C64-to-Next conversion blog, supplied by Dean 2026-10-20): slots on a doubly linked list; a hit
-  unlinks the slot and puts it at the front, a miss takes the slot at the END (least recently used)
-  - no scan, no stamps. His caveat: within one frame, one-off figures can push a common image down;
-  harmless while the pool is larger than the images one frame needs. Still keep our rule: never
-  evict a slot a visible sprite uses (skip it at the tail).
-- Direct conversion without reverse-engineering each plotter: DERIVE a layout table by running
-  the original plotter with single-bit streams on 00/FF screens (target byte, mirrored, mask vs
-  ink), then test the table against the plotter on random streams + a corrupted-table control.
-  Keep one original plotter run per piece for the register state (logic stays exact).
 - A key that includes the vertical phase (D&7) misses on every scroll step. Put the phase in the
   sprite Y instead (sprites are pixel-positioned) and key only what shapes the pixels.
-- Cache size decides where it lives. Pattern RAM (16K = 128 4-bit patterns) is enough when the
-  working set is small: Commando's figures show ~110 distinct images, 32 slots of 4 patterns hit
-  64 % with zero uploads (1.4). A big working set needs Next RAM: a 256K store (pages 32-63) mapped at MMU1
-  while the hook works, patterns OTIR'd to per-render sprite slots. Garbage at boot needs no
-  clearing when a hit requires the full key + stream to match. Rainbow: 91% hits.
-- Before optimising hooks in a CPU-paced game, find WHERE the frame is paced. Rainbow runs its
-  whole frame in the IM2 handler with interrupts off (one frame per 3-4 interrupts, no limiter):
-  a 3-instruction limiter at the handler entry + 28 MHz for the frame removes ALL slowdown and
-  makes hook cost irrelevant; the main loop keeps 3.5 MHz so its timing is untouched. Quick test
-  for "no limiter": the original at 7 MHz runs too fast.
 - Never change live sprites piece by piece while the render runs: stage attributes + pattern
   sources during the render and commit them in one burst at render end (sprite by sprite:
   pattern, then attributes). Verify pixels against the STAGED state and the commit against it.
@@ -865,31 +794,17 @@ Grouped by question; add a new lesson to its group.
   that control must fail.
 - A negative control can pass silently: the Wally unit test reloaded the whole captured RAM page,
   putting the good NIBTAB back over the broken one. Restore only run-time state (0x0000-0x00FF).
-- A negative control can also go n/a silently: after the Rainbow commit moved sprite attributes to
-  render end, two figure controls checked the (now unwritten) live attributes and reported "n/a"
-  on all 40 states for 9 days. Read "detected" counts, not just "no FAIL"; check against the state
-  the hook actually produces (staged).
 - A control on a state with no figure pixels (Chuckie duck frame 12) detects nothing: count n/a.
 - Guards turn out-of-range plots (buffer/attr overflow, table full) into unchanged passthrough;
   unit-test every guard edge (converted vs passthrough must match the guard exactly).
 - Right-edge figures: the ULA wraps an overflowing byte into the next column/row (INC E / INC HL)
   where a sprite clips. Classify those unit cases as "not a game case" (Rainbow precedent; Chuckie
   player/duck x > 240, hens x = 248) - any real occurrence with pixels fails the RZX pixel check.
-- A check added to SHARED verification code for one engine can fail every other engine that
-  reuses it: Rainbow's "setup zeroes pattern RAM" (2026-09-29) went into its boot check, which
-  Wally also calls; Wally uploads full patterns, so its unchanged, hardware-proven build reported
-  FAILED for 13 days, unseen because nobody re-ran it. Scope engine invariants to that engine and
-  re-run every game after touching shared checks (selftest covers them now).
 - A deliberately broken stub must fail the boot check (no 1FFD write, no unlock, hooks not copied).
 - Model the NEX launch state from hardware evidence, not the worst case: a "7FFD locked at launch"
   model rejected every hardware-proven build.
 - The boot check's expected ROM view must include the register block the stub writes at boot
   (it first showed 17 "ROM differs" bytes at the register block).
-- Measure the WHOLE game frame in the verifier when hooks are added to a limiter-paced frame:
-  original T (accumulated across the RZX frames the handler spans) + every hook's extra T, at
-  28 MHz. Over 20 ms (one interrupt) the frame misses an interrupt and takes 4 instead of 3.
-  Rainbow items: a keyed pattern cache (per-slot patterns were rebuilt whenever the list shifted),
-  item-list reuse when no cell changed, per-band item ranges, per-row occupancy counts.
 - A cached derived list goes stale through writers you did not hook: Rainbow's bonus scene cycles
   item inks through 51914 (a third attribute-buffer writer). The verifier rebuilds the model every
   render and caught it at frame 2696; the reuse path now re-reads the inks.
@@ -927,30 +842,19 @@ Grouped by question; add a new lesson to its group.
   rebuild all dependents + one representative per engine). Rebuilds must not need the
   recording: store the few analysis facts a build uses (`_decisions.json`) and rebuild from
   those in seconds.
-- An "OK ... verification" line must say what it proved. selftest printed "dizzy1 verification
-  (0 PASSED)" as a pass: the dedicated Dizzy 1 / Treasure Island builders are not verified by
-  any run, only their plain tail is. Zero PASSED is not a verification - count it, and let the
-  record say which games are not differentially verified (verify.differential false).
-- A check whose failure key does not END with '!' can never fail: auto / selftest test
-  `k.endswith('!')`. Four Rainbow unit checks were written 'FAIL! <detail>' (found 2026-10-19 when a
-  new check failed silently). Write '<detail> FAIL!'; read the failure list, not just 'PASSED'.
 - Hand-kept duplicate lists drift (selftest INPUTS / EXPECTED, STATUS, VERIFICATION, verified.json
   all held the same MD5s). Keep one source (the record) and generate the rest.
 
 ## 2.6 Process / tokens (this sandbox)
+- In files of their own (`python tools/knowledge.py lessons --show lesson.NAME`): GitHub `github-from-a-cloud-session`,
+  `a-stacked-pull-request-needs-its-base-moved`; background jobs `a-background-job-needs-its-own-session`;
+  slow runs `most-of-a-slow-verify-was-building-simulators`; contributions
+  `a-contribution-sent-as-a-plain-diff`, `make-every-listed-checksum-again`; limits
+  `write-the-reason-with-every-limit`; empty checks `an-ok-line-says-what-it-proved`,
+  `a-failure-key-ends-with-a-bang`.
 - Shallow clones fetch only the default branch; a pushed branch may lack its tracking ref.
   Fix: `git config --add remote.origin.fetch +refs/heads/B:refs/remotes/origin/B`,
   `git fetch origin B`, `git branch -u origin/B` (Nemesis 2026-11-02).
-- Background jobs need their OWN session to survive a turn/shell reset:
-  `setsid nohup sh -c 'cd DIR && a; b' > log 2>&1 < /dev/null &`; poll inside the turn.
-  Plain `nohup cmd &` and `( a; b ) &` died silently twice during Midnight Resistance verification.
-  Check `ps -eo pid,sid,args`: the job's SID must equal its PID. On 1-2 CPUs use at most `--jobs 2`,
-  one long job at a time. A heredoc-fed `python -` cannot also use `< /dev/null`: the last redirect
-  wins and the script never runs. Use a file or module CLI before detaching.
-- `setsid` forks, so `$!` can be the wrapper PID: waiting on it ends early (Jetpac, 2026-11-03).
-  Read the job PID from `ps -eo pid,sid,args`, or wait for the log's final result.
-- Start the job separately: `a && b && setsid nohup job &` backgrounds the WHOLE chain;
-  a failed `a` silently skips the job and loses its output.
 - Waiting for a background job: ONE blocking `python tools/run_logged.py --wait LOG` (again only when it says STILL
   RUNNING); never sleep-and-tail, each poll resends the whole conversation. Never `cat` a log; `tail -3` or `grep -c '!'`.
 - Run a stamping selftest, or any long run rebuilding from files, in a separate git worktree
@@ -958,17 +862,6 @@ Grouped by question; add a new lesson to its group.
   a slowdown); commit from there.
 - `cd X; cmd` runs cmd in the OLD directory when X does not exist - use `cd X && cmd` (a selftest
   with --stamp started in the wrong checkout).
-- GitHub from a cloud session: the git proxy pushes only to repositories attached to the session
-  (attach with push access first; a 403 "not in this session's authorized repository set" says
-  so); the gh token may be invalid - use `env -u GH_TOKEN gh api ...`; GraphQL is blocked, so
-  `gh pr create` fails: open PRs with `gh api repos/OWNER/REPO/pulls -f title=... -f head=...
-  -f base=... -f body=...`. A PR stacked on an unmerged one: base = that PR's branch - and if the
-  base PR merges first, retarget the stacked PR to main (`gh api -X PATCH repos/O/R/pulls/N -f
-  base=main`): merged into the old branch it never reaches main (the canary, PR #21, had to come
-  in again with #23).
-- A limit written without its reason gets broken: BRIEFING said alt-ROM hooks end < 0x3D00 next
-  to the font, so a game that never reads the font looked exempt - and code at 0x3Dxx crashed it
-  (probably the DivMMC automap). Write the WHY with every limit, and mark an inferred why as such.
 - Name scratch scripts uniquely, NEVER after a stdlib module (dis, code, io, json, types, ...):
   Python imports the script's own directory first: a dis.py shadows the stdlib and breaks SkoolKit
   (twice; the second time this line was here).
@@ -976,26 +869,10 @@ Grouped by question; add a new lesson to its group.
   Match Day 2026-10-20 had two identical `auto` runs writing one folder for 76 minutes, on code edited
   since (stale). Kill by PID, never -f.
 - Do all analyses in one simulator pass.
-- Profile a slow run before redesigning it (`python -m cProfile -s tottime nexclash.py auto ...
-  --quick 300`). 2026-10-20: two thirds of Lode Runner's and Jetpac's verify time was BUILDING
-  SkoolKit simulators (~3 ms each), and Target Renegade compiled the patched simulator module twice
-  per call (`sk.rw_simulator()`). Fixes: the class built once per process, per-event simulators from
-  nexclash/simpool.py (3-4x faster; a flat 64K buffer needs copy=True or each call builds one: La
-  Abadia 10x), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
-  dozen). Check a speed-up with one quick run before and after: reports equal bar elapsed times.
 - Keep per-instruction work in an analysis hook O(1) (a dict SCAN per opcode turned a 2-minute pass
   into a 10-minute timeout); simple per-instruction hooks are fine (simrun: 1,500 frames ~15 s).
 - Print summaries, not listings. Disassemble only flagged routines.
 - Keep the user's answers terse; explain only new findings.
-- Merging a contribution sent as a plain diff (not the `contribute` zip): it is against the release
-  it was made from, not main, and may carry CRLF files. `git apply --check` first; apply the hunks
-  that fit, insert the rest by their context lines into today's text (renumber lists such as
-  BRIEFING C2 that grew since), convert CRLF to LF, and diff a whole-file rewrite with `tr -d '\r'`
-  before trusting it (El Capitan Trueno: VERIFICATION.md showed as fully replaced; the only change
-  was one appended section). Never take the contributor's copy of a generated block.
-- Re-derive every MD5 a contribution lists from the command it states before indexing it: Trueno's
-  plain `Trueno.nex` was listed under `--tail 0xA6C9` but was the default-tail `auto` build that
-  does not boot. Rebuild, boot-sim, then index.
 
 ## 2.7 Emulators: MAME [MAME]
 Every MAME fact carries the tag: `grep -n '\[MAME\]' docs/*.md`. MAME is not the reference:
