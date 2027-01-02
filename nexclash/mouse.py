@@ -663,6 +663,17 @@ class Mouse(object):
         return self.inner.write_port(regs, port, value, *x)
 
 
+class Paging(Mouse):
+    """The mouse, and every OUT that pages another bank than `top` at C000, as a 128K takes its port (A15 = 0, A1 = 0). seen: [bank, ...]"""
+    top, locked = None, False
+
+    def write_port(self, regs, port, value, *x):
+        if self.top is not None and not port & 0x8002 and not self.locked:  # not-address: port decode
+            self.seen.append(value & 7) if value & 7 != self.top else None
+            self.locked = bool(value & 0x20)
+        return Mouse.write_port(self, regs, port, value, *x)
+
+
 def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
     """The option on the game's snapshot in the shared machine with a made-up mouse. watch: {'x': addr, 'y': addr, 'left': (addr, mask)}, what the
     mouse should change. Both machines run the start keys (simrun.parse_keys) to frame `split`; then, each from that state:
@@ -701,7 +712,8 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
             m.sim.memory[a] = v
     sched, mice = parse_keys(start), {}
     for m in (mo, mp):
-        mice[m] = m.mouse = Mouse(m)
+        mice[m] = m.mouse = Paging(m)
+        mice[m].top, mice[m].locked, mice[m].seen = (s.port7ffd & 7 if s.is128 else None), bool(s.is128 and s.port7ffd & 0x20), []
         m.sim.set_tracer(mice[m])
         for f in range(split):
             m.frame(frozenset(held_at(sched, f)))
@@ -754,6 +766,9 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
             on, off, other = (any(r[w] & mask for r in q) for q in (go(mp, notch=notch), still, go(mp, notch=-notch)))
             say(on and not off and not other, '%s: the bits %02X of 0x%04X %s at a notch, %s without, %s at one the other way' % (
                 (k, mask, watch[w][0]) + tuple('set' if x else 'not set' for x in (on, off, other))))
+    if opt.still and s.is128:
+        gone = mice[mo].seen + mice[mp].seen
+        say(not gone, 'never pages: %s' % ('bank %d is paged at C000, the notes say never' % gone[0] if gone else 'bank %d stays at C000 in all frames run here' % (s.port7ffd & 7)))
     if opt.route == 'switch' and axes:
         say(all(mice[mp].reads.get(k) for k in axes), 'the game reads the mouse\'s ports: %s' % (mice[mp].reads or 'none'))
     return bad, lines
@@ -1052,6 +1067,13 @@ def selfcheck():
     want(look({2: bytes.fromhex('d35fd37fdb3fdbdfed4d').ljust(16384, b'\0')})['amx'] and not look({2: b'\xD3\x5F\xD3\x7F'.ljust(16384, b'\0')})['amx'],
          'the AMX finder')
     want(report(look({2: bytes(16384)})) == [] and len(report(look({2: rd.ljust(16384, b'\0')}))) == 2, 'the survey lines')
+    for top, locked, outs, seen in ((0, False, ((0x7FFD, 0x10), (0x7FFD, 0), (0xBFFD, 3), (0x7FFF, 3)), []), (0, False, ((0x7FFD, 0), (0x3FFD, 0x13)), [3]),
+                                    (5, False, ((0x00FD, 4),), [4]), (0, True, ((0x7FFD, 3),), []), (0, False, ((0x7FFD, 0x20), (0x7FFD, 3)), [])):
+        pg = Paging(_Still())
+        pg.top, pg.locked, pg.seen = top, locked, []
+        for port, v in outs:
+            pg.write_port(None, port, v)
+        want(pg.seen == seen, 'paging seen by the trial: %s, not %s' % (pg.seen, seen))
     # the model itself: the ports' decode, 0 = pressed
     ms = Mouse(_Still(), 5, 6)
     ms.held = {'left'}

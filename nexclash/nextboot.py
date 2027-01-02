@@ -1099,6 +1099,7 @@ def paging_trap(port, value):
     return None
 
 
+ROM0_UNSEEN = 'ROM 0 not compared, no system ROM here'
 ALL_RAM = ((0, 1, 2, 3), (4, 5, 6, 7), (4, 5, 6, 3), (4, 7, 6, 3))      # 1FFD bit 0 set: the banks by bits 2-1
 
 
@@ -1400,11 +1401,12 @@ def rom_missing(nex, snap, pc=None, z80=None):
     return None
 
 
-def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
+def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None, remarks=None):
     """Boot the NEX and compare with the snapshot: registers (except R), RAM 0x4000-0xFFFF (patched
     RAM from the NEX's own banks 5/2/0, except the tail bytes), what slots 0/1 show (ROM3 or
     ROM3 + alt ROM patch bytes), paging lock, $8C. Returns a list of problems (empty = OK).
-    nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
+    nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back).
+    remarks: a list that takes what could not be compared; without one it goes to stderr. Never a pass without a word."""
     import copy
     s = zt.load_snapshot(z80)
     if patch is None:
@@ -1471,7 +1473,13 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
         bad.append(('$8C', st['nr'][0x8C]))
     view = bytes(mem[a] for a in range(0x4000))
     if rom0 and not (getattr(patch, 'altrom', None) or getattr(patch, 'slot1', None) or zt.altrom0(patch)):
-        img = system_roms()[0] if system_roms() else view     # ROM 0 paged and no image of the build's: the machine's own ROM 0
+        own = system_roms()                                  # ROM 0 paged and no image of the build's: the machine's own ROM 0
+        img = own[0] if own else view
+        if not own:
+            if remarks is None:
+                print('WARN start check of %s: %s' % (os.path.basename(str(nex)), ROM0_UNSEEN), file=sys.stderr)
+            else:
+                remarks.append(ROM0_UNSEEN)
     if view != bytes(img):
         d = [a for a in range(0x4000) if view[a] != img[a]]
         bad.append(('slots 0/1 differ from the expected ROM image', len(d), d[:6]))

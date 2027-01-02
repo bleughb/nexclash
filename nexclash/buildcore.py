@@ -63,9 +63,9 @@ def _record_pin(z80, a):
     return rec
 
 
-def plain_start(nex, z80):
+def plain_start(nex, z80, remarks=None):
     """The converter's own plain build (build.plain; an engine boots its builds itself: `Boot`) booted to the game and held against its snapshot
-    (nextboot.check: registers, memory, ROM, paging)
+    (nextboot.check: registers, memory, ROM, paging). remarks: a list that takes what was not compared
     -> (problems, '' or why the boot was not followed). Nothing else boots a plain build; El Capitan Trueno's first one
     crashed at once (its start-up tail lay above 0xC000)."""
     from nexclash import nextboot
@@ -74,8 +74,11 @@ def plain_start(nex, z80):
     except ValueError as e:                                    # not a start-up of z80tonex's: nothing to hold it against
         return [], str(e)[:160]
     try:
-        bad = nextboot.check(nex, z80, zt.plain_patch(zt.load_snapshot(z80)), (at, at + n))
-        return [b for b in bad if not b[0].startswith(('slots 0/1', 'MMU'))], ''      # a start-up page of build.plain's own in slot 1 is no fault
+        bad = nextboot.check(nex, z80, zt.plain_patch(zt.load_snapshot(z80)), (at, at + n), remarks=remarks)
+        own = [b for b in bad if b[0].startswith('MMU') or b[0].startswith('slots 0/1') and b[2][0] >= 0x2000]     # build.plain's own page in slot 1 is no fault
+        if own and remarks is not None:
+            remarks.append('0x2000-0x3FFF not compared, a page of the build\'s own')
+        return [b for b in bad if b not in own], ''
     except (ValueError, RuntimeError, KeyError) as e:          # it ran away: what a crash looks like here
         return [('the start never reaches the game', str(e)[:200])], ''
 
@@ -103,6 +106,23 @@ def plain_selfcheck():
                 f.write(other)
             if plain_line(nex, os.path.join(d, 'b.z80'))[1] and not plain_start(nex, os.path.join(d, 'b.z80'))[1]:
                 bad.append('not seen: ' + what)
+        # a 128K program saved with ROM 0 paged, on a machine without the system's ROMs: it passes, and the line says what was not compared
+        h = bytearray(86)
+        h[8:10], h[27], h[28], h[29], h[30], h[32:34], h[34], h[35] = b'\x00\x70', 1, 1, 1, 54, b'\x00\x80', 4, 0
+        with open(os.path.join(d, 'c.z80'), 'wb') as f:
+            f.write(bytes(h) + b''.join(b'\xFF\xFF' + bytes([b + 3]) + (b'\x18\xFE' if b == 2 else b'').ljust(16384, b'\0') for b in range(8)))
+        from nexclash import nextboot
+        B.plain(f.name, nex)
+        finish_outputs([nex], None, f.name)
+        roms, nextboot.system_roms = nextboot.system_roms, lambda: None
+        try:
+            said = plain_line(nex, f.name)
+        finally:
+            nextboot.system_roms = roms
+        if not said[1] or nextboot.ROM0_UNSEEN not in said[0]:
+            bad.append('a ROM that was not compared is not said: %s' % (said,))
+        B.plain(src, nex)
+        finish_outputs([nex], None, src)
         place, zt.choose_tail_addr = zt.choose_tail_addr, lambda *_, **__: (0xFF00, 'on purpose')      # its own paging takes it away: a crash
         try:
             zt.convert(src, nex, None, True, quiet=True)
@@ -158,11 +178,12 @@ def finish_outputs(paths, since=None, z80=None):
 
 def plain_line(nex, z80):
     """plain_start in words for the report -> (line, good)"""
-    bad, why = plain_start(nex, z80)
+    left = []
+    bad, why = plain_start(nex, z80, left)
     f = os.path.basename(nex)
     if bad:
         return 'Plain boot: %s does NOT start as the snapshot does, do not use it: %s' % (f, str(bad[0])[:300]), False
-    return 'Plain boot: %s %s' % (f, 'not followed (%s)' % why if why else 'reaches the game with the snapshot\'s registers, memory and ROM'), True
+    return 'Plain boot: %s %s' % (f, 'not followed (%s)' % why if why else 'reaches the game with the snapshot\'s registers%s' % (' and memory; ' + '; '.join(left) if left else ', memory and ROM')), True
 
 
 def cmd_auto(a):

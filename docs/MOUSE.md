@@ -64,6 +64,7 @@ All numbers are hex. The parts, `;` between them:
   this page there whenever the game runs. The bytes must be zero. The option is then never on together with one that gives the plain conversion, which
   has no such page (NAME_outputs.json "excludes", docs/NXC_PATCHES.md). Not with `never pages`; `trial` cannot run it, so try it there with free RAM.
 - `never pages`: a 128K game whose 7FFD never changes in play may have its sites and hooks at C000-FFFF too. Say in the evidence how you know.
+  `trial` fails the option at the first OUT that pages another bank there; frames it does not run are not proven.
 
 A game with a reader of its own can have the extra buttons as well: `- Mouse: switch ADDR:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
 
