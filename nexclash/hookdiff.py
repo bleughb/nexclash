@@ -235,6 +235,8 @@ class Side:
         self.watch, self.writers = set(), {}
         self.is128 = not build and not isinstance(self.mem, list)
         self.span = False
+        self.hook = False                       # the build: is hook code running (note_hooks)
+        self.mine, self.fresh, self.mate, self.wrote = set(), set(), {}, (None, 0, None)
 
     # memory
     def peek(self, a):
@@ -263,6 +265,34 @@ class Side:
             pg = 14 if bank128.next_shadow(st) else 10
             return bytes(st['pages'].get(pg, bytes(8192))[0:6912])
         return bytes(list.__getitem__(self.mem, slice(GAME, SCREEN_END)))
+
+    def note_hooks(self, banked):
+        """The build, from now on: the game memory its hook code writes (while self.hook). self.fresh = the addresses since the last game point,
+        self.mine = those of the steps before, self.mate = where the other half of a 16-bit write stands (+1, -1). Named as Run.sync() names
+        them (banked: a 128K game, (bank, address) above 0xC000)."""
+        self.hook = False
+        self.mine, self.fresh, self.mate, self.wrote = set(), set(), {}, (None, 0, None)
+        base, side = type(self.mem), self
+        if base is list or 'noted' in base.__dict__:
+            return
+        home = {5: GAME, 2: 0x8000} if banked else {5: GAME, 2: 0x8000, 0: 0xC000}
+
+        def put(m, a, v):
+            if side.hook:
+                n = a
+                if not side.flat:
+                    page = side.st['mmu'][a >> 13]
+                    k, off = page >> 1, (page & 1) << 13 | a & 0x1FFF
+                    n = home[k] + off if k in home else (k, 0xC000 + off)
+                side.fresh.add(n)
+                t, (then, was, name) = side.R[25], side.wrote
+                if t == then and abs(a - was) == 1:      # one instruction, two bytes: a word
+                    side.mate[n], side.mate[name] = was - a, a - was
+                else:
+                    side.mate.pop(n, None)
+                side.wrote = t, a, n
+            base.__setitem__(m, a, v)
+        self.mem.__class__ = type('Noted' + base.__name__, (base,), {'__setitem__': put, 'noted': True})
 
     def layers(self):
         """None, or why the build's picture is not modelled (another layer shown)."""
@@ -680,7 +710,7 @@ def flat_build(mem):
     from skoolkit.simulator import Simulator
     from . import z80n
     st = {'nr': {}, 'ports': {}, 'nrlog': [], 'sel': 0, 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]}
-    sim = Simulator(list(mem), {})
+    sim = Simulator(tap_class(list)(mem), {})
 
     def nextreg(reg, v):
         st['nr'][reg] = v
@@ -733,6 +763,9 @@ def _skey(k):
 
 class Run:
     """The original, the build and what they share: own bytes, sites, audit."""
+    begin = None                      # the original's RAM where a run of the build starts
+    alone = None                      # a byte for each of it: 0 where the original never changes it in this run (None: take all of it over)
+    kept = {}                         # {address: the build's byte there}: what it wrote where the original writes nothing
 
     def __init__(self, o, b, sched=None, start_keys=None):
         self.o, self.b = o, b
@@ -792,6 +825,7 @@ class Run:
         o, R, mem, ops = self.o, self.o.R, self.o.mem, self.o.sim.opcodes
         ports = o.ports
         o.span = False
+        self.begin = o.ram()[0]
         hits, spans, n, frame = {}, [], 0, 0
         ihits, wcut = {}, False         # arrivals at game addresses inside spans; a span cut at SPAN_LIMIT this window
         due, capture, entry = False, None, None
@@ -889,17 +923,42 @@ class Run:
         return frame
 
     # --- the build, locked to the original's log
+    def left_alone(self, log):
+        """Where the original keeps its byte from the start of the run to its end -> self.alone"""
+        if self.begin is None:
+            return None
+        was, seen = int.from_bytes(self.begin, 'little'), 0
+        for e in log:
+            seen |= int.from_bytes(e['state'][0][0], 'little') ^ was
+        return seen.to_bytes(len(self.begin), 'little')
+
     def sync(self, state, regs=False):
-        """Make the build's game memory the original's at a game point (own bytes and the screens kept). -> addresses
-        that differed (the hooks left game memory unlike the original's: the game would run on differently)."""
+        """Make the build's game memory the original's at a game point (own bytes and the screens kept). What hook code wrote where the
+        original changes nothing in the whole run (self.alone) stays, as on the machine: a table a hook keeps in memory the game does not use
+        (which sprites are on). Taken over at every step, such a table forgets its sprites, and a good build is told of sprites left on.
+        A 16-bit value stays whole or not at all (a return address of the hooks' with one byte of the original's goes astray); a window the
+        build could not follow (regs) names no new places: a hook run on the wrong registers writes anywhere.
+        -> addresses that differed (the hooks left game memory unlike the original's: the game would run on differently); one that stays
+        is named again only when the build wrote it again."""
         b, (ram, o7), R = self.b, state[0], state[1]
-        diff = []
+        alone, kept, mine, mate, diff = self.alone, self.kept, b.mine, b.mate, []
+        b.hook = False
+        if not regs:
+            mine |= b.fresh
+        b.fresh.clear()
+        if alone is None:
+            self.begin = ram                 # a run starts here
         if o7 is None:
             if b.flat or not self.own_hi:
                 cur = bytes(b.peek(a) for a in range(SCREEN_END, 0x10000))
                 for i, (x, y) in enumerate(zip(cur, ram)):
                     if x != y and SCREEN_END + i not in self.own_lo:
-                        b.poke(SCREEN_END + i, y)
+                        if alone is not None and SCREEN_END + i in mine and not alone[i] and not alone[i + mate.get(SCREEN_END + i, 0)]:
+                            if kept.get(SCREEN_END + i) == x:
+                                continue
+                            kept[SCREEN_END + i] = x
+                        else:
+                            b.poke(SCREEN_END + i, y)
                         diff.append(SCREEN_END + i)
         else:
             pages = b.st['pages']
@@ -923,8 +982,14 @@ class Run:
                         addr = base + off if base is not None else 0xC000 + off
                         if (addr in self.own_lo) if base is not None else (addr in own):
                             continue
-                        pg[i] = y
-                        diff.append(addr if base is not None else (k, addr))
+                        a = addr if base is not None else (k, addr)
+                        if alone is not None and a in mine and not alone[k * 16384 + off] and not alone[k * 16384 + off + mate.get(a, 0)]:
+                            if kept.get(a) == x:
+                                continue
+                            kept[a] = x
+                        else:
+                            pg[i] = y
+                        diff.append(a)
         if regs:
             for i in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27):
                 b.R[i] = R[i]
@@ -939,9 +1004,10 @@ class Run:
 
     def run_build(self, log, saves=None, want=(), on_frame=None, info=None):
         """Run the build through the original's entries: the same game points, the same port and LD A,R values, interrupts
-        taken there only. At each game point the build's game memory is made the original's again (what differed is
+        taken there only. At each game point the build's game memory is made the original's again (sync(); what differed is
         counted in info['state']); a window the build cannot follow is re-synced from the original's registers too and
-        counted in info['lost'] (its picture not compared). on_frame(entry, picture) where the original's was read."""
+        counted in info['lost'] (its picture not compared), the second in a row from all its memory.
+        on_frame(entry, picture) where the original's was read."""
         b, R, mem, ops = self.b, self.b.R, self.b.mem, self.b.sim.opcodes
         bp = b.ports
         b.span = False
@@ -955,6 +1021,9 @@ class Run:
         capture = None
         if not log:
             return None
+        self.alone, self.kept = self.left_alone(log), {}
+        alone = self.alone
+        b.note_hooks(log[0]['state'][0][1] is not None)
         tp, th = log[0]['pt']
         hits, limit = {}, log[0]['n'] * WINDOW_LIMIT + SLACK
         bp.feed, bp.bad, bp.done = list(log[0]['ports']), [], False
@@ -975,8 +1044,11 @@ class Run:
                 if k >= len(log):
                     return None
                 e = log[k]
+                if info['lost'] and info['lost'][-1][0] == e['frame'] - 1:
+                    self.alone, self.kept = None, {}
                 info['lost'].append((e['frame'], lost))
                 self.sync(e['state'], regs=True)
+                self.alone = alone
                 spans, capture = [], None
                 b.span = False
                 pc, reached = R[24], True
@@ -1031,7 +1103,7 @@ class Run:
                         b.span = True
                 if rfeed and mem[pc] == 0xED and mem[(pc + 1) % 65536] == 0x5F:
                     R[15] = rfeed.pop(0)
-            b.cur[0] = pc
+            b.cur[0], b.hook = pc, not game
             op = mem[pc]
             if op == 0x76 and R[26]:
                 R[24] = (pc + 1) % 65536
@@ -1135,6 +1207,24 @@ def ghost_check():
              ('sparse lines', {p for p in area if not p[1] % 4}, False))
     return ['hookdiff ghost: %s, taken for %s' % (what, 'a ghost' if want else 'a figure still drawn')
             for what, ink_, want in cases if still_drawn(shape, ink_) is not want]
+
+
+def kept_check():
+    """sync() on an empty memory. What hook code wrote stays: a byte, a word. What does not: a word with one byte the original writes, what a
+    window that went astray wrote in a new place, the game's own write. -> list of failures"""
+    o, b = flat_original([0] * 0x10000), flat_build([0] * 0x10000)
+    run = Run(o, b)
+    run.begin = o.ram()[0]
+    run.alone = run.left_alone([{'state': ((run.begin[:0x7110 - SCREEN_END] + b'\1' + run.begin[0x7111 - SCREEN_END:], None), None)}])
+    b.note_hooks(False)
+    for regs, writes in ((False, ((True, 0x7100), (True, 0x7110, 0x7111), (True, 0x7120, 0x7121), (False, 0x7130))), (True, ((True, 0x7140),))):
+        for hook, *cells in writes:                 # one instruction each
+            b.hook, b.R[25] = hook, b.R[25] + 4
+            for a in cells:
+                b.mem[a] = 9
+        run.sync(((run.begin, None), list(b.R)), regs=regs)
+    got = [a for a in range(0x7100, 0x7150) if b.peek(a)]
+    return [] if got == [0x7100, 0x7120, 0x7121] else ['hookdiff sync: the build kept %s, wanted 0x7100, 0x7120, 0x7121' % ', '.join(map(hex, got))]
 
 
 def compare(o_scr, b_scr, layer):
@@ -1721,7 +1811,7 @@ def summary(res, limit=12):
                      % res['cut'])
     if res['state']:
         top = res['state'].most_common(6)
-        lines.append('Game RAM  : %d address(es) the build left unlike the original at frame points (re-synced): %s' % (
+        lines.append('Game RAM  : %d address(es) the build left unlike the original at frame points (re-synced where the original writes): %s' % (
             len(res['state']), ', '.join('%s x%d' % (('0x%04X' % a) if isinstance(a, int) else '0x%04X(bank %d)' % (a[1], a[0]), c)
                                          for a, c in top)))
     for d in res['diverged'][:4]:
@@ -1986,7 +2076,7 @@ def selfcheck(frames=240):
     the room routine (never run in play) found as the writer's driver and its table writer reported UNPROVEN.
     -> [problem]"""
     game = made_up_game()
-    bad = ghost_check()
+    bad = ghost_check() + kept_check()
     runs = {}
     b = flat_build(list(game))                                # agrees with the original in everything, but a ROM swallowed a hook's write
     b.R[24], b.rom_writes = 0x8000, {(0x2802, 0x2810): (0x5A, 0)}

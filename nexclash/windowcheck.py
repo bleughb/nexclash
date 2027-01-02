@@ -898,6 +898,7 @@ def run_files(z80, nex, rzx, ranges, stop=None, progress=None, snapshots='auto',
 
 
 CNT, FIG = 0x7000, 0x4884            # the made-up game: a frame counter; the figure's cell (x 32, y 96)
+TABLE = 0x7100                       # memory the made-up game never touches: the 'table' build notes there that its sprite is on
 
 
 def made_up_game(sparks=False):
@@ -920,7 +921,7 @@ def made_up_game(sparks=False):
 
 def made_up_build(mem, window):
     """The figure as sprite 0, none of it on the ULA. window: what the hook there does: 'leave' nothing, 'hide' the sprite,
-    'clip' it to the half the original keeps."""
+    'clip' it to the half the original keeps, 'table': the same, when its note in the game's memory, written once, says the sprite is on."""
     b = list(mem)
     b[0x8800:0x8803] = [0xC3, 0x00, 0xA0]
     b[0x9000:0x9003] = [0xC3, 0x80, 0xA0]
@@ -928,8 +929,10 @@ def made_up_build(mem, window):
     full = nr((0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 0), (0x19, 191))
     m = hd._Asm(b)
     m.org(0xA000).emit(0x01, 0x3B, 0x30, 0xAF, 0xED, 0x79, 0x21, 0x00, 0xA1, 0x01, 0x5B, 0x00, 0xED, 0xB3,
-                       *nr((0x15, 1), (0x34, 0), (0x35, 64), (0x36, 128), (0x37, 0), (0x38, 0x80)), *full, 0xC9)
-    m.org(0xA080).emit(*{'leave': [], 'hide': nr((0x34, 0), (0x38, 0)), 'clip': nr((0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 100), (0x19, 191))}[window],
+                       *nr((0x15, 1), (0x34, 0), (0x35, 64), (0x36, 128), (0x37, 0), (0x38, 0x80)), *full,
+                       *([0x3A, CNT & 255, CNT >> 8, 0xB7, 0xC0, 0x3C, 0x32, TABLE & 255, TABLE >> 8] if window == 'table' else []), 0xC9)
+    clip = nr((0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 100), (0x19, 191))
+    m.org(0xA080).emit(*{'leave': [], 'hide': nr((0x34, 0), (0x38, 0)), 'clip': clip, 'table': [0x3A, TABLE & 255, TABLE >> 8, 0xB7, 0x28, len(clip)] + clip}[window],
                        0x21, FIG & 255, FIG >> 8, 0xC3, 0x03, 0x90)
     for r in range(16):
         b[0xA100 + 16 * r:0xA110 + 16 * r] = [0xFF if r < 8 and c < 8 else 0xE3 for c in range(16)]
@@ -961,7 +964,7 @@ def selfcheck():
         def run(window, stop=None, ranges=((0x8800, 0x880F),)):
             o, b = hd.flat_original(mem), hd.flat_build(made_up_build(mem, window))
             return check(b, hd.own_bytes(o, b), [rec], list(ranges), stop=stop)
-        for window, want, kind in (('clip', 'PASS', None), ('leave', 'FAULT', 'left over'), ('hide', 'FAULT', 'hidden')):
+        for window, want, kind in (('clip', 'PASS', None), ('table', 'PASS', None), ('leave', 'FAULT', 'left over'), ('hide', 'FAULT', 'hidden')):
             r = run(window)
             kinds = {f['kind'] for f in r['faults'] if not f['brief']}
             if r['verdict'] != want or kinds != ({kind} if kind else set()) or r['lost']:

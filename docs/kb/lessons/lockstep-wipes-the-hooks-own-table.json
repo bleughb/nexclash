@@ -1,0 +1,43 @@
+{
+ "id": "lesson.lockstep-wipes-the-hooks-own-table",
+ "kind": "pitfall",
+ "claim": "A lockstep that copies the original's memory over the build's also wipes tables its hooks keep in unused game memory: false faults, and real ones hidden. Keep what hook code wrote where the original changes nothing.",
+ "limit": "Only what hook code wrote, only where the original changes nothing in the whole run: other game variables are still taken over. A 16-bit value is kept whole or not at all; nothing is learned from a part that went astray.",
+ "evidence": [
+  {
+   "game": "games/arc_of_yesod.md",
+   "text": "Its list of sprites on show stands at 0xFBA0, zeros on both sides at the start. standcheck told of 228 dots left over for 23 frames at the room change of frame 1209 of the recording; on JNext nothing is left. With the list kept: no fault.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/druid.md",
+   "text": "With the lists wiped, standcheck passed frames 102623 to 102640; with them kept it finds an enemy standing in the black column right of the play area (191 dots, x 240-255), and JNext shows it there.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/pentagram.md",
+   "text": "Kept byte by byte, half of a hook's return address came from the build and half from the original (0x203E): 10 frames of the window at 9280 lost. Kept as whole 16-bit values: none lost.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "enforced_by": [
+  "nexclash.windowcheck.selfcheck",
+  "nexclash.hookdiff.selfcheck"
+ ],
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "lockstep",
+  "sync",
+  "own table",
+  "sprites left on",
+  "false fault",
+  "hookdiff",
+  "standcheck"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0"
+}
