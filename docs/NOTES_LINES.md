@@ -129,6 +129,8 @@ blocks lie, elsewhere with its loaded state. A proof does not say that no other 
 - `- Look: YYYY-MM-DD, pass: <the person's words>` | `fail: <their words>`. Only a person's; the tool writes its own `agent-judged` one.
 - `- New feature: <one phrase, 60 plain characters at most, no ; and no full stop>`
   One for each thing the build adds and the original has not. The player reads it in the .nxc.
+- `- Player keys: SD save|SD load|mouse|switch|start: menu, 2, then ENTER`
+  One a kind: keys seen working that the original lacks. The .nxc tells them.
 - `- Default 5: met: kept as the original: frame N <what is seen>`
 
 ## Parts with a page of their own

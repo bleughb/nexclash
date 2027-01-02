@@ -14,6 +14,9 @@ It builds the game (`nexclash.py auto`), checks each build against the record, m
 (nexclash/derived.py: pictures without a reason stop it), makes the patch accept every dump (nexclash/nxcdumps.py), starts every
 choice of the menu in the simulator, applies every choice with every dump, runs the released loader on the patch, and writes
 FOLDER/RELEASE/: the patch (.nxc), its recipe (.nxcr), its notes (.nfo). FOLDER/work has the builds, log.txt and result.json.
+Every patch gets the cheats' menu in play (G+H): the place for it is found on the recording and the build, and the menu is opened and
+used in OverSpec ($NEXCLASH_OVERSPEC); no safe place, or no proven cheat: it stops, unless the settings say why. The keys a player
+needs stand in the patch's notes and the .nfo.
 An update keeps the published patch's name, files, cheats, loading picture, help lines, credits, menu in play and wording; it
 stops when a file the published patch accepts is not among the dumps. It writes nothing into the checkout and sends nothing
 anywhere: the last lines say what to do there. "Seen in play" is the record's mark, not this tool's business.
@@ -26,7 +29,11 @@ Settings (every key may be left out):
   cheats                       {"names": {"46862": "Blows harmless"}, "leave": [41251], "most": 8}, by a POKE's first address
   help                         {"Menu line": "two rows of 32"}      colour_sets   {"Enhanced": "how it looks"}
   fields                       {"tested": "...", "replay": "..."}: lines of INF1 and PRF1, set last ("" takes one out)
-  play_menu                    {"hook": "7161", "expect": "3a785c", "bank": 47, ...}: the arguments of the checkout's play_menu.py
+  play_menu                    {"hook": "7161", "expect": "3a785c", "bank": 47, ...}: the arguments of the checkout's play_menu.py,
+                               in place of the place nexclash/menuhook.py finds
+  start_keys                   the keys from the title into play, where the notes have no `- Pace start:` line
+  no_play_menu, no_cheats      why this patch has no menu in play, or no cheat: 5 words or more (without cheats both are needed)
+  keys                         {"SD save": "menu, 2, then ENTER"}: as the notes' `- Player keys:` lines (nexclash/playerkeys.py)
 """
 import argparse
 import collections
@@ -131,7 +138,8 @@ def settings_of(rec, path):
     if path:
         with open(path, encoding='utf-8') as f:
             out.update(json.load(f))
-    known = {'release', 'title', 'publisher', 'year', 'main', 'toggles', 'tape_banks', 'main_line', 'cheats', 'help', 'colour_sets', 'fields', 'play_menu'}
+    known = {'release', 'title', 'publisher', 'year', 'main', 'toggles', 'tape_banks', 'main_line', 'cheats', 'help', 'colour_sets', 'fields', 'play_menu',
+             'start_keys', 'no_play_menu', 'no_cheats', 'keys'}
     if set(out) - known:
         raise Fail('settings: unknown key %s (known: %s)' % (', '.join(sorted(set(out) - known)), ', '.join(sorted(known))))
     return out
@@ -578,12 +586,27 @@ class Release:
         elif self.a.pok and not nxc.trainers(self.f):
             self.pok(self.a.pok)
         self.r['cheats'] = [x[1] for x in nxc.trainers(self.f)]
+        self.menu = self.old_menu() if self.a.remake else self.new_menu()
+        for k in ('no_cheats', 'no_play_menu'):
+            if k in self.set and not (k == 'no_cheats' and self.r['cheats']):
+                self.r[k] = self.set[k]
+
+    def new_menu(self):
+        from nexclash import menuhook
+        try:
+            return menuhook.wanted(self.r['cheats'], self.set, '; '.join(self.r['cheats_left'])[:300])
+        except menuhook.NoHook as e:
+            raise Fail(str(e))
+
+    def old_menu(self):
+        """The patch made again has the menu in play or not, whatever a new one needs"""
+        import play_menu
+        return any(play_menu.MARK in b for b in self.nxc.nex_banks(self.nxc.apply(self.model, game=self.game)).values())
 
     def pok(self, path):
         """A .pok's cheats: only those whose every POKE changes code that ran, or a value the game kept, in the record's recording"""
         nxc, left, own = self.nxc, self.r['cheats_left'], self.set.get('cheats') or {}
-        rzx = [os.path.join(self.folder, x) for x in (self.rec.get('verify') or {}).get('rzx') or []]
-        rzx = [x for x in rzx if os.path.isfile(x)] or sorted(glob.glob(glob.escape(self.folder) + '/*.rzx'))
+        rzx = self.recordings()
         if not rzx:
             raise Fail('--pok needs a recording of the record to prove the cheats against')
         ask = []
@@ -746,7 +769,8 @@ class Release:
         self.names()
         if nxc.nex_screen(was) and not nxc.nex_screen(nxc.apply(self.f, game=self.game)):
             self.picture(was)
-        keep = [(k, inf[k]) for k in ('patch_by', 'credit', 'publisher', 'build_screen', 'colours_by', 'notes', 'cheats_source', 'trainers_played') if inf.get(k)]
+        keep = [(k, inf[k]) for k in ('patch_by', 'credit', 'publisher', 'build_screen', 'colours_by', 'notes', 'fixes', 'cheats_source', 'trainers_played')
+                if inf.get(k)]
         keep += [(k, v) for k, v in inf.items() if re.match(r'enhanced_\d+$', k)]
         have = nxc.text_fields(self.f, b'INF1')
         say = '%s: %s' % (self.a.version, self.a.changes)
@@ -830,18 +854,53 @@ class Release:
         for k, v in (self.set.get('fields') or {}).items():
             self.field(k, v)
         self.plain = self.f
+        self.menu_in_play()
+        self.keys()
+
+    def menu_in_play(self):
+        """The cheats' menu (G+H), at the settings' place or the one nexclash/menuhook.py finds, opened and used in the emulator"""
         import play_menu
-        menu, there = self.set.get('play_menu'), self.old and any(play_menu.MARK in b for b in self.nxc.nex_banks(self.nxc.apply(self.old, game=self.game)).values())
-        if there and not menu:
-            raise Fail('the published patch has the cheats\' menu in play: settings, "play_menu": {"hook": ..., "expect": ..., "bank": ...} '
-                       '(tools/play_menu.py of the checkout says what they are)')
-        if menu:
-            number = lambda v: v if isinstance(v, int) else int(v, 16)
-            kw = {k: bytes.fromhex(v) if k == 'expect' else number(v) for k, v in menu.items()}
-            self.f, report = play_menu.add(self.f, self.game, **kw)
-            self.say('menu in play:', report)
-            self.want = {name: md5(self.nxc.apply(self.f, game=self.game, **k)) for name, k in self.single()}
-            self.r['play_menu'] = str(report).strip().splitlines()[0][:200]
+        from nexclash import menuhook
+        menu = self.set.get('play_menu')
+        was = self.nxc.apply(self.old, game=self.game) if self.old else None
+        if self.old and menuhook.published(play_menu, was) and not self.menu:
+            raise Fail('the published patch has the cheats\' menu in play: an update keeps it (settings, "no_play_menu" is for a patch without)')
+        if not self.menu:
+            return
+        if self.a.remake:
+            if not menu:
+                raise Fail('the patch to make again has the menu in play: settings, "play_menu": {"hook": ..., "expect": ..., "bank": ...}')
+            self.f, report = play_menu.add(self.f, self.game, **menuhook.tool_args(menu))
+            self.r['play_menu'] = dict(report=str(report).strip().splitlines()[0][:200])
+        else:
+            pc = self.rec.get('start_pc')
+            say = lambda *x: (self.say(*x), print(*x, flush=True))
+            try:
+                self.f, self.r['play_menu'] = menuhook.release(self.nxc, play_menu, self.f, self.game, self.notes(), self.set, self.recordings(), self.work,
+                                                               old=was, others=self.single()[1:], say=say, pc=int(pc, 0) if pc else None)
+            except menuhook.NoHook as e:
+                raise Fail(str(e))
+        self.want = {name: md5(self.nxc.apply(self.f, game=self.game, **k)) for name, k in self.single()}
+
+    def recordings(self):
+        rzx = [os.path.join(self.folder, x) for x in (self.rec.get('verify') or {}).get('rzx') or []]
+        return [x for x in rzx if os.path.isfile(x)] or sorted(glob.glob(glob.escape(self.folder) + '/*.rzx'))
+
+    def notes(self):
+        with open(os.path.join(ROOT, 'games', os.path.basename(self.rec['doc'])), encoding='utf-8') as f:
+            return f.read()
+
+    def keys(self):
+        """The keys a player needs, in INF1's notes (nexclash/playerkeys.py); a game that owes one and names none stops here"""
+        from nexclash import playerkeys
+        self.lines = {}
+        if self.a.remake and not playerkeys.passage(self.nxc.text_fields(self.model, b'INF1').get('notes', '')):
+            return                                              # made before the passage was: byte for byte without it
+        try:
+            self.f, self.lines = playerkeys.release(self.nxc, self.f, self.game, self.notes(), self.set.get('keys'), self.toggles + self.colours, self.menu)
+        except ValueError as e:
+            raise Fail(str(e))
+        self.r['keys'] = self.lines
 
     def pak(self):
         self.last_words()
@@ -965,6 +1024,10 @@ class Release:
         wr(path('.nfo'), text.encode('ascii'))
         if max(len(x) for x in text.split('\r\n')) > 78:
             raise Fail('a line of the .nfo is over 78 characters')
+        from nexclash import playerkeys
+        lack = playerkeys.missing(self.nxc.text_fields(self.f, b'INF1').get('notes', ''), self.lines) + ['.nfo: ' + x for x in playerkeys.missing(text, self.lines)]
+        if lack:
+            raise Fail('keys the player is not told: %s' % '; '.join(lack))
         mine = [x for x in self.players if x[1] is not self.game]
         self.release_check(path('.nxc'), self.players if self.old else mine[:1] + self.players[:1])
         words = text + json.dumps(doc) + ' '.join(v for t in (b'INF1', b'PRF1') for v in self.nxc.text_fields(self.f, t).values())
@@ -1006,6 +1069,29 @@ class Release:
         return doc
 
     def new_recipe(self, path):
+        """The recipe of a new patch. With the menu in play: of the patch without it, which the checkout's nxcr_update.py then brings along"""
+        if not self.menu or self.a.remake:
+            return self.own_recipe(path)
+        full, self.f = self.f, self.plain
+        was = os.path.join(self.work, 'without_menu.nxc')
+        try:
+            self.through('pak', None)
+            wr(was, self.f)
+            wr(path[:-5] + '.nxc', self.f)
+            self.write(path, self.own_recipe(path))
+        finally:
+            self.f = full
+        wr(path[:-5] + '.nxc', self.f)
+        code, said = self.script('nxcr_update.py', path[:-5] + '.nxc', self.games, '--was', was)
+        if code:
+            raise Fail('nxcr_update with the menu in play: %s' % said[-300:])
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+        if 'menu-in-play' not in doc.get('features', {}):
+            raise Fail('the recipe does not name the menu in play: %s' % said[-300:])
+        return doc
+
+    def own_recipe(self, path):
         """The engine's own recipe where it made one with assets, else every view with the pictures the toolkit can find"""
         from nexclash import nxcr, nxcrassets, recolour
         had = glob.glob(glob.escape(os.path.join(self.work, 'build')) + '/*.nxcr')
@@ -1165,6 +1251,13 @@ class Release:
         print('  files    %d accepted, %d refused; %d bytes carried for snapshots that differ (at most %d)' % (
             len(r['accepted']), len(r['refused']), r['carried_for_dumps'], self.nxc.RESIDUAL_MAX))
         print('  cheats   %s%s' % (', '.join(r['cheats']) or 'none', ''.join('\n           left out: ' + x for x in r['cheats_left'])))
+        menu = r.get('play_menu')
+        if menu:
+            print('  menu     G+H in play: %s%s' % (menu['report'], ''.join('\n           ' + x for x in menu.get('evidence', []) + menu.get('left_out', []))))
+        for k, what in (('no_play_menu', 'no menu'), ('no_cheats', 'no cheat')):
+            if r.get(k):
+                print('  %-8s %s' % (what, r[k]))
+        print('  keys     %s' % ('; '.join('%s: %s' % x for x in r.get('keys', {}).items()) or 'none needed'))
         print('  proven   %d choices started, %d builds compared with other dumps, loader: %s' % (r['started'], r['compared'], r['loader']))
         if r['without_help']:
             print('  no help  %s: settings, "help": {...}' % ', '.join(r['without_help']))
@@ -1256,6 +1349,8 @@ def selfcheck():
             bad.append('a wrong key in the settings is taken')
         except Fail as e:
             say('helps' in str(e), 'which key is wrong is not said')
+    from nexclash import menuhook, playerkeys
+    bad += ['menuhook: ' + x for x in menuhook.selfcheck()] + ['playerkeys: ' + x for x in playerkeys.selfcheck()]
     say([n for n, _, _ in ascii_names([('A\u00e9.z80', b'', ''), ('a_.z80', b'', '')])] == ['A_.z80', 'a_ (2).z80'], 'ascii_names')
     for x in bad:
         print('FAIL', x)
