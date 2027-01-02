@@ -312,8 +312,6 @@ Verification and speed
 5. Whole alt ROM image: new builds' default (card patch.whole-altrom-image); older games pinned.
    Opt-in rework, path reached: Chuckie Egg, Jet Pac, Match Day, Target Renegade; latent: the other
    alt ROM games. Open: slot1 builds keep NextZXOS's ROM3 at 0x0000-0x1FFF.
-6. `nexclash.py patch` (the users' command) writes the plain .nex WITHOUT nextboot.check (El Capitan
-   Trueno's first plain build crashed at once: 48K tail above 0xC000). Run it in `patch`; refuse or warn.
 8. selftest has no dependency check: without SkoolKit every rebuild prints "got None" and the canary
    blames the TOOL CHAIN. Check the imports (skoolkit, PIL) first; golden check in tools_check.
 
@@ -336,9 +334,6 @@ Analysis tools
 15. Recorder / analyse / survey take 128K; verify.py, nextboot.check stay 48K.
 16. Treasure Island game snapshot: the auto-recorder finds no start / inputs (needs --start/--keys or
    a user RZX).
-40. `nexclash.py convert GAME.z80 --rzx R` stops with "Port readings exhausted" on a recording with
-   Fuse autosave snapshots (Chuckie_Egg.rzx: 9; found 2026-10-26): analyse() replays the RZX as it is,
-   while simrun / auto strip autosaves first. survey strips them before analyse(); `convert` still needs it.
 Toolkit structure
 17. Generic builder = TID engine only. Next: an XOR template (generalise dizzy1.py: 1-bit shadow screen
    + Layer 2), then non-Codemasters engines; virtual read is in dedicated builders only (the generic

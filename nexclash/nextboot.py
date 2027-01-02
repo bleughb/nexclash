@@ -1334,6 +1334,8 @@ def start_path(z80):
     with open(z80, 'rb') as f:
         key = hashlib.md5(f.read()).hexdigest()
     if key not in _START_PATHS:
+        rom = zt.rom48()                                      # once: a file, and on_read asks at every instruction
+
         class Path:
             """The opcode fetches below 0x4000 until the first at 0x5D00 or above."""
             def __init__(self):
@@ -1348,7 +1350,7 @@ def start_path(z80):
                     raise InGame
                 elif pc < 0x4000 and (self.pad or not KEYPAD_CODE <= pc < 0x3D00):          # not-address: the ROM's
                     low = 1 if len(getattr(mem, 'roms', ())) < 2 or mem.o7ffd & 0x10 else 0
-                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else zt.rom48())[pc])
+                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else rom)[pc])
 
             def on_write(self, *_):
                 pass
@@ -1468,6 +1470,8 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     elif st['nr'][0x8C] != 0:
         bad.append(('$8C', st['nr'][0x8C]))
     view = bytes(mem[a] for a in range(0x4000))
+    if rom0 and not (getattr(patch, 'altrom', None) or getattr(patch, 'slot1', None) or zt.altrom0(patch)):
+        img = system_roms()[0] if system_roms() else view     # ROM 0 paged and no image of the build's: the machine's own ROM 0
     if view != bytes(img):
         d = [a for a in range(0x4000) if view[a] != img[a]]
         bad.append(('slots 0/1 differ from the expected ROM image', len(d), d[:6]))

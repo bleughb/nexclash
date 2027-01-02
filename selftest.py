@@ -2374,6 +2374,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
         'OK' if not rb else 'FAIL', part_why(rb, rb[:3])))
     bad = list(bad) + rb
+    from nexclash import buildcore as _bc
+    pb = _bc.plain_selfcheck()
+    print('%-4s tools: a plain build is booted and held against its snapshot (a changed byte and a changed start are seen); convert drops '
+          'an emulator\'s autosaves from a recording%s' % ('OK' if not pb else 'FAIL', part_why(pb, pb[:3])))
+    bad = list(bad) + pb
     from nexclash import chunkverify as _cv
     cvb = _cv.selfcheck()
     print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
