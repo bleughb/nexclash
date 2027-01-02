@@ -5,6 +5,9 @@ HLIB_V_LATE EQU 0x9000          ; not-address: 2 bytes of test RAM
     IFDEF IM1
 HLIB_LATE_ISR EQU 0x7000        ; not-address: the test's routine
     ENDIF
+    IFDEF RATE
+        DEFINE HLIB_V_LINES 0x9002      ; not-address: 2 bytes of test RAM
+    ENDIF
         ORG 0x8000              ; not-address: the test's place
 start:
         INCLUDE "hlib_late.asm"
