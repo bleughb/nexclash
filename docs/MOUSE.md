@@ -51,11 +51,16 @@ All numbers are hex. The parts, `;` between them:
 - `right ...`, `middle ...`: the same for the other two buttons. The Next gives three buttons and a wheel, no fourth or fifth.
 - `wheel up SITE (ADDR)|MASK hold N`, `wheel down ...`: one notch is one press: the bits are set for N passes (2 without `hold`), then left alone for N, then
   the next notch. Good for "next weapon" and "previous". Up is away from you; read from the core's source, not tried with a real wheel.
+- `wheel up SITE call ADDR`: the game's own routine at ADDR is called once for each notch ("next job"). AF, BC, DE and HL are kept round it; say in the
+  evidence that it leaves IX, IY and the other register set alone and does not run through another SITE.
+- `left+right+middle SITE ...`: any of the named buttons is the one key.
+- `x SITE (ADDR) LO..HI move ADDR2`: the step that was made also goes to ADDR2, for a game that keeps its figure's movement in a byte of its own. Several `x`
+  (or `y`) parts are fine when the game moves its figure in more than one place: Arkanoid's last round has a loop of its own.
 - Buttons and wheel parts may name the same SITE: where a game stores one input byte, all of them go there.
 - `org ADDR; ram ADDR`: free RAM for the hooks (60 to 120 bytes a part) and 6 bytes for their values, 3 more for each wheel part. Both must be zero in the build.
 - `never pages`: a 128K game whose 7FFD never changes in play may have its sites and hooks at C000-FFFF too. Say in the evidence how you know.
 
-A game with a reader of its own can have the extra buttons as well: `- Mouse: switch 88B9:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
+A game with a reader of its own can have the extra buttons as well: `- Mouse: switch ADDR:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
 
 A SITE is whole instructions, 3 bytes or more, that move into the hook. None may jump, use the stack or read a port, and nothing may jump
 into them past the first byte (read the code: the module cannot see that). Hooks keep every register, the flags and R.
@@ -70,7 +75,8 @@ runs the game with and without the option to frame `--split` (it must be in play
 button. A still mouse must leave the position as the original has it, frame by frame. Then drive the finished `_mouse_` build in an emulator with
 a Next mouse (OverSpec: the `mouse` command; `dx`, `dy` are totals over `frames`, `dy` counts down the screen) and look at the picture.
 
-Tried in full, as trials that no release has: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader). Black Raven's reader
+Played in the emulator: Arkanoid (patch: bat and fire) and Lemmings (switch: the game's own reader). Lemmings showed that one flag can move the
+pointer while the buttons wait for a second one: try every button, not only the pointer, before a switch is called done. Black Raven's reader
 (switch 79B2:00>01) follows the mouse from its menu; play needs its second disc.
 
 ## On a real Next

@@ -66,11 +66,11 @@ FEATURE = 'Mouse support: an option, off by default'
 
 
 class Part(object):
-    """One hook: what ('x', 'y' or a button), at, form ('a', 'mem', 'set', 'clear'), addr, lo, hi, limit, shift, flip, mask, hold."""
+    """One hook: what ('x', 'y' or a button), at, form ('a', 'mem', 'set', 'clear', 'call'), addr, lo, hi, limit, shift, flip, mask, hold."""
 
     def __init__(self, what, at, form, **k):
         self.what, self.at, self.form = what, at, form
-        self.addr, self.lo, self.hi = k.get('addr'), k.get('lo'), k.get('hi')
+        self.addr, self.lo, self.hi, self.move = k.get('addr'), k.get('lo'), k.get('hi'), k.get('move')
         self.limit, self.shift, self.flip, self.mask = k.get('limit', LIMIT), k.get('shift', 0), k.get('flip', False), k.get('mask')
         self.hold = k.get('hold', HOLD)
 
@@ -85,8 +85,9 @@ class Option(object):
 
 
 _MOVE = re.compile(r'(x|y) ([0-9a-f]{4}) (?:(a)|\(([0-9a-f]{4})\) ([0-9a-f]{1,2})\.\.([0-9a-f]{1,2}))'
-                   r'(?: limit ([0-9a-f]{1,2}))?(?: (/2|/4|\*2))?( flip)?$')
-_PRESS = re.compile(r'(left|right|middle|wheel up|wheel down) ([0-9a-f]{4}) \(([0-9a-f]{4})\)([|&])([0-9a-f]{1,2})(?: hold ([0-9a-f]{1,2}))?$')
+                   r'(?: move ([0-9a-f]{4}))?(?: limit ([0-9a-f]{1,2}))?(?: (/2|/4|\*2))?( flip)?$')
+_CALL = re.compile(r'(wheel up|wheel down) ([0-9a-f]{4}) call ([0-9a-f]{4})$')
+_PRESS = re.compile(r'((?:left|right|middle)(?:\+(?:left|right|middle))*|wheel up|wheel down) ([0-9a-f]{4}) \(([0-9a-f]{4})\)([|&])([0-9a-f]{1,2})(?: hold ([0-9a-f]{1,2}))?$')
 
 
 def _pokes(text):
@@ -145,12 +146,14 @@ def parse(text):
         return _parse_amx(rest, t)
     parts, place, still = [], {}, False
     for p in (x.strip() for x in rest.split(';')):
-        m, b, o = _MOVE.match(p), _PRESS.match(p), re.match(r'(org|ram) ([0-9a-f]{4})$', p)
+        m, b, c, o = _MOVE.match(p), _PRESS.match(p), _CALL.match(p), re.match(r'(org|ram) ([0-9a-f]{4})$', p)
         if m:
-            w, at, a, addr, lo, hi, limit, scale, flip = m.groups()
+            w, at, a, addr, lo, hi, move, limit, scale, flip = m.groups()
+            if a and move:
+                raise ValueError('mouse patch %r: move only with (ADDR) LO..HI' % p)
             k = dict(limit=int(limit, 16) if limit else LIMIT, shift={None: 0, '/2': 1, '/4': 2, '*2': -1}[scale], flip=bool(flip))
             if not a:
-                k.update(addr=int(addr, 16), lo=int(lo, 16), hi=int(hi, 16))
+                k.update(addr=int(addr, 16), lo=int(lo, 16), hi=int(hi, 16), move=int(move, 16) if move else None)
                 if k['lo'] >= k['hi']:
                     raise ValueError('mouse patch %r: LO..HI, the lower first' % p)
             if not 1 << max(k['shift'], 0) <= k['limit'] <= 0x3F:
@@ -162,6 +165,8 @@ def parse(text):
             if b.group(6) and w not in WHEEL or not 1 <= n <= 0x40:
                 raise ValueError('mouse patch %r: hold 1..40, for the wheel only' % p)
             parts.append(Part(w, int(at, 16), 'set' if op == '|' else 'clear', addr=int(addr, 16), mask=int(mask, 16), hold=n))
+        elif c:
+            parts.append(Part(c.group(1), int(c.group(2), 16), 'call', addr=int(c.group(3), 16), hold=1))
         elif p == 'never pages':
             still = True
         elif o:
@@ -169,8 +174,8 @@ def parse(text):
         else:
             raise ValueError('mouse patch: %r is no part (docs/MOUSE.md)' % p)
     whats = [p.what for p in parts]
-    if not parts or len(set(whats)) != len(whats) or any(p.at == q.at for p in parts if p.what in PORT for q in parts if q is not p):
-        raise ValueError('mouse patch: one part each for x, y, a button and a way of the wheel; x and y at a site of their own')
+    if not parts or len({w for w in whats if w not in PORT}) != sum(w not in PORT for w in whats) or any(p.at == q.at for p in parts if p.what in PORT for q in parts if q is not p):
+        raise ValueError('mouse patch: one part each for a button and a way of the wheel; x and y at sites of their own')
     if route == 'switch' and any(p.what in PORT for p in parts):
         raise ValueError('mouse switch: the game moves by its own reader, only buttons and the wheel may follow')
     if set(place) != {'org', 'ram'}:
@@ -242,6 +247,8 @@ def _step(p, ram):
 
 def _press(p):
     """The part's bits set or cleared in its byte; HL and A used"""
+    if p.form == 'call':
+        return b'\xCD' + _w(p.addr)                                      # the game's own routine, once for a notch; BC, DE, HL and AF are kept round it
     return b'\x21' + _w(p.addr) + b'\x7E' + (bytes([0xF6, p.mask]) if p.form == 'set' else bytes([0xE6, p.mask ^ 255])) + b'\x77'
 
 
@@ -277,7 +284,7 @@ def hook(p, orig, m1, org, ram, more=(), wheel=None):
                 c += _notch(q, wheel[q.what])
                 continue
             body = _press(q)
-            c += b'\x01' + _w(PORT['buttons']) + b'\xED\x78\x2F' + bytes([0xE6, BUTTON[q.what], 0x28, len(body)]) + body      # IN A,(C) / CPL / AND bit / JR Z
+            c += b'\x01' + _w(PORT['buttons']) + b'\xED\x78\x2F' + bytes([0xE6, sum(BUTTON[b] for b in set(q.what.split('+'))), 0x28, len(body)]) + body      # IN A,(C) / CPL / AND bit / JR Z
         c += load
     else:
         c += save
@@ -292,7 +299,8 @@ def hook(p, orig, m1, org, ram, more=(), wheel=None):
             else:                                                      # ADD A,D / JR C,hi / CP hi+1 / JR C,store / hi: LD A,hi / JR store
                 up = b'\x82\x38\x04' + bytes([0xFE, p.hi + 1, 0x38, 0x0D, 0x3E, p.hi, 0x18, 0x09])
             down = b'\x82\x30\x04' + bytes([0xFE, p.lo, 0x30, 0x02, 0x3E, p.lo])     # ADD A,D / JR NC,lo / CP lo / JR NC,store / lo: LD A,lo
-            body = b'\x3A' + _w(p.addr) + b'\xCB\x7A' + bytes([0x20, len(up)]) + up + down + b'\x32' + _w(p.addr)
+            body = b'\x3A' + _w(p.addr) + b'\xCB\x7A' + bytes([0x20, len(up)]) + up + down + (b'\x32' + _w(p.addr) if p.move is None else
+                b'\x21' + _w(p.addr) + b'\x4F\x96\x32' + _w(p.move) + b'\x71')             # LD HL,addr / LD C,A / SUB (HL) / LD (move),A / LD (HL),C
             c += b'\x7A\xB7' + bytes([0x28, len(body)]) + body + load   # LD A,D / OR A / JR Z: no step, no write
         c += orig
     c += b'\x32' + _w(rt) + b'\x3A' + _w(rr) + b'\xED\x4F\x3A' + _w(rt) + b'\xC9'
@@ -882,8 +890,8 @@ def selfcheck():
     b = [passes(DEMO.replace('left 8009 (9002)|10', 'right 8009 (9002)&01'), [(0, 0)], held=h)[0][0][2] for h in ((), ('right',))]
     want(b == [3, 2], 'the right button clearing %s' % b)
     # the wheel: a notch is one press of N passes, then N without; up is not down; two notches are two presses; a wrap is no jump
-    def turns(text, notches, start=0):
-        banks = _banks()
+    def turns(text, notches, start=0, code=_G):
+        banks = _banks(code)
         apply(banks, False, 0, parse(text))
         mem, ms, out, seen = _mem(banks), Mouse(_Still()), [], []
         ms.wheel = start
@@ -905,6 +913,25 @@ def selfcheck():
     want(u == [0, 32, 32, 0, 0, 16, 16, 0, 0, 0], 'down, then up: %s' % u)
     u = turns(both.replace('|20', '|20 hold 1'), [0, 3, 0, 0, 0, 0, 0, 0])[0]
     want(u == [0, 32, 0, 32, 0, 32, 0, 0], 'hold 1: %s' % u)
+    # a wheel part may call the game's own routine: once for a notch, every register kept (this one leaves none of AF, BC, DE, HL as it was)
+    sub = _G + bytes(0x40 - len(_G)) + bytes.fromhex('3A0290C6103202900100001100002100009FC9')
+    u, g = turns('patch wheel up 8009 call 8040; org A000; ram B000', [0, -1, 0, 0, -3, 0, 0, 0, 0, 0, 0], code=sub)
+    want(u == [0, 16, 0, 0, 16, 0, 16, 0, 16, 0, 0], 'a call for each notch: %s' % u)
+    want(g == passes(None, [(0, 0)] * 11)[1], 'the called routine changes a register')
+    b = [passes(DEMO.replace('left ', 'left+middle '), [(0, 0)], held=h)[0][0][2] for h in ((), ('left',), ('middle',), ('right',))]
+    want(b == [3, 0x13, 0x13, 3], 'two buttons for one key %s' % b)
+    # two sites for x, each in its turn, and the step also given as the game's own movement byte; at a wall it is what was left to the wall
+    b = passes('patch x 8000 (9001) 08..70 move 9002; org A000; ram B000', [(0, 0), (5, 0), (-9, 0), (20, 0), (20, 0)])
+    want([a[1] for a in b[0]] == [100, 105, 96, 112, 112], 'x in a byte with move %s' % b[0])
+    steps = []
+    banks = _banks()
+    apply(banks, False, 0, parse('patch x 8000 (9001) 08..70 move 9004; x 800E (9003) 00..FF; org A000; ram B000'))
+    mem, ms = _mem(banks), Mouse(_Still(), 250, 3)
+    for dx in (0, 5, -9, 30):
+        ms.move(dx, 0)
+        _call(mem, GAME, STOP, ms, **regs)
+        steps.append((mem[0x9001], mem[0x9003], mem[0x9004]))
+    want(steps == [(100, 0, 0), (105, 0, 5), (96, 0, 0xF7), (112, 6, 16)], 'two x sites and the movement byte %s' % steps)
     b = [passes(both, [(0, 0)], held=h)[0][0][2] for h in ((), ('left',))]
     want(b == [3, 0x43], 'a button at the wheel\'s site %s' % b)
     b = [passes('switch 9000:64>01; right 8009 (9002)|10; org A000; ram B000', [(0, 0)], held=h)[0][0][::2] for h in ((), ('right',))]
@@ -924,7 +951,8 @@ def selfcheck():
     refuses(lambda: passes(DEMO.replace('org A000', 'org 9000'), []), 'an org on used RAM')
     refuses(lambda: passes(DEMO.replace('ram B000', 'ram A010'), []), 'RAM inside the hooks')
     refuses(lambda: passes(DEMO.replace('800E', '8001'), []), 'two sites that overlap')
-    for t in ('patch x 8000 a', 'patch x 8000 b; org A000; ram B000', 'patch x 8000 a; x 8009 a; org A000; ram B000', 'switch 79B2=1', 'wheel', 'patch wheel 8000 (9000)|1; org A000; ram B000', 'own 5',
+    for t in ('patch x 8000 a', 'patch x 8000 b; org A000; ram B000', 'patch x 8000 a; x 8000 (9000) 0..9; org A000; ram B000',
+              'patch left 8000 (9000)|1; left 8009 (9000)|1; org A000; ram B000', 'patch x 8000 a move 9000; org A000; ram B000', 'switch 79B2=1', 'wheel', 'patch wheel 8000 (9000)|1; org A000; ram B000', 'own 5',
               'patch x 8000 (9000) B0..10; org A000; ram B000', 'patch x 8000 a limit 80; org A000; ram B000'):
         refuses(lambda t=t: parse(t), repr(t))
     for op in (b'\xC9\x00\x00', b'\x18\x00\x00', b'\xF5\x00\x00', b'\x3E\x01\xCD\x00\x90'):
