@@ -48,6 +48,7 @@
   "first_overlap": "a, b",
   "fit_steps": "pairs",
   "fits": "f, e, ram_top",
+  "fix_entries": "v",
   "fix_label": "f",
   "fix_label_seen": "body, label, key=b'fix_label'",
   "fresh_state": "",
