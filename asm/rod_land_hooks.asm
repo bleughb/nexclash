@@ -11,6 +11,7 @@
 ;   e_show  (after the HALT, before the OUT that changes the screens) shows both: all in the top border.
 ;   e_new   (a scene is over) drops the list not yet shown: the original never shows its last picture.
 ;   e_fade / e_step (the dissolve of a scene end, 17 steps; other pages use the same loop): the figures lose their dots by the game's own ROM bytes, then go.
+; With PAINTED defined (asm/rod_land_painted.asm) the same hooks for the painted pictures of the pack beside the patch.
 ; In play the game keeps interrupts off but for its HALT, so the hooks page what they need in slots 0, 2 and 3 and put the
 ; game's own pages back. Colours and outlines are data: the pattern pages, the records and the palette (paint: no code changes).
         DEVICE ZXSPECTRUMNEXT
@@ -76,6 +77,11 @@ W_CO      EQU W_VAR + 72                        ; 2 bytes: the hidden working pi
 W_CB      EQU W_VAR + 74                        ; its first page
 W_CI      EQU W_VAR + 75
 W_DIRTY   EQU W_VAR + 76                        ; 1 = the working pictures must be cleared before the crocodiles
+W_PAL     EQU W_VAR + 78                        ; painted: palette offset * 16 of an enemy of the scene, else 0
+W_MIR     EQU W_VAR + 79                        ; ... a tile's mirror bits
+W_BX      EQU W_VAR + 80                        ; ... 2 bytes: a picture's sprite x
+W_BY      EQU W_VAR + 82                        ; ... its sprite y
+        IFNDEF PAINTED
 ; the tables' page (filled by the build: rod_land.py tables)
 TB        EQU 0x6000                            ; not-address: where slot 3 stands
 T_REC     EQU TB                                ; 10 bytes a picture: palette offset * 16, -, four tiles
@@ -86,15 +92,27 @@ T_ATTR    EQU TB + 0x1286                       ; palette offsets * 16 of blast,
 T_SCENE   EQU TB + 0x1300                       ; 4 bytes a scene: the first picture of its two enemy sets
 T_BOSS    EQU TB + 0x1400                       ; 4 bytes a boss picture: bank, x, y there, -
 T_CROC    EQU TB + 0x1480                       ; a byte a crocodile picture: its place, 0-12
+        ELSE
+TB        EQU 0x6000                            ; not-address: where slot 3 stands
+        ENDIF
 ID_16     EQU 324                               ; not-address: rod_land_art ID_16, ID_WAND, ID_BUB
 ID_WAND   EQU 389
 ID_BUB    EQU 395
 LINES     EQU 176                               ; not-address: lines of the play area
+        IFNDEF PAINTED
 DELTA_L   EQU 83                                ; not-address: R correction e_list
 DELTA_B   EQU 20                                ; not-address: R correction e_boss
 DELTA_C   EQU 104                               ; not-address: R correction e_crocs
 DELTA_S   EQU 122                               ; not-address: R correction e_show
 DELTA_N   EQU 122                               ; not-address: R correction e_new
+        ELSE
+DELTA_L   EQU 83                                ; not-address: R corrections, as below without the paintings
+DELTA_B   EQU 20                                ; not-address
+DELTA_C   EQU 104                               ; not-address
+DELTA_S   EQU 122                               ; not-address
+DELTA_N   EQU 122                               ; not-address
+DELTA_O   EQU 122                               ; not-address: R correction e_load
+        ENDIF
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -117,6 +135,9 @@ e_list: HLIB_R_IN
         HLIB_SPEED_IN V_SPD
         PAGES_IN
         call hlib_pace_open
+        IFDEF PAINTED
+        call begin
+        ELSE
         xor a
         ld (V_RSUM),a
         ld (W_N),a
@@ -136,6 +157,7 @@ e_list: HLIB_R_IN
         inc (hl)
 .g2:    ld hl,BASE_T
         ld (W_T),hl
+        ENDIF
         ld a,(SITE_LOCAL_DATA_SCENE_NUMBER)
         cp 29
         call z,front
@@ -220,6 +242,7 @@ fig24:  ld a,(ix+3)
         ld l,a
         ld h,0
         jr .id
+        IFNDEF PAINTED
 .set:   ld c,a
         ld a,(SITE_LOCAL_DATA_SCENE_NUMBER)
         add a,a
@@ -240,6 +263,41 @@ fig24:  ld a,(ix+3)
         ld d,(hl)
         ex de,hl
         add hl,a
+        ELSE
+.set:   ld c,a
+        ld a,(SITE_LOCAL_DATA_SCENE_NUMBER)
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,T_SCN
+        add hl,de
+        add hl,de                               ; 8 bytes a scene
+        ld b,2 * 16                             ; not-address: the first set's colours
+        ld a,c
+        sub 84
+        cp 20
+        jr c,.a
+        sub 20
+        inc hl
+        inc hl
+        ld b,3 * 16                             ; not-address: the second's
+.a:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ex de,hl
+        add hl,a
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,b
+        ld (W_PAL),a
+        call place
+        call pic
+        xor a
+        ld (W_PAL),a
+        ret
+        ENDIF
 .id:    call place
         jp four
 .pay:   ld e,(hl)                               ; a row of t24 / t16: time, M1s
@@ -267,6 +325,7 @@ place:  push hl
         call place2
         pop hl
         ret
+        IFNDEF PAINTED
 ; HL = the box's first column
 place2: add hl,31
         ld (W_X),hl
@@ -275,6 +334,16 @@ place2: add hl,31
         ld (W_Y),a
         ret
 
+        ELSE
+; HL = the box's first column -> W_X, W_Y its sprite place
+place2: add hl,32
+        ld (W_X),hl
+        ld a,(ix+0)
+        ld (W_Y),a
+        ret
+
+        ENDIF
+        IFNDEF PAINTED
 ; HL = a picture's number: its four tiles, two by two
 four:   ld a,(ix+0)
         or a
@@ -315,6 +384,55 @@ right:  push hl
         pop hl
         ret
 
+        ELSE
+; HL = a picture's number: its sprites, unless its line is 0. pic: whatever its line is
+four:   ld a,(ix+0)
+        or a
+        ret z
+pic:    ld de,T_PTR
+        add hl,hl
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,(W_PAL)
+        ld h,a
+        ld a,(de)
+        or h
+        ld (W_A),a
+        inc de
+        ld a,(de)
+        inc de
+        ex de,hl
+        or a
+        ret z
+        ld b,a
+        ld de,(W_X)
+        ld (W_BX),de
+        ld a,(W_Y)
+        ld (W_BY),a
+.s:     push bc
+        ld a,(hl)
+        inc hl
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        push hl
+        ld hl,(W_BX)
+        add hl,de
+        ld (W_X),hl
+        pop hl
+        ld a,(W_BY)
+        add a,(hl)
+        inc hl
+        ld (W_Y),a
+        call tile
+        pop bc
+        djnz .s
+        ret
+
+        ENDIF
 fig16:  ld a,(ix+3)
         or a
         ret z
@@ -370,6 +488,7 @@ wand:   ld a,(ix+3)
         add hl,hl
         add hl,hl
         call place2
+        IFNDEF PAINTED
         ld a,(ix+2)
         ld hl,ID_WAND
         add hl,a
@@ -382,6 +501,12 @@ wand:   ld a,(ix+3)
         pop bc
         djnz .t
         ret
+        ELSE
+        ld a,(ix+2)
+        ld hl,ID_WAND
+        add hl,a
+        jp pic
+        ENDIF
 ; x >> 2 = 0 to 37: the wand plot's time in 1/16 lines, its M1s and its call's (columns off the screen are not drawn)
 twand:
         DB 80,18, 101,66, 119,106, 138,26, 152,66, 166,105
@@ -436,6 +561,7 @@ blast:  ld a,(SITE_LOCAL_REC_BLAST)
         ld h,0
         add hl,hl
         call place2
+        IFNDEF PAINTED
         ld a,(T_ATTR)
         ld (W_A),a
         ld hl,T_BLAST
@@ -459,6 +585,14 @@ blast:  ld a,(SITE_LOCAL_REC_BLAST)
         dec c
         jr nz,.row
         ret
+        ELSE
+        ld hl,ID_BLAST
+        ld a,(ix+2)
+        or a
+        jr z,.r
+        inc hl
+.r:     jp pic
+        ENDIF
 
 ; a rising ladder: cell row + 4, byte pair, active, pieces of 8 lines; one ladder piece from another pattern when one is left
 ladder: ld a,(ix+2)
@@ -485,6 +619,7 @@ ladder: ld a,(ix+2)
         add a,a
         add a,a
         ld (W_Y),a
+        IFNDEF PAINTED
         ld a,(T_ATTR + 1)
         ld (W_A),a
         ld b,(ix+3)
@@ -494,6 +629,25 @@ ladder: ld a,(ix+2)
         jr nz,.two
         inc hl
         inc hl
+        ELSE
+        ld hl,T_LAD
+        ld b,O_PINK * 16
+        ld a,ixl
+        cp low SITE_LOCAL_REC_LADDER1
+        jr z,.tam
+        ld hl,T_LAD + 4
+        ld b,O_VIOLET * 16
+.tam:   ld (W_BX),hl
+        ld a,b
+        ld (W_A),a
+        ld b,(ix+3)
+.l:     ld hl,(W_BX)
+        ld a,b
+        dec a
+        jr nz,.two
+        inc hl
+        inc hl
+        ENDIF
 .two:   push bc
         call tile
         pop bc
@@ -506,7 +660,11 @@ ladder: ld a,(ix+2)
         ret
 
 ; scene 30: the eight platform cells the game draws in front of the elephant
+        IFNDEF PAINTED
 front:  ld a,(T_ATTR + 2)
+        ELSE
+front:  ld a,O_FLOWER * 16
+        ENDIF
         ld (W_A),a
         ld de,.xy
         ld b,8
@@ -521,7 +679,11 @@ front:  ld a,(T_ATTR + 2)
         inc de
         ld (W_Y),a
         push de
+        IFNDEF PAINTED
         ld hl,T_FRONT
+        ELSE
+        ld hl,T_FRO
+        ENDIF
         call tile
         pop de
         pop bc
@@ -536,9 +698,18 @@ tile:   ld e,(hl)
         inc hl
         ld d,(hl)
         inc hl
+        IFNDEF PAINTED
         ld a,d
         inc a
         ret z                                   ; nothing in it
+        ELSE
+        ld a,d
+        and 0x0C                                ; its mirror bits, where a sprite's attribute 2 has them
+        ld (W_MIR),a
+        ld a,d
+        and 3
+        ld d,a
+        ENDIF
         ld a,(W_Y)
         cp 17
         ret c
@@ -580,6 +751,12 @@ tile:   ld e,(hl)
         inc hl
         ld a,(W_A)
         or d                                    ; palette offset, x bit 8
+        IFDEF PAINTED
+        ld de,W_MIR
+        ex de,hl
+        or (hl)
+        ex de,hl
+        ENDIF
         ld (hl),a
         inc hl
         ld a,c
@@ -592,6 +769,7 @@ tile:   ld e,(hl)
         inc hl
         ld (hl),c                               ; a 4-bit pattern, N6
         pop de
+        IFNDEF PAINTED
         ld a,(W_L)                              ; the tile, for the dissolve
         ld h,a
         ld a,b
@@ -608,6 +786,7 @@ tile:   ld e,(hl)
 .k:     ld (hl),e
         inc hl
         ld (hl),d
+        ENDIF
 .no:    pop hl
         ret
 .bad:   ld hl,V_BAD
@@ -758,6 +937,18 @@ e_show: HLIB_R_IN
         push de
         push hl
         PAGES_IN
+        IFDEF PAINTED
+        nextreg 0x50,PAINTPG
+        ld a,(V_STATE)
+        cp 2
+        jr nz,.old
+        call begin                              ; a new scene: its flowers, no figure yet
+        nextreg 0x50,PAINTPG                    ; sending patterns took slot 0
+        call p_first                            ; its picture made ready, the original's time waited for
+        ld a,1
+        ld (V_PEND),a
+.old:
+        ENDIF
         call hlib_debt_open
         ld a,(V_PEND)
         or a
@@ -765,10 +956,16 @@ e_show: HLIB_R_IN
         xor a
         ld (V_PEND),a
         call commit
+        IFNDEF PAINTED
         call layer2
+        ENDIF
         jr .on
 .none:  call hide
-.on:    ld a,6                                  ; the hook's part at the caller's speed, 1/16 lines
+.on:
+        IFDEF PAINTED
+        call p_show
+        ENDIF
+        ld a,6                                  ; the hook's part at the caller's speed, 1/16 lines
         call hlib_debt_close
         PAGES_OUT
         ; the game dims its whole play area by turning the bright bit of both screens over (0xB392): the second palettes
@@ -829,6 +1026,7 @@ commit: ld a,(W_L)
 ; nothing on show
 hide:   xor a
         ld (W_N),a
+        IFNDEF PAINTED
         ld (W_L2),a
         call commit
 ; Layer 2 as W_L2 says; it is empty again for the next list
@@ -866,6 +1064,9 @@ layer2: ld hl,W_L2
         xor a
         ld (W_L2),a
         ret
+        ELSE
+        jp commit
+        ENDIF
 
 ; ---- one boss box on a ready Layer 2 picture ----------------------------------------------------------------------------
 e_boss: HLIB_R_IN
@@ -899,6 +1100,7 @@ e_boss: HLIB_R_IN
         mul d,e
         ld a,e
         ld (V_RSUM),a
+        IFNDEF PAINTED
         ; its lines on the screen
         ld a,(ix+0)
         sub 32
@@ -964,6 +1166,10 @@ e_boss: HLIB_R_IN
         ld (W_L2 + 3),a
         ld a,1
         ld (W_L2),a
+        ELSE
+        nextreg 0x50,PAINTPG
+        call p_boss
+        ENDIF
 .done:  ld hl,(W_T)
         ld a,(V_SPD)
         call hlib_pace_wait
@@ -983,6 +1189,7 @@ e_crocs:
         HLIB_SPEED_IN V_SPD
         PAGES_IN
         call hlib_pace_open
+        IFNDEF PAINTED
         ld a,(W_CH)
         xor 1
         ld hl,W_CS
@@ -1006,6 +1213,20 @@ e_crocs:
         call .all
         xor a
         call .all
+        ELSE
+        exx                                     ; the game counts on them here, not at the other bosses
+        push bc
+        push de
+        push hl
+        exx
+        nextreg 0x50,PAINTPG
+        call p_crocs
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        ENDIF
         ld hl,6 * 514
         ld a,(V_SPD)
         call hlib_pace_wait
@@ -1015,6 +1236,7 @@ e_crocs:
         HLIB_SPEED_OUT V_SPD
         HLIB_R_OUT
         jp SITE_LOCAL_CROCS_DONE
+        IFNDEF PAINTED
 .all:   ld (W_CI),a
         ld ix,SITE_LOCAL_REC_CROCS
         ld hl,(W_CO)
@@ -1176,6 +1398,7 @@ croc_clear:
         djnz .pg
         ret
 
+        ENDIF
 ; ---- a scene is over (or the first one starts) -----------------------------------------------------------------------------
 e_new:  HLIB_R_IN
         push af
@@ -1183,6 +1406,7 @@ e_new:  HLIB_R_IN
         xor a
         ld (V_PEND),a
         HLIB_SPEED_IN V_SPD
+        IFNDEF PAINTED
         push de
         push hl
         PAGES_IN
@@ -1194,6 +1418,7 @@ e_new:  HLIB_R_IN
         PAGES_OUT
         pop hl
         pop de
+        ENDIF
         HLIB_SPEED_OUT V_SPD
         pop bc
         ld a,DELTA_N
@@ -1205,6 +1430,7 @@ e_new:  HLIB_R_IN
         jp SITE_LOCAL_SCENE_NEXT
 .first: jp SITE_LOCAL_SCENE_LOAD
 
+        IFNDEF PAINTED
 ; ---- the dissolve of a scene end ----------------------------------------------------------------------------------------------
 ; A dot whose ROM bit is 0 becomes transparent: the game takes the same dot out of the screen below, so the paper shows.
 STEP_T    EQU 14494                             ; not-address: 206,547 T, a step of the original (1/16 lines)
@@ -1613,9 +1839,13 @@ fade_boss:
         jr c,.r
         nextreg 0x53,TAB
         ret
+        ELSE
+        INCLUDE "rod_land_paint.asm"
+        ENDIF
         ASSERT $ <= 0x3C80
 rom_end:
 
+        IFNDEF PAINTED
 ; ---- set-up (the loader stub calls it once) ---------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's setup origin
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
@@ -1670,3 +1900,4 @@ setup_end:
 
         SAVEBIN "rodland_rom.bin",ROM_ORG,rom_end-ROM_ORG
         SAVEBIN "rodland_setup.bin",0xD000,setup_end-0xD000   ; not-address: the loader stub's setup origin, as above
+        ENDIF

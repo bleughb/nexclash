@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, rod_land_art as art, runchecks, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, rod_land_art as art, rod_land_music as rm, rod_land_painted as pp, runchecks, sitetable, visiblecheck
 
 ENGINE = 'rod_land'
 T = sitetable.load(ENGINE)
@@ -126,7 +126,11 @@ def pictures_of(banks):
 class Patch:
     name = 'Rod-Land: every figure -> hardware sprites, bosses -> Layer 2 (alt ROM hooks, 48 bytes of hook RAM under the stack)'
 
-    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None, white=False):
+    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None, white=False, pages=None, painted=False, music=None,
+                 music_room=False):
+        """pages: {8K page: bytes} of the paintings' code (rod_land_painted.code_pages), in every build that comes with the pack; painted:
+        "Painted scenery", the three bytes of the set-up that make the build read it; music: rod_land_music.Music, "Atari ST music"; music_room: its
+        banks empty, in every build of a patch with that line (a line cannot add banks)"""
         self.hooks, self.ring, self.cmap, self.white = hooks, ring, cmap, white
         self.leave, self.change = leave, change     # a negative's: sites not hooked, a change to the compiled art
         self.prof = load_profile() if hooks else None
@@ -136,6 +140,8 @@ class Patch:
         if hooks:
             at = self.syms['palette'] - self.syms['setup']
             self.stub_extra = self.stub_extra[:at] + art.palette(white)[1] + self.stub_extra[at + 256:]
+            if pages:
+                self.stub_extra = pp.with_setup(self.stub_extra, self.syms['setup'], painted)
         self.setup_call = self.syms['setup'] if hooks else None
         self.hook_page_data = b''
         self.uses_printer_buffer = False
@@ -154,7 +160,29 @@ class Patch:
         self.page = bytes(page)
         self.altrom_low = (ALT_PAGE + 1, rom[:PAGE])
         self.sites = []
-        self.extra_banks = {}
+        pages, self.music_sites = dict(pages or {}), []
+        if hooks and (music or music_room):
+            self._add_music(music, pages)
+        self.extra_banks = {p // 2: pages.get(p & ~1, bytes(PAGE)) + pages.get(p | 1, bytes(PAGE)) for p in pages} if hooks else {}
+
+    def _add_music(self, music, pages):
+        """The line's banks and, with music, its ways in: in the ROM copy and in the painted hooks that take the copy's place"""
+        y = rm.syms(self.prof)
+        pages.update({p: bytes(PAGE) for b in rm.BANKS for p in (2 * b, 2 * b + 1)})
+        if not music:
+            return
+        made, self.music_report = music.pages(y, bytes.fromhex(self.prof['music_hooks']['mus']))
+        pages.update(zip(range(y['PG_MUS'], y['PG_MUS'] + len(made)), made))
+        self.music_sites = rm.sites(self.prof)
+        rom = bytearray(self.page)
+        paint = bytearray(pages[pp.ROMPG]) if pp.ROMPG in pages else None
+        for a, b in rm.rom_code(self.prof):
+            rom[a - 0x2000:a - 0x2000 + len(b)] = b                 # not-address: offset in the page
+            if paint:
+                paint[a - ROM_ORG:a - ROM_ORG + len(b)] = b
+        self.page = bytes(rom)
+        if paint:
+            pages[pp.ROMPG] = bytes(paint)
 
     def compiled(self, banks):
         pics, extras, boss, sets = pictures_of(banks)
@@ -183,6 +211,10 @@ class Patch:
                 b2[a - 0x8000:a - 0x8000 + len(new)] = new                          # not-address: where bank 2 stands
             b2[STV - 0x8000:STV - 0x8000 + NSTATE] = bytes(NSTATE)                  # not-address: where bank 2 stands
             snap.banks[2] = bytes(b2)
+            for bank, a, new in self.music_sites:
+                d = bytearray(snap.banks[bank])
+                d[a & 0x3FFF:(a & 0x3FFF) + len(new)] = new         # not-address: its place in the bank
+                snap.banks[bank] = bytes(d)
         self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
 
 
@@ -981,8 +1013,14 @@ def auto(a, z80, name, out, say):
     say('Colours   : the girl bright white as in the original; one fixed colour a kind; outlines 1 pixel, black; dimmed with the play area')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, files = True, {}
-    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch()), ('No outline', '_nooutline', Patch(ring=False)),
-                           ('Original colours', '_white', Patch(white=True))):
+    paint = pp.pack_and_code(z80, name, out, say, load_profile())
+    code = paint and paint['pages']
+    music = rm.Music(os.path.join(rm.folder(), rm.FILE)) if rm.folder() else None
+    room = dict(music_room=bool(music))
+    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch(pages=code, **room)), ('No outline', '_nooutline', Patch(ring=False, pages=code, **room)),
+                           ('Original colours', '_white', Patch(white=True, pages=code, **room))) + (
+                               (('Painted', '_painted', Patch(pages=code, painted=True, **room)),) if paint else ()) + (
+                               (('Music', '_music', Patch(pages=code, music=music)),) if music else ()):
         files[key] = os.path.join(out, name + suffix + '.nex')
         zt.convert(z80, files[key], TAIL, True, quiet=True, patch=p)
         bad = boot_check(files[key], z80, p)
@@ -992,11 +1030,17 @@ def auto(a, z80, name, out, say):
         same = recolour(f.read(), art.load_colours(), ring=False)[0] == g.read()
     ok = ok and same
     say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
+    line = lambda what, key: {'logic': False, 'what': what, 'default': os.path.basename(files[key]), 'loading': None, 'colours': {}}       # noqa: E731
+    toggles = dict(figoutline.toggle(os.path.basename(files['No outline'])), **{WHITE_MENU: line(WHITE_WHAT, 'Original colours')})
+    if paint:
+        from . import nxb
+        toggles[pp.TOGGLE] = line('places, platforms, figures, bosses, panel and pages painted, from the .nxb beside the patch', 'Painted')
+        a.nxc_pack = nxb.declare(paint['pack'], paint['made'], pp.TOGGLE, pp.PACK_BANK, path=os.environ.get('NEXCLASH_PACK_PATH') or None,
+                                 rebuild='NEXCLASH_PAINTINGS=<folder of the paintings> python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds')
+    if music:
+        toggles[rm.TOGGLE] = line(rm.WHAT, 'Music')
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump({'default': os.path.basename(files['Sprites']), 'plain': os.path.basename(files['Plain']),
-                   'toggles': dict(figoutline.toggle(os.path.basename(files['No outline'])),
-                                   **{WHITE_MENU: {'logic': False, 'what': WHITE_WHAT, 'default': os.path.basename(files['Original colours']),
-                                                   'loading': None, 'colours': {}}})}, f, indent=1)
+        json.dump({'default': os.path.basename(files['Sprites']), 'plain': os.path.basename(files['Plain']), 'toggles': toggles}, f, indent=1)
     patch, plainer, white = applied(Patch(), z80), applied(Patch(ring=False), z80), applied(Patch(white=True), z80)
     outcomes = {}
     quick = getattr(a, 'quick', None)
