@@ -32,7 +32,10 @@
   "docs/sites/operation_wolf.json",
   "docs/profiles/operation_wolf_colours.json"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/startpics.asm",
+  "docs/profiles/startpics_run.json"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -58,7 +61,7 @@
   },
   "sprites": {
    "file": "operation_wolf_sprites.nex",
-   "md5": "ac145e3f23c4eb9d45a44a49f688dd3a"
+   "md5": "6ec2a7fddf6ecdc92ba029dedd320f09"
   }
  },
  "repro": [],
@@ -251,6 +254,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": "6ec2a7fddf6ecdc92ba029dedd320f09",
+    "note": "option Mouse, off by default; the pictures are made at start-up from the player's own copy"
    }
   ]
  },
@@ -320,5 +329,11 @@
    "original": 0,
    "original_zero_reason": "every dot of every shown picture is compared with its figure's own colour"
   }
+ },
+ "carried": {
+  "build": "6ec2a7fddf6ecdc92ba029dedd320f09",
+  "pictures": 0,
+  "copies": 386,
+  "notice": "Pictures: made from your own copy of the game when it starts."
  }
 }

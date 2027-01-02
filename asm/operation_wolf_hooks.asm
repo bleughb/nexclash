@@ -1035,7 +1035,7 @@ code_end:
 SETUP_WINDOW EQU 0xA000         ; not-address: the MMU slot 5 window
 setup:  nextreg 0x07,3          ; speed: start-up
         ld a,PG_L2
-        ld b,18
+        ld bc,18 * 256
 .p:     nextreg 0x55,a
         push af
         push bc
@@ -1077,5 +1077,361 @@ setup:  nextreg 0x07,3          ; speed: start-up
         ret
 setup_end:
 
+; ---------------------------------------------------------------------------------------------------------------------
+; The ready coloured pictures, made at start-up (startpics.py Recipe.run(): this routine, its list and its output stand in work
+; pages of the maker's, nothing of it is there in play). IX = the list, 10 bytes a picture, the last with 0 bytes a row:
+;   the game's bytes (pairs mask, ink; every other row runs back), the place, bytes a row, rows, layers to take off, and the
+;   palette entries of a lit dot, a dark one inside, the line.
+; What engine.parts() does, eight dots at a time: the body is every dot the mask clears or the ink sets; a layer is the body's
+; edge without its lit dots, and the dark dots with two such neighbours; the line is what is above, below, left or right of the rest.
+; Planes of 16 bytes a row: a row above and below the picture's margin stay empty, and the bytes behind a row are the next one's left.
+PL_INK  EQU 0x5000              ; not-address: work page
+PLANE   EQU 68 * 16             ; not-address: 64 rows, the margin, one more above and below
+PL_BODY EQU PL_INK + PLANE
+PL_OFF  EQU PL_BODY + PLANE
+CELL    EQU 2 * 16 + 1          ; the first byte of a picture in its plane
+        ORG 0x4000
+pics:   ld a,(ix+4)
+        or a
+        ret z
+        ld (.wide),a
+        ld a,(ix+5)
+        ld (.rows),a
+        add a,4                 ; the planes are emptied
+        ld hl,PL_INK
+        call .clear
+        ld hl,PL_BODY
+        call .clear
+        ld hl,PL_OFF
+        call .clear
+        push ix
+        call .load
+        pop ix
+        ld a,(ix+6)
+.more:  or a
+        jr z,.done
+        push af
+        push ix
+        call .edge
+        call .corner
+        pop ix
+        pop af
+        dec a
+        jr .more
+.done:  push ix
+        call .line
+        pop ix
+        call .out
+        ld de,10
+        add ix,de
+        jr pics
+
+.clear: ld (.ret + 1),hl        ; A rows from HL on
+        pop hl
+        ld (.back + 1),hl
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+.ret:   ld de,0
+        add hl,de
+        ld (.keep + 1),sp
+        ld sp,hl
+        ld de,0
+        ld b,a
+.row:   push de
+        push de
+        push de
+        push de
+        push de
+        push de
+        push de
+        push de
+        djnz .row
+.keep:  ld sp,0
+.back:  jp 0
+
+; the picture's bytes: ink as it is, body = ink or not mask
+.load:  ld l,(ix+0)
+        ld h,(ix+1)
+        ld ix,PL_BODY + CELL
+        ld iy,PL_INK + CELL
+        ld a,(.rows)
+        srl a
+        ld e,a
+.pair:  ld a,(.wide)
+        ld b,a
+.there: call .byte
+        inc ix
+        inc iy
+        djnz .there
+        ld bc,15
+        add ix,bc
+        add iy,bc
+        ld a,(.wide)
+        ld b,a
+.again: call .byte
+        dec ix
+        dec iy
+        djnz .again
+        ld bc,17
+        add ix,bc
+        add iy,bc
+        dec e
+        jr nz,.pair
+        ret
+.byte:  ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld (iy+0),a
+        cpl
+        and c
+        cpl
+        ld (ix+0),a
+        ret
+
+; OFF = the body's dots with an empty neighbour, but the lit ones
+.edge:  call .first
+.e1:    ld a,(ix+0)             ; no body, nothing to take off
+        or a
+        jr z,.e2
+        ld d,a
+        ld a,(ix-1)
+        rrca
+        ld a,d
+        rra
+        ld e,a                  ; the left neighbours
+        ld a,(ix+1)
+        rlca
+        ld a,d
+        rla
+        and e
+        and (ix-16)
+        and (ix+16)
+        or (hl)
+        cpl
+        and d
+.e2:    ld (iy+0),a
+        inc hl
+        inc ix
+        inc iy
+        djnz .e1
+        call .next
+        jr nz,.e1
+        ret
+
+; the body without OFF and without the dark dots that have two of OFF beside them
+.corner:
+        call .first
+.c1:    ld a,(ix+0)
+        or a
+        jr z,.c2
+        ld a,(iy-1)
+        rrca
+        ld a,(iy+0)
+        rra
+        ld e,a                  ; left
+        ld a,(iy+1)
+        rlca
+        ld a,(iy+0)
+        rla
+        ld d,a                  ; right
+        and e
+        ld c,a                  ; both
+        ld a,d
+        or e
+        ld e,a                  ; one of them
+        ld a,(iy-16)
+        or (iy+16)
+        and e
+        or c
+        ld e,a
+        ld a,(iy-16)
+        and (iy+16)
+        or e
+        ld e,(hl)               ; lit dots stay
+        ld d,a
+        ld a,e
+        cpl
+        and d
+        or (iy+0)
+        cpl
+        and (ix+0)
+        ld (ix+0),a
+.c2:    inc hl
+        inc ix
+        inc iy
+        djnz .c1
+        call .next
+        jr nz,.c1
+        ret
+
+; OFF = the line: empty dots beside the body, on the margin too
+.line:  ld ix,PL_BODY + CELL - 17
+        ld iy,PL_OFF + CELL - 17
+        ld a,(.rows)
+        add a,2
+        ld c,a
+.l0:    ld a,(.wide)
+        add a,2
+        ld b,a
+.l1:    ld a,(ix+0)
+        ld d,a
+        inc a                   ; all body: no line, and A = 0
+        jr z,.l2
+        ld a,(ix-1)
+        rrca
+        ld a,d
+        rra
+        ld e,a
+        ld a,(ix+1)
+        rlca
+        ld a,d
+        rla
+        or e
+        or (ix-16)
+        or (ix+16)
+        ld e,a
+        ld a,d
+        cpl
+        and e
+.l2:    ld (iy+0),a
+        inc ix
+        inc iy
+        djnz .l1
+        ld a,(.wide)
+        neg
+        add a,14
+        ld e,a
+        ld d,0
+        add ix,de
+        add iy,de
+        dec c
+        jr nz,.l0
+        ret
+
+; the walk over a picture's bytes: HL ink, IX body, IY OFF
+.first: ld ix,PL_BODY + CELL
+        ld iy,PL_OFF + CELL
+        ld hl,PL_INK + CELL
+        ld a,(.rows)
+        ld (.left),a
+        ld a,(.wide)
+        ld b,a
+        ret
+.next:  ld a,(.wide)            ; on to the next row; Z behind the last
+        ld b,a
+        neg
+        add a,16
+        ld e,a
+        ld d,0
+        add hl,de
+        add ix,de
+        add iy,de
+        ld a,(.left)
+        dec a
+        ld (.left),a
+        ret
+
+; the dots: a byte each, the margin's own first and last
+.out:   ld a,(ix+7)
+        ld (.lit + 1),a
+        ld a,(ix+8)
+        ld (.dark + 1),a
+        ld a,(ix+9)
+        ld (.ring + 1),a
+        ld l,(ix+2)
+        ld h,(ix+3)
+        push ix
+        ld ix,PL_BODY + CELL - 17
+        ld iy,PL_OFF + CELL - 17
+        ld a,(.rows)
+        add a,2
+.o1:    push af
+        xor a                   ; the last dot of the byte left of the picture: only the line can stand there
+        bit 0,(iy+0)
+        jr z,.o2
+        ld a,(.ring + 1)
+.o2:    ld (hl),a
+        inc hl
+        inc ix
+        inc iy
+        ld a,(.wide)
+.o3:    ld (.left),a
+        ld d,(ix+0)
+        ld e,(iy+0)
+        ld a,d
+        or e
+        jr nz,.some
+        DUP 8
+        ld (hl),a
+        inc hl
+        EDUP
+        jr .o4
+.some:  push hl
+        push ix
+        pop hl
+        ld bc,-PLANE
+        add hl,bc
+        ld a,(hl)               ; the ink, which is in the body, and the line, which is not, in one
+        pop hl
+        or e
+        ld e,a
+.lit:   ld a,0
+.dark:  ld c,0
+        ld b,8
+.dot:   sla d
+        jr nc,.open
+        sla e
+        jr c,.light
+        ld (hl),c
+        inc hl
+        djnz .dot
+        jr .o4
+.light: ld (hl),a
+        inc hl
+        djnz .dot
+        jr .o4
+.open:  sla e
+        jr c,.ring
+        ld (hl),0
+        inc hl
+        djnz .dot
+        jr .o4
+.ring:  ld (hl),0
+        inc hl
+        djnz .dot
+.o4:    inc ix
+        inc iy
+        ld a,(.left)
+        dec a
+        jr nz,.o3
+        bit 7,(iy+0)            ; the first dot right of it
+        jr z,.o5
+        ld a,(.ring + 1)
+.o5:    ld (hl),a
+        inc hl
+        ld a,(.wide)
+        neg
+        add a,15
+        ld e,a
+        ld d,0
+        add ix,de
+        add iy,de
+        pop af
+        dec a
+        jp nz,.o1
+        pop ix
+        ret
+
+.wide:  defb 0
+.rows:  defb 0
+.left:  defb 0
+pics_end:
+
         SAVEBIN "wolf_code.bin",ORGP,code_end-ORGP
         SAVEBIN "wolf_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin
+        SAVEBIN "wolf_pics.bin",pics,pics_end-pics

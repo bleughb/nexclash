@@ -5,7 +5,7 @@ Facts and decisions: games/operation_wolf.md; hooks: asm/operation_wolf_hooks.as
 Every pass the game copies a buffer to the view, draws the landscape into the buffer again and then its figures from far to near
 and the sight. The build leaves the landscape in the buffer and draws the rest, in the same order, on a hidden Layer 2 picture;
 the pictures change places at the end of the next copy. Every picture of the game's six scenes stands ready coloured in Next pages,
-one byte a dot, with a black line round it.
+one byte a dot, with a black line round it; the build makes them when it starts, from the game's own bytes (Patch.recipe).
 
 verify() replays the recording on the original. The figures, the sight, the copy, the fading, the clearing and the change of the
 memory bank run twice from the replay's state: the original's code, and the build's real code on a model of the Next (its slots, its
@@ -18,7 +18,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, startpics, visiblecheck
 
 GAME = 'operation_wolf'
 T = sitetable.load(GAME)
@@ -126,6 +126,22 @@ def parts(ink, body):
     return out
 
 
+def layers(ink, body):
+    """How many layers of the mask's surround parts() takes off (figoutline.trim): the start-up routine is told the number."""
+    h, w = len(ink), len(ink[0])
+    at = lambda rows: {(x, y) for y in range(h) for x in range(w) if rows[y][x]}
+    near = lambda x, y, dots: sum((x + dx, y + dy) in dots for dx, dy in figoutline.NEAR4)
+    lit = at(ink)
+    body, n = at(body) | lit, 0
+    while body:
+        edge = {p for p in body if near(*p, body) < 4}                                          # not-address: neighbours of a dot
+        off = edge - lit
+        if 2 * len(off) < len(edge):
+            break
+        body, n = body - off - {p for p in body - lit - off if near(*p, off) >= 2}, n + 1
+    return n
+
+
 def paint_entry(colour):
     """A painter's colour -> a palette entry that shows it, or the nearest one."""
     if colour > 255:                                    # not-address: black, as 0 is the figure's own colour
@@ -134,8 +150,9 @@ def paint_entry(colour):
     return c & ~0x01 if c & 0x21 == 0x21 else c         # not-address: the lowest bit of blue
 
 
-def pictures(banks, cmap=None):
-    """-> {(scene, number): (kind, bytes a row, rows, dots as palette entries)}; the sight's three are scene 6."""
+def pictures(banks, cmap=None, sources=None):
+    """-> {(scene, number): (kind, bytes a row, rows, dots as palette entries)}; the sight's three are scene 6.
+    sources: a dict that gets where each comes from: {the same key: ((bank, offset), its bytes, its painted dots [(x, y, eight entries)])}"""
     out, seen = {}, {}
 
     def add(key, m, kind, a, w, h):
@@ -144,6 +161,7 @@ def pictures(banks, cmap=None):
         if form is None:
             form = seen[data, w] = picture_at(data, 0, w, h), parts(*picture_at(data, 0, w, h))
         (ink, body), figure = form
+        painted = []
         if kind == 'aeroplane':
             rows = [[0] * (8 * w + 2)] + [[0] + [HOLE if i or b else 0 for i, b in zip(*r)] + [0] for r in zip(ink, body)] + [[0] * (8 * w + 2)]
         else:
@@ -151,10 +169,14 @@ def pictures(banks, cmap=None):
             for y in range(h) if cmap else ():
                 for i in range(w):
                     paint = cmap.get('%d:%d:%d:%d' % (key + (y, i)))
-                    for x, c in enumerate(paint[2] if paint else ()):
-                        if c and figure[y + 1][8 * i + x + 1]:
-                            rows[y + 1][8 * i + x + 1] = paint_entry(c)
+                    eight = [paint_entry(c) if c and figure[y + 1][8 * i + x + 1] else 0 for x, c in enumerate(paint[2] if paint else ())]
+                    for x, c in enumerate(eight):
+                        rows[y + 1][8 * i + x + 1] = c or rows[y + 1][8 * i + x + 1]
+                    painted += [(8 * i + 1, y + 1, eight)] if any(eight) else []
         out[key] = kind, w, h, bytes(v for r in rows for v in r)
+        if sources is not None:
+            bank = {1: 5, 2: 2}.get(a // hwaddr.BANK_SIZE, SCENE_BANK[key[0]] if key[0] < 6 else None)          # not-address: slots
+            sources[key] = (bank, a % hwaddr.BANK_SIZE), data, painted
     for scene in range(len(NUMBERS)):
         m = flat(banks, scene)
         for n in range(len(NUMBERS[scene])):
@@ -215,8 +237,9 @@ class Patch:
         page[:len(self.code)] = self.code
         put = lambda sym, data, off=0: page.__setitem__(slice(y[sym] - ORG + off, y[sym] - ORG + off + len(data)), data)
         self.game = [bytes(banks[i]) for i in range(8)]
-        self.pics = pictures(self.game, self.cmap)
-        art, at = [bytearray()], {}
+        self.sources = {}
+        self.pics = pictures(self.game, self.cmap, self.sources)
+        art, at, made = [bytearray()], {}, []
         for key, (kind, _w, _h, dots) in sorted(self.pics.items(), key=lambda e: (-len(e[1][3]), e[0])):
             if dots not in at:
                 i = next((i for i, p in enumerate(art) if len(p) + len(dots) <= PAGE), None)
@@ -224,16 +247,50 @@ class Patch:
                     i = len(art)
                     art.append(bytearray())
                 at[dots] = (PG_ART + i, len(art[i]))
+                made.append((i, len(art[i]), key))
                 art[i] += dots
             p, a = at[dots]
             row = bytes((p | (128 if kind == 'aeroplane' else 0), a & 255, a >> 8))             # not-address: a flag bit
             put('sights' if key[0] == 6 else 'dirs', row, 3 * (key[1] + (128 * key[0] if key[0] < 6 else 0)))       # not-address: rows a scene
         self.art = [bytes(p).ljust(PAGE, b'\0') for p in art]
+        self.start_pictures = self.recipe(made, [len(p) for p in art])
         put('pal', self.palette())
         put('v_stray', bytes((int(self.stray),)))
         put('v_bank', bytes((2 * SCENE_BANK[0],)))
         self.page = bytes(page)
         return self
+
+    def recipe(self, made, sizes):
+        """The pictures' pages in steps for the Next (startpics.py): the asm's `pics` makes them before the game starts, from the game's own bytes,
+        three pages at a time in work pages, a call for each of the game's banks. made: [(page, place in it, key)]; sizes: bytes in each page."""
+        r, routine = startpics.Recipe(), bytes.fromhex(self.prof['hooks']['pics'])
+        code, windows, source, n = self.syms['pics'], (0x6000, 0x8000, 0xA000), 0xC000, hwaddr.BANK_SIZE        # not-address: work pages
+        table, w16 = code + 0x400, startpics.w16                                                # not-address: behind the routine
+        if len(routine) > table - code:
+            raise ValueError('the start-up routine is too long')
+        for first in range(0, len(sizes), len(windows)):
+            lists = {}
+            for page, off, key in made:
+                if first <= page < first + len(windows):
+                    kind, w, h, _dots = self.pics[key]
+                    (bank, at), data, _painted = self.sources[key]
+                    if h & 1 or h > 64 or w > 12 or at + len(data) > n:                                 # not-address: what the routine has room for
+                        raise ValueError('picture %s: %d x %d' % (key, w, h))
+                    form = [0, HOLE, HOLE, 0] if kind == 'aeroplane' else [layers(*picture_at(data, 0, w, h)), *(ENTRY[kind, p] for p in PARTS)]
+                    lists.setdefault(bank, bytearray()).extend(w16(source + at) + w16(windows[page - first] + off) + bytes([w, h, *form]))
+            for bank, rows in sorted(lists.items()):
+                mem = r.run(code, keep=(code, *windows), view={source: bank}, put={table: bytes(rows) + bytes(5),
+                                                                                   **({} if r.out else {code: routine})}, ix=table)
+            for i, size in enumerate(sizes[first:first + len(windows)]):
+                page = PG_ART + first + i
+                r.copy((mem, windows[i]), size, page // 2, page % 2 * PAGE)
+            r.mark()
+        for page, off, key in made:
+            wide = 8 * self.pics[key][1] + 2
+            rows = [(off + (PG_ART + page) % 2 * PAGE + y * wide + x, v) for x, y, v in self.sources[key][2]]
+            if rows:
+                r.spots((PG_ART + page) // 2, rows, bits=8)
+        return r
 
     def apply(self, snap):
         if not is_operation_wolf(snap):
@@ -304,7 +361,9 @@ def build(z80, out, name, say=print):
         f = os.path.join(str(out), name + '_sprites%s.nex' % suffix)
         zt.convert(str(z80), f, None, True, quiet=True, patch=p)
         bad = boot_check(f, z80, p)
-        ok = ok and not bad
+        made, told = startpics.line(f)
+        say(told)
+        ok = ok and not bad and made
         files[suffix] = os.path.basename(f)
         first = first or p
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
@@ -392,7 +451,8 @@ def dress_figures(nex, rules):
             if part in rule:
                 n = rule[part]
                 bank[at + ENTRY[k, p]] = (TRANS if p == 'line' else BLACK) if not n else COLOUR[k] if n == 1 else PAINTS[n - 1]
-    return rc.splice(nex, {PG_HOOK // 2: bytes(bank)})[0]
+    art = {b: d for b, d in rc.banks(nex).items() if b >= PG_ART // 2 and b < PG_ART // 2 + 7}        # not-address: the pictures' banks, painted or not: they stay
+    return rc.splice(nex, {**art, PG_HOOK // 2: bytes(bank)})[0]
 
 
 def recolour(nex, cmap):
@@ -409,8 +469,13 @@ def recolour(nex, cmap):
     page[a:b] = p.page[a:b]
     if set(banks) != set(q):
         raise ValueError('the map makes more different pictures than the build has room for')
-    banks[PG_HOOK // 2] = bytes(page)
-    out, changed = splice(nex, banks)
+    hooks = {PG_HOOK // 2: bytes(page)}
+    if startpics.maker_banks(have):                                     # the pictures are made at start-up: the painted ones too
+        out, changed = splice(nex, hooks)
+        out, more = startpics.repaint(out, p, banks)
+        changed = sorted({*changed, *more})
+    else:
+        out, changed = splice(nex, {**banks, **hooks})
     used = sum(1 for k in cmap if k.count(':') == 3)
     return out, {'banks changed': changed, 'map entries used': used, 'map entries ignored': len(cmap) - used}
 
