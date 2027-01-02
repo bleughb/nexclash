@@ -35,6 +35,7 @@ LOST = 0.3                                      # share of the frames looked at 
 TRIED, LOOKED = 6, 40                           # candidates tried on the build; looked at on the recording
 STOPS, PLACES = 300, 6                          # passes looked at on the build, in so many stretches of play
 BELOW = 30                                      # of them, where the bytes below SP are followed
+LONG, LONGER = 10, 300                          # further windows of the recording, and their frames, for the candidates tried
 WAY = 27                                        # play_menu.WAY_SIZE
 STARTS = (0, 7, 16, 29, 41)                     # frames by which the game is begun later
 KEYS = ('q', 'o', 'a', 'p', 'space', '6', '7', '8', '9', '0', 'k:left', 'k:right', 'k:up', 'k:fire')
@@ -108,6 +109,8 @@ class Followed(Counted):
                 self.own[c['at'] + i].append(c['at'])
             for a, b in zip(c['starts'], c['starts'][1:]):
                 self.inner.setdefault(b, []).append((a, c['at']))
+            for a in set(range(c['at'] + 1, c['at'] + len(c['code']))) - set(c['starts']):
+                self.inner.setdefault(a, []).append((-1, c['at']))  # inside an instruction: nobody has business there
         self.bad = collections.defaultdict(dict)                    # place -> {why: detail}
         self.sp, self.ints = collections.defaultdict(set), collections.defaultdict(set)
         self.pending, self.watched, self.prev, self.entered = {}, set(self.own), None, {}
@@ -152,12 +155,85 @@ class Followed(Counted):
             self.watched.discard(a)
 
 
-def windows(frames, play=None):
-    """[(first frame, frames)] of a recording: its start, then WINDOWS of play. play: the frame play begins at, if known."""
+class Hooked:
+    """The recording with the hook in: the menu's jump stands in the game's memory, and gives way to the game's own bytes only while it is entered at
+    its first one; each pass leaves other bytes in the four places below SP, as the menu does. It takes none of the game's time, so that the
+    recording goes on in step, and whatever goes on, reads or writes inside the hook ends in another state. jump None: the game alone."""
+    read_filter = write_filter = ()
+
+    def __init__(self, c, jump):
+        self.at, self.code, self.open = c['at'], c['code'], False
+        self.jump = jump and c['code'][:1] + jump[1:]               # the simulator has read the first byte when before() is called
+        self.end_, self.frames, self.passes, self.junk = c['at'] + len(c['code']), 0, 0, set()
+
+    def _put(self, a, code):
+        m = getattr(self.sim.memory, 'm', self.sim.memory)
+        for i, v in enumerate(code):
+            m[a + i] = v
+
+    def on_sim(self, sim):
+        self.sim = sim
+        if self.jump:
+            self._put(self.at, self.jump)
+
+    def before(self, pc):
+        if pc == self.at:
+            self.passes += 1
+            if self.jump:
+                self._put(self.at, self.code)
+                sp, self.open = self.sim.registers[12], True
+                if sp >= 0x4004:
+                    self._put(sp - 4, (self.passes & 255, 0x55, 0xAA, 0x0F))
+                    self.junk.update(range(sp - 4, sp))
+        elif pc == self.end_ and self.open:
+            self._put(self.at, self.jump)
+            self.open = False
+
+    def on_frame(self, n):
+        self.frames += 1
+
+    def end(self):
+        if self.jump:
+            self._put(self.at, self.code)
+
+
+def checkout(play_menu):
+    """The checkout whose play_menu.py is used -> (its commit in words, how many commits it is behind its origin/main, None: cannot tell);
+    NoHook where play_menu.py does not look at every byte the hook replaces (Operation Wolf 1.3 was entered at the third)"""
+    import subprocess
+    home = os.path.dirname(os.path.abspath(play_menu.__file__))
+
+    def git(*a):
+        try:
+            got = subprocess.run(['git', '-C', home] + list(a), capture_output=True, text=True, encoding='utf-8', errors='replace')
+        except OSError:
+            return ''
+        return got.stdout.strip() if not got.returncode else ''
+    name, behind = git('log', '-1', '--format=%h of %cs') or 'a copy without its history', git('rev-list', '--count', 'HEAD..origin/main')
+    if not hasattr(play_menu, 'jumped_into'):
+        raise NoHook('the nxc checkout (%s) is too old: its tools/play_menu.py does not look for jumps and addresses into every byte the hook '
+                     'replaces (ac8344e0). Bring it up to origin/main' % name)
+    return name, int(behind) if behind.isdigit() else None
+
+
+def windows(frames, play=None, count=WINDOWS, length=LENGTH):
+    """[(first frame, frames)] of a recording: its start, then windows of play. play: the frame play begins at, if known."""
     first = play if play is not None else min(frames // 5, 6000)
-    room = max(0, frames - first - LENGTH - 50)
-    at = sorted({first + 20 + room * i // WINDOWS for i in range(WINDOWS)})
-    return [(0, min(TITLE, max(1, first)))] + [(a, min(LENGTH, frames - a - 1)) for a in at if frames - a > 30]
+    room = max(0, frames - first - length - 50)
+    at = sorted({first + 20 + room * i // count for i in range(count)})
+    return [(0, min(TITLE, max(1, first)))] + [(a, min(length, frames - a - 1)) for a in at if frames - a > 30]
+
+
+def stored(mem, lo, hi):
+    """Words in memory that are an address in lo+1..hi-1 -> ({from: to} behind LD BC/DE/HL/IX/IY, {from: to} elsewhere: a table, or chance)"""
+    loads, words = {}, {}
+    for to in range(lo + 1, hi):
+        at = mem.find(struct.pack('<H', to), 0x5B01)
+        while at > 0:
+            if not lo - 1 <= at < hi:
+                (loads if mem[at - 1] in (0x01, 0x11, 0x21) else words)[at] = to
+            at = mem.find(struct.pack('<H', to), at + 1)
+    return loads, words
 
 
 def static_jumps(mem, lo, hi):
@@ -207,7 +283,7 @@ def _play(job):
     """One window -> what Counted or Followed saw, as plain data (a process of its own)"""
     from nexclash import simrun
     path, keys, frames, cands = job
-    h = Counted() if cands is None else Followed(cands)
+    h = Counted() if cands is None else Hooked(*cands) if isinstance(cands, tuple) else Followed(cands)
     if path.lower().endswith('.rzx'):
         simrun.play_rzx(path, h, stop=frames, keep_snapshots=True)
     else:
@@ -215,7 +291,9 @@ def _play(job):
     h.end()
     keep = lambda d, ok: {k: v for k, v in d.items() if ok(k)}
     out = dict(frames=h.frames, mem=bytes(_view(h.sim)))
-    if cands is None:
+    if isinstance(cands, tuple):
+        out.update(regs=list(h.sim.registers), passes=h.passes, junk=h.junk)
+    elif cands is None:
         ok = lambda pc: pc >= 0x5B00 and h.most.get(pc, 0) <= 40
         out.update(total=keep(h.total, ok), most=keep(h.most, ok), gap=keep(h.gap, ok), lost=keep(h.lost, ok), banks=h.banks, inside={p for p in h.inside if ok(p)})
     else:
@@ -231,9 +309,10 @@ def _all(jobs, workers=2):
         return list(ex.map(_play, jobs))
 
 
-def look(files, movable, same=None, say=print, workers=2, where=None):
+def look(files, movable, same=None, say=print, workers=2, where=None, into=None):
     """files: [(file, keys or None, frames)], the first the start of the game, the others windows of play -> ([candidate], [(place, why not)]),
-    the best first. same(place, bytes): has the build those bytes there; where(bytes, place): how much lower it has them."""
+    the best first. same(place, bytes): has the build those bytes there; where(bytes, place): how much lower it has them;
+    into(place, bytes): what in the build may go on inside them, or ''."""
     first = _all([(p, k, n, None) for p, k, n in files], workers)
     title, play = first[0], first[1:]
     if not play:
@@ -292,6 +371,13 @@ def look(files, movable, same=None, say=print, workers=2, where=None):
         if jumps:
             a, to = next(iter(jumps.items()))
             why.setdefault('jumped into', 'the bytes at 0x%04X are a jump to 0x%04X' % (a, to))
+        loads, c['words'] = stored(mem, at, at + len(c['code']))
+        if loads:
+            a, to = next(iter(loads.items()))
+            why.setdefault('stored address', 'the bytes before 0x%04X load 0x%04X, which may be an address to go on at' % (a, to))
+        said = None if why or not into else into(at, c['code'])
+        if said:
+            why['stored address'] = said
         if why:
             refused[at] = '; '.join('%s: %s' % x for x in why.items())
             continue
@@ -299,6 +385,12 @@ def look(files, movable, same=None, say=print, workers=2, where=None):
         c['ints'] = sorted({s for w in second for s in w['ints'].get(at, ())})
         c['frames'] = sum(w['frames'] for w in second)
         good.append(c)
+    plain = any(not c['words'] for c in good)
+    for c in good:                                                  # a table's entry, or chance: only where there is no other place
+        if c['words'] and plain:
+            a, to = next(iter(c['words'].items()))
+            refused[c['at']] = 'stored address: the word at 0x%04X is 0x%04X, which may be an address to go on at' % (a, to)
+    good = [c for c in good if c['at'] not in refused]
     good.sort(key=lambda c: (c['interrupt'], c['gap'] > GAP, c['gap'] > LONGEST, c['before'] > 0, c['ints'] != [1]))     # interrupts off: near a drawing routine
     if not good:
         raise NoHook('every place fails on the recording: ' + _reasons(refused))
@@ -349,6 +441,40 @@ def _filled(job):
     h = Filled(places, fill)
     simrun.play_rzx(path, h, stop=frames)
     return h.n, h.sums, h.hit
+
+
+def _starts(code, at):
+    from nexclash.codescan import length
+    mem, out = bytes(code) + bytes(4), [0]
+    while out[-1] + length(mem, out[-1]) < len(code):
+        out.append(out[-1] + length(mem, out[-1]))
+    return [at + i for i in out]
+
+
+def longer(files, cands, workers=2):
+    """The candidates over further stretches of the recording -> ([still good], [(place, why)], frames): a jump the game works out shows only when it
+    is taken"""
+    seen = _all([(p, k, n, cands) for p, k, n in files], workers)
+    bad = {}
+    for w in seen:
+        for at, why in w['bad'].items():
+            bad.setdefault(at, '; '.join('%s: %s' % x for x in why.items())) if why else None
+    return [c for c in cands if c['at'] not in bad], sorted(bad.items()), sum(w['frames'] for w in seen)
+
+
+def hooked(files, c, jump=b'\xc3\xac\x0e', workers=2):
+    """The recording's stretches with the menu's jump in the game and without it -> (frames, passes); NoHook where the two do not end in one state"""
+    jobs = [(p, k, n, (c, j)) for p, k, n in files for j in (None, jump)]
+    seen = _all(jobs, workers)
+    for one, two in zip(seen[::2], seen[1::2]):
+        sp = one['regs'][12]
+        bad = [a for a in range(0x4000, 0x10000) if one['mem'][a] != two['mem'][a] and not (a in two['junk'] and a < sp)]
+        if bad or one['regs'][:25] != two['regs'][:25] or one['passes'] != two['passes']:
+            raise NoHook('with the hook in, the recording comes to another state: %d passes and %d, %d bytes differ%s' % (
+                one['passes'], two['passes'], len(bad), ', as 0x%04X' % bad[0] if bad else ''))
+    if not sum(w['passes'] for w in seen[::2]):
+        raise NoHook('the recording never comes to the hook')
+    return sum(w['frames'] for w in seen[::2]), sum(w['passes'] for w in seen[::2])
 
 
 def zeros(rzx, build, avoid=(), is128=False, most=6, say=print, frames=None):
@@ -690,10 +816,10 @@ def settings(kw):
     return {k: v.hex() if k == 'expect' else '%X:%s:%s' % (v[0], v[1].hex(), v[2].hex()) if k == 'free' else list(v) if k == 'leave' else '%X' % v if k != 'bank' else v for k, v in kw.items() if v is not None}
 
 
-def _cuts(rzx, folder, frames, play=None):
+def _cuts(rzx, folder, frames, play=None, name='w', **kw):
     """The recording's windows as files of their own"""
     from nexclash import longrec
-    jobs = [(a, n, os.path.join(folder, 'w%d.rzx' % i)) for i, (a, n) in enumerate(windows(frames, play))]
+    jobs = [(a, n, os.path.join(folder, '%s%d.rzx' % (name, i))) for i, (a, n) in enumerate(windows(frames, play, **kw))]
     if not longrec.cut(rzx, jobs):
         raise NoHook('the recording cannot be cut (several episodes, or it does not replay): settings, "play_menu" by hand')
     return [(p, None, n) for _, n, p in jobs]
@@ -719,6 +845,8 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
     if not trainers:
         raise NoHook('the patch has no cheats, and the menu in play shows nothing else')
     begin = schedule(start) if start else []
+    version, behind = checkout(play_menu)
+    say('menu hook: play_menu.py of the nxc checkout at %s%s' % (version, ', %d commits behind its origin/main: bring it up' % behind if behind else ''))
     base = nxc.apply(f, game=game)
     nex = os.path.join(folder, 'build.nex')
     _write(nex, base)
@@ -737,9 +865,22 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
         return [at - found] if 0 <= found < at and seen.find(code, found + 1) < 0 else []
     refused, tries, looked, early = [], [], None, 0
     was = published(play_menu, old) if old else None
+    given = dict(given or {})
+    judged = given.pop('judged', '')                                # a hand-made hook: why the addresses found are none
+
+    def into(at, code):
+        found = play_menu.jumped_into(base, at, code)
+        return '; '.join(found[:3])
+    files, more = [], []
     extra = tool_args(given or {})                                 # without "hook": what the finder is told besides, such as "free"
     if 'hook' in extra:
         tries = [dict(extra, how='the settings')]
+        found = into(tries[0]['hook'], tries[0]['expect'])
+        if found and len(judged.split()) < 5:
+            raise NoHook('the game may go on inside the hook of the settings: %s. Look there in the code; if it is none, "play_menu" with "judged": '
+                         '"<why, 5 words or more>"' % found)
+        if rzx and not any(k in extra for k in ('moved', 'late', 'live')):
+            files = _cuts(rzx[0], folder, longrec.frames_of(rzx[0]), play, 'l', count=LONG, length=LONGER)[1:]
         begin = into_play(nex, data, begin, [tries[0]['hook']], pc, say)
     else:
         frames = longrec.frames_of(rzx[0]) if rzx else 0
@@ -747,11 +888,23 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
             raise NoHook('no recording to find the hook with: settings, "play_menu" by hand')
         cands = []
         if was and was.get('hook', 0) >= 0x4000 and same(was['hook'], was['expect']):
-            cands = [dict(at=was['hook'], code=was['expect'], how='the published patch')]
+            found = into(was['hook'], was['expect'])
+            if found:
+                say('menu hook: 0x%04X of the published patch refused: %s' % (was['hook'], found))
+            else:
+                cands = [dict(at=was['hook'], code=was['expect'], how='the published patch')]
         if frames:
-            good, refused = look(_cuts(rzx[0], folder, frames, play), play_menu.movable, same, say, where=where)
+            good, refused = look(_cuts(rzx[0], folder, frames, play), play_menu.movable, same, say, where=where, into=into)
             early = len(refused)
+            files = _cuts(rzx[0], folder, frames, play, 'l', count=LONG, length=LONGER)[1:]
             cands += [c for c in good if not cands or c['at'] != cands[0]['at']][:TRIED]
+            cands = [dict(c, starts=c.get('starts') or _starts(c['code'], c['at'])) for c in cands]
+            cands, more, followed = longer(files, cands)
+            refused = refused + more
+            for at, why in more:
+                say('menu hook: 0x%04X refused on %d more frames of the recording: %s' % (at, followed, why))
+            if not cands:
+                raise NoHook('no safe place for the menu: ' + _reasons(refused, 12))
         begin = into_play(nex, data, begin, [c['at'] for c in cands], pc, say)
         good, more, looked = on_build(nex, data, begin, cands, pokes, say=say, keys=keys, pc=pc)
         refused = refused + more
@@ -791,6 +944,7 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
                 break
             bank = int(re.match(r'bank (\d+)', report).group(1))
             try:
+                beside = hooked(files, dict(at=t['hook'], code=t['expect'])) if files else None
                 facts = _tried(nxc, play_menu, g, game, base, folder, data, begin, t, bank, pokes, pictures=work, say=say, keys=keys, pc=pc, others=others)
             except NoHook as e:
                 refused.append((t['hook'], str(e)))
@@ -799,7 +953,8 @@ def _step(nxc, play_menu, f, game, rzx, work, folder, start, given, old, others,
                     t['bank'] = bank - 1
                     continue
                 break
-            out = dict(hook='%04X' % t['hook'], expect=t['expect'].hex(), bank=bank, how=how, report=report.strip().splitlines()[0][:200],
+            facts['beside'] = beside
+            out = dict(checkout=version, hook='%04X' % t['hook'], expect=t['expect'].hex(), bank=bank, how=how, report=report.strip().splitlines()[0][:200],
                        settings=settings(dict(t, bank=bank)), play=facts, refused=['0x%04X: %s' % x for x in refused[early:]], on_the_recording=_reasons(refused[:early], 20),
                        left_out=['%s: its place holds another byte in play' % trainers[i - 1][1] for i in t.get('leave', ())], evidence=words(c, looked, facts))
             return g, out
@@ -849,6 +1004,8 @@ def words(c, looked, facts):
         out += ['%s alone: %s' % (k.upper(), 'changes nothing' if not looked[k]['bytes'] else 'the game goes on, %d bytes of memory differ' % looked[k]['bytes']) for k in ('g', 'h')]
     out.append('menu: opens with G+H (G first, H first, both), cheat %d on and off in memory, the game goes on; begun at %d moments, %d frames played without opening it' % (
         facts['line'], facts['begun'], facts['frames']))
+    if facts.get('beside'):
+        out.append('recording: %d more frames played with the hook in and without it, %d passes: the same memory and registers' % facts['beside'])
     if facts.get('options'):
         out.append('menu: opens with %s too' % ', '.join(facts['options']))
     return out
@@ -941,6 +1098,12 @@ def selfcheck():
         'jumped': ('3a0090e6032801' + '000000af' + good + 'c9', '', 0x8107, 'do not run together'),
         # a jump to the second of three instructions that the recording never comes to
         'unseen': ('000000' + good + 'c9', 'c30181', 0x8100, 'jumped into'),
+        # into the second and the third byte of one instruction (Operation Wolf 1.3 was entered at the third, and stopped in play)
+        'second': (good + 'c9', 'c30181', 0x8100, 'jumped into'),
+        'third': (good + 'c9', 'c30281', 0x8100, 'jumped into'),
+        # the address of the third byte: LD HL,0x8102 / PUSH HL / RET; and as a word of a table
+        'pushed': (good + 'c9', '210281e5c9', 0x8100, 'stored address'),
+        'table': (good + 'c9', '000002810000', 0x8100, 'stored address'),
         # B = 30: DJNZ round LD A,(0x9000), INC HL
         'thirty': ('061e' + '3a009023' + '10fa' + 'c9', '', 0x8102, 'times a frame'),
     }
@@ -957,6 +1120,23 @@ def selfcheck():
                 bad.append('%s: 0x%04X is refused: %s' % (name, at, why))
             if want and (any(c['at'] == at for c in got) or want not in why):
                 bad.append('%s: 0x%04X is taken, or refused for another reason: %s' % (name, at, why[:300]))
+        # every 64th pass the game works out 0x8102 (LD HL,0x8002 / INC H / JP (HL)), which no look at the bytes can tell
+        c = dict(at=0x8100, code=bytes.fromhex(good)[:3], starts=[0x8100])
+        for name, body, want in (('sound', good + 'c9', 0), ('worked out', good + '3a0090e63fc0' + '21028024e9', 1)):
+            files = [(_made(d, name.replace(' ', '_') + '2', _game(bytes.fromhex(body))), None, 150)]
+            if bool(longer(files, [c], 1)[1]) != bool(want):
+                bad.append('longer: %s is %s' % (name, 'taken' if want else 'refused'))
+            try:
+                if hooked(files, c, workers=1)[1] < 20 or want:
+                    bad.append('hooked: %s is taken, or has no passes' % name)
+            except NoHook as e:
+                if not want:
+                    bad.append('hooked: %s is refused: %s' % (name, e))
+    try:
+        checkout(type('old', (), dict(__file__=os.path.join(tempfile.gettempdir(), 'play_menu.py'))))
+        bad.append('checkout: a play_menu.py without jumped_into is taken')
+    except NoHook:
+        pass
     one = lambda i, **k: dict(dict(sp=0xFDE6, ints=1, page=0xFF, next=0xFF, frame=i), **k)
     rows = [one(i) for i in range(100)]
     log = 'frame 1 T 9: CPU at $8A6A (page 4) wrote $8A to $FFF8 (page 1)\nframe 1 T 9: CPU at $8121 (page 4) read $8A from $FFF8 (page 1)\n'

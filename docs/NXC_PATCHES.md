@@ -19,6 +19,9 @@ it are the work by hand: when `auto` makes none (a tape, a multiload: BRIEFING C
   switches a cheat on and off in OverSpec ($NEXCLASH_OVERSPEC needed); pictures in FOLDER/work. It takes the start from the notes' `- Pace start:`.
   No safe place or no proven cheat: it stops with the reasons. Then: a place by hand (`"play_menu"`, tested the same way), a key the game
   uses itself freed (`"play_menu": {"free": "ADDR:WAS:NOW"}`), or `"no_play_menu"` / `"no_cheats"` with the reason, 5 words or more.
+- Nothing may go on inside the hook: the bytes are searched for jumps and addresses into it (also by the checkout's play_menu.py; one without that
+  check is refused), and 3,000 frames of the recording run with the hook in and without it must end in one state. A place by hand the search names
+  needs `"judged"` in `"play_menu"`: why those bytes are no address.
 - It does not see: a hook in the ROM copy, a game that unpacks or moves its code later (play_menu.py's --late, --live, --moved: by hand).
 - Keys: whatever the player must press that the original lacks (G+H, SD save and load, mouse, a switch) stands in INF1 `notes` as one passage
   `Keys: ...`, and so in the .nfo. Source: the notes' `- Player keys: KIND: text` lines (NOTES_LINES.md), written for keys seen working. A game

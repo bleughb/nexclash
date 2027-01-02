@@ -769,7 +769,8 @@ class Release:
         self.names()
         if nxc.nex_screen(was) and not nxc.nex_screen(nxc.apply(self.f, game=self.game)):
             self.picture(was)
-        keep = [(k, inf[k]) for k in ('patch_by', 'credit', 'publisher', 'build_screen', 'colours_by', 'notes', 'cheats_source', 'trainers_played') if inf.get(k)]
+        keep = [(k, inf[k]) for k in ('patch_by', 'credit', 'publisher', 'build_screen', 'colours_by', 'notes', 'fixes', 'cheats_source', 'trainers_played')
+                if inf.get(k)]
         keep += [(k, v) for k, v in inf.items() if re.match(r'enhanced_\d+$', k)]
         have = nxc.text_fields(self.f, b'INF1')
         say = '%s: %s' % (self.a.version, self.a.changes)
