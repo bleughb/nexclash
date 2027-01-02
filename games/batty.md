@@ -65,6 +65,10 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify 
 - Look moment 2: ball low at the right, its shadow beside it; two bricks gone in both; one spare bat left in both.
 - Look moment 3: the ball on the left bat before the shot: the same place, no hole and no square round either.
 - Look moment 4: between two lives: no bat, no ball in both, the magnet and the bricks the same; nothing left behind.
+- Mouse: patch x BA9F (9B56) 08..F8-(9B60) by 4; left+right+middle BA92 (8ED9)|10; org CC20; ram CD10; never pages: 0x9B56 is the bat's place, 0x9B60 its width, 0x8ED9 bit 4 fire; "Mouse option" below
+- Player keys: mouse: moves the bat, in double play the left one, any of its three buttons launches and fires
+- Player keys: switch: tick Mouse on the patch's menu
+- Player keys: start: 1, 2 or 3 on the game's menu, then 0, with one player D left, F right, SPACE launches and fires
 - Pace keys: D, F, SPACE
 - Pace pass: 0xBB54
 - Pace: 15 % of the passes skip the HALT; simulator, first 5,000 frames: a main-loop pass takes, original over build, 1.0009 (worst third 1.0004), passes without HALT 1.004.
@@ -80,7 +84,25 @@ Stage: B2 passed, beta 1.0; 1.1 (pictures made at start-up) built, whole verify 
 - Look: agent-judged 2026-12-28, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 3 figure(s), never read at any moment (first frame 371 at (176, 175): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); the outline of 1 black figure(s) beside outlined ones (first frame 371 at (103, 106)): a black outline would look the same: look; h not judged: no figure of the original could be told from its scenery at any moment (10 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-28, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
+## Mouse option
+Off by default: two hooks at 0xCC20, 6 bytes of RAM at 0xCD10, and the two sites. The published patch is 1.1, so the option comes with patch version 1.2.
+- 0xBA9F LD IX,0x9B54: once a pass, just before the game moves that bat (0x9F64). Nothing jumps to it. The place goes to 8 at the left and 0xF8 less the bat's width (0x9B60) at the right, the keys' own walls: 220 for the
+  bat of 28 dots, 204 for the long one of 44. A fixed last place cannot do both: past 0xD3 place and width of the long bat pass 255 and the game's wall test (0xACBC) lets it through; the first trial stopped at 0xD3 for that.
+- Steps of 4 (`by 4`): the game draws the bat at every fourth dot only and moves it by 4 with the keys; between them picture and place would differ by up to 3 dots. A tremble of 1 to 3 counts moves nothing.
+- 0xBA92 LD HL,(0x8D46): right after the only call of the input routine in play (0xA161). Every control choice has been read there: 0xA26C is not reached by the left player's keys in double play (they end at 0xA19A).
+  The right player's fire is read later (0xA19E) and does not see the mouse. The name entry reads 0x8ED9 by itself: keys only.
+- One player and two players in turn: the mouse is the bat of whoever plays. Double play: it moves the left bat, up to the middle (0xACCE); the right bat keeps its keys or joystick. Pushed against the middle,
+  the left bat can be up to 24 dots too far right for the time the game looks for a capsule (4 with the keys); it is drawn at the middle.
+- No other loop moves the bat: 0x9F64 is called at 0xBAA4 and 0xBAC5 only, and 0x9B56 is written by name at the round's start alone. While a life is lost another loop runs (0xBB97), without the bat's move.
+- Free memory and paging, whole recording (61,807 frames): a pattern in 0xCC20-0xCD1F stays as it was and the rest of the memory is the same at all 618 moments compared; no OUT to 0x7FFD. The sprite hooks end at 0xCC18.
+- Results, 2027-01-02. The 1.1 builds keep their MD5s; the option adds 5f365a3f1d04bb9404d25f902ba41398 (sprites). `python -m nexclash.mouse trial`, split 300, x=9B56, left, right and middle=8ED9:10, start "45-50:1; 61-70:0" and the same with 2 and 3: all pass.
+- Two emulators, this exact build. OverSpec: both walls with the short and the long bat, in one-player and in double play; the ball held on the bat goes with it; each button launches and fires the laser (the laser set by a poke);
+  D, F and SPACE work too; the mouse followed the ball for 1,200 frames. MAME 0.289 (its mouse gives about half the counts): the same walls, launch, laser, long bat and play, one player and double play. The long bat also came by play.
+- Mouse not touched, OverSpec, 1,200 frames with keys: place, ball, shots and pass counter equal to the 1.1 sprite build's at every 20th frame, and the last picture equal.
+- Not tested: a real mouse, a board, the name entry, a whole game.
+
 ## Lessons
+- [local: at the mouse trial; cost not measured; the long bat at the right wall] failed: a fixed last place of 0xD3 stopped the short bat too early, and past it the long bat's place and width pass 255 and the game's wall test lets it through; the right wall is taken from the bat's width.
 - [none: 1.1 uses the start-up picture maker with a recipe by hand; its lesson is the shared card] worked: none
 - [local: give back a left-out draw's time by formula] worked: the plotter's T and R are exact functions of width, lines, shift, clipping and the buffer's page carry; fitted from 6,000 frames, compared at every draw.
 - [local: at the assembler; cost not measured; local labels after a neg_ label] failed: a neg_ label starts a new local-label scope in the assembler; the labels around it were renamed.

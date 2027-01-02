@@ -21,6 +21,16 @@
     "B1": "verify compares what is on screen, not where the pictures come from",
     "B2": "the look and the speed test see the same pictures either way"
    }
+  },
+  {
+   "id": "F2",
+   "date": "2027-01-02",
+   "state": "no fault",
+   "stage": "released",
+   "version": "1.3",
+   "what": "a new option, Mouse, off by default: the mouse moves the bat, any of its three buttons launches and fires",
+   "feature": true,
+   "by": "builder"
   }
  ]
 }
