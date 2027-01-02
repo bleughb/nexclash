@@ -42,6 +42,8 @@ All numbers are hex. The parts, `;` between them:
 - `x SITE a`: at SITE, register A holds this pass's signed step. The mouse's step is added to it, so the game's own walls and rules still hold.
   The best choice where the game has such a place.
 - `x SITE (ADDR) LO..HI`: the position is the byte at ADDR; the hook moves it and keeps it inside LO..HI. For `y`, larger = lower on the screen.
+- `x SITE (ADDR) LO..HI-(ADDR2)`: the last place is HI less the byte at ADDR2, for a bat whose width changes: HI is where its right edge stops. Batty.
+- `by 2`, `by 4`, `by 8`, in the place of the scale: whole steps of that size only, for a figure the game shows only there; the rest waits for the next pass. Batty.
 - `limit N`: the most added in a pass (default 18); the rest waits for the next pass. Of a move of
   64 or more in one pass the rest is dropped: kept, it would pass 127 in the end and read as a move back. Keep the game's largest own
   step plus the limit under what its wall test can take.
@@ -65,6 +67,8 @@ All numbers are hex. The parts, `;` between them:
   has no such page (NAME_outputs.json "excludes", docs/NXC_PATCHES.md). Not with `never pages`; `trial` cannot run it, so try it there with free RAM.
 - `never pages`: a 128K game whose 7FFD never changes in play may have its sites and hooks at C000-FFFF too. Say in the evidence how you know.
   `trial` fails the option at the first OUT that pages another bank there; frames it does not run are not proven.
+- `paged back`: the same for a 128K game whose interrupt or sound calls page another bank at C000 and put the snapshot's bank back before they return. The sites
+  must lie outside those routines. `trial` looks at the bank at every read a hook makes. Revenge of Doh.
 
 A game with a reader of its own can have the extra buttons as well: `- Mouse: switch ADDR:00>01; right SITE (ADDR)|MASK; org ADDR; ram ADDR: evidence`.
 

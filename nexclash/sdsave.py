@@ -37,6 +37,7 @@ OSCOPY_OFF = 0xF800 - 0xE000    # asm OSCOPY in the module page
 SETUP_ORG = zt.STUB_ORG + 0x1000
 SA_SITE, LD_SITE = 0x04C6, 0x0562
 SA_ORIG, LD_ORIG = bytes.fromhex('21801f'), bytes.fromhex('dbfe1f')
+EI_RET = b'\xFB\xC9'
 RST8_ORIG = bytes.fromhex('2a5d5c')     # 0x0008: LD HL,(CH_ADD), the first of the error report's three instructions
 
 
@@ -50,9 +51,10 @@ def tape_name(z80):
     return (base[:8] or 'SAVES') + '.TAP'
 
 
-def module_page(name, p7ffd=0x30):
+def module_page(name, p7ffd=0x30, space=False):
     """The module's bank (page MP, then page MP2, free): the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
-    ROM 1 and the snapshot's lock bit)."""
+    ROM 1 and the snapshot's lock bit). space: the code behind the module too, and its two jumps back to the ROM's tape routines through it: a
+    SPACE still down when the card has answered is no BREAK. Every build whose ROM tape calls go to the card has it."""
     h = profile()
     mod = bytearray(bytes.fromhex(h['module']))
     at = int(h['syms']['cfg_name'], 16) - 0xE000
@@ -61,6 +63,18 @@ def module_page(name, p7ffd=0x30):
         raise ValueError('SD file name %r is longer than 8.3' % name)
     mod[at:at + 13] = nm + bytes(13 - len(nm))
     mod[int(h['syms']['cfg_7f'], 16) - 0xE000] = 0x10 | (p7ffd & 0x20)
+    if space:
+        y = {k: int(v, 16) for k, v in h['syms'].items()}
+        for op, old, new in ((0xCA, 'sa_back', 'sp_sa'), (0xC3, 'ld_back', 'sp_ld')):
+            jump = bytes((op,)) + zt.w16(y[old])
+            if mod.count(jump) != 1:
+                raise ValueError('the module\'s jump to %s is there %d times (assemble asm/sdsave.asm again)' % (old, mod.count(jump)))
+            mod = mod.replace(jump, bytes((op,)) + zt.w16(y[new]))
+        if len(mod) != y['sp_start'] - 0xE000:
+            raise ValueError('the code for SPACE does not stand behind the module (assemble asm/sdsave.asm again)')
+        if zt.rom48()[y['SP_EIRET']:y['SP_EIRET'] + 2] != EI_RET:
+            raise ValueError('no EI, RET in the ROM at 0x%04X' % y['SP_EIRET'])
+        mod += bytes.fromhex(h['space'])
     return bytes(mod) + bytes(16384 - len(mod))
 
 
@@ -147,14 +161,14 @@ class SdPatch:
         self.page = hi
         self.stub_extra = setup_code()
         self.extra_banks = {ALT_HI_PAGE // 2: hi + bytes(8192), ALT_LO_PAGE // 2: low + bytes(8192),
-                            MP_BANK: module_page(name), PP_BANK: print_page()}
+                            MP_BANK: module_page(name, space=True), PP_BANK: print_page()}
 
     def apply(self, snap):
         if snap.is128:
             if snap.port1ffd & 1:
                 raise ValueError('SD save: a +3 all-RAM snapshot (1FFD bit 0) is not handled')
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
-            self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
+            self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd, space=True)
         unsure = copies_unsure(_ram(snap))                   # (before the jumps go in)
         self.copies = patch_copies(snap)
         for at, why in unsure:
@@ -1131,6 +1145,7 @@ class _Fault(Exception):
     pass
 
 
+FRAME_T = 69888                 # a frame at 3.5 MHz
 SP0 = 0xFE80                    # the program's stack in the test: slot 7, as BASIC's
 
 
@@ -1243,6 +1258,8 @@ class Machine:
         self.game = (list(self.mmu), self.p7ffd, self.locked)
         self.files = {} if files is None else files
         self.fail_write, self.im, self.bad, self.calls, self.open = fail_write, im, [], [], {}
+        # SPACE still down when the card has answered: space = frames after the last card call (None: never down, inf: never let go)
+        self.space, self.up_at, self.border = None, 0, None
         # LOAD "": the keys down at each frame (the last stays down), the frames seen, what line 23 showed at each;
         # the folder's other entries (a folder named like a tape file, a text file) come before the files
         self.keys, self.frame, self.line, self.shown = ['', 'ENTER', ''], 0, 0, []
@@ -1315,7 +1332,8 @@ class Machine:
                 if port == 0x253B:
                     return m.raster() if m.sel == 0x1F else m.nr.get(m.sel, 0)
                 if port & 0xFF == 0xFE:
-                    return m.keyport(port >> 8)
+                    down = m.space is not None and regs_[25] < m.up_at and not port >> 15
+                    return m.keyport(port >> 8) & (0xFE if down else 0xFF)
                 if port == 0x133B:                                 # the UART: bit 0 a byte waits
                     return 1 if m.esp and m.esp.rx else 0
                 if port == 0x143B:
@@ -1329,6 +1347,8 @@ class Machine:
                 elif port in (0x143B, 0x153B):
                     if m.esp:
                         m.esp.ctl.append((port, value))
+                elif port & 0xFF == 0xFE:
+                    m.border = value & 7
                 elif port == 0x243B:
                     m.sel = value
                 elif port == 0x253B:
@@ -1540,6 +1560,7 @@ class Machine:
             R[k] = (R[k] * 7 + 0x5A) & 255
         R[26] = 1                                                  # back with interrupts on
         R[12], R[24] = sp + 2, (ret + 1) & 0xFFFF
+        self.up_at = R[25] + (self.space or 0) * FRAME_T
 
     # ------------------------------------------------------------------ one call of the program
     def call(self, entry, regs, limit=3000000, caller=None, sp=None, leaves=None):
@@ -1560,6 +1581,7 @@ class Machine:
         R = sim.registers
         R[14], R[26], R[27] = 0x3F, 1, self.im
         kept = [R[k] for k in (10, 11, 14, 18, 19, 20, 21, 22, 23)]
+        self.up_at = R[25] + (self.space or 0) * FRAME_T
         n, how = 0, None
         while True:
             pc = R[24]
@@ -2863,6 +2885,65 @@ def loader_carry_check():
     return probs
 
 
+def space_check(neg=True):
+    """SPACE still down when the card has answered -> [problems]: a save and a load through the ROM's own entries (SA/LD-RET stacked, as
+    the ROM does it), SPACE up again after 10 frames, never down, never let go: both come back with carry, interrupts on, the game's border,
+    BC, IX and DE as the ROM leaves them; the game gets the press no more once it is let go; a block the card has not got still goes to the
+    tape with SA/LD-RET behind it. The stack in every slot, and its return address across 0xE000. neg: the module without the code for SPACE
+    must fail each save and each load with SPACE down, and no other."""
+    import tempfile
+    probs, inf = [], float('inf')
+
+    def one(nex, what, space, sp, p7ffd, bad):
+        m = Machine(nex, p7ffd=p7ffd)
+        m.space = space
+        m.poke(0x5C48, 0x28)                                            # BORDCR: border 5
+        data = bytes(m.peek(0x8100 + a) for a in range(0x40))
+        for entry, regs, ends in ((0x04C2, dict(A=0xFF), (0x8140, 0xFFFF, 0x000E)), (0x0556, dict(A=0xFF, F=1), (0x8140, 0, 0xB001))):
+            if entry == 0x0556:
+                for a in range(0x40):
+                    m.poke(0x8100 + a, 0)
+            m.border, f = None, m.frame
+            how, R, b = m.call(entry, dict(regs, IX=0x8100, DE=0x40), sp=sp)
+            after = (R[8] << 8 | R[9], R[4] << 8 | R[5], R[2] << 8 | R[3])
+            ok = how == 'ret' and not b and R[1] & 1 and R[26] and m.border == 5 and after == ends and \
+                bytes(m.peek(0x8100 + a) for a in range(0x40)) == data
+            if ok and space is not None and space != inf and R[25] < m.up_at:
+                ok, b = False, ['the game gets the same press']
+            if ok and space is None and m.frame != f:
+                ok, b = False, ['waited for nothing']
+            if not ok:
+                bad.append((what, 'save' if entry == 0x04C2 else 'load', how, b[:2], [hex(x) for x in after], m.border))
+        if m.files.get('SP.TAP') != tap_block(0xFF, data):
+            bad.append((what, 'the block on the card'))
+        how, R, b = m.call(0x0556, dict(A=0xFF, F=1, IX=0x8100, DE=0x41), sp=sp)
+        back = m.peek(R[12]) | m.peek((R[12] + 1) & 0xFFFF) << 8
+        if how != 'tape' or b or back != 0x053F:
+            bad.append((what, 'a block that is not on the card', how, b[:2], hex(back)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for p7ffd in (None, 0x13):
+            z80, nex = os.path.join(tmp, 's%s.z80' % p7ffd), os.path.join(tmp, 's%s.nex' % p7ffd)
+            _test_snapshot(z80) if p7ffd is None else _test_snapshot128(z80, p7ffd)
+            build(z80, nex, 'SP.TAP')
+            for space in (10, None, inf):
+                for sp in (SP0, 0xE003, 0xE002, 0xD000, 0xBE00, 0x5FF0):
+                    one(nex, 'SPACE %s, SP %04X, 7FFD %s' % (space, sp, p7ffd), space, sp, p7ffd, probs)
+        if neg:
+            old = bytearray(open(nex, 'rb').read())
+            y = {k: int(v, 16) for k, v in profile()['syms'].items()}
+            for op, now, was in ((0xCA, 'sp_sa', 'sa_back'), (0xC3, 'sp_ld', 'ld_back')):
+                at = old.index(bytes((op,)) + zt.w16(y[now]))
+                old[at:at + 3] = bytes((op,)) + zt.w16(y[was])
+            open(nex, 'wb').write(bytes(old))
+            for space in (10, None, inf):
+                bad = []
+                one(nex, 'old', space, 0xBE00, 0x13, bad)
+                back = sorted(b[1] for b in bad if b[1] in ('save', 'load') and b[2] != 'ret')
+                if back != ([] if space is None else ['load', 'save']):
+                    probs.append(('the module without the code for SPACE, SPACE %s' % space, bad))
+    return probs
+
+
 def _asm(org, items):
     """A few bytes of Z80 with labels: items are bytes, 'name:' (a label) or ('jr', op, 'name') -> bytes."""
     lab, at, fix, out = {}, org, [], bytearray()
@@ -3708,6 +3789,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(copies_check())
         probs.extend(body_rule_check())
         probs.extend(loader_carry_check())
+        probs.extend(space_check(neg))
         probs.extend(tail_rom_check())
         check128(tmp, probs)
         after = m.ram()
@@ -3845,7 +3927,7 @@ def selfcheck(neg=True, quiet=False):
                             continue
                         h['module'] = h['module'].replace(old, new)
                     else:
-                        g['module_page'] = lambda name, p7ffd=0x30: real_page(name, 0x30)
+                        g['module_page'] = lambda name, p7ffd=0x30, space=False: real_page(name, 0x30, space)
                     g['profile'] = lambda h=h: h
                     p128 = []
                     check128(tmp, p128)

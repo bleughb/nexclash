@@ -15,6 +15,8 @@ Parts of a patch, all numbers hex, `;` between them:
   x|y SITE a [limit N] [/2|/4|*2] [flip]          SITE: the register A holds this pass's signed step; the mouse's step is added, the game's
                                                   own walls hold. limit: the most it adds a pass (default 18); the rest waits for the next pass
   x|y SITE (ADDR) LO..HI [limit N] [/2|/4|*2] [flip]   the position byte at ADDR, kept inside LO..HI
+  x|y SITE (ADDR) LO..HI-(ADDR2) ...              the last place is HI less the byte at ADDR2: a bat whose width changes, its right edge at HI
+  ... by 2|4|8 (after the limit, no scale)        whole steps of N only, for a figure the game shows at every Nth place alone; the rest waits
   left|right|middle SITE (ADDR)|MASK  or  (ADDR)&MASK   button held: the bits are set, or cleared, after the code at SITE ran
   wheel up|down SITE (ADDR)|MASK [hold N]         one notch of the wheel (up = away from you) is one press: the bits are set for N passes
                                                   (default 2) and left alone for N, then the next notch; also &MASK
@@ -23,6 +25,7 @@ Parts of a patch, all numbers hex, `;` between them:
                                                   whenever the game runs; only bytes that are zero in the build are taken
   org ADDR; ram ADDR                              where the hooks go and 6 bytes for them, 3 more for each wheel part: both free RAM, 128K:
                                                   0x4000-0xBFFF, or to 0xFFFF with the part `never pages` (the game's 7FFD stays as in the snapshot)
+                                                  or `paged back` (its interrupt and sound calls page another bank and put the snapshot's back)
 Buttons and wheel parts may share one SITE: one hook does them all in the order written.
 SITE: whole instructions from there on (3 bytes or more) move into the hook: none may jump, touch the stack, or be jumped into past the first.
 
@@ -77,20 +80,21 @@ class Part(object):
         self.addr, self.lo, self.hi, self.move = k.get('addr'), k.get('lo'), k.get('hi'), k.get('move')
         self.limit, self.shift, self.flip, self.mask = k.get('limit', LIMIT), k.get('shift', 0), k.get('flip', False), k.get('mask')
         self.hold, self.up = k.get('hold', HOLD), k.get('up')
+        self.less, self.grid = k.get('less'), k.get('grid', 1)
 
 
 class Option(object):
     def __init__(self, route, pokes=(), parts=(), org=None, ram=None, text=''):
         self.route, self.pokes, self.parts, self.org, self.ram, self.text = route, list(pokes), list(parts), org, ram, text
-        self.amx, self.limit, self.still = {}, AMX_LIMIT, False           # still: never pages
+        self.amx, self.limit, self.still = {}, AMX_LIMIT, None            # still: 'never pages' or 'paged back'
         self.page = None
 
     def ram_size(self):
         return RAM + WHEEL_RAM * sum(p.what in WHEEL for p in self.parts)
 
 
-_MOVE = re.compile(r'(x|y) ([0-9a-f]{4}) (?:(a)|\(([0-9a-f]{4})\) ([0-9a-f]{1,2})\.\.([0-9a-f]{1,2}))'
-                   r'(?: move ([0-9a-f]{4}))?(?: limit ([0-9a-f]{1,2}))?(?: (/2|/4|\*2))?( flip)?$')
+_MOVE = re.compile(r'(x|y) ([0-9a-f]{4}) (?:(a)|\(([0-9a-f]{4})\) ([0-9a-f]{1,2})\.\.([0-9a-f]{1,2})(?:-\(([0-9a-f]{4})\))?)'
+                   r'(?: move ([0-9a-f]{4}))?(?: limit ([0-9a-f]{1,2}))?(?: (/2|/4|\*2|by [248]))?( flip)?$')
 _CALL = re.compile(r'(wheel up|wheel down) ([0-9a-f]{4}) call ([0-9a-f]{4})$')
 _PRESS = re.compile(r'((?:left|right|middle)(?:\+(?:left|right|middle))*|wheel up|wheel down) ([0-9a-f]{4}) \(([0-9a-f]{4})\)(?:([|&])([0-9a-f]{1,2})(?: hold ([0-9a-f]{1,2}))?|=([0-9a-f]{1,2})/([0-9a-f]{1,2}))$')
 
@@ -149,19 +153,20 @@ def parse(text):
             return Option(route, pokes=pokes, text=t)
     if route == 'amx':
         return _parse_amx(rest, t)
-    parts, place, still = [], {}, False
+    parts, place, still = [], {}, None
     for p in (x.strip() for x in rest.split(';')):
         m, b, c, o = _MOVE.match(p), _PRESS.match(p), _CALL.match(p), re.match(r'(?:(org|ram) ([0-9a-f]{4})|(page) ([0-9a-f]{2}))$', p)
         if m:
-            w, at, a, addr, lo, hi, move, limit, scale, flip = m.groups()
+            w, at, a, addr, lo, hi, less, move, limit, scale, flip = m.groups()
+            grid = int(scale[3:]) if (scale or '').startswith('by') else 1
             if a and move:
                 raise ValueError('mouse patch %r: move only with (ADDR) LO..HI' % p)
-            k = dict(limit=int(limit, 16) if limit else LIMIT, shift={None: 0, '/2': 1, '/4': 2, '*2': -1}[scale], flip=bool(flip))
+            k = dict(limit=int(limit, 16) if limit else LIMIT, shift={'/2': 1, '/4': 2, '*2': -1}.get(scale, 0), flip=bool(flip), grid=grid)
             if not a:
-                k.update(addr=int(addr, 16), lo=int(lo, 16), hi=int(hi, 16), move=int(move, 16) if move else None)
+                k.update(addr=int(addr, 16), lo=int(lo, 16), hi=int(hi, 16), move=int(move, 16) if move else None, less=int(less, 16) if less else None)
                 if k['lo'] >= k['hi']:
                     raise ValueError('mouse patch %r: LO..HI, the lower first' % p)
-            if not 1 << max(k['shift'], 0) <= k['limit'] <= 0x3F:
+            if not max(grid, 1 << max(k['shift'], 0)) <= k['limit'] <= 0x3F:
                 raise ValueError('mouse patch %r: limit 1..3F, and at least one step of the scale' % p)
             parts.append(Part(w, int(at, 16), 'a' if a else 'mem', **k))
         elif b:
@@ -175,8 +180,8 @@ def parse(text):
                               up=int(up, 16) if up else None))
         elif c:
             parts.append(Part(c.group(1), int(c.group(2), 16), 'call', addr=int(c.group(3), 16), hold=1))
-        elif p == 'never pages':
-            still = True
+        elif p in ('never pages', 'paged back'):
+            still = p
         elif o:
             place[o.group(1) or o.group(3)] = int(o.group(2) or o.group(4), 16)
         else:
@@ -191,7 +196,7 @@ def parse(text):
     opt = Option(route, pokes=pokes, parts=parts, org=place['org'], ram=place['ram'], text=t)
     opt.still, opt.page = still, place.get('page')
     if still and opt.page is not None:
-        raise ValueError('mouse patch: `page` and `never pages` do not go together: with a page the hooks need no paged memory')
+        raise ValueError('mouse patch: `page` and `%s` do not go together: with a page the hooks need no paged memory' % still)
     for p in parts:
         if p.form == 'byte' and any(p.addr in (q.addr, q.move) for q in parts if q is not p):
             raise ValueError('mouse patch: %04X is written by two parts; =HELD/UP needs a byte of its own (one key for several buttons: left+right)' % p.addr)
@@ -254,6 +259,8 @@ def _step(p, ram):
     c += neg
     if p.shift > 0:
         c += bytes([0xE6, 256 - (1 << p.shift)])                        # AND: whole steps only, the rest is not taken
+    if p.grid > 1:                                                      # BIT 7,A / JR Z,+2 / ADD A,N-1 / AND -N: whole steps, towards 0 both ways
+        c += bytes([0xCB, 0x7F, 0x28, 2, 0xC6, p.grid - 1, 0xE6, 256 - p.grid])
     c += b'\x57\x7E' + (b'\x92' if back else b'\x82') + b'\x77'         # LD D,A / LD A,(HL) / SUB D or ADD A,D / LD (HL),A
     c += b'\x79\xC6\x40\x17\x30\x01\x73'                                 # LD A,C / ADD A,64 / RLA / JR NC,+1 / LD (HL),E: -64..63 or the rest goes
     c += b'\xCB\x2A' * max(p.shift, 0) + b'\xCB\x22' * max(-p.shift, 0)     # SRA D ... or SLA D
@@ -313,12 +320,16 @@ def hook(p, orig, m1, org, ram, more=(), wheel=None):
         if p.form == 'a':
             c += b'\xF1\xF5\x82\x32' + _w(rt) + load + b'\x3A' + _w(rt)              # POP AF / PUSH AF / ADD A,D / LD (rt),A / ... / LD A,(rt)
         else:
-            if p.hi == 255:                                            # ADD A,D / JR NC,store / LD A,255 / JR store
+            pre = b''
+            if p.less is not None:                                     # LD HL,addr2 / LD A,hi / SUB (HL) / LD E,A: E = the last place now
+                pre = b'\x21' + _w(p.less) + b'\x3E' + bytes([p.hi, 0x96, 0x5F])
+                up = b'\x82\x38\x03\xBB\x38\x0C\x7B\x18\x09'             # ADD A,D / JR C,hi / CP E / JR C,store / hi: LD A,E / JR store
+            elif p.hi == 255:                                            # ADD A,D / JR NC,store / LD A,255 / JR store
                 up = b'\x82\x30\x0D\x3E\xFF\x18\x09'
             else:                                                      # ADD A,D / JR C,hi / CP hi+1 / JR C,store / hi: LD A,hi / JR store
                 up = b'\x82\x38\x04' + bytes([0xFE, p.hi + 1, 0x38, 0x0D, 0x3E, p.hi, 0x18, 0x09])
             down = b'\x82\x30\x04' + bytes([0xFE, p.lo, 0x30, 0x02, 0x3E, p.lo])     # ADD A,D / JR NC,lo / CP lo / JR NC,store / lo: LD A,lo
-            body = b'\x3A' + _w(p.addr) + b'\xCB\x7A' + bytes([0x20, len(up)]) + up + down + (b'\x32' + _w(p.addr) if p.move is None else
+            body = pre + b'\x3A' + _w(p.addr) + b'\xCB\x7A' + bytes([0x20, len(up)]) + up + down + (b'\x32' + _w(p.addr) if p.move is None else
                 b'\x21' + _w(p.addr) + b'\x4F\x96\x32' + _w(p.move) + b'\x71')             # LD HL,addr / LD C,A / SUB (HL) / LD (move),A / LD (HL),C
             c += b'\x7A\xB7' + bytes([0x28, len(body)]) + body + load   # LD A,D / OR A / JR Z: no step, no write
         c += orig
@@ -664,8 +675,15 @@ class Mouse(object):
 
 
 class Paging(Mouse):
-    """The mouse, and every OUT that pages another bank than `top` at C000, as a 128K takes its port (A15 = 0, A1 = 0). seen: [bank, ...]"""
-    top, locked = None, False
+    """The mouse, and every OUT that pages another bank than `top` at C000, as a 128K takes its port (A15 = 0, A1 = 0). seen: [bank, ...];
+    away: the banks other than `top` at C000 when a hook reads the mouse"""
+    top, locked, away = None, False, ()
+
+    def read_port(self, regs, port):
+        if self.top is not None and self.value(port)[0]:
+            bank = self.inner.sim.memory.o7ffd & 7
+            self.away += (bank,) if bank != self.top else ()
+        return Mouse.read_port(self, regs, port)
 
     def write_port(self, regs, port, value, *x):
         if self.top is not None and not port & 0x8002 and not self.locked:  # not-address: port decode
@@ -766,7 +784,10 @@ def trial(path, opt, watch, start='', split=0, frames=60, step=3, pokes=()):
             on, off, other = (any(r[w] & mask for r in q) for q in (go(mp, notch=notch), still, go(mp, notch=-notch)))
             say(on and not off and not other, '%s: the bits %02X of 0x%04X %s at a notch, %s without, %s at one the other way' % (
                 (k, mask, watch[w][0]) + tuple('set' if x else 'not set' for x in (on, off, other))))
-    if opt.still and s.is128:
+    if opt.still == 'paged back' and s.is128:
+        out, n = mice[mp].away, sum(mice[mp].reads.values())
+        say(n and not out, 'paged back: %s' % ('bank %d is at C000 when a hook runs' % out[0] if out else 'bank %d is at C000 at every one of %d reads of a hook' % (s.port7ffd & 7, n)))
+    elif opt.still and s.is128:
         gone = mice[mo].seen + mice[mp].seen
         say(not gone, 'never pages: %s' % ('bank %d is paged at C000, the notes say never' % gone[0] if gone else 'bank %d stays at C000 in all frames run here' % (s.port7ffd & 7)))
     if opt.route == 'switch' and axes:
@@ -1004,6 +1025,17 @@ def selfcheck():
     high = parse(DEMO.replace('ram B000', 'ram D000') + '; never pages')
     banks = {**{i: bytes(16384) for i in range(8)}, **_banks()}
     want((0xD000, 0xD006) in apply(banks, True, 0, high), 'never pages')
+    banks = {**{i: bytes(16384) for i in range(8)}, **_banks()}
+    want((0xD000, 0xD006) in apply(banks, True, 0, parse(high.text.replace('never pages', 'paged back'))), 'paged back')
+    class _Paged(_Still):
+        class sim(object):
+            class memory(object):
+                o7ffd = 0x11
+    for top, v in ((1, ()), (0, (1,))):                                 # a hook that runs while another bank is paged is told
+        ms = Paging(_Paged())
+        ms.top = top
+        ms.read_port(None, PORT['x'])
+        want(ms.away == v, 'paged back: %s with bank 1 at C000 and %d wanted' % (ms.away, top))
     both = DEMO.replace('left 8009 (9002)|10', 'left 8009 (9010)=18/28')
     for h, v in (((), 0x28), (('left',), 0x18), (('right',), 0x28)):
         banks = {k: bytearray(b) for k, b in _banks().items()}
@@ -1036,6 +1068,24 @@ def selfcheck():
     refuses(lambda: apply(_banks(), False, 0, parse(paged), page=bytearray(b'\1' * 8192)), 'a used page')
     refuses(lambda: apply(_banks(), False, 0, parse(paged)), 'a page the build does not have')
     refuses(lambda: parse(paged.replace('org 2100', 'org A000')), 'an org outside the page')
+    # the last place less a byte of the game's (a bat that grows), and whole steps of 4: a tremble of the hand moves nothing
+    wide = 'patch x 8000 (9001) 08..F8-(9003)%s; org A000; ram B000'
+    for width, top in ((0x1C, 0xDC), (0x2C, 0xCC), (0, 0xF8)):
+        banks = _banks()
+        b2 = bytearray(banks[2])
+        b2[0x1003] = width
+        banks[2] = bytes(b2)
+        apply(banks, False, 0, parse(wide % ''))
+        mem, ms, out = _mem(banks), Mouse(_Still(), 250, 3), []
+        for dx in [0] + [20] * 9 + [-20] * 13:
+            ms.move(dx, 0)
+            _, r = _call(mem, GAME, STOP, ms, **regs)
+            out.append(mem[0x9001])
+        want(max(out) == top == out[9] and out[10] == top - 20 and out[-1] == 8, 'a last place of F8 less %02X: %s' % (width, out))
+    b = [a[1] for a in passes(wide % ' by 4', [(0, 0), (3, 0), (1, 0), (-1, 0), (1, 0), (-3, 0), (-1, 0), (-9, 0), (1, 0), (50, 0), (0, 0), (0, 0)])[0]]
+    want(b == [100, 100, 104, 104, 104, 104, 100, 92, 92, 116, 140, 140], 'whole steps of 4: %s' % b)
+    for t in (wide % ' by 3', wide % ' limit 2 by 4', wide % ' /2 by 4'):
+        refuses(lambda t=t: parse(t), repr(t))
     # the registers and R are the original's in a pass that moves too, but for what the step changes
     _, gr = passes(DEMO, [(0, 0), (9, 9)], held=('left',))
     want(all(gr[1][k] == pr[1][k] for k in ('bc', 'de', 'sp', 'r')), 'a moving pass changes BC, DE, SP or R')

@@ -708,6 +708,19 @@
     }
    ]
   },
+  "SD-KEY-STILL-DOWN": {
+   "means": "the key that answered a save or load prompt is still down when the card has answered: taken for BREAK, or for the next question",
+   "enforced_by": [
+    {
+     "by": "nexclash/sdsave.py",
+     "since": "2027-01-02",
+     "state": "strict",
+     "proof": "space_check and sdengine.proof hold SPACE down over the return: the module as it was fails both the save and the load, the repaired one passes",
+     "good": 1,
+     "false": 0
+    }
+   ]
+  },
   "SD-SAVE-LEFT-OUT": {
    "means": "a game or its update still saves to tape",
    "also": [

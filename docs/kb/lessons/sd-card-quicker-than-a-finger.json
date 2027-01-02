@@ -1,0 +1,29 @@
+{
+ "id": "lesson.sd-card-quicker-than-a-finger",
+ "kind": "fact",
+ "claim": "A card is quicker than a finger: the SPACE that answers a save prompt is still down when the card is done, and the ROM's SA/LD-RET (053F) takes it for BREAK. Wait until it is up, for a bounded time, and come back without that look.",
+ "limit": "Shown on a simulator and seen in JNext with an 8 to 10 frame tap. A game's own return code that looks at SPACE still sees one held for more than 2 seconds.",
+ "evidence": [
+  {
+   "game": "docs/SDSAVE.md",
+   "text": "Dragonia reset, and Dun Darach and Tir Na Nog saved only the header, when SPACE answered the prompt. Tests that tapped ENTER, or let the key go within a frame, could not show it. space_check holds SPACE for 10 frames, for ever and not at all.",
+   "quote": "A card is quicker than a finger: the key that answers \"press any key\" is still down",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "SD save",
+  "SPACE",
+  "BREAK",
+  "SA/LD-RET",
+  "053F",
+  "press any key",
+  "key held",
+  "only the header",
+  "reset after save"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0"
+}

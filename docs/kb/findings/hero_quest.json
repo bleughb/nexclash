@@ -156,6 +156,25 @@
    "what": "saves go to the SD card; nothing of 1.1 repaired",
    "feature": true,
    "by": "builder"
+  },
+  {
+   "id": "F15",
+   "date": "2027-01-03",
+   "state": "repaired",
+   "by": "builder",
+   "version": "1.4",
+   "stage": "released",
+   "class": "SD-KEY-STILL-DOWN",
+   "what": "SPACE pressed again while the card answers a load picks the hero once more: the NAME PLAYER window opens; no save was lost",
+   "evidence": "games/hero_quest.md 1.4: two emulators, the version before beside this one",
+   "cause": "a card answers in under a second; the game reads SPACE as soon as its tape call is back",
+   "why_not_caught": {
+    "B2": "the card tests pressed the key once and let it go before the card had answered",
+    "released": "not tried on a board with SPACE"
+   },
+   "why_missed": "the check is new with this repair",
+   "despite": "none",
+   "repair": "the SD module waits until SPACE is up, 2 seconds at most"
   }
  ]
 }

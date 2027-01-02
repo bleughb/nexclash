@@ -59,6 +59,25 @@
     "B2": "as A1"
    },
    "repair": "site 0x7FE6 takes all figure sprites off; the room build after the adverts sets them again; a made-up case with the old fault as its control"
+  },
+  {
+   "id": "F5",
+   "date": "2027-01-03",
+   "state": "repaired",
+   "by": "builder",
+   "version": "1.7",
+   "stage": "released",
+   "class": "SD-KEY-STILL-DOWN",
+   "what": "SPACE pressed again while the card answers a save or a load: the figures lose their sprites for good and a dead head of the Knight stays on the screen",
+   "evidence": "games/spellbound_magic_knight.md 1.7: two emulators, the version before beside this one",
+   "cause": "the ROM's SA/LD-RET took SPACE for BREAK and went to the game's error route, past the code that puts the hooks back",
+   "why_not_caught": {
+    "B2": "the card tests pressed the key once and let it go before the card had answered",
+    "released": "not tried on a board with SPACE"
+   },
+   "why_missed": "the check is new with this repair",
+   "despite": "none",
+   "repair": "the SD module waits until SPACE is up, 2 seconds at most, and comes back without that look at SPACE"
   }
  ]
 }

@@ -48,9 +48,9 @@ def module_page(name, p7ffd=0x30, page=sdsave.MP):
     """The module's bank: sdsave's page with asm/sdengine.asm's doorway in its four jumps"""
     h = profile()
     y, code = {k: int(v, 16) for k, v in h['syms'].items()}, bytes.fromhex(h['code'])
-    out = sdsave.module_page(name, p7ffd)
+    out = sdsave.module_page(name, p7ffd, space=True)
     jump = lambda op, to: bytes((op,)) + zt.w16(y[to])                 # noqa: E731
-    for op, old, new in ((0xC3, 'sd_sa', 'se_sa'), (0xC3, 'sd_ld', 'se_ld'), (0xCA, 'sa_back', 'se_sab'), (0xC3, 'ld_back', 'se_ldb')):
+    for op, old, new in ((0xC3, 'sd_sa', 'se_sa'), (0xC3, 'sd_ld', 'se_ld'), (0xCA, 'sp_sa', 'se_sab'), (0xC3, 'sp_ld', 'se_ldb')):
         out = _once(out, jump(op, old), jump(op, new), 'the jump to ' + old)
     a = y['se_start'] - 0xE000
     if any(out[a:a + len(code)]) or y['se_end'] - y['se_start'] != len(code) or y['se_end'] > y['V_SP']:
@@ -132,6 +132,9 @@ def _fit(patch, p7ffd, whole):
             if bank[off:off + 0x2000] not in (bytes(low[1]), img):
                 raise ValueError('SD save: page %d does not hold the low half of the engine\'s alternate ROM' % at)
             banks[at // 2] = bank[:off] + img + bank[off + 0x2000:]
+    eiret = int(profile()['syms']['SP_EIRET'], 16)
+    if img[eiret:eiret + 2] != sdsave.EI_RET:
+        raise ValueError('SD save: the engine\'s alternate ROM has no EI, RET at 0x%04X, where a card call comes back' % eiret)
     patch.altrom_low = (at, img)
     for b in sd.ours:
         if b in banks:
@@ -353,17 +356,19 @@ def _ours_in(m, patch, snap):
     return out
 
 
-def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None):
+def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None, space=10):
     """The game's own save and load routines (addresses; they end in RET to their caller) in the finished build: the start-up kept the system's
     memory for the card; saved, every saved byte changed, loaded: the whole memory as it was, but for the stack below `sp` (none: the start
     state's; under 0xC000 if a routine pages) and the game's own tape code under the entries. Then a load with no save on the card: as docs/SDSAVE.md says. poke: {address: value} before
-    the save, and before that last load on its fresh machine (a key typed at the prompt). -> ([failures], {file: bytes}, [(flag, length)])"""
+    the save, and before that last load on its fresh machine (a key typed at the prompt). space: frames SPACE stays down after the last
+    card call (float('inf'): it is never let go, None: not down). -> ([failures], {file: bytes}, [(flag, length)])"""
     from . import nextboot
     snap = zt.load_snapshot(z80)
     sp, p7ffd = snap.sp if sp is None else sp, snap.port7ffd if snap.is128 else None
     bad, out, blocks = _kept(nextboot, nex, snap, patch), {}, []
     for im in ims:
         m = Card(nex, patch, {}, p7ffd, im=im, game_area=False)
+        m.space = space
         ram = lambda: {p: bytes(m.page(p)) for p in set(m.game[0][2:]) | (set(range(16)) if p7ffd is not None else set())}    # noqa: E731
         for a, v in (poke or {}).items():
             m.poke(a, v)
@@ -389,6 +394,7 @@ def proof(nex, z80, patch, save, load, sp=None, regs=None, ims=(1, 2), poke=None
             bad.append(('after the load', im, '%d bytes are not as they were saved' % len(lost), lost[:4]) + (
                 ('blocks of one flag and length in one save, without a header: a load gets the newest for each', twice) if twice else ()))
         m = Card(nex, patch, {}, p7ffd, im=im, game_area=False)
+        m.space = space
         for a, v in (poke or {}).items():
             m.poke(a, v)
         how, R, b = m.call(load, dict(regs or {}), sp=sp)
@@ -519,7 +525,7 @@ def selfcheck():
             """The module with one instruction changed"""
             def spoil(p):
                 bank = p.sd.ours[45]
-                at = bank.index(old, y['se_start'] - 0xE000)
+                at = bank.index(old, y['sp_sa'] - 0xE000)
                 spoiled = bank[:at] + new + bank[at + len(old):]
                 globals()['module_page'] = lambda *a, **k: spoiled
             try:
@@ -531,8 +537,8 @@ def selfcheck():
                 ck(any(word in str(x) for x in why), 'planted and not caught:', what, why[:2])
             return nex, p
         planted('sprites stay on', 'sprites shown', b'\xE6\xFE', b'\xE6\xFF')
-        planted('sprites stay off', 'not as they were', b'\xED\x92\x15\x01\x0E', b'\xED\x92\x7F\x01\x0E')
-        nex, p = planted('BC as the module has it', None, b'\x01\x0E\x00\xC3', b'\x01\xFD\x7F\xC3')
+        planted('sprites stay off', 'not as they were', b'\xED\x92\x15\xC3', b'\xED\x92\x7F\xC3')
+        nex, p = planted('BC as the module has it', None, b'\x01\x0E\x00\xE1', b'\x01\xFD\x7F\xE1')
         ck(Card(nex, p, {}).call(SAVE, {}, sp=0xBE00)[1][3] != 0x0E, 'planted and not caught: BC')
 
         def no_copy(p):
@@ -542,6 +548,11 @@ def selfcheck():
         for kind in ('site', 'site, old bytes not given', 'site of two', 'site with its bank'):
             nex, path, p = made(kind)
             ck(any('build\'s code at 0x9010' in str(x) for x in proof(nex, path, p, SAVE, LOAD, sp=0xBE00)[0]), 'planted and not caught: a hook in a saved block', kind)
+        for space in (10, float('inf')):                               # SPACE still down when the card has answered
+            for kind, p7ffd, k in (('high', None, {}), ('own', 0x13, {}), ('high', None, dict(copies=True))):
+                nex, path, p = made(kind, p7ffd, **k)
+                why = proof(nex, path, p, SAVE, LOAD, sp=0xBE00, space=space)[0]
+                ck(not why, kind, p7ffd, k, 'SPACE', space, why[:3])
         nex, path, p = made('high', asks=True)
         why = proof(nex, path, p, SAVE, LOAD, sp=0xBE00, poke={KEY: 0x4C})[0]
         ck(not why, 'a load behind a typed key:', why[:3])
