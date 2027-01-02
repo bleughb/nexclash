@@ -34,6 +34,8 @@ No beam is timed, so the answers do not depend on the machine's speed. The notes
   fine    a LD A,R that adds a random miss across: with an aim on it reads the sight's x / 8 instead
   tick    where the frame interrupt's routine starts, when it is not found from the snapshot (several with commas)
           A game that plays with interrupts off has none: name a few places in its main loop instead (not a call with its data after it)
+  bare    places among the triggers and the ticks where the program's stack has no room to spare (a tune's interrupt with the stack right above its
+          own notes): the trigger's hook then puts nothing there, and the tick uses a stack of its own. Only for interrupt routines. 48K only
   via     words that hold the interrupt routine's address, instead of `tick`: a game that changes its routine loads it from several places
   set     bytes that choose the gun, if any
   say     a sentence for the player, without ";": each key the program needs, as seen working in the emulator. `nxc` puts it in the patch's
@@ -110,14 +112,14 @@ class Site(object):
 
 
 class Option(object):
-    def __init__(self, gun, sites, ticks, vias, pokes, text, key=None, say=()):
-        self.gun, self.sites, self.ticks, self.vias, self.pokes, self.text, self.key, self.say = gun, sites, ticks, vias, pokes, text, key, list(say)
+    def __init__(self, gun, sites, ticks, vias, pokes, text, key=None, say=(), bare=()):
+        self.gun, self.sites, self.ticks, self.vias, self.pokes, self.text, self.key, self.say, self.bare = gun, sites, ticks, vias, pokes, text, key, list(say), list(bare)
 
 
 def parse(text):
     """The notes line's text -> Option. ValueError names the problem."""
     t = ' '.join(text.replace('0x', '').split())
-    gun, sites, ticks, vias, pokes, key, say = None, [], [], [], [], None, []
+    gun, sites, ticks, vias, pokes, key, say, bare = None, [], [], [], [], None, [], []
     for p in (x.strip() for x in t.split(';')):
         k, _, rest = p.partition(' ')
         m = re.match(r'(%s(?:,%s)*)(?: (HL|[A-EHL]) (up|down) ([0-9A-Fa-f]{1,2})(?: /(8|32))?)?$' % (ADDR, ADDR), rest)
@@ -132,8 +134,8 @@ def parse(text):
             for w in rest.lower().split(','):
                 n = re.match(r'\s*([0-7]:)?(.*)$', w)
                 pokes += [(_at((n[1] or '') + '%04X' % a), b, c) for a, b, c in mouse._pokes(n[2])]
-        elif k in ('tick', 'via') and m and not m[2]:
-            (ticks if k == 'tick' else vias).extend(_at(a) for a in m[1].split(','))
+        elif k in ('tick', 'via', 'bare') and m and not m[2]:
+            {'tick': ticks, 'via': vias, 'bare': bare}[k].extend(_at(a) for a in m[1].split(','))
         elif k in ('count', 'px', 'py') and re.match(ADDR + r' [0-9A-Fa-f]{4} [0-9A-Fa-f]{1,2}$', rest):
             a, word, n = rest.split()
             sites.append(Site(k, _at(a), int(word, 16), True, int(n, 16)))
@@ -153,7 +155,9 @@ def parse(text):
     at = [_where(s.at) for s in sites]
     if len(set(at)) != len(at) or min(s.at for s in sites) < 0x4000:
         raise ValueError('light gun: a read is named twice, or lies in the ROM')
-    return Option(gun, sites, ticks, vias, pokes, t, key, say)
+    if any(_where(a) not in [_where(x) for x in ticks + [s.at for s in sites if s.kind == 'trigger']] for a in bare):
+        raise ValueError('light gun: `bare` is for a place the line has as a trigger or a tick')
+    return Option(gun, sites, ticks, vias, pokes, t, key, say, bare)
 
 
 # ------------------------------------------------------------------------------------------- a small two-pass assembler over SkoolKit's
@@ -366,6 +370,19 @@ def _read(n, s, gun, port, moved):
     return '\n'.join(lines).replace('{0}', str(n))
 
 
+BARE = 'LD A,(on) | INC A | DEC A | JR Z,own_{0} | LD A,(fire) | INC A | DEC A | LD A,$%02X | JR Z,rest_{0} | LD A,$%02X | JR rest_{0}\nown_{0}: db ED 78\nrest_{0}: db %s\nJP $%04X'
+OWN_STACK = 'LD (own_sp),SP | LD SP,own_sp | CALL frame | LD SP,(own_sp)'
+
+
+def _bare(n, gun, port, moved, back):
+    """A trigger's hook that puts nothing on the program's stack: jumped to and back. The carry is kept, as IN A,(C) keeps it."""
+    idle, tb, tv, lb, lv = GUNS[gun]
+    if port != b'\xED\x78' or idle is None or tb is None:
+        raise ValueError('light gun: `bare` takes a trigger read with IN A,(C) only')
+    up = idle & ~(1 << tb | 1 << lb) & 255 | (1 - tv) << tb | (1 - lv) << lb
+    return (BARE % (up, up ^ 1 << tb, moved.hex(), back)).replace('{0}', str(n))
+
+
 def _sight():
     """16 x 16: a white ring with a black edge, open in the middle; its centre is pixel 8, 8 (the hot spot)."""
     out = bytearray([0xE3]) * 256
@@ -473,6 +490,10 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
         lead = _reads(mem, s)
         b = bytes(mem[s.at:s.at + lead])
         orig, _ = mouse._span(mem, s.at, first=lead)
+        if s.at in opt.bare:
+            text += ['site_%d:' % n, _bare(n, opt.gun, b, orig[lead:], s.at + len(orig))]
+            edits.append((s.at, 'site_%d' % n, len(orig), 0xC3))
+            continue
         key = (s.kind, s.reg, s.up, s.n, s.step, orig)               # an unrolled loop's reads share one hook
         if key not in same:
             same[key] = 'site_%d' % n
@@ -485,7 +506,8 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
             rom = 'tick_%d' % n
             continue
         orig, ends = _whole(mem, a)
-        text.append('tick_%d: CALL frame\ndb %s\n%s' % (n, orig.hex(), '' if ends else 'JP $%04X' % (a + len(orig))))
+        call = OWN_STACK if a in opt.bare else 'CALL frame'
+        text.append('tick_%d: %s\ndb %s\n%s' % (n, call, orig.hex(), '' if ends else 'JP $%04X' % (a + len(orig))))
         edits.append((a, 'tick_%d' % n, max(3, len(orig)), 0xC3))
     to = {}                                                         # {the routine: its hook}
     for a in opt.vias:
@@ -505,6 +527,8 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
         text.append(PACED)
     if opt.key:
         text.append(KEY % KEYS[opt.key])
+    if any(a in opt.bare for a in ticks):
+        text.append('db ' + '00' * 20 + '\nown_sp: db 0000')           # the frame's work: 7 words deep
     code, at = _asm(org, head + '\n'.join(text))
     if ORG + len(code) > END:
         raise ValueError('light gun: the hooks are %d bytes, %d too many' % (len(code), ORG + len(code) - END))
@@ -711,6 +735,8 @@ class Far(object):
                 same[key] = 'site_%d' % n
                 pieces.append(('the read at %04X' % s.at, 'site_%d:\n%s' % (n, _far(_read(n, s, opt.gun, b, orig[lead:])))))
             self.edit(s.at, same[key], len(orig), 0xCD)
+        if opt.bare:
+            raise ValueError('light gun: `bare` is for 48K programs')
         ticks = opt.ticks or ([] if opt.vias or any(s.kind == 'px' for s in opt.sites) else self.handlers())
         for n, a in enumerate(ticks):
             if a == 0x38:
@@ -1272,6 +1298,25 @@ def selfcheck48(off=True):
         want(two[0] - one[0] == 0x20 and one[1] & 0xC1 == f & 1, 'fine: with both aims off it is not the program\'s own random value, F %02X' % f)
     r, _ = _go(list(mem), 0x8070, 0x7FFE, {}, dict(regs, SP=0xBEFC, A=0x55))
     want(r[0] == 0x55 and r[12] == 0xBEFE, 'the interrupt\'s own routine still runs')
+    # a place with no stack to spare: with SP at 5C00 the words below it stay, and the answers are the same
+    code = {0x8000: bytes.fromhex('ED78CB6F18FE'), 0x8010: READS, 0x8070: bytes.fromhex('F53E01F1C9')}
+    bare = _Snap(code)
+    opt = parse('gun aux; trigger 8000; lit 8010; tick 8070; bare 8000,8070')
+    want(prove(_Snap(code), opt.text) == (2, 24), 'bare: prove')
+    for org in (ORG, 0xE000):                                        # the frame's own stack must be RAM to SkoolKit too
+        code, edits, _rom, at = make(bare, joy.snap_view(bare), opt, org=org)
+        m = joy.snap_view(bare)
+        m[org:org + len(code)] = list(code)
+        for at_, b in edits:
+            m[at_:at_ + len(b)] = list(b)
+        for on, fire, port, a_ in ((1, 0, 0, 0xEF), (1, 8, 0, 0xCF), (0, 8, 0x5A, 0x5A)):
+            m[at['on']], m[at['fire']], m[0x5BFE], m[0x5BFF] = on, fire, 0x11, 0x22
+            r, _ = _go(m, 0x8000, 0x8004, {0xFFFD: port}, dict(regs, SP=0x5C00, F=1))
+            want(r[0] == a_ and r[1] & 1 and r[12] == 0x5C00 and m[0x5BFE:0x5C00] == [0x11, 0x22], 'bare: the trigger, on %d fire %d: %s' % (on, fire, r))
+    m[at['m_on']], m[0xBEFA:0xBEFE] = 1, [0x33, 0x44, 0xFE, 0x7F]
+    r, _ = _go(m, 0x8070, 0x7FFE, {0xFADF: 0xFD}, dict(regs, SP=0xBEFC, A=0x55))
+    want(r[0] == 0x55 and r[12] == 0xBEFE and m[at['fire']] == 8 and m[0xBEF4:0xBEFA] == [0] * 6, 'bare: the tick used the program\'s stack')
+    refuses(parse, 'gun aux; trigger 8000; lit 8010; bare 8010')
     # 4. the button as a key, and a snapshot that stopped inside the read
     snap, p, mem = _demo(extra='; key enter')
     for half, fire, on, down in ((0xBFFE, 8, 1, True), (0xBFFE, 0, 1, False), (0xBFFE, 8, 0, False), (0x7FFE, 8, 1, False)):
@@ -1534,7 +1579,9 @@ FAULTS = (('FRAME', 'XOR A | SUB D | LD D,A                                     
           ('FRAME', 'JR C,put | XOR A', 'JR put'), ('FRAME', 'LD (hold),A', 'LD A,A'), ('FRAME', 'LD A,0 | RLA', 'LD A,0'),
           ('FRAME', 'BIT 2,D |', 'BIT 1,D |'), ('FRAME', 'BIT 5,D', 'BIT 4,D'), ('PIXEL', 'AND 4', 'AND 2'), ('PIXEL', 'RRCA | RRCA | RRCA                 ', 'RRCA                 '),
           ('FRAME', 'JR Z,hide', 'NOP'), ('PACED', 'CALL C,frame', 'CALL frame'), ('PACED', 'LD (HL),A | CALL', 'LD A,A | CALL'),
-          ('BEAM', 'TURN', 'ADD HL,DE'), ('BEAM', 'RR E\nKEEP', 'NOP\nKEEP'), ('SPOT', 'FLIP', 'NOP'), ('SPOT', 'XOR A | RET', 'SCF | RET'))
+          ('BEAM', 'TURN', 'ADD HL,DE'), ('BEAM', 'RR E\nKEEP', 'NOP\nKEEP'), ('SPOT', 'FLIP', 'NOP'), ('SPOT', 'XOR A | RET', 'SCF | RET'),
+          ('BARE', 'JR Z,own_{0}', 'NOP'), ('BARE', 'LD A,(on) | INC A | DEC A', 'LD A,(on) | OR A'), ('BARE', 'LD A,(fire)', 'PUSH AF | POP AF | LD A,(fire)'),
+          ('OWN_STACK', 'LD SP,own_sp', 'NOP'))
 
 
 def faults():
