@@ -89,7 +89,11 @@ What cost time:
 - **The light read works, then stops**: the program writes the port and the bit into the read itself, each time a gun is chosen, over the hook
   (Target Plus, Cosmic Sheriff). Search for stores to the read's bytes, and turn them to the ROM with `set` (the high byte of the address to 00),
   where they change nothing. The gun then stays the one of the line: on a Next that is what the program finds there.
-- **Every target counts as hit**: `lit` was put on the read before the target is drawn.
+- **Every target counts as hit**: `lit` was put on the read before the target is drawn. Or `row` was used where single targets are lit and the
+  count tells only how far down: a place beside them must stay dark, so use `pen`, with the count at the line that parts the targets
+  (American Turbo King: `L down 28 /8`, arrows above line 64). Always shoot beside the targets too, and each target by itself.
+- **A 128K game restarts at the first shot**: its interrupt routine lets interrupts in again (EI) after its music, and with the hooks a shot takes longer than
+  a frame, so they pile up on the stack. `set` that EI to 00 (Billy the Kid, 601B).
 - **A read in an unrolled loop**: name them all; equal ones share a hook.
 - **The program loses its way at once, with the aims off too**: the snapshot had stopped inside the bytes that a hook replaces. The build now
   refuses that; in the ROM's key scan it starts the read again.
@@ -108,7 +112,7 @@ What cost time:
 | Bullseye | `gun aux; trigger 9A35; row 9BB7,9BCC E up 6; lit 9B0A; say Press ENTER when the subject you want is shown, then fire throws the dart. Type the answer to a question and press ENTER.` | a dart in the centre, bonus 200; then a question, answered with the keys |
 | Missile Ground Zero | `gun aux; trigger 96A6,A424; row F8EC E down A0; col F9ED,FA05 E down 5 /32; fine FA22; tick F83D,F91B; say Fire starts a game. Type your name after a high score and press ENTER.` | explosions on the sight |
 | Billy the Kid | `gun aux; trigger 9B54,9949; lit 9A54,9A5C,9A64,9A6C,9A74,9A8E; set 991F:02>01; say Fire starts a game.` | 200 for a hit, 50 off for a miss |
-| American Turbo King | `gun aux; trigger 72B4,8DCB,AFC4; lit AE9C; row B3FE,B407,B410,B419,B422,B42B,B434,B43D,B446,B44F,B458,B461,B4BD L down C0; via 7427,AE0B,AF56,FDFE; set 7349:00>01,734B:01>00; say Fire starts a game.` | steers by shooting the arrows |
+| American Turbo King | `gun aux; trigger 72B4,8DCB,AFC4; lit AE9C; pen B3FE,B407,B410,B419,B422,B42B,B434,B43D,B446,B44F,B458,B461,B4BD L down 28 /8; via 7427,AE0B,AF56,FDFE; set 7349:00>01,734B:01>00; say Fire starts a game. Shoot the arrows to steer.` | an arrow shot steers its way, beside them nothing |
 | Jungle Warfare | `gun aux; trigger 96D3,980B; lit 9BEA,9BF3,9BFC,9C05,9C0E,9C17,9C20,9C29,9C32,9C3B,9C44,9C4D,9C81,9C8A,9C93,9C9C,9CA5,9CAE,9CB7,9CC0,9CC9,9CD2,9CDB,9CE4; tick 981C,F945; bare 980B,F945; set 978B:00>01,978D:01>00; say Fire starts a game. H shows the high scores for a while.` | 125 a hit |
 | F-16 Fighting Falcon | `gun aux; trigger 7573,8771,A2EC; lit B0D1,B0DA,B0E3,B0EC,B0F5,B0FE,B107,B110,B119,B122,B12B,B134,B15D,B165,B16D,B175,B17D,B185,B18D,B195,B19D,B1A5,B1AD,B1B5; tick ABB2,803F; set 7608:00>01,760A:01>00; say Fire starts a game.` | 50 a hit |
 | Bronx Street Cop | `gun aux; trigger 6AE4,8DFD; lit A4A0,A96B,A974,A97D,A986,A98F,A998,A9A1,A9AA,A9B3,A9BC,A9C5,A9CE,A9EF; via A408,A55A,A5A1,FDFE; set 6B79:00>01,6B7B:01>00; say Fire starts a game.` | 10 a hit, BAD SHOT for a bystander |
@@ -125,10 +129,21 @@ What cost time:
 | Shooting Range (128K) | `gun gunstick; trigger A33D; cell 9B3C,9B4F,9B60,9B71,9B82,9B93,9BA9,9BBA,9BCB,9BDC,9BED,9BFE,9C12,9C28,9C41,9C55,9C91,9CA2,9CB3,9CC4,9CD5,9CE6,9CFF,9D10,9D21,9D32,9D45,9D55,9D66,9D77,9D8D,9DA3 HL up 1; tick 90F2,9DBD,A622; say 7 and 6 move up and down in the menu, fire chooses; say Fire once more after the PANTALLA picture; say One of the two aims must be on: without a gun the menu chooses by itself` | 1000 a hit, none for a miss, mouse and joystick |
 | Gun Test (on Utils 2, 128K) | `gun aux; trigger B502; row B4AB E up 2; lit B4D3; say Point at a line of the menu and fire` | the line number follows the sight; OPTION 2 and 3 chosen by shooting them, a shot below the menu chooses none; its PLAY sound runs |
 | Invasion Force | `gun stack; trigger 74B1,7AEA,7E15; beam 7E06 BC up A9 4B; say Fire starts a game.` | five shots at aliens, five hits; two beside them, none |
+| Robot Attack (128K) | `gun aux; trigger 8586; row 85AA E up 6; lit 85D9; say Shoot at UP, STOP and DOWN to enter your name after a game. No key is needed.` | 400 a hit, a miss nothing, mouse and joystick |
+| Billy the Kid (128K) | `gun aux; trigger 9B54,9949; lit 9A54,9A5C,9A64,9A6C,9A74,9A8E; set 991F:00>01,601B:FB>00; say Fire starts a game.` | 200 a hit, a miss nothing, mouse and joystick |
+| American Turbo King (128K) | `gun aux; trigger 72B4,8DCB,AFC4; lit AE9C; pen B3FE,B407,B410,B419,B422,B42B,B434,B43D,B446,B44F,B458,B461,B4BD L down 28 /8; via 7427,AE0B,AF56,0:FDFE; set 7349:00>01,734A:01>00; say Fire starts a game. Shoot the arrows to steer.` | an arrow shot steers its way, beside them nothing, mouse and joystick |
+| F-16 Fighting Falcon (128K) | `gun aux; trigger 7573,8771,A2EC; lit B0D1,B0DA,B0E3,B0EC,B0F5,B0FE,B107,B110,B119,B122,B12B,B134,B15D,B165,B16D,B175,B17D,B185,B18D,B195,B19D,B1A5,B1AD,B1B5; tick ABB2,803F; set 7608:00>01,7609:01>00; say Fire starts a game.` | 50 a hit, a miss nothing, mouse and joystick |
+| Bronx Street Cop (128K) | `gun aux; trigger 6AE4,8DFD; lit A4A0,A96B,A974,A97D,A986,A98F,A998,A9A1,A9AA,A9B3,A9BC,A9C5,A9CE,A9EF; via A408,A55A,A5A1,0:FDFE; set 6B79:00>01,6B7A:01>00; say Fire starts a game.` | 50 a hit, a miss nothing, mouse and joystick |
 
 Shooting Range: the snapshot is its main menu, with the Gunstick chosen. A shot blacks the screen for about 14 frames. The two rightmost columns
 of squares cannot be hit: the program never counts a hit there. With both aims off its menu runs by itself on a Next, in a plain
 conversion too: it reads port DF, where the Next's mouse answers.
+
+The (128K) lines are for a snapshot of the same tape on a 128K. There Billy the Kid, American Turbo King, F-16 and Bronx Street Cop play music
+on the sound chip (a 48K has the beeper only), and Robot Attack keeps four background pictures in memory (a 48K two; its chip music plays on
+both). They look for the 128K once, at the start, so a 48K snapshot never gets it. Take the snapshot after PLEASE PLUG YOUR LIGHTGUN IN: with no
+gun, hold joystick 1 up there until the page goes on. The line then changes the choice to the gun. Bullseye, Cosmic Sheriff and Target Plus also touch the
+128K's paging port, and do nothing more on a 128K.
 
 Other names: Super Car Trans Am is American Turbo King, Glorious 12th is Grouse Shoot. All six games of the Magnum's own pack are here, and five
 of the Defender's six.

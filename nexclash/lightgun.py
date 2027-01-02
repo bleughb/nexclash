@@ -332,7 +332,7 @@ def _light(s):
             'TURN', two).replace('GIVE', 'LD B,H | LD C,L | POP HL' if pair else 'NOP')
     get = 'LD A,%s | SUB $%02X' % (s.reg, s.n) if s.up else 'LD A,$%02X | SUB %s' % (s.n, s.reg)
     if s.kind == 'pen':
-        return 'CALL pixel | JR Z,past_{0} | ' + _light(Site('row', s.at, s.reg, s.up, s.n))
+        return 'CALL pixel | JR Z,past_{0} | ' + _light(Site('row', s.at, s.reg, s.up, s.n, s.step))
     shift = {1: '', 8: ' | RRCA | RRCA | RRCA | AND $1F', 32: ' | RLCA | RLCA | RLCA | AND 7'}[s.step]
     # line reached so far in D, the sight's in A: light when D >= A; a negative line is dark
     return '%s | JR C,dark_{0} | LD D,A | LD A,(aim_%s)%s | SUB D | JR Z,seen_{0} | CCF | SBC A,A | INC A | JR past_{0}\ndark_{0}: XOR A | JR past_{0}\nseen_{0}: INC A\npast_{0}:' % (
@@ -1228,6 +1228,18 @@ def selfcheck48(off=True):
             want(r[2] << 8 | r[3] == (place if on else 0) and not r[1] & 1 and r[12] == 0xBEFE, 'spot: %s, line %d, aim %d' % (way, y, on))
             r, _ = _go(m, 0x8020, 0x8024, {}, regs)
             want((r[0] & 1 == 0) == (on > 0 and fire > 0) and r[0] | 1 == 0xFF, 'a key read of its own: fire %d, aim %d' % (fire, on))
+    # a pen read whose count is worth 8 lines: light at a bright pixel once the count has come to its place, never at a dark one
+    snap = _Snap({0x8000: bytes.fromhex('ED78E6102100'), 0x8010: READS})
+    patch = GunPatch(parse('gun aux; trigger 8010; pen 8000 L down 28 /8'))
+    patch.apply(snap)
+    mem = joy.snap_view(snap)
+    mem[:0x4000] = list(patch.altrom_low[1] + patch.page)
+    for y, count, bright in ((63, 0x21, 1), (63, 0x20, 1), (63, 0x20, 0), (150, 0x17, 1), (150, 0x15, 1), (0, 0x50, 1), (0, 0x28, 1)):
+        m = list(mem)
+        m[patch.at['on']], m[patch.at['aim_x']], m[patch.at['aim_y']] = 1, 201, y
+        m[0x4000 + (y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32 + 25], m[0x5800 + (y >> 3) * 32 + 25] = 0x40 * bright, 7
+        r, _ = _go(m, 0x8000, 0x8004, {}, dict(regs, HL=count))
+        want(r[0] == (0x10 if bright and count <= 0x28 and 0x28 - count >= y >> 3 else 0), 'pen /8: line %d at count %02X, bright %d: %02X' % (y, count, bright, r[0]))
     pens = {0x8000: bytes.fromhex('3E00DBBFC9'), 0x8010: bytes.fromhex('3E00DB7FC9'), 0x9000: b'\x47\x3B'}
     text = 'gun pen-place; px 8000 9000 1E; py 8010 9001 0'
     prove(_Snap(pens), text)
