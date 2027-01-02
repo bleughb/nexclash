@@ -21,9 +21,17 @@ program for each kind of gun (`selfcheck`), and play in an emulator with a Next 
     python -m nexclash.lightgun prove GAME.z80 "LINE"         aims off: each read against the original code
     python -m nexclash.lightgun nxc GAME.z80 OUT.nxc "LINE" [TITLE]       the patch with its four ticks
     python -m nexclash.lightgun build GAME.z80 OUT.nex "LINE" mouse[=slow|normal|fast] joystick[=slow|normal|fast]
-    python -m nexclash.lightgun selfcheck                     made-up programs, and faults put in on purpose
+    python -m nexclash.lightgun selfcheck                     made-up programs, and faults put in on purpose (one to two minutes)
 
-48K snapshots only. The slow speeds are for `build`: a patch holds four ticks at most.
+48K and 128K snapshots; not the +3's all-RAM paging. The slow speeds are for `build`: a patch holds four ticks at most.
+
+## The keys the player is told
+
+`nxc` writes the controls into the patch's notes: which button fires, and the key it presses too, if the line has `key`. Every other key the
+player needs goes into the line as `say` parts, one sentence each, without `;`: the keys of the program's menu, above all those that choose
+the gun. **Only keys seen working in an emulator.** `say` changes no byte of a build.
+
+    ...; say 7 and 6 move up and down in the menu, fire chooses
 
 ## How it answers
 
@@ -34,6 +42,8 @@ No beam is timed. A program uses a gun in one of these ways, and the line says w
   the sight in the Spectrum's own screen memory: white, yellow, cyan or green is light.
 - `row`, `col`: it lights a strip and counts until the beam reaches the gun. The answer is light once the count has passed the sight.
 - `count`: the same, with the count kept in memory. The sight's line is written there.
+- `cell`: it lights the colour squares one after the other and asks after each. The answer is light when the square's address is the one under the
+  sight, with the N squares the program itself takes off.
 - `pen`: as `row`, and only while the very pixel under the sight is lit.
 - `beam`: it counts from the frame interrupt until the pen or gun sees light. The hook sets the counter to the sight's line and answers light.
   The line says which registers count, which way, their value at the first line and the counts in 32 lines (7168 T / the loop's T).
@@ -46,6 +56,19 @@ ROM, needs the address of its read: `key enter D07B`.
 
 The hooks and their values are in the build's own copy of the ROM, so no memory of the game is used. The sight
 is one hardware sprite.
+
+## 128K programs
+
+An address of C000 or more is written with its bank, `3:C123`, and only that bank is changed. Banks 2 and 5 are always in: write 8000 to BFFF
+and 4000 to 7FFF. `look` lists every bank. `prove` runs each read in its bank with ROM 0 and with ROM 1.
+
+Each page change by the program brings the ROM back, so the hooks cannot stay in RAM there. They are at the same addresses in both of the
+build's ROM copies, 3888 to 3A6C, and the sight's place is in three Next registers (16, 17 and 30, hex). Two things of the 128K's ROMs make room: the editor's
+Renumber does nothing, and the number pad is never pressed. PLAY, BASIC and the rest work. 479 bytes are there; a line that needs more is refused.
+
+Also refused: an address of C000 or more without its bank, a place in the last bytes of a bank, all-RAM paging, and a snapshot stopped in the
+ROM part that changes or inside a read.
+
 
 ## Finding a game's line
 
@@ -91,7 +114,13 @@ What cost time:
 | High Noon | `gun stack; trigger CAF8,D1C0,D87F,E07A; count CFEB EDA4 6` | 100 a hit |
 | Shooting Gallery | `gun stack; trigger DCAC,E2C2,E323; count DFC7 EDA4 6` | shots count; the moving ball was not hit yet |
 | Grouse Shoot | `gun stack; trigger DC4A,E255,E487,E614; count DEED EDA4 C` | the menu chosen by shooting |
+| Shooting Range (128K) | `gun gunstick; trigger A33D; cell 9B3C,9B4F,9B60,9B71,9B82,9B93,9BA9,9BBA,9BCB,9BDC,9BED,9BFE,9C12,9C28,9C41,9C55,9C91,9CA2,9CB3,9CC4,9CD5,9CE6,9CFF,9D10,9D21,9D32,9D45,9D55,9D66,9D77,9D8D,9DA3 HL up 1; tick 90F2,9DBD,A622; say 7 and 6 move up and down in the menu, fire chooses; say Fire once more after the PANTALLA picture; say One of the two aims must be on: without a gun the menu chooses by itself` | 1000 a hit, none for a miss, mouse and joystick |
+| Gun Test (on Utils 2, 128K) | `gun aux; trigger B502; row B4AB E up 2; lit B4D3; say Point at a line of the menu and fire` | the line number follows the sight; OPTION 2 and 3 chosen by shooting them, a shot below the menu chooses none; its PLAY sound runs |
 | Invasion Force | `gun stack; trigger 74B1,7AEA,7E15; beam 7E06 BC up A9 4B` | five shots at aliens, five hits; two beside them, none |
+
+Shooting Range: the snapshot is its main menu, with the Gunstick chosen. A shot blacks the screen for about 14 frames. The two rightmost columns
+of squares cannot be hit: the program never counts a hit there. With both aims off its menu runs by itself on a Next, in a plain
+conversion too: it reads port DF, where the Next's mouse answers.
 
 Other names: Super Car Trans Am is American Turbo King, Glorious 12th is Grouse Shoot. All six games of the Magnum's own pack are here, and five
 of the Defender's six.
@@ -131,9 +160,7 @@ Most search the screen for the pen themselves, a row and a pixel at a time, and 
 
 | Title | Why |
 |---|---|
-| Shooting Range | 128K only |
 | Bestial Warrior | it reads the gun's port for buttons only (bits 0, 3 and 4) and never asks for light: nothing to aim |
-| Gun Test (on Utils 2) | trigger and line answered right (`gun aux; trigger B502; row B4AB E up 2; lit B4D3`), but a shot plays a sound with a 128K command |
 | Advanced Pinball Simulator | sold with the Defender gun; the six snapshots looked at read keys and a joystick, no gun |
 | Make My Day, Industria 14, Hunting Mix, Acid Killer, Pim Pam Pum, Pistol Darts | on lists of gun games; the games database has them as never released |
 | Apple Jam | its tape also holds the DK'Tronics MK2/3 pen program (above); the game itself has no pen code |

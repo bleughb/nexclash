@@ -2440,7 +2440,7 @@ def tools_check(src, ci=False):
     from nexclash import lightgun as _lightgun
     lgb = _lightgun.selfcheck()
     print('%-4s tools: light gun aiming on made-up programs: with both aims off every read is the program\'s own; on, each gun\'s trigger and light, '
-          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused%s' % (
+          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused; 128K: both ROMs, every bank, both screens, an interrupt at every step%s' % (
               'OK' if not lgb else 'FAIL', part_why(lgb, lgb[:3])))
     bad = list(bad) + lgb
     from nexclash import artfiles as _artfiles
