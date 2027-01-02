@@ -23,7 +23,7 @@ import traceback
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_fields, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
+from . import designfile, designsim as sim, designstep_fields, designstep_plants, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
 
 QUICK = ('fields', 'names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -38,7 +38,8 @@ PLAYED = 25                                              # frames between the sc
 
 def own_files():
     """Steps in files of their own: nexclash/designstep_NAME.py -> [NAME]"""
-    return sorted(os.path.basename(f)[11:-3] for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'designstep_*.py')))
+    return sorted(os.path.basename(f)[11:-3] for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'designstep_*.py'))
+                  if not f.endswith(('_plants.py',)))   # parts of proof, free
 
 
 def told(text):
@@ -440,6 +441,7 @@ def selfcheck():
         quiet.update(folder=folder, rec=rec, design=design_of(at))
         for s in ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours', 'proof', 'faults', 'exits', 'rcount', 'changes', 'keys', 'find', 'hooks'):
             want('%s, right design' % s, ask(s), 'OK')
+        bad += designstep_plants.selfcheck(folder, quiet['design'], rec, check)
         for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour', 'hooks'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:

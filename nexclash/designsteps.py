@@ -12,7 +12,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, liveness, rom48, saveblocks
+from . import designsim as sim, designstep_plants, liveness, rom48, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -124,6 +124,7 @@ def step_proof(d, plant):
             n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
             'changes %d: %d lines, %d one frame early, %d one frame late, %d two or more (computed)' % tuple(c[x] for x in ('changes', 'lines', 'early', 'late', 'two'))
             if c else 'no "timing": early and late lines not computed'))
+    designstep_plants.run(d, False)                      # a model: does it read design.json at all?
     if 'check' in vars(d.conf) and d.conf.draw_at and listed(d):         # a model's own proof need not read the draws: they are read here
         faults, unsure = unlisted_drawn(d)
         if faults:

@@ -98,7 +98,7 @@ No step proves these. Answer each in the notes before building (yes with the add
 | rom | every ROM read, entry and write is declared | yes |
 | constant | pictures, hook sites and tables never change; names the pictures no recording draws | yes |
 | neighbours | no unlisted picture beside the listed ones, in tables or given by any draw. The sheets (neighbours.png, neighbours_2.png, ..) show each beside the listed figure, laid out as that one is; `lines` a draw really used stand for the whole table, and spots inside a drawn strip are left out | yes |
-| proof | scenery + listed figures = the shown picture, dot for dot | |
+| proof | scenery + listed figures = the shown picture, dot for dot. `plants`: a `model` is run on changed copies of design.json; moved or left-out pictures it does not see: CANNOT SAY. | |
 | faults | six faults in the list; the proof sees each. A swapped order (d) that shows in no picture: every overlapping pair of the whole recording is drawn both ways; a pair that differs is planted, none: no order to prove | |
 | edges, exits, rcount | figures at the sides; registers behind the hooks: the recordings can prove a read, the code (nexclash/liveness.py) that every path writes the register first. OK needs that for all of `unused_behind` (`{}`: the hooks keep every register). Without the field the step prints it filled in: copy what the hooks change. CANNOT SAY names the address that reads it or stops the search (`python -m nexclash.liveness RECORDING ADDRESS`); T and R formulas (no `drawers`: OK only when no LD A,R runs) | |
 | changes | pictures of each large screen change, to be looked at | |

@@ -197,6 +197,24 @@
     }
    ]
   },
+  "DESIGN-MODEL-BLIND": {
+   "means": "a design's model file does not read the pictures design.json lists, so its proof is clean whatever the design holds",
+   "also": [
+    "PLANT-BLIND",
+    "MODEL_IGNORES_DESIGN"
+   ],
+   "enforced_by": [
+    {
+     "by": "nexclash/designstep_plants.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "calls the first model of A Day in the Life blind: pictures a row on and half of them left out change nothing in its proof",
+     "good": 7,
+     "false": 0,
+     "strict_from": "2027-01-31"
+    }
+   ]
+  },
   "DRAW-MODEL-WRONG": {
    "means": "the original's place, clip, mask, order or overlap of a figure was modelled wrong",
    "also": [
