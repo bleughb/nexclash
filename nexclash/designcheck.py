@@ -24,7 +24,7 @@ import types
 
 import numpy as np
 
-from . import designfile, designsim as sim, designstep_fields, designstep_holds, designstep_paper, designstep_plants, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
+from . import designfile, designsim as sim, designstep_fields, designstep_holds, designstep_list, designstep_paper, designstep_plants, designstep_ready, designstep_speed, designstep_wipes, designstep_writers, designsteps, findings
 
 QUICK = ('fields', 'names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
@@ -452,6 +452,7 @@ def selfcheck():
         bad += designstep_plants.selfcheck(folder, quiet['design'], rec, check)
         bad += designstep_holds.selfcheck(folder, quiet['design'], _play, check)
         bad += designstep_paper.selfcheck(designstep_paper.run, _told)
+        bad += designstep_list.selfcheck()
         for s in ('names', 'sheet', 'free', 'rom', 'constant', 'neighbours', 'edges', 'exits', 'rcount', 'changes', 'kinds', 'colour', 'hooks'):
             got = ask(s, plant=True)
             if got[0] != 'OK' or 'CAUGHT' not in got[1][-1][2]:
