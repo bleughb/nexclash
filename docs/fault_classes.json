@@ -275,6 +275,15 @@
      "by": "nexclash/wholescan.py",
      "since": "2026-12-24",
      "state": "strict"
+    },
+    {
+     "by": "nexclash/designstep_holds.py",
+     "since": "2027-01-02",
+     "state": "warning",
+     "proof": "names the never-run table builder at 0x621B that writes over the claimed 0x5D20-0x5DAF of the first Viaje design",
+     "good": 2,
+     "false": 0,
+     "strict_from": "2027-01-31"
     }
    ]
   },

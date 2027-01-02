@@ -12,7 +12,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, designstep_plants, liveness, rom48, saveblocks
+from . import designsim as sim, designstep_holds, designstep_plants, liveness, rom48, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -326,6 +326,8 @@ def step_free(d, plant):
             return False, g + ' free'
         nz = max(int((m.mem[p:p + k] != 0).sum()) for _, _, m in runs)
         return False, g + ' free, ' + ('zeros at the start' if not nz else 'NOT zeros at the start (%d of %d)' % (nz, k))
+    if not plant:
+        designstep_holds.run(d, claim, runs)              # what lies there, and code that never ran
     if plant:                                            # a byte first used after frame 15,000, where a short survey stops
         _, c, m = runs[0]
         q = sim.Cov()
