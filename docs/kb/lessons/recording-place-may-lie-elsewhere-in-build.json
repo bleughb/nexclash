@@ -1,0 +1,29 @@
+{
+ "id": "lesson.recording-place-may-lie-elsewhere-in-build",
+ "kind": "pitfall",
+ "claim": "A program that moves itself at the start runs at other addresses in the recording than where the build holds it. Before a patch is placed by a recorded address, compare the bytes there with the build and find the distance.",
+ "evidence": [
+  {
+   "game": "games/elevator_action.md",
+   "text": "2027-01-02: the menu finder saw 334 places run in play and every usable one held other bytes in the build: the program is moved by 0x6C7 at the start. From 0xA800 up 95 to 100% of the bytes match at that distance and 1 to 12% without it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Compare the executed bytes of a play window with the build at the same addresses, then at the distance found.",
+ "words": [
+  "menu in play",
+  "hook",
+  "moved program",
+  "recording",
+  "build",
+  "address"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

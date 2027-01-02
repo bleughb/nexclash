@@ -13,7 +13,7 @@ import re
 KNOWN = {
     '': '''game recordings figures draws player most_figures hooks sites free rom_free tail tail_restored rom_ok proof keys in_play timer unused_behind
            picture_memory constant repaired loaded not_pictures edges sprites rom_writes loops ready start changes timing drawers model list hidden readers
-           other_ways no_hook pace snapshot rom_start pages writes_7ffd gaps writers patterns speed figure_frames fault_frames loop routines save_blocks tape''',
+           other_ways no_hook pace snapshot rom_start pages writes_7ffd gaps writers patterns speed figure_frames fault_frames loop routines save_blocks tape holds''',
     'figures': 'name kind picture width lines planes colour by order mask mask_at mirror mirrored black bank names',
     'draws': 'at x y picture when mirror place dots lines',
     'proof': 'start shown buffer bytes lines rows left top draw model',

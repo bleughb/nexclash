@@ -365,6 +365,7 @@ class Check:
         for f, a, *_ in rows:
             self.kinds[a] += 1
         self.bad(n, 'dots', int((b != self.P.bits(m)).sum()))
+        self.S['paper'] += int(((own > 0) & (b == 1) & ink_is_paper(m, self.P, b.shape)).sum())      # step proof, "paper"
         if self.sink:
             self.sink(n, m, rows, own, b)
 
@@ -421,6 +422,14 @@ class Window:
         q = at[max(0, self.top):self.top + self.lines, max(0, self.left):self.left + self.bytes * 8]
         a[:q.shape[0], :q.shape[1]] = q
         return a
+
+
+def ink_is_paper(m, P, shape):
+    """Which dots of the window lie in a cell of the screen whose ink is its paper"""
+    at = m.scr()[6144:6912]
+    cell = ((at & 7) == (at >> 3 & 7)).reshape(24, 32)
+    y, x = P.top + np.arange(shape[0]), P.left + np.arange(shape[1])
+    return cell[np.clip(y // 8, 0, 23)[:, None], np.clip(x // 8, 0, 31)[None, :]] & ((y >= 0) & (y < 192))[:, None] & ((x >= 0) & (x < 256))[None, :]
 
 
 def beside(ink, rows, own, dots, P):

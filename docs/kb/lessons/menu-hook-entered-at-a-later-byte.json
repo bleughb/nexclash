@@ -1,0 +1,29 @@
+{
+ "id": "lesson.menu-hook-entered-at-a-later-byte",
+ "kind": "pitfall",
+ "claim": "A jump put over a game's instructions is unsafe when the game can go on at any of the bytes it covers, not only at the first. Look for jumps and for the addresses as numbers, then play the recording with the jump in and without it.",
+ "evidence": [
+  {
+   "game": "games/operation_wolf.md",
+   "text": "2027-01-02: the menu of Operation Wolf 1.3 took three bytes at A477. The game keeps A479 in a variable (LD BC,A479 at A4F3 and A505) and goes on there from A4EA: the texts did not show and the game reset in play. Mended in 1.4 by another place.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Search the build for the addresses of the covered bytes; compare memory at the end of 3,000 frames of the recording with the jump in and without it.",
+ "words": [
+  "menu in play",
+  "hook",
+  "jump",
+  "computed jump",
+  "return address",
+  "crash"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

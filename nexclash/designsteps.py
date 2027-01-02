@@ -12,7 +12,7 @@ import zlib
 import numpy as np
 from PIL import Image
 
-from . import designsim as sim, liveness, rom48, saveblocks
+from . import designsim as sim, designstep_holds, designstep_paper, designstep_plants, liveness, rom48, saveblocks
 from .designfile import COLOURS, Fault, num, spans, place, tiles
 
 hx = '0x{:04X}'.format
@@ -107,11 +107,12 @@ def step_proof(d, plant):
         return cannot(d, 'proof', 'the design has no "proof"')
     if plant:
         return step_faults(d, False)
-    most, proven, spanned = [], True, []                 # for the step paint: what each recording's pictures asked for
+    most, proven, spanned, counts = [], True, [], []     # for the step paint: what each recording's pictures asked for
     for r in d.recs[:len(d.conf.RECS)]:
         f = Fault()
         k, n, e = replayed(d, f, r)
         total, S = len(sim.recframes(r)), k.S
+        counts.append(S)
         c = d.conf.beam(Fault()) if timed(d) else None
         ok = S['un'] == 0 and S['p'] > 0 and n >= total - 1 and not e and not (c and c['two'])
         q, proven = getattr(k, 'sprites', None), proven and ok
@@ -124,6 +125,8 @@ def step_proof(d, plant):
             n, total, ' ' + e if e else '', S['p'], S['fig'], S['un'],
             'changes %d: %d lines, %d one frame early, %d one frame late, %d two or more (computed)' % tuple(c[x] for x in ('changes', 'lines', 'early', 'late', 'two'))
             if c else 'no "timing": early and late lines not computed'))
+    designstep_plants.run(d, False)                      # a model: does it read design.json at all?
+    designstep_paper.run(d, counts)                      # figure dots the original hides
     if 'check' in vars(d.conf) and d.conf.draw_at and listed(d):         # a model's own proof need not read the draws: they are read here
         faults, unsure = unlisted_drawn(d)
         if faults:
@@ -325,6 +328,8 @@ def step_free(d, plant):
             return False, g + ' free'
         nz = max(int((m.mem[p:p + k] != 0).sum()) for _, _, m in runs)
         return False, g + ' free, ' + ('zeros at the start' if not nz else 'NOT zeros at the start (%d of %d)' % (nz, k))
+    if not plant:
+        designstep_holds.run(d, claim, runs)              # what lies there, and code that never ran
     if plant:                                            # a byte first used after frame 15,000, where a short survey stops
         _, c, m = runs[0]
         q = sim.Cov()

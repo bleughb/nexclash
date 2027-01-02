@@ -1,0 +1,28 @@
+{
+ "id": "lesson.a-file-read-at-every-instruction",
+ "kind": "pitfall",
+ "claim": "A tracer's per-instruction callback must not call a helper that opens a file: bind its answer once outside the class. Profile a check that takes over 5 s before you leave it out for being slow.",
+ "evidence": [
+  {
+   "game": "games/arkanoid.md",
+   "text": "nextboot.start_path asked zt.rom48() at every ROM instruction: 53,000 file reads, 20 of the 21 s of one boot check. Bound once: 0.5 s, the same answer.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "boot check",
+  "slow check",
+  "profile",
+  "rom48",
+  "tracer",
+  "callback"
+ ],
+ "stage": [
+  "B1",
+  "B2"
+ ],
+ "review": "extracted",
+ "as_of": "1.7.0"
+}

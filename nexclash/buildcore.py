@@ -4,7 +4,7 @@ convert / recolour / rzx / identify / contribute), and the argument parsers of t
 records.ALWAYS names this file: a change here can alter a built .nex or a verification outcome, so every game's
 evidence depends on it. Development-only commands (record, inspect, scan, isr, cost, preview) are in devcli.py and
 are not dependencies; nexclash.py is only the launcher (command table + routing). Keep this file free of them."""
-import argparse, importlib, json, os, sys, time
+import argparse, importlib, json, os, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the repository folder
 
@@ -63,6 +63,82 @@ def _record_pin(z80, a):
     return rec
 
 
+def plain_start(nex, z80, remarks=None):
+    """The converter's own plain build (build.plain; an engine boots its builds itself: `Boot`) booted to the game and held against its snapshot
+    (nextboot.check: registers, memory, ROM, paging). remarks: a list that takes what was not compared
+    -> (problems, '' or why the boot was not followed). Nothing else boots a plain build; El Capitan Trueno's first one
+    crashed at once (its start-up tail lay above 0xC000)."""
+    from nexclash import nextboot
+    try:
+        _, at, n = nextboot.tail_of(nex)
+    except ValueError as e:                                    # not a start-up of z80tonex's: nothing to hold it against
+        return [], str(e)[:160]
+    try:
+        bad = nextboot.check(nex, z80, zt.plain_patch(zt.load_snapshot(z80)), (at, at + n), remarks=remarks)
+        own = [b for b in bad if b[0].startswith('MMU') or b[0].startswith('slots 0/1') and b[2][0] >= 0x2000]     # build.plain's own page in slot 1 is no fault
+        if own and remarks is not None:
+            remarks.append('0x2000-0x3FFF not compared, a page of the build\'s own')
+        return [b for b in bad if b not in own], ''
+    except (ValueError, RuntimeError, KeyError) as e:          # it ran away: what a crash looks like here
+        return [('the start never reaches the game', str(e)[:200])], ''
+
+
+def plain_selfcheck():
+    """plain_start on a made-up snapshot: the plain build passes; a changed byte of memory and another start address are both seen; and a
+    recording with an emulator's autosaves is replayed without them, the toolkit's own as it is. -> failures"""
+    import contextlib, io
+    bad = []
+    z80 = bytearray(30 + 49152)
+    z80[6:8], z80[8:10], z80[12] = b'\x00\x80', b'\x00\x70', 2              # v1 header: PC 0x8000, SP 0x7000, uncompressed
+    z80[30 + 0x4000:30 + 0x4002] = b'\x18\xFE'                     # JR $
+    with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+        src, nex = os.path.join(d, 'a.z80'), os.path.join(d, 'a.nex')
+        with open(src, 'wb') as f:
+            f.write(z80)
+        B.plain(src, nex)
+        finish_outputs([nex], None, src)
+        if plain_start(nex, src) != ([], ''):
+            bad.append('a good plain build: %s' % (plain_start(nex, src),))
+        for what, at, v in (('a changed byte of memory', 30 + 0x5000, 0x55), ('another border and start', 6, 0x04)):
+            other = bytearray(z80)
+            other[at] ^= v                                            # the build is held against a snapshot it was not made from
+            with open(os.path.join(d, 'b.z80'), 'wb') as f:
+                f.write(other)
+            if plain_line(nex, os.path.join(d, 'b.z80'))[1] and not plain_start(nex, os.path.join(d, 'b.z80'))[1]:
+                bad.append('not seen: ' + what)
+        # a 128K program saved with ROM 0 paged, on a machine without the system's ROMs: it passes, and the line says what was not compared
+        h = bytearray(86)
+        h[8:10], h[27], h[28], h[29], h[30], h[32:34], h[34], h[35] = b'\x00\x70', 1, 1, 1, 54, b'\x00\x80', 4, 0
+        with open(os.path.join(d, 'c.z80'), 'wb') as f:
+            f.write(bytes(h) + b''.join(b'\xFF\xFF' + bytes([b + 3]) + (b'\x18\xFE' if b == 2 else b'').ljust(16384, b'\0') for b in range(8)))
+        from nexclash import nextboot
+        B.plain(f.name, nex)
+        finish_outputs([nex], None, f.name)
+        roms, nextboot.system_roms = nextboot.system_roms, lambda: None
+        try:
+            said = plain_line(nex, f.name)
+        finally:
+            nextboot.system_roms = roms
+        if not said[1] or nextboot.ROM0_UNSEEN not in said[0]:
+            bad.append('a ROM that was not compared is not said: %s' % (said,))
+        B.plain(src, nex)
+        finish_outputs([nex], None, src)
+        place, zt.choose_tail_addr = zt.choose_tail_addr, lambda *_, **__: (0xFF00, 'on purpose')      # its own paging takes it away: a crash
+        try:
+            zt.convert(src, nex, None, True, quiet=True)
+        finally:
+            zt.choose_tail_addr = place
+        if plain_line(nex, src)[1]:
+            bad.append('not seen: a start-up tail above 0xC000')
+        for creator, same in (('Fuse', False), ('nexclash', True)):
+            r = os.path.join(d, creator + '.rzx')
+            rzxmod.write_rzx(r, [(bytes(z80), [(10, [])])] * 2, creator=creator)
+            got = _no_autosaves(r, d, 0)
+            if (got == r) != same or (not same and rzxmod.autosave_snapshots(got)):
+                bad.append('autosaves of a recording by %s' % creator)
+    return bad
+
+
 def finish_outputs(paths, since=None, z80=None):
     """Last step of every build: each .nex starts with DivMMC automap off (z80tonex.automap_off), then is booted from
     NextReg $0A as NextZXOS leaves it (nextboot.automap_check). paths: files or folders (their own .nex files);
@@ -97,6 +173,17 @@ def finish_outputs(paths, since=None, z80=None):
             len(done), '; boot not followed for %s' % ', '.join(unmodelled) if unmodelled else ''))
     for n in notes:
         print('NEXLOAD   : %s' % n)
+    return done
+
+
+def plain_line(nex, z80):
+    """plain_start in words for the report -> (line, good)"""
+    left = []
+    bad, why = plain_start(nex, z80, left)
+    f = os.path.basename(nex)
+    if bad:
+        return 'Plain boot: %s does NOT start as the snapshot does, do not use it: %s' % (f, str(bad[0])[:300]), False
+    return 'Plain boot: %s %s' % (f, 'not followed (%s)' % why if why else 'reaches the game with the snapshot\'s registers%s' % (' and memory; ' + '; '.join(left) if left else ', memory and ROM')), True
 
 
 def cmd_auto(a):
@@ -106,7 +193,10 @@ def cmd_auto(a):
     started = time.time() - 2                    # mtime resolution: a build written in this run is at or after this
     r = _cmd_auto(a)
     name = os.path.splitext(os.path.basename(a.z80))[0]
-    finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
+    out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')
+    done = finish_outputs([out], started, a.z80)
+    if _AUTO.get('plain') and name + '.nex' in done and not os.environ.get('NEXCLASH_BUILD_ONLY'):      # a rebuild proves the bytes
+        print(plain_line(_AUTO['plain'], a.z80)[0])
     return r
 
 
@@ -129,7 +219,7 @@ def _cmd_auto(a):
     pin = _record_pin(z80, a)
     frozen = pin is not None and not getattr(a, 'altrom_fill', None)
     _AUTO.update(rzx=[] if getattr(a, 'decisions', None) else list(a.rzx or []),
-                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None, sd_known=[],
+                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None, sd_known=[], plain=None,
                  started=time.time() - 2)
     _CHECKS.clear()
     if frozen:
@@ -210,6 +300,7 @@ def _cmd_auto(a):
         an = _an_from_decisions(dec)
     plain = os.path.join(out, name + '.nex')
     why = B.plain(z80, plain, an)
+    _AUTO['plain'] = plain
     if dec is None and an is not None:
         _write_decisions(out, name, an)     # after build.plain: its facts (B.PLAIN_FACTS) go with the decisions
     say('Plain     : %s  %s' % (os.path.basename(plain), why))
@@ -530,6 +621,23 @@ def configure(a):
         print('Video     : --allow-60hz: 50 Hz is NOT forced; the .nex MD5s differ from the verified builds')
 
 
+def _plain_or_stop(nex, z80):
+    """`convert`'s exit status: 1 when the one file it makes would not start"""
+    line, good = plain_line(nex, z80)
+    print(line)
+    return 0 if good else 1
+
+
+def _no_autosaves(r, tmp, i):
+    """Recording r, or its copy in tmp without the emulator's autosave snapshots: a replay that goes back to one of them
+    runs out of port readings (Chuckie_Egg.rzx, 2026-10-26). The toolkit's own recordings keep theirs."""
+    if not rzxmod.autosave_snapshots(r):
+        return r
+    out = os.path.join(tmp, '%d.rzx' % i)
+    print('dropped %d autosave snapshot(s) of %s' % (rzxmod.strip(r, out), os.path.basename(r)))
+    return out
+
+
 def run(a):
     """Run one parsed build command -> the exit status (None = 0)."""
     from nexclash import nxcout
@@ -553,11 +661,15 @@ def run(a):
                 zt.convert(a.z80, out, a.tail, True, quiet=True)
                 finish_outputs([out])
                 print('tail at 0x%04X (requested) ->' % a.tail, out)
-                return
+                return _plain_or_stop(out, a.z80)
             s = Snapshot.get(a.z80)
-            an = _combine([analyse(None, r, s.sp) for r in a.rzx]) if a.rzx else None
+            an = None
+            if a.rzx:
+                with tempfile.TemporaryDirectory() as tmp:
+                    an = _combine([analyse(None, _no_autosaves(r, tmp, i), s.sp) for i, r in enumerate(a.rzx)])
             print(B.plain(a.z80, out, an), '->', out)
             finish_outputs([out])
+            return _plain_or_stop(out, a.z80)
         except ValueError as e:
             sys.exit('Error: %s' % e)
     elif a.cmd == 'verify':

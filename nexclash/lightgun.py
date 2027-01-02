@@ -18,6 +18,8 @@ No beam is timed, so the answers do not depend on the machine's speed. The notes
   lit     reads that ask whether the gun sees the lit places
   row     reads in a loop with a line counter: REG up N: light when REG - N >= the sight's line; REG down N: when N - REG >= it
   col     the same across: ... /8 or /32: in steps of that many pixels
+  cell    ADDR HL up N: a game that lights the colour squares one by one and asks after each: light when HL - N is the address of the square
+          under the sight (N = how many squares late the game expects the answer)
   pen     as `row`, and only while the very pixel under the sight is bright: the pens' search across lights a part of a strip at a time
   count   ADDR WORD N: `lit`, for a game that counts in memory how long the gun took: WORD becomes 3 x the sight's character row + N
   px, py  ADDR WORD N: a pen whose interface gives finished positions (gun pen-place): the port's answer so that 2 x (it - N), less the byte at
@@ -32,8 +34,14 @@ No beam is timed, so the answers do not depend on the machine's speed. The notes
   fine    a LD A,R that adds a random miss across: with an aim on it reads the sight's x / 8 instead
   tick    where the frame interrupt's routine starts, when it is not found from the snapshot (several with commas)
           A game that plays with interrupts off has none: name a few places in its main loop instead (not a call with its data after it)
+  bare    places among the triggers and the ticks where the program's stack has no room to spare (a tune's interrupt with the stack right above its
+          own notes): the trigger's hook then puts nothing there, and the tick uses a stack of its own. Only for interrupt routines. 48K only
   via     words that hold the interrupt routine's address, instead of `tick`: a game that changes its routine loads it from several places
   set     bytes that choose the gun, if any
+  say     a sentence for the player, without ";": each key the program needs, as seen working in the emulator. `nxc` puts it in the patch's
+          notes, after the button that fires (the command writes that itself); it changes no byte of a build
+
+A 128K program: an address of C000 or more is written with its bank, 3:C123, and is changed in that bank only. See Far, below.
 
 Two options, each off by default and with a speed of its own: AIM_MOUSE and AIM_JOYSTICK. With both off every read is the game's own.
 """
@@ -68,11 +76,34 @@ GUNS = {
     'pen-spot': (0xFF, 6, 0, 0, 0),
     'pen-place': (0x00, None, 0, 7, 1),
 }
-KINDS = ('trigger', 'lit', 'row', 'col', 'pen', 'beam', 'fine')            # `count`, `px` and `py` have a form of their own
+KINDS = ('trigger', 'lit', 'row', 'col', 'pen', 'cell', 'beam', 'fine')    # `count`, `px` and `py` have a form of their own
 
 
 KEYS = {'enter': 0xBF, 'space': 0x7F, '1': 0xF7}                       # the key's half row, its bit 0
 KEY_SCAN = 0x0296                                           # the ROM's KEY-SCAN: IN A,(C) | CPL
+
+
+class At(int):
+    """An address in a named bank of a 128K program: 3:C123."""
+    bank = None
+
+
+ADDR = r'(?:[0-7]:)?[0-9A-Fa-f]{4}'
+
+
+def _at(text):
+    bank, _, a = text.rpartition(':')
+    if not bank:
+        return int(a, 16)
+    at = At(a, 16)
+    at.bank = int(bank)
+    if at < 0xC000 or at.bank in (2, 5):
+        raise ValueError('light gun: %s: a bank is named for C000 to FFFF only, and banks 5 and 2 by their places at 4000 and 8000' % text)
+    return at
+
+
+def _where(at):
+    return (getattr(at, 'bank', None), int(at))
 
 
 class Site(object):
@@ -81,50 +112,58 @@ class Site(object):
 
 
 class Option(object):
-    def __init__(self, gun, sites, ticks, vias, pokes, text, key=None):
-        self.gun, self.sites, self.ticks, self.vias, self.pokes, self.text, self.key = gun, sites, ticks, vias, pokes, text, key
+    def __init__(self, gun, sites, ticks, vias, pokes, text, key=None, say=(), bare=()):
+        self.gun, self.sites, self.ticks, self.vias, self.pokes, self.text, self.key, self.say, self.bare = gun, sites, ticks, vias, pokes, text, key, list(say), list(bare)
 
 
 def parse(text):
     """The notes line's text -> Option. ValueError names the problem."""
     t = ' '.join(text.replace('0x', '').split())
-    gun, sites, ticks, vias, pokes, key = None, [], [], [], [], None
+    gun, sites, ticks, vias, pokes, key, say, bare = None, [], [], [], [], None, [], []
     for p in (x.strip() for x in t.split(';')):
         k, _, rest = p.partition(' ')
-        m = re.match(r'([0-9A-Fa-f]{4}(?:,[0-9A-Fa-f]{4})*)(?: ([A-EHL]) (up|down) ([0-9A-Fa-f]{1,2})(?: /(8|32))?)?$', rest)
+        m = re.match(r'(%s(?:,%s)*)(?: (HL|[A-EHL]) (up|down) ([0-9A-Fa-f]{1,2})(?: /(8|32))?)?$' % (ADDR, ADDR), rest)
         if k == 'gun' and rest in GUNS and gun is None:
             gun = rest
-        elif k == 'key' and key is None and re.match(r'(%s)( [0-9A-Fa-f]{4}(,[0-9A-Fa-f]{4})*)?$' % '|'.join(KEYS), rest):
+        elif k == 'key' and key is None and re.match(r'(%s)( %s(,%s)*)?$' % ('|'.join(KEYS), ADDR, ADDR), rest):
             key, _, own = rest.partition(' ')
-            sites += [Site('key', int(a, 16)) for a in own.split(',') if a]
+            sites += [Site('key', _at(a)) for a in own.split(',') if a]
+        elif k == 'say' and rest and rest.isascii() and rest.isprintable():
+            say.append(rest.rstrip('.'))
         elif k == 'set':
-            pokes += mouse._pokes(rest.lower())
-        elif k in ('tick', 'via') and m and not m[2]:
-            (ticks if k == 'tick' else vias).extend(int(a, 16) for a in m[1].split(','))
-        elif k in ('count', 'px', 'py') and re.match(r'[0-9A-Fa-f]{4} [0-9A-Fa-f]{4} [0-9A-Fa-f]{1,2}$', rest):
-            a, word, n = (int(x, 16) for x in rest.split())
-            sites.append(Site(k, a, word, True, n))
-        elif k == 'beam' and re.match(r'[0-9A-Fa-f]{4}( (BC|HL) (up|down) [0-9A-Fa-f]{1,4} [0-9A-Fa-f]{1,2})?$', rest):
+            for w in rest.lower().split(','):
+                n = re.match(r'\s*([0-7]:)?(.*)$', w)
+                pokes += [(_at((n[1] or '') + '%04X' % a), b, c) for a, b, c in mouse._pokes(n[2])]
+        elif k in ('tick', 'via', 'bare') and m and not m[2]:
+            {'tick': ticks, 'via': vias, 'bare': bare}[k].extend(_at(a) for a in m[1].split(','))
+        elif k in ('count', 'px', 'py') and re.match(ADDR + r' [0-9A-Fa-f]{4} [0-9A-Fa-f]{1,2}$', rest):
+            a, word, n = rest.split()
+            sites.append(Site(k, _at(a), int(word, 16), True, int(n, 16)))
+        elif k == 'beam' and re.match(ADDR + r'( (BC|HL) (up|down) [0-9A-Fa-f]{1,4} [0-9A-Fa-f]{1,2})?$', rest):
             w = rest.split() + ['BC', 'up', '100', '80'][5 * (' ' in rest):]
-            sites.append(Site(k, int(w[0], 16), w[1], w[2] == 'up', int(w[3], 16), int(w[4], 16)))
-        elif k == 'spot' and re.match(r'[0-9A-Fa-f]{4} (up|down)$', rest):
-            sites.append(Site(k, int(rest[:4], 16), 'BC', rest.endswith('up')))
-        elif k in KINDS and k != 'beam' and m and bool(m[2]) == (k in ('row', 'col', 'pen')):
+            sites.append(Site(k, _at(w[0]), w[1], w[2] == 'up', int(w[3], 16), int(w[4], 16)))
+        elif k == 'spot' and re.match(ADDR + r' (up|down)$', rest):
+            sites.append(Site(k, _at(rest.split()[0]), 'BC', rest.endswith('up')))
+        elif k in KINDS and k != 'beam' and m and bool(m[2]) == (k in ('row', 'col', 'pen', 'cell')) and (
+                (m[2] == 'HL') == (k == 'cell')) and not (k == 'cell' and (m[3] == 'down' or m[5])):
             for a in m[1].split(','):
-                sites.append(Site(k, int(a, 16), m[2], m[3] == 'up', int(m[4] or '0', 16), int(m[5] or 1)))
+                sites.append(Site(k, _at(a), m[2], m[3] == 'up', int(m[4] or '0', 16), int(m[5] or 1)))
         else:
             raise ValueError('light gun %r: not a part (docs/LIGHTGUN.md)' % p)
-    if gun is None or not any(s.kind == 'trigger' for s in sites) and GUNS[gun][1] is not None or not any(s.kind in ('lit', 'row', 'count', 'pen', 'beam', 'px', 'spot') for s in sites):
+    if gun is None or not any(s.kind == 'trigger' for s in sites) and GUNS[gun][1] is not None or not any(s.kind in ('lit', 'row', 'count', 'pen', 'cell', 'beam', 'px', 'spot') for s in sites):
         raise ValueError('light gun: gun, a trigger and a light read are needed')
-    at = [s.at for s in sites]
-    if len(set(at)) != len(at) or min(at) < 0x4000:
+    at = [_where(s.at) for s in sites]
+    if len(set(at)) != len(at) or min(s.at for s in sites) < 0x4000:
         raise ValueError('light gun: a read is named twice, or lies in the ROM')
-    return Option(gun, sites, ticks, vias, pokes, t, key)
+    if any(_where(a) not in [_where(x) for x in ticks + [s.at for s in sites if s.kind == 'trigger']] for a in bare):
+        raise ValueError('light gun: `bare` is for a place the line has as a trigger or a tick')
+    return Option(gun, sites, ticks, vias, pokes, t, key, say, bare)
 
 
 # ------------------------------------------------------------------------------------------- a small two-pass assembler over SkoolKit's
-def _asm(org, text):
-    """Z80 text (labels `name:`, `;` comments, `nextreg N,A`, `nextreg N,V`, `db ...` in hex) -> (bytes, {label: address})."""
+def _asm(org, text, sizes=False):
+    """Z80 text (labels `name:`, `;` comments, `nextreg N,A`, `nextreg N,V`, `db ...` in hex, `org $NNNN` further on) -> (bytes, {label: address}).
+    sizes: one pass, for the length alone: labels may be missing."""
     from skoolkit.z80 import Assembler
     assemble = Assembler().assemble
     lines, labels = [], {}
@@ -135,7 +174,7 @@ def _asm(org, text):
             lines.append((m[1], None))
             s = m[2]
         lines += [(None, x.strip()) for x in s.split('|') if x.strip()]
-    for last in (False, True):
+    for last in (False,) if sizes else (False, True):
         out = bytearray()
         for name, op in lines:
             here = org + len(out)
@@ -144,6 +183,12 @@ def _asm(org, text):
                 continue
             if op.startswith('db ') or op == 'db':
                 out += bytes.fromhex(op[2:])
+                continue
+            m = re.match(r'org \$(\w{4})$', op)
+            if m:
+                if int(m[1], 16) < here:
+                    raise ValueError('light gun: no room before %s' % m[1])
+                out += bytes(int(m[1], 16) - here)
                 continue
             m = re.match(r'nextreg \$(\w\w),(A|\$(\w\w))$', op)
             if m:
@@ -237,11 +282,23 @@ ink:    AND 4 | POP DE | POP HL | RET
 """
 
 
+CELL = """
+cell:   PUSH HL | PUSH DE | LD E,A | LD D,0 | OR A | SBC HL,DE | PUSH HL        ; the square that A squares ago was lit
+        LD DE,(aim_x) | db ED 94 | LD A,H | RRCA | RRCA | RRCA | AND 3 | OR $58 | LD H,A
+        POP DE | OR A | SBC HL,DE | LD A,0 | JR NZ,other | INC A
+other:  OR A | POP DE | POP HL | RET
+"""
+
+
 # the counter goes straight to the count at which the beam meets the sight: FIRST + line x RATE / 32
 BEAM = """CALL pixel | JR Z,past_{0} | PUSH DE | LD A,(aim_y) | LD D,A | LD E,RATE | db ED 30
 SRL D | RR E | SRL D | RR E | SRL D | RR E | SRL D | RR E | SRL D | RR E
 KEEP | LD HL,FIRST | TURN | GIVE | POP DE | XOR A | INC A
 past_{0}:"""
+
+KEY = """key: IN A,(C) | CPL | PUSH HL | LD L,A | LD A,B | CP $%02X | JR NZ,key_up | LD A,(on) | OR A | JR Z,key_up | LD A,(fire) | OR A | JR Z,key_up
+SET 0,L\nkey_up: LD A,L | POP HL | RET"""
+
 
 SPOT = """spot_{0}: PUSH AF | LD A,(on) | OR A | JR NZ,aimed_{0} | POP AF
 db OWN
@@ -265,6 +322,8 @@ def _light(s):
         return 'XOR A'
     if s.kind == 'lit':
         return 'CALL lit'
+    if s.kind == 'cell':
+        return 'LD A,%d | CALL cell' % s.n
     if s.kind == 'count':
         return 'CALL lit | JR Z,miss_{0} | LD A,(aim_y) | RRCA | RRCA | RRCA | AND $1F | LD D,A | ADD A,A | ADD A,D | ADD A,%d | LD ($%04X),A | OR A\nmiss_{0}:' % (s.n, s.reg)
     if s.kind == 'beam':                                            # the counter goes straight to the count at which the beam meets the sight
@@ -273,7 +332,7 @@ def _light(s):
             'TURN', two).replace('GIVE', 'LD B,H | LD C,L | POP HL' if pair else 'NOP')
     get = 'LD A,%s | SUB $%02X' % (s.reg, s.n) if s.up else 'LD A,$%02X | SUB %s' % (s.n, s.reg)
     if s.kind == 'pen':
-        return 'CALL pixel | JR Z,past_{0} | ' + _light(Site('row', s.at, s.reg, s.up, s.n))
+        return 'CALL pixel | JR Z,past_{0} | ' + _light(Site('row', s.at, s.reg, s.up, s.n, s.step))
     shift = {1: '', 8: ' | RRCA | RRCA | RRCA | AND $1F', 32: ' | RLCA | RLCA | RLCA | AND 7'}[s.step]
     # line reached so far in D, the sight's in A: light when D >= A; a negative line is dark
     return '%s | JR C,dark_{0} | LD D,A | LD A,(aim_%s)%s | SUB D | JR Z,seen_{0} | CCF | SBC A,A | INC A | JR past_{0}\ndark_{0}: XOR A | JR past_{0}\nseen_{0}: INC A\npast_{0}:' % (
@@ -284,7 +343,8 @@ def _read(n, s, gun, port, moved):
     """One read's hook. port: the read's own bytes; moved: the whole instructions after it that made room. Every register comes back as the read
     leaves it, but A (and F, which the moved ones or the game's next test set)."""
     if s.kind == 'fine':
-        return 'LD A,(on) | OR A | LD A,R | JR Z,rest_%d | LD A,(aim_x) | RRCA | RRCA | RRCA | AND $1F\nrest_%d: db %s\nRET' % (n, n, moved.hex())
+        return ('PUSH AF | LD A,(on) | OR A | JR Z,own_{0} | POP AF | LD A,(aim_x) | RRCA | RRCA | RRCA | AND $1F | JR rest_{0}\n'
+                'own_{0}: POP AF | LD A,R\nrest_{0}: db ').replace('{0}', str(n)) + moved.hex() + '\nRET'      # LD A,R sets Z: asked for last
     if s.kind in ('px', 'py'):
         text = ('PUSH HL | CALL paced | POP HL | ' if s.kind == 'px' else '') + 'PUSH AF | LD A,(on) | OR A | JR NZ,gun_{0} | POP AF\ndb %s\nJR rest_{0}\ngun_{0}: POP AF | PUSH DE | LD A,(aim_%s) | LD E,A | LD A,($%04X) | ADD A,E | RRA | ADD A,%d' % (
             port.hex(), s.kind[1], s.reg, s.n)
@@ -308,6 +368,19 @@ def _read(n, s, gun, port, moved):
         lines += ['LD A,(fire) | OR A | JR Z,up_{0} | %s %d,E' % ('SET' if tv else 'RES', tb)]
     lines += ['up_{0}: LD A,E | POP DE' if into == 'A' else 'LD %s,E | POP DE | POP AF' % into, 'rest_{0}: db ' + moved.hex(), 'RET']
     return '\n'.join(lines).replace('{0}', str(n))
+
+
+BARE = 'LD A,(on) | INC A | DEC A | JR Z,own_{0} | LD A,(fire) | INC A | DEC A | LD A,$%02X | JR Z,rest_{0} | LD A,$%02X | JR rest_{0}\nown_{0}: db ED 78\nrest_{0}: db %s\nJP $%04X'
+OWN_STACK = 'LD (own_sp),SP | LD SP,own_sp | CALL frame | LD SP,(own_sp)'
+
+
+def _bare(n, gun, port, moved, back):
+    """A trigger's hook that puts nothing on the program's stack: jumped to and back. The carry is kept, as IN A,(C) keeps it."""
+    idle, tb, tv, lb, lv = GUNS[gun]
+    if port != b'\xED\x78' or idle is None or tb is None:
+        raise ValueError('light gun: `bare` takes a trigger read with IN A,(C) only')
+    up = idle & ~(1 << tb | 1 << lb) & 255 | (1 - tv) << tb | (1 - lv) << lb
+    return (BARE % (up, up ^ 1 << tb, moved.hex(), back)).replace('{0}', str(n))
 
 
 def _sight():
@@ -388,8 +461,18 @@ def _lead(mem, s):
     return 4 if s.kind in ('px', 'py') and mem[s.at] == 0x3E and mem[s.at + 2] == 0xDB else 2
 
 
+def _reads(mem, s):
+    """_lead, or ValueError when no read is there."""
+    b = bytes(mem[s.at:s.at + 2])
+    if not (b == b'\xED\x5F' if s.kind == 'fine' else b[0] == 0xDB or _lead(mem, s) == 4 or b in (b'\xED\x78', b'\xED\x40', b'\xED\x68')):
+        raise ValueError('%04X: no such read there' % s.at)
+    return _lead(mem, s)
+
+
 def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
     """-> (the hooks' bytes for ORG (org: elsewhere, for the check), [(address, bytes)] for the game's memory, the ROM's new bytes at 0038 or None)."""
+    if any(_where(a)[0] is not None for a in [s.at for s in opt.sites] + opt.ticks + opt.vias + [p[0] for p in opt.pokes]):
+        raise ValueError('light gun: a bank is named, and this is a 48K program')
     edits, same = [], {}
     old = bytes(mem[SCREEN:SCREEN + TAIL]) if _tail(snap, mem) else b''
     back = 'begin: JR put_back\nJR frame_in\nput_back: PUSH AF | PUSH BC | PUSH DE | PUSH HL | LD HL,begin | INC HL | LD (HL),0 | LD HL,old | LD DE,%d | LD BC,%d | LDIR' % (SCREEN, TAIL)
@@ -404,12 +487,13 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
                 'FLIP', 'LD A,191 | SUB B | LD B,A' if s.up else 'NOP'))
             edits.append((s.at, 'spot_%d' % n, max(3, len(orig)), 0xC3))
             continue
-        b = bytes(mem[s.at:s.at + 2])
-        if not (b == b'\xED\x5F' if s.kind == 'fine' else b[0] == 0xDB or _lead(mem, s) == 4 or b in (b'\xED\x78', b'\xED\x40', b'\xED\x68')):
-            raise ValueError('%04X: no such read there' % s.at)
-        lead = _lead(mem, s)
+        lead = _reads(mem, s)
         b = bytes(mem[s.at:s.at + lead])
         orig, _ = mouse._span(mem, s.at, first=lead)
+        if s.at in opt.bare:
+            text += ['site_%d:' % n, _bare(n, opt.gun, b, orig[lead:], s.at + len(orig))]
+            edits.append((s.at, 'site_%d' % n, len(orig), 0xC3))
+            continue
         key = (s.kind, s.reg, s.up, s.n, s.step, orig)               # an unrolled loop's reads share one hook
         if key not in same:
             same[key] = 'site_%d' % n
@@ -422,7 +506,8 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
             rom = 'tick_%d' % n
             continue
         orig, ends = _whole(mem, a)
-        text.append('tick_%d: CALL frame\ndb %s\n%s' % (n, orig.hex(), '' if ends else 'JP $%04X' % (a + len(orig))))
+        call = OWN_STACK if a in opt.bare else 'CALL frame'
+        text.append('tick_%d: %s\ndb %s\n%s' % (n, call, orig.hex(), '' if ends else 'JP $%04X' % (a + len(orig))))
         edits.append((a, 'tick_%d' % n, max(3, len(orig)), 0xC3))
     to = {}                                                         # {the routine: its hook}
     for a in opt.vias:
@@ -436,11 +521,14 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
         on[0], MOUSE_SPEED[aim[0]], on[1], JOY_SPEED[aim[1]])
     if any(s.kind in ('pen', 'beam') for s in opt.sites):
         text.append(PIXEL)
+    if any(s.kind == 'cell' for s in opt.sites):
+        text.append(CELL)
     if placed:
         text.append(PACED)
     if opt.key:
-        text.append('key: IN A,(C) | CPL | PUSH HL | LD L,A | LD A,B | CP $%02X | JR NZ,key_up | LD A,(on) | OR A | JR Z,key_up | LD A,(fire) | OR A | JR Z,key_up\n'
-                    'SET 0,L\nkey_up: LD A,L | POP HL | RET' % KEYS[opt.key])
+        text.append(KEY % KEYS[opt.key])
+    if any(a in opt.bare for a in ticks):
+        text.append('db ' + '00' * 20 + '\nown_sp: db 0000')           # the frame's work: 7 words deep
     code, at = _asm(org, head + '\n'.join(text))
     if ORG + len(code) > END:
         raise ValueError('light gun: the hooks are %d bytes, %d too many' % (len(code), ORG + len(code) - END))
@@ -457,8 +545,255 @@ def make(snap, mem, opt, aim=('normal', 'normal'), on=(False, False), org=ORG):
     return code, out, rom and b'\xC3' + zt.w16(at[rom]), at
 
 
+# ------------------------------------------------------------------------------------------- a 128K program
+# It pages its two ROMs and the banks at C000 as it likes, and each paging puts a ROM back over slot 1: no RAM can stay there. So the hooks are in
+# both ROM copies at the same addresses, in code that no program in play runs: the editor's Renumber in ROM 0 (the menu entry now does nothing), the
+# number pad's reading in ROM 1 (it now finds no pad). They only read there: the sight is handed to them in three registers of the Next that mean
+# nothing while Layer 2 and the tilemap are off, 16 (across), 17 (down) and 30 (fire). So an interrupt may come at any moment, page what it likes and
+# use a hook itself. The frame's work has its RAM page in slot 1, with interrupts off: it runs in the program's own interrupt, where they are off.
+FAR_LO, FAR_HI = 0x3888, 0x3A6D                             # the same bytes in both ROM copies and in the page
+GAPS = ((0x388A, 0x38FF), (0x3901, 0x39FF), (0x3A01, 0x3A6D))    # two FF at 38FF and 39FF stay: interrupt tables point there
+NO_PAD = 0x3AD4                                             # ROM 1: XOR A | INC A | RET, "no key on the number pad"
+PAD_CALLS = ((0x3876, 0x3A42, NO_PAD + 2), (0x3B88, 0x39A0, NO_PAD), (0x3C01, 0x39A0, NO_PAD))     # who asks for it: (place, its target, the new one)
+WORK = 0x2000                                               # the frame's work, in the page alone
+TAIL_AT, TAIL_END = 0x3C80, 0x3C62                          # the start-up in the ROM 1 copy, over its television test; the end: a RET in ROM 0
+ASKS = """
+getx:   LD A,$16 | JR ask
+gety:   LD A,$17 | JR ask
+getf:   LD A,$30
+ask:    PUSH BC | PUSH DE | LD BC,$243B | IN D,(C) | OUT (C),A | INC B | IN A,(C) | DEC B | OUT (C),D | POP DE | POP BC | RET
+"""
+ISN = 'isn: PUSH HL | LD HL,j_on | LD A,(m_on) | OR (HL) | POP HL | RET'       # NZ: an aim is on
+GATE = """
+gate:   PUSH AF | LD A,I | JP PE,g_ints | LD A,I                   ; twice: an interrupt during the first one reads as "off"
+g_ints: PUSH AF | DI | nextreg $51,$52 | CALL work | nextreg $51,$FF
+        POP AF | JP PO,g_off | EI
+g_off:  POP AF | RET
+"""
+PEEK = """
+peek:   LD A,$69 | CALL ask | AND $40 | LD A,(HL) | RET Z          ; the screen that is shown: bank 5's
+        LD A,I | JP PE,p_ints | LD A,I
+p_ints: DI | nextreg $52,$0E | LD A,(HL) | nextreg $52,$0A | RET PO | EI | RET         ; or bank 7's, in slot 2 for one read
+"""
+SHARE = 'LD A,(aim_x) | nextreg $16,A | LD A,(aim_y) | nextreg $17,A | LD A,(fire) | nextreg $30,A'
+
+
+def _far(text):
+    """A hook's text with the sight asked from the Next's registers."""
+    for a, b in (('LD A,(on) | OR A', 'CALL isn'), ('LD A,(fire)', 'CALL getf'),
+                 ('LD A,(aim_x)', 'CALL getx'), ('LD A,(aim_y)', 'CALL gety'), ('LD DE,(aim_x)', 'CALL gety | LD D,A | CALL getx | LD E,A'),
+                 ('LD BC,(aim_x)', 'CALL gety | LD B,A | CALL getx | LD C,A'), ('AND (HL) |', 'LD D,A | CALL peek | AND D |'),
+                 ('LD E,(HL)', 'CALL peek | LD E,A'), ('LD D,(HL)', 'CALL peek | LD D,A'), ('CALL paced', 'CALL gate')):
+        text = text.replace(a, b)
+    return text
+
+
+def _place(pieces):
+    """[(name, text)] -> [(address, text, length)] in GAPS, the longest first, each where it leaves least."""
+    free, out = [list(g) for g in GAPS], []
+    sized = sorted(((len(_asm(FAR_LO, t, sizes=True)[0]), n, t) for n, t in pieces), key=lambda x: (-x[0], x[1]))
+    for size, name, text in sized:
+        fit = [g for g in free if g[1] - g[0] >= size]
+        if not fit:
+            raise ValueError('light gun: the hooks are %d bytes, and the two ROMs of a 128K share %d: no place for %s' % (
+                sum(x[0] for x in sized), sum(b - a for a, b in GAPS), name))
+        g = min(fit, key=lambda g: g[1] - g[0])
+        out.append((g[0], text, size))
+        g[0] += size
+    return sorted(out)
+
+
+class Far(object):
+    """The hooks of one 128K snapshot: edits [(bank, offset, bytes)], page (slot 1's bytes), images (ROM 0 and ROM 1 as the program sees them)."""
+
+    def __init__(self, snap, opt, aim, on):
+        if snap.port1ffd & 1:
+            raise ValueError('light gun: the snapshot has the +3\'s all-RAM paging: take one with a ROM in')
+        self.snap, self.opt, self.top, self.edits, self.views = snap, opt, snap.port7ffd & 7, [], {}
+        self.rom1 = zt.rom3_at_start(snap)                          # the ROM in at the start
+        regs = []
+        if not self.rom1:                                           # the start-up in the program's RAM finds its values in the ROM 0 copy
+            try:
+                zt.choose_tail_addr(snap, len(zt.build_tail(snap, 0x8000, (PAGE_HI, REGBLOCK), True)[0]), None, True)
+                regs = [('start values', 'regs: db ' + '00' * 20)]
+            except ValueError:
+                pass
+        pieces = self.hooks()
+        head = 'm_on: db %02X\nm_scale: db %02X\nj_on: db %02X\nj_max: db %02X\non: db 00\nfire: db 00\naim_x: db 80\naim_y: db 60' % (
+            on[0], MOUSE_SPEED[aim[0]], on[1], JOY_SPEED[aim[1]])
+        frame, lit = FRAME.split('\nlit:')
+        if frame.count('nextreg $38,A') != 1:
+            raise ValueError('light gun: the frame\'s text changed')
+        work = frame.replace('nextreg $38,A', 'nextreg $38,A | ' + SHARE)
+        kinds = {s.kind for s in opt.sites}
+        pieces += [('settings', head), ('asks', ASKS), ('isn', ISN), ('gate', GATE)] + regs
+        if kinds & {'lit', 'count'}:
+            pieces.append(('lit', _far('lit:' + lit)))
+        if kinds & {'pen', 'beam'}:
+            pieces.append(('pixel', _far(PIXEL)))
+        if kinds & {'lit', 'count', 'pen', 'beam'}:
+            pieces.append(('peek', PEEK))
+        if 'cell' in kinds:
+            pieces.append(('cell', _far(CELL)))
+        if opt.key:
+            pieces.append(('key', _far(KEY % KEYS[opt.key])))
+        if 'px' in kinds:                                           # no interrupt: the frame's work when the beam is back at the top
+            work += PACED.replace('LD BC,$243B | OUT (C),A | INC B | IN A,(C) | RET', 'JP ask')
+        work += '\nwork: ' + ('PUSH HL | CALL paced | POP HL | RET' if 'px' in kinds else 'JP frame')
+        work += '\nlast_x: db 00\nlast_y: db 00\nseen: db 00\nhold: db 00'
+        placed = _place(pieces)
+        code, at = _asm(WORK, '\n'.join([work] + ['org $%04X\n%s' % (a, t) for a, t, _n in placed]))
+        self.at, page = at, bytearray(zt.rom128_1()[0x2000:])
+
+        def put(a, b):
+            page[a - 0x2000:a - 0x2000 + len(b)] = b
+        if zt.rom128_0()[0x2851:0x2854] != b'\xCD\x88\x38' or page[NO_PAD - 0x2000:NO_PAD - 0x1FFD] != b'\xAF\x3C\xC9' or any(
+                page[a - 0x1FFF:a - 0x1FFD] != zt.w16(old) for a, old, _new in PAD_CALLS):
+            raise ValueError('light gun: not Sinclair\'s 128K ROMs')
+        for a, _old, new in PAD_CALLS:                              # the number pad's reading: none there
+            put(a + 1, zt.w16(new))
+        for a in (0x3C04, 0x3C07, 0x3C0A, 0x3C0D):                  # the television test
+            put(a, b'\xC9')
+        put(FAR_LO, b'\xA7\xC9')                                    # the editor's Renumber: AND A | RET, as it ends without a program
+        n = len(_asm(WORK, work, sizes=True)[0])
+        if WORK + n > FAR_LO:
+            raise ValueError('light gun: the frame\'s work is %d bytes' % n)
+        put(WORK, code[:n])
+        for a, _t, size in placed:
+            put(a, code[a - WORK:a - WORK + size])
+        self.rom_bytes, self.page = {a: bytes(page[a - 0x2000:a - 0x1FFD]) for a, _old, _new in PAD_CALLS if a < FAR_LO}, bytes(page)
+        if 'tick_rom' in at:
+            self.rom_bytes[0x38] = b'\xC3' + zt.w16(at['tick_rom'])
+        if opt.key:
+            self.rom_bytes[KEY_SCAN] = b'\xCD' + zt.w16(at['key'])
+        low = bytearray(zt.rom128_1())
+        if bytes(low[0x38:0x3D]) != b'\xF5\xE5\x2A\x78\x5C' or bytes(low[KEY_SCAN:KEY_SCAN + 3]) != b'\xED\x78\x2F':
+            raise ValueError('light gun: not Sinclair\'s 128K ROMs')
+        for a, b in self.rom_bytes.items():
+            low[a:a + 3] = b
+        low[FAR_LO:0x3D00] = self.page[FAR_LO - 0x2000:0x1D00]
+        first = bytearray(zt.rom128_0())
+        first[FAR_LO:FAR_HI] = self.page[FAR_LO - 0x2000:FAR_HI - 0x2000]
+        self.images = bytes(first), bytes(low)
+        self.regs = at.get('regs', REGBLOCK)
+        self.edits = [(b, off, (zt.w16(at[name]) if op is None else bytes([op]) + zt.w16(at[name])) + bytes(max(0, n - 3))) for b, off, name, n, op in self.edits]
+        for a, old, new in opt.pokes:
+            b, off = self.phys(a)
+            if snap.banks[b][off] != old:
+                raise ValueError('%04X holds %02X, the notes say %02X' % (a, snap.banks[b][off], old))
+            self.edits.append((b, off, bytes([new])))
+        self.stops()
+
+    def phys(self, a):
+        """-> (bank, offset)."""
+        if a < 0xC000:
+            return (5, a - 0x4000) if a < 0x8000 else (2, a - 0x8000)
+        if getattr(a, 'bank', None) is None:
+            raise ValueError('light gun: %04X: this is a 128K program: say which bank, %d:%04X' % (a, self.top, a))
+        return a.bank, a - 0xC000
+
+    def view(self, a):
+        """The 64K as it is when `a` is in."""
+        if self.phys(a)[1] > 0x3FF8:
+            raise ValueError('%04X: too near the end of its bank' % a)
+        bank = getattr(a, 'bank', None)
+        bank = self.top if bank is None else bank
+        if bank not in self.views:
+            self.views[bank] = list(zt.rom128_1()) + joy.snap_view(self.snap, bank)[0x4000:]
+        return self.views[bank]
+
+    def edit(self, a, name, n, op):
+        b, off = self.phys(a)
+        if any(b == q and off < o + k and o < off + n for q, o, _name, k, _op in self.edits):
+            raise ValueError('%04X: two places overlap' % a)
+        self.edits.append((b, off, name, n, op))
+
+    def handlers(self):
+        out = []
+        for a in _handlers(self.snap, self.view(0x4000)):
+            if a >= 0xC000:                                         # the table sends it there with this bank in
+                a = At(a)
+                a.bank = self.top
+            out.append(a)
+        return out
+
+    def hooks(self):
+        opt, pieces, same = self.opt, [], {}
+        for n, s in enumerate(opt.sites):
+            mem = self.view(s.at)
+            if s.kind == 'spot':
+                orig, ends = _whole(mem, s.at)
+                pieces.append(('the routine at %04X' % s.at, _far(SPOT.replace('{0}', str(n)).replace('OWN', orig.hex()).replace(
+                    'ON', 'NOP' if ends else 'JP $%04X' % (s.at + len(orig))).replace('FLIP', 'LD A,191 | SUB B | LD B,A' if s.up else 'NOP'))))
+                self.edit(s.at, 'spot_%d' % n, max(3, len(orig)), 0xC3)
+                continue
+            lead = _reads(mem, s)
+            b = bytes(mem[s.at:s.at + lead])
+            orig, _ = mouse._span(mem, s.at, first=lead)
+            key = (s.kind, s.reg, s.up, s.n, s.step, orig)
+            if key not in same:
+                same[key] = 'site_%d' % n
+                pieces.append(('the read at %04X' % s.at, 'site_%d:\n%s' % (n, _far(_read(n, s, opt.gun, b, orig[lead:])))))
+            self.edit(s.at, same[key], len(orig), 0xCD)
+        if opt.bare:
+            raise ValueError('light gun: `bare` is for 48K programs')
+        ticks = opt.ticks or ([] if opt.vias or any(s.kind == 'px' for s in opt.sites) else self.handlers())
+        for n, a in enumerate(ticks):
+            if a == 0x38:
+                pieces.append(('the interrupt', 'tick_rom: CALL gate | PUSH AF | PUSH HL | LD HL,($5C78) | JP $003D'))
+                continue
+            if a < 0x4000:
+                raise ValueError('light gun: the tick at %04X is in the ROM' % a)
+            orig, ends = _whole(self.view(a), a)
+            pieces.append(('the tick at %04X' % a, 'tick_%d: CALL gate\ndb %s\n%s' % (n, orig.hex(), '' if ends else 'JP $%04X' % (a + len(orig)))))
+            self.edit(a, 'tick_%d' % n, max(3, len(orig)), 0xC3)
+        to = {}
+        for a in opt.vias:
+            b, off = self.phys(a)
+            if off > 0x3FFE:
+                raise ValueError('%04X: the word goes on into another bank' % a)
+            to.setdefault(self.snap.banks[b][off] | self.snap.banks[b][off + 1] << 8, []).append(a)
+        for n, (old, words) in enumerate(sorted(to.items())):
+            if old < 0x4000:
+                raise ValueError('light gun: the word at %04X is %04X, no routine of the game' % (words[0], old))
+            pieces.append(('the interrupt at %04X' % old, 'via_%d: CALL gate\nJP $%04X' % (n, old)))
+            for a in words:
+                self.edit(a, 'via_%d' % n, 2, None)
+        return pieces
+
+    def stops(self):
+        """The snapshot may not have stopped inside a place that changes."""
+        snap, mem = self.snap, self.view(0x4000)
+        words = [mem[(snap.sp + k) & 0xFFFF] | mem[(snap.sp + k + 1) & 0xFFFF] << 8 for k in range(0, 24, 2)]
+        for w in [snap.pc] + (words if snap.pc < 0x4000 else []):
+            if FAR_LO <= w < FAR_HI or 0x3C01 <= w < 0x3D00:
+                raise ValueError('light gun: the snapshot stopped in the part of the ROM that the hooks take (%04X): take another' % w)
+        for k, w in enumerate([snap.pc] + (words[:1] if snap.pc in _handlers_or_none(snap, mem) else [])):
+            if self.rom1 and self.opt.key and w == KEY_SCAN + 2:     # stopped just after the key's read: read it once more
+                if k:
+                    for j, v in enumerate(zt.w16(KEY_SCAN)):
+                        a = snap.sp + j
+                        b = {1: 5, 2: 2}.get(a >> 14, self.top)
+                        d = bytearray(snap.banks[b])
+                        d[a & 0x3FFF] = v
+                        snap.banks[b] = bytes(d)
+                else:
+                    snap.pc = KEY_SCAN
+            for b, off, new in self.edits:
+                if w >= 0x4000 and b == {1: 5, 2: 2}.get(w >> 14, self.top) and off < w & 0x3FFF < off + len(new) and new[0] in (0xCD, 0xC3):
+                    raise ValueError('light gun: the snapshot stopped at %04X, inside a place that changes: take another' % w)
+
+    def put(self):
+        """The edits into the snapshot's banks."""
+        for b, off, new in self.edits:
+            d = bytearray(self.snap.banks[b])
+            d[off:off + len(new)] = new
+            self.snap.banks[b] = bytes(d)
+
+
 class GunPatch(object):
-    """For z80tonex.convert: the plain conversion with the build's own copy of the 48K ROM, its upper half in RAM (hooks and their values)."""
+    """For z80tonex.convert: the plain conversion with the build's own copy of the 48K ROM, its upper half in RAM (hooks and their values).
+    128K: of both ROMs, none in RAM (Far)."""
     name = 'Light gun'
     uses_printer_buffer = False
     hook_page_data = b''
@@ -475,7 +810,7 @@ class GunPatch(object):
 
     def apply(self, snap):
         if snap.is128:
-            raise ValueError('light gun: 48K programs only so far')
+            return self.apply128(snap)
         mem = joy.snap_view(snap)
         self.tail_addr, self.max_tail = _tail(snap, mem), TAIL if _tail(snap, mem) else None
         code, edits, rom38, self.at = make(snap, mem, self.opt, self.aim, self.on)
@@ -504,6 +839,19 @@ class GunPatch(object):
         self.extra_banks = {PAGE_LO // 2: self.altrom_low[1] + bytes(8192), PAGE_HI // 2: self.page + bytes(8192)}
         for b, lo in ((0, 0xC000), (5, 0x4000), (2, 0x8000)):
             snap.banks[b] = bytes(mem[lo:lo + 0x4000])
+
+    def apply128(self, snap):
+        far = Far(snap, self.opt, self.aim, self.on)
+        far.put()
+        self.at, self.page, self.images, self.rom_bytes, self.rom128 = far.at, far.page, far.images, far.rom_bytes, True
+        self.slot1, self.ram_slot1_after_alt, self.altrom_low = (PAGE_HI, far.regs), False, None
+        self.altrom, self.altrom0 = (FAR_LO, 0x3D00), (FAR_LO, FAR_HI)
+        self.tail_in_rom, self.tail_in_rom0, self.tail_addr = TAIL_AT, TAIL_END, TAIL_AT if far.rom1 else None
+        self.uses_printer_buffer = self.keep_printer_buffer = True   # the 128K's own paging code is there, and NextZXOS writes over it
+        self.extra_banks = {PAGE_HI // 2: self.page + bytes(8192)}
+        own = self.stub_extra[:64].rstrip(b'\x00')
+        own = own[:-1] + zt.nextreg(0x16, 0x80) + zt.nextreg(0x17, 0x60) + zt.nextreg(0x30, 0) + own[-1:]
+        self.stub_extra = own.ljust(64, b'\x00') + _sight()
 
 
 class _Port(object):
@@ -559,6 +907,8 @@ def prove(z80, text):
     """Every read of a program, hooked and with both aims off, beside the program's own code: the same registers, flags, memory and ports, for
     several port values. -> (places, runs). ValueError names the first one that differs."""
     opt, snap = parse(text), zt.Z80Snapshot(z80) if isinstance(z80, str) else z80
+    if snap.is128:
+        return _prove128(snap, opt)
     plain = joy.snap_view(snap)
     for a, _old, new in opt.pokes:                                  # both sides with the gun chosen
         plain[a] = new
@@ -571,20 +921,46 @@ def prove(z80, text):
     for s in opt.sites:
         if s.kind in ('fine', 'spot'):
             continue                                                # the refresh counter is never the same twice; a whole routine is no read
-        orig = mouse._span(plain, s.at, first=_lead(plain, s))[0]
-        for value in (0x00, 0xFF, 0x10, 0xEF, 0x24, 0xBF):
-            for regs in VALUES:
-                regs = dict(regs, SP=0x5BF0)
-                a = _run(plain, s.at, s.at + len(orig), value, regs)
-                b = _run(mem, s.at, s.at + len(orig), value, regs)
-                runs += 1
-                if a != b:
-                    raise ValueError('%04X with port value %02X: the original gives %s, the hook %s' % (s.at, value, a, b))
+        runs += _same(plain, mem, s, mouse._span(plain, s.at, first=_lead(plain, s))[0])
+    return len(opt.sites), runs
+
+
+def _same(plain, mem, s, orig):
+    runs = 0
+    for value in (0x00, 0xFF, 0x10, 0xEF, 0x24, 0xBF):
+        for regs in VALUES:
+            regs = dict(regs, SP=0x5BF0)
+            a = _run(plain, s.at, s.at + len(orig), value, regs)
+            b = _run(mem, s.at, s.at + len(orig), value, regs)
+            runs += 1
+            if a != b:
+                raise ValueError('%04X with port value %02X: the original gives %s, the hook %s' % (s.at, value, a, b))
+    return runs
+
+
+def _prove128(snap, opt):
+    """prove for a 128K program: each read in its own bank, with ROM 0 in and with ROM 1."""
+    old, runs, patch = Far(snap, opt, ('normal', 'normal'), (False, False)), 0, GunPatch(opt)
+    banks, old.views = dict(snap.banks), {}
+    for a, _old, new in opt.pokes:                                  # both sides with the gun chosen
+        b, off = old.phys(a)
+        snap.banks[b] = bytes(snap.banks[b][:off]) + bytes([new]) + bytes(snap.banks[b][off + 1:])
+    before = {_where(s.at): list(old.view(s.at)) for s in opt.sites}
+    snap.banks = banks
+    patch.apply(snap)
+    for s in opt.sites:
+        if s.kind in ('fine', 'spot'):
+            continue
+        plain, bank = before[_where(s.at)], getattr(s.at, 'bank', None)
+        mem = joy.snap_view(snap, bank)
+        for rom, own in zip(patch.images, (zt.rom128_0(), zt.rom128_1())):
+            plain[:0x4000], mem[:0x4000] = list(own), list(rom)
+            runs += _same(plain, mem, s, mouse._span(plain, s.at, first=_lead(plain, s))[0])
     return len(opt.sites), runs
 
 
 def build(z80, out, text, aim=('normal', 'normal'), on=(False, False)):
-    """A 48K gun game's snapshot -> a .nex with the hooks in, aiming off unless `on` (mouse, joystick). -> its size"""
+    """A gun game's snapshot -> a .nex with the hooks in, aiming off unless `on` (mouse, joystick). -> its size"""
     patch = GunPatch(parse(text), aim, on)
     zt.convert(z80, out, quiet=True, patch=patch)
     with open(out, 'rb') as h:
@@ -601,6 +977,18 @@ TICKS = (('Aim with mouse', 'm_on', 1, 'The mouse moves the sight, left button f
          ('Faster joystick', 'j_max', JOY_SPEED['fast'], 'The sight speeds up more while the stick is held'))
 
 
+def controls(opt):
+    """What the player presses, for the patch's notes: the button from the line, then its `say` parts."""
+    hand, key = 'the left mouse button or the joystick button', opt.key and opt.key.upper()
+    if GUNS[opt.gun][1] is not None or any(s.kind == 'trigger' for s in opt.sites):
+        first = 'fire with %s' % hand + (', which presses %s too' % key if key else '')
+    elif any(s.kind == 'px' for s in opt.sites):
+        first = '%s is the pen\'s button' % hand
+    else:
+        first = '%s presses %s' % (hand, key) if key else ''
+    return 'Controls: %s.' % '. '.join(x for x in [first] + opt.say if x) if first or opt.say else ''
+
+
 def offer(z80, out, text, title=None):
     """The .nxc of a gun game, both aims off and four ticks: each changes one byte of the hooks. Every choice is applied and read back."""
     import tempfile
@@ -614,14 +1002,16 @@ def offer(z80, out, text, title=None):
         with open(base, 'rb') as h:
             data = h.read()
         snap = zt.Z80Snapshot(z80)
-        at, argv, want = make(snap, joy.snap_view(snap), parse(text))[3], [], {}
+        patch, argv, want = GunPatch(parse(text)), [], {}
+        patch.apply(snap)
+        at = patch.at
         speeds = zt.w16(MOUSE_SPEED['normal'] << 8) + zt.w16(JOY_SPEED['normal'] << 8)        # the four settings as built
         code = data.find(speeds + bytes([0, 0, 0x80, 0x60]))
         if code < 0 or data.count(speeds + bytes([0, 0, 0x80, 0x60])) != 1:
             raise ValueError('light gun: the settings were not found in the build')
         for n, (name, label, value, _help) in enumerate(TICKS):
             b = bytearray(data)
-            b[code + at[label] - ORG] = value
+            b[code + at[label] - at['m_on']] = value
             f = os.path.join(d, 'tick%d.nex' % n)
             with open(f, 'wb') as h:
                 h.write(b)
@@ -630,8 +1020,14 @@ def offer(z80, out, text, title=None):
         nxcout._run(nxc, ['make', base, z80, '-o', out, '--fix-label', 'Light gun support'] + (['--title', title] if title else []) + argv)
     with open(out, 'rb') as h:
         f = h.read()
+    keys = controls(patch.opt)
+    if keys:
+        had = nxc.text_fields(f, b'INF1').get('notes', '')
+        f = nxc.set_field(f, game, 'notes', ' '.join(x for x in (had, keys) if x))
     f = newfeat.tell(f, game, [FEATURE])
     f = nxc.set_help(f, game, {'toggle_%d' % (n + 1): t[3] for n, t in enumerate(TICKS)})
+    if keys not in nxc.text_fields(f, b'INF1').get('notes', ''):
+        raise ValueError('light gun: the patch does not tell the keys')
     if nxc.apply(f, game=game) != data or any(nxc.apply(f, game=game, toggles=[k]) != v for k, v in want.items()):
         raise ValueError('light gun: the patch does not give back its builds')
     with open(out, 'wb') as h:
@@ -642,10 +1038,10 @@ def offer(z80, out, text, title=None):
 PORTS = {0x1F: 'joystick or gunstick', 0xDF: 'stack or gunstick', 0x3F: 'pen', 0xFE: 'keys, sinclair, pen-ear or pen-key'}
 
 
-def look(mem):
+def look(mem, first=0x5B00, last=0xFFF0):
     """The places that may read a gun or a pen -> [(address, port or None, what follows)]. Leads for a person to read, no more."""
     out, d = [], joy._dis(mem)
-    for a in range(0x5B00, 0xFFF0):
+    for a in range(first, last):
         if mem[a] == 0xDB and mem[a + 1] in (0x1F, 0xDF, 0x3F) or mem[a] == 0xED and mem[a + 1] in (0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x78):
             i = d.disassemble(a + 2, a + 3, 'h')[0]
             op = i.operation.upper()
@@ -720,7 +1116,19 @@ def _demo(gun='aux', extra='', line=_LINE):
 
 
 def selfcheck(off=True):
-    """Made-up programs only -> problems. off False: without the part that no fault of the hooks' own text can change."""
+    """Made-up programs only, 48K and 128K -> problems. off False: 48K, without the part that no fault of the hooks' own text can change."""
+    bad = selfcheck48(off)
+    if off:
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                selfcheck128(d)
+            except (ValueError, RuntimeError) as e:
+                bad.append(str(e))
+    return bad
+
+
+def selfcheck48(off=True):
     bad, regs = [], dict(A=0, F=0, BC=0xFFFD, DE=0, HL=0x7000, IX=0, IY=0, SP=0xBF00)
 
     def want(ok, what):
@@ -820,6 +1228,18 @@ def selfcheck(off=True):
             want(r[2] << 8 | r[3] == (place if on else 0) and not r[1] & 1 and r[12] == 0xBEFE, 'spot: %s, line %d, aim %d' % (way, y, on))
             r, _ = _go(m, 0x8020, 0x8024, {}, regs)
             want((r[0] & 1 == 0) == (on > 0 and fire > 0) and r[0] | 1 == 0xFF, 'a key read of its own: fire %d, aim %d' % (fire, on))
+    # a pen read whose count is worth 8 lines: light at a bright pixel once the count has come to its place, never at a dark one
+    snap = _Snap({0x8000: bytes.fromhex('ED78E6102100'), 0x8010: READS})
+    patch = GunPatch(parse('gun aux; trigger 8010; pen 8000 L down 28 /8'))
+    patch.apply(snap)
+    mem = joy.snap_view(snap)
+    mem[:0x4000] = list(patch.altrom_low[1] + patch.page)
+    for y, count, bright in ((63, 0x21, 1), (63, 0x20, 1), (63, 0x20, 0), (150, 0x17, 1), (150, 0x15, 1), (0, 0x50, 1), (0, 0x28, 1)):
+        m = list(mem)
+        m[patch.at['on']], m[patch.at['aim_x']], m[patch.at['aim_y']] = 1, 201, y
+        m[0x4000 + (y >> 6) * 2048 + (y & 7) * 256 + (y >> 3 & 7) * 32 + 25], m[0x5800 + (y >> 3) * 32 + 25] = 0x40 * bright, 7
+        r, _ = _go(m, 0x8000, 0x8004, {}, dict(regs, HL=count))
+        want(r[0] == (0x10 if bright and count <= 0x28 and 0x28 - count >= y >> 3 else 0), 'pen /8: line %d at count %02X, bright %d: %02X' % (y, count, bright, r[0]))
     pens = {0x8000: bytes.fromhex('3E00DBBFC9'), 0x8010: bytes.fromhex('3E00DB7FC9'), 0x9000: b'\x47\x3B'}
     text = 'gun pen-place; px 8000 9000 1E; py 8010 9001 0'
     prove(_Snap(pens), text)
@@ -883,8 +1303,32 @@ def selfcheck(off=True):
     m = list(mem)
     m[a['on']], m[a['aim_x']] = 1, 200
     want(_go(m, 0x8050, 0x8055, {}, regs)[0][0] == 25 and _go(m, 0x8050, 0x8055, {}, regs)[0][7] == 0x40, 'fine: the sight\'s column')
+    for f in (0, 1, 0x40, 0x41):                                     # aims off: the refresh counter itself, and its flags with the carry left alone
+        m = list(mem)
+        m[a['aim_x']] = 200
+        one, two = (_go(m, 0x8050, 0x8055, {}, dict(regs, F=f, R=n))[0] for n in (0x10, 0x30))
+        want(two[0] - one[0] == 0x20 and one[1] & 0xC1 == f & 1, 'fine: with both aims off it is not the program\'s own random value, F %02X' % f)
     r, _ = _go(list(mem), 0x8070, 0x7FFE, {}, dict(regs, SP=0xBEFC, A=0x55))
     want(r[0] == 0x55 and r[12] == 0xBEFE, 'the interrupt\'s own routine still runs')
+    # a place with no stack to spare: with SP at 5C00 the words below it stay, and the answers are the same
+    code = {0x8000: bytes.fromhex('ED78CB6F18FE'), 0x8010: READS, 0x8070: bytes.fromhex('F53E01F1C9')}
+    bare = _Snap(code)
+    opt = parse('gun aux; trigger 8000; lit 8010; tick 8070; bare 8000,8070')
+    want(prove(_Snap(code), opt.text) == (2, 24), 'bare: prove')
+    for org in (ORG, 0xE000):                                        # the frame's own stack must be RAM to SkoolKit too
+        code, edits, _rom, at = make(bare, joy.snap_view(bare), opt, org=org)
+        m = joy.snap_view(bare)
+        m[org:org + len(code)] = list(code)
+        for at_, b in edits:
+            m[at_:at_ + len(b)] = list(b)
+        for on, fire, port, a_ in ((1, 0, 0, 0xEF), (1, 8, 0, 0xCF), (0, 8, 0x5A, 0x5A)):
+            m[at['on']], m[at['fire']], m[0x5BFE], m[0x5BFF] = on, fire, 0x11, 0x22
+            r, _ = _go(m, 0x8000, 0x8004, {0xFFFD: port}, dict(regs, SP=0x5C00, F=1))
+            want(r[0] == a_ and r[1] & 1 and r[12] == 0x5C00 and m[0x5BFE:0x5C00] == [0x11, 0x22], 'bare: the trigger, on %d fire %d: %s' % (on, fire, r))
+    m[at['m_on']], m[0xBEFA:0xBEFE] = 1, [0x33, 0x44, 0xFE, 0x7F]
+    r, _ = _go(m, 0x8070, 0x7FFE, {0xFADF: 0xFD}, dict(regs, SP=0xBEFC, A=0x55))
+    want(r[0] == 0x55 and r[12] == 0xBEFE and m[at['fire']] == 8 and m[0xBEF4:0xBEFA] == [0] * 6, 'bare: the tick used the program\'s stack')
+    refuses(parse, 'gun aux; trigger 8000; lit 8010; bare 8010')
     # 4. the button as a key, and a snapshot that stopped inside the read
     snap, p, mem = _demo(extra='; key enter')
     for half, fire, on, down in ((0xBFFE, 8, 1, True), (0xBFFE, 0, 1, False), (0xBFFE, 8, 0, False), (0x7FFE, 8, 1, False)):
@@ -911,28 +1355,265 @@ def selfcheck(off=True):
     return bad
 
 
+# ------------------------------------------------------------------------------------------- the same for made-up 128K programs, on a model of the Next
+FLASH = bytes.fromhex('F53E01F1FBC9')                               # an interrupt's routine: PUSH AF | LD A,1 | POP AF | EI | RET
+LINE128 = 'gun aux; trigger 8000,3:C100; lit 8010,4:C100; row 8020 E up 6; cell 8050 HL up 1; count 8040 9000 6; tick 8070,80D0'
+DOTS = (100 >> 6) * 2048 + (100 & 7) * 256 + (100 >> 3 & 7) * 32 + 10, 0x1800 + (100 >> 3) * 32 + 10      # the sight's byte and colours at 83, 100
+
+
+def _banks128(more=()):
+    """Each bank a pattern of its own, the reads in banks 2, 3 and 4, an interrupt routine that pages and uses a hook itself at 8080."""
+    banks = {b: bytearray((a * 31 + (a >> 8) * 7 + b * 59) & 255 for a in range(0x4000)) for b in range(8)}
+    for b in (5, 7):
+        banks[b][:0x1B00] = bytes(0x1B00)
+    banks[5][0x1C00:0x1D00] = bytes(256)
+    page = '01FD7F3E%02XED79'
+    own = 'F5C5E5' + page % 0x04 + '01FDFFCD00C1320092' + page % 0x10 + 'E1C1F1C37080'      # bank 4, ROM 0 | its read at C100, kept at 9200 | back | the routine at 8070
+    for b, a, code in [(2, 16 * n, READS) for n in range(6)] + [(2, 0x70, FLASH), (2, 0x80, bytes.fromhex(own)), (2, 0xD0, bytes.fromhex('AF3CC9')),
+                                                               (3, 0x100, READS), (4, 0x100, READS), (2, 0x30FF, b'\x80\x80')] + list(more):
+        banks[b][a:a + len(code)] = code
+    return {b: bytes(d) for b, d in banks.items()}
+
+
+def _write128(path, banks, port=0x10, pc=0x9100, sp=0xBF00, im=2, i=0xB0):
+    h = bytearray(30)
+    h[:13] = bytes([0x12, 0x34]) + zt.w16(0x5678) + zt.w16(0x9ABC) + bytes(2) + zt.w16(sp) + bytes([i, 0x21, 0])
+    h[13:30] = zt.w16(0xDEF0) + bytes(range(0x41, 0x49)) + zt.w16(0x5C3A) + zt.w16(0x2468) + bytes([1, 1, im])
+    ext = bytearray(54)
+    ext[:4] = zt.w16(pc) + bytes([4, port])
+    with open(path, 'wb') as f:
+        f.write(bytes(h) + zt.w16(54) + bytes(ext) + b''.join(b'\xFF\xFF' + bytes([b + 3]) + banks[b] for b in range(8)))
+
+
+class _Next128(object):
+    """A build of a made-up program, started on nextboot's model of the Next: its own stub, ROM copies and paging."""
+
+    def __init__(self, folder, line, on=(True, False), aim=('normal', 'normal'), banks=None, **state):
+        from . import nextboot, z80n
+        self.banks, self.ports, me = banks or _banks128(), {}, self
+        z80, nex = os.path.join(folder, 'made.z80'), os.path.join(folder, 'made.nex')
+        _write128(z80, self.banks, **state)
+        build(z80, nex, line, aim, on)
+        self.at = Far(zt.Z80Snapshot(z80), parse(line), aim, on).at
+
+        class Ports(nextboot.NextPorts):
+            def __init__(self, st, nextreg):
+                nextboot.NextPorts.__init__(self, st, nextreg)
+                me.io = self
+
+            def read_port(self, regs, port):
+                if port == 0x253B and self.st['sel'] == 0x69:
+                    return 0x40 if self.st.get('shadow') else 0
+                if port != 0x253B and port != 0x243B and (port in me.ports or port & 0xFF in me.ports):
+                    return me.ports.get(port, me.ports.get(port & 0xFF))
+                return nextboot.NextPorts.read_port(self, regs, port)
+        self.st = nextboot.boot(nex, state.get('pc', 0x9100), nexload=True, ports=Ports)
+        self.start, self.mem = list(self.st['R']), self.st['mem']
+        self.sim = nextboot._rw_simulator()(self.mem, {})            # noqa: SLF001
+        self.sim.low_writes = True
+        z80n.install(self.sim, self.io.nextreg)
+        self.sim.set_tracer(self.io)
+
+    def page(self, v):
+        self.io.write_port(None, 0x7FFD, v)
+
+    def sight(self, x=83, y=100, fire=0):
+        for r, name, v in ((0x16, 'aim_x', x), (0x17, 'aim_y', y), (0x30, 'fire', fire)):
+            self.io.nextreg(r, v)
+            self.st['pages'][PAGE_HI][self.at[name] - 0x2000] = v
+
+    def dots(self, bank, pixel, attr):
+        for at, v in zip(DOTS, (pixel, attr)):
+            self.st['pages'][2 * bank][at] = v
+
+    def call(self, pc, iff=0, hit=None, sp=0xBE00, **regs):
+        """CALL pc, an interrupt (to 8080) taken before instruction number `hit` -> (registers, interrupts on, instructions)."""
+        from skoolkit import simutils
+        r, mem = self.sim.registers, self.mem
+        r[:] = simutils.get_registers(dict(dict(A=0, F=0, BC=0xFFFD, DE=0, HL=0x7000, IX=0x1111, IY=0x5C3A, SP=sp - 2, PC=pc), **regs), None, False)
+        mem[sp - 2], mem[sp - 1], r[26], n = 0xFE, 0x7F, iff, 0
+        while r[24] != 0x7FFE or r[12] != sp:
+            if n == hit and r[26]:
+                r[12] -= 2
+                mem[r[12]], mem[r[12] + 1] = r[24] & 255, r[24] >> 8
+                r[24], r[26] = 0x8080, 0
+            self.sim.opcodes[mem[r[24]]]()
+            n += 1
+            if n > 6000:
+                raise ValueError('light gun: 128K: from %04X: it does not come back' % pc)
+        if self.st['mmu'][1:3] != [0xFF, 10]:
+            raise ValueError('light gun: 128K: from %04X: slots 1 and 2 left at %s' % (pc, self.st['mmu'][1:3]))
+        return list(r[:12]), r[26], n
+
+
+def selfcheck128(folder):
+    """Made-up 128K programs, built and run on the model. ValueError names the first thing wrong."""
+    def want(ok, what):
+        if not ok:
+            raise ValueError('light gun: 128K: ' + what)
+
+    def refuses(what, f, *a, **k):
+        try:
+            f(*a, **k)
+        except ValueError:
+            return
+        raise ValueError('light gun: 128K: %s was taken' % what)
+    # 1. it starts as the snapshot says, with either ROM in and with the stack at the top, and only the named places are changed
+    for state in (dict(port=0x13), dict(port=0x01), dict(port=0x04, sp=0xFE00)):
+        g = _Next128(folder, LINE128, **state)
+        sp = state.get('sp', 0xBF00)
+        r = g.start
+        want([r[k] for k in range(8)] == [0x12, 0x34, 0x56, 0x78, 0xDE, 0xF0, 0x9A, 0xBC] and r[12] == sp and r[14] == 0xB0 and r[26] == 1 and r[8:12] == [0x24, 0x68, 0x5C, 0x3A],
+             'the registers at the start, %s: %s' % (state, r))
+        want(g.st['p7ffd'] == state['port'] and g.st['mmu'] == [0xFF, 0xFF, 10, 11, 4, 5, 2 * (state['port'] & 7), 2 * (state['port'] & 7) + 1], 'the paging at the start')
+        odd = [(b, a) for b in range(8) for a in range(0x4000) if (g.st['pages'][2 * b] + g.st['pages'][2 * b + 1])[a] != g.banks[b][a]
+               and not (b == (2 if sp < 0xC000 else state['port'] & 7) and sp - 130 <= (a + (0x8000 if b == 2 else 0xC000)) < sp)]
+        named = {(b, a + k) for b, a in ((2, 0), (3, 0x100), (2, 0x10), (4, 0x100), (2, 0x20), (2, 0x50), (2, 0x40), (2, 0x70), (2, 0xD0)) for k in range(6)}
+        want(odd and set(odd) <= named, 'bytes changed that no place names: %s' % [x for x in odd if x not in named][:6])
+    # 2. each read, with both ROMs and every bank in
+    def light(a):
+        return bool(a & 0x10)
+    for on in ((True, False), (False, True)):
+        g = _Next128(folder, LINE128, on=on)
+        for rom in (0, 0x10):
+            for bank in (0, 3, 4, 7):
+                g.page(rom | bank)
+                g.io.st['sel'] = 0x42
+                for pixel, attr, lit in ((0x10, 7, True), (0x10, 1, False), (0, 0x38, True), (0, 7, False)):
+                    g.dots(5, pixel, attr)
+                    for fire in (0, 8):
+                        g.sight(fire=fire)
+                        for at, sees in ((0x8000, False), (0x8010, lit)) + (((0xC100, False),) if bank == 3 else ((0xC100, lit),) if bank == 4 else ()):
+                            r = g.call(at)[0]
+                            want(light(r[0]) == sees and (r[0] & 0x20 == 0) == (fire > 0) and r[2:12] == [0xFF, 0xFD, 0, 0, 0x70, 0, 0x11, 0x11, 0x5C, 0x3A],
+                                 'the read at %04X, ROM %d, bank %d, fire %d: %s' % (at, rom > 0, bank, fire, r))
+                want(light(g.call(0x8020, DE=105)[0][0]) is False and light(g.call(0x8020, DE=106)[0][0]) is True, 'row')
+                cell = 0x5800 + (100 >> 3) * 32 + (83 >> 3)
+                want([light(g.call(0x8050, HL=cell + k)[0][0]) for k in (-1, 0, 1, 2, 33, 257)] == [False, False, True, False, False, False], 'cell')
+                want(g.io.st['sel'] == 0x42, 'the Next\'s register that the program had chosen is another')
+    # 3. bank 7's screen is the one shown
+    for shown, other in ((7, 5), (5, 7)):
+        g.dots(shown, 0x10, 7), g.dots(other, 0, 0)
+        g.page(0x10 | (8 if shown == 7 else 0))
+        g.sight()
+        for iff in (0, 1):
+            a = g.call(0x8010, iff=iff)
+            g.dots(shown, 0, 0), g.dots(other, 0x10, 7)
+            b = g.call(0x8010, iff=iff)
+            want(light(a[0][0]) and not light(b[0][0]) and a[1] == b[1] == iff, 'bank %d\'s screen, interrupts %d' % (shown, iff))
+            g.dots(shown, 0x10, 7), g.dots(other, 0, 0)
+    # 4. the frame's work, from the interrupt and from a main loop
+    g = _Next128(folder, LINE128)
+    for rom in (0, 0x10):
+        for at, iff in ((0x8070, 0), (0x80D0, 0), (0x80D0, 1)):
+            g.page(rom | 3)
+            g.io.st['sel'] = 0x42
+            g.ports = {0xFBDF: 10, 0xFFDF: 20, 0xFADF: 0xFF}
+            g.call(at, iff=iff)
+            x, y = g.st['nr'][0x16], g.st['nr'][0x17]
+            g.ports = {0xFBDF: 15, 0xFFDF: 23, 0xFADF: 0xFD}
+            r, ints, _n = g.call(at, iff=iff, A=0x55)
+            nr = g.st['nr']
+            want((nr[0x16], nr[0x17], nr[0x30]) == (x + 5, y - 3, 8) and (nr[0x35], nr[0x36], nr[0x38]) == (x + 29 & 255, y + 21, 0x80), 'the sight\'s step, %04X' % at)
+            want(ints == (1 if at == 0x8070 else iff) and g.io.st['sel'] == 0x42 and r[2:12] == [0xFF, 0xFD, 0, 0, 0x70, 0, 0x11, 0x11, 0x5C, 0x3A] and
+                 r[0] == (0x55 if at == 0x8070 else 1), 'the program\'s own routine at %04X' % at)
+    # 5. an interrupt at any moment, that pages another bank and ROM 0, reads the gun and moves the sight's frame on
+    g.ports = {0xFBDF: 15, 0xFFDF: 23, 0xFADF: 0xFF}
+    for shown in (5, 7):
+        for at in (0x8010, 0x8050, 0x80D0):
+            hit = -1
+            while hit is not None:
+                g.mem[0x8097] = 0x10 | (8 if shown == 7 else 0)      # what the interrupt pages back
+                g.page(g.mem[0x8097])
+                g.dots(5, 0x10 if shown == 5 else 0, 7), g.dots(7, 0x10 if shown == 7 else 0, 7)
+                g.sight()
+                r, ints, n = g.call(at, iff=1, hit=hit, HL=0x598B)
+                if hit == -1:
+                    first = r, ints
+                want((r, ints) == first and g.io.st['p7ffd'] & 7 == 0, 'an interrupt before instruction %d of %04X: %s, without it %s' % (hit, at, (r, ints), first))
+                want(hit == -1 or light(g.mem[0x9200]) == (shown == 5), 'the read of an interrupt before instruction %d of %04X' % (hit, at))
+                g.mem[0x9200] = 0x10 if shown == 5 else 0
+                hit = hit + 1 if hit < n else None
+    # 6. aims off, IM 1, the button as a key, the number pad and Renumber that the hooks took the place of
+    for rom in (0, 0x10):
+        banks = _banks128()
+        z80 = os.path.join(folder, 'made.z80')
+        _write128(z80, banks, port=rom)
+        want(prove(z80, LINE128) == (7, 168), 'prove')
+    fine = _banks128([(2, 0x60, bytes.fromhex('ED5F214000C9'))])    # LD A,R | LD HL,0040 | RET
+    for on in ((False, False), (True, False)):
+        g = _Next128(folder, 'gun aux; trigger 8000; lit 3:C100; fine 8060', on=on, banks=fine)
+        for rom in (0, 0x10):
+            g.page(rom)
+            g.sight(x=200)
+            one, two = (g.call(0x8060, F=1, R=n)[0] for n in (0x10, 0x30))
+            want(one[0] == two[0] == 25 if on[0] else two[0] - one[0] == 0x20 and one[1] & 0xC1 == 1, 'fine, aims %s, ROM %d' % (on, rom > 0))
+    g = _Next128(folder, 'gun aux; trigger 8000; lit 3:C100; key enter', im=1, i=0x3F)
+    g.sight(fire=8)
+    g.ports = {0xBFFE: 0xFF, 0xFADF: 0xFF, 0xFBDF: 0, 0xFFDF: 0}
+    g.mem[0x7FFE - 2], g.mem[0x7FFE - 1] = 0, 0
+    want([g.call(0x028E)[0][k] for k in (5,)] == [0x21], 'the button as a key')          # ENTER's code from KEY-SCAN
+    for flag, left in ((0, 7), (0x10, 6)):                          # with the 128K's mode bit the number pad is asked; the click wears off
+        g.mem[0x5C3B], g.mem[0x5C78] = flag, 7
+        r, ints, _n = g.call(0x0038)
+        want(g.mem[0x5C78] == 8 and ints and g.st['nr'][0x30] == left, 'the interrupt in ROM 1')
+    g.page(0)
+    want(not g.call(FAR_LO, F=1)[0][1] & 1, 'Renumber')
+    # 7. what the player is told
+    told = [controls(parse(t)) for t in ('gun aux; trigger 8000; lit 8010; say 7 and 6 move in the menu.; say SPACE starts', 'gun pen; pen 8000 L up 0; key enter',
+                                         'gun pen; pen 8000 L up 0', 'gun pen-place; px 8000 9000 1E; py 8010 9001 0')]
+    hand = 'the left mouse button or the joystick button'
+    want(told == ['Controls: fire with %s. 7 and 6 move in the menu. SPACE starts.' % hand, 'Controls: %s presses ENTER.' % hand, '',
+                  'Controls: %s is the pen\'s button.' % hand],
+         'the keys told: %s' % told)
+    refuses('an empty say', parse, 'gun aux; trigger 8000; lit 8010; say')
+    # 8. what it cannot do is refused
+    refuses('no bank', _Next128, folder, LINE128.replace('3:C100', 'C100'))
+    for t in ('gun aux; trigger 8000; lit 5:C100', 'gun aux; trigger 8000; lit 3:8010', 'gun aux; trigger 8000; cell 8010 E up 1', 'gun aux; trigger 8000; cell 8010 HL down 1'):
+        refuses(t, parse, t)
+    refuses('a bank in a 48K program', GunPatch(parse('gun aux; trigger 8000; lit 3:C100')).apply, _Snap({0x8000: READS, 0xC100: READS}))
+    refuses('a stop in the ROM part that changes', _Next128, folder, LINE128, pc=0x3890)
+    refuses('a stop inside a read', _Next128, folder, LINE128, pc=0x8002)
+    refuses('a place over the end of a bank', _Next128, folder, LINE128 + '; tick 3:FFFE')
+    refuses('more than fits', _Next128, folder, 'gun aux; trigger 8000; row ' + '; row '.join('%04X E up %X' % (0x8400 + 8 * n, n + 1) for n in range(9)),
+            banks=_banks128([(2, 0x400 + 8 * n, READS) for n in range(9)]))
+
+
+# the same kind of fault in the 128K part's text
+FAULTS128 = (('ASKS', 'OUT (C),D', 'NOP'), ('ASKS', 'LD A,$17', 'LD A,$16'), ('ISN', 'LD HL,j_on', 'LD HL,m_on'), ('GATE', 'DI |', 'NOP |'), ('GATE', '| EI', '| NOP'),
+             ('GATE', 'JP PO,g_off', 'NOP'), ('GATE', 'nextreg $51,$FF', 'NOP'), ('PEEK', 'AND $40', 'AND $00'), ('PEEK', 'DI |', 'NOP |'), ('PEEK', 'nextreg $52,$0A', 'NOP'),
+             ('PEEK', 'RET PO |', ''), ('CELL', 'INC A', 'NOP'), ('CELL', 'LD E,A | LD D,0', 'LD DE,0'), ('SHARE', 'nextreg $17,A', 'NOP'))
+
+
 # one instruction of the hooks changed, that the check must see: (which text, old, new)
 FAULTS = (('FRAME', 'XOR A | SUB D | LD D,A                                     ;', 'XOR A                                     ;'),
           ('FRAME', 'LD (HL),8', 'LD (HL),1'), ('FRAME', 'CPL | AND 2', 'CPL | AND 1'), ('FRAME', 'RES 0,D | ', ''), ('FRAME', 'JR C,top | CP E', 'CP E'),
           ('FRAME', 'JR C,put | XOR A', 'JR put'), ('FRAME', 'LD (hold),A', 'LD A,A'), ('FRAME', 'LD A,0 | RLA', 'LD A,0'),
           ('FRAME', 'BIT 2,D |', 'BIT 1,D |'), ('FRAME', 'BIT 5,D', 'BIT 4,D'), ('PIXEL', 'AND 4', 'AND 2'), ('PIXEL', 'RRCA | RRCA | RRCA                 ', 'RRCA                 '),
           ('FRAME', 'JR Z,hide', 'NOP'), ('PACED', 'CALL C,frame', 'CALL frame'), ('PACED', 'LD (HL),A | CALL', 'LD A,A | CALL'),
-          ('BEAM', 'TURN', 'ADD HL,DE'), ('BEAM', 'RR E\nKEEP', 'NOP\nKEEP'), ('SPOT', 'FLIP', 'NOP'), ('SPOT', 'XOR A | RET', 'SCF | RET'))
+          ('BEAM', 'TURN', 'ADD HL,DE'), ('BEAM', 'RR E\nKEEP', 'NOP\nKEEP'), ('SPOT', 'FLIP', 'NOP'), ('SPOT', 'XOR A | RET', 'SCF | RET'),
+          ('BARE', 'JR Z,own_{0}', 'NOP'), ('BARE', 'LD A,(on) | INC A | DEC A', 'LD A,(on) | OR A'), ('BARE', 'LD A,(fire)', 'PUSH AF | POP AF | LD A,(fire)'),
+          ('OWN_STACK', 'LD SP,own_sp', 'NOP'))
 
 
 def faults():
     """Each of FAULTS put in: selfcheck() must complain -> the ones it missed."""
+    import tempfile
     missed = []
-    for name, old, new in FAULTS:
+    for name, old, new in FAULTS + FAULTS128:
         text = globals()[name]
         if text.count(old) != 1:
             missed.append('fault %r is not in %s once' % (old, name))
             continue
         globals()[name] = text.replace(old, new)
         try:
-            if not selfcheck(off=False):
+            if (name, old, new) in FAULTS128:
+                with tempfile.TemporaryDirectory() as d:
+                    selfcheck128(d)
+                missed.append('128K, not seen: %s: %r -> %r' % (name, old, new))
+            elif not selfcheck(off=False):
                 missed.append('not seen: %r -> %r' % (old, new))
-        except ValueError:
+        except (ValueError, RuntimeError):
             pass
         finally:
             globals()[name] = text
@@ -945,8 +1626,12 @@ def main(argv):
         print('\n'.join(bad) or 'light gun: ok')
         return 1 if bad else 0
     if len(argv) == 2 and argv[0] == 'look':
-        for a, port, op in look(joy.snap_view(zt.Z80Snapshot(argv[1]))):
-            print('%04X  %s ; %s   %s' % (a, 'IN r,(C)' if port is None else 'IN A,(%02X)' % port, op, PORTS.get(port, '')))
+        snap = zt.Z80Snapshot(argv[1])
+        found = [('', x) for x in look(joy.snap_view(snap), last=0xC000 if snap.is128 else 0xFFF0)]
+        for b in (0, 1, 3, 4, 6, 7) if snap.is128 else ():
+            found += [('%d:' % b, x) for x in look(joy.snap_view(snap, b), 0xC000)]
+        for bank, (a, port, op) in found:
+            print('%s%04X  %s ; %s   %s' % (bank, a, 'IN r,(C)' if port is None else 'IN A,(%02X)' % port, op, PORTS.get(port, '')))
         return 0
     if len(argv) >= 4 and argv[0] == 'nxc':
         print('%s (%d bytes)' % (argv[2], offer(argv[1], argv[2], argv[3], ' '.join(argv[4:]) or None)))

@@ -1099,6 +1099,7 @@ def paging_trap(port, value):
     return None
 
 
+ROM0_UNSEEN = 'ROM 0 not compared, no system ROM here'
 ALL_RAM = ((0, 1, 2, 3), (4, 5, 6, 7), (4, 5, 6, 3), (4, 7, 6, 3))      # 1FFD bit 0 set: the banks by bits 2-1
 
 
@@ -1334,6 +1335,8 @@ def start_path(z80):
     with open(z80, 'rb') as f:
         key = hashlib.md5(f.read()).hexdigest()
     if key not in _START_PATHS:
+        rom = zt.rom48()                                      # once: a file, and on_read asks at every instruction
+
         class Path:
             """The opcode fetches below 0x4000 until the first at 0x5D00 or above."""
             def __init__(self):
@@ -1348,7 +1351,7 @@ def start_path(z80):
                     raise InGame
                 elif pc < 0x4000 and (self.pad or not KEYPAD_CODE <= pc < 0x3D00):          # not-address: the ROM's
                     low = 1 if len(getattr(mem, 'roms', ())) < 2 or mem.o7ffd & 0x10 else 0
-                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else zt.rom48())[pc])
+                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else rom)[pc])
 
             def on_write(self, *_):
                 pass
@@ -1398,11 +1401,12 @@ def rom_missing(nex, snap, pc=None, z80=None):
     return None
 
 
-def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
+def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None, remarks=None):
     """Boot the NEX and compare with the snapshot: registers (except R), RAM 0x4000-0xFFFF (patched
     RAM from the NEX's own banks 5/2/0, except the tail bytes), what slots 0/1 show (ROM3 or
     ROM3 + alt ROM patch bytes), paging lock, $8C. Returns a list of problems (empty = OK).
-    nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
+    nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back).
+    remarks: a list that takes what could not be compared; without one it goes to stderr. Never a pass without a word."""
     import copy
     s = zt.load_snapshot(z80)
     if patch is None:
@@ -1468,6 +1472,14 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     elif st['nr'][0x8C] != 0:
         bad.append(('$8C', st['nr'][0x8C]))
     view = bytes(mem[a] for a in range(0x4000))
+    if rom0 and not (getattr(patch, 'altrom', None) or getattr(patch, 'slot1', None) or zt.altrom0(patch)):
+        own = system_roms()                                  # ROM 0 paged and no image of the build's: the machine's own ROM 0
+        img = own[0] if own else view
+        if not own:
+            if remarks is None:
+                print('WARN start check of %s: %s' % (os.path.basename(str(nex)), ROM0_UNSEEN), file=sys.stderr)
+            else:
+                remarks.append(ROM0_UNSEEN)
     if view != bytes(img):
         d = [a for a in range(0x4000) if view[a] != img[a]]
         bad.append(('slots 0/1 differ from the expected ROM image', len(d), d[:6]))

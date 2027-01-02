@@ -2374,6 +2374,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
         'OK' if not rb else 'FAIL', part_why(rb, rb[:3])))
     bad = list(bad) + rb
+    from nexclash import buildcore as _bc
+    pb = _bc.plain_selfcheck()
+    print('%-4s tools: a plain build is booted and held against its snapshot (a changed byte and a changed start are seen); convert drops '
+          'an emulator\'s autosaves from a recording%s' % ('OK' if not pb else 'FAIL', part_why(pb, pb[:3])))
+    bad = list(bad) + pb
     from nexclash import chunkverify as _cv
     cvb = _cv.selfcheck()
     print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
@@ -2440,7 +2445,7 @@ def tools_check(src, ci=False):
     from nexclash import lightgun as _lightgun
     lgb = _lightgun.selfcheck()
     print('%-4s tools: light gun aiming on made-up programs: with both aims off every read is the program\'s own; on, each gun\'s trigger and light, '
-          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused%s' % (
+          'the sight\'s steps, walls and click, the button as a key; wrong lines and a stop inside a read refused; 128K: both ROMs, every bank, both screens, an interrupt at every step%s' % (
               'OK' if not lgb else 'FAIL', part_why(lgb, lgb[:3])))
     bad = list(bad) + lgb
     from nexclash import artfiles as _artfiles

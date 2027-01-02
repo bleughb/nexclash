@@ -99,7 +99,8 @@ python nexclash.py rzx merge a.rzx b.rzx -o both.rzx
 python nexclash.py rzx strip fuse_autosave.rzx -o clean.rzx      (Fuse recording made with autosave on)
 python nexclash.py auto GAME.z80 --no-record --rzx both.rzx
 python nexclash.py auto GAME.z80 --quick 2000          (analyse/verify first 2000 frames only)
-python nexclash.py convert GAME.z80 --rzx MY.rzx         (plain .nex only; 48K recordings - for 128K leave out --rzx)
+python nexclash.py convert GAME.z80 --rzx MY.rzx         (plain .nex only; 48K recordings - for 128K leave out --rzx;
+                                                          autosaves in the recording are dropped; exit 1: the .nex would not start)
 ```
 Script format (`--script`, one step per line; `--start` uses the same steps, comma-separated):
 ```

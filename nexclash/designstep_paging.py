@@ -79,7 +79,10 @@ def planned(conf):
     """-> ([(slot, mapped 'always' / 'hook', interrupts off, alt ROM image or None, hooks, words)], True when the design has "pages")"""
     data, out = conf.data, []
     for q in data.get('pages', ()):
-        slot, mapped, image = int(q['slot']), q.get('mapped', 'always'), q.get('alt_rom')
+        mapped, image = q.get('mapped', 'always'), q.get('alt_rom')
+        if 'slot' not in q:
+            raise ValueError('"pages" entry %s has no "slot": the MMU slot, 0 to 7 (with "alt_rom" too: 0 or 1)' % (q,))
+        slot = int(q['slot'])
         if slot not in range(8) or mapped not in ('always', 'hook') or image not in (None, 0, 1):
             raise ValueError('"pages" %s: slot 0 to 7, mapped "always" or "hook", alt_rom 0 or 1' % (q,))
         out.append((slot, mapped, q.get('interrupts') == 'off', image, {int(num(a)) for a in q.get('hooks', conf.HOOKS)}, 'slot %d' % slot))
@@ -138,7 +141,10 @@ def run(d, plant):
             q = seen.setdefault(k, [0, 0])
             q[0] += n
             q[1] += on
-    pages, told = planned(d.conf)
+    try:
+        pages, told = planned(d.conf)
+    except ValueError as e:
+        return d.say(False, 'paging', str(e))
     said = {int(num(a)): v for a, v in d.conf.data.get('writes_7ffd', {}).items()}
     if plant:                                            # a page that is always mapped where every write reaches, and no answer
         if not writes:
